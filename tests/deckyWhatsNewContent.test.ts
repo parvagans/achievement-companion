@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { createElement, createRef } from "react";
+import { APP_VERSION } from "../src/generated/version";
 import { WHATS_NEW_SECTIONS } from "../src/platform/decky/decky-whats-new-content";
 import { steamTheme } from "../src/platform/decky/steam-theme";
 import { components } from "./helpers/decky-component-declarations";
@@ -19,20 +20,18 @@ test("bundled What's New notes cover the update and remain readable offline", ()
   }
 });
 
-test("What's New reflects the post-0.40.0 Steam integration and groups fixes under Hotfix", () => {
+test("What's New introduces local console progress and retains Hotfix", () => {
   assert.deepEqual(
     WHATS_NEW_SECTIONS.map((section) => section.title),
-    ["Overview", "Steam Library", "Pins", "In-Game", "Hotfix"],
+    ["Overview", "PlayStation", "Xbox 360", "Hotfix"],
   );
   assert.ok(WHATS_NEW_SECTIONS.every((section) => section.title.length <= 16));
 
   const copy = Object.fromEntries(WHATS_NEW_SECTIONS.map(section => [section.title, section.items.join(" ")]));
-  assert.match(copy["Overview"] ?? "", /Since v0\.40\.0/u);
-  assert.match(copy["Steam Library"] ?? "", /All Sets.*verified RetroAchievements subsets/u);
-  assert.match(copy["Pins"] ?? "", /press X to pin or unpin/u);
-  assert.match(copy["Pins"] ?? "", /pinning or unpinning in either place updates the same list/u);
-  assert.match(copy["In-Game"] ?? "", /press STEAM|Press STEAM/u);
-  assert.match(copy["In-Game"] ?? "", /Guides between Achievements and Notes.*community mastery guide/u);
+  assert.match(copy["Overview"] ?? "", /PlayStation 3, PlayStation 4, and Xbox 360.*offline/u);
+  assert.match(copy["PlayStation"] ?? "", /RPCS3 and shadPS4.*Platinum.*trophy groups/u);
+  assert.match(copy["Xbox 360"] ?? "", /Xenia Canary.*Gamerscore.*disc ISO and direct XEX2/u);
+  assert.equal(copy["Game Info"], undefined, "the paused console tab is not advertised");
   assert.match(copy["Hotfix"] ?? "", /v0\.41\.1 hotfix.*Your Stuff and My Achievements.*grayscale/u);
   assert.match(copy["Hotfix"] ?? "", /points and Ratio.*without the coin and pie icons.*GitHub and Ko-fi icons load again/u);
   assert.match(copy["Hotfix"] ?? "", /Press B to return to the original tile or recommendation/u);
@@ -50,7 +49,7 @@ test("actual What's New tab handlers scroll first, then hand off to native Close
   const refs = [content, notes, null];
   const focusedTargets: unknown[] = [];
   const { WhatsNewContent } = await components("decky-whats-new-modal.tsx", ["WhatsNewContent", "consumeDirection", "focusAndConsume"], {
-    createElement, Focusable: "native-focusable", WHATS_NEW_SECTIONS, APP_VERSION: "0.42.0", steamTheme,
+    createElement, Focusable: "native-focusable", WHATS_NEW_SECTIONS, APP_VERSION, steamTheme,
     NOTES_VIEWPORT_HEIGHT_PX: 160, NOTES_SCROLL_STEP_PX: 48, versionStyle: {}, noteRowStyle: {},
     useRef: () => ({ current: refs[refIndex++] }), useState: (initial: unknown) => [initial, () => {}],
     useEffect: () => {}, useLayoutEffect: () => {}, getDeckyStandardModalContentStyle: () => ({}), getDeckyStandardModalTabStyle: () => ({}),

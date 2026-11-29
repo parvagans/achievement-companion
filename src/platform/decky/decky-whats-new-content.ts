@@ -1,33 +1,33 @@
-/** Bundled player-facing changes since v0.40.0. */
+import { SHOW_NATIVE_LOCAL_GAME_INFO } from "./decky-native-local-game-info";
+
+/** Player-facing changes in v0.43.0 and retained hotfix notes. */
 export const WHATS_NEW_SECTIONS = [
   {
     title: "Overview",
     items: [
-      "Since v0.40.0, matched RetroAchievements games have gained native Steam pinning, separate achievement sets, and in-game Achievements and Guides.",
+      "See local PlayStation 3, PlayStation 4, and Xbox 360 progress directly on supported Steam library shortcuts.",
+      "Open Your Stuff, the Achievements icon beside Play, or the Classic or Minimal badge. Local progress works offline after the emulator initializes the game's data.",
     ],
   },
   {
-    title: "Steam Library",
+    title: "PlayStation",
     items: [
-      "Open Steam's native achievement list for a matched RetroAchievements game from the Achievements icon beside Play or through Your Stuff.",
-      "Use All Sets to browse verified RetroAchievements subsets. The base game and each subset show their own progress and keep their own pins.",
+      "View RPCS3 and shadPS4 trophies with grades, unlock dates, and available artwork. The game-page badge shows Platinum when you earn a platinum trophy.",
+      "Browse separate trophy groups on supported PlayStation 4 games.",
     ],
   },
   {
-    title: "Pins",
+    title: "Xbox 360",
     items: [
-      "Turn on Pin Achievements in Steam's full list and press X to pin or unpin a locked RetroAchievements achievement. In the Your Stuff preview, use Y when the footer offers it.",
-      "Open Pinned Achievements from Up Next. For Steam games, pinning or unpinning in either place updates the same list.",
-      "If a Steam game has several unfinished pins, choose which one to show first in Up Next.",
+      "View local Xenia Canary achievements, Gamerscore, and available earned artwork on supported EmuDeck disc ISO and direct XEX2 shortcuts.",
     ],
   },
-  {
-    title: "In-Game",
+  ...(SHOW_NATIVE_LOCAL_GAME_INFO ? [{
+    title: "Game Info",
     items: [
-      "Press STEAM while a matched RetroAchievements game is running, then open Achievements for base-set progress and your pin. Use X to pin or unpin.",
-      "Open Guides between Achievements and Notes. Use the native dialog to open a pinned achievement, community mastery guide, or RA discussion when available.",
+      "Open Steam's Game Info tab on a supported console shortcut to see its title ID, media format, and available version and artwork.",
     ],
-  },
+  }] as const : []),
   {
     title: "Hotfix",
     items: [

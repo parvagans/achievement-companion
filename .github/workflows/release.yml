@@ -103,12 +103,17 @@ jobs:
             gh release upload "${GITHUB_REF_NAME}" "${archive}" "${checksum}" "${manifest}" --clobber
             gh release edit "${GITHUB_REF_NAME}" --title "Achievement Companion ${GITHUB_REF_NAME}" --latest
           else
+            notes="docs/release-notes/${RELEASE_VERSION}.md"
+            notes_args=(--generate-notes)
+            if [[ -s "$notes" ]]; then
+              notes_args=(--notes-file "$notes")
+            fi
             gh release create "${GITHUB_REF_NAME}" \
               "${archive}" \
               "${checksum}" \
               "${manifest}" \
               --verify-tag \
               --title "Achievement Companion ${GITHUB_REF_NAME}" \
-              --generate-notes \
+              "${notes_args[@]}" \
               --latest
           fi
