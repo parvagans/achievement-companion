@@ -766,12 +766,12 @@ export function DeckyRetroAchievementsCompactProfile({
       ) : null}
 
       <section style={raRecipes.compactProfile.section}>
-        <DeckyCompactProfileHeader identity={profile.identity} providerName="RetroAchievements" refreshedAt={refreshedAt}
+        <DeckyCompactProfileHeader native={settings.theme === "ac-steam-decky"} identity={profile.identity} providerName="RetroAchievements" refreshedAt={refreshedAt}
           currentGame={activeGame !== undefined} onActivate={onOpenProfile} onCancel={onCancel} targetProps={targetProps({ kind: "profile" })}
           pinnedTargetProps={targetProps({ kind: "pinned-shortcut" })}
           onOpenPinned={(anchor) => openDeckyPinnedAchievementsModal({ providerId: "retroachievements", onClose: () => { requestDeckySteamGamepadFocusAfterMount(anchor); } })} />
 
-        <DeckyCompactUpNextCard
+        <DeckyCompactUpNextCard native={settings.theme === "ac-steam-decky"}
           providerId={RETROACHIEVEMENTS_PROVIDER_ID}
           games={displayedUpNextGames}
           {...(activeGame !== undefined ? { activeGameId: activeGame.gameId } : {})}

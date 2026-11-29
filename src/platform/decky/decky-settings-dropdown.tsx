@@ -1,4 +1,4 @@
-import { Focusable, Menu, MenuItem, showContextMenu, type GamepadEvent } from "@decky/ui";
+import { DropdownItem, Focusable, Menu, MenuItem, showContextMenu, type GamepadEvent } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
 import caretDownIconUrl from "./assets/caret-down.svg";
 import { registerDeckyFullscreenPopupCancel } from "./decky-full-screen-popup-state";
@@ -8,7 +8,7 @@ import { getAppearanceSettingsRowStyle } from "./decky-appearance-settings-layou
 
 /** The native modal selector used by both providers' full-screen settings. */
 export function DeckySettingsDropdown<T extends string | number>({
-  label, description, value, options, formatOption = String, disabled = false, onChange, onGamepadDirection, appearance = false,
+  label, description, value, options, formatOption = String, disabled = false, onChange, onGamepadDirection, appearance = false, native = false,
 }: {
   readonly label: string;
   readonly description?: string;
@@ -20,6 +20,7 @@ export function DeckySettingsDropdown<T extends string | number>({
   readonly onGamepadDirection: (event: GamepadEvent) => void;
   readonly themeVariant?: "steam" | "ra";
   readonly appearance?: boolean;
+  readonly native?: boolean;
 }): JSX.Element {
   const triggerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<ReturnType<typeof showContextMenu>>();
@@ -51,6 +52,16 @@ export function DeckySettingsDropdown<T extends string | number>({
     unregisterCancelRef.current?.();
     unregisterCancelRef.current = undefined;
   }, []);
+  if (native) {
+    return <DropdownItem label={label} {...(description !== undefined ? { description } : {})}
+      selectedOption={value} disabled={disabled} menuLabel={label}
+      rgOptions={options.map((option) => ({ data: option, label: formatOption(option) }))}
+      onChange={({ data }) => {
+        const option = options.find((candidate) => candidate === data);
+        if (option !== undefined) onChange(option);
+      }}
+    />;
+  }
   const valueLabel = formatOption(value);
   return <Focusable ref={triggerRef} className="ac-settings-action" data-settings-dropdown={label} noFocusRing role="button" tabIndex={disabled ? -1 : 0} aria-disabled={disabled} aria-expanded={menuOpen} aria-label={`${label}: ${valueLabel}`} onActivate={openMenu} onClick={openMenu} onGamepadDirection={onGamepadDirection} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, minHeight: 44, padding: "8px 12px", boxSizing: "border-box", border: `1px solid ${steamTheme.color.borderSubtle}`, borderRadius: steamTheme.radius.small, background: steamTheme.surface.contentStat, color: disabled ? steamTheme.color.textSecondary : steamTheme.color.textPrimary, opacity: disabled ? .65 : 1, ...(appearance ? getAppearanceSettingsRowStyle() : {}) }}>
     <span style={{ minWidth: 0 }}><span style={{ display: "block", fontSize: steamTheme.type.fullscreen.body, fontWeight: steamTheme.type.weight.strong }}>{label}</span>{description !== undefined ? <span style={{ display: "block", marginTop: 2, color: steamTheme.color.textSecondary, fontSize: steamTheme.type.fullscreen.metadata, lineHeight: 1.2 }}>{description}</span> : null}</span>

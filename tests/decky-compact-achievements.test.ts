@@ -673,5 +673,5 @@ test("provider dashboard switches start a fresh resource session and restore cho
   assert.match(bootstrapSource, /returnToProviderChooser = useCallback[\s\S]*setProviderChooserFocusRequest\(\(request\) => request \+ 1\)/u);
   assert.match(bootstrapSource, /const openProviderDashboard = useCallback\(\(providerId: ProviderId\) => \{[\s\S]*clearDeckyCompactSessionResources\(\);[\s\S]*setDeckyCompactNavigation\(\{ kind: "provider-dashboard", providerId \}\)/u);
   assert.match(bootstrapSource, /<DashboardScreen[\s\S]*key=\{selectedProviderId\}[\s\S]*onBackToProviders=\{\(\) => \{[\s\S]*returnToProviderChooser\(\)/u);
-  assert.match(bootstrapSource, /selectedProviderId !== undefined \|\| providerChooserFocusRequest === 0 \|\| providerInitialFocusTargetRef\.current === null/u);
+  assert.match(bootstrapSource, /compactNavigation.kind !== "provider-chooser" \|\| providerChooserFocusRequest === 0 \|\| providerInitialFocusTargetRef\.current === null/u);
 });

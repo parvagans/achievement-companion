@@ -6,6 +6,7 @@ import {
   DeckyCredentialTextField,
   getDeckyCredentialTextFieldMaskStyle,
 } from "../../decky-credential-text-field";
+import { DeckyNativeProviderAccountFields } from "../../decky-native-provider-account-fields";
 import { DeckyCompactPillActionItem } from "../../decky-compact-pill-action-item";
 import { DeckyProviderSettingsActionGroup } from "../../decky-provider-settings-action-row";
 import { clearDeckyFullscreenOnScreenKeyboardOpen, markDeckyFullscreenOnScreenKeyboardOpen } from "../../decky-full-screen-footer-overlay";
@@ -31,6 +32,7 @@ export interface DeckyRetroAchievementsCredentialsFormProps {
   readonly saveLabel: string;
   readonly clearLabel?: string;
   readonly compactSurface?: boolean;
+  readonly native?: boolean;
   readonly useSharedFullscreenFooter?: boolean;
   readonly onOpenExternalUrl?: (url: string) => void;
   readonly onGamepadDirection?: (event: GamepadEvent) => void;
@@ -210,6 +212,7 @@ export function DeckyRetroAchievementsCredentialsForm({
   saveLabel,
   clearLabel,
   compactSurface = false,
+  native = false,
   useSharedFullscreenFooter = false,
   onOpenExternalUrl,
   onGamepadDirection,
@@ -231,6 +234,7 @@ export function DeckyRetroAchievementsCredentialsForm({
   }, [config?.hasApiKey, config?.username]);
 
   async function handleSave(): Promise<void> {
+    if (saving) return;
     const trimmedUsername = username.trim();
     const trimmedApiKeyDraft = apiKeyDraft.trim();
 
@@ -291,6 +295,23 @@ export function DeckyRetroAchievementsCredentialsForm({
   const hasSavedApiKey = config?.hasApiKey === true;
   const apiKeyInputDescriptor = getRetroAchievementsApiKeyInputDescriptor(hasSavedApiKey);
   const usernameDescription = helperCopy ?? fieldSpecs.username.description;
+
+  if (native) return <DeckyNativeProviderAccountFields
+    accountField={{
+      label: fieldSpecs.username.label,
+      description: usernameDescription,
+      value: username,
+      onChange: event => setUsername(event.currentTarget.value),
+    }}
+    apiKeyField={{
+      ...apiKeyInputDescriptor,
+      label: fieldSpecs.apiKey.label,
+      value: apiKeyDraft,
+      onChange: event => setApiKeyDraft(event.currentTarget.value),
+    }}
+    statusLabel={statusLabel} status={statusCopy} saveLabel={saveLabel} saving={saving}
+    onSave={() => { void handleSave(); }}
+  />;
 
   if (compactSurface) {
     return (

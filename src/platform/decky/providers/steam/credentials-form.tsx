@@ -1,5 +1,5 @@
 import { type CSSProperties, useEffect, useState } from "react";
-import { Field, PanelSectionRow, TextField } from "@decky/ui";
+import { DropdownItem, Field, PanelSectionRow, TextField } from "@decky/ui";
 import { ACHIEVEMENT_COMPANION_COUNT_OPTIONS, type AchievementCompanionCount } from "@core/settings";
 import type { SteamProviderConfig } from "../../../../providers/steam";
 import type { SteamCredentialSaveResult } from "./connection";
@@ -18,6 +18,8 @@ import {
   getSteamCredentialsFieldSpecs,
 } from "./credentials-help";
 import { detectDeckyCurrentSteamId64 } from "./identity";
+import { getSteamApiLanguageLabel, isSteamApiLanguageCode, normalizeSteamApiLanguageCode, STEAM_API_LANGUAGES } from "./languages";
+import { DeckyNativeProviderAccountFields } from "../../decky-native-provider-account-fields";
 import { steamRecipes, steamTheme } from "../../steam-theme";
 
 export interface DeckySteamProviderCredentialsFormProps {
@@ -27,6 +29,7 @@ export interface DeckySteamProviderCredentialsFormProps {
   readonly saveLabel: string;
   readonly clearLabel?: string;
   readonly compactSurface?: boolean;
+  readonly native?: boolean;
   readonly onSave: (
     config: Omit<SteamProviderConfig, "hasApiKey">,
     apiKeyDraft: string,
@@ -159,6 +162,7 @@ export function DeckySteamProviderCredentialsForm({
   saveLabel,
   clearLabel,
   compactSurface = false,
+  native = false,
   onSave,
   onClear,
 }: DeckySteamProviderCredentialsFormProps): JSX.Element {
@@ -173,6 +177,7 @@ export function DeckySteamProviderCredentialsForm({
     config?.recentlyPlayedCount ?? 5,
   );
   const [statusCopy, setStatusCopy] = useState(getStatusCopy(config));
+  const [saving, setSaving] = useState(false);
   const [detectedSteamId64, setDetectedSteamId64] = useState<string | undefined>(undefined);
 
   useEffect(() => {
@@ -203,6 +208,7 @@ export function DeckySteamProviderCredentialsForm({
   ]);
 
   async function handleSave(): Promise<void> {
+    if (saving) return;
     const trimmedSteamId64 = steamId64.trim();
     const trimmedApiKeyDraft = apiKeyDraft.trim();
 
@@ -221,6 +227,7 @@ export function DeckySteamProviderCredentialsForm({
       return;
     }
 
+    setSaving(true);
     try {
       const saveResult = await onSave(
         {
@@ -234,6 +241,8 @@ export function DeckySteamProviderCredentialsForm({
       setStatusCopy(typeof saveResult === "boolean" ? saveResult ? "Provider settings saved." : "Unable to save provider settings right now." : saveResult.userMessage);
     } catch {
       setStatusCopy("Unable to save provider settings right now.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -260,6 +269,29 @@ export function DeckySteamProviderCredentialsForm({
   const steamIdDescription = isUsingDetectedSteamId
     ? "Detected automatically from the Steam account signed in on this Deck."
     : helperCopy ?? fieldSpecs.steamId64.description;
+
+  if (native) return <DeckyNativeProviderAccountFields
+    accountField={{
+      label: fieldSpecs.steamId64.label,
+      description: steamIdDescription,
+      value: steamId64,
+      onChange: event => setSteamId64(event.currentTarget.value),
+    }}
+    apiKeyField={{
+      ...apiKeyInputDescriptor,
+      label: fieldSpecs.apiKey.label,
+      value: apiKeyDraft,
+      onChange: event => setApiKeyDraft(event.currentTarget.value),
+    }}
+    statusLabel={statusLabel} status={statusCopy} saveLabel={saveLabel} saving={saving}
+    onSave={() => { void handleSave(); }}
+  >
+    <DropdownItem label={fieldSpecs.language.label} menuLabel={fieldSpecs.language.label}
+      selectedOption={normalizeSteamApiLanguageCode(language)}
+      rgOptions={STEAM_API_LANGUAGES.map(({ code }) => ({ data: code, label: getSteamApiLanguageLabel(code) }))}
+      onChange={({ data }) => { if (isSteamApiLanguageCode(data)) setLanguage(data); }}
+    />
+  </DeckyNativeProviderAccountFields>;
 
   if (compactSurface) {
     return (

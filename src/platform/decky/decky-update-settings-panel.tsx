@@ -1,4 +1,4 @@
-import { Focusable, TextField, ToggleField, type GamepadEvent } from "@decky/ui";
+import { ButtonItem, Field, Focusable, TextField, ToggleField, type GamepadEvent } from "@decky/ui";
 import { useEffect, useState, type CSSProperties } from "react";
 import { APP_VERSION } from "../../generated/version";
 import { readDeckySettings, saveDeckySettings, useDeckySettings } from "./decky-settings";
@@ -13,11 +13,13 @@ import { DeckySettingsToggleRow } from "./decky-settings-controls";
 import { steamRecipes, steamTheme } from "./steam-theme";
 import { DeckyCompactPillActionItem } from "./decky-compact-pill-action-item";
 import { scrollDeckyFocusTargetIntoView } from "./decky-focus-scroll";
+import { NATIVE_QAM_FIELD_INDENT } from "./decky-native-provider-menu-button";
 import { DeckyRaSyncDiagnostics } from "./decky-ra-sync-diagnostics";
 
 export interface DeckyUpdateSettingsPanelProps {
   readonly onGamepadDirection?: (event: GamepadEvent) => void;
   readonly compact?: boolean;
+  readonly native?: boolean;
 }
 
 const cardStyle: CSSProperties = { ...steamRecipes.card("fullscreen"), padding: 14 };
@@ -38,13 +40,16 @@ function UpdateAction({
   onActivate,
   onGamepadDirection,
   compact = false,
+  native = false,
 }: {
   readonly disabled?: boolean;
   readonly label: string;
   readonly onActivate: () => void;
   readonly onGamepadDirection?: (event: GamepadEvent) => void;
   readonly compact?: boolean;
+  readonly native?: boolean;
 }): JSX.Element {
+  if (native) return <ButtonItem layout="below" indentLevel={NATIVE_QAM_FIELD_INDENT} disabled={disabled} onClick={onActivate}>{label}</ButtonItem>;
   if (compact) return <DeckyCompactPillActionItem label={label} disabled={disabled} onClick={onActivate} stretch />;
   return <Focusable
     className="ac-settings-action"
@@ -79,6 +84,7 @@ function UpdateToggle({
   onChange,
   onGamepadDirection,
   compact = false,
+  native = false,
 }: {
   readonly checked: boolean;
   readonly description: string;
@@ -86,7 +92,9 @@ function UpdateToggle({
   readonly onChange: (checked: boolean) => void;
   readonly onGamepadDirection?: (event: GamepadEvent) => void;
   readonly compact?: boolean;
+  readonly native?: boolean;
 }): JSX.Element {
+  if (native) return <ToggleField indentLevel={NATIVE_QAM_FIELD_INDENT} label={label} description={description} checked={checked} onChange={onChange} />;
   if (compact) return <ToggleField
     label={<span style={{ color: steamTheme.color.textPrimary, fontSize: steamTheme.type.compact.body, fontWeight: steamTheme.type.weight.strong }}>{label}</span>}
     description={<span style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.compact.metadata }}>{description}</span>}
@@ -95,7 +103,7 @@ function UpdateToggle({
   return <DeckySettingsToggleRow label={label} description={description} checked={checked} onChange={onChange} {...(onGamepadDirection !== undefined ? { onGamepadDirection } : {})} />;
 }
 
-export function DeckyUpdateSettingsPanel({ onGamepadDirection, compact = false }: DeckyUpdateSettingsPanelProps): JSX.Element {
+export function DeckyUpdateSettingsPanel({ onGamepadDirection, compact = false, native = false }: DeckyUpdateSettingsPanelProps): JSX.Element {
   const settings = useDeckySettings();
   const state = useDeckyUpdateState();
   const developerMode = isDeckyDeveloperUpdateModeEnabled();
@@ -103,21 +111,26 @@ export function DeckyUpdateSettingsPanel({ onGamepadDirection, compact = false }
   useEffect(() => setLocalUrl(settings.localUpdateManifestUrl), [settings.localUpdateManifestUrl]);
   const busy = state.status === "checking" || state.status === "downloading" || state.status === "verifying" || state.status === "installing";
   const statusText = getDeckyUpdateStatusText(state);
+  const available = state.status === "updateAvailable" || state.status === "unsupported" || state.status === "error"
+    ? state.available : undefined;
+  const updateSource = developerMode && settings.updateSource === "local" ? "Local feed" : "Stable";
+  const lastChecked = formatLastChecked(state.lastCheckedAt ?? settings.lastUpdateCheckedAt);
   const metadataSize = compact ? steamTheme.type.compact.metadata : steamTheme.type.fullscreen.metadata;
 
   return <section
     onFocusCapture={compact ? (event) => scrollDeckyFocusTargetIntoView(event.target as HTMLElement) : undefined}
-    style={{ ...(compact ? { padding: 0, color: steamTheme.color.textPrimary } : cardStyle), display: "flex", flex: "0 0 auto", flexDirection: "column", gap: 9, minWidth: 0 }} data-achievement-companion-update-settings>
-    <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap", gap: "3px 12px" }}>
+    style={native ? undefined : { ...(compact ? { padding: 0, color: steamTheme.color.textPrimary } : cardStyle), display: "flex", flex: "0 0 auto", flexDirection: "column", gap: 9, minWidth: 0 }} data-achievement-companion-update-settings>
+    {native ? <Field indentLevel={NATIVE_QAM_FIELD_INDENT} label={`Version ${APP_VERSION}`} description={`${updateSource} · Last checked ${lastChecked}`} /> : <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap", gap: "3px 12px" }}>
       {!compact ? <div style={{ color: steamTheme.color.textSecondary, fontSize: metadataSize, fontWeight: steamTheme.type.weight.strong, letterSpacing: ".1em" }}>UPDATES</div> : null}
       <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6, color: steamTheme.color.textSecondary, fontSize: metadataSize }}>
         <span style={{ color: steamTheme.color.textPrimary, fontWeight: steamTheme.type.weight.strong }}>v{APP_VERSION}</span>
-        <span aria-hidden="true">·</span><span>{developerMode && settings.updateSource === "local" ? "Local feed" : "Stable"}</span>
-        <span aria-hidden="true">·</span><span>Last checked {formatLastChecked(state.lastCheckedAt ?? settings.lastUpdateCheckedAt)}</span>
+        <span aria-hidden="true">·</span><span>{updateSource}</span>
+        <span aria-hidden="true">·</span><span>Last checked {lastChecked}</span>
       </div>
-    </div>
+    </div>}
     <UpdateToggle
       compact={compact}
+      native={native}
       label="Automatic Update Checks"
       description="Check daily and when your Deck reconnects to the internet."
       checked={settings.automaticUpdateChecks}
@@ -126,16 +139,24 @@ export function DeckyUpdateSettingsPanel({ onGamepadDirection, compact = false }
         void saveDeckySettings({ ...readDeckySettings(), automaticUpdateChecks });
       }}
     />
-    <div data-achievement-companion-update-variable-content style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      {state.available !== undefined && (state.status === "updateAvailable" || state.status === "unsupported" || state.status === "error") ? <div style={{ padding: 9, border: `1px solid ${steamTheme.status.success.border}`, borderRadius: steamTheme.radius.small, background: steamTheme.status.success.surface }}>
-        <div style={{ color: steamTheme.color.success, fontSize: metadataSize, fontWeight: steamTheme.type.weight.strong }}>UPDATE AVAILABLE · {state.available.version}</div>
-        {state.available.releaseNotes !== undefined ? <div style={{ marginTop: 3, color: steamTheme.color.textSecondary, fontSize: metadataSize, lineHeight: 1.3, overflowWrap: "anywhere" }}>{state.available.releaseNotes}</div> : null}
-      </div> : null}
-      {statusText !== undefined ? <div role="status" style={{ color: state.status === "error" ? steamTheme.color.danger : state.status === "unsupported" ? steamTheme.color.warning : steamTheme.color.textSecondary, fontSize: metadataSize, lineHeight: 1.3, overflowWrap: "anywhere" }}>{statusText}</div> : null}
+    <div data-achievement-companion-update-variable-content style={native ? undefined : { display: "flex", flexDirection: "column", gap: 6 }}>
+      {available === undefined ? null : native ? (
+        <Field indentLevel={NATIVE_QAM_FIELD_INDENT} label={`Update available · ${available.version}`} description={available.releaseNotes} />
+      ) : (
+        <div style={{ padding: 9, border: `1px solid ${steamTheme.status.success.border}`, borderRadius: steamTheme.radius.small, background: steamTheme.status.success.surface }}>
+          <div style={{ color: steamTheme.color.success, fontSize: metadataSize, fontWeight: steamTheme.type.weight.strong }}>UPDATE AVAILABLE · {available.version}</div>
+          {available.releaseNotes !== undefined ? <div style={{ marginTop: 3, color: steamTheme.color.textSecondary, fontSize: metadataSize, lineHeight: 1.3, overflowWrap: "anywhere" }}>{available.releaseNotes}</div> : null}
+        </div>
+      )}
+      {statusText === undefined ? null : native ? (
+        <div role="status"><Field indentLevel={NATIVE_QAM_FIELD_INDENT} description={statusText} /></div>
+      ) : (
+        <div role="status" style={{ color: state.status === "error" ? steamTheme.color.danger : state.status === "unsupported" ? steamTheme.color.warning : steamTheme.color.textSecondary, fontSize: metadataSize, lineHeight: 1.3, overflowWrap: "anywhere" }}>{statusText}</div>
+      )}
     </div>
-    <div data-achievement-companion-update-actions style={{ display: "grid", gridTemplateColumns: "1fr", gap: 6 }}>
-      <UpdateAction compact={compact} disabled={busy} label={state.status === "checking" ? "Checking…" : "Check for Updates"} {...(onGamepadDirection !== undefined ? { onGamepadDirection } : {})} onActivate={() => { void checkForDeckyUpdateManually(); }} />
-      {state.available !== undefined ? <UpdateAction compact={compact} disabled={busy} label={state.status === "downloading" ? "Downloading…" : state.status === "verifying" ? "Verifying…" : state.status === "installing" ? "Installing…" : "Update"} {...(onGamepadDirection !== undefined ? { onGamepadDirection } : {})} onActivate={() => { void verifyAndInstallDeckyUpdate(); }} /> : null}
+    <div data-achievement-companion-update-actions style={native ? undefined : { display: "grid", gridTemplateColumns: "1fr", gap: 6 }}>
+      <UpdateAction compact={compact} native={native} disabled={busy} label={state.status === "checking" ? "Checking…" : "Check for Updates"} {...(onGamepadDirection !== undefined ? { onGamepadDirection } : {})} onActivate={() => { void checkForDeckyUpdateManually(); }} />
+      {state.available !== undefined ? <UpdateAction compact={compact} native={native} disabled={busy} label={state.status === "downloading" ? "Downloading…" : state.status === "verifying" ? "Verifying…" : state.status === "installing" ? "Installing…" : "Update"} {...(onGamepadDirection !== undefined ? { onGamepadDirection } : {})} onActivate={() => { void verifyAndInstallDeckyUpdate(); }} /> : null}
     </div>
     {developerMode && !compact ? <div style={{ display: "flex", flexDirection: "column", gap: 7, paddingTop: 10, borderTop: `1px solid ${steamTheme.color.borderSubtle}` }}>
       <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.fullscreen.metadata, fontWeight: steamTheme.type.weight.strong, letterSpacing: ".1em" }}>DEVELOPER UPDATES</div>

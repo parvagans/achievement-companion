@@ -55,3 +55,50 @@ test("header thumbtack opens the viewer with its own semantic checkpoint", () =>
   assert.equal(rendered.pinnedControl.style.height, 38);
   assert.equal(rendered.pinnedControl.style.background, "transparent");
 });
+
+test("Steam/Decky profile headers use the native section and labeled actions for both providers", () => {
+  for (const provider of ["Steam", "RetroAchievements"]) {
+    const currentGame = provider === "RetroAchievements";
+    const { html, control, pinnedControl } = renderCompactProfileHeader({ provider, native: true, currentGame });
+    assert.ok(html.includes(currentGame ? "<section><h2>Current Game</h2>" : "<section><h2>Continue Playing</h2>"));
+    assert.match(html, /data-ac-native-compact-profile-header="true"/u);
+    assert.equal((html.match(/<button /gu) ?? []).length, 2);
+    assert.match(html, /<button aria-label="Pinned Achievements">.*Pinned Achievements.*<\/button>/u);
+    assert.match(html, /<button aria-label="Open [^"]+ profile full-screen for [^"]+">.*Open Profile.*<\/button>/u);
+    assert.equal(control["aria-label"], "Open " + provider + " profile full-screen for Account name must not appear visually");
+    assert.equal(control.onOKActionDescription, "Open Profile");
+    assert.equal(control.preferredFocus, true);
+    assert.equal(pinnedControl.onOKActionDescription, "Pinned Achievements");
+    assert.equal(pinnedControl.preferredFocus, false);
+  }
+});
+
+test("Steam/Decky profile and pin buttons report their own focus and activation targets and keep Back", () => {
+  for (const provider of ["Steam", "RetroAchievements"]) {
+    const events: unknown[] = [];
+    const rendered = renderCompactProfileHeader({
+      provider, native: true,
+      onActivated: (node) => events.push(["activate", node]),
+      onFocused: (node) => events.push(["focus", node]),
+      onActivate: () => events.push("open profile"),
+      onOpenPinned: (node) => events.push(["open pins", node]),
+      onCancel: () => events.push("back"),
+    });
+    const profile = rendered.nativeTarget("profile button");
+    const pinned = rendered.nativeTarget("pinned achievements button");
+    rendered.attach(profile);
+    rendered.attachPinned(pinned);
+
+    rendered.control.onGamepadFocus({ currentTarget: profile });
+    rendered.control.onClick({ currentTarget: profile });
+    rendered.nativeGroup.onCancel({ preventDefault() {}, stopPropagation() {} });
+    rendered.pinnedControl.onGamepadFocus({ currentTarget: pinned });
+    rendered.pinnedControl.onClick({ currentTarget: pinned });
+    rendered.nativeGroup.onCancel({ preventDefault() {}, stopPropagation() {} });
+
+    assert.deepEqual(events, [
+      ["focus", profile], ["activate", profile], "open profile", "back",
+      ["focus", pinned], ["activate", pinned], ["open pins", pinned], "back",
+    ]);
+  }
+});

@@ -2072,7 +2072,13 @@ test("theme settings default to Blue, preserve Neon, and accept every alternate 
   assert.equal(parseAchievementCompanionSettings('{"theme":"ac-ra-classic"}').theme, "ac-ra-classic");
   assert.equal(parseAchievementCompanionSettings('{"theme":"ac-rosewood"}').theme, "ac-rosewood");
   assert.equal(parseAchievementCompanionSettings('{"theme":"ac-solarized"}').theme, "ac-solarized");
-  assert.equal(parseAchievementCompanionSettings('{"theme":"ac-steam"}').theme, "ac-steam");
+  const steamTheme = parseAchievementCompanionSettings('{"theme":"ac-steam"}');
+  assert.equal(steamTheme.theme, "ac-steam");
+  assert.equal(parseAchievementCompanionSettings(serializeAchievementCompanionSettings(steamTheme)).theme, "ac-steam");
+  const pausedTheme = parseAchievementCompanionSettings('{"theme":"ac-steam-decky","recentAchievementsCount":10,"showGamePageAchievementBadge":false}');
+  assert.equal(pausedTheme.theme, DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.theme);
+  assert.equal(pausedTheme.recentAchievementsCount, 10);
+  assert.equal(pausedTheme.showGamePageAchievementBadge, false);
   assert.equal(parseAchievementCompanionSettings('{"theme":"ac-terminal"}').theme, "ac-terminal");
   assert.equal(parseAchievementCompanionSettings('{"theme":"ac-velvet"}').theme, "ac-velvet");
   assert.equal(parseAchievementCompanionSettings('{"theme":"ac-glacier"}').theme, "ac-blue");
@@ -3580,6 +3586,7 @@ test("compact provider menu nests native theme and badge settings under a sessio
   }
   assert.match(source, /\/\/ \{ data: "ac-dune", label: "Dune" \}/u);
   assert.match(source, /\/\/ \{ data: "ac-pocket-lcd", label: "Pocket LCD" \}/u);
+  assert.match(source, /\/\/ \{ data: "ac-steam-decky", label: "Steam\/Decky" \}/u);
   assert.match(source, /function getPluginSettingsContentCardStyle\(\)[\s\S]*steamRecipes\.card\("compact"\)/u);
   assert.match(source, /function getPluginSettingsDisclosureStyle\([\s\S]*expanded: boolean[\s\S]*borderBottomWidth: expanded \? 0 : 1[\s\S]*borderBottomLeftRadius: expanded \? 0 : cardStyle\.borderRadius[\s\S]*borderBottomRightRadius: expanded \? 0 : cardStyle\.borderRadius/u);
   assert.match(source, /getPluginSettingsDisclosureStyle\(focused, expanded\)/u);
@@ -3599,7 +3606,8 @@ test("compact provider menu nests native theme and badge settings under a sessio
     source,
     /function getGamePageBadgeLabelStyle\(disabled = false\)[\s\S]*steamTheme\.color\.textPrimary/u,
   );
-  assert.match(source, /pluginSettingsExpanded \? \([\s\S]*gamePageBadgeSettingsExpanded \? \(<[\s\S]*Show game page badge/u);
+  assert.match(source, /pluginSettingsExpanded \? \([\s\S]*gamePageBadgeSettingsExpanded \? <GamePageBadgeSettingsFields settings=\{settings\}/u);
+  assert.match(source, /function GamePageBadgeSettingsFields[\s\S]*Show game page badge/u);
   assert.match(
     source,
     /Show game page badge[\s\S]*<GamePageBadgeStyleDropdown[\s\S]*<GamePageBadgeSizeDropdown[\s\S]*<GamePageBadgePositionDropdown/u,
@@ -3795,7 +3803,9 @@ test("legacy provider forms retain their immediate-persistence controls outside 
     /<DeckyProviderSettingsActionRow[\s\S]*label="Recent Achievements count"[\s\S]*<DeckyProviderSettingsActionRow[\s\S]*label="Recently Played count"/u,
   );
   assert.doesNotMatch(steamCredentialsFormSource, /Include played free games/u);
-  assert.doesNotMatch(steamCredentialsFormSource, /DropdownItem|\bDropdown\b/);
+  const legacySteamCredentials = steamCredentialsFormSource.slice(steamCredentialsFormSource.indexOf("  if (compactSurface) {"));
+  assert.match(legacySteamCredentials, /<TextField[\s\S]*label=\{fieldSpecs.language.label\}/u);
+  assert.doesNotMatch(legacySteamCredentials, /DropdownItem|\bDropdown\b/);
   assert.match(fullscreenActionControlsSource, /import \{[^}]*\bFocusable\b[^}]*\btype FocusableProps\b[^}]*\} from "@decky\/ui"/u);
   assert.doesNotMatch(
     `${retroAchievementsProviderSettingsSource}\n${steamCredentialsFormSource}`,
@@ -3886,7 +3896,8 @@ test("provider setup and current settings actions use focusable controls", () =>
   assert.match(fullscreenActionControlsSource, /import \{[^}]*\bFocusable\b[^}]*\btype FocusableProps\b[^}]*\} from "@decky\/ui"/u);
   assert.doesNotMatch(fullscreenSettingsSource, /<SteamSettingsSectionPill title="Updates"/u);
   assert.match(fullscreenAboutSource, /<DeckyUpdateSettingsPanel onGamepadDirection=\{handleCardDirection\} \/>/u);
-  assert.doesNotMatch(fullscreenSettingsSource, /DeckyActionButtonItem|ButtonItem/);
+  assert.doesNotMatch(fullscreenSettingsSource, /DeckyActionButtonItem/);
+  assert.match(fullscreenSettingsSource, /if \(native\) \{[\s\S]*return <ButtonItem[\s\S]*return <Focusable/u);
   assert.match(
     providerSettingsActionRowSource,
     /import \{ Focusable, type FocusableProps, PanelSectionRow \} from "@decky\/ui"/u,
@@ -3941,7 +3952,8 @@ test("provider setup and current settings actions use focusable controls", () =>
     retroAchievementsProviderSettingsSource,
     /<DeckyProviderSettingsActionRow[\s\S]*label="Recent Achievements count"[\s\S]*label="Recently Played count"/u,
   );
-  assert.doesNotMatch(retroAchievementsProviderSettingsSource, /DeckyActionButtonItem|ButtonItem/);
+  assert.doesNotMatch(retroAchievementsProviderSettingsSource, /DeckyActionButtonItem/);
+  assert.match(retroAchievementsProviderSettingsSource, /if \(native\) return <ButtonItem[\s\S]*return <Focusable/u);
   assert.doesNotMatch(retroAchievementsProviderSettingsSource, /<ToggleField[\s\S]*label="Show subsets"/u);
 
   assert.doesNotMatch(

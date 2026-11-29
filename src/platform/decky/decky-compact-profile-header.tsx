@@ -1,26 +1,58 @@
 import { DeckyUpNextPinIcon } from "./decky-up-next-pin-icon";
-import { Focusable } from "@decky/ui";
+import { Focusable, PanelSection } from "@decky/ui";
 import { useRef, useState } from "react";
 import type { NormalizedProfile } from "@core/domain";
 import type { DeckyCompactUpNextFocusTargetProps } from "./decky-compact-up-next-card";
 import { addProfileAvatarCacheBustParam } from "./decky-avatar-cache-busting";
 import { DeckyRetroAchievementsActiveGameDot } from "./decky-retroachievements-active-game-dot";
 import { scrollDeckyFocusTargetToTop } from "./decky-focus-scroll";
+import { DeckyNativeProviderMenuButton } from "./decky-native-provider-menu-button";
 import { useDeckyVisualFocusState } from "./decky-visual-focus-state";
 import { achievementCompanionQamTheme as theme, getQamCompactFocusControlStyle } from "./decky-qam-theme";
 
-/** Account navigation stays mounted independently of recommendation availability. */
-export function DeckyCompactProfileHeader({ identity, providerName, refreshedAt, currentGame = false, onActivate, onCancel, targetProps, pinnedTargetProps, onOpenPinned }: {
+interface DeckyCompactProfileHeaderProps {
   readonly identity: NormalizedProfile["identity"];
   readonly providerName: string;
   readonly refreshedAt: number | undefined;
   readonly currentGame?: boolean;
+  readonly native?: boolean;
   readonly onActivate: () => void;
   readonly onCancel: () => void;
   readonly targetProps: DeckyCompactUpNextFocusTargetProps;
   readonly pinnedTargetProps: DeckyCompactUpNextFocusTargetProps;
   readonly onOpenPinned: (anchor: HTMLDivElement) => void;
-}): JSX.Element {
+}
+
+/** Account navigation stays mounted independently of recommendation availability. */
+export function DeckyCompactProfileHeader(props: DeckyCompactProfileHeaderProps): JSX.Element {
+  if (!props.native) return <ThemedCompactProfileHeader {...props} />;
+
+  const { currentGame, identity, providerName, targetProps, pinnedTargetProps, onActivate, onCancel, onOpenPinned } = props;
+  return <Focusable data-ac-compact-profile-header data-ac-native-compact-profile-header="true"
+    flow-children="column" tabIndex={-1} onCancel={(event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      onCancel();
+    }}>
+
+    <PanelSection title={currentGame ? "Current Game" : "Continue Playing"}>
+      <DeckyNativeProviderMenuButton label="Pinned Achievements" actionDescription="Pinned Achievements"
+        elementRef={pinnedTargetProps.elementRef} preferredFocus={pinnedTargetProps.preferredFocus}
+        onFocused={pinnedTargetProps.onFocused}
+        onSelect={(target) => { pinnedTargetProps.onActivated(target); onOpenPinned(target); }}
+      />
+      <DeckyNativeProviderMenuButton label="Open Profile" ariaLabel={`Open ${providerName} profile full-screen for ${identity.displayName}`}
+        actionDescription="Open Profile" elementRef={targetProps.elementRef} preferredFocus={targetProps.preferredFocus}
+        onFocused={targetProps.onFocused}
+        onSelect={(target) => { targetProps.onActivated(target); onActivate(); }}
+      />
+    </PanelSection>
+  </Focusable>;
+}
+
+function ThemedCompactProfileHeader({
+  identity, providerName, refreshedAt, currentGame = false, onActivate, onCancel, targetProps, pinnedTargetProps, onOpenPinned,
+}: DeckyCompactProfileHeaderProps): JSX.Element {
   const ref = useRef<HTMLDivElement | null>(null);
   const generation = useRef(0);
   const [focused, setFocused] = useState(false);

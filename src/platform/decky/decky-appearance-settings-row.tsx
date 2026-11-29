@@ -3,8 +3,11 @@ import type { ReactNode } from "react";
 import { getCompactAppearanceValueLabel, getNativeAppearanceSettingsRowsCss } from "./decky-appearance-settings-layout";
 
 /** Informational layout owner only; the existing native Field and its controls own focus. */
-export function DeckyAppearanceSettingsRow({ children }: { readonly children: ReactNode }): JSX.Element {
-  return <div data-ac-appearance-row data-ac-game-page-badge-dropdown="true">{children}</div>;
+export function DeckyAppearanceSettingsRow({ children, native = false }: {
+  readonly children: ReactNode;
+  readonly native?: boolean;
+}): JSX.Element {
+  return <div data-ac-appearance-row={native ? undefined : true} data-ac-game-page-badge-dropdown={native ? undefined : "true"}>{children}</div>;
 }
 
 export function DeckyAppearanceSettingsRowsStyle(): JSX.Element {

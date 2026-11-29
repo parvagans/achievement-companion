@@ -704,7 +704,7 @@ export function achievementCompanionThemeUsesDarkText(theme: AchievementCompanio
   return (red * 0.2126 + green * 0.7152 + blue * 0.0722) / 255 < 0.5;
 }
 
-const themedThemeIds = new Set<string>(["ac-blue", "ac-glacier", ...Object.keys(THEME_VARIABLES)]);
+const themedThemeIds = new Set<string>(["ac-blue", "ac-glacier", "ac-steam-decky", ...Object.keys(THEME_VARIABLES)]);
 
 const themedDocuments = new Set<Document>();
 

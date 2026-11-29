@@ -1,6 +1,6 @@
 import { DeckySettingsStyles } from "../../decky-settings-styles";
 import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from "react";
-import { Focusable, PanelSection, PanelSectionRow, ScrollPanel, type GamepadEvent } from "@decky/ui";
+import { ButtonItem, DialogControlsSection, DialogControlsSectionHeader, Field, Focusable, PanelSection, PanelSectionRow, ScrollPanel, type GamepadEvent } from "@decky/ui";
 import {
   ACHIEVEMENT_COMPANION_COUNT_OPTIONS,
   ACTIVITY_CALENDAR_WEEK_OPTIONS,
@@ -45,6 +45,7 @@ export interface DeckyFullScreenProviderSettingsPageProps {
   readonly providerId: string;
   readonly onBack: () => void;
   readonly inProviderSwitcher?: boolean;
+  readonly embeddedAdvanced?: boolean;
   readonly onRebuildSubsetIndex?: () => Promise<void> | void;
   readonly onOpenExternalUrl?: (url: string) => void;
   readonly onOpenGeneralSettings?: () => void;
@@ -88,16 +89,19 @@ function getNextCountOption(current: AchievementCompanionCount): AchievementComp
   return ACHIEVEMENT_COMPANION_COUNT_OPTIONS[(currentIndex + 1) % ACHIEVEMENT_COMPANION_COUNT_OPTIONS.length]!;
 }
 
-function SettingsHeading({ children }: { readonly children: string }): JSX.Element {
+function SettingsHeading({ children, native = false }: { readonly children: string; readonly native?: boolean }): JSX.Element {
+  if (native) return <DialogControlsSectionHeader>{children}</DialogControlsSectionHeader>;
   return <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.fullscreen.metadata, fontWeight: steamTheme.type.weight.strong, letterSpacing: ".1em", lineHeight: 1.3 }}>{children}</div>;
 }
 
-function SettingsGroup({ title, status, children, first = false }: {
+function SettingsGroup({ title, status, children, first = false, native = false }: {
   readonly title: string;
   readonly status?: string;
   readonly children: ReactNode;
   readonly first?: boolean;
+  readonly native?: boolean;
 }): JSX.Element {
+  if (native) return <DialogControlsSection><SettingsHeading native>{title}</SettingsHeading>{children}</DialogControlsSection>;
   return <section aria-label={title} style={{ display: "flex", flexDirection: "column", gap: 8, padding: first ? "2px 0 16px" : "16px 0", borderTop: first ? undefined : `1px solid ${steamTheme.color.borderSubtle}` }}>
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minWidth: 0 }}>
       <SettingsHeading>{title}</SettingsHeading>
@@ -108,7 +112,7 @@ function SettingsGroup({ title, status, children, first = false }: {
 }
 
 
-function SettingsActionRow({ title, subtitle, metadata, icon, disabled = false, danger = false, success = false, onActivate, onGamepadDirection }: {
+function SettingsActionRow({ title, subtitle, metadata, icon, disabled = false, danger = false, success = false, onActivate, onGamepadDirection, native = false }: {
   readonly title: string;
   readonly subtitle?: string;
   readonly metadata?: string;
@@ -118,8 +122,13 @@ function SettingsActionRow({ title, subtitle, metadata, icon, disabled = false, 
   readonly success?: boolean;
   readonly onActivate?: () => void;
   readonly onGamepadDirection?: (event: GamepadEvent) => void;
+  readonly native?: boolean;
 }): JSX.Element {
   const interactive = onActivate !== undefined && !disabled;
+  if (native) return <ButtonItem layout="below" disabled={!interactive}
+    {...(subtitle !== undefined ? { description: subtitle } : {})} {...(onActivate !== undefined ? { onClick: onActivate } : {})}>
+    {title}
+  </ButtonItem>;
   const color = danger ? steamTheme.color.danger : success ? steamTheme.color.success : steamTheme.color.textPrimary;
   const subtitleColor = danger ? steamTheme.status.danger.text : success ? steamTheme.status.success.text : steamTheme.color.textSecondary;
   const iconFilter = danger ? steamTheme.iconFilter.danger : success ? steamTheme.iconFilter.success : steamTheme.iconFilter.accent;
@@ -138,7 +147,7 @@ function SettingsActionRow({ title, subtitle, metadata, icon, disabled = false, 
   </Focusable>;
 }
 
-export function DeckyRetroAchievementsProviderSettingsPage({ providerId, onBack, inProviderSwitcher = false, onRebuildSubsetIndex, onOpenExternalUrl, onOpenGeneralSettings }: DeckyFullScreenProviderSettingsPageProps): JSX.Element {
+export function DeckyRetroAchievementsProviderSettingsPage({ providerId, onBack, inProviderSwitcher = false, embeddedAdvanced = false, onRebuildSubsetIndex, onOpenExternalUrl, onOpenGeneralSettings }: DeckyFullScreenProviderSettingsPageProps): JSX.Element {
   const pageRef = useRef<HTMLDivElement>(null);
   const restoringFromWeb = isDeckyProviderSettingsWebReturnPending("retroachievements");
   useDeckyProviderSettingsWebReturnFocus(pageRef, "retroachievements");
@@ -153,10 +162,10 @@ export function DeckyRetroAchievementsProviderSettingsPage({ providerId, onBack,
   const providerLabel = providerId === RETROACHIEVEMENTS_PROVIDER_ID ? "RetroAchievements" : providerId;
 
   useLayoutEffect(() => {
-    if (!inProviderSwitcher) return;
+    if (!inProviderSwitcher || embeddedAdvanced) return;
     const ownerWindow = pageRef.current?.ownerDocument.defaultView;
     if (ownerWindow !== undefined && ownerWindow !== null) setViewportHeight(ownerWindow.innerHeight);
-  }, [inProviderSwitcher]);
+  }, [inProviderSwitcher, embeddedAdvanced]);
 
   const updateSettings = (updater: (current: AchievementCompanionSettings) => AchievementCompanionSettings): void => {
     void saveDeckySettings(updater(readDeckySettings()));
@@ -177,7 +186,7 @@ export function DeckyRetroAchievementsProviderSettingsPage({ providerId, onBack,
   const handleColumnDirection = (event: GamepadEvent): void => handleDeckySettingsDirection(pageRef.current, event);
 
   useLayoutEffect(() => {
-    if (!inProviderSwitcher || restoringFromWeb) return;
+    if (!inProviderSwitcher || embeddedAdvanced || restoringFromWeb) return;
     const page = pageRef.current; const ownerWindow = page?.ownerDocument.defaultView;
     if (page === null || page === undefined || ownerWindow === null || ownerWindow === undefined) return;
     const frame = ownerWindow.requestAnimationFrame(() => {
@@ -186,7 +195,7 @@ export function DeckyRetroAchievementsProviderSettingsPage({ providerId, onBack,
       }
     });
     return () => ownerWindow.cancelAnimationFrame(frame);
-  }, [inProviderSwitcher, restoringFromWeb]);
+  }, [inProviderSwitcher, embeddedAdvanced, restoringFromWeb]);
 
   const refreshRetroAchievements = async (): Promise<void> => {
     setRefreshOperation("refreshing");
@@ -214,7 +223,7 @@ export function DeckyRetroAchievementsProviderSettingsPage({ providerId, onBack,
       </div>
     </TopAlignedScrollViewport>
   );
-  if (!inProviderSwitcher) return <ScrollPanel>{legacyContent}</ScrollPanel>;
+  if (!inProviderSwitcher && !embeddedAdvanced) return <ScrollPanel>{legacyContent}</ScrollPanel>;
 
   const refreshAction = getRetroAchievementsRefreshActionPresentation(refreshOperation);
   const subsetMessage = subsetIndexOperation === "refreshed" ? "The next base-game page will verify its subset links again." : subsetIndexOperation === "error" ? "Unable to prepare the subset recheck." : "Use this if a subset is missing or moved.";
@@ -226,6 +235,37 @@ export function DeckyRetroAchievementsProviderSettingsPage({ providerId, onBack,
     ? `Credentials saved · ${providerConfig.username}`
     : providerConfig?.username.trim().length ? "API key needed" : "Not configured";
 
+  const signOutAction = <SettingsActionRow native={embeddedAdvanced} title={signOutOperation === "signing-out" ? "Signing out…" : signOutArmed ? "Press again to sign out" : "Sign Out of RetroAchievements"} subtitle={signOutOperation === "signed-out" ? "Signed out." : signOutOperation === "error" ? "Unable to sign out right now." : "Remove the saved account and cached data from this device."} icon={infoIconUrl} danger disabled={signOutOperation === "signing-out" || providerConfig === undefined} onGamepadDirection={onGamepadDirection} onActivate={() => { void signOut(); }} />;
+  const advancedSettings = <>
+    <SettingsGroup native={embeddedAdvanced} title="PROFILE">
+      {embeddedAdvanced ? <Field description="Applies to compact and full-screen RetroAchievements profiles." /> : <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.fullscreen.metadata, lineHeight: 1.3 }}>Applies to compact and full-screen RetroAchievements profiles.</div>}
+      <DeckySettingsDropdown native={embeddedAdvanced} themeVariant="ra" label="Rank Display" value={settings.retroAchievementsRankDisplay} options={RA_RANK_OPTIONS} formatOption={(rank) => rank === "site" ? "Site Rank" : "Casual Rank"} onChange={(retroAchievementsRankDisplay) => updateSettings((current) => ({ ...current, retroAchievementsRankDisplay }))} onGamepadDirection={onGamepadDirection} />
+      <DeckySettingsDropdown native={embeddedAdvanced} themeVariant="ra" label="Achievement Mode" value={settings.retroAchievementsAchievementMode} options={RA_ACHIEVEMENT_MODE_OPTIONS} formatOption={(mode) => mode === "hardcore" ? "Hardcore" : mode === "softcore" ? "Softcore" : "Both"} onChange={(retroAchievementsAchievementMode) => updateSettings((current) => ({ ...current, retroAchievementsAchievementMode }))} onGamepadDirection={onGamepadDirection} />
+    </SettingsGroup>
+    <SettingsGroup native={embeddedAdvanced} title="FULL-SCREEN GAMES">
+      <DeckySettingsDropdown native={embeddedAdvanced} themeVariant="ra" label="Default game goal" description="Beat prioritizes progression and win conditions. Master considers the full set. Override this for any game in its Overview Actions menu; recorded awards stay unchanged." value={overviewPreferences.globalRetroAchievementsGoal} options={["beat", "master"] as const} formatOption={(goal) => goal === "beat" ? "Beat" : "Master"} onChange={overviewPreferences.setGlobalRetroAchievementsGoal} onGamepadDirection={onGamepadDirection} />
+    </SettingsGroup>
+    <SettingsGroup native={embeddedAdvanced} title="ACTIVITY">
+      <SettingsHeading native={embeddedAdvanced}>FULL-SCREEN</SettingsHeading>
+      <DeckySettingsDropdown native={embeddedAdvanced} themeVariant="ra" label="Activity Calendar" description="Choose how many weeks of achievement activity the full-screen calendar shows." value={settings.retroAchievementsFullscreenActivityCalendarWeeks} options={ACTIVITY_CALENDAR_WEEK_OPTIONS} formatOption={(weeks) => `${weeks} weeks`} onChange={saveFullscreenCalendarWeeks} onGamepadDirection={onGamepadDirection} />
+      <DeckySettingsDropdown native={embeddedAdvanced} themeVariant="ra" label="Recent Activity graph" description="Choose the time range and bar grouping for the full-screen Activity graph." value={settings.retroAchievementsFullscreenRecentActivityInterval} options={RECENT_ACTIVITY_INTERVAL_OPTIONS} formatOption={formatRecentActivityInterval} onChange={saveRecentActivityInterval} onGamepadDirection={onGamepadDirection} />
+      <SettingsHeading native={embeddedAdvanced}>COMPACT PROFILE</SettingsHeading>
+      <DeckySettingsDropdown native={embeddedAdvanced} themeVariant="ra" label="Recent Activity" description="Number of recent achievement unlocks shown on the compact profile." value={providerRecentAchievementsCount} options={ACHIEVEMENT_COMPANION_COUNT_OPTIONS} onChange={(recentAchievementsCount) => { updateSettings((current) => ({ ...current, recentAchievementsCount })); persistProviderCounts({ recentAchievementsCount }); }} onGamepadDirection={onGamepadDirection} />
+      <DeckySettingsDropdown native={embeddedAdvanced} themeVariant="ra" label="Recently Played" description="Number of recently played games shown on the compact profile." value={providerRecentlyPlayedCount} options={ACHIEVEMENT_COMPANION_COUNT_OPTIONS} onChange={(recentlyPlayedCount) => { updateSettings((current) => ({ ...current, recentlyPlayedCount })); persistProviderCounts({ recentlyPlayedCount }); }} onGamepadDirection={onGamepadDirection} />
+      <DeckySettingsDropdown native={embeddedAdvanced} themeVariant="ra" label="Activity Calendar" description="Choose how many weeks of achievement activity the compact calendar shows." value={settings.retroAchievementsCompactActivityCalendarWeeks} options={ACTIVITY_CALENDAR_WEEK_OPTIONS} formatOption={(weeks) => `${weeks} weeks`} onChange={saveCompactCalendarWeeks} onGamepadDirection={onGamepadDirection} />
+    </SettingsGroup>
+    <SettingsGroup native={embeddedAdvanced} title="DATA & SYNC">
+      <SettingsActionRow native={embeddedAdvanced} title={refreshAction.title} {...(providerConfig?.hasApiKey === true ? {} : { subtitle: "Save an API key to enable refresh." })} success={refreshAction.success} danger={refreshAction.danger} icon={refreshAction.success ? checkCircleIconUrl : refreshIconUrl} disabled={refreshOperation === "refreshing" || providerConfig?.hasApiKey !== true} onGamepadDirection={onGamepadDirection} onActivate={() => { void refreshRetroAchievements(); }} />
+      <SettingsActionRow native={embeddedAdvanced} title={subsetIndexOperation === "refreshing" ? "Preparing subset recheck" : "Recheck subset links on next game open"} subtitle={subsetMessage} icon={refreshIconUrl} disabled={onRebuildSubsetIndex === undefined || subsetIndexOperation === "refreshing"} onGamepadDirection={onGamepadDirection} onActivate={() => { void rebuildSubsetIndex(); }} />
+      {embeddedAdvanced ? <SettingsGroup native title="Danger Zone">{signOutAction}</SettingsGroup> : <div data-settings-danger-zone style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8, paddingTop: 14, borderTop: `1px solid ${steamTheme.color.borderSubtle}` }}>
+        <SettingsHeading native={embeddedAdvanced}>DANGER ZONE</SettingsHeading>
+        {signOutAction}
+        </div>}
+    </SettingsGroup>
+  </>;
+
+  if (embeddedAdvanced) return advancedSettings;
+
   return <div ref={pageRef} className="ac-ra-fullscreen-settings-page" data-ac-steam-theme="fullscreen" style={{ position: "relative", height: viewportHeight ?? "100vh", flexShrink: 0, minHeight: 0, overflow: "hidden", padding: "calc(env(safe-area-inset-top, 0px) + 43px) 12px 50px", boxSizing: "border-box", color: steamTheme.color.textPrimary, background: steamTheme.surface.page, fontFamily: steamTheme.type.fontFamily }}>
     <DeckySettingsStyles /><DeckyFocusStyles />
     <div style={{ height: "100%", minHeight: 0, display: "flex", flexDirection: "column", gap: 6 }}>
@@ -235,31 +275,7 @@ export function DeckyRetroAchievementsProviderSettingsPage({ providerId, onBack,
         <SettingsGroup title="ACCOUNT" status={accountStatus} first>
           <DeckyRetroAchievementsCredentialsForm config={providerConfig} statusLabel="Account status" saveLabel="Save account settings" useSharedFullscreenFooter {...(onOpenExternalUrl !== undefined ? { onOpenExternalUrl } : {})} onGamepadDirection={onGamepadDirection} onSave={(nextConfig, apiKeyDraft) => writeDeckyRetroAchievementsProviderConfig({ ...nextConfig, recentAchievementsCount: providerConfig?.recentAchievementsCount ?? settings.recentAchievementsCount, recentlyPlayedCount: providerConfig?.recentlyPlayedCount ?? settings.recentlyPlayedCount }, apiKeyDraft)} />
         </SettingsGroup>
-        <SettingsGroup title="PROFILE">
-          <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.fullscreen.metadata, lineHeight: 1.3 }}>Applies to compact and full-screen RetroAchievements profiles.</div>
-        <DeckySettingsDropdown themeVariant="ra" label="Rank Display" value={settings.retroAchievementsRankDisplay} options={RA_RANK_OPTIONS} formatOption={(rank) => rank === "site" ? "Site Rank" : "Casual Rank"} onChange={(retroAchievementsRankDisplay) => updateSettings((current) => ({ ...current, retroAchievementsRankDisplay }))} onGamepadDirection={onGamepadDirection} />
-        <DeckySettingsDropdown themeVariant="ra" label="Achievement Mode" value={settings.retroAchievementsAchievementMode} options={RA_ACHIEVEMENT_MODE_OPTIONS} formatOption={(mode) => mode === "hardcore" ? "Hardcore" : mode === "softcore" ? "Softcore" : "Both"} onChange={(retroAchievementsAchievementMode) => updateSettings((current) => ({ ...current, retroAchievementsAchievementMode }))} onGamepadDirection={onGamepadDirection} />
-        </SettingsGroup>
-        <SettingsGroup title="FULL-SCREEN GAMES">
-          <DeckySettingsDropdown themeVariant="ra" label="Default game goal" description="Beat prioritizes progression and win conditions. Master considers the full set. Override this for any game in its Overview Actions menu; recorded awards stay unchanged." value={overviewPreferences.globalRetroAchievementsGoal} options={["beat", "master"] as const} formatOption={(goal) => goal === "beat" ? "Beat" : "Master"} onChange={overviewPreferences.setGlobalRetroAchievementsGoal} onGamepadDirection={onGamepadDirection} />
-        </SettingsGroup>
-        <SettingsGroup title="ACTIVITY">
-          <SettingsHeading>FULL-SCREEN</SettingsHeading>
-        <DeckySettingsDropdown themeVariant="ra" label="Activity Calendar" description="Choose how many weeks of achievement activity the full-screen calendar shows." value={settings.retroAchievementsFullscreenActivityCalendarWeeks} options={ACTIVITY_CALENDAR_WEEK_OPTIONS} formatOption={(weeks) => `${weeks} weeks`} onChange={saveFullscreenCalendarWeeks} onGamepadDirection={onGamepadDirection} />
-        <DeckySettingsDropdown themeVariant="ra" label="Recent Activity graph" description="Choose the time range and bar grouping for the full-screen Activity graph." value={settings.retroAchievementsFullscreenRecentActivityInterval} options={RECENT_ACTIVITY_INTERVAL_OPTIONS} formatOption={formatRecentActivityInterval} onChange={saveRecentActivityInterval} onGamepadDirection={onGamepadDirection} />
-          <SettingsHeading>COMPACT PROFILE</SettingsHeading>
-        <DeckySettingsDropdown themeVariant="ra" label="Recent Activity" description="Number of recent achievement unlocks shown on the compact profile." value={providerRecentAchievementsCount} options={ACHIEVEMENT_COMPANION_COUNT_OPTIONS} onChange={(recentAchievementsCount) => { updateSettings((current) => ({ ...current, recentAchievementsCount })); persistProviderCounts({ recentAchievementsCount }); }} onGamepadDirection={onGamepadDirection} />
-        <DeckySettingsDropdown themeVariant="ra" label="Recently Played" description="Number of recently played games shown on the compact profile." value={providerRecentlyPlayedCount} options={ACHIEVEMENT_COMPANION_COUNT_OPTIONS} onChange={(recentlyPlayedCount) => { updateSettings((current) => ({ ...current, recentlyPlayedCount })); persistProviderCounts({ recentlyPlayedCount }); }} onGamepadDirection={onGamepadDirection} />
-        <DeckySettingsDropdown themeVariant="ra" label="Activity Calendar" description="Choose how many weeks of achievement activity the compact calendar shows." value={settings.retroAchievementsCompactActivityCalendarWeeks} options={ACTIVITY_CALENDAR_WEEK_OPTIONS} formatOption={(weeks) => `${weeks} weeks`} onChange={saveCompactCalendarWeeks} onGamepadDirection={onGamepadDirection} />
-        </SettingsGroup>
-        <SettingsGroup title="DATA & SYNC">
-          <SettingsActionRow title={refreshAction.title} {...(providerConfig?.hasApiKey === true ? {} : { subtitle: "Save an API key to enable refresh." })} success={refreshAction.success} danger={refreshAction.danger} icon={refreshAction.success ? checkCircleIconUrl : refreshIconUrl} disabled={refreshOperation === "refreshing" || providerConfig?.hasApiKey !== true} onGamepadDirection={onGamepadDirection} onActivate={() => { void refreshRetroAchievements(); }} />
-          <SettingsActionRow title={subsetIndexOperation === "refreshing" ? "Preparing subset recheck" : "Recheck subset links on next game open"} subtitle={subsetMessage} icon={refreshIconUrl} disabled={onRebuildSubsetIndex === undefined || subsetIndexOperation === "refreshing"} onGamepadDirection={onGamepadDirection} onActivate={() => { void rebuildSubsetIndex(); }} />
-          <div data-settings-danger-zone style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8, paddingTop: 14, borderTop: `1px solid ${steamTheme.color.borderSubtle}` }}>
-            <SettingsHeading>DANGER ZONE</SettingsHeading>
-            <SettingsActionRow title={signOutOperation === "signing-out" ? "Signing out…" : signOutArmed ? "Press again to sign out" : "Sign Out of RetroAchievements"} subtitle={signOutOperation === "signed-out" ? "Signed out." : signOutOperation === "error" ? "Unable to sign out right now." : "Remove the saved account and cached data from this device."} icon={infoIconUrl} danger disabled={signOutOperation === "signing-out" || providerConfig === undefined} onGamepadDirection={onGamepadDirection} onActivate={() => { void signOut(); }} />
-          </div>
-        </SettingsGroup>
+        {advancedSettings}
       </div></DeckySettingsSection>
     </div>
   </div>;

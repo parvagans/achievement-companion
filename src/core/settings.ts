@@ -31,9 +31,11 @@ export type GamePageUpNextPreview = (typeof GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS)[n
 export const ACHIEVEMENT_COMPANION_THEME_OPTIONS = [
   "ac-arcade", "ac-aurora", "ac-blue", "ac-carbon", "ac-dune", "ac-ember", "ac-galaxy", "ac-grove",
   "ac-halloween", "ac-neon", "ac-onyx", "ac-paper", "ac-pocket-lcd", "ac-ra-classic", "ac-rosewood",
-  "ac-solarized", "ac-steam", "ac-terminal", "ac-velvet",
+  "ac-solarized", "ac-steam",
+  // "ac-steam-decky", // Paused while the native Quick Access theme is in development.
+  "ac-terminal", "ac-velvet",
 ] as const;
-export type AchievementCompanionTheme = (typeof ACHIEVEMENT_COMPANION_THEME_OPTIONS)[number];
+export type AchievementCompanionTheme = (typeof ACHIEVEMENT_COMPANION_THEME_OPTIONS)[number] | "ac-steam-decky";
 
 export const GAME_PAGE_ACHIEVEMENT_BADGE_POSITION_OPTIONS = [
   "top-left",
@@ -167,9 +169,7 @@ function normalizeCount(value: unknown, fallback: AchievementCompanionCount): Ac
 }
 
 function normalizeTheme(value: unknown): AchievementCompanionTheme {
-  return ACHIEVEMENT_COMPANION_THEME_OPTIONS.includes(value as AchievementCompanionTheme)
-    ? value as AchievementCompanionTheme
-    : "ac-blue";
+  return ACHIEVEMENT_COMPANION_THEME_OPTIONS.find((theme) => theme === value) ?? DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.theme;
 }
 
 function normalizeActivityCalendarWeeks(value: unknown, fallback: ActivityCalendarWeeks): ActivityCalendarWeeks {
