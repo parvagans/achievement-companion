@@ -1,3 +1,4 @@
+import { nativeSteamText as t, readNativeSteamLocale } from "./native-localization";
 import { useEffect, useMemo, useReducer, useState } from "react";
 import { Focusable } from "@decky/ui";
 import type { GameDetailSnapshot } from "@core/domain";
@@ -35,11 +36,11 @@ export function DeckyRetroAchievementsCommunityResource({ snapshot, primitives, 
     const models = buildNativeRetroAchievementsCommunityModels({ stats,
       ...(achievementsAvailableSince !== undefined ? { achievementsAvailableSince } : {}),
     });
-    if (models !== undefined) return <>{warning !== undefined ? <Focusable role="status">{warning}</Focusable> : null}<DeckyNativeRetroAchievementsCommunity models={models} primitives={primitives} /></>;
+    if (models !== undefined) return <>{warning !== undefined ? <Focusable role="status">{t("communityRefreshFailed")}</Focusable> : null}<DeckyNativeRetroAchievementsCommunity models={models} primitives={primitives} /></>;
     const { Section, Body } = primitives;
     return <Section label="RetroAchievements" availableOffline showRule><Body>
-      <Focusable role="status">{loading ? "Loading community data…" : state.error?.userMessage ?? "Community statistics are unavailable for this game."}</Focusable>
-      {!loading ? <Focusable role="button" onActivate={() => setAttempt((value) => value + 1)}>Retry community data</Focusable> : null}
+      <Focusable role="status">{loading ? t("communityLoading") : (readNativeSteamLocale() === "en" ? state.error?.userMessage : undefined) ?? t("communityUnavailable")}</Focusable>
+      {!loading ? <Focusable role="button" onActivate={() => setAttempt((value) => value + 1)}>{t("communityRetry")}</Focusable> : null}
     </Body></Section>;
   }
   if (stats !== undefined) return <div style={{ padding: "calc(env(safe-area-inset-top, 0px) + 42px) 12px 0", boxSizing: "border-box" }}>{warning !== undefined ? <div role="status">{warning}</div> : null}<DeckyRetroAchievementsGameCommunitySection stats={stats} snapshot={snapshot} focusable={!sectionOwnsFocus} /></div>;

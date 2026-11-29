@@ -85,7 +85,10 @@ export function hasDisplayableRetroAchievementsCommunityStats(stats: GameCommuni
   ].some((value) => value !== undefined && Number.isFinite(value)) || hasValidMasteryRate;
 }
 
-export function formatRetroAchievementsCommunityDuration(seconds: number | undefined): string | undefined {
+export function formatRetroAchievementsCommunityDuration(
+  seconds: number | undefined,
+  format: (count: number, unit: "days" | "hours" | "minutes") => string = (count, unit) => `${count}${{ days: "d", hours: "h", minutes: "m" }[unit]}`,
+): string | undefined {
   if (seconds === undefined || !Number.isFinite(seconds) || seconds <= 0) {
     return undefined;
   }
@@ -95,10 +98,10 @@ export function formatRetroAchievementsCommunityDuration(seconds: number | undef
   const hours = Math.floor((minutes % 1440) / 60);
   const remainingMinutes = minutes % 60;
   if (days > 0) {
-    return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
+    return hours > 0 ? `${format(days, "days")} ${format(hours, "hours")}` : format(days, "days");
   }
   if (hours > 0) {
-    return remainingMinutes > 0 ? `${hours}h ${remainingMinutes}m` : `${hours}h`;
+    return remainingMinutes > 0 ? `${format(hours, "hours")} ${format(remainingMinutes, "minutes")}` : format(hours, "hours");
   }
-  return `${Math.max(1, remainingMinutes)}m`;
+  return format(Math.max(1, remainingMinutes), "minutes");
 }

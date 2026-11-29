@@ -1,5 +1,5 @@
 import type { NormalizedAchievement } from "@core/domain";
-import { getAchievementTypeBadgeDescriptor, getNativeAchievementTypeLabelStyle } from "./decky-achievement-type-badge";
+import { getAchievementTypeBadgeDescriptor, getNativeAchievementTypeLabel, getNativeAchievementTypeLabelStyle } from "./decky-achievement-type-badge";
 import { nativeAchievementId } from "./decky-native-achievement-jump";
 
 const ROW_SELECTOR = "div[style*='position: absolute']";
@@ -49,19 +49,20 @@ export function observeNativeAchievementClassifications(
       const title = achievement === undefined ? undefined : [...card.querySelectorAll<HTMLElement>("div")].find((element) =>
         element.children.length === 0 && element.textContent?.trim() === achievement.title,
       );
-      if (descriptor === undefined || !isListRow || title === undefined) {
+      const localizedLabel = getNativeAchievementTypeLabel(achievement?.classification);
+      if (descriptor === undefined || localizedLabel === undefined || !isListRow || title === undefined) {
         clear(card);
         continue;
       }
       const current = decorated.get(card);
       if (current !== undefined && current.label.parentElement === card && current.title === title
         && current.label.dataset["achievementCompanionClassificationId"] === id
-        && current.label.textContent === descriptor.label) continue;
+        && current.label.textContent === localizedLabel) continue;
       clear(card);
 
       const label = document.createElement("span");
       label.dataset["achievementCompanionClassificationId"] = id;
-      label.textContent = descriptor.label;
+      label.textContent = localizedLabel;
       Object.assign(label.style, {
         ...getNativeAchievementTypeLabelStyle(classification),
         pointerEvents: "none",

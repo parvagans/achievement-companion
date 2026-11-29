@@ -1,3 +1,4 @@
+import { nativeSteamText as t } from "./native-localization";
 import type { CSSProperties } from "react";
 import type { GameOverviewSuggestion } from "./decky-game-overview-recommendations";
 import { NATIVE_BADGE_SURFACE as surface } from "./decky-native-badge-surface";
@@ -21,7 +22,7 @@ export function DeckyNativeUpNextPreviewCard({ target, presentation, elementRef,
   const layout = NATIVE_UP_NEXT_PREVIEW_LAYOUT[presentation];
   const { achievement } = target;
   return <div ref={elementRef} data-ac-native-up-next-preview={target.pinned ? "pinned" : "automatic"} data-ac-up-next-presentation={presentation}
-    role="note" aria-label={`${target.pinned ? "Pinned · Up Next" : "Up Next"}: ${achievement.title}`}
+    role="note" aria-label={t(target.pinned ? "pinnedPreviewAction" : "previewAction", { name: achievement.title })}
     style={{ width: "100%", padding: layout.padding, boxSizing: "border-box", pointerEvents: "none", userSelect: "none",
       borderRadius: surface.radius, border: `1px solid ${surface.border}`, background: surface.background, color: surface.color, fontFamily: surface.fontFamily, ...style }}>
     <div style={{ display: "grid", gridTemplateColumns: `${layout.icon}px minmax(0,1fr)`, alignItems: "center", gap: 7 }}>
@@ -29,7 +30,7 @@ export function DeckyNativeUpNextPreviewCard({ target, presentation, elementRef,
         : <span aria-hidden="true" data-ac-up-next-artwork-fallback style={{ width: layout.icon, height: layout.icon, background: surface.background }} />}
       <div style={{ minWidth: 0 }}>
         <div style={{ display: "flex", justifyContent: "space-between", height: 10, gap: 5, marginBottom: 3, fontSize: 8, lineHeight: 1, fontWeight: 800, color: surface.color, letterSpacing: ".04em" }}>
-          <span>UP NEXT</span>{target.pinned ? <DeckyUpNextPinIcon size={10} /> : null}
+          <span>{t("upNextPreview")}</span>{target.pinned ? <DeckyUpNextPinIcon size={10} /> : null}
         </div>
         <strong style={{ ...clamp(2), fontSize: 12, lineHeight: 1.12 }}>{achievement.title}</strong>
       </div>

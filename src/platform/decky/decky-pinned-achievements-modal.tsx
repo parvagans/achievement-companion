@@ -1,3 +1,4 @@
+import { nativeSteamText as t, readNativeSteamLocale, type NativeSteamLocale, type NativeSteamMessage } from "./native-localization";
 import { readDeckyCompactNavigation, setDeckyCompactNavigation, subscribeDeckyCompactNavigation } from "./decky-compact-navigation";
 import { requestDeckyCompactFocusRestore } from "./decky-compact-focus-restore";
 import { DialogButton, Focusable, GamepadButton, type GamepadEvent } from "@decky/ui";
@@ -66,11 +67,13 @@ const nativeTabStyle: CSSProperties = {
   flex: "1 1 0", minHeight: 38, display: "grid", placeItems: "center", padding: "0 8px", textAlign: "center",
 };
 
-export function PinnedAchievementsContent({ initialProvider, focusGameId, focusCloseButton, onDetails, native = false }: {
+export function PinnedAchievementsContent({ initialProvider, focusGameId, focusCloseButton, onDetails, native = false, locale = "en" }: {
   initialProvider: string; focusGameId?: string; focusCloseButton: () => boolean;
   onDetails: (pin: SavedPinnedAchievement, snapshot: GameDetailSnapshot) => void;
   native?: boolean;
+  locale?: NativeSteamLocale;
 }): JSX.Element {
+  const translate = (key: NativeSteamMessage): string => t(key, undefined, locale);
   const { pins: localPins, accounts } = useSavedPinnedAchievements();
   const providers = Object.keys(accounts).filter((id) => accounts[id as keyof typeof accounts] !== undefined);
   const [chosen, setChosen] = useState(initialProvider);
@@ -178,8 +181,8 @@ export function PinnedAchievementsContent({ initialProvider, focusGameId, focusC
           : { ...getDeckyStandardModalTabStyle(), whiteSpace: "nowrap", background: active === id ? theme.surface.selectedContentStat : theme.surface.contentStat, ...(focusedTab === id ? getQamCompactFocusControlStyle() : {}) }}>{id === "steam" ? "Steam" : "RetroAchievements"} ({pins.filter((pin) => pin.providerId === id).length})</Focusable>)}
     </Focusable> : null}
     <div ref={viewport} data-ac-pinned-list role="tabpanel" onScroll={measureVisible} style={{ height: 220, maxHeight: native ? "calc(100vh - 164px)" : undefined, overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain", scrollbarGutter: "stable" }}>
-      {active === "steam" && steamIndex?.complete === false && visible.length === 0 ? <div style={{ padding: 12 }}>Loading Steam pins…</div>
-        : visible.length === 0 ? <div style={{ padding: 12, lineHeight: 1.4 }}><strong>No pinned achievements yet.</strong><p>Pin achievements from Up Next, Achievement Details, or supported game views.</p></div> : visible.map((pin, index) => {
+      {active === "steam" && steamIndex?.complete === false && visible.length === 0 ? <div style={{ padding: 12 }}>{translate("loadingSteamPins")}</div>
+        : visible.length === 0 ? <div style={{ padding: 12, lineHeight: 1.4 }}><strong>{translate("noPins")}</strong><p>{translate("pinHelp")}</p></div> : visible.map((pin, index) => {
         const state = metadata[key(pin)];
         const snapshot = state?.data;
         const achievement = snapshot?.achievements.find((item) => item.achievementId === pin.achievementId);
@@ -189,7 +192,7 @@ export function PinnedAchievementsContent({ initialProvider, focusGameId, focusC
           if (box.top < view.top) viewport.current.scrollTop += box.top - view.top;
           else if (box.bottom > view.bottom) viewport.current.scrollTop += box.bottom - view.bottom;
         } };
-        return <DeckyPinnedAchievementCard key={entryKey(pin)} pin={pin} snapshot={snapshot} loading={state === undefined} native={native} actions={
+        return <DeckyPinnedAchievementCard key={entryKey(pin)} pin={pin} snapshot={snapshot} loading={state === undefined} native={native} locale={locale} actions={
           <Focusable flow-children="left-right" noFocusRing tabIndex={-1} onGamepadDirection={(event) => {
             if (event.detail.button === GamepadButton.DIR_UP) move(event, controls.current.get(index ? entryKey(visible[index - 1]!) : `tab:${active}`));
             if (event.detail.button === GamepadButton.DIR_DOWN) {
@@ -198,9 +201,9 @@ export function PinnedAchievementsContent({ initialProvider, focusGameId, focusC
             }
           }} style={{ display: "flex", gap: 8 }}>
             {achievement && snapshot ? <>
-              <Action label="Details" activate={() => onDetails(pin, snapshot)} elementRef={(node) => { if (node) controls.current.set(entryKey(pin), node); }} onFocused={scroll} />
+              <Action label={translate("details")} activate={() => onDetails(pin, snapshot)} elementRef={(node) => { if (node) controls.current.set(entryKey(pin), node); }} onFocused={scroll} />
             </> : null}
-            <Action label="Unpin" activate={() => {
+            <Action label={translate("unpin")} activate={() => {
               if (!currentAccount(pin)) return;
               const adjacent = visible[index + 1] ?? visible[index - 1];
               pendingFocus.current = adjacent === undefined ? undefined : entryKey(adjacent);
@@ -214,7 +217,7 @@ export function PinnedAchievementsContent({ initialProvider, focusGameId, focusC
                 } else {
                   pendingFocus.current = undefined;
                   const { toaster } = await import("@decky/api");
-                  toaster.toast({ title: "Achievement Companion", body: "Steam couldn't remove the achievement pin." });
+                  toaster.toast({ title: "Achievement Companion", body: translate("steamUnpinFailed") });
                 }
               });
             }}
@@ -252,15 +255,38 @@ function NativeDetailPanel({ title, source, metrics }: {
   </section>;
 }
 
-function NativePinnedAchievementDetails({ model, completionMode }: {
+const nativeDetailMetricLabels = new Map<string, NativeSteamMessage>([
+  ["Missable","missable"],
+  ["Progression","progression"],
+  ["Win Condition","winCondition"],
+  ["Type","type"],
+  ["Author","author"],
+  ["Points","points"],
+  ["Group","group"],
+  ["Players unlocked","playersUnlocked"],
+  ["Obtainability","obtainability"],
+  ["Unobtainable","unobtainable"],
+  ["Partially Unobtainable","partiallyUnobtainable"],
+  ["Hardcore unlocks","hardcoreUnlocks"],
+  ["Softcore-only","softcoreOnly"],
+]);
+
+function NativePinnedAchievementDetails({ model, completionMode, locale }: {
   readonly model: DeckyAchievementModalModel;
   readonly completionMode: SavedPinnedAchievement["completionMode"];
+  readonly locale: NativeSteamLocale;
 }): JSX.Element {
-  const achievementMetrics = [...model.metadata, ...model.communityMetrics.filter(({ valueTone }) => valueTone !== undefined)];
+  const translate = (key: NativeSteamMessage): string => t(key, undefined, locale);
+  const localizeMetric = (metric: DeckyAchievementModalMetric): DeckyAchievementModalMetric => {
+    const label = nativeDetailMetricLabels.get(metric.label);
+    const value = metric.label === "Type" || metric.label === "Obtainability" ? nativeDetailMetricLabels.get(metric.value) : undefined;
+    return { ...metric, label: label === undefined ? metric.label : translate(label), value: value === undefined ? metric.value : translate(value) };
+  };
+  const achievementMetrics = [...model.metadata, ...model.communityMetrics.filter(({ valueTone }) => valueTone !== undefined)].map(localizeMetric);
   const communityMetrics = model.communityMetrics.filter(({ valueTone }) => valueTone === undefined).map((metric) => {
-    if (metric.label === "Community") return { ...metric, label: model.isSteamProvider ? "Qualified unlock rate" : "Unlock rate" };
-    if (metric.label === "Steam global") return { ...metric, label: "Steam global unlock rate" };
-    return metric;
+    if (metric.label === "Community") return { ...metric, label: translate(model.isSteamProvider ? "qualifiedUnlockRate" : "unlockRate") };
+    if (metric.label === "Steam global") return { ...metric, label: translate("steamUnlockRate") };
+    return localizeMetric(metric);
   });
 
   return <div data-ac-native-pinned-details style={{ ...getDeckyStandardModalContentStyle(), maxHeight: "calc(100vh - 164px)", overflowY: "auto", overflowWrap: "anywhere" }}>
@@ -269,34 +295,36 @@ function NativePinnedAchievementDetails({ model, completionMode }: {
       <div style={{ minWidth: 0 }}>
         <h2 style={{ margin: 0, fontSize: "1.15em", lineHeight: 1.2 }}>{model.title}</h2>
         <div style={{ marginTop: 3, opacity: .75, fontSize: ".9em" }}>
-          {model.isSteamProvider ? model.gameTitle : `${model.gameTitle} · ${pinnedCompletionModeLabel(completionMode)}`}
+          {model.isSteamProvider ? model.gameTitle : `${model.gameTitle} · ${pinnedCompletionModeLabel(completionMode, locale)}`}
         </div>
       </div>
     </header>
     <p style={{ margin: "12px 0", whiteSpace: "pre-wrap", lineHeight: 1.35 }}>{model.description}</p>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10 }}>
-      {achievementMetrics.length > 0 ? <NativeDetailPanel title="Achievement" metrics={achievementMetrics} /> : null}
-      {communityMetrics.length > 0 ? <NativeDetailPanel title="Community" source={model.communityTitle} metrics={communityMetrics} /> : null}
+      {achievementMetrics.length > 0 ? <NativeDetailPanel title={translate("achievement")} metrics={achievementMetrics} /> : null}
+      {communityMetrics.length > 0 ? <NativeDetailPanel title={translate("community")} source={model.communityTitle} metrics={communityMetrics} /> : null}
     </div>
   </div>;
 }
 
-export function openDeckyNativePinnedAchievementsModal(args: OpenArgs): void {
+export function openDeckyNativePinnedAchievementsModal(args: OpenArgs & { readonly locale?: NativeSteamLocale }): void {
+  const locale = args.locale ?? readNativeSteamLocale();
+  const closeLabel = t("close", undefined, locale);
   let handoff = false;
-  openDeckyStandardModal({ title: "Pinned Achievements", viewportSafe: true, stabilizeCloseFocus: true,
-    renderContent: (closeModal, focusCloseButton) => <PinnedAchievementsContent native initialProvider={args.providerId}
+  openDeckyStandardModal({ title: t("pinnedAchievements", undefined, locale), closeLabel, viewportSafe: true, stabilizeCloseFocus: true,
+    renderContent: (closeModal, focusCloseButton) => <PinnedAchievementsContent native locale={locale} initialProvider={args.providerId}
       {...(args.focusGameId ? { focusGameId: args.focusGameId } : {})} focusCloseButton={focusCloseButton}
       onDetails={(pin, snapshot) => {
         if (handoff || !currentAccount(pin)) return;
-        const model = buildDeckyAchievementModalModel(snapshot, pin.achievementId, pin.completionMode);
+        const model = buildDeckyAchievementModalModel(snapshot, pin.achievementId, pin.completionMode, t("descriptionUnavailable", undefined, locale));
         if (model === undefined) return;
         handoff = true;
         closeModal();
         try {
-          openDeckyStandardModal({ title: "Achievement Details", viewportSafe: true,
-            renderContent: () => <NativePinnedAchievementDetails model={model} completionMode={pin.completionMode} />,
+          openDeckyStandardModal({ title: t("achievementDetails", undefined, locale), closeLabel, viewportSafe: true,
+            renderContent: () => <NativePinnedAchievementDetails model={model} completionMode={pin.completionMode} locale={locale} />,
             onClose: () => {
-              if (currentAccount(pin)) openDeckyNativePinnedAchievementsModal({ ...args, providerId: pin.providerId, focusGameId: pin.gameId });
+              if (currentAccount(pin)) openDeckyNativePinnedAchievementsModal({ ...args, locale, providerId: pin.providerId, focusGameId: pin.gameId });
               else args.onClose();
             },
           });

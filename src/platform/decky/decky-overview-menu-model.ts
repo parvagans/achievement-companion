@@ -1,3 +1,4 @@
+import { nativeSteamText, type NativeSteamLocale } from "./native-localization";
 export interface DeckyOverviewMenuNavigation {
   /** Reopen the suspended menu frame after a modal or state change. */
   restoreCurrent: (focusKey?: string) => void;
@@ -72,6 +73,7 @@ export interface DeckyGameOverviewActions {
 export function buildDeckyManageSuggestionsMenuItems(
   actions: DeckyGameOverviewActions,
   detailsAction: "modal" | "achievements" = "modal",
+  locale: NativeSteamLocale = "en",
 ): readonly DeckyOverviewMenuItem[] {
   const visible = actions.suggestions.map(({ achievement, pinned }, index) => {
     const adjacent = actions.suggestions[index + 1]?.achievement ?? actions.suggestions[index - 1]?.achievement;
@@ -79,10 +81,10 @@ export function buildDeckyManageSuggestionsMenuItems(
       key: `visible:${achievement.achievementId}`,
       label: achievement.title,
       items: [
-        ...(actions.onTogglePin === undefined || !pinned && isAchievementCompleteForPin(achievement, actions.achievementMode ?? "both") ? [] : [{ key: "pin", label: achievement.providerId === "steam" ? pinned ? "Unpin in Steam" : "Pin in Steam" : pinned ? "Remove from Up Next" : "Set as Up Next", onSelect: () => actions.onTogglePin?.(achievement.achievementId) }]),
+        ...(actions.onTogglePin === undefined || !pinned && isAchievementCompleteForPin(achievement, actions.achievementMode ?? "both") ? [] : [{ key: "pin", label: achievement.providerId === "steam" ? pinned ? "Unpin in Steam" : "Pin in Steam" : nativeSteamText(pinned ? "removeNext" : "setNext", undefined, locale), onSelect: () => actions.onTogglePin?.(achievement.achievementId) }]),
         ...(detailsAction === "modal" ? [{ key: "details", label: "View Details", onSelect: (navigation: DeckyOverviewMenuNavigation) => actions.onOpenAchievement(achievement.achievementId, () => navigation.restoreCurrent("details")) }] : []),
-        { key: "show", label: "Show in Achievements", onSelect: () => actions.onJumpToAchievement(achievement.achievementId) },
-        { key: "hide", label: "Hide Suggestion", tone: "destructive" as const, keepMenuOpenOnSelect: true, onSelect: (navigation: DeckyOverviewMenuNavigation) => {
+        { key: "show", label: nativeSteamText("showInAchievements", undefined, locale), onSelect: () => actions.onJumpToAchievement(achievement.achievementId) },
+        { key: "hide", label: nativeSteamText("hideSuggestion", undefined, locale), tone: "destructive" as const, keepMenuOpenOnSelect: true, onSelect: (navigation: DeckyOverviewMenuNavigation) => {
           actions.onDismissSuggestion(achievement.achievementId);
           navigation.restoreParent(adjacent === undefined ? "hidden" : `visible:${adjacent.achievementId}`);
         } },
@@ -95,20 +97,20 @@ export function buildDeckyManageSuggestionsMenuItems(
       key: `hidden:${achievement.achievementId}`,
       label: achievement.title,
       items: [
-        { key: "restore", label: "Restore Suggestion", tone: "positive", keepMenuOpenOnSelect: true, onSelect: (navigation) => {
+        { key: "restore", label: nativeSteamText("restoreSuggestion", undefined, locale), tone: "positive", keepMenuOpenOnSelect: true, onSelect: (navigation) => {
           actions.onRestoreSuggestion(achievement.achievementId);
           navigation.restoreParent(adjacent === undefined ? undefined : `hidden:${adjacent.achievementId}`);
         } },
         ...(detailsAction === "modal" ? [{ key: "details", label: "View Details", onSelect: (navigation: DeckyOverviewMenuNavigation) => actions.onOpenAchievement(achievement.achievementId, () => navigation.restoreCurrent("details")) }] : []),
-        { key: "show", label: "Show in Achievements", onSelect: () => actions.onJumpToAchievement(achievement.achievementId) },
+        { key: "show", label: nativeSteamText("showInAchievements", undefined, locale), onSelect: () => actions.onJumpToAchievement(achievement.achievementId) },
       ],
     };
   });
   return [
     ...(actions.steamPinChoices ?? []),
     ...visible,
-    ...(hiddenItems.length > 0 ? [{ key: "hidden", label: `Hidden Suggestions (${hiddenItems.length})`, items: hiddenItems }] : []),
-    ...(hiddenItems.length > 0 ? [{ key: "restore-all", label: "Restore All Hidden", tone: "positive" as const, keepMenuOpenOnSelect: true, onSelect: (navigation: DeckyOverviewMenuNavigation) => {
+    ...(hiddenItems.length > 0 ? [{ key: "hidden", label: nativeSteamText("hiddenSuggestions", { count: hiddenItems.length }, locale), items: hiddenItems }] : []),
+    ...(hiddenItems.length > 0 ? [{ key: "restore-all", label: nativeSteamText("restoreHidden", undefined, locale), tone: "positive" as const, keepMenuOpenOnSelect: true, onSelect: (navigation: DeckyOverviewMenuNavigation) => {
       actions.onRestoreAllSuggestions();
       navigation.restoreCurrent(visible[0]?.key);
     } }] : []),
@@ -124,17 +126,21 @@ export interface RetroAchievementsGoalSettingsMenuArgs {
 
 export function buildRetroAchievementsGoalSettingsMenuItem(
   args: RetroAchievementsGoalSettingsMenuArgs,
+  locale: NativeSteamLocale = "en",
 ): DeckyOverviewMenuItem {
   const effectiveGameGoal = args.gameGoalOverride ?? args.globalGoal;
-  return { key: "goal-settings", label: "Goal Settings", items: [
-      { key: "this-game", label: `This Game · ${effectiveGameGoal === "beat" ? "Beat" : "Master"}`, items: [
-        { key: "use-global", label: `Use Global Default (${args.globalGoal === "beat" ? "Beat" : "Master"})`, selected: args.gameGoalOverride === undefined, keepMenuOpenOnSelect: true, onSelect: (navigation) => { args.onSetGameGoalOverride(undefined); navigation.restoreParent("this-game"); } },
-        { key: "beat", label: "Beat", selected: args.gameGoalOverride === "beat", keepMenuOpenOnSelect: true, onSelect: (navigation) => { args.onSetGameGoalOverride("beat"); navigation.restoreParent("this-game"); } },
-        { key: "master", label: "Master", selected: args.gameGoalOverride === "master", keepMenuOpenOnSelect: true, onSelect: (navigation) => { args.onSetGameGoalOverride("master"); navigation.restoreParent("this-game"); } },
+  const beat = nativeSteamText("goalBeat", undefined, locale);
+  const master = nativeSteamText("goalMaster", undefined, locale);
+  const defaultGoal = args.globalGoal === "beat" ? beat : master;
+  return { key: "goal-settings", label: nativeSteamText("goalSettings", undefined, locale), items: [
+      { key: "this-game", label: nativeSteamText("goalForGame", { goal: effectiveGameGoal === "beat" ? beat : master }, locale), items: [
+        { key: "use-global", label: nativeSteamText("goalUseDefault", { goal: defaultGoal }, locale), selected: args.gameGoalOverride === undefined, keepMenuOpenOnSelect: true, onSelect: (navigation) => { args.onSetGameGoalOverride(undefined); navigation.restoreParent("this-game"); } },
+        { key: "beat", label: beat, selected: args.gameGoalOverride === "beat", keepMenuOpenOnSelect: true, onSelect: (navigation) => { args.onSetGameGoalOverride("beat"); navigation.restoreParent("this-game"); } },
+        { key: "master", label: master, selected: args.gameGoalOverride === "master", keepMenuOpenOnSelect: true, onSelect: (navigation) => { args.onSetGameGoalOverride("master"); navigation.restoreParent("this-game"); } },
       ] },
-      { key: "global-default", label: `Global Default · ${args.globalGoal === "beat" ? "Beat" : "Master"}`, items: [
-        { key: "beat", label: "Beat", selected: args.globalGoal === "beat", keepMenuOpenOnSelect: true, onSelect: (navigation) => { args.onSetGlobalGoal("beat"); navigation.restoreParent("global-default"); } },
-        { key: "master", label: "Master", selected: args.globalGoal === "master", keepMenuOpenOnSelect: true, onSelect: (navigation) => { args.onSetGlobalGoal("master"); navigation.restoreParent("global-default"); } },
+      { key: "global-default", label: nativeSteamText("goalDefault", { goal: defaultGoal }, locale), items: [
+        { key: "beat", label: beat, selected: args.globalGoal === "beat", keepMenuOpenOnSelect: true, onSelect: (navigation) => { args.onSetGlobalGoal("beat"); navigation.restoreParent("global-default"); } },
+        { key: "master", label: master, selected: args.globalGoal === "master", keepMenuOpenOnSelect: true, onSelect: (navigation) => { args.onSetGlobalGoal("master"); navigation.restoreParent("global-default"); } },
       ] },
     ] };
 }

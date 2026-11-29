@@ -185,3 +185,27 @@ test("Steam native details use one Community panel when achievement metadata is 
   ]);
   assert.doesNotMatch(html, /Your Unlock|\bLocked\b|Not yet unlocked/iu);
 });
+
+for (const [locale, title, closeLabel, controls, detailsTitle] of [
+  ["pl", "Przypięte osiągnięcia", "Zamknij", /A game.*An achievement.*Szczegóły.*Odepnij/u, "Szczegóły osiągnięcia"],
+  ["de", "Angeheftete Erfolge", "Schließen", /A game.*An achievement.*Details.*Lösen/u, "Erfolgsdetails"],
+  ["es", "Logros fijados", "Cerrar", /A game.*An achievement.*Detalles.*Desfijar/u, "Detalles del logro"],
+] as const) test(`Steam-launched pins use ${locale} while QAM stays in English`, () => {
+  const harness = pinnedModalHarness({
+    pins: [pin], accounts: { retroachievements: "test" },
+    metadata: { '["retroachievements","test","1"]': { status: "success", data: snapshot } },
+  });
+  const props = { providerId: "retroachievements", onClose: () => {} };
+  harness.exports.openDeckyNativePinnedAchievementsModal({ ...props, locale });
+  const [native] = harness.opened;
+  assert.equal(native.title, title);
+  assert.equal(native.closeLabel, closeLabel);
+  const nativeContent = native.renderContent(() => {}, () => true);
+  assert.match(renderToStaticMarkup(nativeContent), controls);
+  nativeContent.props.onDetails(pin, snapshot);
+  assert.equal(harness.opened.at(-1)?.title, detailsTitle);
+  harness.exports.openDeckyPinnedAchievementsModal(props);
+  const compact = harness.opened.at(-1);
+  assert.equal(compact.title, "Pinned Achievements");
+  assert.match(renderToStaticMarkup(compact.renderContent(() => {}, () => true)), /A game.*Details.*Unpin/u);
+});
