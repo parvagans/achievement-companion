@@ -12108,10 +12108,10 @@ test("steam game page achievement badge uses the route-patched header path witho
   assert.match(bubbleSource, /markAchievementCompanionGamePageBadgeStatus/u);
   assert.match(bubbleSource, /summary\.completionStatus/u);
   assert.match(bubbleSource, /"perfected"/u);
-  assert.match(bubbleSource, /BEATEN/u);
-  assert.match(bubbleSource, /MASTERED/u);
-  assert.match(bubbleSource, /IN PROGRESS/u);
-  assert.match(bubbleSource, /PLEASE WAIT\.\.\./u);
+  assert.equal(resolveDeckyGamePageAchievementBadgePresentation({ status: "ready", appId: "7", provider: "retroachievements", completionStatus: "beaten", earned: 3, total: 5 })?.statusLabel, "BEATEN");
+  assert.equal(resolveDeckyGamePageAchievementBadgePresentation({ status: "ready", appId: "7", provider: "retroachievements", completionStatus: "mastered", earned: 5, total: 5 })?.statusLabel, "MASTERED");
+  assert.equal(resolveDeckyGamePageAchievementBadgePresentation({ status: "ready", appId: "7", provider: "steam", earned: 3, total: 5 })?.statusLabel, "IN PROGRESS");
+  assert.equal(resolveDeckyGamePageAchievementBadgePresentation(undefined)?.statusLabel, "PLEASE WAIT...");
   assert.match(bubbleSource, /data-ac-game-page-badge-status-icon="crown-laurel"/u);
   assert.match(bubbleSource, /assets\/achievement-badge\/crown-laurel\.svg/u);
   assert.doesNotMatch(bubbleSource, /assets\/achievement-badge\/(?:crown|laurel)\.svg/u);
@@ -12189,7 +12189,7 @@ test("steam game page achievement badge uses the route-patched header path witho
   assert.match(bubbleSource, /role="button"/u);
   assert.match(bubbleSource, /noFocusRing/u);
   assert.match(bubbleSource, /tabIndex=\{0\}/u);
-  assert.match(bubbleSource, /Open Achievement Companion details for app/u);
+  assert.match(resolveDeckyGamePageAchievementBadgePresentation({ status: "ready", appId: "7", provider: "steam", earned: 3, total: 5 })?.ariaLabel ?? "", /Open Achievement Companion details for app 7/u);
   assert.match(bubbleSource, /onActivate\?\.\(\)/u);
   assert.match(bubbleSource, /event\.key === "Enter" \|\| event\.key === " "/u);
   assert.match(bubbleSource, /markAchievementCompanionGamePageBadgeActivated/u);
@@ -13402,6 +13402,41 @@ test("direct-ROM identity is invariant under four unrelated Steam shortcut names
       }
     }
     assert.deepStrictEqual(deckyBackendTestState.retroAchievements.gameListRequestedConsoleIds, ["5", "6", "1", "7", "18"]);
+  });
+});
+
+test("manual PCSX2 shortcuts without platform tags resolve PS2 ROMs by their verified hash", async () => {
+  await withMockDeckyStorage(async () => {
+    resetDeckyAppServicesForTests();
+    updateDeckyProviderConfigCache(RETROACHIEVEMENTS_PROVIDER_ID, {
+      username: "alice", hasApiKey: true, recentAchievementsCount: 5, recentlyPlayedCount: 5,
+    });
+    const appId = "2874315920";
+    const hash = "a55a55a55a55a55a55a55a55a55a55a5";
+    deckyBackendTestState.steam.shortcutMetadataByAppId = {
+      [appId]: { title: "Arbitrary Shortcut Name", exe: '"/home/deck/Desktop/PCSX2.AppImage"', launchOptions: '"/roms/game.iso"' },
+    };
+    deckyBackendTestState.steam.shortcutRomHashByAppId = {
+      [appId]: { shortcutRomPathDetected: true, candidateExtension: ".iso", romHashAttempted: true, romHashStatus: "resolved", romHashAlgorithm: "rcheevos", romHash: hash },
+    };
+    deckyBackendTestState.retroAchievements.systems = [{ ID: 21, Name: "PlayStation 2" }];
+    deckyBackendTestState.retroAchievements.gameListByConsoleId = { "21": [
+      { ID: 21001, Title: "Verified PS2 Game", ConsoleID: 21, ConsoleName: "PlayStation 2", Hashes: [hash] },
+    ] };
+    deckyBackendTestState.retroAchievements.gameProgressByGameId = {
+      "21001": createRetroAchievementsGameProgressResponse({
+        gameId: "21001", title: "Verified PS2 Game", consoleId: 21, consoleName: "PlayStation 2", unlockedCount: 1, totalCount: 3,
+      }),
+    };
+    const summary = await loadDeckyGamePageAchievementSummary(appId);
+    assert.equal(summary.status, "ready");
+    if (summary.status === "ready") assert.equal(summary.gameId, "21001");
+    deckyBackendTestState.steam.shortcutRomHashByAppId[appId] = {
+      shortcutRomPathDetected: true, romHashAttempted: true, romHashStatus: "resolved",
+      romHashAlgorithm: "rcheevos", romHash: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    };
+    invalidateDeckyGamePageAchievementSummaryCache(appId);
+    assert.notEqual((await loadDeckyGamePageAchievementSummary(appId)).status, "ready");
   });
 });
 

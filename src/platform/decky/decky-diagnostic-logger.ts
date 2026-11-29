@@ -9,6 +9,7 @@ export type DeckyDiagnosticEvent =
   | "dashboard_refresh_failed"
   | "provider_opened"
   | "badge_opened"
+  | "ps2_shortcut_resolution"
   | "resource_refresh_started"
   | "resource_refresh_completed"
   | "resource_refresh_failed"
@@ -23,6 +24,10 @@ export interface DeckyDiagnosticEventPayload {
   readonly mode?: "initial" | "manual" | "background" | "unknown";
   readonly source?: "live" | "cache" | "unknown";
   readonly errorKind?: string;
+  readonly romPathDetected?: boolean;
+  readonly hashOutcome?: string;
+  readonly catalogueOutcome?: string;
+  readonly matchSource?: "file" | "saved-disc";
   readonly resource?: string;
   readonly entryPoint?: string;
   readonly appId?: string;

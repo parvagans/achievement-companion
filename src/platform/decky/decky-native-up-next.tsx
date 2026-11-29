@@ -1,3 +1,4 @@
+import { nativeSteamText as t, readNativeSteamLocale } from "./native-localization";
 import { createUpNextPinAction } from "./decky-up-next-pin-action";
 import { DeckyUpNextPinIcon } from "./decky-up-next-pin-icon";
 import { useDeckyUpNextSnapshot } from "./decky-up-next-snapshot";
@@ -10,7 +11,7 @@ import { isGameOverviewGoalComplete, selectGameOverviewSuggestions } from "./dec
 import { buildDeckyManageSuggestionsMenuItems, buildRetroAchievementsGoalSettingsMenuItem, type DeckyGameOverviewActions, type DeckyOverviewMenuItem } from "./decky-overview-menu-model";
 import { DeckyOverviewMenuButton } from "./decky-full-screen-game-overview-content";
 import { focusNativeAchievementAfterNavigation, readNativeAchievementJumpReturn, restoreNativeAchievementJumpReturn } from "./decky-native-achievement-jump";
-import { DeckyNativeAchievementTypeLabel, getAchievementTypeBadgeDescriptor } from "./decky-achievement-type-badge";
+import { DeckyNativeAchievementTypeLabel, getNativeAchievementTypeLabel, getAchievementTypeBadgeDescriptor } from "./decky-achievement-type-badge";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
 import { openDeckyNativePinnedAchievementsModal } from "./decky-pinned-achievements-modal";
 
@@ -30,7 +31,7 @@ export function withNativeUpNextTab(tabs: readonly NativeTab[], content: JSX.Ele
   }
   return [
     ...tabs.slice(0, activity + 1),
-    { id: NATIVE_UP_NEXT_TAB_ID, title: "Up Next", content },
+    { id: NATIVE_UP_NEXT_TAB_ID, title: t("upNext"), content },
     ...tabs.slice(activity + 1),
   ];
 }
@@ -126,7 +127,7 @@ export function DeckyNativeUpNext({ projection }: { readonly projection: NativeR
   const browse = (): void => Navigation.Navigate(buildDeckyNativeSteamAchievementsRoute(Number(projection.appId)));
   const browseAchievement = (achievementId: string): void => {
     const document = rootRef.current?.ownerDocument;
-    if (document !== undefined) focusNativeAchievementAfterNavigation(document, Number(projection.appId), achievementId, "up-next", achievementId);
+    if (document !== undefined) focusNativeAchievementAfterNavigation(document, Number(projection.appId), `ra:${achievementId}`, "up-next", achievementId);
     browse();
   };
   const skipSuggestion = (achievementId: string, restoreCardFocus: boolean): void => {
@@ -155,37 +156,40 @@ export function DeckyNativeUpNext({ projection }: { readonly projection: NativeR
     onRestoreAllSuggestions: preferences.restoreAllSuggestions,
     onFocusedSuggestionChange: () => undefined,
   };
-  const manageItems = buildDeckyManageSuggestionsMenuItems(menuActions, "achievements");
+  const locale = readNativeSteamLocale();
+  const goal = preferences.retroAchievementsGoal;
+  const goalLabel = locale === "en" ? goal : t(goal === "beat" ? "goalBeat" : "goalMaster", undefined, locale);
+  const manageItems = buildDeckyManageSuggestionsMenuItems(menuActions, "achievements", locale);
   const suggestionMenuItems: readonly DeckyOverviewMenuItem[] = [
-    { key: "manage", label: `Manage Suggestions (${hiddenAchievements.length} hidden)`, items: manageItems.length > 0 ? manageItems : [{ key: "none", label: "No suggestions to manage" }] },
-    { key: "restore-all", label: "Restore All Suggestions", tone: "positive", onSelect: preferences.restoreAllSuggestions },
-    ...(currentSuggestion === undefined ? [] : [{ key: "skip", label: "Skip Current Suggestion", tone: "destructive" as const, onSelect: () => skipSuggestion(currentSuggestion.achievement.achievementId, false) }]),
+    { key: "manage", label: t("manageSuggestions", { count: hiddenAchievements.length }), items: manageItems.length > 0 ? manageItems : [{ key: "none", label: t("noSuggestionsToManage") }] },
+    { key: "restore-all", label: t("restoreSuggestions"), tone: "positive", onSelect: preferences.restoreAllSuggestions },
+    ...(currentSuggestion === undefined ? [] : [{ key: "skip", label: t("skipSuggestion"), tone: "destructive" as const, onSelect: () => skipSuggestion(currentSuggestion.achievement.achievementId, false) }]),
   ];
   const goalMenu = buildRetroAchievementsGoalSettingsMenuItem({
     globalGoal: preferences.globalRetroAchievementsGoal,
     ...(preferences.retroAchievementsGoalOverride !== undefined ? { gameGoalOverride: preferences.retroAchievementsGoalOverride } : {}),
     onSetGlobalGoal: preferences.setGlobalRetroAchievementsGoal,
     onSetGameGoalOverride: preferences.setRetroAchievementsGameGoal,
-  });
+  }, locale);
 
   return <div ref={rootRef} className="ac-native-up-next" data-achievement-companion-native-up-next="true">
     <style>{styles}</style>
-    <div className="ac-native-up-next__toolbar"><h2>Up Next</h2><Focusable className="ac-native-up-next__toolbar-actions" flow-children="left-right" noFocusRing tabIndex={-1}>
-      <DeckyOverviewMenuButton label="Goal Settings" displayLabel={`Goal: ${preferences.retroAchievementsGoal === "beat" ? "Beat" : "Master"} ▾`} items={goalMenu.items ?? []} deckyDialogButton />
-      <DeckyOverviewMenuButton label="Suggestions" displayLabel="Suggestions ▾" items={suggestionMenuItems} deckyDialogButton elementRef={(element) => { suggestionsMenuRef.current = element; }} />
-      <DialogButton ref={pinsButtonRef} onOKActionDescription="Pinned Achievements"
+    <div className="ac-native-up-next__toolbar"><h2>{t("upNext")}</h2><Focusable className="ac-native-up-next__toolbar-actions" flow-children="left-right" noFocusRing tabIndex={-1}>
+      <DeckyOverviewMenuButton label={t("goalSettings")} displayLabel={t("goalDisplay", { goal: t(goal === "beat" ? "goalBeat" : "goalMaster") })} items={goalMenu.items ?? []} deckyDialogButton />
+      <DeckyOverviewMenuButton label={t("suggestions")} displayLabel={t("suggestionsDisplay")} items={suggestionMenuItems} deckyDialogButton elementRef={(element) => { suggestionsMenuRef.current = element; }} />
+      <DialogButton ref={pinsButtonRef} onOKActionDescription={t("pinnedAchievements")}
         style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, flex: "0 0 auto", width: "auto", height: 40, padding: "0 12px", fontSize: 15, whiteSpace: "nowrap" }}
         onClick={() => {
           const trigger = pinsButtonRef.current;
-          openDeckyNativePinnedAchievementsModal({ providerId: "retroachievements", onClose: () => { requestDeckySteamGamepadFocusAfterMount(trigger); } });
+          openDeckyNativePinnedAchievementsModal({ providerId: "retroachievements", locale, onClose: () => { requestDeckySteamGamepadFocusAfterMount(trigger); } });
         }}>
         <span aria-hidden="true" style={{ display: "inline-flex" }}><DeckyUpNextPinIcon /></span>
-        Pinned Achievements
+        {t("pinnedAchievements")}
       </DialogButton>
     </Focusable></div>
-    <div className="ac-native-up-next__meta">{projection.title} · {projection.earned} / {projection.total} achievements · {percent}%</div>
+    <div className="ac-native-up-next__meta">{projection.title} · {t("achievementProgress", { earned: projection.earned, total: projection.total })} · {percent}%</div>
     <div className="ac-native-up-next__bar"><div className="ac-native-up-next__bar-fill" style={{ width: `${percent}%` }} /></div>
-    <div className="ac-native-up-next__heading">{completed ? `${preferences.retroAchievementsGoal} goal complete` : `Up Next · ${preferences.retroAchievementsGoal}`}</div>
+    <div className="ac-native-up-next__heading">{t(completed ? "goalComplete" : "upNextGoal", { goal: goalLabel })}</div>
     {suggestions.length > 0 ? <div className="ac-native-up-next__grid">
       {suggestions.map((suggestion) => {
         const { achievement } = suggestion;
@@ -195,11 +199,11 @@ export function DeckyNativeUpNext({ projection }: { readonly projection: NativeR
         className="ac-native-up-next__item"
         data-ac-native-up-next-id={achievement.achievementId}
         role="button"
-        aria-label={`Show ${achievement.title} in Steam achievements${getAchievementTypeBadgeDescriptor(achievement.classification) ? `, ${getAchievementTypeBadgeDescriptor(achievement.classification)?.label}` : ""}`}
-        onOKActionDescription="Achievements"
+        aria-label={[t("showNamedAchievement", { name: achievement.title }), getNativeAchievementTypeLabel(achievement.classification)].filter(Boolean).join(", ")}
+        onOKActionDescription={t("achievements")}
         {...(focusedSuggestionId === achievement.achievementId ? {
-          ...(pinAction === undefined ? {} : { onOptionsActionDescription: pinAction.label, onOptionsButton: pinAction.onOptionsButton }),
-          onSecondaryActionDescription: "Skip",
+          ...(pinAction === undefined ? {} : { onOptionsActionDescription: t(pinAction.pinned ? "unpin" : "pin"), onOptionsButton: pinAction.onOptionsButton }),
+          onSecondaryActionDescription: t("skip"),
           onSecondaryButton: (event: GamepadEvent) => {
             event.preventDefault();
             event.stopPropagation();
@@ -216,7 +220,7 @@ export function DeckyNativeUpNext({ projection }: { readonly projection: NativeR
         {achievement.badgeImageUrl ? <img className="ac-native-up-next__badge" src={achievement.badgeImageUrl} alt="" /> : <span className="ac-native-up-next__badge" aria-hidden="true" />}
         <span className="ac-native-up-next__copy"><span className="ac-native-up-next__title-row">{suggestion.pinned ? <DeckyUpNextPinIcon /> : null}<span className="ac-native-up-next__name">{achievement.title}</span>{getAchievementTypeBadgeDescriptor(achievement.classification) ? <span className="ac-native-up-next__classification"><DeckyNativeAchievementTypeLabel classification={achievement.classification} /></span> : null}</span><span className="ac-native-up-next__description">{achievement.description}</span></span>
       </Focusable>; })}
-    </div> : <div className="ac-native-up-next__empty">{completed ? `Your ${preferences.retroAchievementsGoal} goal is complete.` : projection.total === projection.earned ? "All achievements unlocked." : allSuggestions.length > 0 ? "All suggestions hidden. Restore them from Suggestions." : "No eligible suggestions are available."}</div>}
-    <Focusable ref={(element) => { browseRef.current = element; }} className="ac-native-up-next__browse" role="link" onOKActionDescription="Achievements" onActivate={browse} onClick={browse}>View all achievements</Focusable>
+    </div> : <div className="ac-native-up-next__empty">{completed ? t("goalCompleteMessage", { goal: goalLabel }) : t(projection.total === projection.earned ? "allUnlocked" : allSuggestions.length > 0 ? "allHidden" : "noEligibleSuggestions")}</div>}
+    <Focusable ref={(element) => { browseRef.current = element; }} className="ac-native-up-next__browse" role="link" onOKActionDescription={t("achievements")} onActivate={browse} onClick={browse}>{t("allAchievements")}</Focusable>
   </div>;
 }

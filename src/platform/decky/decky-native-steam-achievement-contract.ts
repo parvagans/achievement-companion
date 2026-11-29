@@ -1,4 +1,4 @@
-import type { NativeSteamAchievements } from "./decky-native-steam-achievement-conversion";
+import type { NativeSteamAchievements } from "./decky-native-steam-achievement-types";
 
 const STEAM_SHORTCUT_APP_TYPE = 1073741824;
 
@@ -29,7 +29,7 @@ export function withNativeSteamAchievementsSection(
   return next;
 }
 
-/** Shows Activity only when the verified shortcut has a dated RA unlock to display. */
+/** Shows Activity only when the verified shortcut has a dated unlock to display. */
 export function withNativeSteamRecentActivitySection(
   sections: unknown,
   overview: unknown,
@@ -79,7 +79,8 @@ export function toNativeSteamGlobalAchievementResponse(model: NativeSteamAchieve
   readonly data: Record<string, number>;
 } {
   const rows = [...model.vecHighlight, ...model.vecAchievedHidden, ...model.vecUnachieved];
-  return { data: Object.fromEntries(rows.map((achievement) => [achievement.strID, achievement.flAchieved])) };
+  return { data: Object.fromEntries(rows.flatMap((achievement) => achievement.flAchieved === undefined
+    ? [] : [[achievement.strID, achievement.flAchieved]])) };
 }
 
 export function toNativeSteamAchievementProgressPercentage(model: NativeSteamAchievements): number {

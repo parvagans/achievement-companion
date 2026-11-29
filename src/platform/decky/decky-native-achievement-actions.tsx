@@ -1,5 +1,6 @@
+import { nativeSteamText as t } from "./native-localization";
 import { afterPatch, createModuleMapping, GamepadButton, type GamepadEvent, type Patch } from "@decky/ui";
-import { cloneElement, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
+import { cloneElement, createElement, Fragment, isValidElement, type ReactElement, type ReactNode } from "react";
 import type { RetroAchievementsAchievementMode } from "@core/settings";
 import { pinAchievement, readPinnedAchievement, subscribeToPinnedAchievementChanges, unpinAchievement, useDeckyGameOverviewPreferences } from "./decky-game-overview-preferences";
 import { createUpNextPinToggleAction } from "./decky-up-next-pin-action";
@@ -120,7 +121,10 @@ function NativeMyAchievementRow({ control, row, appId, resolveTarget, style }: {
   return withPinControl(cloneElement(control, { style, "data-ac-native-locked-achievement": true }), resolveTarget, appId, row);
 }
 
-export function installNativeYourStuffAchievementActions(resolveTarget: ResolvePinTarget): Patch[] {
+export function installNativeYourStuffAchievementActions(
+  resolveTarget: ResolvePinTarget,
+  renderSummary?: (appId: number) => ReactElement | null | undefined,
+): Patch[] {
   const wrapTile = wrapNativeRenderer((rendered, props) => {
     const appId = props["appid"];
     const row = props["achievement"];
@@ -149,11 +153,45 @@ export function installNativeYourStuffAchievementActions(resolveTarget: ResolveP
     patches.push(afterPatch(component, "type", ([props], rendered: ReactNode) => {
       const appId = props?.details?.unAppID;
       if (typeof appId !== "number") return rendered;
-      return mapNativeChildren(rendered, (node) => Array.isArray(node.props["achievements"])
-        && typeof node.props["onRequestPriority"] === "function" ? wrapCarousel(node) : node);
+      let summary = renderSummary?.(appId);
+      return mapNativeChildren(rendered, (node) => {
+        if (!Array.isArray(node.props["achievements"]) || typeof node.props["onRequestPriority"] !== "function") return node;
+        const carousel = wrapCarousel(node);
+        if (summary === undefined) return carousel;
+        // Put the provider caption after Steam's summary, before its first carousel.
+        const firstRail = createElement(Fragment, node.key === null ? null : { key: node.key }, summary, carousel);
+        summary = undefined;
+        return firstRail;
+      });
     }));
   }
   return patches;
+}
+
+// Current Steam renders the query-backed achievement view as a plain function.
+// Its shared native section still exposes a patchable memo renderer.
+export function installNativeQueryYourStuffSummary(
+  section: unknown,
+  renderSummary: (appId: number) => ReactElement | undefined,
+): Patch | undefined {
+  if (typeof section !== "object" || section === null) return undefined;
+  const renderer = Object.getOwnPropertyDescriptor(section, "type");
+  if (renderer?.writable !== true || typeof renderer.value !== "function") return undefined;
+  return afterPatch(section as { type: SteamRenderer }, "type", ([props], rendered) => {
+    const highlight = props?.["highlight"];
+    if (!isValidElement<{ appid?: unknown; summary?: { achievable?: unknown } }>(highlight)) return rendered;
+    const { appid, summary } = highlight.props;
+    if (typeof appid !== "number" || summary?.achievable === undefined) return rendered;
+    let caption = renderSummary(appid);
+    if (caption === undefined) return rendered;
+    return mapNativeChildren(rendered, (node) => {
+      if (caption === undefined || node.props["appid"] !== appid
+        || !Array.isArray(node.props["achievements"]) || typeof node.props["onRequestPriority"] !== "function") return node;
+      const firstRail = createElement(Fragment, node.key === null ? null : { key: node.key }, caption, node);
+      caption = undefined;
+      return firstRail;
+    });
+  });
 }
 
 interface NavigationProperties {
@@ -225,7 +263,7 @@ export function observeNativeQueryAchievementActions(document: Document, getAppI
     const previous = focused?.node.m_Properties;
     if (focused === undefined || previous === undefined || focused.node.GetActiveActionDescriptions()?.[button] != null) return;
     const pinned = readPinnedAchievement(focused.target)?.achievementId === focused.target.achievementId;
-    const description = pinned ? "Unpin" : "Pin";
+    const description = t(pinned ? "unpin" : "pin");
     const next = { ...previous, actionDescriptionMap: { ...previous.actionDescriptionMap, [button]: { value: description } } };
     focused.node.SetProperties(next);
     installed = { node: focused.node, target: focused.target, previous, next };

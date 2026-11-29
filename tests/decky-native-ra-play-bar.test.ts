@@ -2,15 +2,22 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement, forwardRef, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { nativeSteamText, type NativeSteamLocale } from "../src/platform/decky/native-localization";
 import { loadLocalComponent } from "./helpers/render-decky-component";
 
-test("Gaming Mode adds an achievement action to verified RA shortcuts and preserves Steam's actions", () => {
+test("Gaming Mode adds scoped achievement and optical disc actions while preserving Steam's controls", () => {
   const actions = loadLocalComponent("src/platform/decky/decky-native-achievement-actions.tsx");
   const rowStyles = { ActionRow: "action-row", ActionButtonAndStatusPanel: "play", AppButtons: "steam-controls" };
   const menuStyles = { MenuButton: "steam-button", MiniAchievements: "steam-achievements", ControllerConfigButton: "steam-controller" };
   const routes: string[] = [];
   const buttons: Record<string, unknown>[] = [];
+  const discReads: string[] = [];
+  let canMatchCurrentDisc: (() => boolean) | undefined;
+  let dialogClosed = 0;
+  let opticalShortcutCurrent = true;
   let eligible = true;
+  let locale: NativeSteamLocale = "en";
+  let viewer = "76561198000000001";
 
   interface RowProps {
     overview: { appid: number };
@@ -27,7 +34,7 @@ test("Gaming Mode adds an achievement action to verified RA shortcuts and preser
     createElement("button", { key: "play", className: rowStyles.ActionButtonAndStatusPanel }, "Play"),
     createElement("div", { key: "controls", className: rowStyles.AppButtons }, [
       createElement("button", { key: "manage" }, "Manage"),
-      props.hasNative ? createElement("button", { key: "steam", className: menuStyles.MiniAchievements }, "Steam achievements") : null,
+      props.hasNative ? createElement("button", { key: "steam", className: menuStyles.MiniAchievements }, { pl: "Osiągnięcia Steam", de: "Steam-Erfolge", es: "Logros de Steam", en: "Steam achievements" }[locale]) : null,
     ]),
   ])) as unknown as { render(props: RowProps, ref: null): ReactNode };
   const overlayIcon = () => createElement("span", null, "Steam trophy");
@@ -45,6 +52,18 @@ test("Gaming Mode adds an achievement action to verified RA shortcuts and preser
       },
     },
     "./decky-native-achievement-actions": actions.exports,
+    "./native-localization": { nativeSteamText: (key: Parameters<typeof nativeSteamText>[0]) => nativeSteamText(key, undefined, locale) },
+    "./decky-native-optical-disc-dialog": {
+      openDeckyNativeOpticalDiscMatchDialog(appId: string, isCurrent: () => boolean, onClose: () => void) {
+        discReads.push(appId);
+        canMatchCurrentDisc = isCurrent;
+        return () => {
+          dialogClosed += 1;
+          onClose();
+        };
+      },
+    },
+    "./decky-steam-shortcut-metadata": { readDeckySteamShortcutViewer: () => viewer },
     "./decky-steam-gamepad-focus": { requestDeckySteamGamepadFocusAfterMount: () => undefined },
   });
 
@@ -52,10 +71,32 @@ test("Gaming Mode adds an achievement action to verified RA shortcuts and preser
     renderToStaticMarkup(playBar.render({ overview: { appid: appId }, details: { unAppID: detailsAppId }, hasNative }, null));
   const isEligible = (appId: number) => eligible && appId === 77;
   assert.equal(exports.installNativeRaPlayBarAchievementAction({ render: () => null }, isEligible), undefined);
-  const patch = exports.installNativeRaPlayBarAchievementAction(playBar, isEligible);
+  const patch = exports.installNativeRaPlayBarAchievementAction(
+    playBar,
+    isEligible,
+    (appId: number) => opticalShortcutCurrent && appId === 88,
+  );
   assert.ok(patch);
   assert.match(render(77), /Play.*aria-label="Achievements".*Steam trophy.*Manage/u);
-  assert.doesNotMatch(render(620), /Steam trophy/u);
+  assert.doesNotMatch(render(620), /Steam trophy|Disc Match/u);
+  assert.doesNotMatch(render(77), /Disc Match/u);
+  assert.match(render(88), /Play.*aria-label="Disc Match".*ac-optical-disc-icon.*Manage/u);
+  assert.doesNotMatch(render(88), /Steam trophy/u);
+  assert.doesNotMatch(render(88, 77), /Disc Match/u);
+  const discButton = buttons.find((button) => button["aria-label"] === "Disc Match");
+  assert.equal(discButton?.["focusable"], true);
+  assert.equal(discButton?.["onOKActionDescription"], "Read Inserted Disc");
+  const activateDisc = discButton?.["onActivate"] as () => void;
+  assert.equal(discButton?.["onClick"], activateDisc);
+  activateDisc();
+  activateDisc();
+  assert.deepEqual(discReads, ["88"], "Steam's click and D-pad activation open one read dialog");
+  assert.equal(canMatchCurrentDisc?.(), true);
+  viewer = "76561198000000002";
+  assert.equal(canMatchCurrentDisc?.(), false, "a dialog cannot save after the Steam account changes");
+  viewer = "76561198000000001";
+  opticalShortcutCurrent = false;
+  assert.equal(canMatchCurrentDisc?.(), false, "a dialog cannot save after its optical route changes");
   assert.doesNotMatch(render(77, 620), /Steam trophy/u);
   assert.match(render(77, 77, true), /Steam achievements/u);
   assert.doesNotMatch(render(77, 77, true), /Steam trophy/u);
@@ -68,6 +109,31 @@ test("Gaming Mode adds an achievement action to verified RA shortcuts and preser
   activate();
   assert.equal(routes.length, 1, "stale actions cannot open another game's route");
   eligible = true;
+  opticalShortcutCurrent = true;
+  locale = "pl";
+  assert.match(render(77), /aria-label="Osiągnięcia".*Steam trophy/u);
+  assert.match(render(77, 77, true), /Osiągnięcia Steam/u);
+  assert.doesNotMatch(render(77, 77, true), /Steam trophy/u);
+  assert.doesNotMatch(render(620, 620, true), /Steam trophy/u);
+  assert.match(render(88), /aria-label="Dopasowanie płyty"/u);
+  assert.equal(buttons.at(-1)?.["onOKActionDescription"], "Odczytaj włożoną płytę");
+  locale = "de";
+  assert.match(render(77), /aria-label="Erfolge".*Steam trophy/u);
+  assert.match(render(77, 77, true), /Steam-Erfolge/u);
+  assert.doesNotMatch(render(77, 77, true), /Steam trophy/u);
+  assert.doesNotMatch(render(620, 620, true), /Steam trophy/u);
+  assert.match(render(88), /aria-label="Disc zuordnen"/u);
+  assert.equal(buttons.at(-1)?.["onOKActionDescription"], "Eingelegte Disc lesen");
+  locale = "es";
+  assert.match(render(77), /aria-label="Logros".*Steam trophy/u);
+  assert.match(render(77, 77, true), /Logros de Steam/u);
+  assert.doesNotMatch(render(77, 77, true), /Steam trophy/u);
+  assert.doesNotMatch(render(620, 620, true), /Steam trophy/u);
+  assert.match(render(88), /aria-label="Vincular disco"/u);
+  assert.equal(buttons.at(-1)?.["onOKActionDescription"], "Leer el disco insertado");
+  locale = "en";
   patch.unpatch();
+  assert.equal(dialogClosed, 1, "unloading the integration dismisses an open disc dialog");
+  assert.doesNotMatch(render(88), /Disc Match/u);
   assert.doesNotMatch(render(77), /Steam trophy/u);
 });

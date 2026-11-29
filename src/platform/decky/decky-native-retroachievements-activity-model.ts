@@ -1,7 +1,11 @@
 import type { NormalizedAchievement } from "@core/domain";
+import type { NativeSteamAchievementQueryAdapter, NativeSteamAchievementSet } from "./decky-native-steam-achievement-queries";
+import type { NativeSteamAchievement, NativeSteamAchievements } from "./decky-native-steam-achievement-types";
 
 export interface NativeRetroAchievementsActivityItem {
-  readonly achievement: NormalizedAchievement;
+  readonly achievement: Pick<NormalizedAchievement, "achievementId" | "title" | "description" | "badgeImageUrl" | "unlockMode">;
+  readonly nativeId: string;
+  readonly virtualKey?: number;
   readonly unlockedAt: number;
 }
 
@@ -26,7 +30,35 @@ export function getNativeRetroAchievementsActivityItems(
       seen.add(achievement.achievementId);
       return true;
     })
-    .map((achievement) => ({ achievement, unlockedAt: achievement.unlockedAt! }));
+    .map((achievement) => ({ achievement, nativeId: `ra:${achievement.achievementId}`, unlockedAt: achievement.unlockedAt! }));
+}
+
+function isDatedLocalUnlock(row: NativeSteamAchievement): boolean {
+  return row.bAchieved && Number.isSafeInteger(row.rtUnlocked) && row.rtUnlocked > 0;
+}
+
+export function hasNativeLocalActivityItems(model: NativeSteamAchievements | undefined): boolean {
+  return model !== undefined && (model.vecHighlight.some(isDatedLocalUnlock) || model.vecAchievedHidden.some(isDatedLocalUnlock));
+}
+
+export function getNativeLocalActivityItems(
+  base: NativeSteamAchievements,
+  subsets: readonly NativeSteamAchievementSet[],
+  adapter: NativeSteamAchievementQueryAdapter,
+): readonly NativeRetroAchievementsActivityItem[] {
+  return [{ id: 0, model: base }, ...subsets].flatMap(({ id, model }) =>
+    [...model.vecHighlight, ...model.vecAchievedHidden].filter(isDatedLocalUnlock).map((row) => {
+      const virtualKey = adapter.key(row, id);
+      return {
+        achievement: {
+          achievementId: row.strID, title: row.strName, description: row.strDescription, badgeImageUrl: row.strImage,
+        },
+        nativeId: row.strID,
+        unlockedAt: row.rtUnlocked * 1_000,
+        ...(virtualKey === undefined ? {} : { virtualKey }),
+      };
+    }),
+  ).sort((left, right) => right.unlockedAt - left.unlockedAt);
 }
 
 /** Group unlocks by the same local calendar dates shown on Steam's Activity page. */

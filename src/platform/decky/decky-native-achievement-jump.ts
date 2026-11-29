@@ -113,9 +113,10 @@ export function cancelNativeAchievementJump(): void {
 export function focusNativeAchievementAfterNavigation(
   document: Document,
   appId: number,
-  achievementId: string,
+  targetId: string,
   surface: NativeAchievementJumpSurface,
   originKey: string,
+  virtualKey?: number,
 ): void {
   cancelNativeAchievementJump();
   const ownerWindow = document.defaultView;
@@ -125,7 +126,7 @@ export function focusNativeAchievementAfterNavigation(
   const origin = { appId, sourcePath: currentNativePath(), surface, key: originKey, visitedList: false };
   returnFocus = origin;
   let scrollRequest: { readonly virtualizer: SteamAchievementVirtualizer; readonly index: number } | undefined;
-  const targetId = `ra:${achievementId}`;
+  const queryRowKey = virtualKey?.toString() ?? (targetId.startsWith("ra:") ? targetId.slice(3) : "");
   let attempts = 0;
   let scrolled = false;
 
@@ -149,10 +150,10 @@ export function focusNativeAchievementAfterNavigation(
       pendingJump = undefined;
       return;
     }
-    for (const virtualizer of readNativeVirtualizers(rows)) {
+    for (const virtualizer of queryRowKey === "" ? [] : readNativeVirtualizers(rows)) {
       const options = virtualizer.options;
       if (options === undefined || options.count === undefined || options.getItemKey === undefined) continue;
-      const index = getNativeAchievementVirtualIndex(options.count, position => options.getItemKey?.(position), achievementId);
+      const index = getNativeAchievementVirtualIndex(options.count, position => options.getItemKey?.(position), queryRowKey);
       if (index === undefined) continue;
       if (scrollRequest?.virtualizer !== virtualizer || scrollRequest.index !== index) {
         virtualizer.scrollToIndex?.(index, { align: "center" });
@@ -165,7 +166,7 @@ export function focusNativeAchievementAfterNavigation(
     const wrapper = first?.parentElement;
     const scroller = wrapper?.parentElement?.parentElement;
     if (list !== undefined && wrapper !== undefined && wrapper !== null && scroller !== undefined && scroller !== null && !scrolled) {
-      const index = getNativeAchievementListIndex(list.rgAchieved, list.rgUnachieved, achievementId);
+      const index = getNativeAchievementListIndex(list.rgAchieved, list.rgUnachieved, targetId);
       if (index === undefined) { pendingJump = undefined; return; }
       const count = list.rgAchieved.length + list.rgUnachieved.length + (list.rgUnachieved.length > 0 ? 1 : 0);
       const estimatedCenter = wrapper.clientHeight * (index + 0.5) / Math.max(1, count);

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { NormalizedAchievement } from "../src/core/domain";
 import {
+  getNativeLocalActivityItems,
+  hasNativeLocalActivityItems,
   getNativeRetroAchievementsActivityItems,
   groupNativeRetroAchievementsActivityItems,
 } from "../src/platform/decky/decky-native-retroachievements-activity-model";
@@ -56,5 +58,35 @@ test("RA activity groups by local calendar day across midnight, newest day first
   ]);
   assert.deepEqual(items.map((item) => item.achievement.achievementId), [
     "next-early", "today-late", "today-early", "previous-late",
+  ]);
+});
+
+test("local activity keeps recorded group keys and ignores locked, undated and unknown records", () => {
+  const row = (strID: string, rtUnlocked: number, bAchieved = true) => ({
+    strID, strName: strID, strDescription: "Description", strImage: "", rtUnlocked, bAchieved, bHidden: false,
+    flMinProgress: 0, flCurrentProgress: 0, flMaxProgress: 0,
+  });
+  const model = (vecHighlight: ReturnType<typeof row>[]) => ({
+    vecHighlight, vecAchievedHidden: [], vecUnachieved: [], nAchieved: vecHighlight.length, nTotal: vecHighlight.length,
+  });
+  const base = model([
+    row("rpcs3:NPWR00001_00:0", 100),
+    row("rpcs3:NPWR00001_00:1", 0),
+    row("rpcs3:NPWR00001_00:2", NaN),
+    row("rpcs3:NPWR00001_00:3", 300, false),
+  ]);
+  const other = model([row("rpcs3:NPWR00002_00:0", 200)]);
+  assert.equal(hasNativeLocalActivityItems(undefined), false);
+  assert.equal(hasNativeLocalActivityItems(model(base.vecHighlight.slice(1))), false);
+  assert.equal(hasNativeLocalActivityItems(base), true);
+  const items = getNativeLocalActivityItems(base, [{ id: 2, name: "Second set", model: other }], {
+    key: (_row, groupId = 0) => groupId * 1_000 + 1,
+    achievedIcon: (row) => row.strImage,
+    unachievedIcon: (row) => row.strImage,
+    includeGlobalPercentages: false,
+  });
+  assert.deepEqual(items.map(({ nativeId, unlockedAt, virtualKey }) => [nativeId, unlockedAt, virtualKey]), [
+    ["rpcs3:NPWR00002_00:0", 200_000, 2_001],
+    ["rpcs3:NPWR00001_00:0", 100_000, 1],
   ]);
 });

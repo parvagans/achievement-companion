@@ -9,6 +9,7 @@ export interface DeckySteamShortcutMetadata {
   readonly exe?: string;
   readonly launchOptions?: string;
   readonly startDir?: string;
+  readonly opticalDisc?: { readonly owner: string; readonly savedHash?: string };
 }
 
 export interface DeckySteamShortcutRomHashInfo {
@@ -57,8 +58,14 @@ function normalizeShortcutMetadata(value: unknown): DeckySteamShortcutMetadata |
       ? record["startDir"].trim()
       : undefined;
 
+  const disc = record["opticalDisc"] as Record<string, unknown> | null | undefined;
+  const opticalDisc = typeof disc?.["owner"] === "string" && /^[1-9][0-9]{16}$/u.test(disc["owner"])
+    ? { owner: disc["owner"], ...(typeof disc["savedHash"] === "string" && /^[a-f0-9]{32}$/u.test(disc["savedHash"])
+      ? { savedHash: disc["savedHash"] } : {}) }
+    : undefined;
   return {
     appId,
+    ...(opticalDisc !== undefined ? { opticalDisc } : {}),
     ...(typeof record["launchOptions"] === "string" ? { launchOptions: record["launchOptions"] } : {}),
     ...(title !== "" ? { title } : {}),
     ...(platformTag !== undefined ? { platformTag } : {}),
@@ -69,13 +76,25 @@ function normalizeShortcutMetadata(value: unknown): DeckySteamShortcutMetadata |
   };
 }
 
+export function readDeckySteamShortcutViewer(): string | undefined {
+  const runtime = globalThis as { friendStore?: { currentUserSteamID?: { ConvertTo64BitString?(): string } } };
+  try {
+    const viewer = runtime.friendStore?.currentUserSteamID?.ConvertTo64BitString?.();
+    return typeof viewer === "string" && /^[1-9][0-9]{16}$/u.test(viewer) ? viewer : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function loadDeckySteamShortcutMetadata(
   appId: string,
 ): Promise<DeckySteamShortcutMetadata | undefined> {
+  const steamId64 = readDeckySteamShortcutViewer();
   const metadata = await callDeckyBackendMethod<unknown>("get_steam_shortcut_metadata", {
-    appId,
+    appId, ...(steamId64 !== undefined ? { steamId64 } : {}),
   });
-  return normalizeShortcutMetadata(metadata);
+  const result = normalizeShortcutMetadata(metadata);
+  return result?.opticalDisc !== undefined && steamId64 !== readDeckySteamShortcutViewer() ? undefined : result;
 }
 
 function normalizeShortcutRomHashInfo(value: unknown): DeckySteamShortcutRomHashInfo | undefined {

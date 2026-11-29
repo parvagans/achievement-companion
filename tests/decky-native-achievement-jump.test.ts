@@ -6,9 +6,9 @@ import { getNativeAchievementListIndex, getNativeAchievementVirtualIndex } from 
 test("native achievement jump locates an exact unlocked or locked RA ID in Steam's list order", () => {
   const earned = [{ strID: "ra:9" }, { strID: "ra:2" }];
   const locked = [{ strID: "ra:1" }, { strID: "ra:3" }];
-  assert.equal(getNativeAchievementListIndex(earned, locked, "2"), 1);
-  assert.equal(getNativeAchievementListIndex(earned, locked, "1"), 3);
-  assert.equal(getNativeAchievementListIndex(earned, locked, "3"), 4);
+  assert.equal(getNativeAchievementListIndex(earned, locked, "ra:2"), 1);
+  assert.equal(getNativeAchievementListIndex(earned, locked, "ra:1"), 3);
+  assert.equal(getNativeAchievementListIndex(earned, locked, "ra:3"), 4);
   assert.equal(getNativeAchievementListIndex(earned, locked, "missing"), undefined);
 });
 
@@ -41,12 +41,12 @@ test("the native jump scrolls to the offscreen row and restores only the origina
       hasAttribute: (attribute: string) => attribute === "data-tableindex",
       querySelector: () => null,
       scrollIntoView: () => {},
-      __reactFiber$test: { memoizedProps: { achievement: { api_name: "ra:" + id } }, return: { memoizedProps: { virtualizer } } },
+      __reactFiber$test: { memoizedProps: { achievement: { api_name: id } }, return: { memoizedProps: { virtualizer } } },
     };
     return row;
   }
-  const visible = createRow("1");
-  const target = createRow("12");
+  const visible = createRow("ra:1");
+  const target = createRow("ra:12");
   let rows = [visible];
   const document = {
     defaultView: { setTimeout: (callback: () => void) => scheduled.push(callback), clearTimeout: () => {} },
@@ -54,7 +54,7 @@ test("the native jump scrolls to the offscreen row and restores only the origina
   };
   const card = {};
   try {
-    exports.focusNativeAchievementAfterNavigation(document, 7, "12", "up-next", "12");
+    exports.focusNativeAchievementAfterNavigation(document, 7, "ra:12", "up-next", "12");
     assert.equal(exports.readNativeAchievementJumpReturn(7, "up-next"), undefined);
     location.pathname = "/routes/library/app/7/achievements/my/individual";
     scheduled.shift()?.();
@@ -70,6 +70,18 @@ test("the native jump scrolls to the offscreen row and restores only the origina
     exports.restoreNativeAchievementJumpReturn(card, 7, "up-next", "12");
     assert.deepEqual(focused, [target, card]);
     assert.equal(exports.readNativeAchievementJumpReturn(7, "up-next"), undefined);
+
+    const local = createRow("rpcs3:NPWR12345_00:0");
+    rows = [visible];
+    exports.focusNativeAchievementAfterNavigation(document, 7, "rpcs3:NPWR12345_00:0", "activity", "trophy", 12);
+    location.pathname = "/routes/library/app/7/achievements/my/individual";
+    scheduled.shift()?.();
+    assert.deepEqual(scrolled, [4, 4], "Uses the actual group query key for local trophies");
+    rows = [target, local];
+    scheduled.shift()?.();
+    assert.deepEqual(focused, [target, card, local], "Matches the exact local row instead of the RA row with the same key");
+    location.pathname = "/routes/library/app/7/tab/Activity";
+    assert.equal(exports.readNativeAchievementJumpReturn(7, "activity"), "trophy");
   } finally {
     exports.cancelNativeAchievementJump();
     if (previousLocation === undefined) Reflect.deleteProperty(globalThis, "location");
