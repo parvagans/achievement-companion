@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import os
+import re
 import shlex
+import stat
 from hashlib import sha256
 from pathlib import Path
 from threading import RLock
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any, Callable, Iterable, Mapping, Sequence
 
 
 _STEAM_USERDATA_ROOT_CANDIDATES: tuple[tuple[str, ...], ...] = (
@@ -14,6 +16,8 @@ _STEAM_USERDATA_ROOT_CANDIDATES: tuple[tuple[str, ...], ...] = (
   (".steam", "root", "userdata"),
 )
 
+_STEAM_INDIVIDUAL_ID_BASE = 76561197960265728
+_MAX_ACCOUNT_SHORTCUTS_BYTES = 8 * 1024 * 1024
 _BINARY_VDF_MAP = 0x00
 _BINARY_VDF_STRING = 0x01
 _BINARY_VDF_INTEGER = 0x02
@@ -263,6 +267,84 @@ def iter_steam_shortcuts_files(
         continue
       seen_paths.add(resolved_path)
       yield resolved_path
+
+
+def load_steam_account_shortcut(
+  app_id: str,
+  steam_id64: str,
+  *,
+  home: Path | None = None,
+  diagnose: Callable[[str], None] | None = None,
+) -> Mapping[str, Any] | None:
+  """Find one unambiguous shortcut belonging to the specified Steam account."""
+  def fail(reason: str) -> None:
+    if diagnose is not None:
+      diagnose(reason)
+    return None
+
+  if (not isinstance(app_id, str) or not re.fullmatch(r"[0-9]{10}", app_id)
+      or not (1 << 31) <= int(app_id) < (1 << 32)):
+    return fail("invalid-shortcut-id")
+  if not isinstance(steam_id64, str) or not re.fullmatch(r"[0-9]{17}", steam_id64):
+    return fail("invalid-steam-viewer")
+  account_id = int(steam_id64) - _STEAM_INDIVIDUAL_ID_BASE
+  if not 0 < account_id < (1 << 32):
+    return fail("invalid-steam-viewer")
+
+  try:
+    home = (home if home is not None else Path.home()).resolve(strict=True)
+  except (OSError, RuntimeError):
+    return fail("steam-userdata-unavailable")
+  seen: set[Path] = set()
+  match: Mapping[str, Any] | None = None
+  for parts in _STEAM_USERDATA_ROOT_CANDIDATES:
+    reading = False
+    try:
+      root = home.joinpath(*parts).resolve(strict=True)
+      if not root.is_relative_to(home):
+        return fail("unsafe-shortcut-path")
+      shortcut_file = root / str(account_id) / "config/shortcuts.vdf"
+      if shortcut_file.resolve(strict=True) != shortcut_file:
+        return fail("unsafe-shortcut-path")
+      if shortcut_file in seen:
+        continue
+      seen.add(shortcut_file)
+      reading = True
+      flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+      with os.fdopen(os.open(shortcut_file, flags), "rb") as stream:
+        before = os.fstat(stream.fileno())
+        if not stat.S_ISREG(before.st_mode):
+          return fail("unsafe-shortcut-path")
+        if before.st_size > _MAX_ACCOUNT_SHORTCUTS_BYTES:
+          return fail("shortcut-file-too-large")
+        contents = stream.read(_MAX_ACCOUNT_SHORTCUTS_BYTES + 1)
+        after = os.fstat(stream.fileno())
+        current = shortcut_file.stat(follow_symlinks=False)
+        if (len(contents) != before.st_size
+            or before.st_ctime_ns != after.st_ctime_ns
+            or before.st_mtime_ns != after.st_mtime_ns
+            or (before.st_dev, before.st_ino) != (current.st_dev, current.st_ino)
+            or shortcut_file.resolve(strict=True) != shortcut_file):
+          return fail("shortcut-file-changed")
+    except FileNotFoundError:
+      if reading:
+        return fail("shortcut-file-changed")
+      continue
+    except (OSError, RuntimeError):
+      return fail("shortcut-file-unreadable")
+    try:
+      shortcuts = parse_steam_shortcuts_vdf(contents)
+    except (ValueError, RecursionError):
+      return fail("shortcut-file-invalid")
+    for shortcut in shortcuts.values():
+      if shortcut.get("appid") != int(app_id):
+        continue
+      if match is not None:
+        return fail("shortcut-ambiguous")
+      match = shortcut
+  if match is None:
+    return fail("shortcut-not-found" if seen else "shortcut-file-missing")
+  return match
 
 
 def load_steam_shortcut_metadata(

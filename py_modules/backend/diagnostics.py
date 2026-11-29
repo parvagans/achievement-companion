@@ -13,6 +13,7 @@ DIAGNOSTIC_EVENT_MESSAGES = {
   "dashboard_refresh_failed": "Dashboard refresh failed",
   "provider_opened": "Provider opened",
   "badge_opened": "Badge opened",
+  "ps2_shortcut_resolution": "PCSX2 shortcut match result",
   "resource_refresh_started": "Resource refresh started",
   "resource_refresh_completed": "Resource refresh completed",
   "resource_refresh_failed": "Resource refresh failed",
@@ -31,6 +32,7 @@ DIAGNOSTIC_EVENT_ALLOWED_FIELDS = {
   "dashboard_refresh_failed": ("providerId", "mode", "durationMs", "errorKind"),
   "provider_opened": ("providerId", "entryPoint"),
   "badge_opened": ("providerId", "entryPoint", "appId", "gameId"),
+  "ps2_shortcut_resolution": ("appId", "gameId", "matchSource", "romPathDetected", "hashOutcome", "catalogueOutcome", "errorKind"),
   "resource_refresh_started": ("providerId", "resource", "entryPoint", "appId", "gameId", "forceRefresh"),
   "resource_refresh_completed": ("providerId", "resource", "entryPoint", "appId", "gameId", "forceRefresh", "durationMs", "source"),
   "resource_refresh_failed": ("providerId", "resource", "entryPoint", "appId", "gameId", "forceRefresh", "durationMs", "source", "errorKind"),
@@ -75,7 +77,8 @@ _DIAGNOSTIC_NUMERIC_FIELDS = {
 }
 
 _DIAGNOSTIC_STRING_FIELDS = {"appId", "entryPoint", "errorKind", "gameId", "mode", "providerId", "resource", "source", "correlationId"}
-_DIAGNOSTIC_BOOLEAN_FIELDS = {"forceRefresh"}
+_DIAGNOSTIC_BOOLEAN_FIELDS = {"forceRefresh", "romPathDetected"}
+_DIAGNOSTIC_STRING_FIELDS.update(("matchSource", "hashOutcome", "catalogueOutcome"))
 
 _PRESENCE_FIELDS = ("providerId", "correlationId", "trigger", "ageMs", "lastSuccessAt", "fresh", "cooldown", "duplicate",
                     "durationMs", "status", "gameId", "validActivityDate", "activeGameChanged", "subscribers", "presentationUpdated", "failed")

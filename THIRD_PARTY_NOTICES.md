@@ -75,6 +75,8 @@ These packages are declared runtime dependencies but are externalized from the g
 | `react` | `18.3.1` | `MIT` | React runtime supplied by the Steam/Decky host. |
 | `react-dom` | `18.3.1` | `MIT` | React DOM runtime supplied by the Steam/Decky host. |
 
+The local console readers use operating system dependencies for some disc and artwork formats. The PS3 readers use OpenSSL 3 (`libcrypto.so.3`) to verify supported encrypted media and libpng (`libpng16.so.16`) to prepare trophy artwork. The Xbox 360 readers use the `openssl` and `bsdtar` commands for some XEX2 artwork and `libzstd.so.1` for ZArchive media. [OpenSSL licensing](https://openssl-library.org/source/license/)
+
 ## Declared Dependency Not Bundled
 
 | Package | Version | License | Notes |

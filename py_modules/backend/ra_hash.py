@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import shlex
 import subprocess
 import tempfile
 import time
@@ -12,13 +14,18 @@ from pathlib import Path
 from pathlib import PurePosixPath
 from typing import Any, Mapping, Sequence
 
-from .steam_shortcuts import load_steam_shortcut_rom_path
+from .optical_device import open_optical_device, optical_device_target, optical_open_failure, resolve_optical_device_target
+from .steam_shortcuts import load_steam_account_shortcut, load_steam_shortcut_rom_path
 
 
 _HELPER_PATH = Path(__file__).resolve().parents[2] / "bin" / "ac-rhash"
 _HASH_PATTERN = re.compile(r"[0-9a-f]{32}\Z")
 _REASON_PATTERN = re.compile(r"[a-z0-9-]{1,80}\Z")
 _HASH_TIMEOUT_SECONDS = 120
+_OPTICAL_HASH_TIMEOUT_SECONDS = 20
+_PS2_CONSOLE_ID = 21
+_PCSX2_EXECUTABLE = re.compile(r"pcsx2(?:-qt|\.sh|-qt\.sh|(?:[-_][a-z0-9._-]+)?\.appimage)?\Z", re.IGNORECASE)
+_PCSX2_DISC_FLAGS = {"-batch", "-fullscreen", "-nofullscreen", "-nogui", "-bigpicture", "-fastboot", "-slowboot", "-portable"}
 _REQUEST_BUDGET_SECONDS = 180
 _MAX_ROM_CANDIDATES = 4
 _MAX_ARCHIVE_ENTRIES = 128
@@ -33,6 +40,7 @@ _UNCACHEABLE_EXTENSIONS = {".cue", ".gdi", ".m3u"}
 def _native_hash(
   path: Path, console_id: int, *, helper_path: Path = _HELPER_PATH, timeout_seconds: float = _HASH_TIMEOUT_SECONDS,
   reader_info: dict[str, str] | None = None,
+  optical_fd: int | None = None,
 ) -> tuple[str, str | None]:
   try:
     result = subprocess.run(
@@ -41,6 +49,7 @@ def _native_hash(
       text=True,
       timeout=timeout_seconds,
       check=False,
+      **({"pass_fds": (optical_fd,)} if optical_fd is not None else {}),
     )
   except FileNotFoundError:
     return "error", "native-helper-missing"
@@ -161,6 +170,90 @@ def _hash_candidate(
     return "error", "hash-budget-exceeded", None, False
   status, value = _native_hash(path, console_id, helper_path=helper_path, timeout_seconds=min(_HASH_TIMEOUT_SECONDS, remaining), reader_info=reader_info)
   return status, value, None, True
+
+
+def parse_pcsx2_optical_target(shortcut: Mapping[str, Any] | None) -> Path | None:
+  if shortcut is None:
+    return None
+  exe = shortcut.get("exe") or shortcut.get("Exe")
+  options = shortcut.get("LaunchOptions") or shortcut.get("launchoptions") or shortcut.get("launchOptions") or ""
+  if not isinstance(exe, str) or not isinstance(options, str) or len(exe) + len(options) > 8192:
+    return None
+  try:
+    command = shlex.split(exe) + shlex.split(options)
+  except ValueError:
+    return None
+  if not 2 <= len(command) <= 16:
+    return None
+
+  launcher, *arguments = command
+  if launcher in {"flatpak", "/usr/bin/flatpak"}:
+    if arguments[:2] != ["run", "net.pcsx2.PCSX2"]:
+      return None
+    arguments = arguments[2:]
+  elif not _PCSX2_EXECUTABLE.fullmatch(Path(launcher).name):
+    return None
+  arguments = [argument for argument in arguments if argument != "%command%"]
+  for index, argument in enumerate(arguments):
+    if argument in _PCSX2_DISC_FLAGS:
+      continue
+    if argument == "--":
+      targets = arguments[index + 1:]
+      return optical_device_target(targets[0]) if len(targets) == 1 else None
+    if argument == "-disc" and index + 1 < len(arguments):
+      if all(flag in _PCSX2_DISC_FLAGS for flag in arguments[index + 2:]):
+        return optical_device_target(arguments[index + 1])
+      return None
+    if all(flag in _PCSX2_DISC_FLAGS for flag in arguments[index + 1:]):
+      return optical_device_target(argument)
+    return None
+  return None
+
+
+def get_pcsx2_optical_shortcut_target(
+  app_id: str, steam_id64: str, *, home: Path | None = None,
+) -> str | None:
+  """Identify an optical shortcut without opening its drive."""
+  target = parse_pcsx2_optical_target(load_steam_account_shortcut(app_id, steam_id64, home=home))
+  return target.as_posix() if target is not None else None
+
+
+def load_pcsx2_shortcut_disc_hash(
+  app_id: str, steam_id64: str, *, home: Path | None = None, helper_path: Path = _HELPER_PATH,
+) -> dict[str, Any] | None:
+  """Hash the inserted PS2 disc through rcheevos using a verified optical drive descriptor."""
+  shortcut = load_steam_account_shortcut(app_id, steam_id64, home=home)
+  target = parse_pcsx2_optical_target(shortcut)
+  if target is None:
+    return None
+  try:
+    device = resolve_optical_device_target(target)
+    descriptor = open_optical_device(device)
+  except OSError as error:
+    return {"status": "unavailable", "reason": optical_open_failure(error)}
+  except ValueError:
+    return {"status": "unavailable", "reason": "invalid-optical-device"}
+
+  try:
+    # The drive node's inode and timestamps do not identify the inserted disc.
+    # Read on every explicit probe and inherit the checked descriptor into the helper.
+    status, value = _native_hash(
+      Path(f"/proc/self/fd/{descriptor}"), _PS2_CONSOLE_ID, helper_path=helper_path,
+      timeout_seconds=_OPTICAL_HASH_TIMEOUT_SECONDS, optical_fd=descriptor,
+    )
+  finally:
+    os.close(descriptor)
+  if device != target:
+    try:
+      if resolve_optical_device_target(target) != device:
+        return {"status": "unavailable", "reason": "drive-changed"}
+    except (OSError, ValueError):
+      return {"status": "unavailable", "reason": "drive-changed"}
+  if load_steam_account_shortcut(app_id, steam_id64, home=home) != shortcut:
+    return {"status": "unavailable", "reason": "shortcut-changed"}
+  if status != "resolved" or value is None:
+    return {"status": "unavailable", "reason": value or "disc-hash-unavailable"}
+  return {"status": "resolved", "romHash": value, "consoleId": _PS2_CONSOLE_ID}
 
 
 def load_steam_shortcut_rom_hash(

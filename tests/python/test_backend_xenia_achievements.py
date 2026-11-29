@@ -1,0 +1,242 @@
+from __future__ import annotations
+
+import base64
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import _test_support  # noqa: F401
+from backend import xenia_achievements
+from test_backend_steam_shortcuts import _build_shortcuts_vdf_with_command_fields
+from test_xenia_gpd import _achievement, _container, _png, _text
+from test_xenia_media import stfs, svod, xex, xex_with_title_resource, zar
+
+
+APP_ID = 2493414760
+STEAM_ID_BASE = 76561197960265728
+ACCOUNT_A = 123
+ACCOUNT_B = 456
+PROFILE_A = "E000000000000001"
+PROFILE_B = "E000000000000002"
+TITLE_A = "4D53085B"
+TITLE_B = "454109C9"
+
+
+class XeniaBackendTests(unittest.TestCase):
+  def setUp(self) -> None:
+    directory = tempfile.TemporaryDirectory()
+    self.addCleanup(directory.cleanup)
+    self.home = Path(directory.name).resolve() / "player home"
+    emulation = self.home / "Emulation"
+    self.launcher = emulation / "tools/launchers/xenia.sh"
+    self.launcher.parent.mkdir(parents=True)
+    self.launcher.write_text("#!/bin/bash\nexit 81\n", encoding="utf-8")
+    self.root = emulation / "roms/xbox360"
+    self.root.mkdir(parents=True)
+    (self.root / "portable.txt").touch()
+    (self.root / "xenia_canary.exe").touch()
+    self.config = self.root / "xenia-canary.config.toml"
+    self._select_profile(PROFILE_A)
+
+    self.game_a = self._game("Unrelated filename.xex", TITLE_A)
+    self.game_b = self._game("Other launch.xex", TITLE_B)
+    self._shortcut(ACCOUNT_A, self.game_a)
+    interpreter = patch.object(xenia_achievements, "_SYSTEM_PYTHON", Path(sys.executable).resolve())
+    interpreter.start()
+    self.addCleanup(interpreter.stop)
+
+  def _game(self, filename: str, title: str) -> Path:
+    path = self.root / filename
+    path.write_bytes(xex(int(title, 16)))
+    return path
+
+  def _select_profile(self, profile: str) -> None:
+    self.config.write_text(
+      f'[Profiles]\nlogged_profile_slot_0_xuid = "{profile}"\n'
+      f'logged_profile_slot_1_xuid = "{PROFILE_B}"\n',
+      encoding="utf-8",
+    )
+
+  def _shortcut(
+    self, account: int, game: Path, *, launcher: Path | None = None, extra_options: str = "",
+  ) -> None:
+    path = self.home / ".local/share/Steam/userdata" / str(account) / "config/shortcuts.vdf"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(_build_shortcuts_vdf_with_command_fields(
+      app_id=APP_ID,
+      app_name="Shortcut's human-readable name",
+      exe=f'"{(launcher or self.launcher).as_posix()}"',
+      launch_options=f'"Z:{game.as_posix()}"{extra_options}',
+      start_dir=self.root.as_posix(),
+      tag="Xenia",
+    ))
+
+  def _write_gpd(self, profile: str, title: str, rows: list[tuple[int, int, bytes]]) -> None:
+    path = self.root / "content" / profile / "FFFE07D1" / "00010000" / profile / f"{title}.gpd"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(_container(rows))
+
+  def _progress(self, profile: str, title: str, *, earned: int) -> None:
+    self._write_gpd(profile, title, [
+      (1, number, _achievement(number, flags=0x20008 if number == earned else 0x8))
+      for number in (1, 2)
+    ])
+
+  def _read(self, account: int = ACCOUNT_A, app_id: int = APP_ID) -> dict:
+    return xenia_achievements.load_xenia_shortcut_achievements(
+      str(app_id), str(STEAM_ID_BASE + account), home=self.home,
+    )
+
+  def _read_game_info(self, account: int = ACCOUNT_A) -> dict:
+    return xenia_achievements.load_xenia_shortcut_game_info(
+      str(APP_ID), str(STEAM_ID_BASE + account), home=self.home,
+    )
+
+  def test_game_info_before_profile_initialization_uses_verified_media(self) -> None:
+    self.game_a.write_bytes(xex(int(TITLE_A, 16), version=0x10000304))
+    self._select_profile("0000000000000000")
+    expected = {
+      "status": "ready", "appId": APP_ID, "titleId": TITLE_A,
+      "version": "1.0.3.4", "media": "Xbox 360 executable",
+    }
+    self.assertEqual(self._read_game_info(), expected)
+    self.assertEqual(self._read(), {"status": "unavailable", "reason": "needs-profile"})
+    self.config.unlink()
+    self.assertEqual(self._read_game_info(), expected)
+
+  def test_game_info_never_reads_other_accounts_or_secondary_profiles(self) -> None:
+    self._shortcut(ACCOUNT_B, self.game_b)
+    self._write_gpd(PROFILE_A, TITLE_A, [(2, 0x8000, _png()), (5, 0x8000, _text("Player A title"))])
+    self._write_gpd(PROFILE_B, TITLE_B, [(2, 0x8000, _png()), (5, 0x8000, _text("Player B title"))])
+
+    first = self._read_game_info()
+    self.assertEqual(first["titleId"], TITLE_A)
+    self.assertEqual(first["title"], "Player A title")
+    self.assertEqual(first["artworkType"], "icon")
+    self.assertNotIn("achievements", first)
+
+    second = self._read_game_info(ACCOUNT_B)
+    self.assertEqual(second["titleId"], TITLE_B)
+    self.assertNotIn("title", second)
+    self.assertNotIn("artwork", second)
+    self.assertEqual(self._read_game_info(789), {"status": "unmatched"})
+
+    self._select_profile(PROFILE_B)
+    self.assertNotIn("title", self._read_game_info())
+    self.assertEqual(self._read_game_info(ACCOUNT_B)["title"], "Player B title")
+
+  def test_invalid_media_cannot_acquire_title_metadata(self) -> None:
+    self.game_a.write_bytes(b"CON " + bytes(128))
+    self._write_gpd(PROFILE_A, TITLE_A, [(5, 0x8000, _text("Verified only with the game"))])
+    self.assertEqual(self._read_game_info(), {"status": "unavailable"})
+
+  def test_title_comes_from_media_and_profile_from_primary_slot(self) -> None:
+    self._progress(PROFILE_A, TITLE_A, earned=1)
+    self._progress(PROFILE_B, TITLE_A, earned=2)
+    self._progress(PROFILE_A, TITLE_B, earned=2)
+
+    result = self._read()
+    self.assertEqual((result["status"], result["titleId"]), ("ready", TITLE_A))
+    self.assertEqual([achievement["unlocked"] for achievement in result["achievements"]], [True, False])
+
+    self._select_profile(PROFILE_B.lower())
+    result = self._read()
+    self.assertEqual((result["status"], result["titleId"]), ("ready", TITLE_A))
+    self.assertEqual([achievement["unlocked"] for achievement in result["achievements"]], [False, True])
+    self.assertNotIn(PROFILE_B, str(result))
+
+  def test_disc_art_fills_missing_icons_but_profile_owns_unlocks_and_secrets(self) -> None:
+    icon = _png()
+    self.game_a.write_bytes(xex_with_title_resource(_container([
+      (2, 1, b"invalid duplicate of earned icon"),
+      (2, 2, icon),
+      (2, 3, icon),
+      (2, 999, icon),
+    ])))
+    self._write_gpd(PROFILE_A, TITLE_A, [
+      (1, 1, _achievement(1, flags=0x20008)),
+      (1, 2, _achievement(2, flags=0x8, image=2)),
+      (1, 3, _achievement(3, flags=0, image=3)),
+      (2, 1, icon),
+    ])
+    gpd = self.root / "content" / PROFILE_A / "FFFE07D1" / "00010000" / PROFILE_A / f"{TITLE_A}.gpd"
+    before = gpd.read_bytes()
+    earned, locked, secret = self._read()["achievements"]
+    expected_icon = "data:image/png;base64," + base64.b64encode(icon).decode("ascii")
+    self.assertTrue(earned["unlocked"])
+    self.assertEqual(earned["iconUrl"], expected_icon)
+    self.assertFalse(locked["unlocked"])
+    self.assertEqual(locked["iconUrl"], expected_icon)
+    self.assertEqual(secret["title"], "Secret Achievement")
+    self.assertNotIn("iconUrl", secret)
+    self.assertEqual(gpd.read_bytes(), before)
+
+    self.game_a.write_bytes(xex_with_title_resource(b"Invalid XDBF payload"))
+    restored = self._read()
+    self.assertEqual(restored["status"], "ready")
+    self.assertEqual(restored["achievements"][0]["iconUrl"], expected_icon)
+    self.assertNotIn("iconUrl", restored["achievements"][1])
+
+  def test_package_shortcuts_fill_achievement_icons_without_writing_profile(self) -> None:
+    icon = _png()
+    self._write_gpd(PROFILE_A, TITLE_A, [
+      (1, 1, _achievement(1, flags=0x20008, image=1)),
+      (1, 2, _achievement(2, flags=0x8, image=2)),
+    ])
+    self._progress(PROFILE_A, TITLE_B, earned=2)
+    executable = xex_with_title_resource(_container([(2, 1, icon)]))
+    profile = self.root / "content" / PROFILE_A / "FFFE07D1" / "00010000" / PROFILE_A / f"{TITLE_A}.gpd"
+    before = profile.read_bytes()
+    for name, contents in (
+      ("arcade", stfs(executable)),
+      ("games-on-demand", svod(executable, layout="single")[0]),
+      ("disc.zar", zar(executable)),
+    ):
+      with self.subTest(name=name):
+        shortcut = self.root / name
+        shortcut.write_bytes(contents)
+        self._shortcut(ACCOUNT_A, shortcut)
+        result = self._read()
+        self.assertEqual((result["status"], result["titleId"]), ("ready", TITLE_A))
+        self.assertTrue(result["achievements"][0]["unlocked"])
+        self.assertEqual(result["achievements"][0]["iconUrl"], "data:image/png;base64," + base64.b64encode(icon).decode())
+        self.assertNotIn("iconUrl", result["achievements"][1])
+    self.assertEqual(profile.read_bytes(), before)
+
+  def test_same_app_id_across_steam_accounts_uses_the_requested_shortcut(self) -> None:
+    self._shortcut(ACCOUNT_B, self.game_b)
+    self._progress(PROFILE_A, TITLE_A, earned=1)
+    self._progress(PROFILE_A, TITLE_B, earned=2)
+
+    first = self._read(ACCOUNT_A)
+    second = self._read(ACCOUNT_B)
+    self.assertEqual(first["titleId"], TITLE_A)
+    self.assertTrue(first["achievements"][0]["unlocked"])
+    self.assertEqual(second["titleId"], TITLE_B)
+    self.assertFalse(second["achievements"][0]["unlocked"])
+    self.assertEqual(self._read(789), {"status": "unmatched"})
+
+  def test_no_fallback_to_another_profile_or_title(self) -> None:
+    self._progress(PROFILE_B, TITLE_A, earned=2)
+    self._progress(PROFILE_A, TITLE_B, earned=1)
+    self.assertEqual(self._read(), {"status": "unavailable", "reason": "needs-initialization"})
+
+    self._select_profile("0000000000000000")
+    self.assertEqual(self._read(), {"status": "unavailable", "reason": "needs-profile"})
+
+  def test_rejects_unrelated_launcher_and_ambiguous_launch_options(self) -> None:
+    self._progress(PROFILE_A, TITLE_A, earned=1)
+    unrelated = self.launcher.with_name("retroarch.sh")
+    unrelated.touch()
+    self._shortcut(ACCOUNT_A, self.game_a, launcher=unrelated)
+    self.assertEqual(self._read(), {"status": "unmatched"})
+
+    self._shortcut(ACCOUNT_A, self.game_a, extra_options=' --launch_module="other.xex"')
+    self.assertEqual(self._read(), {"status": "unmatched"})
+    self.assertEqual(self._read(app_id=1245620), {"status": "unmatched"})
+
+
+if __name__ == "__main__":
+  unittest.main()

@@ -28,12 +28,26 @@ EXPECTED_RELEASE_ARCHIVE_NAMES = {
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/http.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/diagnostics.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/steam_shortcuts.py",
+  f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/emulator_storage.py",
+  f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/rpcs3_trophies.py",
+  f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/shadps4_trophies.py",
+  f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/ac_shadps4_trophies.py",
+  f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/xenia_achievements.py",
+  f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/rpcs3_trophy_xml.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/ra_hash.py",
+  f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/disc_matches.py",
+  f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/optical_device.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/ra_scheduler.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/ra_state.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/ra_coordinator.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/ra_history.py",
   f"{PLUGIN_ARCHIVE_ROOT}/bin/ac-rhash",
+  f"{PLUGIN_ARCHIVE_ROOT}/bin/ac-rpcs3-iso",
+  f"{PLUGIN_ARCHIVE_ROOT}/bin/ac-rpcs3-artwork",
+  f"{PLUGIN_ARCHIVE_ROOT}/bin/ac-xenia",
+  f"{PLUGIN_ARCHIVE_ROOT}/bin/ac-xenia-gpd.py",
+  f"{PLUGIN_ARCHIVE_ROOT}/bin/ac-xenia-media.py",
+  f"{PLUGIN_ARCHIVE_ROOT}/bin/ac-xenia-containers.py",
   f"{PLUGIN_ARCHIVE_ROOT}/licenses/rcheevos-MIT.txt",
   f"{PLUGIN_ARCHIVE_ROOT}/licenses/nod-MIT.txt",
   f"{PLUGIN_ARCHIVE_ROOT}/licenses/libchdr-BSD-3-Clause.txt",
@@ -80,9 +94,10 @@ def get_expected_dist_archive_names(root_dir: Path = ROOT_DIR) -> set[str]:
 def verify_release_zip_payload(zip_path: Path) -> None:
   with zipfile.ZipFile(zip_path) as archive:
     names = set(archive.namelist())
-    helper = archive.getinfo(f"{PLUGIN_ARCHIVE_ROOT}/bin/ac-rhash")
-    if helper.create_system != 3 or (helper.external_attr >> 16) & 0o111 != 0o111:
-      raise RuntimeError("Packaged RA hashing helper is missing Unix executable permissions.")
+    for name in ("ac-rhash", "ac-rpcs3-iso", "ac-rpcs3-artwork", "ac-xenia"):
+      helper = archive.getinfo(f"{PLUGIN_ARCHIVE_ROOT}/bin/{name}")
+      if helper.create_system != 3 or (helper.external_attr >> 16) & 0o111 != 0o111:
+        raise RuntimeError(f"Packaged {name} helper is missing Unix executable permissions.")
 
   expected_names = EXPECTED_RELEASE_ARCHIVE_NAMES | get_expected_dist_archive_names()
   missing_names = sorted(expected_names - names)

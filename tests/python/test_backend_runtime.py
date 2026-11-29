@@ -343,6 +343,155 @@ class BackendRuntimeTests(unittest.TestCase):
         self.assertTrue(responsive)
         self.assertIsNotNone(response)
 
+  def test_disc_match_survives_restart_without_media_and_stays_scoped(self) -> None:
+    from backend.disc_matches import DiscShortcut
+
+    with tempfile.TemporaryDirectory() as temp_dir:
+      settings = Path(temp_dir)
+      owner, other = "76561198000000001", "76561198000000002"
+      current = [owner]
+      fingerprint = ["optical-launch-v1"]
+      app_id = "3221225400"
+      media = [{"romHash": "0123456789abcdef0123456789abcdef"}]
+      metadata = {"appId": app_id, "exe": "/usr/bin/pcsx2", "launchOptions": "-disc /dev/cdrom"}
+
+      def wire(module):
+        module._get_current_steam_id64 = lambda _home: current[0]
+        module.get_disc_shortcut = lambda app, steam, *, home: (
+          DiscShortcut(steam, app, "retroachievements", fingerprint[0]) if app == app_id else None
+        )
+        module._load_steam_shortcut_metadata = lambda _app: metadata
+        module.probe_disc = lambda _shortcut, *, home: (
+          {"identity": media[0]} if media[0] is not None else {"reason": "disc-empty"}
+        )
+        return module.Plugin()
+
+      def request(plugin, operation, **fields):
+        return asyncio.run(plugin.optical_disc_match({"appId": app_id, "operation": operation, **fields}))
+
+      def read(plugin):
+        return asyncio.run(plugin.get_steam_shortcut_metadata({"appId": app_id}))["opticalDisc"]
+
+      plugin = wire(load_main_module(settings))
+      offer = request(plugin, "probe")
+      self.assertEqual(offer["status"], "verified")
+      self.assertEqual(read(plugin), {"owner": owner, "savedHash": None})
+
+      # Closing the dialog and removing the disc leaves this shortcut unbound.
+      media[0] = None
+      plugin = wire(load_main_module(settings))
+      self.assertEqual(request(plugin, "probe"), {"status": "unavailable", "reason": "disc-empty", "saved": None})
+      self.assertEqual(request(plugin, "save", proof=offer["proof"])["status"], "unavailable")
+      self.assertIsNone(read(plugin)["savedHash"])
+
+      media[0] = {"romHash": "0123456789abcdef0123456789abcdef"}
+      offer = request(plugin, "probe")
+      current[0] = other
+      self.assertEqual(request(plugin, "save", proof=offer["proof"])["status"], "unavailable")
+      current[0] = owner
+      fingerprint[0] = "optical-launch-v2"
+      self.assertEqual(request(plugin, "save", proof=offer["proof"])["status"], "unavailable")
+      fingerprint[0] = "optical-launch-v1"
+      self.assertEqual(request(plugin, "save", proof=offer["proof"])["status"], "saved")
+
+      media[0] = None
+      plugin = wire(load_main_module(settings))
+      self.assertEqual(read(plugin)["savedHash"], "0123456789abcdef0123456789abcdef")
+      current[0] = other
+      self.assertIsNone(read(plugin)["savedHash"])
+      current[0] = owner
+      fingerprint[0] = "optical-launch-v2"
+      self.assertIsNone(read(plugin)["savedHash"])
+      fingerprint[0] = "optical-launch-v1"
+      self.assertEqual(request(plugin, "verify-ps2-launch")["reason"], "steam-account-unavailable")
+      self.assertEqual(request(plugin, "verify-ps2-launch", steamId64=other)["reason"], "needs-disc-match")
+      self.assertEqual(request(plugin, "verify-ps2-launch", steamId64=owner)["reason"], "disc-empty")
+      media[0] = {"romHash": "f" * 32}
+      self.assertEqual(request(plugin, "verify-ps2-launch", steamId64=owner)["reason"], "running-disc-unverified")
+      expected_hash = "0123456789abcdef0123456789abcdef"
+      self.assertEqual(read(plugin)["savedHash"], expected_hash)
+      media[0] = {"romHash": expected_hash}
+      self.assertEqual(request(plugin, "verify-ps2-launch", steamId64=owner),
+                       {"status": "verified", "romHash": expected_hash})
+      self.assertEqual(request(plugin, "clear")["status"], "cleared")
+      self.assertIsNone(read(plugin)["savedHash"])
+      self.assertEqual(request(plugin, "verify-ps2-launch", steamId64=owner)["reason"], "needs-disc-match")
+
+  def test_optical_match_uses_live_steam_viewer_when_login_history_is_ambiguous(self) -> None:
+    from backend.disc_matches import DiscShortcut
+
+    with tempfile.TemporaryDirectory() as temp_dir:
+      home = Path(temp_dir)
+      plugin_dir = home / "settings"
+      owner, other = "76561198000000001", "76561198000000002"
+      app_id = "3221225400"
+      config = home / ".local/share/Steam/config"
+      config.mkdir(parents=True)
+      (config / "loginusers.vdf").write_text(
+        f'"users"\\n{{\\n"{owner}"\\n{{\\n"MostRecent" "0"\\n}}\\n"{other}"\\n{{\\n"MostRecent" "0"\\n}}\\n}}'.replace("\\n", "\n"),
+        encoding="utf-8",
+      )
+      logs = home / "logs"
+      logs.mkdir()
+      module = load_main_module(plugin_dir, logs)
+      self.assertIsNone(module._get_current_steam_id64(home))
+      module._load_steam_shortcut_metadata = lambda _app: {
+        "appId": app_id, "exe": "/usr/bin/pcsx2", "launchOptions": "/dev/sr0",
+      }
+      module.get_disc_shortcut = lambda app, steam, *, home: (
+        DiscShortcut(steam, app, "retroachievements", "verified-command") if app == app_id else None
+      )
+      module.probe_disc = lambda _shortcut, *, home: {"identity": {"romHash": "0123456789abcdef0123456789abcdef"}}
+      plugin = module.Plugin()
+
+      def request(operation, **payload):
+        return asyncio.run(plugin.optical_disc_match({"appId": app_id, "operation": operation, **payload}))
+
+      with patch.object(module.decky, "DECKY_USER_HOME", str(home), create=True):
+        self.assertEqual(request("probe")["reason"], "steam-account-unavailable")
+        offer = request("probe", steamId64=owner)
+        self.assertEqual(offer["status"], "verified")
+        self.assertEqual(request("save", steamId64=other, proof=offer["proof"])["status"], "unavailable")
+        self.assertEqual(request("save", steamId64=owner, proof=offer["proof"])["status"], "saved")
+
+        def read(viewer):
+          return asyncio.run(plugin.get_steam_shortcut_metadata({"appId": app_id, "steamId64": viewer}))["opticalDisc"]
+
+        self.assertEqual(read(owner)["savedHash"], "0123456789abcdef0123456789abcdef")
+        self.assertIsNone(read(other)["savedHash"])
+      recorded = (logs / "achievement-companion.log").read_text(encoding="utf-8")
+      self.assertIn('"reason":"steam-account-unavailable"', recorded)
+      self.assertIn('"outcome":"verified"', recorded)
+      self.assertNotIn(owner, recorded)
+
+  def test_ps2_shortcut_results_are_recorded_without_paths_or_hashes(self) -> None:
+    with tempfile.TemporaryDirectory() as temp_dir:
+      home = Path(temp_dir)
+      logs = home / "logs"
+      logs.mkdir()
+      module = load_main_module(home / "settings", logs)
+      module._load_steam_shortcut_rom_hash = lambda _app, _console: {
+        "romHashStatus": "resolved", "shortcutRomPathDetected": True,
+        "candidateCount": 1, "candidateExtension": ".iso",
+        "romPath": "/home/deck/private/game.iso",
+        "romHash": "0123456789abcdef0123456789abcdef",
+      }
+      plugin = module.Plugin()
+      asyncio.run(plugin.get_steam_shortcut_rom_hash({"appId": "3221225400", "consoleId": 21}))
+      self.assertTrue(module._record_diagnostic_event({
+        "event": "ps2_shortcut_resolution", "appId": "3221225400", "matchSource": "file",
+        "romPathDetected": True, "hashOutcome": "resolved", "catalogueOutcome": "no-match",
+        "errorKind": "hash-not-in-ra-catalogue", "romPath": "/home/deck/private/game.iso",
+        "romHash": "0123456789abcdef0123456789abcdef",
+      }))
+      recorded = (logs / "achievement-companion.log").read_text(encoding="utf-8")
+      self.assertIn("PCSX2 ROM hash result", recorded)
+      self.assertIn('"mediaExtension":".iso"', recorded)
+      self.assertIn("PCSX2 shortcut match result", recorded)
+      self.assertIn('"catalogueOutcome":"no-match"', recorded)
+      self.assertNotIn("/home/deck/private", recorded)
+      self.assertNotIn("0123456789abcdef", recorded)
+
   def test_storage_paths_follow_temporary_root_and_valid_files_stay_quiet(self) -> None:
     with tempfile.TemporaryDirectory() as settings_root, tempfile.TemporaryDirectory() as logs_root:
       settings_dir = Path(settings_root) / "completely-different" / "settings"
