@@ -1,3 +1,4 @@
+import { nativeSteamText as t, formatNativeSteamDate } from "./native-localization";
 import type { NativeRetroAchievementsProjection } from "./decky-native-retroachievements-projection";
 
 function formatReleaseDate(value: string, granularity: NativeRetroAchievementsProjection["releaseDateGranularity"]): string {
@@ -8,10 +9,10 @@ function formatReleaseDate(value: string, granularity: NativeRetroAchievementsPr
   const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day ?? 1)));
   if (!Number.isFinite(date.getTime())) return value;
   if (granularity === "month" || day === undefined) {
-    return new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric", timeZone: "UTC" }).format(date);
+    return formatNativeSteamDate(date, { month: "long", year: "numeric", timeZone: "UTC" });
   }
   if (granularity === "day") {
-    return new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(date);
+    return formatNativeSteamDate(date, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   }
   return `${year}-${month}-${day}`;
 }
@@ -20,7 +21,7 @@ function formatAvailabilityDate(value: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(value);
   if (match === null) return value;
   const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-  return new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(date);
+  return formatNativeSteamDate(date, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
 export function renderDeckyNativeRetroAchievementsGameInfo(
@@ -29,12 +30,12 @@ export function renderDeckyNativeRetroAchievementsGameInfo(
 ): void {
   const document = host.ownerDocument;
   const rows = [
-    ["System", projection.platformLabel],
-    ["Released", projection.releaseDate === undefined ? undefined : formatReleaseDate(projection.releaseDate, projection.releaseDateGranularity)],
-    ["Developer", projection.developer],
-    ["Publisher", projection.publisher],
-    ["Genre", projection.genre],
-    ["Achievements available since", projection.achievementsAvailableSince === undefined ? undefined : formatAvailabilityDate(projection.achievementsAvailableSince)],
+    [t("system"), projection.platformLabel],
+    [t("released"), projection.releaseDate === undefined ? undefined : formatReleaseDate(projection.releaseDate, projection.releaseDateGranularity)],
+    [t("developer"), projection.developer],
+    [t("publisher"), projection.publisher],
+    [t("genre"), projection.genre],
+    [t("achievementsSince"), projection.achievementsAvailableSince === undefined ? undefined : formatAvailabilityDate(projection.achievementsAvailableSince)],
   ].filter((row): row is [string, string] => row[1] !== undefined && row[1].trim().length > 0);
   const section = document.createElement("section");
   section.dataset["achievementCompanionNativeGameInfo"] = "true";
@@ -42,14 +43,14 @@ export function renderDeckyNativeRetroAchievementsGameInfo(
   if (projection.boxArtImageUrl !== undefined) {
     const image = document.createElement("img");
     image.src = projection.boxArtImageUrl;
-    image.alt = `${projection.title} original box art`;
+    image.alt = t("originalBoxArt", { title: projection.title });
     image.style.cssText = "width:188px;height:264px;flex-shrink:0;object-fit:contain;background:rgba(255,255,255,.035)";
     section.append(image);
   }
   const content = document.createElement("div");
   content.style.cssText = "min-width:0;flex:1";
   const eyebrow = document.createElement("div");
-  eyebrow.textContent = "RetroAchievements game info";
+  eyebrow.textContent = t("raGameInfo");
   eyebrow.style.cssText = "font-size:12px;text-transform:uppercase;letter-spacing:1.2px;color:#8b929a;margin-bottom:8px";
   content.append(eyebrow);
   const title = document.createElement("div");

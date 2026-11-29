@@ -28,6 +28,7 @@ import {
   GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_OPTIONS,
   GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS,
   type GamePageUpNextPreview,
+  type AchievementCompanionSettings,
   ACHIEVEMENT_COMPANION_THEME_OPTIONS,
   type AchievementCompanionTheme,
   type GamePageAchievementBadgeColor,
@@ -62,6 +63,7 @@ import { DeckyAchievementDetailView } from "./decky-achievement-detail-view";
 import { openDeckyAchievementDetailModal } from "./decky-achievement-detail-modal";
 import {
   buildDeckyCompactAchievementModalGameDestination,
+  readDeckyCompactNavigation,
   setDeckyCompactNavigation,
   shouldRequestDeckyCompactDashboardFocusRestore,
   shouldRequestDeckyCompactGameFocusRestore,
@@ -140,7 +142,7 @@ import {
 import { resolveProviderDashboardPreferences } from "@core/provider-dashboard-preferences";
 import { scrollDeckyFocusTargetIntoView } from "./decky-focus-scroll";
 import { readDeckyGamepadNavigationTrees } from "./decky-gamepad-navigation";
-import { takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
+import { requestDeckySteamGamepadFocusAfterMount, takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
 import { readDeckySteamCompactFocusScrollTop } from "./decky-steam-compact-focus-state";
 import { readDeckyRetroAchievementsCompactFocusScrollTop } from "./decky-retroachievements-compact-focus-state";
 import {
@@ -151,6 +153,9 @@ import {
 import { steamRecipes, steamTheme } from "./steam-theme";
 import { openDeckyWhatsNewModal } from "./decky-whats-new-modal";
 import { DeckyUpdateSettingsPanel } from "./decky-update-settings-panel";
+import { DeckyNativeProviderMenuButton, NATIVE_QAM_FIELD_INDENT } from "./decky-native-provider-menu-button";
+import { DeckyNativeProviderMenuPage } from "./decky-native-provider-menu-page";
+import { openDeckyNativeProviderSettingsModal } from "./decky-native-provider-settings-modal";
 import { achievementCompanionThemeUsesDarkText } from "./decky-theme-palette";
 import { getDeckyGamePageAchievementBadgeColorPreview } from "./decky-game-page-achievement-badge-colors";
 import githubInvertocatBlackUrl from "./assets/brand/github-invertocat-black.svg";
@@ -185,6 +190,7 @@ const ACHIEVEMENT_COMPANION_THEME_DROPDOWN_OPTIONS = [
   { data: "ac-rosewood", label: "Rosewood" },
   { data: "ac-solarized", label: "Solarized" },
   { data: "ac-steam", label: "Steam" },
+  // { data: "ac-steam-decky", label: "Steam/Decky" },
   { data: "ac-terminal", label: "Terminal" },
   { data: "ac-velvet", label: "Velvet" },
 ];
@@ -266,6 +272,9 @@ const GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_DROPDOWN_OPTIONS =
     data: color,
     label: renderGamePageAchievementBadgeColorOptionLabel(color),
   }));
+
+const GAME_PAGE_ACHIEVEMENT_BADGE_NATIVE_COLOR_OPTIONS =
+  GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_OPTIONS.map(data => ({ data, label: GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_LABELS[data] }));
 
 function isGamePageAchievementBadgePosition(value: unknown): value is GamePageAchievementBadgePosition {
   return (
@@ -590,15 +599,18 @@ function PluginSettingsDisclosure({
   );
 }
 
-function GamePageUpNextDisplayDropdown({ mode, disabled, setting, label }: {
+function GamePageUpNextDisplayDropdown({ mode, disabled, setting, label, native = false }: {
+  readonly native?: boolean;
   readonly mode: GamePageUpNextPreview; readonly disabled: boolean;
   readonly setting: "gamePageUpNextPreview" | "gamePageUpNextDescription"; readonly label: string;
 }): JSX.Element {
   const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
-  return <DeckyAppearanceSettingsRow><DropdownItem
-      renderButtonValue={renderAppearanceDropdownValue} layout="inline" bottomSeparator="none" childrenContainerWidth="max"
-    label={<span style={getGamePageBadgeLabelStyle(disabled)}>{label}</span>}
-    description={<span style={getGamePageBadgeDescriptionStyle(disabled)}>{setting === "gamePageUpNextPreview" ? "When to show your next target." : "When to show the requirement."}</span>}
+  const description = setting === "gamePageUpNextPreview" ? "When to show your next target." : "When to show the requirement.";
+  return <DeckyAppearanceSettingsRow native={native}><DropdownItem
+      {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
+      layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
+    label={native ? label : <span style={getGamePageBadgeLabelStyle(disabled)}>{label}</span>}
+    description={native ? description : <span style={getGamePageBadgeDescriptionStyle(disabled)}>{description}</span>}
     disabled={disabled} selectedOption={mode} menuLabel={label} onMenuWillOpen={openGuardedMenu}
     rgOptions={GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS.map((data) => ({ data, label: data === "focus" ? "On Focus" : data === "always" ? "Always Show" : "Hidden" }))}
     onChange={(option) => { if (GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS.includes(option.data as GamePageUpNextPreview)) void saveDeckySettings({ ...readDeckySettings(), [setting]: option.data as GamePageUpNextPreview }); }}
@@ -609,17 +621,20 @@ function GamePageBadgeStyleDropdown({
   selectedStyle,
   disabled,
   onChange,
+  native = false,
 }: {
+  readonly native?: boolean;
   readonly selectedStyle: GamePageAchievementBadgeStyle;
   readonly disabled: boolean;
   readonly onChange: (style: GamePageAchievementBadgeStyle) => void;
 }): JSX.Element {
   const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
   return (
-    <DeckyAppearanceSettingsRow>
+    <DeckyAppearanceSettingsRow native={native}>
       <DropdownItem
-      renderButtonValue={renderAppearanceDropdownValue} layout="inline" bottomSeparator="none" childrenContainerWidth="max"
-        label={<span style={getGamePageBadgeLabelStyle(disabled)}>Badge style</span>}
+        {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
+        layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
+        label={native ? "Badge style" : <span style={getGamePageBadgeLabelStyle(disabled)}>Badge style</span>}
         disabled={disabled}
         menuLabel="Game Page Badge Style"
         onMenuWillOpen={openGuardedMenu}
@@ -637,17 +652,20 @@ function GamePageBadgeSizeDropdown({
   selectedSize,
   disabled,
   onChange,
+  native = false,
 }: {
+  readonly native?: boolean;
   readonly selectedSize: GamePageAchievementBadgeSize;
   readonly disabled: boolean;
   readonly onChange: (size: GamePageAchievementBadgeSize) => void;
 }): JSX.Element {
   const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
   return (
-    <DeckyAppearanceSettingsRow>
+    <DeckyAppearanceSettingsRow native={native}>
       <DropdownItem
-      renderButtonValue={renderAppearanceDropdownValue} layout="inline" bottomSeparator="none" childrenContainerWidth="max"
-        label={<span style={getGamePageBadgeLabelStyle(disabled)}>Badge size</span>}
+        {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
+        layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
+        label={native ? "Badge size" : <span style={getGamePageBadgeLabelStyle(disabled)}>Badge size</span>}
         disabled={disabled}
         menuLabel="Game Page Badge Size"
         onMenuWillOpen={openGuardedMenu}
@@ -661,19 +679,25 @@ function GamePageBadgeSizeDropdown({
   );
 }
 
-function ThemeDropdown({ selectedTheme }: { readonly selectedTheme: AchievementCompanionTheme }): JSX.Element {
+function ThemeDropdown({ selectedTheme, native = false, onThemeSaved }: {
+  readonly selectedTheme: AchievementCompanionTheme;
+  readonly native?: boolean;
+  readonly onThemeSaved?: (theme: AchievementCompanionTheme) => void;
+}): JSX.Element {
   const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
   return (
-    <DeckyAppearanceSettingsRow><DropdownItem
-      renderButtonValue={renderAppearanceDropdownValue} layout="inline" bottomSeparator="none" childrenContainerWidth="max"
-      label={<span style={getGamePageBadgeLabelStyle()}>Theme</span>}
+    <DeckyAppearanceSettingsRow native={native}><DropdownItem
+      {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
+      layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
+      label={native ? "Theme" : <span style={getGamePageBadgeLabelStyle()}>Theme</span>}
       menuLabel="Achievement Companion Theme"
       onMenuWillOpen={openGuardedMenu}
       rgOptions={ACHIEVEMENT_COMPANION_THEME_DROPDOWN_OPTIONS}
       selectedOption={selectedTheme}
-      onChange={(option) => {
-        if (!ACHIEVEMENT_COMPANION_THEME_OPTIONS.includes(option.data as AchievementCompanionTheme)) return;
-        void saveDeckySettings({ ...readDeckySettings(), theme: option.data as AchievementCompanionTheme });
+      onChange={async ({ data }) => {
+        const theme = data as AchievementCompanionTheme;
+        if (!ACHIEVEMENT_COMPANION_THEME_OPTIONS.some((option) => option === theme)) return;
+        if (await saveDeckySettings({ ...readDeckySettings(), theme })) onThemeSaved?.(theme);
       }}
     /></DeckyAppearanceSettingsRow>
   );
@@ -702,7 +726,9 @@ function GamePageBadgePositionDropdown({
   selectedPosition,
   disabled,
   onChange,
+  native = false,
 }: {
+  readonly native?: boolean;
   readonly selectedPosition: GamePageAchievementBadgePosition;
   readonly disabled: boolean;
   readonly onChange: (position: GamePageAchievementBadgePosition) => void;
@@ -710,10 +736,11 @@ function GamePageBadgePositionDropdown({
   const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
 
   return (
-    <DeckyAppearanceSettingsRow>
+    <DeckyAppearanceSettingsRow native={native}>
       <DropdownItem
-      renderButtonValue={renderAppearanceDropdownValue} layout="inline" bottomSeparator="none" childrenContainerWidth="max"
-        label={<span style={getGamePageBadgeLabelStyle(disabled)}>Badge position</span>}
+        {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
+        layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
+        label={native ? "Badge position" : <span style={getGamePageBadgeLabelStyle(disabled)}>Badge position</span>}
         disabled={disabled}
         menuLabel="Game Page Badge Position"
         onMenuWillOpen={openGuardedMenu}
@@ -735,7 +762,9 @@ function GamePageBadgeColorDropdown({
   selectedColor,
   disabled,
   onChange,
+  native = false,
 }: {
+  readonly native?: boolean;
   readonly label: string;
   readonly description: string;
   readonly selectedColor: GamePageAchievementBadgeColor;
@@ -745,15 +774,16 @@ function GamePageBadgeColorDropdown({
   const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
 
   return (
-    <DeckyAppearanceSettingsRow>
+    <DeckyAppearanceSettingsRow native={native}>
       <DropdownItem
-      renderButtonValue={renderAppearanceDropdownValue} layout="inline" bottomSeparator="none" childrenContainerWidth="max"
-        label={<span style={getGamePageBadgeLabelStyle(disabled)}>{label}</span>}
-        description={<span style={getGamePageBadgeDescriptionStyle(disabled)}>{description}</span>}
+        {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
+        layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
+        label={native ? label : <span style={getGamePageBadgeLabelStyle(disabled)}>{label}</span>}
+        description={native ? description : <span style={getGamePageBadgeDescriptionStyle(disabled)}>{description}</span>}
         disabled={disabled}
         menuLabel={`${label} Badge Color`}
         onMenuWillOpen={openGuardedMenu}
-        rgOptions={GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_DROPDOWN_OPTIONS}
+        rgOptions={native ? GAME_PAGE_ACHIEVEMENT_BADGE_NATIVE_COLOR_OPTIONS : GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_DROPDOWN_OPTIONS}
         selectedOption={selectedColor}
         onChange={(option) => {
           if (isGamePageAchievementBadgeColor(option.data)) {
@@ -799,6 +829,7 @@ function ProviderLauncherCard({
   onClick,
   onFocused,
   preferredFocus = false,
+  native = false,
   elementRef,
 }: {
   readonly providerId: ProviderId | "settings" | "news";
@@ -810,9 +841,14 @@ function ProviderLauncherCard({
   readonly onClick: () => void;
   readonly onFocused?: () => void;
   readonly preferredFocus?: boolean;
-  readonly elementRef?: RefCallback<HTMLDivElement>;
+  readonly native?: boolean;
+  readonly elementRef?: RefCallback<HTMLElement>;
 }): JSX.Element {
   const [isFocused, setIsFocused] = useState(false);
+  if (native) return <DeckyNativeProviderMenuButton
+    label={label} ariaLabel={ariaLabel} description={statusLabel} iconSrc={iconSrc}
+    preferredFocus={preferredFocus} elementRef={elementRef} onFocused={onFocused} onSelect={onClick}
+  />;
   const tone = getChooserProviderLauncherTone(providerId, connected === true);
 
   return (
@@ -1641,24 +1677,137 @@ function CompactAchievementDetailScreen({
   );
 }
 
+function GamePageBadgeSettingsFields({ settings, native = false }: {
+  readonly settings: AchievementCompanionSettings;
+  readonly native?: boolean;
+}): JSX.Element {
+  return (
+    <>
+    <PanelSectionRow>
+      <DeckyAppearanceSettingsRow native={native}><ToggleField {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : {})} childrenContainerWidth="max" bottomSeparator={native ? "standard" : "none"}
+        label={native ? "Show game page badge" : <span style={getGamePageBadgeLabelStyle()}>Show game page badge</span>}
+        description={native ? "Progress on game pages." : <span style={getGamePageBadgeDescriptionStyle()}>Progress on game pages.</span>}
+        checked={settings.showGamePageAchievementBadge}
+        highlightOnFocus
+        onChange={(showGamePageAchievementBadge) => {
+          void saveDeckySettings({
+            ...readDeckySettings(),
+            showGamePageAchievementBadge,
+          });
+        }}
+      /></DeckyAppearanceSettingsRow>
+    </PanelSectionRow>
+
+    <GamePageUpNextDisplayDropdown label="Up Next Preview" setting="gamePageUpNextPreview" native={native} mode={settings.gamePageUpNextPreview} disabled={!settings.showGamePageAchievementBadge} />
+    <GamePageUpNextDisplayDropdown label="Achievement Description" setting="gamePageUpNextDescription" native={native} mode={settings.gamePageUpNextDescription} disabled={!settings.showGamePageAchievementBadge} />
+
+    <GamePageBadgeStyleDropdown
+      native={native}
+      selectedStyle={settings.gamePageAchievementBadgeStyle}
+      disabled={!settings.showGamePageAchievementBadge}
+      onChange={(gamePageAchievementBadgeStyle) => {
+        void saveDeckySettings({
+          ...readDeckySettings(),
+          gamePageAchievementBadgeStyle,
+        });
+      }}
+    />
+
+    <GamePageBadgeSizeDropdown
+      native={native}
+      selectedSize={settings.gamePageAchievementBadgeSize}
+      disabled={!settings.showGamePageAchievementBadge}
+      onChange={(gamePageAchievementBadgeSize) => {
+        void saveDeckySettings({
+          ...readDeckySettings(),
+          gamePageAchievementBadgeSize,
+        });
+      }}
+    />
+
+    <GamePageBadgePositionDropdown
+      native={native}
+      selectedPosition={settings.gamePageAchievementBadgePosition}
+      disabled={!settings.showGamePageAchievementBadge}
+      onChange={(gamePageAchievementBadgePosition) => {
+        void saveDeckySettings({
+          ...readDeckySettings(),
+          gamePageAchievementBadgePosition,
+        });
+      }}
+    />
+
+    {settings.gamePageAchievementBadgeStyle === "classic" ? (<>
+    <GamePageBadgeColorDropdown
+      native={native}
+      label="Perfected color"
+      description="Color used for completed Steam achievement sets."
+      selectedColor={settings.gamePageAchievementBadgeColors.perfected}
+      disabled={!settings.showGamePageAchievementBadge}
+      onChange={(color) => saveGamePageAchievementBadgeColor("perfected", color)}
+    />
+    <GamePageBadgeColorDropdown
+      native={native}
+      label="Mastered color"
+      description="Color used for mastered RetroAchievements games."
+      selectedColor={settings.gamePageAchievementBadgeColors.mastered}
+      disabled={!settings.showGamePageAchievementBadge}
+      onChange={(color) => saveGamePageAchievementBadgeColor("mastered", color)}
+    />
+    <GamePageBadgeColorDropdown
+      native={native}
+      label="Beaten color"
+      description="Color used for beaten RetroAchievements games."
+      selectedColor={settings.gamePageAchievementBadgeColors.beaten}
+      disabled={!settings.showGamePageAchievementBadge}
+      onChange={(color) => saveGamePageAchievementBadgeColor("beaten", color)}
+    />
+    <GamePageBadgeColorDropdown
+      native={native}
+      label="In Progress color"
+      description="Color used while a ready game is still in progress."
+      selectedColor={settings.gamePageAchievementBadgeColors.inProgress}
+      disabled={!settings.showGamePageAchievementBadge}
+      onChange={(color) => saveGamePageAchievementBadgeColor("inProgress", color)}
+    />
+    </>) : null}
+    </>
+  );
+}
+
 function DeckyBootstrapStateBridge(): JSX.Element {
   const providerConfigs = useDeckyProviderConfigs();
   const settings = useDeckySettings();
+  const nativeProviderMenu = settings.theme === "ac-steam-decky";
   const compactNavigation = useDeckyCompactNavigation();
   const previousCompactNavigation = useRef(compactNavigation);
+  const previousNativeProviderMenu = useRef(nativeProviderMenu);
+  const nativeSettingsEntry = useRef<HTMLElement | null>(null);
+  const nativeProviderEntries = useRef<Partial<Record<ProviderId, HTMLElement | null>>>({});
+  const legacyThemeSettingsEntry = useRef<HTMLDivElement>(null);
   const [providerChooserFocusRequest, setProviderChooserFocusRequest] = useState(
     () => shouldRequestDeckyProviderInitialFocus(compactNavigation) ? 1 : 0,
   );
   useLayoutEffect(() => {
     const previous = previousCompactNavigation.current;
+    const wasNative = previousNativeProviderMenu.current;
     previousCompactNavigation.current = compactNavigation;
+    previousNativeProviderMenu.current = nativeProviderMenu;
+    if (compactNavigation.kind === "provider-chooser") {
+      if (nativeProviderMenu && (previous.kind === "provider-menu" || !wasNative)) {
+        return requestDeckySteamGamepadFocusAfterMount(nativeSettingsEntry.current);
+      }
+      if (!nativeProviderMenu && previous.kind === "provider-menu") {
+        return requestDeckySteamGamepadFocusAfterMount(legacyThemeSettingsEntry.current);
+      }
+    }
     if (
       shouldRequestDeckyCompactDashboardFocusRestore(previous, compactNavigation)
       || shouldRequestDeckyCompactGameFocusRestore(previous, compactNavigation)
     ) {
       requestDeckyCompactFocusRestore();
     }
-  }, [compactNavigation]);
+  }, [compactNavigation, nativeProviderMenu]);
   const returnFromCompactDestination = useCallback(() => {
     returnFromDeckyCompactDestination(compactNavigation);
   }, [compactNavigation]);
@@ -1718,7 +1867,16 @@ function DeckyBootstrapStateBridge(): JSX.Element {
   const [gamePageBadgeSettingsExpanded, setGamePageBadgeSettingsExpanded] = useState(
     readDeckyGamePageBadgeSettingsExpanded,
   );
-  const providerInitialFocusTargetRef = useRef<HTMLDivElement | null>(null);
+  const returnToLegacyAppearance = (theme: AchievementCompanionTheme): void => {
+    if (theme === "ac-steam-decky" || readDeckySettings().theme !== theme ||
+      readDeckyCompactNavigation() !== compactNavigation) return;
+    setPluginSettingsExpanded(true);
+    writeDeckyPluginSettingsExpanded(true);
+    setThemeSettingsExpanded(true);
+    writeDeckyThemeSettingsExpanded(true);
+    setDeckyCompactNavigation({ kind: "provider-chooser" });
+  };
+  const providerInitialFocusTargetRef = useRef<HTMLElement | null>(null);
   const providerConfigsSignature = `${providerConfigs.retroAchievements?.username ?? ""}:${providerConfigs.retroAchievements?.hasApiKey ? 1 : 0}:${providerConfigs.steam?.steamId64 ?? ""}:${providerConfigs.steam?.hasApiKey ? 1 : 0}`;
   const enabledProviders = useMemo(() => getDeckyProviderOptions(providerConfigs), [providerConfigs]);
   const visibleProviders = useMemo(
@@ -1739,12 +1897,12 @@ function DeckyBootstrapStateBridge(): JSX.Element {
         : undefined;
   const lastProviderConfigsSignature = useRef<string | undefined>(undefined);
 
-  const setProviderInitialFocusTarget = useCallback((node: HTMLDivElement | null) => {
+  const setProviderInitialFocusTarget = useCallback((node: HTMLElement | null) => {
     providerInitialFocusTargetRef.current = node;
   }, []);
 
   useLayoutEffect(() => {
-    if (selectedProviderId !== undefined || providerChooserFocusRequest === 0 || providerInitialFocusTargetRef.current === null) {
+    if (compactNavigation.kind !== "provider-chooser" || providerChooserFocusRequest === 0 || providerInitialFocusTargetRef.current === null) {
       return;
     }
 
@@ -1783,7 +1941,11 @@ function DeckyBootstrapStateBridge(): JSX.Element {
     }
 
     resetDeckyCompactAchievementPageState();
-    setDeckyCompactNavigation({ kind: "provider-chooser" });
+    const destination = readDeckyCompactNavigation();
+    // Saving an account from the modal must keep its chooser or hub button mounted.
+    if (destination.kind !== "provider-menu" && destination.kind !== "provider-chooser") {
+      setDeckyCompactNavigation({ kind: "provider-chooser" });
+    }
   }, [providerConfigsSignature]);
 
   useEffect(() => {
@@ -1888,7 +2050,20 @@ function DeckyBootstrapStateBridge(): JSX.Element {
         </>
   ) : (
         <>
-          {selectedProviderId === undefined ? (
+          {compactNavigation.kind === "provider-menu" ? (
+            <DeckyNativeProviderMenuPage destination={compactNavigation} onBack={returnFromCompactDestination}
+              onOpenPage={page => setDeckyCompactNavigation({ kind: "provider-menu", page })}
+              onProviderSettings={onClose => openDeckyNativeProviderSettingsModal({ onClose })}
+              onOpenWhatsNew={openDeckyWhatsNewModal}
+              onOpenGitHub={() => DeckyNavigation.NavigateToExternalWeb(ACHIEVEMENT_COMPANION_GITHUB_URL)}
+              onOpenKoFi={() => DeckyNavigation.NavigateToExternalWeb(ACHIEVEMENT_COMPANION_KOFI_URL)}
+              appearance={<>
+                <PanelSection><ThemeDropdown selectedTheme={settings.theme} native onThemeSaved={returnToLegacyAppearance} /></PanelSection>
+                <PanelSection title="Game Page Badge"><GamePageBadgeSettingsFields settings={settings} native /></PanelSection>
+                <PanelSection><DeckyResetAppearanceButton compact native onReset={() => returnToLegacyAppearance(readDeckySettings().theme)} /></PanelSection>
+              </>}
+            />
+          ) : selectedProviderId === undefined ? (
             <TopAlignedScrollViewport scrollKey="providers">
               <>
                 <PanelSection>
@@ -1899,11 +2074,12 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                         ? { navEntryPreferPosition: NavEntryPositionPreferences.PREFERRED_CHILD }
                         : {})}
                       preferredFocus
-                      style={getChooserProviderListStyle()}
+                      style={nativeProviderMenu ? undefined : getChooserProviderListStyle()}
                     >
                       {visibleProviders.map((provider, index) => (
                         <ProviderLauncherCard
                           key={provider.id}
+                          native={nativeProviderMenu}
                           providerId={provider.id}
                           iconSrc={provider.iconSrc}
                           label={provider.label}
@@ -1916,9 +2092,21 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                           statusLabel={provider.connected ? "Configured" : "Set up"}
                           preferredFocus={index === 0}
                           onFocused={() => setProviderListHasReceivedFocus(true)}
-                          {...(index === 0 ? { elementRef: setProviderInitialFocusTarget } : {})}
+                          {...(nativeProviderMenu ? { elementRef: (element: HTMLElement | null) => {
+                            nativeProviderEntries.current[provider.id] = element;
+                            if (index === 0) setProviderInitialFocusTarget(element);
+                          } } : index === 0 ? { elementRef: setProviderInitialFocusTarget } : {})}
                           onClick={() => {
                             if (!provider.enabled) {
+                              return;
+                            }
+
+                            if (nativeProviderMenu && !provider.connected &&
+                              (provider.id === "steam" || provider.id === "retroachievements")) {
+                              openDeckyNativeProviderSettingsModal({
+                                initialProvider: provider.id,
+                                onClose: () => requestDeckySteamGamepadFocusAfterMount(nativeProviderEntries.current[provider.id]),
+                              });
                               return;
                             }
 
@@ -1934,47 +2122,60 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                           }}
                         />
                       ))}
-                      <ProviderLauncherCard
-                        providerId="settings"
-                        iconSrc={undefined}
-                        label="Provider Settings"
-                        ariaLabel="Open provider settings"
-                        preferredFocus={visibleProviders.length === 0}
-                        onFocused={() => setProviderListHasReceivedFocus(true)}
-                        {...(visibleProviders.length === 0 ? { elementRef: setProviderInitialFocusTarget } : {})}
-                        onClick={() => {
-                          void platform.navigation?.go({
-                            view: "settings",
-                            surface: "full-screen",
-                          });
-                        }}
-                      />
-                      <div
-                        aria-orientation="horizontal"
-                        data-achievement-companion-provider-menu-divider="true"
-                        role="separator"
-                        style={getProviderMenuDividerStyle()}
-                      />
-                      <PluginSettingsDisclosure
-                        expanded={pluginSettingsExpanded}
-                        onToggle={() => {
-                          setPluginSettingsExpanded((expanded) => {
-                            const nextExpanded = !expanded;
-                            writeDeckyPluginSettingsExpanded(nextExpanded);
-                            return nextExpanded;
-                          });
-                        }}
-                      />
+                      {nativeProviderMenu ? null : <>
+                        <ProviderLauncherCard
+                          providerId="settings"
+                          iconSrc={undefined}
+                          label="Provider Settings"
+                          ariaLabel="Open provider settings"
+                          preferredFocus={visibleProviders.length === 0}
+                          onFocused={() => setProviderListHasReceivedFocus(true)}
+                          {...(visibleProviders.length === 0 ? { elementRef: setProviderInitialFocusTarget } : {})}
+                          onClick={() => {
+                            void platform.navigation?.go({
+                              view: "settings",
+                              surface: "full-screen",
+                            });
+                          }}
+                        />
+                        <div
+                          aria-orientation="horizontal"
+                          data-achievement-companion-provider-menu-divider="true"
+                          role="separator"
+                          style={getProviderMenuDividerStyle()}
+                        />
+                        <PluginSettingsDisclosure
+                          expanded={pluginSettingsExpanded}
+                          onToggle={() => {
+                            setPluginSettingsExpanded((expanded) => {
+                              const nextExpanded = !expanded;
+                              writeDeckyPluginSettingsExpanded(nextExpanded);
+                              return nextExpanded;
+                            });
+                          }}
+                        />
+                      </>}
                     </Focusable>
                   </PanelSectionRow>
                 </PanelSection>
 
-                {pluginSettingsExpanded ? (
+                {nativeProviderMenu ? <PanelSection>
+                  <DeckyNativeProviderMenuButton label="Settings & Support" preferredFocus={visibleProviders.length === 0}
+                    elementRef={element => {
+                      nativeSettingsEntry.current = element;
+                      if (visibleProviders.length === 0) setProviderInitialFocusTarget(element);
+                    }}
+                    onSelect={() => setDeckyCompactNavigation({ kind: "provider-menu", page: "hub" })}
+                  />
+                </PanelSection> : null}
+
+                {!nativeProviderMenu && pluginSettingsExpanded ? (
                   <PanelSection>
                     <div data-achievement-companion-plugin-settings-card="true" style={getPluginSettingsContentCardStyle()}>
                       <DeckyAppearanceSettingsRowsStyle />
                       <PanelSectionRow>
                         <Field
+                          ref={legacyThemeSettingsEntry}
                           label="Theme Settings"
                           focusable
                           highlightOnFocus
@@ -2004,98 +2205,12 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                           }}
                         >{gamePageBadgeSettingsExpanded ? "▴" : "▾"}</Field>
                       </PanelSectionRow>
-                      {gamePageBadgeSettingsExpanded ? (<>
-                      <PanelSectionRow>
-                        <DeckyAppearanceSettingsRow><ToggleField childrenContainerWidth="max" bottomSeparator="none"
-                          label={<span style={getGamePageBadgeLabelStyle()}>Show game page badge</span>}
-                          description={
-                            <span style={getGamePageBadgeDescriptionStyle()}>
-                              Progress on game pages.
-                            </span>
-                          }
-                          checked={settings.showGamePageAchievementBadge}
-                          highlightOnFocus
-                          onChange={(showGamePageAchievementBadge) => {
-                            void saveDeckySettings({
-                              ...readDeckySettings(),
-                              showGamePageAchievementBadge,
-                            });
-                          }}
-                        /></DeckyAppearanceSettingsRow>
-                      </PanelSectionRow>
-
-                      <GamePageUpNextDisplayDropdown label="Up Next Preview" setting="gamePageUpNextPreview" mode={settings.gamePageUpNextPreview} disabled={!settings.showGamePageAchievementBadge} />
-                      <GamePageUpNextDisplayDropdown label="Achievement Description" setting="gamePageUpNextDescription" mode={settings.gamePageUpNextDescription} disabled={!settings.showGamePageAchievementBadge} />
-
-                      <GamePageBadgeStyleDropdown
-                        selectedStyle={settings.gamePageAchievementBadgeStyle}
-                        disabled={!settings.showGamePageAchievementBadge}
-                        onChange={(gamePageAchievementBadgeStyle) => {
-                          void saveDeckySettings({
-                            ...readDeckySettings(),
-                            gamePageAchievementBadgeStyle,
-                          });
-                        }}
-                      />
-
-                      <GamePageBadgeSizeDropdown
-                        selectedSize={settings.gamePageAchievementBadgeSize}
-                        disabled={!settings.showGamePageAchievementBadge}
-                        onChange={(gamePageAchievementBadgeSize) => {
-                          void saveDeckySettings({
-                            ...readDeckySettings(),
-                            gamePageAchievementBadgeSize,
-                          });
-                        }}
-                      />
-
-                      <GamePageBadgePositionDropdown
-                        selectedPosition={settings.gamePageAchievementBadgePosition}
-                        disabled={!settings.showGamePageAchievementBadge}
-                        onChange={(gamePageAchievementBadgePosition) => {
-                          void saveDeckySettings({
-                            ...readDeckySettings(),
-                            gamePageAchievementBadgePosition,
-                          });
-                        }}
-                      />
-
-                      {settings.gamePageAchievementBadgeStyle === "classic" ? (<>
-                      <GamePageBadgeColorDropdown
-                        label="Perfected color"
-                        description="Color used for completed Steam achievement sets."
-                        selectedColor={settings.gamePageAchievementBadgeColors.perfected}
-                        disabled={!settings.showGamePageAchievementBadge}
-                        onChange={(color) => saveGamePageAchievementBadgeColor("perfected", color)}
-                      />
-                      <GamePageBadgeColorDropdown
-                        label="Mastered color"
-                        description="Color used for mastered RetroAchievements games."
-                        selectedColor={settings.gamePageAchievementBadgeColors.mastered}
-                        disabled={!settings.showGamePageAchievementBadge}
-                        onChange={(color) => saveGamePageAchievementBadgeColor("mastered", color)}
-                      />
-                      <GamePageBadgeColorDropdown
-                        label="Beaten color"
-                        description="Color used for beaten RetroAchievements games."
-                        selectedColor={settings.gamePageAchievementBadgeColors.beaten}
-                        disabled={!settings.showGamePageAchievementBadge}
-                        onChange={(color) => saveGamePageAchievementBadgeColor("beaten", color)}
-                      />
-                      <GamePageBadgeColorDropdown
-                        label="In Progress color"
-                        description="Color used while a ready game is still in progress."
-                        selectedColor={settings.gamePageAchievementBadgeColors.inProgress}
-                        disabled={!settings.showGamePageAchievementBadge}
-                        onChange={(color) => saveGamePageAchievementBadgeColor("inProgress", color)}
-                      />
-                      </>) : null}
-                      </>) : null}
+                      {gamePageBadgeSettingsExpanded ? <GamePageBadgeSettingsFields settings={settings} /> : null}
                       <DeckyResetAppearanceButton compact />
                     </div>
                   </PanelSection>
                 ) : null}
-                <div style={{ marginTop: -steamTheme.space.md }}>
+                {nativeProviderMenu ? null : <div style={{ marginTop: -steamTheme.space.md }}>
                   <PanelSection>
                     <PanelSectionRow>
                       <div
@@ -2108,7 +2223,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                           label="Whats New"
                           ariaLabel="Open Whats New"
                           onFocused={() => setProviderListHasReceivedFocus(true)}
-                          onClick={openDeckyWhatsNewModal}
+                          onClick={() => openDeckyWhatsNewModal()}
                         />
                         <div data-ac-qam-updates="true" style={{ width: "100%", minWidth: 0 }}>
                           <PluginSettingsDisclosure
@@ -2127,7 +2242,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                       </div>
                     </PanelSectionRow>
                   </PanelSection>
-                </div>
+                </div>}
               </>
             </TopAlignedScrollViewport>
           ) : (

@@ -67,6 +67,7 @@ export function buildDeckyAchievementModalModel(
   snapshot: GameDetailSnapshot,
   achievementId: string,
   mode: RetroAchievementsAchievementMode,
+  fallbackDescription?: string,
 ): DeckyAchievementModalModel | undefined {
   const isSteamProvider = snapshot.game.providerId === "steam";
   const projectedAchievement = projectRetroAchievementsFullScreenAchievements(snapshot, mode)
@@ -152,7 +153,7 @@ export function buildDeckyAchievementModalModel(
   return {
     gameTitle: snapshot.game.title,
     title: achievement.title,
-    description: getAchievementDescriptionText(achievement.description),
+    description: getAchievementDescriptionText(achievement.description ?? fallbackDescription),
     ...(achievement.badgeImageUrl !== undefined ? { artworkUrl: achievement.badgeImageUrl } : {}),
     isUnlocked: achievement.isUnlocked,
     isSteamProvider,

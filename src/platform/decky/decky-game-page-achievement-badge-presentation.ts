@@ -1,3 +1,4 @@
+import { nativeSteamText as t } from "./native-localization";
 import type { GamePageAchievementSummary } from "./decky-game-page-achievement-summary";
 
 export type DeckyGamePageAchievementBadgeVariant =
@@ -7,13 +8,13 @@ export type DeckyGamePageAchievementBadgeVariant =
   | "in-progress"
   | "loading";
 
-export type DeckyGamePageAchievementBadgeProvider = "steam" | "retroachievements";
+export type DeckyGamePageAchievementBadgeProvider = "steam" | "retroachievements" | "rpcs3" | "xenia" | "shadps4";
 
 export interface DeckyGamePageAchievementBadgePresentation {
   readonly ariaLabel: string;
   readonly provider?: DeckyGamePageAchievementBadgeProvider;
   readonly variant: DeckyGamePageAchievementBadgeVariant;
-  readonly statusLabel: "PERFECTED" | "BEATEN" | "MASTERED" | "IN PROGRESS" | "PLEASE WAIT...";
+  readonly statusLabel: string;
   readonly countLabel: string;
   readonly progress: number;
 }
@@ -27,10 +28,10 @@ export function resolveDeckyGamePageAchievementBadgePresentation(
 ): DeckyGamePageAchievementBadgePresentation | undefined {
   if (summary === undefined || summary.status === "loading") {
     return {
-      ariaLabel: "Achievement Companion, please wait",
+      ariaLabel: t("badgeWaitAccessible"),
       ...(summary?.provider !== undefined ? { provider: summary.provider } : {}),
       variant: "loading",
-      statusLabel: "PLEASE WAIT...",
+      statusLabel: t("badgeWait"),
       countLabel: "-- / --",
       progress: 0.18,
     };
@@ -42,10 +43,10 @@ export function resolveDeckyGamePageAchievementBadgePresentation(
 
   if (summary.provider === "retroachievements" && summary.completionStatus === undefined) {
     return {
-      ariaLabel: "Achievement Companion, please wait",
+      ariaLabel: t("badgeWaitAccessible"),
       provider: "retroachievements",
       variant: "loading",
-      statusLabel: "PLEASE WAIT...",
+      statusLabel: t("badgeWait"),
       countLabel: "-- / --",
       progress: 0.18,
     };
@@ -57,10 +58,10 @@ export function resolveDeckyGamePageAchievementBadgePresentation(
 
   if (provider === "steam" && summary.total > 0 && summary.earned >= summary.total) {
     return {
-      ariaLabel: `Open Achievement Companion details for app ${summary.appId}, perfected, ${countLabel}`,
+      ariaLabel: t("badgeAccessible", { id: summary.appId, status: t("perfected"), count: countLabel }),
       provider,
       variant: "perfected",
-      statusLabel: "PERFECTED",
+      statusLabel: t("badgePerfected"),
       countLabel,
       progress: 1,
     };
@@ -68,10 +69,10 @@ export function resolveDeckyGamePageAchievementBadgePresentation(
 
   if (provider === "retroachievements" && summary.completionStatus === "mastered") {
     return {
-      ariaLabel: `Open Achievement Companion details for app ${summary.appId}, mastered, ${countLabel}`,
+      ariaLabel: t("badgeAccessible", { id: summary.appId, status: t("mastered"), count: countLabel }),
       provider,
       variant: "mastered",
-      statusLabel: "MASTERED",
+      statusLabel: t("badgeMastered"),
       countLabel,
       progress: 1,
     };
@@ -79,20 +80,20 @@ export function resolveDeckyGamePageAchievementBadgePresentation(
 
   if (provider === "retroachievements" && summary.completionStatus === "beaten") {
     return {
-      ariaLabel: `Open Achievement Companion details for app ${summary.appId}, beaten, ${countLabel}`,
+      ariaLabel: t("badgeAccessible", { id: summary.appId, status: t("beaten"), count: countLabel }),
       provider,
       variant: "beaten",
-      statusLabel: "BEATEN",
+      statusLabel: t("badgeBeaten"),
       countLabel,
       progress,
     };
   }
 
   return {
-    ariaLabel: `Open Achievement Companion details for app ${summary.appId}, in progress, ${countLabel}`,
+    ariaLabel: t("badgeAccessible", { id: summary.appId, status: t("inProgress"), count: countLabel }),
     provider,
     variant: "in-progress",
-    statusLabel: "IN PROGRESS",
+    statusLabel: t("badgeProgress"),
     countLabel,
     progress,
   };

@@ -18,8 +18,12 @@ releases/
 docs/
 !docs/
 docs/*
+!docs/native-steam-localization-plan.md
 !docs/retroachievements-data-reliability.md
 !docs/qam-design-b.md
+!docs/release-notes/
+docs/release-notes/*
+!docs/release-notes/*.md
 !docs/screenshots/
 docs/screenshots/*
 !docs/screenshots/SCREENSHOT_PLAN.md

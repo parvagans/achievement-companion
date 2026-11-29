@@ -1,4 +1,4 @@
-import { ConfirmModal, showModal } from "@decky/ui";
+import { ConfirmModal, showModal, type ConfirmModalProps } from "@decky/ui";
 import { createRef, type CSSProperties, type ReactNode } from "react";
 import { steamTheme } from "./steam-theme";
 import { registerDeckyFullscreenPopupCancel } from "./decky-full-screen-popup-state";
@@ -27,20 +27,30 @@ export function getDeckyStandardModalTabStyle(): CSSProperties {
   };
 }
 
+function ConfirmModalWithBack({ closeModal: _hostClose, ...props }: ConfirmModalProps): JSX.Element {
+  // Steam automatically calls closeModal after onCancel. The wrapped dialog
+  // delegates cancellation to its caller, which can handle Back in place.
+  return <ConfirmModal {...props} />;
+}
+
 export function openDeckyStandardModal({
   title,
+  closeLabel = "Close",
   renderTitle,
   renderContent,
   onClose,
+  onBack,
   parent,
   viewportSafe = false,
   preserveCompactSession = false,
   stabilizeCloseFocus = false,
 }: {
   readonly title: string;
+  readonly closeLabel?: string;
   readonly renderTitle?: (closeModal: () => void) => ReactNode;
   readonly renderContent: (closeModal: () => void, focusCloseButton: () => boolean) => ReactNode;
   readonly onClose?: () => void;
+  readonly onBack?: () => boolean;
   readonly parent?: EventTarget | undefined;
   readonly viewportSafe?: boolean;
   readonly preserveCompactSession?: boolean;
@@ -75,17 +85,20 @@ export function openDeckyStandardModal({
     onClose?.();
   };
   try {
+    const dialog = <ConfirmModal
+      strTitle={renderTitle?.(closeModal) ?? title}
+      strOKButtonText={<span ref={closeLabelRef}>{closeLabel}</span>}
+      bAlertDialog
+      closeModal={closeModal}
+      onOK={closeModal}
+      onCancel={closeModal}
+    >
+      {renderContent(closeModal, focusCloseButton)}
+    </ConfirmModal>;
     modal = showModal(
-      <ConfirmModal
-        strTitle={renderTitle?.(closeModal) ?? title}
-        strOKButtonText={<span ref={closeLabelRef}>Close</span>}
-        bAlertDialog
-        closeModal={closeModal}
-        onOK={closeModal}
-        onCancel={closeModal}
-      >
-        {renderContent(closeModal, focusCloseButton)}
-      </ConfirmModal>,
+      onBack === undefined ? dialog : <ConfirmModalWithBack {...dialog.props}
+        onCancel={() => { if (!onBack()) closeModal(); }}
+      />,
       parent,
       {
         strTitle: title,

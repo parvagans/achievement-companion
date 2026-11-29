@@ -4,6 +4,7 @@ import type { ResourceState } from "../src/core/cache";
 import type { GameDetailSnapshot, NormalizedAchievement } from "../src/core/domain";
 import {
   createNativeRetroAchievementsProjectionLoader,
+  verifyNativeProjectionLaunch,
   type NativeRetroAchievementsProjectionDependencies,
 } from "../src/platform/decky/decky-native-retroachievements-projection";
 import type { GamePageAchievementSummary } from "../src/platform/decky/decky-game-page-achievement-summary";
@@ -423,4 +424,30 @@ test("native re-entry rebuilds an old projection from the newer canonical revisi
   assert.equal(a.status==="ready"?a.detailSnapshot?.game.summary.unlockedCount:0,1);
   assert.equal(b.status==="ready"?b.detailSnapshot?.game.summary.unlockedCount:0,2);
   assert.equal(await h.loader.load(appId,"both"),b); assert.equal(loads,2);
+});
+
+test("a saved optical shortcut projects library progress without attesting a launch or crossing Steam owners", async () => {
+  const owner = "76561198000000001";
+  const other = "76561198000000002";
+  let metadata: DeckySteamShortcutMetadata = {
+    appId, exe: "/usr/bin/pcsx2", launchOptions: "/dev/sr0",
+    opticalDisc: { owner, savedHash: "0123456789abcdef0123456789abcdef" },
+  };
+  const { loader } = createHarness({
+    loadShortcutMetadata: async () => metadata,
+    loadSummary: async () => metadata.opticalDisc?.savedHash !== undefined
+      ? mappedSummary : { status: "unavailable", appId, reason: "disc-match-required" },
+  });
+
+  const saved = await loader.load(appId, "both");
+  assert.equal(saved.status, "ready");
+  if (saved.status !== "ready") return;
+  assert.equal(saved.opticalDiscOwner, owner);
+  assert.equal(saved.raGameId, raGameId);
+  assert.equal(await verifyNativeProjectionLaunch(saved), undefined);
+
+  metadata = { ...metadata, opticalDisc: { owner: other } };
+  const switched = await loader.load(appId, "both", { revalidateOnEntry: true });
+  assert.equal(switched.status, "unavailable");
+  assert.equal(loader.read(appId, "both"), undefined);
 });

@@ -1,4 +1,5 @@
-import { nativeRetroAchievementsBadgeImage, type NativeSteamAchievements } from "./decky-native-steam-achievement-conversion";
+import { nativeRetroAchievementsBadgeImage } from "./decky-native-steam-achievement-conversion";
+import type { NativeSteamAchievement, NativeSteamAchievements } from "./decky-native-steam-achievement-types";
 
 type QueryKey = readonly ["achievements", number, string, ...string[]];
 type ExactQuery = { readonly queryKey: QueryKey; readonly exact: true };
@@ -31,19 +32,39 @@ export interface NativeSteamAchievementSet {
   readonly model: NativeSteamAchievements;
 }
 
-export function buildAchievementQueries(appId: number, viewer: string, model: NativeSteamAchievements, subsets: readonly NativeSteamAchievementSet[] = []) {
+export interface NativeSteamAchievementQueryAdapter {
+  readonly key: (row: NativeSteamAchievement, groupId?: number) => number | undefined;
+  readonly achievedIcon: (row: NativeSteamAchievement) => string;
+  readonly unachievedIcon: (row: NativeSteamAchievement) => string;
+  readonly includeGlobalPercentages: boolean;
+}
+
+const retroAchievementsQueryAdapter: NativeSteamAchievementQueryAdapter = {
+  key: (row) => /^ra:[1-9]\d*$/u.test(row.strID) ? Number(row.strID.slice(3)) : undefined,
+  achievedIcon: (row) => nativeRetroAchievementsBadgeImage(row.strImage, true),
+  unachievedIcon: (row) => nativeRetroAchievementsBadgeImage(row.strImage, false),
+  includeGlobalPercentages: true,
+};
+
+export function buildAchievementQueries(
+  appId: number,
+  viewer: string,
+  model: NativeSteamAchievements,
+  subsets: readonly NativeSteamAchievementSet[] = [],
+  adapter = retroAchievementsQueryAdapter,
+) {
   const sets = [{ id: 0, model }, ...subsets];
   const rows = sets.flatMap(({ id, model }) =>
     [...model.vecHighlight, ...model.vecAchievedHidden, ...model.vecUnachieved].map(row => ({ row, groupId: id })));
-  const keys = rows.map(({ row }) => Number(row.strID.slice(3)));
-  if (rows.some(({ row }, index) => !/^ra:[1-9]\d*$/u.test(row.strID) || !Number.isSafeInteger(keys[index]))
+  const keys = rows.map(({ row, groupId }) => adapter.key(row, groupId));
+  if (keys.some((key) => key === undefined || !Number.isSafeInteger(key) || key < 1)
     || new Set(keys).size !== rows.length) return undefined;
 
   const achievements = rows.map(({ row, groupId }, index) => ({
     internal_key: keys[index], api_name: row.strID, name: row.strName, description: row.strDescription,
     hidden: row.bHidden, archived: false, groupid: groupId,
-    icon_achieved: nativeRetroAchievementsBadgeImage(row.strImage, true),
-    icon_unachieved: nativeRetroAchievementsBadgeImage(row.strImage, false),
+    icon_achieved: adapter.achievedIcon(row),
+    icon_unachieved: adapter.unachievedIcon(row),
   }));
   const progress = Object.fromEntries(rows.map(({ row }, index) => [keys[index], {
     internal_key: keys[index], unlocked: row.bAchieved, unlock_time: row.rtUnlocked,
@@ -59,9 +80,11 @@ export function buildAchievementQueries(appId: number, viewer: string, model: Na
       })),
       schema_hash: 0, schema_version: 0,
     } },
-    { queryKey: ["achievements", appId, "globalpercentages"], value: {
-      percentages: Object.fromEntries(rows.map(({ row }, index) => [keys[index], row.flAchieved])),
-    } },
+    ...(adapter.includeGlobalPercentages ? [{
+      queryKey: ["achievements", appId, "globalpercentages"] as const,
+      value: { percentages: Object.fromEntries(rows.flatMap(({ row }, index) =>
+        row.flAchieved === undefined ? [] : [[keys[index], row.flAchieved]])) },
+    }] : []),
     { queryKey: ["achievements", appId, "user_achievements", viewer], value: {
       appid: appId, steamid: viewer, achievements: progress,
       groups: Object.fromEntries(sets.map(({ id, model }) => [id, {
@@ -73,7 +96,7 @@ export function buildAchievementQueries(appId: number, viewer: string, model: Na
   return entries;
 }
 
-/** Presents verified RA progress to Steam's current achievement queries for one open shortcut. */
+/** Presents verified shortcut progress to Steam's current achievement queries for one open shortcut. */
 export function createSteamAchievementQueryProjection() {
   let current: { client: QueryClient; entries: NonNullable<ReturnType<typeof buildAchievementQueries>>; unsubscribe?: () => void } | undefined;
 
@@ -97,12 +120,13 @@ export function createSteamAchievementQueryProjection() {
     model: NativeSteamAchievements,
     isCurrent: () => boolean,
     subsets?: readonly NativeSteamAchievementSet[],
+    adapter?: NativeSteamAchievementQueryAdapter,
   ) {
-    const entries = buildAchievementQueries(appId, viewer, model, subsets);
+    const entries = buildAchievementQueries(appId, viewer, model, subsets, adapter);
     if (entries === undefined || !isCurrent()) return false;
     const previous = current;
     const expandingSameQueries = subsets !== undefined && previous?.client === client
-      && entries.every((entry, index) => {
+      && entries.length === previous.entries.length && entries.every((entry, index) => {
         const existing = previous.entries[index];
         return existing?.installed !== undefined
           && existing.queryKey.length === entry.queryKey.length

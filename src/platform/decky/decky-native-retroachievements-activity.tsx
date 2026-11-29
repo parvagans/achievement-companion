@@ -1,3 +1,4 @@
+import { nativeSteamText as t, formatNativeSteamDate, nativeSteamPlural, readNativeSteamLocale } from "./native-localization";
 import { Focusable, Navigation } from "@decky/ui";
 import { useLayoutEffect, useEffect, useMemo, useRef, useState, type CSSProperties, type JSX } from "react";
 import {
@@ -48,7 +49,9 @@ const tileStyle: CSSProperties = {
 
 function unlockLabel(item: NativeRetroAchievementsActivityItem): string {
   const mode = item.achievement.unlockMode;
-  return "Unlocked " + new Date(item.unlockedAt).toLocaleString()
+  const locale = readNativeSteamLocale();
+  const date = new Date(item.unlockedAt).toLocaleString(locale === "en" ? undefined : locale);
+  return t("unlockedAt", { date }, locale)
     + (mode === "hardcore" ? " · Hardcore" : mode === "softcore" ? " · Softcore" : "");
 }
 
@@ -65,7 +68,7 @@ function ActivityAchievement({
   useLayoutEffect(() => restoreNativeAchievementJumpReturn(tileRef.current, appId, "activity", originKey), [appId, originKey]);
   const open = (): void => {
     const document = tileRef.current?.ownerDocument;
-    if (document !== undefined) focusNativeAchievementAfterNavigation(document, appId, item.achievement.achievementId, "activity", originKey);
+    if (document !== undefined) focusNativeAchievementAfterNavigation(document, appId, item.nativeId, "activity", originKey, item.virtualKey);
     Navigation.Navigate(buildDeckyNativeSteamAchievementsRoute(appId));
   };
   const details = unlockLabel(item);
@@ -78,9 +81,9 @@ function ActivityAchievement({
       ref={(element) => { tileRef.current = element; }}
       className={[styles?.PrimaryAchievement, styles?.Achieved, styles?.Featured].filter(Boolean).join(" ")}
       role="link"
-      aria-label={item.achievement.title + ", " + details + ". View achievements"}
+      aria-label={t("activityView", { title: item.achievement.title, details })}
       title={details}
-      onOKActionDescription="View Achievements"
+      onOKActionDescription={t("viewAchievements")}
       onActivate={open}
       onClick={open}
       onFocus={(event) => onFocused(event.currentTarget)}
@@ -91,7 +94,8 @@ function ActivityAchievement({
         ...tileStyle,
         background: focused ? "rgba(172,178,201,.1411764706)" : "transparent",
       }}
-      data-achievement-companion-ra-activity-id={item.achievement.achievementId}
+      data-ac-native-activity-id={item.nativeId}
+      data-achievement-companion-ra-activity-id={item.nativeId.startsWith("ra:") ? item.achievement.achievementId : undefined}
     >
       <span className={styles?.AchievementHoverContainer} style={{ flex: "0 0 64px", height: 64 }}>
         {item.achievement.badgeImageUrl ? (
@@ -112,6 +116,11 @@ function ActivityAchievement({
   );
 }
 
+function formatActivityRemainder(count: number): string {
+  const plural = nativeSteamPlural(count);
+  return t(plural === "one" ? "activityMoreOne" : plural === "few" ? "activityMoreFew" : "activityMoreMany", { count });
+}
+
 function ActivityRemainder({ appId, count, styles }: {
   readonly appId: number;
   readonly count: number;
@@ -123,8 +132,8 @@ function ActivityRemainder({ appId, count, styles }: {
     <Focusable
       className={styles?.AchievementRemainder}
       role="link"
-      aria-label={String(count) + " more achievements. View achievements"}
-      onOKActionDescription="View Achievements"
+      aria-label={formatActivityRemainder(count) + ". " + t("viewAchievements")}
+      onOKActionDescription={t("viewAchievements")}
       onActivate={open}
       onClick={open}
       onFocus={() => setFocused(true)}
@@ -138,7 +147,7 @@ function ActivityRemainder({ appId, count, styles }: {
         justifyContent: "center",
       }}
     >
-      +{count} more achievements
+      +{formatActivityRemainder(count)}
     </Focusable>
   );
 }
@@ -153,7 +162,8 @@ function ActivityDay({ dayKey, items, appId, actorName, actorAvatarUrl, styles }
 }): JSX.Element {
   const shown = items.slice(0, MAX_EVENT_ACHIEVEMENTS);
   const hiddenCount = items.length - shown.length;
-  const date = new Date(items[0]!.unlockedAt).toLocaleDateString(undefined, { month: "long", day: "numeric" });
+  const date = formatNativeSteamDate(new Date(items[0]!.unlockedAt), { month: "long", day: "numeric" });
+  const [actorPrefix, actorSuffix] = t("activityActor").split("{name}");
   return (
     <div className={styles?.AppActivityDay} role="region" aria-label={date} data-achievement-companion-ra-activity-day={dayKey} style={{ marginBottom: 16, minWidth: 0, paddingTop: 4 }}>
       <h4 className={styles?.AppActivityDate} style={{ alignItems: "center", color: "#8a8a8a", display: "flex", fontSize: 14, fontWeight: 400, letterSpacing: 1, margin: "0 0 4px", textTransform: "uppercase" }}>
@@ -170,7 +180,7 @@ function ActivityDay({ dayKey, items, appId, actorName, actorAvatarUrl, styles }
             </div>
           ) : null}
           <span className={styles?.SpanEvent} style={{ color: "#8f939c", fontSize: 14, lineHeight: "16px", margin: "0 8px" }}>
-            {actorName ? <><span className={styles?.ActorName} style={{ color: "#a9d4e9" }}>{actorName}</span> achieved</> : "Achievements unlocked"}
+            {actorName ? <>{actorPrefix}<span className={styles?.ActorName} style={{ color: "#a9d4e9" }}>{actorName}</span>{actorSuffix}</> : t("activityUnlocked")}
           </span>
         </div>
         <div className={styles?.EventBody} style={{ background: "rgba(172,178,201,.1411764706)", boxShadow: "inset 0 7px 10px rgba(0,0,0,.15)", minWidth: 0 }}>
@@ -191,8 +201,9 @@ function ActivityDay({ dayKey, items, appId, actorName, actorAvatarUrl, styles }
 }
 
 export function DeckyNativeRetroAchievementsActivity({
-  items, appId, actorName, actorAvatarUrl, styles,
+  items, appId, actorName, actorAvatarUrl, styles, source = "retroachievements",
 }: {
+  readonly source?: "retroachievements" | "xenia" | "rpcs3" | "shadps4";
   readonly items: readonly NativeRetroAchievementsActivityItem[];
   readonly appId: number;
   readonly actorName?: string | undefined;
@@ -224,7 +235,8 @@ export function DeckyNativeRetroAchievementsActivity({
   }, [appId, days.length, visibleDays]);
 
   return (
-    <section data-achievement-companion-ra-activity="true" style={{ boxSizing: "border-box", marginBottom: 16, minWidth: 0, paddingInline: 10, width: "100%" }}>
+    <section data-achievement-companion-ra-activity={source === "retroachievements" ? "true" : undefined}
+      data-ac-native-local-activity={source === "retroachievements" ? undefined : source} style={{ boxSizing: "border-box", marginBottom: 16, minWidth: 0, paddingInline: 10, width: "100%" }}>
       {days.slice(0, visibleDays).map((day) => (
         <ActivityDay key={day.dayKey} dayKey={day.dayKey} items={day.items} appId={appId} actorName={actorName} actorAvatarUrl={actorAvatarUrl} styles={styles} />
       ))}

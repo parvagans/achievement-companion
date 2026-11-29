@@ -23,6 +23,7 @@ const THEME_LABELS: Readonly<Partial<Record<AchievementCompanionTheme, string>>>
   "ac-blue": "Blue (Default)",
   "ac-pocket-lcd": "Pocket LCD",
   "ac-ra-classic": "RA Classic",
+  "ac-steam-decky": "Steam/Decky",
 };
 const POSITION_LABELS: Readonly<Record<GamePageAchievementBadgePosition, string>> = {
   "top-left": "Top Left",

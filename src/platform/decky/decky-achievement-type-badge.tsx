@@ -1,3 +1,4 @@
+import { nativeSteamText as t } from "./native-localization";
 import { isAchievementClassification, type AchievementClassification } from "@core/domain";
 import type { CSSProperties } from "react";
 
@@ -39,6 +40,12 @@ export function getAchievementTypeBadgeDescriptor(
   return BADGE_DESCRIPTORS[classification];
 }
 
+const nativeClassificationLabels = { missable: "missable", progression: "progression", "win-condition": "winCondition" } as const;
+
+export function getNativeAchievementTypeLabel(classification: unknown): string | undefined {
+  return isAchievementClassification(classification) ? t(nativeClassificationLabels[classification]) : undefined;
+}
+
 /** Native Steam projections use a colored text label rather than a card pill. */
 export function getNativeAchievementTypeLabelStyle(classification: unknown): CSSProperties | undefined {
   const descriptor = getAchievementTypeBadgeDescriptor(classification);
@@ -57,7 +64,7 @@ export function getNativeAchievementTypeLabelStyle(classification: unknown): CSS
 export function DeckyNativeAchievementTypeLabel({ classification }: { readonly classification: unknown }): JSX.Element | null {
   const descriptor = getAchievementTypeBadgeDescriptor(classification);
   if (descriptor === undefined) return null;
-  return <span style={getNativeAchievementTypeLabelStyle(classification)}>{descriptor.label}</span>;
+  return <span style={getNativeAchievementTypeLabelStyle(classification)}>{getNativeAchievementTypeLabel(classification)}</span>;
 }
 
 function getAchievementTypeBadgeStyle(

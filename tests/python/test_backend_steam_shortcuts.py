@@ -320,5 +320,27 @@ class SteamShortcutsTests(unittest.TestCase):
       self.assertEqual(discovery["reason"], "rom-file-unreadable")
 
 
+class AccountScopedSteamShortcutsTests(unittest.TestCase):
+  def test_same_app_id_reads_only_requested_user_and_rejects_ambiguity(self) -> None:
+    app_id = "2493414760"
+    with tempfile.TemporaryDirectory() as directory:
+      home = Path(directory)
+      for account_id, options in [(1, "/dev/sr0"), (2, "/dev/sr1")]:
+        shortcut_file = home / ".steam/steam/userdata" / str(account_id) / "config/shortcuts.vdf"
+        shortcut_file.parent.mkdir(parents=True)
+        shortcut_file.write_bytes(_build_shortcuts_vdf_with_command_fields(
+          exe="/usr/bin/pcsx2", launch_options=options,
+        ))
+      first = steam_shortcuts.load_steam_account_shortcut(app_id, "76561197960265729", home=home)
+      second = steam_shortcuts.load_steam_account_shortcut(app_id, "76561197960265730", home=home)
+      self.assertEqual(first["LaunchOptions"], "/dev/sr0")
+      self.assertEqual(second["LaunchOptions"], "/dev/sr1")
+      self.assertIsNone(steam_shortcuts.load_steam_account_shortcut(app_id, "76561197960265731", home=home))
+      duplicate = home / ".local/share/Steam/userdata/1/config/shortcuts.vdf"
+      duplicate.parent.mkdir(parents=True)
+      duplicate.write_bytes(_build_shortcuts_vdf_with_command_fields())
+      self.assertIsNone(steam_shortcuts.load_steam_account_shortcut(app_id, "76561197960265729", home=home))
+
+
 if __name__ == "__main__":
   unittest.main()

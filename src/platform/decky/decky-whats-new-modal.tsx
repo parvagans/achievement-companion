@@ -391,10 +391,11 @@ const kofiIconStyle: CSSProperties = {
   objectFit: "contain",
 };
 
-export function openDeckyWhatsNewModal(): void {
+export function openDeckyWhatsNewModal(onClose?: () => void): void {
   let externalNavigationStarted = false;
   openDeckyStandardModal({
     stabilizeCloseFocus: true,
+    ...(onClose === undefined ? {} : { onClose, preserveCompactSession: true }),
     title: "Whats New",
     renderTitle: (closeModal) => {
       const openExternalUrl = (url: string): void => {

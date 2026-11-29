@@ -1,10 +1,14 @@
-import { ConfirmModal, DialogButton, showModal, type GamepadEvent } from "@decky/ui";
+import { ButtonItem, ConfirmModal, DialogButton, showModal, type GamepadEvent } from "@decky/ui";
 import { useRef, useState } from "react";
+import { NATIVE_QAM_FIELD_INDENT } from "./decky-native-provider-menu-button";
 import { resetDeckyAppearanceSettings } from "./decky-settings";
 import { beginDeckyCompactPopup } from "./decky-compact-popup-state";
 import { registerDeckyFullscreenPopupCancel } from "./decky-full-screen-popup-state";
 
-export function AppearanceResetConfirmation({ closeModal }: { readonly closeModal: () => void }): JSX.Element {
+export function AppearanceResetConfirmation({ closeModal, onReset }: {
+  readonly closeModal: () => void;
+  readonly onReset?: (() => void) | undefined;
+}): JSX.Element {
   const [error, setError] = useState(false);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -17,13 +21,18 @@ export function AppearanceResetConfirmation({ closeModal }: { readonly closeModa
       savingRef.current = true; setSaving(true); setError(false);
       const saved = await resetDeckyAppearanceSettings();
       savingRef.current = false; setSaving(false);
-      if (saved) closeModal(); else setError(true);
+      if (saved) {
+        closeModal();
+        onReset?.();
+      } else {
+        setError(true);
+      }
     }}>
     {error ? <div role="alert">Unable to save appearance settings. Your previous settings are unchanged.</div> : null}
   </ConfirmModal>;
 }
 
-export function openAppearanceResetConfirmation(compact: boolean): void {
+export function openAppearanceResetConfirmation(compact: boolean, onReset?: () => void): void {
   let modal: ReturnType<typeof showModal> | undefined;
   let unregister: (() => void) | undefined;
   const release = compact ? beginDeckyCompactPopup() : undefined;
@@ -35,14 +44,20 @@ export function openAppearanceResetConfirmation(compact: boolean): void {
   try {
     // Match the existing detail dialogs: Steam resolves the owning modal window.
     // A trigger element is not a native modal window (especially while QAM is open).
-    modal = showModal(<AppearanceResetConfirmation closeModal={close} />, undefined, { strTitle: "Reset appearance settings?", bHideMainWindowForPopouts: false, bNeverPopOut: true });
+    modal = showModal(<AppearanceResetConfirmation closeModal={close} onReset={onReset} />, undefined, { strTitle: "Reset appearance settings?", bHideMainWindowForPopouts: false, bNeverPopOut: true });
     if (!closed) unregister = registerDeckyFullscreenPopupCancel(close);
   } catch (error) { close(); throw error; }
 }
 
-export function DeckyResetAppearanceButton({ compact = false, onGamepadDirection }: {
-  readonly compact?: boolean; readonly onGamepadDirection?: (event: GamepadEvent) => void;
+export function DeckyResetAppearanceButton({ compact = false, native = false, onGamepadDirection, onReset }: {
+  readonly compact?: boolean;
+  readonly native?: boolean;
+  readonly onGamepadDirection?: (event: GamepadEvent) => void;
+  readonly onReset?: () => void;
 }): JSX.Element {
+  if (native) return <ButtonItem data-ac-reset-appearance layout="below" indentLevel={NATIVE_QAM_FIELD_INDENT} onClick={() => openAppearanceResetConfirmation(compact, onReset)}>
+    Reset Appearance to Defaults
+  </ButtonItem>;
   return <DialogButton {...(!compact ? { className: "ac-settings-action" } : {})} data-ac-reset-appearance onClick={() => openAppearanceResetConfirmation(compact)}
     {...(onGamepadDirection ? { onGamepadDirection } : {})}
     style={{ width: "100%", minHeight: 40, marginTop: 8, whiteSpace: "normal" }}>

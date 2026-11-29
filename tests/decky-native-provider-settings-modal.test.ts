@@ -1,0 +1,352 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { cloneElement, createElement, forwardRef, type ReactElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { openDeckyStandardModal } from "../src/platform/decky/decky-standard-modal";
+import { loadLocalComponent } from "./helpers/render-decky-component";
+
+type Provider = "steam" | "retroachievements";
+type ModalOptions = Parameters<typeof openDeckyStandardModal>[0];
+type Save = (config: Record<string, unknown>, draft: string) => Promise<{ saved: boolean; userMessage: string }>;
+
+interface DropdownProps {
+  readonly selectedOption: Provider;
+  readonly rgOptions: ReadonlyArray<{ readonly data: Provider }>;
+  readonly onChange: (option: { readonly data: Provider }) => void;
+}
+
+interface ConfirmProps {
+  readonly strTitle: string;
+  readonly onCancel: () => void;
+  readonly onOK: () => void;
+  readonly closeModal?: () => void;
+  readonly children: ReactElement<{
+    readonly initialProvider: Provider;
+  }>;
+}
+
+interface FocusableProps {
+  readonly children?: ReactNode;
+  readonly hidden?: boolean;
+  readonly focusable?: boolean;
+  readonly childFocusDisabled?: boolean;
+  readonly "data-ac-provider-advanced-settings"?: string;
+  readonly "flow-children"?: string;
+}
+
+function settingsHarness({ showFails = false } = {}) {
+  const calls: string[] = [];
+  const dropdowns: DropdownProps[] = [];
+  const forms: Array<{ provider: Provider; native: boolean }> = [];
+  const formSavers = new Map<Provider, Save>();
+  const saves: Array<{ provider: Provider; config: Record<string, unknown>; draft: string }> = [];
+  const buttons: Array<{ readonly label: ReactNode; readonly onClick: () => void }> = [];
+  const advancedPanels: Array<{ provider: Provider; embeddedAdvanced: boolean }> = [];
+  const focusTarget = { id: "Advanced Settings button" } as HTMLDivElement;
+  const advancedGroup = { id: "Advanced settings focus group" } as HTMLDivElement;
+  const focusRequests: Array<HTMLElement | null | undefined> = [];
+  const clearDeckyRetroAchievementsRelatedGameIndex = () => {};
+  const refs: Array<{ current: unknown }> = [];
+  const layoutEffects: Array<{ dependencies: readonly unknown[]; cleanup: void | (() => void) }> = [];
+  const pendingEffects: Array<() => void> = [];
+  const offered: ModalOptions[] = [];
+  const state: unknown[] = [];
+  let stateIndex = 0;
+  let refIndex = 0;
+  let effectIndex = 0;
+  let shown: ReactElement<ConfirmProps> | undefined;
+  let nativeConfirm: ConfirmProps | undefined;
+  let displayOptions: { readonly bNeverPopOut?: boolean } | undefined;
+  function useState<T>(initial: T | (() => T)): [T, (next: T | ((previous: T) => T)) => void] {
+    const index = stateIndex++;
+    if (!(index in state)) state[index] = initial instanceof Function ? initial() : initial;
+    return [state[index] as T, next => { state[index] = next instanceof Function ? next(state[index] as T) : next; }];
+  }
+  function useRef<T>(initial: T): { current: T } {
+    const index = refIndex++;
+    refs[index] ??= { current: initial };
+    return refs[index] as { current: T };
+  }
+  function useLayoutEffect(effect: () => void | (() => void), dependencies: readonly unknown[]) {
+    const index = effectIndex++;
+    const previous = layoutEffects[index];
+    if (previous?.dependencies.length === dependencies.length
+      && dependencies.every((value, i) => Object.is(value, previous.dependencies[i]))) return;
+    pendingEffects.push(() => {
+      previous?.cleanup?.();
+      layoutEffects[index] = { dependencies, cleanup: effect() };
+    });
+  }
+  const ConfirmModal = (props: ConfirmProps) => {
+    nativeConfirm = props;
+    return createElement("div", null, props.children);
+  };
+  const standard = loadLocalComponent("src/platform/decky/decky-standard-modal.tsx", {
+    "@decky/ui": {
+      ConfirmModal,
+      showModal(element: ReactElement<ConfirmProps>, _parent: unknown, options: typeof displayOptions) {
+        if (showFails) throw Error("native dialog refused to open");
+        shown = element;
+        displayOptions = options;
+        return { Close: () => { calls.push("close"); } };
+      },
+    },
+    "./steam-theme": { steamTheme: {} },
+    "./decky-steam-gamepad-focus": { takeDeckySteamGamepadFocus: () => false },
+    "./decky-modal-close-scroll": { preserveModalAncestorScrollWhileFocused: () => undefined },
+    "./decky-compact-popup-state": {
+      beginDeckyCompactPopup() {
+        calls.push("preserve");
+        return () => { calls.push("release"); };
+      },
+    },
+    "./decky-full-screen-popup-state": {
+      registerDeckyFullscreenPopupCancel() {
+        return () => { calls.push("unregister"); };
+      },
+    },
+  }).exports;
+
+  function form(provider: Provider) {
+    return ({ native = false, onSave }: { readonly native?: boolean; readonly onSave: Save }) => {
+      forms.push({ provider, native });
+      formSavers.set(provider, onSave);
+      return createElement("div", null, provider);
+    };
+  }
+
+  const saveTo = (provider: Provider): Save => async (config, draft) => {
+    saves.push({ provider, config, draft });
+    return { saved: true, userMessage: "Provider settings saved." };
+  };
+  const { exports } = loadLocalComponent("src/platform/decky/decky-native-provider-settings-modal.tsx", {
+    "@decky/ui": {
+      DialogButton(props: { readonly children: ReactNode; readonly onClick: () => void }) {
+        const label = props.children as ReactElement<{ children: ReactNode }> & {
+          ref?: { current: { closest: () => HTMLElement } };
+        };
+        if (label.ref) label.ref.current = { closest: () => focusTarget };
+        buttons.push({ label: label.props.children, onClick: props.onClick });
+        return createElement("button", null, props.children);
+      },
+      ScrollPanel: (props: FocusableProps & { readonly style?: { readonly maxHeight?: string } }) =>
+        createElement("div", {
+          "data-native-scroll-height": props.style?.maxHeight,
+          "data-native-scroll-flow": props["flow-children"],
+        }, props.children),
+      Focusable: forwardRef<HTMLDivElement, FocusableProps>((props, ref) => {
+        if (props["data-ac-provider-advanced-settings"]) {
+          if (typeof ref === "function") ref(advancedGroup);
+          else if (ref) ref.current = advancedGroup;
+        }
+        return createElement("div", {
+          hidden: props.hidden,
+          "data-native-child-focus-disabled": props.childFocusDisabled ? "true" : undefined,
+          "data-native-advanced-flow": props["data-ac-provider-advanced-settings"] ? props["flow-children"] : undefined,
+          "data-native-advanced-focusable": props["data-ac-provider-advanced-settings"] ? props.focusable : undefined,
+        }, props.children);
+      }),
+      DropdownItem(props: DropdownProps) {
+        dropdowns.push(props);
+        return createElement("div", null, props.selectedOption);
+      },
+    },
+    react: { useLayoutEffect, useRef, useState },
+    "./decky-app-services": { clearDeckyRetroAchievementsRelatedGameIndex },
+    "./decky-full-screen-settings-page": {
+      DeckyFullScreenSettingsPage({ embeddedAdvanced }: { embeddedAdvanced: boolean }) {
+        advancedPanels.push({ provider: "steam", embeddedAdvanced });
+        return createElement("div", null, "Steam advanced");
+      },
+    },
+    "./providers/retroachievements/provider-settings-page": {
+      DeckyRetroAchievementsProviderSettingsPage({
+        embeddedAdvanced, providerId, onRebuildSubsetIndex,
+      }: {
+        embeddedAdvanced: boolean;
+        providerId: Provider;
+        onRebuildSubsetIndex: () => void;
+      }) {
+        assert.equal(onRebuildSubsetIndex, clearDeckyRetroAchievementsRelatedGameIndex);
+        advancedPanels.push({ provider: providerId, embeddedAdvanced });
+        return createElement("div", null, "RetroAchievements advanced");
+      },
+    },
+    "./decky-steam-gamepad-focus": {
+      requestDeckySteamGamepadFocusAfterMount: (target: HTMLElement | null | undefined) => {
+        focusRequests.push(target);
+        return () => {};
+      },
+    },
+    "./decky-standard-modal": {
+      openDeckyStandardModal(options: ModalOptions) {
+        offered.push(options);
+        standard.openDeckyStandardModal(options);
+      },
+    },
+    "./decky-navigation": { openDeckyProviderSettingsFromQam: (provider: Provider) => calls.push(`advanced:${provider}`) },
+    "./providers/provider-config-store": { useDeckyProviderConfigs: () => ({}) },
+    "./providers/retroachievements/config": { writeDeckyRetroAchievementsProviderConfig: saveTo("retroachievements") },
+    "./providers/steam/config": { writeValidatedDeckySteamProviderConfig: saveTo("steam") },
+    "./decky-settings": { readDeckySettings: () => ({ recentAchievementsCount: 10, recentlyPlayedCount: 15 }) },
+    "./providers/retroachievements/credentials-form": { DeckyRetroAchievementsCredentialsForm: form("retroachievements") },
+    "./providers/steam/credentials-form": { DeckySteamProviderCredentialsForm: form("steam") },
+  });
+
+  return {
+    exports, offered, calls, dropdowns, forms, buttons, formSavers, saves, advancedPanels,
+    advancedGroup, focusTarget, focusRequests,
+    shown: () => shown,
+    nativeConfirm: () => nativeConfirm,
+    displayOptions: () => displayOptions,
+    render(content: ReactElement) {
+      stateIndex = 0;
+      refIndex = 0;
+      effectIndex = 0;
+      dropdowns.length = 0;
+      forms.length = 0;
+      buttons.length = 0;
+      advancedPanels.length = 0;
+      const markup = renderToStaticMarkup(content);
+      for (const runEffect of pendingEffects.splice(0)) runEffect();
+      return markup;
+    },
+  };
+}
+
+test("Provider Settings uses a native modal and preserves Quick Access until Back or Close", () => {
+  const harness = settingsHarness();
+  harness.exports.openDeckyNativeProviderSettingsModal({ onClose: () => harness.calls.push("restore focus") });
+  assert.deepEqual(harness.calls, ["preserve"]);
+  const opened = harness.offered[0]!;
+  assert.equal(opened.title, "Provider Settings");
+  assert.equal(opened.viewportSafe, true);
+  assert.equal(opened.preserveCompactSession, true);
+  const shown = harness.shown()!;
+  assert.equal(shown.props.strTitle, "Provider Settings");
+  assert.equal(shown.props.children.props.initialProvider, "retroachievements");
+  assert.equal(harness.displayOptions()?.bNeverPopOut, true);
+  shown.props.onCancel();
+  shown.props.onOK();
+  assert.deepEqual(harness.calls, ["preserve", "unregister", "close", "release", "restore focus"]);
+});
+
+test("Provider Settings releases popup ownership if the Steam host cannot open it", () => {
+  const harness = settingsHarness({ showFails: true });
+  assert.throws(() => harness.exports.openDeckyNativeProviderSettingsModal({
+    initialProvider: "steam", onClose: () => harness.calls.push("restore focus"),
+  }), /native dialog refused/);
+  assert.deepEqual(harness.calls, ["preserve", "release"]);
+});
+
+test("Provider Settings embeds each provider's Advanced settings in the same native popup", () => {
+  const harness = settingsHarness();
+  harness.exports.openDeckyNativeProviderSettingsModal({ initialProvider: "steam", onClose: () => harness.calls.push("restore focus") });
+  const popup = harness.shown()!;
+  assert.equal(popup.props.children.props.initialProvider, "steam");
+  const dialog = harness.render(popup);
+  assert.match(dialog, /data-native-scroll-height="clamp\(100px, calc\(100dvh - 290px\), 360px\)"/u);
+  assert.match(dialog, /data-native-scroll-flow="column"/u);
+  assert.deepEqual(harness.focusRequests, []);
+  assert.deepEqual(harness.forms, [{ provider: "steam", native: true }]);
+  const selector = harness.dropdowns[0]!;
+  assert.equal(selector.selectedOption, "steam");
+  assert.deepEqual(selector.rgOptions.map(option => option.data).sort(), ["retroachievements", "steam"]);
+
+  assert.equal(harness.buttons[0]?.label, "Advanced Settings");
+  harness.buttons[0]!.onClick();
+  const steamAdvanced = harness.render(popup);
+  assert.match(steamAdvanced, /<div hidden="" data-native-child-focus-disabled="true"><div>steam<\/div><\/div>/u);
+  assert.match(steamAdvanced, /data-native-advanced-flow="column"/u);
+  assert.match(steamAdvanced, /data-native-advanced-focusable="false"/u);
+  assert.deepEqual(harness.advancedPanels, [{ provider: "steam", embeddedAdvanced: true }]);
+  assert.deepEqual(harness.focusRequests, [harness.advancedGroup]);
+
+  harness.dropdowns[0]!.onChange({ data: "retroachievements" });
+  harness.render(popup);
+  assert.equal(harness.dropdowns[0]?.selectedOption, "retroachievements");
+  assert.deepEqual(harness.forms, [{ provider: "retroachievements", native: true }]);
+  assert.deepEqual(harness.advancedPanels, [{ provider: "retroachievements", embeddedAdvanced: true }]);
+  assert.deepEqual(harness.focusRequests, [harness.advancedGroup, harness.advancedGroup]);
+  assert.equal(harness.buttons[0]?.label, "Back to Account");
+  assert.equal(harness.shown(), popup);
+  assert.equal(harness.offered.length, 1);
+  assert.deepEqual(harness.calls, ["preserve"]);
+});
+
+test("Provider Settings handles native Back inside Advanced before closing and restores account focus", () => {
+  const harness = settingsHarness();
+  harness.exports.openDeckyNativeProviderSettingsModal({ initialProvider: "steam", onClose: () => harness.calls.push("restore focus") });
+  const popup = cloneElement(harness.shown()!, {
+    closeModal: () => { harness.calls.push("host close"); },
+  });
+  harness.render(popup);
+  harness.dropdowns[0]!.onChange({ data: "retroachievements" });
+  harness.render(popup);
+  harness.buttons[0]!.onClick();
+  harness.render(popup);
+  assert.equal(harness.buttons[0]?.label, "Back to Account");
+  const nativeDialog = harness.nativeConfirm()!;
+  // Steam calls its injected close handler after onCancel when the inner dialog receives one.
+  const hostClose = nativeDialog.closeModal;
+  nativeDialog.onCancel();
+  hostClose?.();
+  assert.equal(hostClose, undefined);
+  const account = harness.render(popup);
+  assert.doesNotMatch(account, /<div hidden/u);
+  assert.deepEqual(harness.advancedPanels, []);
+  assert.equal(harness.dropdowns[0]?.selectedOption, "retroachievements");
+  assert.equal(harness.buttons[0]?.label, "Advanced Settings");
+  assert.deepEqual(harness.focusRequests, [harness.advancedGroup, harness.focusTarget]);
+  assert.deepEqual(harness.calls, ["preserve"]);
+
+  harness.nativeConfirm()!.onCancel();
+  assert.deepEqual(harness.calls, ["preserve", "unregister", "close", "release", "restore focus"]);
+});
+
+test("Provider Settings delegates each account save to its existing provider handler", async () => {
+  const harness = settingsHarness();
+  harness.exports.openDeckyNativeProviderSettingsModal({ initialProvider: "steam", onClose: () => {} });
+  const content = harness.shown()!.props.children;
+  const steam = { steamId64: "76561198000000000", language: "english", recentlyPlayedCount: 5, recentAchievementsCount: 5 };
+  const retro = { username: "test-player", recentAchievementsCount: 5 };
+  harness.render(content);
+  assert.equal((await harness.formSavers.get("steam")!(steam, "steam test input")).saved, true);
+  harness.dropdowns[0]!.onChange({ data: "retroachievements" });
+  harness.render(content);
+  assert.equal((await harness.formSavers.get("retroachievements")!(retro, "retro test input")).saved, true);
+  assert.deepEqual(harness.saves, [
+    { provider: "steam", config: steam, draft: "steam test input" },
+    { provider: "retroachievements", config: { ...retro, recentlyPlayedCount: 15 }, draft: "retro test input" },
+  ]);
+});
+
+test("native account fields keep the API key masked and disable Save while saving", () => {
+  const input = () => null;
+  const button = () => null;
+  const mask = { WebkitTextSecurity: "disc" };
+  const { exports } = loadLocalComponent("src/platform/decky/decky-native-provider-account-fields.tsx", {
+    "@decky/ui": { ButtonItem: button, Field: () => null },
+    "./decky-credential-text-field": {
+      DeckyCredentialTextField: input,
+      getDeckyCredentialTextFieldMaskStyle: () => mask,
+    },
+  });
+  const account = exports.DeckyNativeProviderAccountFields({
+    accountField: { label: "Username", value: "fixture-user" },
+    apiKeyField: { label: "API key", value: "", bIsPassword: true },
+    statusLabel: "Account status",
+    status: "Configured",
+    saveLabel: "Save account settings",
+    saving: true,
+    onSave: () => {},
+  });
+  const [, apiKey, , save] = account.props.children;
+  assert.equal(apiKey.type, input);
+  assert.equal(apiKey.props.name, undefined);
+  assert.equal(apiKey.props.value, "");
+  assert.equal(apiKey.props.bIsPassword, true);
+  assert.deepEqual(apiKey.props.style, mask);
+  assert.equal(save.type, button);
+  assert.equal(save.props.disabled, true);
+});

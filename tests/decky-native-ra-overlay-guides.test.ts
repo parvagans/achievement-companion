@@ -3,6 +3,7 @@ import test from "node:test";
 import { cloneElement, createElement, Fragment, isValidElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { normalizeRetroAchievementsGameDetail } from "../src/providers/retroachievements/mappers/normalize";
+import { nativeSteamText, readNativeSteamLocale } from "../src/platform/decky/native-localization";
 import { components } from "./helpers/decky-component-declarations";
 
 test("Guides reuses the native running-game row for a verified RA shortcut", async () => {
@@ -20,7 +21,7 @@ test("Guides reuses the native running-game row for a verified RA shortcut", asy
   const { installNativeRaOverlayGuides } = await components("decky-native-ra-overlay-guides.tsx",
     ["isRunningShortcut", "isMenuNavigationRoot", "insertNativeRaGuidesRow", "installNativeRaOverlayGuides", "openRaGuides"], {
       cloneElement, createElement, Fragment, isValidElement, mapNativeChildren, wrapNativeRenderer,
-      GUIDES_KEY: "ac-guides", getNativeRaGuideLinks: () => [],
+      t: nativeSteamText, readNativeSteamLocale, GUIDES_KEY: "ac-guides", getNativeRaGuideLinks: () => [],
       openDeckyStandardModal: (options: { title: string }) => { opened = options; },
       useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
       findModuleExport: () => root,
@@ -86,7 +87,7 @@ test("RA guide links stay with the verified set and omit invalid external links"
   const requests: unknown[] = [];
   const { getNativeRaGuideLinks } = await components("decky-native-ra-overlay-guides.tsx",
     ["getNativeRaGuideLinks", "httpsGuideUrl", "COMMUNITY_GUIDE_BY_GAME_ID"], {
-      RA_SITE: "https://retroachievements.org",
+      t: nativeSteamText, RA_SITE: "https://retroachievements.org",
       readDeckyProviderConfigs: () => ({ retroAchievements: { username: "Player" } }),
       readPinnedAchievement: (scope: unknown) => { requests.push(scope); return { achievementId: "45" }; },
     });
@@ -108,6 +109,11 @@ test("RA guide links stay with the verified set and omit invalid external links"
     { label: "Game Discussion", url: "https://retroachievements.org/forums/topic/99" },
   ]);
   assert.deepEqual(requests, [{ providerId: "retroachievements", gameId: "17", accountId: "player" }]);
+  assert.deepEqual(getNativeRaGuideLinks(projection, (key: Parameters<typeof nativeSteamText>[0], values: Parameters<typeof nativeSteamText>[1]) => nativeSteamText(key, values, "pl")).map(({ label, url }: { label: string; url: string }) => [label, url]), [
+    ["Przypięte osiągnięcie · Find the map", "https://retroachievements.org/achievement/45"],
+    ["Poradnik zdobywania mistrzostwa", "https://github.com/RetroAchievements/guides/wiki/Game"],
+    ["Dyskusja o grze", "https://retroachievements.org/forums/topic/99"],
+  ]);
   assert.deepEqual(getNativeRaGuideLinks({
     raGameId: "21", achievements: [], detailSnapshot: { game: { metrics: [
       { key: "guide-url", value: "https://user@example.com/invalid" },

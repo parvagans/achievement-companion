@@ -1,5 +1,5 @@
 import { DeckySettingsStyles } from "./decky-settings-styles";
-import { Focusable, Menu, MenuItem, showContextMenu, type GamepadEvent } from "@decky/ui";
+import { ButtonItem, DialogControlsSection, DialogControlsSectionHeader, Field, Focusable, ToggleField, Menu, MenuItem, showContextMenu, type GamepadEvent } from "@decky/ui";
 import { ACHIEVEMENT_COMPANION_COUNT_OPTIONS, ACTIVITY_CALENDAR_WEEK_OPTIONS, RECENT_ACTIVITY_INTERVAL_OPTIONS, formatRecentActivityInterval, type AchievementCompanionCount, type ActivityCalendarWeeks, type RecentActivityInterval } from "@core/settings";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { STEAM_PROVIDER_ID, type SteamProviderConfig } from "../../providers/steam/config";
@@ -40,8 +40,9 @@ let steamHuntersWebReturnPending = false;
 
 export interface DeckyFullScreenSettingsPageProps {
   readonly isActive?: boolean;
+  readonly embeddedAdvanced?: boolean;
   /** Retained for the separate provider-settings route; Steam Settings no longer launches it. */
-  readonly onOpenProviderSettings: (providerId: string) => void;
+  readonly onOpenProviderSettings?: (providerId: string) => void;
   readonly onOpenExternalUrl: (url: string) => void;
   readonly onOpenGeneralSettings?: () => void;
   readonly onOpenActivity?: () => void;
@@ -53,7 +54,8 @@ export interface DeckyFullScreenSettingsPageProps {
 
 
 const iconStyle = (size = 22): CSSProperties => ({ width: size, height: size, objectFit: "contain", filter: steamTheme.iconFilter.accent, flexShrink: 0 });
-function Heading({ children }: { readonly children: ReactNode }): JSX.Element {
+function Heading({ children, native = false }: { readonly children: ReactNode; readonly native?: boolean }): JSX.Element {
+  if (native) return <DialogControlsSectionHeader>{children}</DialogControlsSectionHeader>;
   return <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.fullscreen.metadata, fontWeight: steamTheme.type.weight.strong, letterSpacing: ".1em", lineHeight: 1.3 }}>{children}</div>;
 }
 
@@ -62,8 +64,27 @@ const settingsGroupStyle: CSSProperties = {
   borderBottom: `1px solid ${steamTheme.color.borderSubtle}`,
 };
 
-function ActionRow({ title, subtitle, metadata, icon, onActivate, danger = false, success = false, disabled = false, onGamepadDirection, actionRef }: { readonly title: string; readonly subtitle?: string; readonly metadata?: string; readonly icon: string; readonly onActivate?: () => void; readonly danger?: boolean; readonly success?: boolean; readonly disabled?: boolean; readonly onGamepadDirection?: (event: GamepadEvent) => void; readonly actionRef?: Ref<HTMLDivElement> }): JSX.Element {
+function AdvancedSettingsGroup({ title, label, children, native, isData = false }: {
+  readonly title: string;
+  readonly label: string;
+  readonly children: ReactNode;
+  readonly native: boolean;
+  readonly isData?: boolean;
+}): JSX.Element {
+  if (native) return <DialogControlsSection><Heading native>{title}</Heading>{children}</DialogControlsSection>;
+  return <section data-settings-data-layout={isData || undefined} aria-label={label}
+    style={isData ? { ...settingsGroupStyle, borderBottom: "none", paddingBottom: 0 } : settingsGroupStyle}>
+    <Heading>{title}</Heading>{children}
+  </section>;
+}
+
+function ActionRow({ title, subtitle, metadata, icon, onActivate, danger = false, success = false, disabled = false, onGamepadDirection, actionRef, native = false }: { readonly title: string; readonly subtitle?: string; readonly metadata?: string; readonly icon: string; readonly onActivate?: () => void; readonly danger?: boolean; readonly success?: boolean; readonly disabled?: boolean; readonly onGamepadDirection?: (event: GamepadEvent) => void; readonly actionRef?: Ref<HTMLDivElement>; readonly native?: boolean }): JSX.Element {
   const interactive = onActivate !== undefined && !disabled;
+  if (native) {
+    const description = [subtitle, metadata].filter(Boolean).join(" · ");
+    return <ButtonItem layout="below" disabled={!interactive} {...(description ? { description } : {})}
+      {...(onActivate !== undefined ? { onClick: onActivate } : {})}>{title}</ButtonItem>;
+  }
   const accent = danger ? steamTheme.color.danger : success ? steamTheme.color.success : steamTheme.color.textPrimary;
   const subtitleColor = danger ? steamTheme.status.danger.text : success ? steamTheme.status.success.text : steamTheme.color.textSecondary;
   const iconFilter = danger
@@ -85,19 +106,22 @@ function SteamSettingsContent({ children }: { readonly children: ReactNode }): J
   return <DeckySettingsSection>{children}</DeckySettingsSection>;
 }
 
-function SteamHuntersPersonalDataToggle({ checked, onChange, onGamepadDirection }: {
+function SteamHuntersPersonalDataToggle({ checked, onChange, onGamepadDirection, native = false }: {
   readonly checked: boolean;
   readonly onChange: (checked: boolean) => void;
+  readonly native?: boolean;
   readonly onGamepadDirection: (event: GamepadEvent) => void;
 }): JSX.Element {
+  if (native) return <ToggleField label="Enable SteamHunters Personal Data" description="Use SteamHunters for your own profile and achievement statistics." checked={checked} onChange={onChange} />;
   return <DeckySettingsToggleRow label="Enable SteamHunters Personal Data" description="Use SteamHunters for your own profile and achievement statistics." checked={checked} onChange={onChange} onGamepadDirection={onGamepadDirection} />;
 }
 
-function SteamActivityCalendarWeeksPicker({ label, description, value, onChange, onGamepadDirection }: {
+function SteamActivityCalendarWeeksPicker({ label, description, value, onChange, onGamepadDirection, native = false }: {
   readonly label: string;
   readonly description: string;
   readonly value: ActivityCalendarWeeks;
   readonly onChange: (value: ActivityCalendarWeeks) => void;
+  readonly native?: boolean;
   readonly onGamepadDirection: (event: GamepadEvent) => void;
 }): JSX.Element {
   const triggerRef = useRef<HTMLDivElement>(null);
@@ -128,6 +152,8 @@ function SteamActivityCalendarWeeksPicker({ label, description, value, onChange,
     unregisterCancelRef.current = registerDeckyFullscreenPopupCancel(closeMenu);
   };
   useEffect(() => closeMenu, []);
+  if (native) return <DeckySettingsDropdown native label={label} description={description} value={value}
+    options={ACTIVITY_CALENDAR_WEEK_OPTIONS} formatOption={(weeks) => `${weeks} weeks`} onChange={onChange} onGamepadDirection={onGamepadDirection} />;
   return <Focusable
     ref={triggerRef}
     className="ac-settings-action"
@@ -147,11 +173,12 @@ function SteamActivityCalendarWeeksPicker({ label, description, value, onChange,
   </Focusable>;
 }
 
-function SteamCompactCountPicker({ label, value, disabled = false, onChange, onGamepadDirection }: {
+function SteamCompactCountPicker({ label, value, disabled = false, onChange, onGamepadDirection, native = false }: {
   readonly label: string;
   readonly value: AchievementCompanionCount;
   readonly disabled?: boolean;
   readonly onChange: (value: AchievementCompanionCount) => void;
+  readonly native?: boolean;
   readonly onGamepadDirection: (event: GamepadEvent) => void;
 }): JSX.Element {
   const triggerRef = useRef<HTMLDivElement>(null);
@@ -188,16 +215,20 @@ function SteamCompactCountPicker({ label, value, disabled = false, onChange, onG
     unregisterCancelRef.current?.();
     unregisterCancelRef.current = undefined;
   }, []);
+  const description = label === "Recent Activity" ? "Number of recent achievement unlocks shown on the compact profile." : "Number of recently played games shown on the compact profile.";
+  if (native) return <DeckySettingsDropdown native label={label} description={description} value={value}
+    options={ACHIEVEMENT_COMPANION_COUNT_OPTIONS} disabled={disabled} onChange={onChange} onGamepadDirection={onGamepadDirection} />;
   return <Focusable ref={triggerRef} className="ac-settings-action" data-ac-settings-content-row="true" noFocusRing role="button" tabIndex={disabled ? -1 : 0} aria-disabled={disabled} aria-expanded={menuOpen} aria-label={`${label}: ${value}`} onActivate={openMenu} onClick={openMenu} onGamepadDirection={onGamepadDirection} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, minHeight: 44, padding: "8px 12px", boxSizing: "border-box", border: `1px solid ${steamTheme.color.borderSubtle}`, borderRadius: steamTheme.radius.small, background: steamTheme.surface.contentStat, color: disabled ? steamTheme.color.textSecondary : steamTheme.color.textPrimary, opacity: disabled ? .65 : 1 }}>
-    <span style={{ minWidth: 0 }}><span style={{ display: "block", fontSize: steamTheme.type.fullscreen.body, fontWeight: steamTheme.type.weight.strong }}>{label}</span><span style={{ display: "block", marginTop: 2, color: steamTheme.color.textSecondary, fontSize: steamTheme.type.fullscreen.metadata, lineHeight: 1.2 }}>{label === "Recent Activity" ? "Number of recent achievement unlocks shown on the compact profile." : "Number of recently played games shown on the compact profile."}</span></span>
+    <span style={{ minWidth: 0 }}><span style={{ display: "block", fontSize: steamTheme.type.fullscreen.body, fontWeight: steamTheme.type.weight.strong }}>{label}</span><span style={{ display: "block", marginTop: 2, color: steamTheme.color.textSecondary, fontSize: steamTheme.type.fullscreen.metadata, lineHeight: 1.2 }}>{description}</span></span>
     <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0, color: steamTheme.color.accent, fontSize: steamTheme.type.fullscreen.body, fontWeight: steamTheme.type.weight.strong }}><span>{value}</span><img alt="" src={caretDownIconUrl} style={iconStyle(12)} /></span>
   </Focusable>;
 }
 
-function SteamCompactSettings({ config, activityCalendarWeeks, onActivityCalendarWeeksChange, onGamepadDirection }: {
+function SteamCompactSettings({ config, activityCalendarWeeks, onActivityCalendarWeeksChange, onGamepadDirection, native = false }: {
   readonly config: SteamProviderConfig | undefined;
   readonly activityCalendarWeeks: ActivityCalendarWeeks;
   readonly onActivityCalendarWeeksChange: (value: ActivityCalendarWeeks) => void;
+  readonly native?: boolean;
   readonly onGamepadDirection: (event: GamepadEvent) => void;
 }): JSX.Element {
   const connected = config?.hasApiKey === true;
@@ -212,12 +243,13 @@ function SteamCompactSettings({ config, activityCalendarWeeks, onActivityCalenda
       recentlyPlayedCount: changes.recentlyPlayedCount ?? current.recentlyPlayedCount,
     }, "");
   };
-  return <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-    {!connected ? <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.fullscreen.caption }}>Connect a Steam account to edit compact profile content and display counts.</div> : null}
-    <SteamCompactCountPicker label="Recent Activity" value={config?.recentAchievementsCount ?? settings.recentAchievementsCount} disabled={!connected} onChange={(value) => persistProviderConfig({ recentAchievementsCount: value })} onGamepadDirection={onGamepadDirection} />
-    <SteamCompactCountPicker label="Recently Played" value={config?.recentlyPlayedCount ?? settings.recentlyPlayedCount} disabled={!connected} onChange={(value) => persistProviderConfig({ recentlyPlayedCount: value })} onGamepadDirection={onGamepadDirection} />
-    <SteamActivityCalendarWeeksPicker label="Compact Calendar" description="Weeks shown in the compact profile calendar." value={activityCalendarWeeks} onChange={onActivityCalendarWeeksChange} onGamepadDirection={onGamepadDirection} />
-  </div>;
+  const fields = <>
+    {!connected ? (native ? <Field description="Connect a Steam account to edit compact profile content and display counts." /> : <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.fullscreen.caption }}>Connect a Steam account to edit compact profile content and display counts.</div>) : null}
+    <SteamCompactCountPicker native={native} label="Recent Activity" value={config?.recentAchievementsCount ?? settings.recentAchievementsCount} disabled={!connected} onChange={(value) => persistProviderConfig({ recentAchievementsCount: value })} onGamepadDirection={onGamepadDirection} />
+    <SteamCompactCountPicker native={native} label="Recently Played" value={config?.recentlyPlayedCount ?? settings.recentlyPlayedCount} disabled={!connected} onChange={(value) => persistProviderConfig({ recentlyPlayedCount: value })} onGamepadDirection={onGamepadDirection} />
+    <SteamActivityCalendarWeeksPicker native={native} label="Compact Calendar" description="Weeks shown in the compact profile calendar." value={activityCalendarWeeks} onChange={onActivityCalendarWeeksChange} onGamepadDirection={onGamepadDirection} />
+  </>;
+  return native ? fields : <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{fields}</div>;
 }
 
 function formatSyncTime(timestamp: number | undefined): { readonly date: string; readonly time: string } {
@@ -309,7 +341,7 @@ function SteamAccountFields({ config, onSaved, onOpenExternalUrl, onGamepadDirec
   </>;
 }
 
-export function DeckyFullScreenSettingsPage({ isActive = true, onOpenExternalUrl, onOpenGeneralSettings, onOpenActivity, onOpenProfile, showSteamProfileFooter = false, reserveSteamProfileFooter = false }: DeckyFullScreenSettingsPageProps): JSX.Element {
+export function DeckyFullScreenSettingsPage({ isActive = true, embeddedAdvanced = false, onOpenExternalUrl, onOpenGeneralSettings, onOpenActivity, onOpenProfile, showSteamProfileFooter = false, reserveSteamProfileFooter = false }: DeckyFullScreenSettingsPageProps): JSX.Element {
   const pageRef = useRef<HTMLDivElement>(null); const steamHuntersOpenRef = useRef<HTMLDivElement>(null);
   const restoringFromWeb = isDeckyProviderSettingsWebReturnPending("steam");
   useDeckyProviderSettingsWebReturnFocus(pageRef, "steam");
@@ -323,6 +355,7 @@ export function DeckyFullScreenSettingsPage({ isActive = true, onOpenExternalUrl
     if (ownerWindow !== undefined && ownerWindow !== null) setPageHeight(ownerWindow.innerHeight);
   }, []);
   useLayoutEffect(() => {
+    if (embeddedAdvanced) return;
     const page = pageRef.current;
     const ownerWindow = page?.ownerDocument.defaultView;
     if (page === null || ownerWindow === null || ownerWindow === undefined) return;
@@ -356,7 +389,7 @@ export function DeckyFullScreenSettingsPage({ isActive = true, onOpenExternalUrl
       ownerWindow.removeEventListener("focus", restore);
       page.ownerDocument.removeEventListener("visibilitychange", restore);
     };
-  }, [isActive]);
+  }, [isActive, embeddedAdvanced]);
   const steamConfig = useDeckySteamProviderConfig(STEAM_PROVIDER_ID); const steamScan = useDeckySteamLibraryAchievementScanSummary(STEAM_PROVIDER_ID);
   const [operation, setOperation] = useState<OperationState>("idle"); const [armedAction, setArmedAction] = useState<"reset">();
   const libraryScanState = useSteamFullLibraryScanState();
@@ -396,6 +429,32 @@ export function DeckyFullScreenSettingsPage({ isActive = true, onOpenExternalUrl
   const updateRecentActivityInterval = (steamFullscreenRecentActivityInterval: RecentActivityInterval): void => {
     void saveDeckySettings({ ...readDeckySettings(), steamFullscreenRecentActivityInterval });
   };
+  const resetAction = <ActionRow native={embeddedAdvanced} onGamepadDirection={handleColumnDirection} danger icon={refreshIconUrl} title={operation === "resetting" ? "Resetting Steam data…" : armedAction === "reset" ? "Press again to reset Steam data" : "Reset Steam Data"} subtitle="Clear cache, local data, and Steam settings" disabled={dataOperationBusy} onActivate={() => { if (armedAction === "reset") void resetSteamData(); else setArmedAction("reset"); }} />;
+  const advancedSettings = <>
+    <AdvancedSettingsGroup native={embeddedAdvanced} title="STEAMHUNTERS" label="SteamHunters settings">
+      <SteamHuntersPersonalDataToggle native={embeddedAdvanced} checked={settings.steamHuntersPersonalDataEnabled} onChange={(steamHuntersPersonalDataEnabled) => { void saveDeckySettings({ ...readDeckySettings(), steamHuntersPersonalDataEnabled }); }} onGamepadDirection={handleColumnDirection} />
+      <ActionRow native={embeddedAdvanced} actionRef={steamHuntersOpenRef} onGamepadDirection={handleColumnDirection} icon={externalLinkIconUrl} title="Open SteamHunters" subtitle="Set up or view your profile. Community statistics remain available when personal data is off." onActivate={() => { if (!embeddedAdvanced) steamHuntersWebReturnPending = true; onOpenExternalUrl("https://steamhunters.com/"); }} />
+    </AdvancedSettingsGroup>
+    <AdvancedSettingsGroup native={embeddedAdvanced} title="ACTIVITY" label="Steam activity settings">
+      {embeddedAdvanced ? <Heading native>FULL-SCREEN</Heading> : <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.fullscreen.metadata, fontWeight: steamTheme.type.weight.strong }}>FULL-SCREEN</div>}
+      <SteamActivityCalendarWeeksPicker native={embeddedAdvanced} label="Full-Screen Calendar" description="Weeks shown in the full-screen Activity calendar." value={settings.steamFullscreenActivityCalendarWeeks} onChange={updateFullscreenCalendarWeeks} onGamepadDirection={handleColumnDirection} />
+      <DeckySettingsDropdown native={embeddedAdvanced} label="Recent Activity graph" description="Time range and bar grouping for the full-screen Activity graph." value={settings.steamFullscreenRecentActivityInterval} options={RECENT_ACTIVITY_INTERVAL_OPTIONS} formatOption={formatRecentActivityInterval} onChange={updateRecentActivityInterval} onGamepadDirection={handleColumnDirection} />
+      {embeddedAdvanced ? <Heading native>COMPACT PROFILE</Heading> : <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.fullscreen.metadata, fontWeight: steamTheme.type.weight.strong, marginTop: 5 }}>COMPACT PROFILE</div>}
+      <SteamCompactSettings native={embeddedAdvanced} config={steamConfig} activityCalendarWeeks={settings.steamCompactActivityCalendarWeeks} onActivityCalendarWeeksChange={(steamCompactActivityCalendarWeeks) => { void saveDeckySettings({ ...readDeckySettings(), steamCompactActivityCalendarWeeks }); }} onGamepadDirection={handleColumnDirection} />
+    </AdvancedSettingsGroup>
+    <AdvancedSettingsGroup native={embeddedAdvanced} title="DATA &amp; SYNC" label="Steam data and sync" isData>
+      <ActionRow native={embeddedAdvanced} onGamepadDirection={handleColumnDirection} icon={refreshIconUrl} title={refreshActionTitle} disabled={dataOperationBusy || !steamConnected} onActivate={() => { void refreshSteamAndSteamHunters(); }} />
+      <ActionRow native={embeddedAdvanced} onGamepadDirection={handleColumnDirection} icon={refreshIconUrl} title={libraryScanState === "scanning" ? "Running Full Library Scan…" : "Full Library Scan"} metadata={libraryScanState === "scanning" ? "Scanning…" : fullScan === undefined ? "Never" : `${fullScan.date} · ${fullScan.time}`} {...(libraryScanState === "error" ? { subtitle: "Scan failed. Previous library data retained." } : libraryScanState === "partial" ? { subtitle: "Some games could not be refreshed. Saved progress was retained." } : {})} success={libraryScanState === "completed" || (libraryScanState === "idle" && fullScan !== undefined)} danger={libraryScanState === "error" || libraryScanState === "partial" || fullScan === undefined} disabled={dataOperationBusy || !steamConnected} onActivate={refreshLibrary} />
+      <ActionRow native={embeddedAdvanced} onGamepadDirection={handleColumnDirection} icon={databaseIconUrl} title="Clear Cached Data" subtitle="Remove cached scans and activity while keeping your Steam account settings." disabled={dataOperationBusy} onActivate={clearCache} />
+      {operationMessage !== undefined ? (embeddedAdvanced ? <Field {...{ role: "status" }} description={operationMessage} /> : <div role="status" style={{ color: operation === "error" ? steamTheme.color.danger : steamTheme.color.success, fontSize: steamTheme.type.fullscreen.metadata }}>{operationMessage}</div>) : null}
+      {embeddedAdvanced ? <AdvancedSettingsGroup native title="Danger Zone" label="Danger Zone">{resetAction}</AdvancedSettingsGroup> : <div data-settings-danger-zone style={{ borderTop: `1px solid ${steamTheme.color.borderSubtle}`, marginTop: 5, paddingTop: 13 }}>
+        {resetAction}
+      </div>}
+    </AdvancedSettingsGroup>
+  </>;
+
+  if (embeddedAdvanced) return advancedSettings;
+
   return <div ref={pageRef} className="ac-steam-settings-page" data-ac-steam-theme="fullscreen" style={{ position: "relative", height: pageHeight ?? "100vh", flexShrink: 0, minHeight: 0, overflow: "hidden", padding: `calc(env(safe-area-inset-top, 0px) + 43px) 12px ${showSteamProfileFooter || reserveSteamProfileFooter ? 50 : 10}px`, boxSizing: "border-box", color: steamTheme.color.textPrimary, background: steamTheme.surface.page, fontFamily: steamTheme.type.fontFamily }}><DeckySettingsStyles /><DeckyFocusStyles /><div style={{ height: "100%", minHeight: 0, display: "flex", flexDirection: "column", gap: 6 }}>
     <div style={{ display: "flex", alignItems: "center", minHeight: 31 }}><Heading>STEAM SETTINGS</Heading></div>
     <SteamSettingsContent><div style={{ ...settingsScrollStyle, display: "flex", flexDirection: "column", gap: 14 }}>
@@ -408,29 +467,7 @@ export function DeckyFullScreenSettingsPage({ isActive = true, onOpenExternalUrl
         <SteamAccountFields config={steamConfig} onSaved={(message, isError) => setAccountMessage(isError ? { message, isError: true } : undefined)} onOpenExternalUrl={onOpenExternalUrl} onGamepadDirection={handleColumnDirection} />
         {accountMessage !== undefined ? <div role="status" style={{ color: steamTheme.color.danger, fontSize: steamTheme.type.fullscreen.metadata, textAlign: "right" }}>{accountMessage.message}</div> : null}
       </section>
-      <section style={settingsGroupStyle} aria-label="SteamHunters settings">
-        <Heading>STEAMHUNTERS</Heading>
-        <SteamHuntersPersonalDataToggle checked={settings.steamHuntersPersonalDataEnabled} onChange={(steamHuntersPersonalDataEnabled) => { void saveDeckySettings({ ...readDeckySettings(), steamHuntersPersonalDataEnabled }); }} onGamepadDirection={handleColumnDirection} />
-        <ActionRow actionRef={steamHuntersOpenRef} onGamepadDirection={handleColumnDirection} icon={externalLinkIconUrl} title="Open SteamHunters" subtitle="Set up or view your profile. Community statistics remain available when personal data is off." onActivate={() => { steamHuntersWebReturnPending = true; onOpenExternalUrl("https://steamhunters.com/"); }} />
-      </section>
-      <section style={settingsGroupStyle} aria-label="Steam activity settings">
-        <Heading>ACTIVITY</Heading>
-        <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.fullscreen.metadata, fontWeight: steamTheme.type.weight.strong }}>FULL-SCREEN</div>
-        <SteamActivityCalendarWeeksPicker label="Full-Screen Calendar" description="Weeks shown in the full-screen Activity calendar." value={settings.steamFullscreenActivityCalendarWeeks} onChange={updateFullscreenCalendarWeeks} onGamepadDirection={handleColumnDirection} />
-        <DeckySettingsDropdown label="Recent Activity graph" description="Time range and bar grouping for the full-screen Activity graph." value={settings.steamFullscreenRecentActivityInterval} options={RECENT_ACTIVITY_INTERVAL_OPTIONS} formatOption={formatRecentActivityInterval} onChange={updateRecentActivityInterval} onGamepadDirection={handleColumnDirection} />
-        <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.fullscreen.metadata, fontWeight: steamTheme.type.weight.strong, marginTop: 5 }}>COMPACT PROFILE</div>
-        <SteamCompactSettings config={steamConfig} activityCalendarWeeks={settings.steamCompactActivityCalendarWeeks} onActivityCalendarWeeksChange={(steamCompactActivityCalendarWeeks) => { void saveDeckySettings({ ...readDeckySettings(), steamCompactActivityCalendarWeeks }); }} onGamepadDirection={handleColumnDirection} />
-      </section>
-      <section data-settings-data-layout style={{ ...settingsGroupStyle, borderBottom: "none", paddingBottom: 0 }} aria-label="Steam data and sync">
-        <Heading>DATA &amp; SYNC</Heading>
-        <ActionRow onGamepadDirection={handleColumnDirection} icon={refreshIconUrl} title={refreshActionTitle} disabled={dataOperationBusy || !steamConnected} onActivate={() => { void refreshSteamAndSteamHunters(); }} />
-        <ActionRow onGamepadDirection={handleColumnDirection} icon={refreshIconUrl} title={libraryScanState === "scanning" ? "Running Full Library Scan…" : "Full Library Scan"} metadata={libraryScanState === "scanning" ? "Scanning…" : fullScan === undefined ? "Never" : `${fullScan.date} · ${fullScan.time}`} {...(libraryScanState === "error" ? { subtitle: "Scan failed. Previous library data retained." } : libraryScanState === "partial" ? { subtitle: "Some games could not be refreshed. Saved progress was retained." } : {})} success={libraryScanState === "completed" || (libraryScanState === "idle" && fullScan !== undefined)} danger={libraryScanState === "error" || libraryScanState === "partial" || fullScan === undefined} disabled={dataOperationBusy || !steamConnected} onActivate={refreshLibrary} />
-        <ActionRow onGamepadDirection={handleColumnDirection} icon={databaseIconUrl} title="Clear Cached Data" subtitle="Remove cached scans and activity while keeping your Steam account settings." disabled={dataOperationBusy} onActivate={clearCache} />
-        {operationMessage !== undefined ? <div role="status" style={{ color: operation === "error" ? steamTheme.color.danger : steamTheme.color.success, fontSize: steamTheme.type.fullscreen.metadata }}>{operationMessage}</div> : null}
-        <div data-settings-danger-zone style={{ borderTop: `1px solid ${steamTheme.color.borderSubtle}`, marginTop: 5, paddingTop: 13 }}>
-          <ActionRow onGamepadDirection={handleColumnDirection} danger icon={refreshIconUrl} title={operation === "resetting" ? "Resetting Steam data…" : armedAction === "reset" ? "Press again to reset Steam data" : "Reset Steam Data"} subtitle="Clear cache, local data, and Steam settings" disabled={dataOperationBusy} onActivate={() => { if (armedAction === "reset") void resetSteamData(); else setArmedAction("reset"); }} />
-        </div>
-      </section>
+      {advancedSettings}
     </div></SteamSettingsContent>
   </div>{showSteamProfileFooter && onOpenActivity !== undefined && onOpenProfile !== undefined ? <DeckyFullScreenFooterOverlay isActive={isActive} activeNavigationItemId="settings" ariaLabel="Steam profile navigation" navigationItems={STEAM_PROFILE_FOOTER_NAVIGATION_ITEMS} onPreviousNavigationItem={onOpenActivity} onNextNavigationItem={onOpenProfile} /> : null}</div>;
 }

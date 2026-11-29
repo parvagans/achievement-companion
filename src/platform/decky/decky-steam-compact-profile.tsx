@@ -1054,12 +1054,12 @@ export function DeckySteamCompactProfile({
       style={getRootStyle()}
     >
       <section style={getSectionStyle()}>
-        <DeckyCompactProfileHeader identity={profile.identity} providerName="Steam" refreshedAt={refreshedAt}
+        <DeckyCompactProfileHeader native={settings.theme === "ac-steam-decky"} identity={profile.identity} providerName="Steam" refreshedAt={refreshedAt}
           onActivate={onOpenProfile} onCancel={onCancel} targetProps={targetProps({ kind: "profile" })}
           pinnedTargetProps={targetProps({ kind: "pinned-shortcut" })}
           onOpenPinned={(anchor) => openDeckyPinnedAchievementsModal({ providerId: "steam", onClose: () => { requestDeckySteamGamepadFocusAfterMount(anchor); } })} />
 
-        <DeckyCompactUpNextCard
+        <DeckyCompactUpNextCard native={settings.theme === "ac-steam-decky"}
           providerId="steam"
           games={upNextCandidateGames ?? recentlyPlayedGames}
           achievementMode={settings.retroAchievementsAchievementMode}

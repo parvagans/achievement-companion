@@ -1,4 +1,5 @@
 import { runDeckyCleanup } from "./decky-cleanup";
+import { nativeSteamText as t } from "./native-localization";
 import { nativeUpNextIdentity } from "./decky-native-up-next-preview-model";
 import { isNativeGamePageShowingLaunchDetails } from "./decky-native-game-page-visibility";
 import { routerHook } from "@decky/api";
@@ -19,6 +20,7 @@ import {
   type JSX,
 } from "react";
 import { DeckyGamePageAchievementBadge } from "./decky-game-page-achievement-badge";
+import { resolveDeckyGamePageAchievementBadgePalette } from "./decky-game-page-achievement-badge-colors";
 import {
   type GamePageAchievementBadgePosition,
   type GamePageAchievementBadgeSize,
@@ -39,6 +41,24 @@ import {
 } from "./decky-game-page-achievement-summary";
 import { openDeckyFullScreenGameFromLibraryGamePage } from "./decky-navigation";
 import { deckyDiagnosticLogger } from "./decky-diagnostic-logger";
+import {
+  clearDeckyRpcs3LibraryBadgeFocus,
+  openDeckyRpcs3LibraryTrophies,
+  restoreDeckyRpcs3LibraryBadgeFocus,
+  useDeckyRpcs3LibraryBadge,
+} from "./providers/rpcs3/library-badge";
+import {
+  clearDeckyShadPs4LibraryBadgeFocus,
+  openDeckyShadPs4LibraryTrophies,
+  restoreDeckyShadPs4LibraryBadgeFocus,
+  useDeckyShadPs4LibraryBadge,
+} from "./providers/shadps4/library";
+import {
+  clearDeckyXeniaLibraryBadgeFocus,
+  openDeckyXeniaLibraryAchievements,
+  restoreDeckyXeniaLibraryBadgeFocus,
+  useDeckyXeniaLibraryBadge,
+} from "./providers/xenia/library-badge";
 import {
   GAME_PAGE_BADGE_DIMENSIONS,
   resolveDeckyGamePageAchievementBadgeProviderIconUrl,
@@ -847,9 +867,17 @@ function useDeckyGamePageAchievementRouteBadgePlacement(): {
   };
 }
 
+const localBadgeNavigation = {
+  rpcs3: { open: openDeckyRpcs3LibraryTrophies, restore: restoreDeckyRpcs3LibraryBadgeFocus, label: "RPCS3" },
+  shadps4: { open: openDeckyShadPs4LibraryTrophies, restore: restoreDeckyShadPs4LibraryBadgeFocus, label: "shadPS4" },
+  xenia: { open: openDeckyXeniaLibraryAchievements, restore: restoreDeckyXeniaLibraryBadgeFocus, label: "Xenia" },
+} as const;
+
 function useDeckyGamePageAchievementBadgeActivation(
   appId: string | undefined,
   summary: GamePageAchievementSummary | undefined,
+  localProvider: keyof typeof localBadgeNavigation | undefined,
+  localBadgeReady: boolean | undefined,
 ): {
   readonly onActivate: () => void;
 } {
@@ -861,6 +889,24 @@ function useDeckyGamePageAchievementBadgeActivation(
   const onActivate = useCallback(() => {
     const routeState = readDeckyGamePageAchievementRouteState();
     const sourceRoute = routeState.currentRouteUrl;
+
+    if (localProvider !== undefined) {
+      if (!localBadgeReady || appId === undefined) return;
+      try {
+        const route = localBadgeNavigation[localProvider].open(appId);
+        if (route !== undefined) {
+          markAchievementCompanionGamePageBadgeActivated({
+            appId,
+            navigationTarget: route,
+            sourceRoute,
+            backRoute: sourceRoute,
+          });
+        }
+      } catch (error) {
+        reportAchievementCompanionGamePageBadgeNavigationError(error, "game-page-badge:navigate:" + localProvider);
+      }
+      return;
+    }
 
     if (navigationTarget === undefined) {
       reportAchievementCompanionGamePageBadgeNavigationError(
@@ -888,7 +934,7 @@ function useDeckyGamePageAchievementBadgeActivation(
         "game-page-badge:navigate",
       );
     }
-  }, [appId, navigationTarget]);
+  }, [appId, navigationTarget, localProvider, localBadgeReady]);
 
   return {
     onActivate,
@@ -939,32 +985,44 @@ function DeckyGamePageAchievementRouteBadgeEnabled({
 }): JSX.Element | null {
   const settings = useDeckySettings();
   const { style, setBadgeElement } = useDeckyGamePageAchievementRouteBadgePlacement();
-  const summary = useGamePageAchievementSummary(appId);
+  const rpcs3Badge = useDeckyRpcs3LibraryBadge(appId);
+  const xeniaBadge = useDeckyXeniaLibraryBadge(appId);
+  const shadPs4Badge = useDeckyShadPs4LibraryBadge(appId);
+  const localBadge = rpcs3Badge ?? xeniaBadge ?? shadPs4Badge;
+  const localProvider = rpcs3Badge !== undefined ? "rpcs3"
+    : xeniaBadge !== undefined ? "xenia" : shadPs4Badge !== undefined ? "shadps4" : undefined;
+  const summary = useGamePageAchievementSummary(localProvider !== undefined ? undefined : appId);
   const badgeCompletionStatus = resolveDeckyGamePageAchievementBadgeCompletionStatus(summary);
   const presentation = useMemo(
-    () => resolveDeckyGamePageAchievementBadgePresentation(summary),
-    [summary],
+    () => localBadge === undefined ? resolveDeckyGamePageAchievementBadgePresentation(summary) : localBadge.presentation,
+    [localBadge, summary],
   );
   const badgeStatusVariant = presentation?.variant ?? "loading";
-  const badgeLabel = formatDeckyGamePageAchievementBadgeLabel(summary);
-  const { onActivate } = useDeckyGamePageAchievementBadgeActivation(appId, summary);
+  const badgeLabel = localBadge === undefined ? formatDeckyGamePageAchievementBadgeLabel(summary) : presentation?.ariaLabel;
+  const { onActivate } = useDeckyGamePageAchievementBadgeActivation(appId, summary, localProvider, localBadge?.ready);
+  const setElement = useCallback((element: HTMLDivElement | null) => {
+    setBadgeElement(element);
+    if (localProvider !== undefined) localBadgeNavigation[localProvider].restore(appId, element);
+  }, [appId, localProvider, setBadgeElement]);
 
   useEffect(() => {
     if (badgeLabel === undefined) {
       markAchievementCompanionGamePageBadgeHidden(
-        summary === undefined
-          ? "summary-unset"
-          : summary.status === "unavailable"
-            ? summary.reason
-            : summary.status === "error"
-              ? summary.message
-              : "badge-label-unavailable",
+        localProvider !== undefined
+          ? localProvider + "-achievements-unavailable"
+          : summary === undefined
+            ? "summary-unset"
+            : summary.status === "unavailable"
+              ? summary.reason
+              : summary.status === "error"
+                ? summary.message
+                : "badge-label-unavailable",
       );
       return;
     }
 
     markAchievementCompanionGamePageRouteBadgeRendered(appId);
-  }, [appId, badgeLabel, summary]);
+  }, [appId, badgeLabel, localProvider, summary]);
 
   useEffect(() => {
     const iconUrl =
@@ -973,8 +1031,10 @@ function DeckyGamePageAchievementRouteBadgeEnabled({
         : resolveDeckyGamePageAchievementBadgeProviderIconUrl(presentation.provider, presentation.variant);
     markAchievementCompanionGamePageBadgeSystemIcon({
       providerId: presentation?.provider,
-      platformLabel: presentation?.variant === "loading" ? undefined
-        : presentation?.provider === "retroachievements" ? "RetroAchievements" : "Steam",
+      platformLabel: presentation === undefined || presentation.variant === "loading" ? undefined
+        : presentation.provider === "retroachievements" ? "RetroAchievements"
+          : presentation.provider === "steam" || presentation.provider === undefined ? "Steam"
+            : t("localEmulator", { name: localBadgeNavigation[presentation.provider].label }),
       iconUrl,
       rendered: presentation !== undefined && iconUrl !== undefined,
     });
@@ -997,6 +1057,36 @@ function DeckyGamePageAchievementRouteBadgeEnabled({
     });
   }, [badgeCompletionStatus, badgeStatusVariant, presentation, summary]);
 
+  if (!launchDetailsVisible && localBadge?.notice !== undefined) {
+    const palette = resolveDeckyGamePageAchievementBadgePalette("loading");
+    const dimensions = settings.gamePageAchievementBadgeStyle === "minimal"
+      ? MINIMAL_GAME_PAGE_BADGE_DIMENSIONS[settings.gamePageAchievementBadgeSize]
+      : GAME_PAGE_BADGE_DIMENSIONS[settings.gamePageAchievementBadgeSize];
+    return (
+      <div
+        data-achievement-companion-local-trophy-notice={localProvider}
+        ref={setBadgeElement}
+        role="status"
+        style={{
+          ...style,
+          alignItems: "center",
+          width: dimensions.width,
+          minHeight: dimensions.height,
+          padding: "6px 10px",
+          boxSizing: "border-box",
+          border: `1px solid ${palette.surface}`,
+          borderRadius: 8,
+          background: palette.surfaceDeep,
+          color: palette.accentBright,
+          fontSize: 12,
+          lineHeight: 1.25,
+          pointerEvents: "none",
+        }}
+      >
+        {localBadge.notice}
+      </div>
+    );
+  }
   if (launchDetailsVisible || badgeLabel === undefined || presentation === undefined) {
     return null;
   }
@@ -1009,7 +1099,7 @@ function DeckyGamePageAchievementRouteBadgeEnabled({
       badgeStyle={settings.gamePageAchievementBadgeStyle}
       colors={settings.gamePageAchievementBadgeColors}
       size={settings.gamePageAchievementBadgeSize}
-      elementRef={setBadgeElement}
+      elementRef={setElement}
       marker="route"
       onActivate={onActivate}
       presentation={presentation}
@@ -1115,6 +1205,9 @@ export function ensureDeckyGamePageAchievementRoutePatchRegistered(): () => void
     runDeckyCleanup([
       () => routerHook.removePatch(DECKY_GAME_PAGE_ACHIEVEMENT_ROUTE_PATTERN, registeredPatch),
       () => routePatches.dispose(),
+      clearDeckyRpcs3LibraryBadgeFocus,
+      clearDeckyXeniaLibraryBadgeFocus,
+      clearDeckyShadPs4LibraryBadgeFocus,
       markAchievementCompanionGamePageRouteBadgePatchRemoved,
     ]);
   };

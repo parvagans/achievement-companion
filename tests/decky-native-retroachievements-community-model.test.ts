@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { createElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import * as nativeLocalization from "../src/platform/decky/native-localization";
+import { loadLocalComponent } from "./helpers/render-decky-component";
 import type { NormalizedAchievement } from "../src/core/domain";
 import {
   buildNativeRetroAchievementsCommunityModel,
@@ -140,6 +144,20 @@ test("Latest Masters paints one clipped highlight from native GamepadUI focus", 
   assert.match(source, /focusLatestMaster\(event, index \+ 1\)/u);
   assert.match(source, /takeDeckySteamGamepadFocus/u);
   assert.doesNotMatch(source, /<Section\s+label="Playtime Stats"/u);
-  assert.match(source, /<div style=\{\{ color: palette\.text, fontSize: 18, fontWeight: 650, whiteSpace: "nowrap" \}\}>Playtime Stats<\/div>/u);
+  let locale: nativeLocalization.NativeSteamLocale = "en";
+  const { exports } = loadLocalComponent("src/platform/decky/decky-native-retroachievements-community.tsx", {
+    "./decky-game-status-icon": { DeckyGameStatusIcon: () => null },
+    "./decky-steam-gamepad-focus": { takeDeckySteamGamepadFocus: () => false },
+    "./decky-steam-navigation-sound": { playDeckySteamNavigationSound: () => {} },
+    "./native-localization": { ...nativeLocalization, nativeSteamText: (key: Parameters<typeof nativeLocalization.nativeSteamText>[0], values: Parameters<typeof nativeLocalization.nativeSteamText>[1]) => nativeLocalization.nativeSteamText(key, values, locale) },
+  });
+  const Section = ({ children }: { children: ReactNode }) => createElement("section", null, children);
+  const Body = ({ children }: { children: ReactNode }) => createElement("div", null, children);
+  const models = buildNativeRetroAchievementsCommunityModels({ stats: { totalPlayers: 10 } });
+  const html = renderToStaticMarkup(createElement(exports.DeckyNativeRetroAchievementsCommunity, { models, primitives: { Section, Body } }));
+  assert.match(html, /<div[^>]*white-space:nowrap[^>]*>Playtime Stats<\/div>/u);
+  locale = "pl";
+  const localized = renderToStaticMarkup(createElement(exports.DeckyNativeRetroAchievementsCommunity, { models, primitives: { Section, Body } }));
+  assert.match(localized, /Statystyki czasu gry.*Odblokowali osiągnięcie/u);
   assert.match(source, /paddingTop: 12/u);
 });

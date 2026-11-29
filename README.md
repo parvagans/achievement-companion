@@ -8,6 +8,13 @@
 </p>
 
 <p align="center">
+  <a href="#local-rpcs3-trophies-inside-steam"><img src="https://img.shields.io/badge/PS3-supported-003791" alt="PS3 trophies supported via RPCS3"></a>
+  <a href="#local-playstation-4-trophies-with-shadps4"><img src="https://img.shields.io/badge/PS4-supported-003791" alt="PS4 trophies supported via shadPS4"></a>
+  <a href="#local-xbox-360-achievements-with-xenia-canary"><img src="https://img.shields.io/badge/Xbox%20360-supported-107c10" alt="Xbox 360 achievements supported via Xenia Canary"></a>
+  <a href="#native-steam-integration"><img src="https://img.shields.io/badge/Steam%20UI%20languages-EN%20%C2%B7%20DE%20%C2%B7%20PL%20%C2%B7%20ES-7357ff" alt="Native Steam UI available in English, German, Polish, and Spanish"></a>
+</p>
+
+<p align="center">
   <strong>Your retro milestones. Your Steam completions. All in Game Mode.</strong>
 </p>
 
@@ -16,20 +23,228 @@
   ·
   <a href="https://github.com/parvagans/achievement-companion/releases/latest">Latest release</a>
   ·
-  <a href="#screenshots">See the plugin</a>
+  <a href="#native-steam-integration">Native Steam integration</a>
+  ·
+  <a href="#screenshots">Plugin screenshots</a>
 </p>
 
-**Know what to unlock next without leaving Game Mode.** Achievement Companion brings RetroAchievements and Steam progress to Steam Deck and compatible SteamOS devices through Decky Loader. See your next goal in Quick Access, browse your collection with a controller, and spot progress and completion badges on library game pages.
+**See your achievements on Steam’s own game pages.** Achievement Companion brings RetroAchievements and local console progress into Steam’s library on Steam Deck and compatible SteamOS devices through Decky Loader. Quick Access and full-screen views help you browse your Steam and RetroAchievements collections and pick your next unlock.
+
+## Native Steam integration
+
+Achievement Companion’s additions to native Steam follow Steam’s display language in German, Polish, and Spanish. English is the fallback.
+
+[Local console trophies and achievements](#local-console-trophies-and-achievements) · [Match a physical disc](#match-a-physical-disc) · [RetroAchievements](#retroachievements-inside-steam) · [Game-page badges](#native-game-page-status-badges)
+
+### Local console trophies and achievements
+
+Starting with **0.43.0**, supported PS3, PS4, and Xbox 360 shortcuts show local progress in **Your Stuff → Achievements** and Steam’s full **My Achievements** list. Open the list from the **Achievements** icon beside **Play** or from the **Classic** or **Minimal** Achievement Companion badge.
+
+> **First launch required for PS3, PS4, and Xbox 360.** Launch each game at least once in RPCS3, shadPS4, or Xenia Canary using the emulator profile you play on. Let the game start so the emulator can create that profile’s local trophy or achievement records. Then return to Steam and reopen the game’s shortcut. Achievement Companion reads those records to populate **Your Stuff** and **My Achievements**.
+
+While the game is running, press **STEAM → Achievements** to open its list in the native Steam overlay. Progress reads work offline without setting up a Steam or RetroAchievements Web API key. Locked hidden trophies and achievements keep their details covered until earned. These console shortcuts show dated local unlocks in the native **Activity** tab. Select an unlock to open it in **My Achievements**. Community and Game Info are hidden.
+
+#### Local RPCS3 trophies inside Steam
+
+Use a verified RPCS3 or EmuDeck shortcut to a PS3 disc ISO, extracted disc, or supported installed game. An extracted game shortcut can point to `PS3_GAME/USRDIR/EBOOT.BIN`. Encrypted Redump ISOs use the matching local disc key. Steam shows trophy grades, available artwork, and unlock history for the selected RPCS3 profile.
+
+Supported collections show their separate trophy sets in Steam. Launch each game in the collection once so RPCS3 can initialize every set. If RPCS3 only has progress records for part of a trophy set, the game card shows how many unlocks it could verify and how many trophy states are unknown. Open the game card again after RPCS3 updates its records.
+
+#### Local PlayStation 4 trophies with shadPS4
+
+Use a verified EmuDeck or shadPS4 shortcut to an installed PS4 game. Achievement Companion’s own `ac-shadps4-trophies` reader loads the selected shadPS4 user’s local trophy files so Steam can show trophy grades, groups, artwork, and progress. [shadPS4 on SteamOS](https://emudeck.github.io/emulators/steamos/shadps4/)
+
+#### Local Xbox 360 achievements with Xenia Canary
+
+Use an EmuDeck shortcut to an Xbox 360 disc ISO, a direct XEX executable, an STFS package such as Xbox Live Arcade, a Games on Demand package, or a ZArchive. After you launch the game once with a Xenia Canary profile, Steam shows the earned and available Gamerscore in **Your Stuff** and **My Achievements** alongside achievement progress. The score reflects the achievements registered in the local Xenia profile. Achievement Companion reads each icon from the profile first and fills missing artwork from the verified game’s embedded resources. Visible locked artwork appears in grayscale. The integration uses EmuDeck’s portable Xenia profile storage.
+
+<table>
+  <tr>
+    <th width="50%">PS3 · Dante’s Inferno</th>
+    <th width="50%">PS3 · God of War Collection Vol. II</th>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/readme/native-rpcs3-dantes-inferno-my-achievements.jpg" alt="Dante’s Inferno in Steam My Achievements showing four unlocked RPCS3 trophies and their dates" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/readme/native-rpcs3-god-of-war-collection-ii-my-achievements.jpg" alt="God of War Collection Volume II in Steam My Achievements showing separate RPCS3 trophy sets" width="100%"></td>
+  </tr>
+  <tr>
+    <th width="50%">PS4 · Ratchet &amp; Clank</th>
+    <th width="50%">PS4 · Bloodborne</th>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/readme/native-shadps4-ratchet-and-clank-my-achievements.jpg" alt="Ratchet and Clank in Steam My Achievements showing earned shadPS4 trophies with artwork, grades, and unlock dates" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/readme/native-shadps4-bloodborne-my-achievements.jpg" alt="Bloodborne in Steam My Achievements showing separate base-game and The Old Hunters shadPS4 trophy groups" width="100%"></td>
+  </tr>
+  <tr>
+    <th width="50%">Xbox 360 · Gears of War / My Achievements</th>
+    <th width="50%">Xbox 360 · Gears of War / Activity</th>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/readme/native-xenia-gears-of-war-my-achievements.png" alt="Gears of War in Steam My Achievements showing Prison Breakout and 10 out of 1,000 Gamerscore" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/readme/native-xenia-gears-of-war-activity.png" alt="Gears of War in Steam Activity showing the dated Prison Breakout unlock and its achievement artwork" width="100%"></td>
+  </tr>
+</table>
+
+#### Match a physical disc
+
+1. Create a separate non-Steam shortcut for each physical game. Set **Target** to your PCSX2 or RPCS3 executable and put the optical-drive path, such as `/dev/sr0`, in **Launch Options**. An existing shortcut with the drive path after the executable in **Target** also works. PCSX2 also accepts aliases such as `/dev/cdrom` or `/dev/dvd` when Linux resolves them to the optical drive.
+2. Insert the disc and open that shortcut’s Steam library page. On the **Play** row, highlight the round **Disc Match** icon and press **A** for **Read Inserted Disc**.
+3. Check the detected title in **Save Disc Match?**, then select **Save Match**. The saved match keeps the game associated with that shortcut after you eject the disc. Use **Replace Match** or **Clear Match** in the same dialog to manage it.
+
+- **PS2 / PCSX2.** Configure your RetroAchievements account and API key in Achievement Companion. To see the saved disc’s achievements under **STEAM → Achievements**, insert the matching disc before launching the shortcut so Achievement Companion can verify it.
+- **PS3 / RPCS3.** Use a supported Blu-ray drive and launch the game once in RPCS3 to initialize the selected profile’s local trophies. When opening **STEAM → Achievements** in game, Achievement Companion checks the inserted disc against the saved match.
+
+<img src="docs/screenshots/readme/native-rpcs3-disc-match-play-row.jpg" alt="God of War Collection Volume II in Steam with the round Disc Match button highlighted on the Play row" width="100%">
+
+*The highlighted disc icon starts the read from the native Steam library page.*
+
+### RetroAchievements inside Steam
+
+For a non-Steam shortcut that Achievement Companion can confidently match to a RetroAchievements game:
+
+- **Activity** groups dated unlocks by day in Steam's native layout. Tiles include the exact unlock time and Hardcore or Softcore mode; selecting one opens **My Achievements** at that achievement.
+- **Up Next** shows game progress and up to three recommendations, with your pinned target first. Press **Y Pin/Unpin** on a focused card to choose or remove a manual target; the native footer shows the action and a filled thumbtack marks the pinned achievement. **X Skip** hides a suggestion, and selecting a card finds it in the native achievement list. Open **Pinned Achievements** from the Up Next toolbar to browse or remove saved pins. Change Beat/Master goals in Goal Settings or restore hidden suggestions individually or all at once in Suggestions. Pins and hidden choices sync with QAM and full-screen. Win Condition, Progression, and Missable labels clarify recommendations; completed goals show a completion message unless an unfinished manual pin remains active.
+- **Your Stuff → Achievements** shows badge artwork, descriptions, progress, locked and unlocked states, and unlock times or global rates when RetroAchievements provides them. Earned artwork appears in color and locked artwork in grayscale. Win Condition, Progression, and Missable labels also appear in the full native list.
+- **Community → Playtime Stats** shows RA community milestones and sampled median times in Steam's game-page layout. Its Casual/Hardcore control is separate from your saved achievement mode: Hardcore shows Beat and Mastered statistics; Casual shows Beat and Completed statistics. **Latest Masters** shows up to ten recent mastery entries with artwork, ranks, and dates. Unavailable values are omitted, and missing profile artwork falls back to initials.
+- **Game Info** adds a native metadata view with the matched game's cover, system, release date, developer, publisher, genre, and achievement availability when those fields are provided.
+
+**ROM matching:** Achievement Companion matches Steam ROM Manager, EmuDeck, and supported manually configured shortcuts using RetroAchievements ROM hashes. A manually added PCSX2 shortcut can put the ISO path in Steam’s **Target** or **Launch Options** field. Supported media include direct ROMs, ZIP archives, M3U playlists, raw disc images, PSP/PS2 CSO and ZSO, CHD CD/DVD, and GameCube/Wii RVZ, WIA, GCZ, Nintendo CISO, and WBFS. Compressed disc containers are read without extracting temporary ISO files. M3U follows RetroAchievements' first-disc identification policy; ambiguous or unrecognized revisions remain unmatched rather than being guessed from their titles.
+
+<table>
+  <tr>
+    <th width="50%">Native Activity</th>
+    <th width="50%">Your Stuff / Achievements</th>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/readme/ra-native-steam-activity.png" alt="RetroAchievements shown in Steam's native Activity interface" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/readme/ra-native-steam-achievements.png" alt="RetroAchievements shown in Steam's native Your Stuff Achievements interface" width="100%"></td>
+  </tr>
+  <tr>
+    <th width="50%">Up Next / Beat goal</th>
+    <th width="50%">Up Next / Master goal</th>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/readme/ra-native-steam-up-next_beat-goal.png" alt="RetroAchievements Up Next in Steam with a Beat goal and Win Condition recommendation for StarCraft 64" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/readme/ra-native-steam-up-next_master-goal.png" alt="RetroAchievements Up Next in Steam with a Master goal and Missable recommendations for The Legend of Zelda: Ocarina of Time" width="100%"></td>
+  </tr>
+  <tr>
+    <th width="50%">Community / Playtime Stats</th>
+    <th width="50%">Game Info</th>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/readme/ra-native-steam-community.png" alt="RetroAchievements Playtime Stats and Latest Masters shown in Steam's native Community interface" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/readme/ra-native-steam-gameinfo.png" alt="RetroAchievements cover art and metadata shown in Steam's native Game Info interface" width="100%"></td>
+  </tr>
+</table>
+
+#### Pin achievements from Steam game pages
+
+1. On a matched RetroAchievements shortcut, select the **Achievements** icon on the library Play row, or open **Your Stuff → Achievements** and choose **View My Achievements**. In the full Steam list, turn on **Pin Achievements** and press **X** to pin or unpin a locked row. Pressing **B** from a list opened through Activity or Up Next returns to the originating tile or recommendation.
+2. If Achievement Companion has verified the game's RetroAchievements subsets, use Steam's **All Sets** filter to switch between sets. The library list shows separate progress totals, and each set can save its own target.
+3. In the **Your Stuff** preview on a supported Steam game or matched RetroAchievements shortcut, press **Y** when the footer offers **Pin** or **Unpin**. Matched RetroAchievements shortcuts also have a native **Up Next** tab with **Pinned Achievements**. Switch to **Steam** in the viewer to see your native Steam pins when both providers are connected.
+
+For matched RetroAchievements shortcuts, Steam's **X Pin/Unpin** and Achievement Companion's pin controls edit the same target for each set. For ordinary Steam games, pinning and unpinning in either place changes the same Steam list when Achievement Companion is connected to the signed-in Steam account. If you have several Steam pins, open **Choose a Steam Pin for Up Next** to pick which one to show first. Existing Achievement Companion Steam pins are added to the shared list when you next open the corresponding game in Achievement Companion.
+
+<table>
+  <tr>
+    <th width="50%">Pin from Your Stuff</th>
+    <th width="50%">Manage pins from Up Next</th>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/readme/native-ra-pinning-06-your-stuff-pin.jpg" alt="Super Smash T.V. in Your Stuff with a locked achievement focused and Y Pin in the footer" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/readme/native-ra-pinning-03-pinned-achievements.jpg" alt="Pinned Achievements opened from native Up Next with Steam and RetroAchievements tabs and Details and Unpin actions" width="100%"></td>
+  </tr>
+</table>
 
 <p align="center">
-  <img src="docs/screenshots/readme/achievement-companion-hero.png" alt="Achievement Companion Quick Access showing a pinned RetroAchievements target and the focused Pinned Achievements header shortcut" width="520">
+  <strong>Pin from Steam's native All Achievements page</strong><br>
+  Turn on <strong>Pin Achievements</strong>, focus a locked achievement, and press <strong>X</strong>.
 </p>
+
+<p align="center">
+  <img src="docs/screenshots/readme/native-ra-pinning-07-all-achievements-pin.png" alt="Super Smash T.V. in Steam's native All Achievements list, with a locked achievement focused and X Pin Achievement in the footer" width="720">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/readme/ra-native-steam-achievement-sets.png" alt="Ocarina of Time in Steam's native All Achievements page with separate base, Bonus, and Glitch Showcase progress and a pinned subset achievement" width="720">
+</p>
+
+#### In-game Achievements from the STEAM menu
+
+While a matched RetroAchievements game is running, press **STEAM**, select the running game, and open **Achievements**. Steam displays your RetroAchievements progress, locked and unlocked rows, and saved pin for the running game's base set. The library achievement page also shows verified subsets.
+
+Turn on **Pin Achievements** in the panel, then use **X** on a locked achievement to pin it or remove the pin. The same pin appears in Achievement Companion's **Up Next** and **Pinned Achievements**. Press **B** to return to the running game's menu.
+
+<table>
+  <tr>
+    <th width="50%">Find Achievements in the STEAM menu</th>
+    <th width="50%">View RetroAchievements and your pin</th>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/readme/ra-native-steam-menu-in-game.png" alt="Steam Deck's in-game STEAM menu with Achievements focused for Ghost Recon 2" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/readme/ra-native-steam-overlay-achievements.png" alt="Steam's native in-game Achievements panel for Ghost Recon 2 showing 3 of 56 achievements and a pinned RetroAchievements target" width="100%"></td>
+  </tr>
+</table>
+
+#### In-game Guides from the STEAM menu
+
+While the matched game is running, press **STEAM** and select **Guides** between **Achievements** and **Notes**. The native dialog shows your pinned achievement's RetroAchievements page, a community **Mastery Guide**, and **Game Discussion** when available. If the set has no forum link, the dialog links to its RetroAchievements game page.
+
+Press **A** to open a resource in Steam's browser. Press **B** to close the dialog and return to **Guides**. Guide and discussion pages need an internet connection.
+
+<table>
+  <tr>
+    <th width="50%">Find Guides in the STEAM menu</th>
+    <th width="50%">Choose a guide or discussion</th>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/readme/ra-native-steam-menu-guides.png" alt="Ocarina of Time's running-game menu with Guides focused between Achievements and Notes" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/readme/ra-native-steam-guides-dialog.png" alt="Steam's native Guides dialog for Ocarina of Time, showing Mastery Guide, Game Discussion, and Close" width="100%"></td>
+  </tr>
+</table>
+
+### Native game-page status badges
+
+Library game-page badges show progress, Steam Perfected, and RetroAchievements Beaten or Mastered. Supported local console shortcuts also show In Progress, Complete, or Platinum when applicable. For Steam and RetroAchievements, select the badge to open Achievement Companion’s game details. For local console shortcuts, it opens Steam’s native achievement list. Choose the colorful **Classic** or monochrome **Minimal** style, then select Small, Medium, or Large and one of six positions. Both styles support controller focus and activation alongside Steam's normal game-page navigation.
+
+Classic has separate colors for each status: Perfected Purple, Mastered Gold, Beaten Blue, and In Progress Gray by default. Minimal uses a charcoal surface and monochrome artwork. Switching styles keeps your Classic color choices. New installations use Classic and Small; settings saved before badge sizes were introduced retain the original Large layout. Unmatched non-Steam games do not receive a badge.
+
+<p align="center">
+  <strong>Classic</strong><br>
+  <img src="docs/screenshots/readme/game-page-status-badges.png" alt="Small, Medium, and Large Steam Game Mode badges for RetroAchievements Mastered, Beaten, and In Progress; Steam Perfected and In Progress; and loading" width="100%">
+</p>
+
+<p align="center">
+  <strong>Minimal</strong><br>
+  <img src="docs/screenshots/readme/game-page-status-badges-minimal.png" alt="Small, Medium, and Large monochrome Minimal game-page badges for RetroAchievements Mastered, Beaten, and In Progress; Steam Perfected and In Progress; and loading" width="100%">
+</p>
+
+#### Up Next preview
+
+Show your current Steam or matched RetroAchievements target beside the native badge. The preview follows the badge's position and width, uses a neutral Minimal-style surface with either badge style, and includes achievement artwork, a title, and a small thumbtack for a manual pin. Selecting the badge still opens the matching Achievement Companion game page.
+
+In **Badge appearance**, set **Up Next Preview** to **On Focus** (the default), **Always Show**, or **Hidden**. On Focus shows the preview while the badge has controller focus or mouse hover; Always Show keeps it with the native game page; Hidden leaves the badge available without a preview.
+
+The separate **Achievement Description** setting uses the same three options and also defaults to **On Focus**. Show the available description on focus, whenever the preview is visible, or never. This controls only the description: a Hidden preview stays hidden regardless of the description setting. If a complete description cannot fit safely, the preview falls back to its compact title/artwork presentation; full text remains available in achievement details.
+
+<table>
+  <tr>
+    <th width="50%">Classic badge with Up Next</th>
+    <th width="50%">Minimal badge with Up Next</th>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/readme/native-page-up-next-achievement.png" alt="Classic RetroAchievements Beaten badge with an Up Next preview showing Chapter 2 - Speedrun and its description" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/readme/native-page-up-next-achievement-minimal.png" alt="Minimal RetroAchievements Beaten badge with an Up Next preview showing Chapter 2 - Speedrun and its description" width="100%"></td>
+  </tr>
+</table>
 
 ## Start here
 
 1. [Install Achievement Companion](#installation) through Decky Extended Plugins or from the latest GitHub release.
 2. Open it in Game Mode and connect RetroAchievements, Steam, or both. Each provider you enable needs its own API key; see [Requirements](#requirements).
 3. Check **Current Game** or **Continue Playing** in Quick Access for your next goal, or open a full-screen game page to explore your progress.
+
+For [local console progress](#local-console-trophies-and-achievements), open a supported emulator shortcut directly from your Steam library.
 
 Achievement Companion is an independent community project, not affiliated with or endorsed by Valve, RetroAchievements, or Decky Loader. See [Third-Party Notices](THIRD_PARTY_NOTICES.md) for licenses and trademark information.
 
@@ -40,11 +255,11 @@ Achievement Companion is an independent community project, not affiliated with o
 - **[Explore both collections](#screenshots):** use controller-friendly profiles, searchable games and achievements, progress views, activity calendars, and achievement details.
 - **Understand Steam completions:** SteamHunters adds community rarity, completion times, DLC requirements, achievement groups, and obtainability data where available. Personal SteamHunters profile data is optional.
 - **[See progress and your next target in your library](#native-game-page-status-badges):** choose Classic or Minimal status badges and an optional Up Next preview on native game pages.
-- **Make it yours:** choose from 15 themes in **Quick Access → Plugin Settings → Theme Settings**; progress and award colors keep their meaning across themes.
+- **Make it yours:** choose a theme in **Quick Access → Plugin Settings → Theme Settings**. Progress and award colors keep their meaning across themes.
 
 RetroAchievements and Steam keep their own progression rules. Choosing a RetroAchievements Beat or Master goal changes recommendations and presentation, not the recorded accomplishment.
 
-**Explore:** [Data synchronization](#retroachievements-data-synchronization) · [Quick Access](#quick-access-menu) · [Pinned achievements](#pinned-achievements) · [RetroAchievements inside Steam](#retroachievements-inside-steam) · [Full-screen game pages](#full-screen-game-pages) · [Game-page badges](#native-game-page-status-badges) · [Privacy](#privacy) · [Credits](#credits-and-acknowledgements)
+**Explore:** [Native Steam integration](#native-steam-integration) · [Data synchronization](#retroachievements-data-synchronization) · [Quick Access](#quick-access-menu) · [Pinned achievements](#pinned-achievements) · [RetroAchievements inside Steam](#retroachievements-inside-steam) · [Full-screen game pages](#full-screen-game-pages) · [Game-page badges](#native-game-page-status-badges) · [Privacy](#privacy) · [Credits](#credits-and-acknowledgements)
 
 ## Requirements
 
@@ -71,6 +286,10 @@ If Decky Extended Plugins is not configured, install Achievement Companion manua
 For RetroAchievements, enter your username and the Web API key from **Settings → Authentication**. For Steam, enter a Web API key; if the signed-in account is not detected automatically, enter its SteamID64.
 
 ## Quick Access Menu
+
+<p align="center">
+  <img src="docs/screenshots/readme/achievement-companion-hero.png" alt="Achievement Companion Quick Access showing a pinned RetroAchievements target and the focused Pinned Achievements header shortcut" width="520">
+</p>
 
 The game comes first, with compact shortcuts beside the heading: the **header thumbtack** opens Pinned Achievements, and your **avatar** opens your full-screen profile. Both shortcuts remain available when there is no game to recommend.
 
@@ -124,111 +343,6 @@ The header thumbtack opens this viewer; the thumbtack inside the Up Next action 
 Steam and RetroAchievements Activity Calendars **start collapsed**. Select the calendar heading and press **A** to expand or collapse it; the heading shows the configured week range. Each provider remembers its expanded/collapsed preference separately between sessions and restarts.
 
 Expand the calendar to select a date and filter Recent Activity and the associated games. Collapsing keeps that filter active: the heading shows the selected date, and **Clear date filter** removes it without reopening the calendar. **B** exits calendar day navigation as before.
-
-## RetroAchievements inside Steam
-
-For a non-Steam shortcut that Achievement Companion can confidently match to a RetroAchievements game:
-
-- **Activity** groups dated unlocks by day in Steam's native layout. Tiles include the exact unlock time and Hardcore or Softcore mode; selecting one opens **My Achievements** at that achievement.
-- **Up Next** shows game progress and up to three recommendations, with your pinned target first. Press **Y Pin/Unpin** on a focused card to choose or remove a manual target; the native footer shows the action and a filled thumbtack marks the pinned achievement. **X Skip** hides a suggestion, and selecting a card finds it in the native achievement list. Open **Pinned Achievements** from the Up Next toolbar to browse or remove saved pins. Change Beat/Master goals in Goal Settings or restore hidden suggestions individually or all at once in Suggestions. Pins and hidden choices sync with QAM and full-screen. Win Condition, Progression, and Missable labels clarify recommendations; completed goals show a completion message unless an unfinished manual pin remains active.
-- **Your Stuff → Achievements** shows badge artwork, descriptions, progress, locked and unlocked states, and unlock times or global rates when RetroAchievements provides them. Earned artwork appears in color and locked artwork in grayscale. Win Condition, Progression, and Missable labels also appear in the full native list.
-- **Community → Playtime Stats** shows RA community milestones and sampled median times in Steam's game-page layout. Its Casual/Hardcore control is separate from your saved achievement mode: Hardcore shows Beat and Mastered statistics; Casual shows Beat and Completed statistics. **Latest Masters** shows up to ten recent mastery entries with artwork, ranks, and dates. Unavailable values are omitted, and missing profile artwork falls back to initials.
-- **Game Info** adds a native metadata view with the matched game's cover, system, release date, developer, publisher, genre, and achievement availability when those fields are provided.
-
-**ROM matching:** Steam ROM Manager and EmuDeck shortcuts are matched by accepted RetroAchievements ROM hashes, not shortcut names. Supported media include direct ROMs, ZIP archives, M3U playlists, raw disc images, PSP/PS2 CSO and ZSO, CHD CD/DVD, and GameCube/Wii RVZ, WIA, GCZ, Nintendo CISO, and WBFS. Compressed disc containers are read without extracting temporary ISO files. M3U follows RetroAchievements' first-disc identification policy; ambiguous or unrecognized revisions remain unmatched rather than being guessed from their titles.
-
-<table>
-  <tr>
-    <th width="50%">Native Activity</th>
-    <th width="50%">Your Stuff / Achievements</th>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/readme/ra-native-steam-activity.png" alt="RetroAchievements shown in Steam's native Activity interface" width="100%"></td>
-    <td width="50%"><img src="docs/screenshots/readme/ra-native-steam-achievements.png" alt="RetroAchievements shown in Steam's native Your Stuff Achievements interface" width="100%"></td>
-  </tr>
-  <tr>
-    <th width="50%">Up Next / Beat goal</th>
-    <th width="50%">Up Next / Master goal</th>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/readme/ra-native-steam-up-next_beat-goal.png" alt="RetroAchievements Up Next in Steam with a Beat goal and Win Condition recommendation for StarCraft 64" width="100%"></td>
-    <td width="50%"><img src="docs/screenshots/readme/ra-native-steam-up-next_master-goal.png" alt="RetroAchievements Up Next in Steam with a Master goal and Missable recommendations for The Legend of Zelda: Ocarina of Time" width="100%"></td>
-  </tr>
-  <tr>
-    <th width="50%">Community / Playtime Stats</th>
-    <th width="50%">Game Info</th>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/readme/ra-native-steam-community.png" alt="RetroAchievements Playtime Stats and Latest Masters shown in Steam's native Community interface" width="100%"></td>
-    <td width="50%"><img src="docs/screenshots/readme/ra-native-steam-gameinfo.png" alt="RetroAchievements cover art and metadata shown in Steam's native Game Info interface" width="100%"></td>
-  </tr>
-</table>
-
-### Pin achievements from Steam game pages
-
-1. On a matched RetroAchievements shortcut, select the **Achievements** icon on the library Play row, or open **Your Stuff → Achievements** and choose **View My Achievements**. In the full Steam list, turn on **Pin Achievements** and press **X** to pin or unpin a locked row. Pressing **B** from a list opened through Activity or Up Next returns to the originating tile or recommendation.
-2. If Achievement Companion has verified the game's RetroAchievements subsets, use Steam's **All Sets** filter to switch between sets. The library list shows separate progress totals, and each set can save its own target.
-3. In the **Your Stuff** preview on a supported Steam game or matched RetroAchievements shortcut, press **Y** when the footer offers **Pin** or **Unpin**. Matched RetroAchievements shortcuts also have a native **Up Next** tab with **Pinned Achievements**. Switch to **Steam** in the viewer to see your native Steam pins when both providers are connected.
-
-For matched RetroAchievements shortcuts, Steam's **X Pin/Unpin** and Achievement Companion's pin controls edit the same target for each set. For ordinary Steam games, pinning and unpinning in either place changes the same Steam list when Achievement Companion is connected to the signed-in Steam account. If you have several Steam pins, open **Choose a Steam Pin for Up Next** to pick which one to show first. Existing Achievement Companion Steam pins are added to the shared list when you next open the corresponding game in Achievement Companion.
-
-<table>
-  <tr>
-    <th width="50%">Pin from Your Stuff</th>
-    <th width="50%">Manage pins from Up Next</th>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/readme/native-ra-pinning-06-your-stuff-pin.jpg" alt="Super Smash T.V. in Your Stuff with a locked achievement focused and Y Pin in the footer" width="100%"></td>
-    <td width="50%"><img src="docs/screenshots/readme/native-ra-pinning-03-pinned-achievements.jpg" alt="Pinned Achievements opened from native Up Next with Steam and RetroAchievements tabs and Details and Unpin actions" width="100%"></td>
-  </tr>
-</table>
-
-<p align="center">
-  <strong>Pin from Steam's native All Achievements page</strong><br>
-  Turn on <strong>Pin Achievements</strong>, focus a locked achievement, and press <strong>X</strong>.
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/readme/native-ra-pinning-07-all-achievements-pin.png" alt="Super Smash T.V. in Steam's native All Achievements list, with a locked achievement focused and X Pin Achievement in the footer" width="720">
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/readme/ra-native-steam-achievement-sets.png" alt="Ocarina of Time in Steam's native All Achievements page with separate base, Bonus, and Glitch Showcase progress and two subset pins" width="720">
-</p>
-
-### In-game Achievements from the STEAM menu
-
-While a matched RetroAchievements game is running, press **STEAM**, select the running game, and open **Achievements**. Steam displays your RetroAchievements progress, locked and unlocked rows, and saved pin for the running game's base set. The library achievement page also shows verified subsets.
-
-Turn on **Pin Achievements** in the panel, then use **X** on a locked achievement to pin it or remove the pin. The same pin appears in Achievement Companion's **Up Next** and **Pinned Achievements**. Press **B** to return to the running game's menu.
-
-<table>
-  <tr>
-    <th width="50%">Find Achievements in the STEAM menu</th>
-    <th width="50%">View RetroAchievements and your pin</th>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/readme/ra-native-steam-menu-in-game.png" alt="Steam Deck's in-game STEAM menu with Achievements focused for Ghost Recon 2" width="100%"></td>
-    <td width="50%"><img src="docs/screenshots/readme/ra-native-steam-overlay-achievements.png" alt="Steam's native in-game Achievements panel for Ghost Recon 2 showing 3 of 56 achievements and a pinned RetroAchievements target" width="100%"></td>
-  </tr>
-</table>
-
-### In-game Guides from the STEAM menu
-
-While the matched game is running, press **STEAM** and select **Guides** between **Achievements** and **Notes**. The native dialog shows your pinned achievement's RetroAchievements page, a community **Mastery Guide**, and **Game Discussion** when available. If the set has no forum link, the dialog links to its RetroAchievements game page.
-
-Press **A** to open a resource in Steam's browser. Press **B** to close the dialog and return to **Guides**. Guide and discussion pages need an internet connection.
-
-<table>
-  <tr>
-    <th width="50%">Find Guides in the STEAM menu</th>
-    <th width="50%">Choose a guide or discussion</th>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/readme/ra-native-steam-menu-guides.png" alt="Ocarina of Time's running-game menu with Guides focused between Achievements and Notes" width="100%"></td>
-    <td width="50%"><img src="docs/screenshots/readme/ra-native-steam-guides-dialog.png" alt="Steam's native Guides dialog for Ocarina of Time, showing Mastery Guide, Game Discussion, and Close" width="100%"></td>
-  </tr>
-</table>
 
 ## Screenshots
 
@@ -332,41 +446,6 @@ Controls stay consistent: A selects, L1/R1 changes sections, and B follows the c
   </tr>
 </table>
 
-## Native game-page status badges
-
-Library game-page badges show In Progress for either provider, Steam Perfected, or RetroAchievements Beaten and Mastered status. Select a badge to open its Achievement Companion details. Choose the colorful **Classic** or monochrome **Minimal** style, then select Small, Medium, or Large and one of six positions. Both styles support controller focus and activation alongside Steam's normal game-page navigation.
-
-Classic has separate colors for each status: Perfected Purple, Mastered Gold, Beaten Blue, and In Progress Gray by default. Minimal uses a charcoal surface and monochrome artwork. Switching styles keeps your Classic color choices. New installations use Classic and Small; settings saved before badge sizes were introduced retain the original Large layout. Unmatched non-Steam games do not receive a badge.
-
-<p align="center">
-  <strong>Classic</strong><br>
-  <img src="docs/screenshots/readme/game-page-status-badges.png" alt="Small, Medium, and Large Steam Game Mode badges for RetroAchievements Mastered, Beaten, and In Progress; Steam Perfected and In Progress; and loading" width="100%">
-</p>
-
-<p align="center">
-  <strong>Minimal</strong><br>
-  <img src="docs/screenshots/readme/game-page-status-badges-minimal.png" alt="Small, Medium, and Large monochrome Minimal game-page badges for RetroAchievements Mastered, Beaten, and In Progress; Steam Perfected and In Progress; and loading" width="100%">
-</p>
-
-### Up Next preview
-
-Show your current Steam or matched RetroAchievements target beside the native badge. The preview follows the badge's position and width, uses a neutral Minimal-style surface with either badge style, and includes achievement artwork, a title, and a small thumbtack for a manual pin. Selecting the badge still opens the matching Achievement Companion game page.
-
-In **Badge appearance**, set **Up Next Preview** to **On Focus** (the default), **Always Show**, or **Hidden**. On Focus shows the preview while the badge has controller focus or mouse hover; Always Show keeps it with the native game page; Hidden leaves the badge available without a preview.
-
-The separate **Achievement Description** setting uses the same three options and also defaults to **On Focus**. Show the available description on focus, whenever the preview is visible, or never. This controls only the description: a Hidden preview stays hidden regardless of the description setting. If a complete description cannot fit safely, the preview falls back to its compact title/artwork presentation; full text remains available in achievement details.
-
-<table>
-  <tr>
-    <th width="50%">Classic badge with Up Next</th>
-    <th width="50%">Minimal badge with Up Next</th>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/readme/native-page-up-next-achievement.png" alt="Classic RetroAchievements Beaten badge with an Up Next preview showing Chapter 2 - Speedrun and its description" width="100%"></td>
-    <td width="50%"><img src="docs/screenshots/readme/native-page-up-next-achievement-minimal.png" alt="Minimal RetroAchievements Beaten badge with an Up Next preview showing Chapter 2 - Speedrun and its description" width="100%"></td>
-  </tr>
-</table>
-
 ## RetroAchievements data synchronization
 
 Quick Access, full-screen pages, matched Steam badges, and native Steam integrations share canonical RetroAchievements resources. The Decky backend persists validated responses in a local SQLite cache and applies resource-specific freshness policies. Concurrent consumers share requests through one scheduler, which paces dispatch, bounds retries, and honors provider cooldowns, including manual Retry. Freshness windows are application policy, not a claim about RetroAchievements API quotas.
@@ -387,6 +466,8 @@ After first-time installation, automatic update checks run when the previous che
 ## Privacy
 
 Provider requests go directly to the services used by enabled features: RetroAchievements, Steam, GitHub Releases for update checks, and SteamHunters. Achievement Companion does not require a separate project server. API keys are handled by Decky's backend rather than browser storage, and logs redact secret-like values. Validated RetroAchievements responses, achievement history, and synchronization checkpoints are stored locally; account resources are isolated by credential scope, and cache identities do not contain API keys.
+
+RPCS3, shadPS4, and Xenia trophy progress is read from local emulator profiles. Disc Match saves a verified game identity for the Steam account and shortcut that saved it.
 
 SteamHunters personal profile data is optional and can be disabled under **Steam Settings → SteamHunters**. This does not disable SteamHunters community data used for game and achievement insights.
 
@@ -415,6 +496,10 @@ For private questions or matters that do not belong in the public issue tracker,
   </a>
 </p>
 
+## Contributors
+
+Special thanks to [@fajerblade](https://github.com/fajerblade) for extensive testing, valuable feedback, and feature ideas that helped shape Achievement Companion's development.
+
 ## Credits and acknowledgements
 
 Achievement Companion builds on and integrates with the work of these projects and services:
@@ -422,6 +507,9 @@ Achievement Companion builds on and integrates with the work of these projects a
 - [Decky Loader](https://decky.xyz/) and the [`@decky/ui` toolkit](https://github.com/SteamDeckHomebrew/decky-frontend-lib) provide the plugin host and native Game Mode controls.
 - [RetroAchievements](https://retroachievements.org/) provides retro achievement data, while [rcheevos](https://github.com/RetroAchievements/rcheevos) supplies the console-specific hashing used to identify compatible ROMs.
 - [nod](https://github.com/encounter/nod) reads Nintendo disc containers, [libchdr](https://github.com/rtissera/libchdr) handles CHD media, and [LZ4](https://github.com/lz4/lz4) handles ZSO decompression. Exact versions and licenses are documented in [Third-Party Notices](THIRD_PARTY_NOTICES.md).
+- PCSX2 and RPCS3 support the PS2 and PS3 optical-disc shortcut workflows. [PCSX2](https://pcsx2.net/) · [RPCS3](https://github.com/RPCS3/rpcs3)
+- RPCS3, shadPS4, and Xenia Canary create the local trophy and achievement records that Achievement Companion reads. [RPCS3](https://github.com/RPCS3/rpcs3) · [shadPS4](https://github.com/shadps4-emu/shadPS4) · [Xenia Canary](https://github.com/xenia-canary/xenia-canary)
+- EmuDeck provides supported launcher shortcuts and the portable Xenia profile layout. [EmuDeck](https://www.emudeck.com/)
 - [Steam](https://store.steampowered.com/) and the [Steam Web API](https://steamcommunity.com/dev) provide Steam identity, library, playtime, and achievement data.
 - [SteamHunters](https://steamhunters.com/) provides optional community and personal completion insights.
 - [Decky Extended Plugins](https://decky-extended-plugins.beallio.com/) provides a community distribution channel for Achievement Companion.

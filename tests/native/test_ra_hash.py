@@ -18,8 +18,10 @@ from generate_nintendo_disc_fixtures import make_gamecube, make_wii
 helper = Path(sys.argv[1]).resolve()
 
 
-def invoke(console_id: int, path: Path) -> dict[str, object]:
-  result = subprocess.run([str(helper), str(console_id), str(path)], capture_output=True, text=True, timeout=15)
+def invoke(console_id: int, path: Path, *, pass_fds: tuple[int, ...] = ()) -> dict[str, object]:
+  result = subprocess.run(
+    [str(helper), str(console_id), str(path)], capture_output=True, text=True, timeout=15, pass_fds=pass_fds,
+  )
   response = json.loads(result.stdout)
   if response["status"] == "error":
     assert result.returncode != 0, response
@@ -41,6 +43,12 @@ with tempfile.TemporaryDirectory() as directory:
   make_ps2_iso(ps2)
   ps2_hash = invoke(21, ps2)
   assert ps2_hash["status"] == "resolved", ps2_hash
+  if sys.platform == "linux":
+    with ps2.open("rb") as disc:
+      fd = disc.fileno()
+      inherited = invoke(21, Path(f"/proc/self/fd/{fd}"), pass_fds=(fd,))
+      assert inherited["status"] == "resolved", inherited
+      assert inherited["hash"] == ps2_hash["hash"], (inherited, ps2_hash)
   compressed = Path(__file__).resolve().parent / "fixtures"
   for fixture_name in ("synthetic-ps2-cd.chd", "synthetic-ps2-dvd.chd"):
     fixture = compressed / fixture_name

@@ -1,7 +1,8 @@
 import { runDeckyCleanup } from "./decky-cleanup";
+import { formatNativeSteamNumber } from "./native-localization";
 import { routerHook } from "@decky/api";
 import { afterPatch, appDetailsClasses, applyHookStubs, beforePatch, callOriginal, createModuleMapping, createReactTreePatcher, findInReactTree, findModuleByExport, findModuleExport, Navigation, removeHookStubs, replacePatch, Tabs, type Patch } from "@decky/ui";
-import { createElement, useLayoutEffect, useRef, type ReactElement } from "react";
+import { createElement, useLayoutEffect, useRef, useSyncExternalStore, type ReactElement } from "react";
 import type { RetroAchievementsAchievementMode } from "@core/settings";
 import { DECKY_GAME_PAGE_ACHIEVEMENT_ROUTE_PATTERN } from "./decky-game-page-achievement-route";
 import {
@@ -13,10 +14,30 @@ import {
   projectNativeRetroAchievementsDetail,
   type NativeRetroAchievementsProjection,
 } from "./decky-native-retroachievements-projection";
+import { toNativeSteamAchievements } from "./decky-native-steam-achievement-conversion";
+import type { NativeSteamAchievements } from "./decky-native-steam-achievement-types";
 import {
-  toNativeSteamAchievements,
-  type NativeSteamAchievements,
-} from "./decky-native-steam-achievement-conversion";
+  clearDeckyRpcs3LibraryProjection,
+  isDeckyRpcs3ShortcutCandidate,
+  loadDeckyRpcs3LibraryProjection,
+  readDeckyRpcs3LibraryProjection,
+} from "./providers/rpcs3/library-projection";
+import { loadDeckyRpcs3NativeProjection, rpcs3NativeAchievementQueryAdapter } from "./providers/rpcs3/native-projection";
+import {
+  clearDeckyShadPs4LibraryProjection,
+  isDeckyShadPs4ShortcutCandidate,
+  loadDeckyShadPs4LibraryProjection,
+  readDeckyShadPs4LibraryProjection,
+} from "./providers/shadps4/library";
+import { loadDeckyShadPs4NativeProjection, shadPs4NativeAchievementQueryAdapter } from "./providers/shadps4/native-projection";
+import {
+  clearDeckyXeniaLibraryProjection,
+  isDeckyXeniaShortcutCandidate,
+  loadDeckyXeniaLibraryProjection,
+  readDeckyXeniaLibraryProjection,
+  subscribeDeckyXeniaLibraryProjection,
+} from "./providers/xenia/library-projection";
+import { loadDeckyXeniaNativeProjection, xeniaNativeAchievementQueryAdapter, type DeckyXeniaNativeProjection } from "./providers/xenia/native-projection";
 import {
   isNativeSteamShortcutOverview,
   toNativeSteamAchievementProgressPercentage,
@@ -26,27 +47,34 @@ import {
   withNativeSteamCommunitySection,
   withNativeSteamRecentActivitySection,
 } from "./decky-native-steam-achievement-contract";
-import { getNativeRetroAchievementsActivityItems } from "./decky-native-retroachievements-activity-model";
+import { getNativeLocalActivityItems, getNativeRetroAchievementsActivityItems, hasNativeLocalActivityItems } from "./decky-native-retroachievements-activity-model";
 import { DeckyNativeRetroAchievementsActivity, type NativeSteamActivityStyles } from "./decky-native-retroachievements-activity";
 import type { NativeSteamCommunitySectionPrimitives } from "./decky-native-retroachievements-community";
 import { DeckyRetroAchievementsCommunityResource } from "./decky-retroachievements-community-resource";
 import { renderDeckyNativeRetroAchievementsGameInfo } from "./decky-native-retroachievements-game-info";
+import { createNativeLocalGameInfoSection, SHOW_NATIVE_LOCAL_GAME_INFO } from "./decky-native-local-game-info";
 import { subscribeDeckyRaNativeAchievementInvalidation } from "./decky-ra-native-achievement-invalidation";
 import { invalidateDeckyRaShortcutHashMatch } from "./decky-ra-shortcut-hash-cache";
 import { invalidateDeckyRetroAchievementsMasteredGameDetail } from "./decky-retroachievements-mastered-detail-cache";
 import { invalidateDeckyRetroAchievementsGameProgress, loadDeckyGameDetailState, readDeckyRetroAchievementsVerifiedSubsets } from "./decky-app-services";
 import { getDeckyAccountRevision } from "./decky-account-revision";
+import { deckyDiagnosticLogger } from "./decky-diagnostic-logger";
 import { corroborateDeckyRaPresenceLaunch, deckyRaPresence, notifyDeckyRaPresenceLifecycle, stopDeckyRaPresence } from "./decky-retroachievements-presence";
 import { readDeckySettings } from "./decky-settings";
 import { DeckyNativeUpNext, NATIVE_UP_NEXT_TAB_ID, withNativeUpNextTab } from "./decky-native-up-next";
 import { cancelNativeAchievementJump, readNativeAchievementJumpReturn } from "./decky-native-achievement-jump";
 import { observeNativeAchievementClassifications } from "./decky-native-achievement-classifications";
-import { createNativeMyAchievementsEnhancer, installNativeYourStuffAchievementActions, observeNativeQueryAchievementActions, type NativeAchievementPinTarget, type NativeAchievementRow } from "./decky-native-achievement-actions";
+import { createNativeMyAchievementsEnhancer, installNativeQueryYourStuffSummary, installNativeYourStuffAchievementActions, observeNativeQueryAchievementActions, type NativeAchievementPinTarget, type NativeAchievementRow } from "./decky-native-achievement-actions";
 import { isAchievementCompleteForPin } from "./decky-game-overview-recommendations";
 import { loadDeckyProviderConfigs, readDeckyProviderConfigs } from "./providers/provider-config-store";
-import { createSteamAchievementQueryProjection, isSteamAchievementQueryClient } from "./decky-native-steam-achievement-queries";
+import {
+  createSteamAchievementQueryProjection,
+  isSteamAchievementQueryClient,
+  type NativeSteamAchievementSet,
+} from "./decky-native-steam-achievement-queries";
 import { installNativeRaAchievementPinning, installNativeRaOverlayAchievementPinning } from "./decky-native-ra-achievement-pinning";
 import { installNativeRaPlayBarAchievementAction, isNativeRaPlayBarRenderer } from "./decky-native-ra-play-bar";
+import { getDeckyOpticalDiscShortcutProvider, isDeckyOpticalDiscShortcut, subscribeDeckyOpticalDiscMatch, verifyDeckyPs2DiscLaunch } from "./decky-optical-disc-match";
 import { buildNativeRaAchievementSets, type NativeRaAchievementSet } from "./decky-native-ra-achievement-sets";
 import { installNativeRaOverlayGuides } from "./decky-native-ra-overlay-guides";
 
@@ -74,6 +102,7 @@ interface SteamPersonalAchievementsStore {
 }
 
 interface SteamLibraryPageInstance {
+  readonly _reactInternals?: SteamReactFiber;
   forceUpdate?: () => void;
 }
 
@@ -286,12 +315,49 @@ function identityValues(value: unknown): readonly string[] {
   }
 }
 
+const localTrophyProviders = {
+  xenia: {
+    matches: isDeckyXeniaShortcutCandidate,
+    read: readDeckyXeniaLibraryProjection,
+    load: loadDeckyXeniaLibraryProjection,
+    loadRunning: loadDeckyXeniaNativeProjection,
+    adapter: xeniaNativeAchievementQueryAdapter,
+  },
+  shadps4: {
+    matches: isDeckyShadPs4ShortcutCandidate,
+    read: readDeckyShadPs4LibraryProjection,
+    load: loadDeckyShadPs4LibraryProjection,
+    loadRunning: loadDeckyShadPs4NativeProjection,
+    adapter: shadPs4NativeAchievementQueryAdapter,
+  },
+  rpcs3: {
+    matches: isDeckyRpcs3ShortcutCandidate,
+    read: readDeckyRpcs3LibraryProjection,
+    load: loadDeckyRpcs3LibraryProjection,
+    loadRunning: loadDeckyRpcs3NativeProjection,
+    adapter: rpcs3NativeAchievementQueryAdapter,
+  },
+} as const;
+
+const localTrophyProviderOrder = ["xenia", "shadps4", "rpcs3"] as const satisfies readonly (keyof typeof localTrophyProviders)[];
+
+type LocalTrophyProvider = keyof typeof localTrophyProviders;
+
+function matchLocalTrophyProvider(details: unknown): LocalTrophyProvider | undefined {
+  if (typeof details !== "object" || details === null) return undefined;
+  const shortcut = details as { strShortcutExe?: string; strShortcutLaunchOptions?: string };
+  return localTrophyProviderOrder.find(provider => localTrophyProviders[provider].matches(shortcut));
+}
+
 interface ActivePage {
   readonly appId: number;
   readonly instance: SteamLibraryPageInstance;
   readonly identity: string;
+  readonly trophySource: "retroachievements" | keyof typeof localTrophyProviders;
   readonly mode: RetroAchievementsAchievementMode;
+  readonly opticalDisc: boolean;
   verified: boolean;
+  loggedMissingSteamViewer?: boolean;
   upNextSelected?: boolean;
   nativeTabOnUpNextSelect?: string | undefined;
 }
@@ -299,8 +365,12 @@ interface ActivePage {
 const unavailableAchievementsResponse = { error: 2 };
 const nativeAchievementSpacingStyleKey = "achievement-companion-native-achievement-spacing";
 const nativeGamePageBackBoundaryKey = "achievement-companion-native-game-page-back-boundary";
-// Steam's AllAchieved row needs medal clearance even if Activity CSS loads later.
-const nativeAchievementSpacingCss = "._2YS0EBJmY2Rvs07zZ90UIJ { padding-inline-start: 46px !important; }";
+const nativeAchievementSpacingCss = [
+  // Steam's AllAchieved row needs medal clearance even if Activity CSS loads later.
+  "._2YS0EBJmY2Rvs07zZ90UIJ { padding-inline-start: 46px !important; }",
+  // Keep local artwork square when Steam expands a tile for its description.
+  '._3KGi6ig3JCLHZP-dOsO-Wx > ._1DmdUWkRKPlUYGtbBrrRtx:has(> img[src^="data:image/"]) { flex-shrink: 0; }',
+].join("\n");
 
 export function registerDeckyNativeGamePageBackBoundary(anchor: HTMLElement | null, onBack: () => void): (() => void) | undefined {
   const document = anchor?.ownerDocument;
@@ -342,6 +412,8 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   const shortcutIdentities = new Map<number, string>();
   const models = new WeakMap<NativeRetroAchievementsProjection, NativeSteamAchievements>();
   const achievementQueries = createSteamAchievementQueryProjection();
+  const localAchievementQueries = createSteamAchievementQueryProjection();
+  let localViewer: string | undefined;
   let libraryQueryAppId: number | undefined;
   let librarySets: {
     readonly base: NativeRetroAchievementsProjection;
@@ -349,9 +421,18 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     readonly accountRevision: number;
     sets: readonly NativeRaAchievementSet[];
   } | undefined;
+  interface RunningLocalShortcut {
+    readonly provider: LocalTrophyProvider;
+    readonly opticalDisc: boolean;
+  }
   interface RunningAchievements {
     readonly queries: ReturnType<typeof createSteamAchievementQueryProjection>;
+    readonly ps2Optical?: boolean;
     request?: { gameId: string | undefined };
+    local?: RunningLocalShortcut & {
+      request?: { readonly viewer: string; readonly startedAt: number; pending: boolean };
+      model?: NativeSteamAchievements;
+    };
     projection?: NativeRetroAchievementsProjection;
     viewer?: string;
     accountRevision?: number;
@@ -373,13 +454,15 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   let progressPatched = false;
   let activityPatched = false;
   let communityPatched = false;
-  let upNextPatched = false;
+  let libraryTabsPatched = false;
   let yourStuffActionsPatched = false;
+  let queryYourStuffSummaryPatched = false;
   let nativeRaPinningPatched = false;
-  let raPlayBarPatched = false;
+  let achievementPlayBarPatched = false;
   let overlayPinningPatched = false;
   let overlayGuidesPatched = false;
   const nativeRaPinningListeners = new Set<() => void>();
+  const localGameInfo = createNativeLocalGameInfoSection();
   let gameInfoMount: { readonly native: HTMLElement; readonly host: HTMLElement; readonly originalDisplay: string; projection: NativeRetroAchievementsProjection } | undefined;
   let gameInfoSyncTimer: ReturnType<typeof setTimeout> | undefined;
   let gameInfoSyncAttempts = 0;
@@ -404,9 +487,13 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     return revision;
   }
 
-  function notifyRevision(appId: number): void {
+  function notifyNativeAchievementRevision(appId: number): void {
     const revision = revisions.get(appId);
     if (revision !== undefined) revision.set(revision.get() + 1);
+  }
+
+  function notifyRevision(appId: number): void {
+    notifyNativeAchievementRevision(appId);
     for (const listener of nativeRaPinningListeners) listener();
   }
 
@@ -417,8 +504,10 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
 
   function getProjection(appId: number): NativeRetroAchievementsProjection | undefined {
     if (disposed || !isShortcutAppId(runtime, appId)) return undefined;
-    if (activePage?.appId === appId && !activePage.verified) return undefined;
-    return readDeckyNativeRetroAchievementsProjection(String(appId), currentMode());
+    if (activePage?.appId === appId && (!activePage.verified || activePage.trophySource !== "retroachievements")) return undefined;
+    const projection = readDeckyNativeRetroAchievementsProjection(String(appId), currentMode());
+    return projection?.opticalDiscOwner !== undefined && projection.opticalDiscOwner !== currentSteamViewer()
+      ? undefined : projection;
   }
 
   function resolveNativePinTarget(appId: number, row: NativeAchievementRow, running?: NativeRetroAchievementsProjection): NativeAchievementPinTarget | undefined {
@@ -466,7 +555,9 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
           nativeRaPinningListeners.add(listener);
           return () => nativeRaPinningListeners.delete(listener);
         },
-      });
+      }, (appId, viewer) => canShowXeniaListScore(appId, viewer)
+        ? createElement(XeniaMyAchievementsGamerscore, { appId, viewer })
+        : undefined);
       if (patch !== undefined) {
         patches.push(patch);
         nativeRaPinningPatched = true;
@@ -476,16 +567,26 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     }
   }
 
-  function installRaPlayBar(pageFiber: SteamReactFiber | undefined): boolean {
-    if (raPlayBarPatched || pageFiber === undefined) return false;
+  function canShowPlayBarAchievements(appId: number): boolean {
+    const page = activePage;
+    if (disposed || page?.appId !== appId || !isCurrentLibraryRootPage(appId)) return false;
+    if (page.trophySource !== "retroachievements") return (readLocalLibraryModel(page)?.nTotal ?? 0) > 0;
+    return page.verified && (getModel(appId)?.nTotal ?? 0) > 0;
+  }
+
+  function canShowPlayBarDiscMatch(appId: number): boolean {
+    return !disposed && activePage?.appId === appId && activePage.opticalDisc && isCurrentLibraryRootPage(appId);
+  }
+
+  function installAchievementPlayBar(page: ActivePage): boolean {
+    if (achievementPlayBarPatched ||
+      (!canShowPlayBarAchievements(page.appId) && !canShowPlayBarDiscMatch(page.appId))) return false;
     try {
-      const renderer = findSteamFiber(pageFiber.child, (fiber) => isNativeRaPlayBarRenderer(fiber.type))?.type;
-      const patch = installNativeRaPlayBarAchievementAction(renderer, (appId) =>
-        activePage?.appId === appId && activePage.verified && isCurrentLibraryRootPage(appId)
-        && (getModel(appId)?.nTotal ?? 0) > 0);
+      const renderer = findSteamFiber(page.instance._reactInternals?.child, (fiber) => isNativeRaPlayBarRenderer(fiber.type))?.type;
+      const patch = installNativeRaPlayBarAchievementAction(renderer, canShowPlayBarAchievements, canShowPlayBarDiscMatch);
       if (patch !== undefined) {
         patches.push(patch);
-        raPlayBarPatched = true;
+        achievementPlayBarPatched = true;
         return true;
       }
     } catch {
@@ -498,7 +599,8 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     if (overlayPinningPatched) return;
     try {
       const patch = installNativeRaOverlayAchievementPinning({
-        isShortcut: (appId) => !disposed && runningAchievements.has(appId),
+        isShortcut: (appId) => !disposed && runningAchievements.has(appId)
+          && runningAchievements.get(appId)?.local === undefined,
         readAccountRevision: () => getDeckyAccountRevision("retroachievements"),
         readProjection: (appId, viewer) => viewer === runtime.friendStore?.currentUserSteamID?.ConvertTo64BitString?.()
           ? readRunningProjection(appId) : undefined,
@@ -541,18 +643,162 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
 
   const enhanceMyAchievements = createNativeMyAchievementsEnhancer(resolveNativePinTarget);
 
+  function canShowXeniaListScore(appId: number, viewer: string): boolean {
+    return !disposed && activePage?.appId === appId && activePage.trophySource === "xenia"
+      && isCurrentLibraryAchievementListPage(appId) && currentSteamViewer() === viewer;
+  }
+
+  function XeniaMyAchievementsGamerscore({ appId, viewer }: { appId: number; viewer: string }): ReactElement | null {
+    const readScore = () => canShowXeniaListScore(appId, viewer)
+      ? readDeckyXeniaLibraryProjection(appId)?.gamerscore : undefined;
+    const score = useSyncExternalStore(subscribeDeckyXeniaLibraryProjection, readScore, readScore);
+    return score === undefined ? null : renderXeniaScore(score);
+  }
+
+  function renderXeniaGamerscore(appId: number): ReactElement | undefined {
+    if (disposed || activePage?.appId !== appId || activePage.trophySource !== "xenia" || !isCurrentLibraryRootPage(appId)) {
+      return undefined;
+    }
+    const score = readDeckyXeniaLibraryProjection(appId)?.gamerscore;
+    return score === undefined ? undefined : renderXeniaScore(score);
+  }
+
+  function renderXeniaScore(score: DeckyXeniaNativeProjection["gamerscore"]): ReactElement {
+    const earned = formatNativeSteamNumber(score.earned);
+    const total = formatNativeSteamNumber(score.total);
+    return createElement("div", {
+      "data-ac-native-xenia-gamerscore": true,
+      style: { marginBlock: "0.375em", marginInline: "1em", textAlign: "end" },
+    }, "Gamerscore ", score.total === 0 ? "0 G" : `${earned} / ${total} G`);
+  }
+
   function installYourStuffActions(): void {
-    if (yourStuffActionsPatched) return;
+    if (!yourStuffActionsPatched) {
+      try {
+        const installed = installNativeYourStuffAchievementActions(resolveNativePinTarget, renderXeniaGamerscore);
+        patches.push(...installed);
+        yourStuffActionsPatched = installed.length > 0;
+      } catch {
+        // Optional Steam renderer discovery must never stop native data registration.
+      }
+    }
+    if (queryYourStuffSummaryPatched) return;
     try {
-      const installed = installNativeYourStuffAchievementActions(resolveNativePinTarget);
-      patches.push(...installed);
-      yourStuffActionsPatched = installed.length > 0;
+      const patch = installNativeQueryYourStuffSummary(findSteamCommunitySectionPrimitives()?.Section, renderXeniaGamerscore);
+      if (patch === undefined) return;
+      patches.push(patch);
+      queryYourStuffSummaryPatched = true;
     } catch {
-      // Optional Steam renderer discovery must never stop native data registration.
+      // Unknown native section layouts can still render Steam's achievement data.
     }
   }
 
+  function currentSteamViewer(): string | undefined {
+    try {
+      const viewer = runtime.friendStore?.currentUserSteamID?.ConvertTo64BitString?.();
+      return viewer !== undefined && /^\d{17}$/u.test(viewer) ? viewer : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  function readLocalLibraryProjection(page: ActivePage): {
+    readonly model: NativeSteamAchievements;
+    readonly queryBase?: NativeSteamAchievements;
+    readonly querySubsets?: readonly NativeSteamAchievementSet[];
+  } | undefined {
+    return page.trophySource === "retroachievements" ? undefined : localTrophyProviders[page.trophySource].read(page.appId);
+  }
+
+  function readLocalLibraryModel(page: ActivePage): NativeSteamAchievements | undefined {
+    return readLocalLibraryProjection(page)?.model;
+  }
+
+  function isLocalLibraryPage(page: ActivePage): boolean {
+    return !disposed && activePage === page && page.trophySource !== "retroachievements"
+      && (isCurrentLibraryRootPage(page.appId) || isCurrentLibraryAchievementListPage(page.appId));
+  }
+
+  function clearLocalLibrary(): void {
+    localViewer = undefined;
+    localAchievementQueries.clear();
+    clearDeckyRpcs3LibraryProjection();
+    clearDeckyXeniaLibraryProjection();
+    clearDeckyShadPs4LibraryProjection();
+    localGameInfo.clear();
+  }
+
+  function syncLocalLibrary(page: ActivePage): void {
+    if (!isLocalLibraryPage(page)) {
+      clearLocalLibrary();
+      return;
+    }
+    const viewer = currentSteamViewer();
+    if (viewer !== localViewer) clearLocalLibrary();
+    if (viewer === undefined) {
+      if (!page.loggedMissingSteamViewer) {
+        page.loggedMissingSteamViewer = true;
+        void deckyDiagnosticLogger.record({
+          event: "resource_refresh_failed", providerId: page.trophySource, resource: "local-emulator-achievements",
+          entryPoint: "native-game-page", appId: String(page.appId), errorKind: "live-steam-viewer-unavailable",
+        });
+      }
+      return;
+    }
+    delete page.loggedMissingSteamViewer;
+    localViewer = viewer;
+    const isCurrent = () => isLocalLibraryPage(page) && currentSteamViewer() === viewer;
+    if (page.trophySource === "retroachievements") return;
+    const { load, adapter } = localTrophyProviders[page.trophySource];
+    load({
+      appId: page.appId,
+      identity: page.identity,
+      viewer,
+      ...(page.opticalDisc ? { opticalDisc: true } : {}),
+      isCurrent,
+    }, (projection: {
+      readonly model: NativeSteamAchievements;
+      readonly queryBase?: NativeSteamAchievements;
+      readonly querySubsets?: readonly NativeSteamAchievementSet[];
+    }) => {
+      try {
+        queryClient ??= findAchievementQueryClient();
+        if (queryClient !== undefined && !runningAchievements.has(page.appId)) {
+          void localAchievementQueries.publish(queryClient, page.appId, viewer,
+            projection.queryBase ?? projection.model, () => isCurrent() && !runningAchievements.has(page.appId),
+            projection.querySubsets, adapter);
+        }
+      } catch {
+        // The app-details store patches remain usable without the query transport.
+      }
+      void deckyDiagnosticLogger.record({
+        event: "resource_refresh_completed", providerId: page.trophySource, resource: "local-emulator-achievements",
+        entryPoint: "native-game-page", appId: String(page.appId), source: "live",
+      });
+      notifyNativeAchievementRevision(page.appId);
+      if (!installAchievementPlayBar(page) && !achievementPlayBarPatched) scheduleGameInfoSync();
+      rerenderActivePage(page.appId);
+    });
+  }
+
+  function onNativeLibraryLocationChange(): void {
+    scheduleGameInfoSync();
+    const page = activePage;
+    if (page === undefined || page.trophySource === "retroachievements") return;
+    if (isLocalLibraryPage(page)) syncLocalLibrary(page);
+    else clearLocalLibrary();
+  }
+
   function getModel(appId: number): NativeSteamAchievements | undefined {
+    const running = runningAchievements.get(appId);
+    if (running?.local !== undefined) {
+      refreshRunningLocal(appId, running);
+      return readRunningLocalModel(running);
+    }
+    if (activePage?.appId === appId && activePage.trophySource !== "retroachievements") {
+      syncLocalLibrary(activePage);
+      return readLocalLibraryModel(activePage);
+    }
     const projection = getProjection(appId);
     return projection === undefined ? undefined : modelForProjection(projection);
   }
@@ -659,7 +905,11 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   }
 
   function clearRunningProjection(appId: number, session: RunningAchievements): void {
-    const wasVisible = session.projection !== undefined;
+    const wasVisible = session.projection !== undefined || session.local?.model !== undefined;
+    if (session.local !== undefined) {
+      delete session.local.request;
+      delete session.local.model;
+    }
     delete session.request;
     delete session.projection;
     delete session.viewer;
@@ -668,8 +918,70 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     if (wasVisible) notifyRevision(appId);
   }
 
+  function readRunningLocalModel(session: RunningAchievements): NativeSteamAchievements | undefined {
+    return session.viewer !== undefined && session.viewer === currentSteamViewer()
+      ? session.local?.model : undefined;
+  }
+
+  function refreshRunningLocal(appId: number, session: RunningAchievements): void {
+    const local = session.local;
+    if (local === undefined) return;
+    const viewer = currentSteamViewer();
+    if ((session.viewer !== undefined && session.viewer !== viewer)
+      || (local.request !== undefined && local.request.viewer !== viewer)) {
+      clearRunningProjection(appId, session);
+    }
+    if (viewer === undefined) return;
+
+    // Steam reads app details repeatedly while drawing the menu. Refresh on
+    // demand, once at a time, without polling a running emulator in the background.
+    const now = Date.now();
+    // Optical verification reads the drive. Throttle it separately from file-based trophies.
+    const refreshInterval = local.opticalDisc ? 30_000 : 5_000;
+    if (local.request !== undefined && (local.request.pending || now - local.request.startedAt < refreshInterval)) return;
+    const request = { viewer, startedAt: now, pending: true };
+    local.request = request;
+    const isCurrent = () => !disposed && runningAchievements.get(appId) === session
+      && local.request === request && currentSteamViewer() === viewer;
+    const provider = localTrophyProviders[local.provider];
+    const result = local.opticalDisc
+      ? loadDeckyRpcs3NativeProjection(appId, viewer, true, true)
+      : provider.loadRunning(appId, viewer);
+    void result.then(async projection => {
+      if (!isCurrent()) return;
+      if (typeof projection !== "object" || !("model" in projection)) {
+        if (local.opticalDisc && local.model !== undefined) {
+          delete local.model;
+          session.queries.clear();
+          notifyRevision(appId);
+        }
+        return;
+      }
+      queryClient ??= findAchievementQueryClient();
+      if (queryClient === undefined) return;
+      const grouped: {
+        readonly queryBase?: NativeSteamAchievements;
+        readonly querySubsets?: readonly NativeSteamAchievementSet[];
+        readonly model: NativeSteamAchievements;
+      } = projection;
+      const published = await session.queries.publish(
+        queryClient, appId, viewer, grouped.queryBase ?? grouped.model,
+        isCurrent, grouped.querySubsets ?? [], provider.adapter,
+      );
+      if (!published || !isCurrent()) return;
+      local.model = projection.model;
+      session.viewer = viewer;
+      notifyRevision(appId);
+    }).catch(() => undefined).finally(() => { request.pending = false; });
+  }
+
   function refreshRunningAchievements(appId: number, session: RunningAchievements): void {
+    if (session.local !== undefined) return;
     const gameId = deckyRaPresence.runningGameId(String(appId));
+    if (session.ps2Optical && gameId === undefined) {
+      if (session.projection !== undefined) clearRunningProjection(appId, session);
+      return;
+    }
     if ((session.projection !== undefined && (gameId === undefined || gameId === session.projection.raGameId))
       || (session.request !== undefined && session.request.gameId === gameId)) return;
 
@@ -694,7 +1006,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
           projection = projectNativeRetroAchievementsDetail(String(appId), gameId, mode, detail.data);
         }
       }
-      if (projection?.status !== "ready" || !isCurrent()) return;
+      if (projection?.status !== "ready" || projection.opticalDiscOwner !== undefined || !isCurrent()) return;
       const publishedGameId = projection.raGameId;
       const observed = deckyRaPresence.runningGameId(String(appId));
       if (observed !== undefined && observed !== publishedGameId) return;
@@ -712,13 +1024,57 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     })().catch(() => undefined);
   }
 
-  function startRunningAchievements(appId: number): void {
+  function matchRunningLocalShortcut(details: unknown): RunningLocalShortcut | undefined {
+    const provider = matchLocalTrophyProvider(details);
+    if (provider === undefined) return undefined;
+    return {
+      provider,
+      opticalDisc: provider === "rpcs3"
+        && isDeckyOpticalDiscShortcut(details as Parameters<typeof isDeckyOpticalDiscShortcut>[0]),
+    };
+  }
+
+  function runningLocalShortcut(appId: number): RunningLocalShortcut | undefined {
+    const page = activePage;
+    if (page?.appId === appId && page.trophySource !== "retroachievements") {
+      return { provider: page.trophySource, opticalDisc: page.trophySource === "rpcs3" && page.opticalDisc };
+    }
+    try {
+      return matchRunningLocalShortcut(runtime.appDetailsStore?.GetAppDetails?.(appId));
+    } catch {
+      // Steam can deliver the lifetime event before shortcut details are ready.
+      return undefined;
+    }
+  }
+
+  function isPs2OpticalLaunch(appId: number): boolean {
+    const page = activePage;
+    if (page?.appId === appId && page.trophySource === "retroachievements" && page.opticalDisc) return true;
+    try {
+      const details = runtime.appDetailsStore?.GetAppDetails?.(appId) as Parameters<typeof getDeckyOpticalDiscShortcutProvider>[0];
+      return getDeckyOpticalDiscShortcutProvider(details) === "retroachievements";
+    } catch {
+      return false;
+    }
+  }
+
+  function startRunningAchievements(appId: number, shortcut?: RunningLocalShortcut, ps2Optical?: boolean): void {
     if (!overlayDetailsPatched || !isShortcutAppId(runtime, appId) || runningAchievements.has(appId)) return;
-    installNativeOverlayPinning();
-    installNativeOverlayGuides();
-    const session: RunningAchievements = { queries: createSteamAchievementQueryProjection() };
+    const session: RunningAchievements = {
+      queries: createSteamAchievementQueryProjection(),
+      ps2Optical: shortcut === undefined && (ps2Optical ?? isPs2OpticalLaunch(appId)),
+    };
     runningAchievements.set(appId, session);
     if (libraryQueryAppId === appId) clearLibraryAchievementQueries();
+    shortcut ??= runningLocalShortcut(appId);
+    if (shortcut !== undefined) {
+      session.local ??= { ...shortcut };
+      localAchievementQueries.clear();
+      refreshRunningLocal(appId, session);
+      return;
+    }
+    installNativeOverlayPinning();
+    installNativeOverlayGuides();
     if (readDeckyProviderConfigs().retroAchievements?.hasApiKey === true) {
       refreshRunningAchievements(appId, session);
     } else {
@@ -764,11 +1120,10 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   function syncGameInfo(): void {
     if (disposed) return;
     const page = activePage;
-    const appId = page?.appId;
-    const pageFiber = page?.instance as (SteamLibraryPageInstance & { readonly _reactInternals?: SteamReactFiber }) | undefined;
+    const pageFiber = page?.instance;
     const pageHost = findSteamFiber(pageFiber?._reactInternals, (fiber) => fiber.stateNode?.nodeType === 1)?.stateNode;
     const ownerDocument = pageHost?.ownerDocument;
-    if (page?.verified && isCurrentLibraryRootPage(page.appId) && installRaPlayBar(pageFiber?._reactInternals)) {
+    if (page !== undefined && installAchievementPlayBar(page)) {
       page.instance.forceUpdate?.();
     }
     if (ownerDocument !== undefined && ownerDocument !== gameInfoObservedDocument && ownerDocument.body !== null) {
@@ -777,7 +1132,8 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       stopNativeQueryAchievementActions?.();
       gameInfoObservedDocument = ownerDocument;
       gameInfoObserver = new MutationObserver(() => {
-        if (/\/tab\/GameInfo\/?$/u.test(window.location.pathname) || gameInfoMount !== undefined) scheduleGameInfoSync();
+        if (/\/tab\/GameInfo\/?$/u.test(window.location.pathname) || gameInfoMount !== undefined
+          || localGameInfo.hasActiveVisit()) scheduleGameInfoSync();
       });
       gameInfoObserver.observe(ownerDocument.body, { childList: true, subtree: true });
       stopNativeAchievementClassifications = observeNativeAchievementClassifications(ownerDocument, () => {
@@ -793,18 +1149,33 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
           || window.location.pathname.endsWith(`/app/${appId}/tab/YourStuff`) ? appId : undefined;
       }, resolveNativePinTarget);
     }
-    const projection = appId !== undefined && page?.verified === true && /\/tab\/GameInfo\/?$/u.test(window.location.pathname)
-      ? getProjection(appId)
-      : undefined;
-    if (projection === undefined) {
+    if (page === undefined || !isCurrentGameInfoPage(page)) {
       clearGameInfoMount();
+      localGameInfo.clear();
+      gameInfoSyncAttempts = 0;
       return;
     }
-    // The native cover component owns the non-Steam notice and portrait.
-    // Its siblings are Quick Links and Steam's collection section, which stay intact.
     const gameInfoFiber = findSteamFiber(pageFiber?._reactInternals, (fiber) =>
       typeof fiber.type === "function" && String(fiber.type).includes("GetCollectionListForAppID"),
     );
+    if (page.trophySource !== "retroachievements") {
+      clearGameInfoMount();
+      const viewer = currentSteamViewer();
+      if (viewer === undefined) { localGameInfo.clear(); return; }
+      const container = findSteamFiber(gameInfoFiber?.child, (fiber) => fiber.stateNode?.nodeType === 1)?.stateNode;
+      localGameInfo.sync({
+        appId: page.appId, identity: page.identity, viewer, provider: page.trophySource,
+        isCurrent: () => !disposed && activePage === page && isCurrentGameInfoPage(page) && currentSteamViewer() === viewer,
+      }, container);
+      if (container === undefined) retryGameInfoSync();
+      else gameInfoSyncAttempts = 0;
+      return;
+    }
+    localGameInfo.clear();
+    const projection = page.verified ? getProjection(page.appId) : undefined;
+    if (projection === undefined) { clearGameInfoMount(); return; }
+    // The native cover component owns the non-Steam notice and portrait.
+    // Its siblings are Quick Links and Steam's collection section, which stay intact.
     const coverFiber = findSteamFiber(gameInfoFiber?.child, (fiber) =>
       typeof fiber.type === "function"
       && typeof (fiber.type as { readonly prototype?: { readonly setBoxHeight?: unknown } }).prototype?.setBoxHeight === "function",
@@ -812,10 +1183,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     const native = findSteamFiber(coverFiber?.child, (fiber) => fiber.stateNode?.nodeType === 1)?.stateNode;
     if (native === undefined || native.parentElement === null) {
       clearGameInfoMount();
-      if (gameInfoSyncAttempts < 20) {
-        gameInfoSyncAttempts += 1;
-        scheduleGameInfoSync();
-      }
+      retryGameInfoSync();
       return;
     }
     gameInfoSyncAttempts = 0;
@@ -836,6 +1204,17 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     renderDeckyNativeRetroAchievementsGameInfo(host, projection);
   }
 
+  function isCurrentGameInfoPage(page: ActivePage): boolean {
+    return (page.trophySource === "retroachievements" || SHOW_NATIVE_LOCAL_GAME_INFO)
+      && isCurrentLibraryRootPage(page.appId) && /\/tab\/GameInfo\/?$/u.test(window.location.pathname);
+  }
+
+  function retryGameInfoSync(): void {
+    if (gameInfoSyncAttempts >= 20) return;
+    gameInfoSyncAttempts += 1;
+    scheduleGameInfoSync();
+  }
+
   function scheduleGameInfoSync(): void {
     if (disposed || gameInfoSyncTimer !== undefined) return;
     gameInfoSyncTimer = setTimeout(() => {
@@ -845,6 +1224,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   }
 
   function loadForPage(appId: number, revalidateOnEntry = false): void {
+    if (activePage?.appId === appId && activePage.trophySource !== "retroachievements") return;
     const mode = currentMode();
     if (attempts.get(appId)?.mode === mode) return;
     const attempt = { mode };
@@ -891,6 +1271,22 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
             if (!pendingRunningStarts.has(appId)) return nativeDetails;
           }
           revisionFor(appId)?.get();
+          const session = runningAchievements.get(appId);
+          if (session === undefined) return nativeDetails;
+          // The launch notification may arrive before Steam has the details.
+          if (session.local === undefined) {
+            const shortcut = matchRunningLocalShortcut(nativeDetails);
+            if (shortcut !== undefined) {
+              clearRunningProjection(appId, session);
+              localAchievementQueries.clear();
+              session.local = { ...shortcut };
+            }
+          }
+          if (session.local !== undefined) {
+            refreshRunningLocal(appId, session);
+            const achievements = readRunningLocalModel(session);
+            return achievements === undefined ? nativeDetails : { ...nativeDetails, achievements };
+          }
           const projection = readRunningProjection(appId);
           return projection === undefined ? nativeDetails : { ...nativeDetails, achievements: modelForProjection(projection) };
         }));
@@ -917,7 +1313,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         revisionFor(appId)?.get();
         const model = getModel(appId);
         if (model === undefined) {
-          if (!managedAppIds.has(appId)) return callOriginal;
+          if ((activePage?.appId === appId && activePage.trophySource !== "retroachievements") || !managedAppIds.has(appId)) return callOriginal;
           if (!unavailableAppIds.has(appId)) {
             loadForPage(appId);
             return { loading: true };
@@ -932,7 +1328,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         revisionFor(appId)?.get();
         const model = getModel(appId);
         if (model === undefined) {
-          if (!managedAppIds.has(appId)) return callOriginal;
+          if ((activePage?.appId === appId && activePage.trophySource !== "retroachievements") || !managedAppIds.has(appId)) return callOriginal;
           if (!unavailableAppIds.has(appId)) {
             loadForPage(appId);
             return { loading: true };
@@ -975,6 +1371,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       if (appId === undefined || !isNativeSteamShortcutOverview(overview, appId)) {
         if (activePage !== undefined && (activePage.instance === this || (appId !== undefined && isCurrentLibraryRootPage(appId)))) {
           clearLibraryAchievementQueries();
+          clearLocalLibrary();
           activePage = undefined;
         }
         return originalSections;
@@ -986,6 +1383,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         strShortcutStartDir?: string;
         strShortcutLaunchOptions?: string;
       };
+      const trophySource = matchLocalTrophyProvider(shortcutDetails) ?? "retroachievements";
       const identity = JSON.stringify([
         overview.display_name,
         shortcutDetails.strShortcutExe,
@@ -995,7 +1393,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         identityValues(overview.m_setStoreCategories),
       ]);
       const previousIdentity = shortcutIdentities.get(appId);
-      if (previousIdentity !== undefined && previousIdentity !== identity) {
+      if (trophySource === "retroachievements" && previousIdentity !== undefined && previousIdentity !== identity) {
         invalidateDeckyRaShortcutHashMatch(String(appId));
         const previousGameId = readDeckyNativeRetroAchievementsProjection(String(appId), currentMode())?.raGameId;
         if (previousGameId !== undefined) invalidateDeckyRetroAchievementsMasteredGameDetail(previousGameId);
@@ -1007,11 +1405,25 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       shortcutIdentities.set(appId, identity);
       const mode = currentMode();
       const newPageVisit = activePage?.appId !== appId || activePage.instance !== this;
-      if (activePage?.appId !== appId || activePage.instance !== this || activePage.identity !== identity || activePage.mode !== mode) {
+      if (activePage?.appId !== appId || activePage.instance !== this || activePage.identity !== identity
+        || activePage.trophySource !== trophySource || (trophySource === "retroachievements" && activePage.mode !== mode)) {
         clearLibraryAchievementQueries();
+        clearLocalLibrary();
         attempts.delete(appId);
         unavailableAppIds.delete(appId);
-        activePage = { appId, instance: this, identity, mode, verified: false };
+        activePage = {
+          appId, instance: this, identity, trophySource, mode, verified: false,
+          opticalDisc: isDeckyOpticalDiscShortcut(shortcutDetails),
+        };
+        if (activePage.opticalDisc) scheduleGameInfoSync();
+      }
+      if (trophySource !== "retroachievements") {
+        if (isCurrentGameInfoPage(activePage)) scheduleGameInfoSync();
+        const model = getModel(appId);
+        if (!detailsPatched || !personalPatched) return originalSections;
+        const sections = withNativeSteamAchievementsSection(originalSections, overview, appId, model);
+        return withNativeSteamRecentActivitySection(sections, overview, appId,
+          hasNativeLocalActivityItems(readLocalLibraryModel(activePage)));
       }
       if (!activePage.verified) {
         // The backend shortcut identity includes platform tags that are absent from app details.
@@ -1045,10 +1457,10 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     pagePatched = true;
   }
 
-  function installUpNextPatch(): void {
-    if (upNextPatched) return;
-    // Decky's Tabs export is Steam's native tab component. This patch changes
-    // its props only for verified RA shortcuts and is removed on unload.
+  function installLibraryTabsPatch(): void {
+    if (libraryTabsPatched) return;
+    // Decky's Tabs export is Steam's native tab component. Keep its route
+    // and navigation handlers in place when trimming console library tabs.
     patches.push(beforePatch(Tabs, "type", (args) => {
       const props = args[0] as {
         readonly tabs?: readonly { readonly id: string; readonly title: string }[];
@@ -1060,7 +1472,22 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         return;
       }
       const page = activePage;
-      if (!page?.verified || !isCurrentLibraryRootPage(page.appId) || !Array.isArray(props?.tabs)) return;
+      if (page === undefined || !isCurrentLibraryRootPage(page.appId) || !Array.isArray(props?.tabs)) return;
+      if (page.trophySource !== "retroachievements") {
+        const { tabs } = props;
+        const isLibraryTabBar = ["WhatsNew", "YourStuff"].every(id => tabs.some(tab => tab.id === id));
+        if (isLibraryTabBar) {
+          // Leave an already-open native tab usable until the user leaves it.
+          const isOpen = (tabId: string) => props.activeTab === tabId
+            || window.location.pathname.replace(/\/$/u, "").endsWith("/tab/" + tabId);
+          const visible = tabs.filter(tab =>
+            (tab.id !== "Community" || isOpen(tab.id))
+              && (tab.id !== "GameInfo" || SHOW_NATIVE_LOCAL_GAME_INFO || isOpen(tab.id)));
+          if (visible.length !== tabs.length) args[0] = { ...props, tabs: visible };
+        }
+        return;
+      }
+      if (!page.verified) return;
       const projection = getProjection(page.appId);
       if (projection === undefined || projection.detailSnapshot === undefined) return;
       const tabs = withNativeUpNextTab(
@@ -1097,7 +1524,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         };
       }
     }));
-    upNextPatched = true;
+    libraryTabsPatched = true;
   }
 
   function installActivityPatch(): void {
@@ -1134,17 +1561,22 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     patches.push(replacePatch(feedClass.prototype, "render", function (this: { props?: { appid?: number } }) {
       const appId = toAppId(this.props?.appid);
       const page = activePage;
-      if (appId === undefined || page?.appId !== appId || !page.verified || !isCurrentLibraryRootPage(appId)) return callOriginal;
-      const projection = getProjection(appId);
-      if (projection === undefined) return callOriginal;
-      const items = getNativeRetroAchievementsActivityItems(projection.achievements);
+      if (appId === undefined || page?.appId !== appId || !isCurrentLibraryRootPage(appId)) return callOriginal;
+      const source = page.trophySource;
+      const ra = source === "retroachievements" && page.verified ? getProjection(appId) : undefined;
+      const local = source === "retroachievements" ? undefined : readLocalLibraryProjection(page);
+      const items = source === "retroachievements"
+        ? getNativeRetroAchievementsActivityItems(ra?.achievements ?? [])
+        : local === undefined ? []
+          : getNativeLocalActivityItems(local.queryBase ?? local.model, local.querySubsets ?? [], localTrophyProviders[source].adapter);
       if (items.length === 0) return callOriginal;
-      const friend = friendStore?.currentUserSteamID === undefined
+      const friend = source !== "retroachievements" || friendStore?.currentUserSteamID === undefined
         ? undefined
         : friendStore.GetFriendState(friendStore.currentUserSteamID);
       return createElement(DeckyNativeRetroAchievementsActivity, {
         items,
         appId,
+        source,
         actorName: friend?.persona?.m_strPlayerName,
         actorAvatarUrl: friend?.persona?.avatar_url,
         styles,
@@ -1175,6 +1607,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
 
   let routePatch: ReturnType<typeof routerHook.addPatch> | undefined;
   let unsubscribeInvalidation: (() => void) | undefined;
+  let unsubscribeDiscMatch: (() => void) | undefined;
   let unsubscribeRunningPresence: (() => void) | undefined;
   let gameLifetimeHandle: { unregister?(): void } | undefined;
   const launchTokens = new Map<number, object>();
@@ -1186,6 +1619,9 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     activePage = undefined;
     runDeckyCleanup([
       () => unsubscribeInvalidation?.(),
+      () => unsubscribeDiscMatch?.(),
+      () => window.removeEventListener?.("popstate", onNativeLibraryLocationChange),
+      clearLocalLibrary,
       () => unsubscribeRunningPresence?.(),
       () => { if (typeof gameLifetimeHandle?.unregister === "function") gameLifetimeHandle.unregister(); },
       clearLibraryAchievementQueries,
@@ -1218,7 +1654,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   routePatch = routerHook.addPatch(DECKY_GAME_PAGE_ACHIEVEMENT_ROUTE_PATTERN, (tree) => {
     installStorePatches();
     installPagePatch();
-    installUpNextPatch();
+    installLibraryTabsPatch();
     installYourStuffActions();
     installNativeRaPinning();
     installActivityPatch();
@@ -1251,7 +1687,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
                 "data-achievement-companion-native-achievement-spacing": "true",
                 children: nativeAchievementSpacingCss,
               }));
-              if (activePage?.appId === appId && activePage.verified) {
+              if (activePage?.appId === appId && (activePage.verified || readLocalLibraryModel(activePage) !== undefined)) {
                 withoutSpacing.push(createElement(DeckyNativeGamePageBackBoundary, {
                   key: nativeGamePageBackBoundaryKey,
                 }));
@@ -1269,16 +1705,33 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   });
   installStorePatches();
   installPagePatch();
-  installUpNextPatch();
+  installLibraryTabsPatch();
   installYourStuffActions();
   installNativeRaPinning();
   installActivityPatch();
   installCommunityPatch();
   scheduleGameInfoSync();
+  window.addEventListener?.("popstate", onNativeLibraryLocationChange);
   const syncRunningAchievements = (): void => {
     for (const [appId, session] of runningAchievements) refreshRunningAchievements(appId, session);
   };
   unsubscribeRunningPresence = deckyRaPresence.subscribe(syncRunningAchievements);
+  unsubscribeDiscMatch = subscribeDeckyOpticalDiscMatch(appId => {
+    if (disposed) return;
+    launchTokens.delete(appId);
+    const session = runningAchievements.get(appId);
+    if (session?.local?.opticalDisc === true) clearRunningProjection(appId, session);
+    if (activePage?.appId !== appId) return;
+    clearLibraryAchievementQueries();
+    clearLocalLibrary();
+    attempts.delete(appId);
+    unavailableAppIds.delete(appId);
+    activePage.verified = false;
+    invalidateDeckyNativeRetroAchievementsProjection(String(appId));
+    if (activePage.trophySource !== "retroachievements") syncLocalLibrary(activePage);
+    notifyNativeAchievementRevision(appId);
+    rerenderActivePage(appId);
+  });
   unsubscribeInvalidation = subscribeDeckyRaNativeAchievementInvalidation((event) => {
     if (event.reason === "provider-refreshed") return;
     cancelNativeAchievementJump();
@@ -1292,7 +1745,9 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     if (activePage !== undefined) {
       rerenderActivePage(activePage.appId);
     }
-    for (const [appId, session] of runningAchievements) clearRunningProjection(appId, session);
+    for (const [appId, session] of runningAchievements) {
+      if (session.local === undefined) clearRunningProjection(appId, session);
+    }
     if (event.reason === "account-changed") {
       unsubscribeRunningPresence?.();
       unsubscribeRunningPresence = deckyRaPresence.subscribe(syncRunningAchievements);
@@ -1310,14 +1765,42 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     if (!isShortcutAppId(runtime, appId) && !emulator) return;
     if (gameLifetimeStates.get(appId) === event.bRunning) return;
     gameLifetimeStates.set(appId, event.bRunning);
+    if (!event.bRunning) {
+      const session = runningAchievements.get(appId);
+      if (session !== undefined) {
+        runningAchievements.delete(appId);
+        clearRunningProjection(appId, session);
+        if (session.local !== undefined && activePage?.appId !== appId) return;
+      }
+    }
+    const shortcut = event.bRunning ? runningLocalShortcut(appId) : undefined;
+    if (shortcut !== undefined || (activePage?.appId === appId && activePage.trophySource !== "retroachievements")) {
+      if (event.bRunning) startRunningAchievements(appId, shortcut);
+      if (activePage?.appId === appId) clearLocalLibrary();
+      notifyNativeAchievementRevision(appId);
+      rerenderActivePage(appId);
+      return;
+    }
     const projection = readDeckyNativeRetroAchievementsProjection(String(appId), currentMode());
     const token = {}; launchTokens.set(appId, token);
     const account = getDeckyAccountRevision("retroachievements");
-    notifyDeckyRaPresenceLifecycle(String(appId), event.bRunning, undefined, emulator ? "emulator" : "unknown");
-    if (event.bRunning) void verifyNativeProjectionLaunch(projection).then(gameId => {
-      if (gameId !== undefined && !disposed && launchTokens.get(appId) === token &&
-          account === getDeckyAccountRevision("retroachievements")) corroborateDeckyRaPresenceLaunch(String(appId), gameId);
-    }).catch(() => undefined);
+    const ps2Optical = event.bRunning && isPs2OpticalLaunch(appId);
+    const viewer = currentSteamViewer();
+    notifyDeckyRaPresenceLifecycle(String(appId), event.bRunning, undefined, emulator || ps2Optical ? "emulator" : "unknown");
+    if (event.bRunning) {
+      // Never re-probe a drive for this fallback after launch. A later insertion
+      // can belong to a different game. Live RA presence can still identify it.
+      const verified = ps2Optical
+        ? viewer === undefined ? Promise.resolve(undefined) : verifyDeckyPs2DiscLaunch(appId, viewer)
+        : verifyNativeProjectionLaunch(projection);
+      void verified.then(gameId => {
+        if (gameId === undefined || disposed || launchTokens.get(appId) !== token
+          || account !== getDeckyAccountRevision("retroachievements") || (ps2Optical && currentSteamViewer() !== viewer)) return;
+        corroborateDeckyRaPresenceLaunch(String(appId), gameId);
+        const session = runningAchievements.get(appId);
+        if (ps2Optical && session !== undefined) refreshRunningAchievements(appId, session);
+      }).catch(() => undefined);
+    }
     if (projection?.raGameId !== undefined) invalidateDeckyRetroAchievementsGameProgress(projection.raGameId);
     if (projection?.detailSnapshot?.game.status !== "mastered" && projection?.raGameId !== undefined) {
       invalidateDeckyRetroAchievementsMasteredGameDetail(projection.raGameId);
@@ -1329,14 +1812,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       clearLibraryAchievementQueries();
       activePage.verified = false;
     }
-    if (event.bRunning) startRunningAchievements(appId);
-    else {
-      const session = runningAchievements.get(appId);
-      if (session !== undefined) {
-        runningAchievements.delete(appId);
-        clearRunningProjection(appId, session);
-      }
-    }
+    if (event.bRunning) startRunningAchievements(appId, undefined, ps2Optical);
     notifyRevision(appId);
     rerenderActivePage(appId);
   }) : undefined;

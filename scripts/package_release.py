@@ -45,7 +45,15 @@ REQUIRED_RELATIVE_PATHS: tuple[Path, ...] = (
   Path("py_modules/backend/credentials.py"),
   Path("py_modules/backend/diagnostics.py"),
   Path("py_modules/backend/steam_shortcuts.py"),
+  Path("py_modules/backend/emulator_storage.py"),
+  Path("py_modules/backend/rpcs3_trophies.py"),
+  Path("py_modules/backend/shadps4_trophies.py"),
+  Path("py_modules/backend/ac_shadps4_trophies.py"),
+  Path("py_modules/backend/xenia_achievements.py"),
+  Path("py_modules/backend/rpcs3_trophy_xml.py"),
   Path("py_modules/backend/ra_hash.py"),
+  Path("py_modules/backend/disc_matches.py"),
+  Path("py_modules/backend/optical_device.py"),
   Path("py_modules/backend/ra_scheduler.py"),
   Path("py_modules/backend/ra_state.py"),
   Path("py_modules/backend/ra_coordinator.py"),
@@ -58,6 +66,12 @@ REQUIRED_RELATIVE_PATHS: tuple[Path, ...] = (
   Path("LICENSE"),
   Path("THIRD_PARTY_NOTICES.md"),
   Path("bin/ac-rhash"),
+  Path("bin/ac-rpcs3-iso"),
+  Path("bin/ac-rpcs3-artwork"),
+  Path("bin/ac-xenia"),
+  Path("bin/ac-xenia-gpd.py"),
+  Path("bin/ac-xenia-media.py"),
+  Path("bin/ac-xenia-containers.py"),
   Path("licenses/rcheevos-MIT.txt"),
   Path("licenses/nod-MIT.txt"),
   Path("licenses/libchdr-BSD-3-Clause.txt"),
@@ -330,7 +344,8 @@ def create_release_zip(
       archive_entry = zipfile.ZipInfo(archive_name, date_time=DETERMINISTIC_ZIP_TIMESTAMP)
       archive_entry.compress_type = zipfile.ZIP_DEFLATED
       archive_entry.create_system = 3
-      archive_entry.external_attr = (0o100755 if file_path.relative_to(stage_dir) == Path("bin/ac-rhash") else 0o100644) << 16
+      executable = file_path.relative_to(stage_dir) in {Path("bin/ac-rhash"), Path("bin/ac-rpcs3-iso"), Path("bin/ac-rpcs3-artwork"), Path("bin/ac-xenia")}
+      archive_entry.external_attr = (0o100755 if executable else 0o100644) << 16
       archive.writestr(archive_entry, file_path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
 
   return zip_path

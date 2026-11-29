@@ -1,5 +1,5 @@
 import { afterPatch, beforePatch, findModuleExport, type Patch } from "@decky/ui";
-import { cloneElement, isValidElement, useEffect, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
+import { cloneElement, createElement, Fragment, isValidElement, useEffect, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
 import { pinAchievement, readPinnedAchievement, unpinAchievement, useSavedPinnedAchievements } from "./decky-game-overview-preferences";
 import type { NativeAchievementPinTarget, NativeAchievementRow } from "./decky-native-achievement-actions";
 import { nativeRaPinSetter } from "./decky-native-achievement-navigation-node";
@@ -80,7 +80,10 @@ function createNativeRaPinPanel(options: PinningOptions) {
   };
 }
 
-export function installNativeRaAchievementPinning(options: PinningOptions): Patch | undefined {
+export function installNativeRaAchievementPinning(
+  options: PinningOptions,
+  renderNativeHeader?: (appId: number, viewer: string) => ReactElement | undefined,
+): Patch | undefined {
   const route = findModuleExport(isReactRouterRoute);
   if (!isReactRouterRoute(route)) return undefined;
   const wrapPinPanel = createNativeRaPinPanel(options);
@@ -95,7 +98,13 @@ export function installNativeRaAchievementPinning(options: PinningOptions): Patc
       if (!isValidElement<Record<string, unknown>>(provider)) return provider;
       const panel = provider.props["children"];
       if (!isValidElement<Record<string, unknown>>(panel)) return provider;
-      const wrapped = wrapPinPanel(panel);
+      const { appid, targetsteamid, headerContent } = panel.props;
+      const header = typeof appid === "number" && typeof targetsteamid === "string"
+        ? renderNativeHeader?.(appid, targetsteamid) : undefined;
+      const withHeader = header === undefined ? panel : cloneElement(panel, {
+        headerContent: createElement(Fragment, null, headerContent as ReactNode, header),
+      });
+      const wrapped = wrapPinPanel(withHeader);
       return wrapped === panel ? provider : cloneElement(provider, { children: wrapped });
     } });
   });

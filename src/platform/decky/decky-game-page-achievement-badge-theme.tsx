@@ -6,6 +6,7 @@ import {
 } from "@core/settings";
 import steamIconUrl from "./assets/steam.svg";
 import infoIconUrl from "./assets/info.svg";
+import trophyIconUrl from "./assets/trophy-filled.svg";
 import { DeckyGameStatusIcon } from "./decky-game-status-icon";
 import { RETROACHIEVEMENTS_PROVIDER_ICON_SRC } from "./providers/retroachievements/icon";
 import type {
@@ -49,6 +50,7 @@ export function resolveDeckyGamePageAchievementBadgeProviderIconUrl(
   variant?: DeckyGamePageAchievementBadgeVariant,
 ): string {
   if (variant === "loading" || provider === undefined) return infoIconUrl;
+  if (provider === "rpcs3" || provider === "xenia" || provider === "shadps4") return trophyIconUrl;
   return provider === "steam" ? steamIconUrl : RETROACHIEVEMENTS_PROVIDER_ICON_SRC;
 }
 
@@ -173,7 +175,8 @@ function renderProgressRing(
   const circumference = PROGRESS_RING_CIRCUMFERENCE;
   const loading = presentation.variant === "loading";
   const dashOffset = circumference * (1 - presentation.progress);
-  const completed = presentation.variant === "perfected" || presentation.variant === "mastered";
+  const completed = presentation.progress === 1 &&
+    (presentation.variant === "perfected" || presentation.variant === "mastered");
   const ringGradientId = `ac-game-page-badge-ring-${presentation.variant}`;
   const ringCenterGradientId = `ac-game-page-badge-ring-center-${presentation.variant}`;
 

@@ -1,0 +1,550 @@
+#!/usr/bin/env python3
+"""Read RPCS3 trophy identity from a disc image or a verified optical descriptor."""
+
+from __future__ import annotations
+
+import base64
+import ctypes
+import errno
+import json
+import os
+import runpy
+import re
+import stat
+import struct
+import sys
+from contextlib import contextmanager
+from dataclasses import dataclass
+from functools import lru_cache
+from itertools import islice
+from pathlib import Path
+from typing import BinaryIO, Iterator
+
+
+# Isolated system Python does not include the plugin directory on its module search path.
+is_local_emulator_storage = runpy.run_path(str(
+  Path(__file__).resolve().parents[1] / "py_modules/backend/emulator_storage.py",
+))["is_local_emulator_storage"]
+
+
+_SECTOR = 2048
+_MAX_DESCRIPTORS = 64
+_MAX_DIRECTORY = 256 * 1024
+_MAX_READ = 4 * 1024 * 1024
+_MAX_SFO = 64 * 1024
+_MAX_ARTWORK = 512 * 1024
+_SET_ID = re.compile(r"NPWR[0-9]{5}_[0-9]{2}\Z")
+_TRP_MAGIC = b"\xdc\xa2M\0"
+_EBOOT_MAGICS = (b"SCE\0", b"\x7fELF")
+_JOLIET = (b"%/@", b"%/C", b"%/E")
+_BLKGETSIZE64 = 0x80081272  # Linux x86-64/arm64.
+_CDROM_MEDIA_CHANGED = 0x5325
+_CDSL_CURRENT = 0x7fffffff
+# Physical discs have no image filename to narrow the search. RPCS3 Redump
+# collections can exceed 4,096 entries. The backend still limits probe time.
+_MAX_KEY_DIRECTORY_ENTRIES = 16_384
+
+
+class _OpticalDiscError(ValueError):
+  pass
+
+
+def _open_regular(path: Path) -> int:
+  flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0)
+  if not path.is_absolute() or path != path.resolve(strict=True):
+    raise ValueError("Expected a canonical path.")
+  if os.open not in os.supports_dir_fd:
+    return os.open(path, flags)
+
+  # Walk the absolute path with directory handles so swapping a parent to a
+  # symlink cannot redirect the read between path validation and open.
+  directory_flags = flags | os.O_DIRECTORY
+  directory = os.open(path.anchor, directory_flags)
+  try:
+    for part in path.parts[1:-1]:
+      parent = os.open(part, directory_flags, dir_fd=directory)
+      os.close(directory)
+      directory = parent
+    return os.open(path.name, flags, dir_fd=directory)
+  finally:
+    os.close(directory)
+
+
+def _stamp(record: os.stat_result) -> tuple[int, int, int, int, int]:
+  return record.st_dev, record.st_ino, record.st_size, record.st_mtime_ns, record.st_ctime_ns
+
+
+@contextmanager
+def _stable_file(path: Path) -> Iterator[tuple[BinaryIO, int]]:
+  with os.fdopen(_open_regular(path), "rb") as stream:
+    before = os.fstat(stream.fileno())
+    if not stat.S_ISREG(before.st_mode):
+      raise ValueError("Expected a regular file.")
+    yield stream, before.st_size
+    if _stamp(os.fstat(stream.fileno())) != _stamp(before):
+      raise ValueError("File changed during the read.")
+    check = _open_regular(path)
+    try:
+      if _stamp(os.fstat(check)) != _stamp(before):
+        raise ValueError("File was replaced during the read.")
+    finally:
+      os.close(check)
+
+
+def _device_size(descriptor: int) -> int:
+  import fcntl
+
+  size = bytearray(8)
+  fcntl.ioctl(descriptor, _BLKGETSIZE64, size, True)
+  result, = struct.unpack("=Q", size)
+  if result < 18 * _SECTOR or result % _SECTOR:
+    raise ValueError("Invalid optical disc capacity.")
+  return result
+
+
+def _media_changed(descriptor: int) -> bool:
+  import fcntl
+
+  try:
+    return bool(fcntl.ioctl(descriptor, _CDROM_MEDIA_CHANGED, _CDSL_CURRENT))
+  except OSError as error:
+    if error.errno not in (errno.EINVAL, errno.ENOTTY, errno.EOPNOTSUPP):
+      raise
+    return False
+
+
+@contextmanager
+def _stable_optical(descriptor: int) -> Iterator[tuple[BinaryIO, int]]:
+  if sys.platform != "linux":
+    raise ValueError("Optical reading requires Linux.")
+  before = os.fstat(descriptor)
+  if not stat.S_ISBLK(before.st_mode) or os.major(before.st_rdev) != 11:
+    raise ValueError("Expected an inherited optical drive descriptor.")
+  _media_changed(descriptor)
+  size = _device_size(descriptor)
+  with os.fdopen(os.dup(descriptor), "rb") as stream:
+    stream.seek(16 * _SECTOR)
+    volume = stream.read(_SECTOR)
+    yield stream, size
+    if _media_changed(descriptor) or _device_size(descriptor) != size:
+      raise ValueError("Optical media changed during the read.")
+    # Compare the volume descriptor on some drives without media-change ioctl.
+    stream.seek(16 * _SECTOR)
+    if stream.read(_SECTOR) != volume:
+      raise ValueError("Optical volume changed during the read.")
+
+
+@dataclass(frozen=True)
+class _Entry:
+  name: str
+  offset: int
+  size: int
+  is_directory: bool
+  simple_extent: bool
+
+
+def _both_endian(raw: bytes, offset: int, width: int) -> int:
+  little = int.from_bytes(raw[offset:offset + width], "little")
+  big = int.from_bytes(raw[offset + width:offset + 2 * width], "big")
+  if little != big:
+    raise ValueError("Inconsistent ISO9660 integer.")
+  return little
+
+
+def _record(raw: bytes, joliet: bool) -> _Entry:
+  if len(raw) < 34 or not 1 <= raw[32] <= len(raw) - 33:
+    raise ValueError("Invalid ISO9660 directory record.")
+  name_bytes = raw[33:33 + raw[32]]
+  if name_bytes in (b"\0", b"\1"):
+    name = "." if name_bytes == b"\0" else ".."
+  else:
+    name = name_bytes.decode("utf-16-be" if joliet else "ascii").removesuffix(";1").removesuffix(".")
+  return _Entry(
+    name,
+    _both_endian(raw, 2, 4) * _SECTOR,
+    _both_endian(raw, 10, 4),
+    bool(raw[25] & 2),
+    not (raw[1] or raw[25] & 0x80 or raw[26] or raw[27]),
+  )
+
+
+class _Image:
+  def __init__(self, stream: BinaryIO, size: int):
+    self.stream = stream
+    self.size = size
+    self.bytes_read = 0
+
+  def read(self, offset: int, size: int) -> bytes:
+    self.bytes_read += size
+    if offset < 0 or size < 0 or offset + size > self.size or self.bytes_read > _MAX_READ:
+      raise ValueError("ISO metadata exceeds its bounds.")
+    self.stream.seek(offset)
+    data = self.stream.read(size)
+    if len(data) != size:
+      raise ValueError("Incomplete ISO metadata.")
+    return data
+
+  def root(self) -> tuple[_Entry, bool]:
+    root = None
+    for sector in range(16, 16 + _MAX_DESCRIPTORS):
+      descriptor = self.read(sector * _SECTOR, _SECTOR)
+      if descriptor[1:7] != b"CD001\x01":
+        raise ValueError("Invalid ISO9660 volume descriptor.")
+      if descriptor[0] == 255:
+        if root is None:
+          raise ValueError("Missing ISO9660 root directory.")
+        return root
+      if descriptor[0] not in (1, 2):
+        continue
+      joliet = descriptor[0] == 2
+      if joliet and descriptor[88:91] not in _JOLIET:
+        raise ValueError("Unsupported ISO9660 supplementary volume descriptor.")
+      if _both_endian(descriptor, 128, 2) != _SECTOR:
+        raise ValueError("Unsupported ISO9660 block size.")
+      entry_size = descriptor[156]
+      entry = _record(descriptor[156:156 + entry_size], joliet)
+      if entry.name != "." or not entry.is_directory:
+        raise ValueError("Invalid ISO9660 root directory.")
+      root = entry, joliet
+    raise ValueError("Missing ISO9660 descriptor terminator.")
+
+  def entries(self, entry: _Entry, joliet: bool) -> Iterator[_Entry]:
+    if not entry.is_directory or not entry.simple_extent or not 0 < entry.size <= _MAX_DIRECTORY:
+      raise ValueError("Unsupported ISO9660 directory extent.")
+    data = self.read(entry.offset, entry.size)
+    cursor = 0
+    while cursor < len(data):
+      size = data[cursor]
+      if size == 0:
+        cursor = (cursor // _SECTOR + 1) * _SECTOR
+        continue
+      end = cursor + size
+      if end > len(data) or size > _SECTOR - cursor % _SECTOR:
+        raise ValueError("Invalid ISO9660 directory bounds.")
+      yield _record(data[cursor:end], joliet)
+      cursor = end
+
+
+def _entry(entries: tuple[_Entry, ...], name: str, *, optional: bool = False) -> _Entry | None:
+  found = [entry for entry in entries if entry.name == name]
+  if len(found) == 1:
+    return found[0]
+  if found or not optional:
+    raise ValueError("Missing or ambiguous PS3 disc metadata.")
+  return None
+
+
+def _file_entry(entry: _Entry, minimum: int, image_size: int) -> _Entry:
+  if (entry.is_directory or not entry.simple_extent or entry.offset < 16 * _SECTOR
+      or entry.size < minimum or entry.offset + entry.size > image_size):
+    raise ValueError("Unsupported PS3 disc file extent.")
+  return entry
+
+
+class _Cipher:
+  def __init__(self):
+    library = ctypes.CDLL("libcrypto.so.3")
+    pointer = ctypes.c_void_p
+    integer = ctypes.c_int
+    integer_pointer = ctypes.POINTER(integer)
+    signatures = (
+      ("EVP_CIPHER_CTX_new", pointer, []),
+      ("EVP_CIPHER_CTX_free", None, [pointer]),
+      ("EVP_aes_128_cbc", pointer, []),
+      ("EVP_CipherInit_ex", integer, [pointer, pointer, pointer, pointer, pointer, integer]),
+      ("EVP_CIPHER_CTX_set_padding", integer, [pointer, integer]),
+      ("EVP_CipherUpdate", integer, [pointer, pointer, integer_pointer, pointer, integer]),
+      ("EVP_CipherFinal_ex", integer, [pointer, pointer, integer_pointer]),
+    )
+    for name, result, arguments in signatures:
+      function = getattr(library, name)
+      function.restype = result
+      function.argtypes = arguments
+    self.library = library
+
+  def transform(self, data: bytes, key: bytes, iv: bytes, *, encrypt: bool = False) -> bytes:
+    library = self.library
+    context = library.EVP_CIPHER_CTX_new()
+    if not context:
+      raise ValueError("Cannot initialize disc cipher.")
+    try:
+      output = ctypes.create_string_buffer(len(data) + 16)
+      first = ctypes.c_int()
+      last = ctypes.c_int()
+      if (
+        library.EVP_CipherInit_ex(context, library.EVP_aes_128_cbc(), None, key, iv, int(encrypt)) != 1
+        or library.EVP_CIPHER_CTX_set_padding(context, 0) != 1
+        or library.EVP_CipherUpdate(context, output, ctypes.byref(first), data, len(data)) != 1
+        or library.EVP_CipherFinal_ex(context, ctypes.byref(output, first.value), ctypes.byref(last)) != 1
+        or first.value + last.value != len(data)
+      ):
+        raise ValueError("Cannot transform disc sector.")
+      return output.raw[:len(data)]
+    finally:
+      library.EVP_CIPHER_CTX_free(context)
+
+
+def _read_key(path: Path, home: Path) -> bytes:
+  if not is_local_emulator_storage(path, home):
+    raise ValueError("Invalid disc key path.")
+  with _stable_file(path) as (stream, size):
+    if not 16 <= size <= 64:
+      raise ValueError("Invalid disc key.")
+    data = stream.read(size)
+    if len(data) != size:
+      raise ValueError("Incomplete disc key.")
+  if len(data) == 16:
+    return data
+  text = data.strip()
+  if not re.fullmatch(rb"[0-9a-fA-F]{32}", text):
+    raise ValueError("Invalid disc key.")
+  return bytes.fromhex(text.decode("ascii"))
+
+
+def _local_optical_keys(
+  home: Path, config: Path, probe: dict[str, bool | int | str] | None = None
+) -> Iterator[bytes]:
+  directory = config / "data/redump"
+  try:
+    if directory != directory.resolve(strict=True):
+      return
+    with os.scandir(directory) as entries:
+      if probe is not None:
+        probe.update(candidateEntriesScanned=0, candidateScanLimitReached=False)
+      for count, entry in enumerate(islice(entries, _MAX_KEY_DIRECTORY_ENTRIES + 1), start=1):
+        if count > _MAX_KEY_DIRECTORY_ENTRIES:
+          if probe is not None:
+            probe["candidateScanLimitReached"] = True
+          return
+        if probe is not None:
+          probe["candidateEntriesScanned"] = count
+        candidate = Path(entry.path)
+        if candidate.suffix.lower() not in (".key", ".dkey"):
+          continue
+        try:
+          yield _read_key(candidate, home)
+        except (OSError, ValueError):
+          continue
+  except FileNotFoundError:
+    return
+
+
+def _disc_key(path: Path, home: Path, config: Path, header: bytes, cipher: _Cipher) -> bytes:
+  for directory in (path.parent, config / "data/redump"):
+    for extension in (".dkey", ".key"):
+      candidate = directory / f"{path.stem}{extension}"
+      try:
+        return _read_key(candidate, home)
+      except FileNotFoundError:
+        continue
+
+  if header[0xF70:0xF80] == b"Encrypted 3K BLD":
+    # RPCS3's 3k3y format derives the CBC key from the embedded disc D1.
+    derivation_key = bytes.fromhex("380bcf0b53455b3c7817ab4fa3ba90ed")
+    derivation_iv = bytes.fromhex("69474772af6fdab342743aefaa186287")
+    return cipher.transform(header[0xF80:0xF90], derivation_key, derivation_iv, encrypt=True)
+  raise ValueError("A matching local disc key is required.")
+
+
+def _encrypted_ranges(image: _Image, header: bytes) -> tuple[tuple[int, int], ...]:
+  # PS3 ISO regions alternate clear and encrypted, starting with clear. The
+  # first field counts clear regions. Odd-region boundaries are exclusive.
+  count, = struct.unpack_from(">I", header)
+  if not 2 <= count <= 127:
+    raise ValueError("Invalid PS3 disc region table.")
+  ranges = []
+  start = 0
+  for index in range(2 * count - 1):
+    boundary, = struct.unpack_from(">I", header, 12 + 4 * index)
+    stop = boundary + 1 - index % 2
+    if stop <= start or stop * _SECTOR > image.size:
+      raise ValueError("Invalid PS3 disc region boundary.")
+    if index % 2:
+      ranges.append((start, stop))
+    start = stop
+  return tuple(ranges)
+
+
+def _metadata(
+  image: _Image, path: Path, home: Path, config: Path, *, game_info: bool = False, optical: bool = False,
+  probe: dict[str, bool | int | str] | None = None,
+):
+  if probe is not None:
+    probe["phase"] = "iso-layout"
+  try:
+    root, joliet = image.root()
+    game = _entry(tuple(image.entries(root, joliet)), "PS3_GAME")
+  except ValueError as error:
+    if optical:
+      raise _OpticalDiscError("ps3-disc-layout-unverified") from None
+    raise error
+  if probe is not None:
+    probe.update(phase="file-extents", isoTree="joliet" if joliet else "iso9660")
+  files = tuple(image.entries(game, joliet))
+  sfo = _file_entry(_entry(files, "PARAM.SFO"), 20, image.size)
+  if sfo.size > _MAX_SFO:
+    raise ValueError("PS3 disc SFO is too large.")
+  user = _entry(files, "USRDIR")
+  boot = _file_entry(_entry(tuple(image.entries(user, joliet)), "EBOOT.BIN"), 4, image.size)
+  boot_sector, sfo_sector = boot.offset // _SECTOR, sfo.offset // _SECTOR
+  if probe is not None:
+    probe.update(bootSector=boot_sector, bootFileBytes=boot.size, sfoSector=sfo_sector)
+  artwork = []
+  if game_info:
+    for name, kind in (("PIC1.PNG", "background"), ("ICON0.PNG", "icon")):
+      try:
+        entry = _entry(files, name, optional=True)
+        if entry is not None and entry.size <= _MAX_ARTWORK:
+          artwork.append((_file_entry(entry, 33, image.size), kind))
+      except ValueError:
+        pass
+  trophy_root = None if game_info else _entry(files, "TROPDIR", optional=True)
+  packs: dict[str, _Entry] = {}
+  if trophy_root is not None:
+    for entry in image.entries(trophy_root, joliet):
+      if not _SET_ID.fullmatch(entry.name):
+        continue
+      if entry.name in packs or len(packs) >= 64:
+        raise ValueError("Ambiguous PS3 disc trophy sets.")
+      files = tuple(image.entries(entry, joliet))
+      packs[entry.name] = _file_entry(_entry(files, "TROPHY.TRP"), 64, image.size)
+
+  verified_game_files = False
+  verified_boot = False
+
+  def read_identity(read, *, direct=False):
+    nonlocal verified_game_files, verified_boot
+    boot_magic = read(boot.offset, 4)
+    if direct and probe is not None:
+      probe["directBootHeader"] = "sce" if boot_magic == _EBOOT_MAGICS[0] else "elf" if boot_magic == _EBOOT_MAGICS[1] else "unrecognized"
+    if boot_magic not in _EBOOT_MAGICS:
+      return None
+    verified_boot = True
+    sfo_data = read(sfo.offset, sfo.size)
+    if not sfo_data.startswith(b"\0PSF"):
+      return None
+    verified_game_files = True
+    if any(read(pack.offset, 4) != _TRP_MAGIC for pack in packs.values()):
+      return None
+    for entry, kind in artwork:
+      data = read(entry.offset, entry.size)
+      if data.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"):
+        return sfo_data, sorted(packs), (kind, data)
+    return sfo_data, sorted(packs), None
+
+  if probe is not None:
+    probe["phase"] = "direct-read"
+  clear = read_identity(image.read, direct=True)
+  if clear is not None:
+    return clear
+
+  if probe is not None:
+    probe["phase"] = "region-table"
+  header = image.read(0, 2 * _SECTOR)
+  try:
+    encrypted = _encrypted_ranges(image, header)
+  except ValueError:
+    if optical and verified_game_files:
+      raise _OpticalDiscError("ps3-disc-trophy-pack-unverified") from None
+    if optical and verified_boot:
+      raise _OpticalDiscError("ps3-disc-sfo-unverified") from None
+    raise
+  if probe is not None:
+    boot_region = next(((start, stop) for start, stop in encrypted if start <= boot_sector < stop), None)
+    probe.update(phase="candidate-read", encryptedRegionCount=len(encrypted),
+                 bootSectorEncrypted=boot_region is not None,
+                 sfoSectorEncrypted=any(start <= sfo_sector < stop for start, stop in encrypted),
+                 candidatesTried=0)
+    if boot_region is not None:
+      probe.update(bootRegionStartSector=boot_region[0], bootRegionEndSectorExclusive=boot_region[1])
+  cipher = _Cipher()
+  @lru_cache(maxsize=128)
+  def read_sector(sector: int) -> bytes:
+    return image.read(sector * _SECTOR, _SECTOR)
+
+  def read_decrypted(key: bytes, offset: int, size: int) -> bytes:
+    chunks = []
+    for sector in range(offset // _SECTOR, (offset + size - 1) // _SECTOR + 1):
+      block = read_sector(sector)
+      if any(start <= sector < stop for start, stop in encrypted):
+        block = cipher.transform(block, key, sector.to_bytes(16, "big"))
+      chunks.append(block)
+    start = offset % _SECTOR
+    return b"".join(chunks)[start:start + size]
+
+  keys = _local_optical_keys(home, config, probe) if optical else (_disc_key(path, home, config, header, cipher),)
+  found_key = False
+  try:
+    for attempts, key in enumerate(keys, start=1):
+      found_key = True
+      if probe is not None:
+        probe["candidatesTried"] = attempts
+      decrypted = read_identity(lambda offset, size: read_decrypted(key, offset, size))
+      if decrypted is not None:
+        return decrypted
+  finally:
+    if optical:
+      keys.close()
+  if optical:
+    if probe is not None:
+      probe.update(bootHeaderVerified=verified_boot, sfoHeaderVerified=verified_game_files)
+    if verified_game_files:
+      raise _OpticalDiscError("ps3-disc-trophy-pack-unverified")
+    if verified_boot:
+      raise _OpticalDiscError("ps3-disc-sfo-unverified")
+    if found_key:
+      if probe is not None:
+        probe["phase"] = "metadata-header"
+      direct_sfo_valid = image.read(sfo.offset, 4) == b"\0PSF"
+      if probe is not None:
+        probe["directSfoHeaderValid"] = direct_sfo_valid
+      if direct_sfo_valid:
+        raise _OpticalDiscError("ps3-disc-boot-unverified")
+    raise _OpticalDiscError("ps3-disc-key-unverified" if found_key else "ps3-disc-key-unavailable")
+  raise ValueError("PS3 disc metadata could not be verified.")
+
+
+def _main() -> int:
+  option = sys.argv[4] if len(sys.argv) == 5 else ""
+  game_info = option == "--game-info"
+  optical = re.fullmatch(r"--optical-fd=([0-9]{1,9})", option)
+  if len(sys.argv) != 4 and not (game_info or optical):
+    return 2
+  path, home, config = map(Path, sys.argv[1:4])
+  probe: dict[str, bool | int | str] | None = {} if optical else None
+  try:
+    if not home.is_absolute() or home.resolve(strict=True) != home:
+      raise ValueError("Invalid local user home.")
+    if not config.is_relative_to(home) or config.resolve(strict=True) != config or not config.is_dir():
+      raise ValueError("Invalid RPCS3 configuration path.")
+    if optical:
+      if not re.fullmatch(r"/dev/sr[0-9]{1,4}", path.as_posix()):
+        raise ValueError("Invalid optical drive path.")
+      source = _stable_optical(int(optical[1]))
+    else:
+      if path.suffix.lower() != ".iso" or not is_local_emulator_storage(path, home):
+        raise ValueError("Invalid disc image path.")
+      source = _stable_file(path)
+    with source as (stream, size):
+      sfo, sets, artwork = _metadata(
+        _Image(stream, size), path, home, config, game_info=game_info, optical=bool(optical), probe=probe
+      )
+  except _OpticalDiscError as error:
+    print(json.dumps({"reason": str(error), "probe": probe}))
+    return 1
+  except (AttributeError, OSError, TypeError, ValueError, struct.error):
+    # Report only the bounded probe fields. Exception text and disc bytes are private.
+    if probe:
+      print(json.dumps({"reason": "disc-unreadable", "probe": probe}))
+    return 1
+  result = {"sfo": base64.b64encode(sfo).decode("ascii"), "sets": sets}
+  if artwork is not None:
+    kind, data = artwork
+    result["artworkType"] = kind
+    result["artwork"] = base64.b64encode(data).decode("ascii")
+  print(json.dumps(result))
+  return 0
+
+
+if __name__ == "__main__":
+  sys.exit(_main())

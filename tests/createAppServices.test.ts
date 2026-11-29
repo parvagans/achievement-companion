@@ -2072,7 +2072,13 @@ test("theme settings default to Blue, preserve Neon, and accept every alternate 
   assert.equal(parseAchievementCompanionSettings('{"theme":"ac-ra-classic"}').theme, "ac-ra-classic");
   assert.equal(parseAchievementCompanionSettings('{"theme":"ac-rosewood"}').theme, "ac-rosewood");
   assert.equal(parseAchievementCompanionSettings('{"theme":"ac-solarized"}').theme, "ac-solarized");
-  assert.equal(parseAchievementCompanionSettings('{"theme":"ac-steam"}').theme, "ac-steam");
+  const steamTheme = parseAchievementCompanionSettings('{"theme":"ac-steam"}');
+  assert.equal(steamTheme.theme, "ac-steam");
+  assert.equal(parseAchievementCompanionSettings(serializeAchievementCompanionSettings(steamTheme)).theme, "ac-steam");
+  const pausedTheme = parseAchievementCompanionSettings('{"theme":"ac-steam-decky","recentAchievementsCount":10,"showGamePageAchievementBadge":false}');
+  assert.equal(pausedTheme.theme, DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.theme);
+  assert.equal(pausedTheme.recentAchievementsCount, 10);
+  assert.equal(pausedTheme.showGamePageAchievementBadge, false);
   assert.equal(parseAchievementCompanionSettings('{"theme":"ac-terminal"}').theme, "ac-terminal");
   assert.equal(parseAchievementCompanionSettings('{"theme":"ac-velvet"}').theme, "ac-velvet");
   assert.equal(parseAchievementCompanionSettings('{"theme":"ac-glacier"}').theme, "ac-blue");
@@ -3580,6 +3586,7 @@ test("compact provider menu nests native theme and badge settings under a sessio
   }
   assert.match(source, /\/\/ \{ data: "ac-dune", label: "Dune" \}/u);
   assert.match(source, /\/\/ \{ data: "ac-pocket-lcd", label: "Pocket LCD" \}/u);
+  assert.match(source, /\/\/ \{ data: "ac-steam-decky", label: "Steam\/Decky" \}/u);
   assert.match(source, /function getPluginSettingsContentCardStyle\(\)[\s\S]*steamRecipes\.card\("compact"\)/u);
   assert.match(source, /function getPluginSettingsDisclosureStyle\([\s\S]*expanded: boolean[\s\S]*borderBottomWidth: expanded \? 0 : 1[\s\S]*borderBottomLeftRadius: expanded \? 0 : cardStyle\.borderRadius[\s\S]*borderBottomRightRadius: expanded \? 0 : cardStyle\.borderRadius/u);
   assert.match(source, /getPluginSettingsDisclosureStyle\(focused, expanded\)/u);
@@ -3599,7 +3606,8 @@ test("compact provider menu nests native theme and badge settings under a sessio
     source,
     /function getGamePageBadgeLabelStyle\(disabled = false\)[\s\S]*steamTheme\.color\.textPrimary/u,
   );
-  assert.match(source, /pluginSettingsExpanded \? \([\s\S]*gamePageBadgeSettingsExpanded \? \(<[\s\S]*Show game page badge/u);
+  assert.match(source, /pluginSettingsExpanded \? \([\s\S]*gamePageBadgeSettingsExpanded \? <GamePageBadgeSettingsFields settings=\{settings\}/u);
+  assert.match(source, /function GamePageBadgeSettingsFields[\s\S]*Show game page badge/u);
   assert.match(
     source,
     /Show game page badge[\s\S]*<GamePageBadgeStyleDropdown[\s\S]*<GamePageBadgeSizeDropdown[\s\S]*<GamePageBadgePositionDropdown/u,
@@ -3795,7 +3803,9 @@ test("legacy provider forms retain their immediate-persistence controls outside 
     /<DeckyProviderSettingsActionRow[\s\S]*label="Recent Achievements count"[\s\S]*<DeckyProviderSettingsActionRow[\s\S]*label="Recently Played count"/u,
   );
   assert.doesNotMatch(steamCredentialsFormSource, /Include played free games/u);
-  assert.doesNotMatch(steamCredentialsFormSource, /DropdownItem|\bDropdown\b/);
+  const legacySteamCredentials = steamCredentialsFormSource.slice(steamCredentialsFormSource.indexOf("  if (compactSurface) {"));
+  assert.match(legacySteamCredentials, /<TextField[\s\S]*label=\{fieldSpecs.language.label\}/u);
+  assert.doesNotMatch(legacySteamCredentials, /DropdownItem|\bDropdown\b/);
   assert.match(fullscreenActionControlsSource, /import \{[^}]*\bFocusable\b[^}]*\btype FocusableProps\b[^}]*\} from "@decky\/ui"/u);
   assert.doesNotMatch(
     `${retroAchievementsProviderSettingsSource}\n${steamCredentialsFormSource}`,
@@ -3886,7 +3896,8 @@ test("provider setup and current settings actions use focusable controls", () =>
   assert.match(fullscreenActionControlsSource, /import \{[^}]*\bFocusable\b[^}]*\btype FocusableProps\b[^}]*\} from "@decky\/ui"/u);
   assert.doesNotMatch(fullscreenSettingsSource, /<SteamSettingsSectionPill title="Updates"/u);
   assert.match(fullscreenAboutSource, /<DeckyUpdateSettingsPanel onGamepadDirection=\{handleCardDirection\} \/>/u);
-  assert.doesNotMatch(fullscreenSettingsSource, /DeckyActionButtonItem|ButtonItem/);
+  assert.doesNotMatch(fullscreenSettingsSource, /DeckyActionButtonItem/);
+  assert.match(fullscreenSettingsSource, /if \(native\) \{[\s\S]*return <ButtonItem[\s\S]*return <Focusable/u);
   assert.match(
     providerSettingsActionRowSource,
     /import \{ Focusable, type FocusableProps, PanelSectionRow \} from "@decky\/ui"/u,
@@ -3941,7 +3952,8 @@ test("provider setup and current settings actions use focusable controls", () =>
     retroAchievementsProviderSettingsSource,
     /<DeckyProviderSettingsActionRow[\s\S]*label="Recent Achievements count"[\s\S]*label="Recently Played count"/u,
   );
-  assert.doesNotMatch(retroAchievementsProviderSettingsSource, /DeckyActionButtonItem|ButtonItem/);
+  assert.doesNotMatch(retroAchievementsProviderSettingsSource, /DeckyActionButtonItem/);
+  assert.match(retroAchievementsProviderSettingsSource, /if \(native\) return <ButtonItem[\s\S]*return <Focusable/u);
   assert.doesNotMatch(retroAchievementsProviderSettingsSource, /<ToggleField[\s\S]*label="Show subsets"/u);
 
   assert.doesNotMatch(
@@ -12108,10 +12120,10 @@ test("steam game page achievement badge uses the route-patched header path witho
   assert.match(bubbleSource, /markAchievementCompanionGamePageBadgeStatus/u);
   assert.match(bubbleSource, /summary\.completionStatus/u);
   assert.match(bubbleSource, /"perfected"/u);
-  assert.match(bubbleSource, /BEATEN/u);
-  assert.match(bubbleSource, /MASTERED/u);
-  assert.match(bubbleSource, /IN PROGRESS/u);
-  assert.match(bubbleSource, /PLEASE WAIT\.\.\./u);
+  assert.equal(resolveDeckyGamePageAchievementBadgePresentation({ status: "ready", appId: "7", provider: "retroachievements", completionStatus: "beaten", earned: 3, total: 5 })?.statusLabel, "BEATEN");
+  assert.equal(resolveDeckyGamePageAchievementBadgePresentation({ status: "ready", appId: "7", provider: "retroachievements", completionStatus: "mastered", earned: 5, total: 5 })?.statusLabel, "MASTERED");
+  assert.equal(resolveDeckyGamePageAchievementBadgePresentation({ status: "ready", appId: "7", provider: "steam", earned: 3, total: 5 })?.statusLabel, "IN PROGRESS");
+  assert.equal(resolveDeckyGamePageAchievementBadgePresentation(undefined)?.statusLabel, "PLEASE WAIT...");
   assert.match(bubbleSource, /data-ac-game-page-badge-status-icon="crown-laurel"/u);
   assert.match(bubbleSource, /assets\/achievement-badge\/crown-laurel\.svg/u);
   assert.doesNotMatch(bubbleSource, /assets\/achievement-badge\/(?:crown|laurel)\.svg/u);
@@ -12189,7 +12201,7 @@ test("steam game page achievement badge uses the route-patched header path witho
   assert.match(bubbleSource, /role="button"/u);
   assert.match(bubbleSource, /noFocusRing/u);
   assert.match(bubbleSource, /tabIndex=\{0\}/u);
-  assert.match(bubbleSource, /Open Achievement Companion details for app/u);
+  assert.match(resolveDeckyGamePageAchievementBadgePresentation({ status: "ready", appId: "7", provider: "steam", earned: 3, total: 5 })?.ariaLabel ?? "", /Open Achievement Companion details for app 7/u);
   assert.match(bubbleSource, /onActivate\?\.\(\)/u);
   assert.match(bubbleSource, /event\.key === "Enter" \|\| event\.key === " "/u);
   assert.match(bubbleSource, /markAchievementCompanionGamePageBadgeActivated/u);
@@ -13402,6 +13414,41 @@ test("direct-ROM identity is invariant under four unrelated Steam shortcut names
       }
     }
     assert.deepStrictEqual(deckyBackendTestState.retroAchievements.gameListRequestedConsoleIds, ["5", "6", "1", "7", "18"]);
+  });
+});
+
+test("manual PCSX2 shortcuts without platform tags resolve PS2 ROMs by their verified hash", async () => {
+  await withMockDeckyStorage(async () => {
+    resetDeckyAppServicesForTests();
+    updateDeckyProviderConfigCache(RETROACHIEVEMENTS_PROVIDER_ID, {
+      username: "alice", hasApiKey: true, recentAchievementsCount: 5, recentlyPlayedCount: 5,
+    });
+    const appId = "2874315920";
+    const hash = "a55a55a55a55a55a55a55a55a55a55a5";
+    deckyBackendTestState.steam.shortcutMetadataByAppId = {
+      [appId]: { title: "Arbitrary Shortcut Name", exe: '"/home/deck/Desktop/PCSX2.AppImage"', launchOptions: '"/roms/game.iso"' },
+    };
+    deckyBackendTestState.steam.shortcutRomHashByAppId = {
+      [appId]: { shortcutRomPathDetected: true, candidateExtension: ".iso", romHashAttempted: true, romHashStatus: "resolved", romHashAlgorithm: "rcheevos", romHash: hash },
+    };
+    deckyBackendTestState.retroAchievements.systems = [{ ID: 21, Name: "PlayStation 2" }];
+    deckyBackendTestState.retroAchievements.gameListByConsoleId = { "21": [
+      { ID: 21001, Title: "Verified PS2 Game", ConsoleID: 21, ConsoleName: "PlayStation 2", Hashes: [hash] },
+    ] };
+    deckyBackendTestState.retroAchievements.gameProgressByGameId = {
+      "21001": createRetroAchievementsGameProgressResponse({
+        gameId: "21001", title: "Verified PS2 Game", consoleId: 21, consoleName: "PlayStation 2", unlockedCount: 1, totalCount: 3,
+      }),
+    };
+    const summary = await loadDeckyGamePageAchievementSummary(appId);
+    assert.equal(summary.status, "ready");
+    if (summary.status === "ready") assert.equal(summary.gameId, "21001");
+    deckyBackendTestState.steam.shortcutRomHashByAppId[appId] = {
+      shortcutRomPathDetected: true, romHashAttempted: true, romHashStatus: "resolved",
+      romHashAlgorithm: "rcheevos", romHash: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    };
+    invalidateDeckyGamePageAchievementSummaryCache(appId);
+    assert.notEqual((await loadDeckyGamePageAchievementSummary(appId)).status, "ready");
   });
 });
 

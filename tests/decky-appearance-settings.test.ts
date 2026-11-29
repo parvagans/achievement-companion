@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createElement } from "react";
-import { APPEARANCE_SETTING_KEYS, ACHIEVEMENT_COMPANION_SETTINGS_STORAGE_KEY as KEY, DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS as defaults, parseAchievementCompanionSettings, withDefaultAppearanceSettings } from "../src/core/settings";
+import { APPEARANCE_SETTING_KEYS, ACHIEVEMENT_COMPANION_THEME_OPTIONS, ACHIEVEMENT_COMPANION_SETTINGS_STORAGE_KEY as KEY, DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS as defaults, parseAchievementCompanionSettings, withDefaultAppearanceSettings } from "../src/core/settings";
 import { createDeckySettingsStore, loadDeckySettings, readDeckySettings, resetDeckyAppearanceSettings } from "../src/platform/decky/decky-settings";
 import { subscribeDeckyRaNativeAchievementInvalidation } from "../src/platform/decky/decky-ra-native-achievement-invalidation";
 import { getAppearanceSettingsRowStyle, getCompactAppearanceValueLabel, getNativeAppearanceSettingsRowsCss } from "../src/platform/decky/decky-appearance-settings-layout";
@@ -74,13 +74,13 @@ test("failed persistence leaves stored appearance intact and keeps confirmation 
     assert.equal(await resetDeckyAppearanceSettings(), false);
     assert.deepEqual(readDeckySettings(), before); assert.equal(localStorage.getItem(KEY), raw);
   } finally { globalThis.localStorage = previousLocal; globalThis.sessionStorage = previousSession; }
-  let closed = 0;
+  let closed = 0, handedOff = 0;
   const errors: unknown[] = [];
   const { AppearanceResetConfirmation } = await components("decky-reset-appearance-button.tsx", ["AppearanceResetConfirmation"], {
     createElement, ConfirmModal: "native-confirm", useState: () => [false, (value: unknown) => errors.push(value)], useRef: (current: unknown) => ({ current }), resetDeckyAppearanceSettings: async () => false,
   });
-  await AppearanceResetConfirmation({ closeModal: () => { closed++; } }).props.onOK();
-  assert.equal(closed, 0); assert.ok(errors.includes(true));
+  await AppearanceResetConfirmation({ closeModal: () => { closed++; }, onReset: () => { handedOff++; } }).props.onOK();
+  assert.equal(closed, 0); assert.equal(handedOff, 0); assert.ok(errors.includes(true));
 });
 
 test("the existing store notifies mounted settings subscribers after a reset without changing achievement mode", async () => {
@@ -101,7 +101,7 @@ test("the existing store notifies mounted settings subscribers after a reset wit
 test("native appearance dropdowns and toggles retain their primitives, guard and existing accordion hierarchy", async () => {
   const [bootstrap, shared] = await Promise.all(["bootstrap.tsx", "decky-shared-appearance-settings.tsx"].map((file) => readFile(new URL(`../src/platform/decky/${file}`, import.meta.url), "utf8")));
   assert.match(bootstrap, /label="Theme Settings"[\s\S]*label="Game Badge Settings"/);
-  assert.match(bootstrap, /<DeckyAppearanceSettingsRow><ToggleField/);
+  assert.match(bootstrap, /<DeckyAppearanceSettingsRow native=\{native\}><ToggleField/);
   assert.match(bootstrap, /<DeckyResetAppearanceButton compact \/>[\s\S]*<\/div>\s*<\/PanelSection>/);
   assert.doesNotMatch(bootstrap, /width: 124px|<select/);
   assert.match(shared, /<DeckySettingsDropdown appearance/);
@@ -109,14 +109,87 @@ test("native appearance dropdowns and toggles retain their primitives, guard and
   const guard = () => { guardCalls++; };
   const { GamePageUpNextDisplayDropdown } = await components("bootstrap.tsx", ["GamePageUpNextDisplayDropdown", "getGamePageBadgeLabelStyle", "getGamePageBadgeDescriptionStyle"], {
     createElement, DeckyAppearanceSettingsRow: "appearance-row", DropdownItem: "native-dropdown-item", renderAppearanceDropdownValue: (value: unknown) => value,
-    useDeckyCompactDropdownPopupGuard: () => guard, steamTheme: { color: {} }, GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS: ["focus", "always", "hidden"],
+    useDeckyCompactDropdownPopupGuard: () => guard, NATIVE_QAM_FIELD_INDENT: 0.5, steamTheme: { color: {} }, GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS: ["focus", "always", "hidden"],
   });
   const control = GamePageUpNextDisplayDropdown({ mode: "always", disabled: false, setting: "gamePageUpNextPreview", label: "Up Next Preview" }).props.children;
   assert.equal(control.type, "native-dropdown-item"); assert.equal(control.props.selectedOption, "always");
   assert.equal(control.props.childrenContainerWidth, "max", "native grow avoids QAM's 270px fixed preset and 50% narrow cap");
+  assert.equal(control.props.indentLevel, undefined);
   assert.equal(control.props.rgOptions[1].label, "Always Show"); control.props.onMenuWillOpen(); assert.equal(guardCalls, 1);
+  const native = GamePageUpNextDisplayDropdown({ mode: "always", disabled: false, native: true, setting: "gamePageUpNextPreview", label: "Up Next Preview" }).props.children;
+  assert.equal(native.type, "native-dropdown-item");
+  assert.equal(native.props.label, "Up Next Preview");
+  assert.equal(native.props.renderButtonValue, undefined);
+  assert.equal(native.props.bottomSeparator, "standard");
+  assert.equal(native.props.indentLevel, 0.5);
+  native.props.onMenuWillOpen(); assert.equal(guardCalls, 2);
   assert.equal(getCompactAppearanceValueLabel("Always Show"), "Always");
   assert.equal(getCompactAppearanceValueLabel("Blue (Default)"), "Blue");
+});
+
+test("the native theme picker hands off only after the new theme is saved", async () => {
+  const events: string[] = [];
+  const savedTheme = "ac-steam-decky";
+  let confirmWrite: (saved: boolean) => void = () => assert.fail("a write was not started");
+  const { ThemeDropdown } = await components("bootstrap.tsx", ["ThemeDropdown"], {
+    createElement,
+    DeckyAppearanceSettingsRow: "appearance-row",
+    DropdownItem: "native-dropdown-item",
+    useDeckyCompactDropdownPopupGuard: () => () => {},
+    ACHIEVEMENT_COMPANION_THEME_OPTIONS,
+    ACHIEVEMENT_COMPANION_THEME_DROPDOWN_OPTIONS: [],
+    NATIVE_QAM_FIELD_INDENT: 0.5,
+    readDeckySettings: () => ({ ...defaults, theme: savedTheme }),
+    saveDeckySettings: (settings: { theme: string }) => {
+      events.push(`save:${settings.theme}`);
+      return new Promise<boolean>((resolve) => { confirmWrite = resolve; });
+    },
+  });
+  const dropdown = ThemeDropdown({
+    selectedTheme: savedTheme, native: true,
+    onThemeSaved: (theme: string) => { events.push(`handoff:${theme}`); },
+  }).props.children;
+
+  const completing = dropdown.props.onChange({ data: "ac-ember" });
+  assert.deepEqual(events, ["save:ac-ember"]);
+  confirmWrite(true);
+  await completing;
+  assert.deepEqual(events, ["save:ac-ember", "handoff:ac-ember"]);
+
+  const failing = dropdown.props.onChange({ data: "ac-paper" });
+  confirmWrite(false);
+  await failing;
+  await dropdown.props.onChange({ data: "made-up-theme" });
+  await dropdown.props.onChange({ data: "ac-steam-decky" });
+  assert.deepEqual(events, ["save:ac-ember", "handoff:ac-ember", "save:ac-paper"]);
+});
+
+test("native appearance Reset hands off only after successful close and popup release", async () => {
+  const events: string[] = [];
+  let shown: any;
+  const { AppearanceResetConfirmation, openAppearanceResetConfirmation } = await components(
+    "decky-reset-appearance-button.tsx",
+    ["AppearanceResetConfirmation", "openAppearanceResetConfirmation"],
+    {
+      createElement, ConfirmModal: "native-confirm",
+      useState: () => [false, () => {}], useRef: (current: unknown) => ({ current }),
+      resetDeckyAppearanceSettings: async () => { events.push("save"); return true; },
+      beginDeckyCompactPopup: () => () => { events.push("release"); },
+      registerDeckyFullscreenPopupCancel: () => () => {},
+      showModal: (element: unknown) => {
+        shown = element;
+        return { Close: () => { events.push("close"); } };
+      },
+    },
+  );
+  const onReset = () => { events.push("handoff"); };
+  openAppearanceResetConfirmation(true, onReset);
+  AppearanceResetConfirmation(shown.props).props.onCancel();
+  assert.deepEqual(events, ["close", "release"]);
+
+  openAppearanceResetConfirmation(true, onReset);
+  await AppearanceResetConfirmation(shown.props).props.onOK();
+  assert.deepEqual(events, ["close", "release", "save", "close", "release", "handoff"]);
 });
 
 test("native reset modal uses compact-session protection and releases ownership once on Cancel", async () => {

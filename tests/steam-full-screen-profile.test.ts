@@ -762,10 +762,10 @@ test("Steam settings keep account, activity, and data controls in one scroll pan
 
   assert.match(source, /<Heading>STEAM SETTINGS<\/Heading>/u);
   assert.doesNotMatch(source, /data-settings-section-tabs|useDeckySettingsSectionTriggers/u);
-  assert.match(source, /aria-label="Steam account settings"[\s\S]*aria-label="SteamHunters settings"[\s\S]*aria-label="Steam activity settings"[\s\S]*aria-label="Steam data and sync"/u);
-  assert.match(source, /<SteamAccountFields[\s\S]*<SteamHuntersPersonalDataToggle[\s\S]*<SteamCompactSettings/u);
+  assert.match(source, /aria-label="Steam account settings"[\s\S]*<SteamAccountFields[\s\S]*<\/section>\s*\{advancedSettings\}\s*<\/div><\/SteamSettingsContent>/u);
+  assert.match(source, /const advancedSettings = <>[\s\S]*label="SteamHunters settings"[\s\S]*<SteamHuntersPersonalDataToggle[\s\S]*label="Steam activity settings"[\s\S]*<SteamCompactSettings[\s\S]*label="Steam data and sync"/u);
   assert.match(source, /steamFullscreenActivityCalendarWeeks[\s\S]*steamCompactActivityCalendarWeeks/u);
-  assert.match(source, /Clear Cached Data[\s\S]*Reset Steam Data/u);
+  assert.match(source, /Clear Cached Data[\s\S]*\{resetAction\}/u);
   assert.match(source, /const RECENT_CACHE_PREFIX = "achievement-companion:decky:recent-achievements:steam:"/u);
   assert.match(source, /connected && accountMismatch/u);
   assert.match(source, /const dataOperationBusy = operation === "refreshing-steam" \|\| operation === "resetting" \|\| libraryScanState === "scanning"/u);
@@ -784,7 +784,7 @@ test("Steam settings keep account, activity, and data controls in one scroll pan
   assert.match(source, /<DeckySettingsGeneralLink onOpen=\{onOpenGeneralSettings\}/u);
   assert.match(controlsSource, /data-settings-general-link="true"/u);
   assert.match(controlsSource, /<Toggle value=\{checked\} onChange=\{onChange\}/u);
-  assert.doesNotMatch(source, /ToggleField/u);
+  assert.match(source, /if \(native\) return <ToggleField[\s\S]*return <DeckySettingsToggleRow/u);
   assert.match(updateSource, /if \(compact\) return <ToggleField[\s\S]*return <DeckySettingsToggleRow/u);
   assert.doesNotMatch(appearanceSource, /ToggleField/u);
 

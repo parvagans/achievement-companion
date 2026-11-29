@@ -1,3 +1,4 @@
+import { nativeSteamText as t, readNativeSteamLocale } from "./native-localization";
 import { beforePatch, DialogButton, DialogControlsSection, findModuleExport, Navigation, type Patch } from "@decky/ui";
 import { cloneElement, isValidElement, useLayoutEffect, useRef, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
 import { readPinnedAchievement } from "./decky-game-overview-preferences";
@@ -54,7 +55,7 @@ function httpsGuideUrl(value: string | undefined): string | undefined {
   }
 }
 
-export function getNativeRaGuideLinks(projection: NativeRetroAchievementsProjection): readonly { label: string; url: string }[] {
+export function getNativeRaGuideLinks(projection: NativeRetroAchievementsProjection, translate = t): readonly { label: string; url: string }[] {
   const detail = projection.detailSnapshot;
   const guideUrl = httpsGuideUrl(detail?.game.metrics.find(metric => metric.key === "guide-url")?.value)
     ?? COMMUNITY_GUIDE_BY_GAME_ID.get(projection.raGameId);
@@ -66,13 +67,13 @@ export function getNativeRaGuideLinks(projection: NativeRetroAchievementsProject
   const pinned = projection.achievements.find(achievement => achievement.achievementId === pin?.achievementId);
   const links: { label: string; url: string }[] = [];
   if (pinned !== undefined && /^[1-9]\d*$/u.test(pinned.achievementId)) {
-    links.push({ label: `Pinned Achievement · ${pinned.title}`, url: `${RA_SITE}/achievement/${pinned.achievementId}` });
+    links.push({ label: translate("guidePin", { title: pinned.title }), url: `${RA_SITE}/achievement/${pinned.achievementId}` });
   }
-  if (guideUrl !== undefined) links.push({ label: "Mastery Guide", url: guideUrl });
+  if (guideUrl !== undefined) links.push({ label: translate("masteryGuide"), url: guideUrl });
   if (forumId !== undefined && /^[1-9]\d*$/u.test(forumId)) {
-    links.push({ label: "Game Discussion", url: `${RA_SITE}/forums/topic/${forumId}` });
+    links.push({ label: translate("gameDiscussion"), url: `${RA_SITE}/forums/topic/${forumId}` });
   } else {
-    links.push({ label: "RetroAchievements Game Page", url: `${RA_SITE}/game/${projection.raGameId}` });
+    links.push({ label: translate("raGamePage"), url: `${RA_SITE}/game/${projection.raGameId}` });
   }
   return links;
 }
@@ -87,7 +88,7 @@ function RaGuidesLinks({ links, open }: {
   return (
     <DialogControlsSection>
       {links.map(({ label, url }, index) => (
-        <DialogButton key={label} ref={index === 0 ? firstLink : undefined} onClick={() => open(url)}>
+        <DialogButton key={url} ref={index === 0 ? firstLink : undefined} onClick={() => open(url)}>
           {label}
         </DialogButton>
       ))}
@@ -96,11 +97,13 @@ function RaGuidesLinks({ links, open }: {
 }
 
 function openRaGuides(projection: NativeRetroAchievementsProjection, event?: Event): void {
-  const links = getNativeRaGuideLinks(projection);
   const trigger = event?.currentTarget as HTMLElement | undefined;
+  const locale = readNativeSteamLocale(trigger?.ownerDocument.defaultView ?? undefined);
+  const links = getNativeRaGuideLinks(projection, (key, values) => t(key, values, locale));
   let openingLink = false;
   openDeckyStandardModal({
-    title: `${projection.title} Guides`,
+    title: t("gameGuides", { title: projection.title }, locale),
+    closeLabel: t("close", undefined, locale),
     viewportSafe: true,
     parent: trigger?.ownerDocument?.defaultView ?? undefined,
     onClose: () => {
@@ -138,7 +141,7 @@ export function installNativeRaOverlayGuides(options: GuidesOptions): Patch | un
     const projection = useSyncExternalStore(options.subscribe, () => options.readProjection(appId));
     if (projection === undefined) return null;
     return cloneElement(template, {
-      text: "Guides", disabled: false, active: false,
+      text: t("guides"), disabled: false, active: false,
       onActivate: (event?: Event) => {
         const current = options.readProjection(appId);
         if (current !== undefined) openRaGuides(current, event);

@@ -8,7 +8,7 @@ import sys
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 _PLUGIN_DIR = Path(__file__).resolve().parent
 _PLUGIN_PY_MODULES_DIR = _PLUGIN_DIR / "py_modules"
@@ -18,6 +18,7 @@ if _PLUGIN_PY_MODULES_DIR_TEXT not in sys.path:
 
 import decky
 from backend.credentials import CredentialTransaction
+from backend.disc_matches import DiscMatchStore, get_disc_shortcut, probe_disc
 from backend.http import ProviderRequestError as _ProviderRequestError
 from backend.http import request_json as _backend_request_json
 from backend.ra_scheduler import RaScheduler
@@ -42,8 +43,12 @@ from backend.provider_config import _normalize_positive_count as _normalize_posi
 from backend.secrets import clear_secret_api_key as _provider_clear_secret_api_key
 from backend.secrets import load_secret_api_key as _provider_load_secret_api_key
 from backend.secrets import save_secret_api_key as _provider_save_secret_api_key
-from backend.steam_shortcuts import load_steam_shortcut_metadata as _load_steam_shortcut_metadata
+from backend.rpcs3_trophies import load_rpcs3_shortcut_game_info, load_rpcs3_shortcut_trophies
+from backend.shadps4_trophies import load_shadps4_shortcut_game_info, load_shadps4_shortcut_trophies
+from backend.xenia_achievements import load_xenia_shortcut_achievements, load_xenia_shortcut_game_info
+from backend.steam_shortcuts import load_steam_account_shortcut, load_steam_shortcut_metadata as _load_steam_shortcut_metadata
 from backend.ra_hash import load_steam_shortcut_rom_hash as _load_steam_shortcut_rom_hash
+from backend.ra_hash import parse_pcsx2_optical_target
 from backend.storage import build_corrupt_backup_path as _build_corrupt_backup_path
 from backend.storage import quarantine_corrupt_json_file as _quarantine_corrupt_json_file
 from backend.storage import read_json_file as _read_json_file
@@ -63,6 +68,7 @@ _log_file_failure_reported = False
 CONFIG_PATH = SETTINGS_PATH / "provider-config.json"
 SECRETS_PATH = SETTINGS_PATH / "provider-secrets.json"
 _CREDENTIALS = CredentialTransaction(CONFIG_PATH, SECRETS_PATH)
+_disc_matches = DiscMatchStore(SETTINGS_PATH / "disc-matches.json")
 STEAM_HUNTERS_REQUEST_TIMEOUT_SECONDS = 8
 RETROACHIEVEMENTS_API_PATHS = frozenset({
   "API_GetUserProfile.php",
@@ -864,6 +870,183 @@ class Plugin:
     except _ProviderRequestError as cause:
       return {"ok": False, "failure": {"category": cause.category, **({"statusCode": cause.status_code} if cause.status_code is not None else {})}}
 
+  async def get_rpcs3_shortcut_trophies(self, payload: dict[str, Any]) -> dict[str, Any]:
+    use_disc = isinstance(payload, dict) and payload.get("useSavedDiscMatch") is True
+    verify_running_disc = use_disc and payload.get("verifyRunningDisc") is True
+
+    def load(app_id: str, steam_id: str, *, home: Path) -> dict[str, Any]:
+      saved = None
+      shortcut = get_disc_shortcut(app_id, steam_id, home=home) if use_disc else None
+      if use_disc and (shortcut is None or shortcut.provider != "rpcs3"):
+        _log("info", "RPCS3 shortcut trophy result", appId=app_id, outcome="unavailable",
+             stage="optical-shortcut", reason="optical-shortcut-unrecognized")
+        return {"status": "unavailable"}
+      if shortcut is not None:
+        saved = _disc_matches.read(shortcut)
+      if verify_running_disc:
+        if shortcut is None or saved is None:
+          return {"status": "unavailable", "reason": "needs-disc-match"}
+        inserted = probe_disc(shortcut, home=home).get("identity")
+        # The title is display metadata. The serial and trophy set IDs identify the disc.
+        identity_fields = ("serial", "setId", "setIds")
+        if inserted is None or any(inserted.get(field) != saved.get(field) for field in identity_fields):
+          return {"status": "unavailable", "reason": "running-disc-unverified"}
+      failures: list[str] = []
+      result = load_rpcs3_shortcut_trophies(
+        app_id, steam_id, home=home, saved_disc_identity=saved, diagnose=failures.append,
+      )
+      if failures and re.fullmatch(r"[0-9]{1,10}", app_id):
+        _log("info", "RPCS3 shortcut trophy result", appId=app_id,
+             outcome=result.get("status"), stage=failures[0], reason=result.get("reason"))
+      if (verify_running_disc and shortcut is not None
+          and (get_disc_shortcut(app_id, steam_id, home=home) != shortcut
+               or _disc_matches.read(shortcut) != saved)):
+        return {"status": "unavailable", "reason": "running-disc-unverified"}
+      return result
+
+    return await self._get_local_shortcut_data(payload, load, provider="rpcs3")
+
+  async def get_xenia_shortcut_achievements(self, payload: dict[str, Any]) -> dict[str, Any]:
+    return await self._get_local_shortcut_data(payload, load_xenia_shortcut_achievements, provider="xenia")
+
+  async def get_shadps4_shortcut_trophies(self, payload: dict[str, Any]) -> dict[str, Any]:
+    def load(app_id: str, steam_id: str, *, home: Path) -> dict[str, Any]:
+      failures: list[str] = []
+      result = load_shadps4_shortcut_trophies(app_id, steam_id, home=home, diagnose=failures.append)
+      _log("info", "shadPS4 shortcut trophy result", engine="ac-shadps4-trophies", appId=app_id,
+           outcome=result.get("status"), stage=failures[0] if failures else "complete",
+           total=result.get("total"))
+      return result
+
+    return await self._get_local_shortcut_data(payload, load, provider="shadps4")
+
+  async def get_rpcs3_shortcut_game_info(self, payload: dict[str, Any]) -> dict[str, Any]:
+    return await self._get_local_shortcut_data(payload, load_rpcs3_shortcut_game_info, provider="rpcs3", resource="game-info")
+
+  async def get_shadps4_shortcut_game_info(self, payload: dict[str, Any]) -> dict[str, Any]:
+    return await self._get_local_shortcut_data(payload, load_shadps4_shortcut_game_info, provider="shadps4", resource="game-info")
+
+  async def get_xenia_shortcut_game_info(self, payload: dict[str, Any]) -> dict[str, Any]:
+    return await self._get_local_shortcut_data(payload, load_xenia_shortcut_game_info, provider="xenia", resource="game-info")
+
+  async def _get_local_shortcut_data(
+    self, payload: dict[str, Any], load: Callable[..., dict[str, Any]], *,
+    provider: str, resource: str = "achievements",
+  ) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+      return {"status": "unavailable"}
+    app_id = _coerce_string(payload.get("appid"))
+    steam_id = _coerce_string(payload.get("steamId64"))
+    if app_id is None or not re.fullmatch(r"[0-9]{10}", app_id) or not (1 << 31) <= int(app_id) < (1 << 32):
+      return {"status": "unmatched"}
+    home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
+
+    def reject(stage: str, reason: str) -> dict[str, Any]:
+      _log("info", "Native emulator shortcut result", appId=app_id, provider=provider,
+           resource=resource, outcome="unavailable", stage=stage, reason=reason)
+      return {"status": "unavailable"}
+
+    if steam_id is None:
+      return reject("steam-shortcut-owner", "missing-steam-viewer")
+
+    def load_for_current_user() -> dict[str, Any]:
+      # The live Steam UI supplies its viewer. Saved login history can be
+      # missing or stale and is not the owner of a native game-page request.
+      failures: list[str] = []
+      before = load_steam_account_shortcut(app_id, steam_id, home=home, diagnose=failures.append)
+      if before is None:
+        return reject("steam-shortcut-owner", failures[0] if failures else "shortcut-unavailable")
+      try:
+        result = load(app_id, steam_id, home=home)
+      except (OSError, ValueError, RuntimeError):
+        return reject("local-emulator-data", "reader-failed")
+      after = load_steam_account_shortcut(app_id, steam_id, home=home, diagnose=failures.append)
+      if after != before:
+        return reject("steam-shortcut-recheck", failures[0] if failures else "shortcut-changed")
+      return result
+
+    return await asyncio.to_thread(load_for_current_user)
+
+  async def optical_disc_match(self, payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+      return {"status": "unavailable"}
+    app_id = _coerce_string(payload.get("appId"))
+    operation = payload.get("operation")
+    if app_id is None or operation not in ("probe", "save", "clear", "verify-ps2-launch"):
+      return {"status": "unavailable"}
+    verify_launch = operation == "verify-ps2-launch"
+    home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
+    provider: str | None = None
+
+    def report(result: dict[str, Any]) -> dict[str, Any]:
+      if operation == "probe":
+        boot_probe = result.pop("ps3BootProbe", None)
+        identity = result.get("identity") if provider == "rpcs3" else None
+        media = {
+          "serial": identity["serial"], "trophySetCount": len(identity["setIds"]) if "setIds" in identity else 1,
+        } if isinstance(identity, dict) else {}
+        if provider == "rpcs3" and boot_probe is not None:
+          media["ps3BootProbe"] = boot_probe
+        _log("info", "Optical disc probe result",
+             appId=app_id if re.fullmatch(r"[0-9]{1,10}", app_id) else None,
+             provider=provider, outcome=result.get("status"), reason=result.get("reason"), **media)
+      elif verify_launch:
+        _log("info", "PS2 launch disc result", appId=app_id if re.fullmatch(r"[0-9]{1,10}", app_id) else None,
+             outcome=result.get("status"), reason=result.get("reason"))
+      return result
+
+    viewer = _coerce_string(payload.get("steamId64"))
+    if ("steamId64" in payload or verify_launch) and (viewer is None or not re.fullmatch(r"[1-9][0-9]{16}", viewer)):
+      return report({"status": "unavailable", "reason": "steam-account-unavailable"})
+
+    def load_for_current_user() -> dict[str, Any]:
+      nonlocal provider
+      # The live Steam client can identify its viewer when loginusers.vdf has
+      # ambiguous or stale MostRecent flags. The account's own shortcut must
+      # still exist and match before issuing or accepting a save proof.
+      steam_id = viewer or _get_current_steam_id64(home)
+      if steam_id is None:
+        return {"status": "unavailable", "reason": "steam-account-unavailable"}
+      shortcut = get_disc_shortcut(app_id, steam_id, home=home)
+      if shortcut is None:
+        return {"status": "unavailable", "reason": "shortcut-unrecognized"}
+      provider = shortcut.provider
+      if viewer is None and _get_current_steam_id64(home) != steam_id:
+        return {"status": "unavailable", "reason": "steam-account-unavailable"}
+      if operation == "clear":
+        _disc_matches.clear(shortcut)
+        return {"status": "cleared"}
+      if operation == "save":
+        proof = _coerce_string(payload.get("proof"))
+        return {"status": "saved" if proof is not None and _disc_matches.save(shortcut, proof) else "unavailable"}
+      saved = _disc_matches.read(shortcut)
+      if verify_launch and (provider != "retroachievements" or saved is None):
+        return {"status": "unavailable", "reason": "needs-disc-match"}
+      probe = probe_disc(shortcut, home=home)
+      if viewer is None and _get_current_steam_id64(home) != steam_id:
+        return {"status": "unavailable", "reason": "steam-account-unavailable"}
+      if get_disc_shortcut(app_id, steam_id, home=home) != shortcut:
+        return {"status": "unavailable", "reason": "shortcut-changed"}
+      identity = probe.get("identity")
+      if verify_launch:
+        if identity is None:
+          return {"status": "unavailable", "reason": probe.get("reason")}
+        if identity != saved or _disc_matches.read(shortcut) != saved:
+          return {"status": "unavailable", "reason": "running-disc-unverified"}
+        return {"status": "verified", "romHash": identity["romHash"]}
+      if identity is None:
+        failure = {"status": "unavailable", "reason": probe.get("reason"), "saved": saved}
+        if provider == "rpcs3" and "ps3BootProbe" in probe:
+          failure["ps3BootProbe"] = probe["ps3BootProbe"]
+        return failure
+      return {"status": "verified", "identity": identity, "proof": _disc_matches.offer(shortcut, identity), "saved": saved}
+
+    try:
+      result = await asyncio.to_thread(load_for_current_user)
+    except (OSError, ValueError, RuntimeError):
+      result = {"status": "unavailable", "reason": "optical-probe-failed"} if operation == "probe" else {"status": "unavailable"}
+    return report(result)
+
   async def get_steam_shortcut_metadata(self, payload: dict[str, Any]) -> dict[str, Any] | None:
     raw_app_id = payload.get("appId")
     app_id = _coerce_string(raw_app_id)
@@ -877,7 +1060,31 @@ class Plugin:
     if metadata is None:
       return None
 
-    return dict(metadata)
+    result = dict(metadata)
+    if parse_pcsx2_optical_target(result) is not None:
+      home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
+
+      viewer = _coerce_string(payload.get("steamId64"))
+      if "steamId64" in payload and (viewer is None or not re.fullmatch(r"[1-9][0-9]{16}", viewer)):
+        return result
+
+      def read_disc_metadata() -> dict[str, Any] | None:
+        steam_id = viewer or _get_current_steam_id64(home)
+        shortcut = get_disc_shortcut(app_id, steam_id, home=home) if steam_id is not None else None
+        if shortcut is None or shortcut.provider != "retroachievements":
+          return None
+        saved = _disc_matches.read(shortcut)
+        if viewer is None and _get_current_steam_id64(home) != steam_id:
+          return None
+        return {
+          "owner": steam_id,
+          "savedHash": saved.get("romHash") if saved is not None else None,
+        }
+
+      disc_metadata = await asyncio.to_thread(read_disc_metadata)
+      if disc_metadata is not None:
+        result["opticalDisc"] = disc_metadata
+    return result
 
   async def get_steam_shortcut_rom_hash(self, payload: dict[str, Any]) -> dict[str, Any] | None:
     raw_app_id = payload.get("appId")
@@ -893,6 +1100,14 @@ class Plugin:
       return None
 
     result = await asyncio.to_thread(_load_steam_shortcut_rom_hash, app_id, raw_console_id)
+    if raw_console_id == 21 and re.fullmatch(r"[0-9]{1,10}", app_id):
+      ps2_result = result or {}
+      _log("info", "PCSX2 ROM hash result", appId=app_id,
+           outcome=ps2_result.get("romHashStatus", "shortcut-unavailable"),
+           romPathDetected=ps2_result.get("shortcutRomPathDetected", False),
+           candidateCount=ps2_result.get("candidateCount"),
+           mediaExtension=ps2_result.get("candidateExtension"),
+           reason=ps2_result.get("hashResolverSkippedReason"))
     if result is None:
       return None
 

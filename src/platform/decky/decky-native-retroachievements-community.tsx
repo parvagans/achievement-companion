@@ -1,3 +1,4 @@
+import { nativeSteamText as t, formatNativeSteamDate, nativeSteamPlayerCount, readNativeSteamLocale } from "./native-localization";
 import { Focusable, GamepadButton, type GamepadEvent } from "@decky/ui";
 import { useRef, useState, type CSSProperties, type ElementType, type ReactNode, type Ref } from "react";
 import type { GameCommunityMaster } from "@core/domain";
@@ -78,25 +79,28 @@ function revealLatestMasterRow(row: HTMLElement): void {
   }
 }
 
-function formatCount(value: number): string {
-  return Math.trunc(value).toLocaleString();
-}
-
 function formatPercent(value: number): string {
-  return `${value.toFixed(value < 10 ? 1 : 0)}%`;
+  const locale = readNativeSteamLocale();
+  const digits = value < 10 ? 1 : 0;
+  return locale !== "en"
+    ? new Intl.NumberFormat(locale, { style: "percent", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value / 100)
+    : `${value.toFixed(digits)}%`;
 }
 
 function formatAvailabilityDate(value: string): string {
   const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/u);
   if (match === null) return value;
   const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-  return new Intl.DateTimeFormat(undefined, {
+  return formatNativeSteamDate(date, {
     month: "short",
     day: "numeric",
     year: "numeric",
     timeZone: "UTC",
-  }).format(date);
+  });
 }
+
+const durationUnits = { days: "durationDays", hours: "durationHours", minutes: "durationMinutes" } as const;
+const milestones = { unlocked: "milestoneUnlocked", beaten: "milestoneBeat", mastered: "milestoneMastered", completed: "milestoneCompleted" } as const;
 
 function milestoneTone(row: NativeRetroAchievementsCommunityRow): CSSProperties {
   return row.id === "mastered"
@@ -117,12 +121,12 @@ function MilestoneIcon({ row }: { readonly row: NativeRetroAchievementsCommunity
 function formatMasteredDate(value: string): string {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return value;
-  return new Intl.DateTimeFormat(undefined, {
+  return formatNativeSteamDate(date, {
     month: "short",
     day: "numeric",
     year: "numeric",
     timeZone: "UTC",
-  }).format(date);
+  });
 }
 
 function getInitials(username: string): string {
@@ -149,7 +153,7 @@ function LatestMasterRow({ master, index, elementRef, onGamepadDirection }: {
   return (
     <Focusable
       ref={elementRef}
-      aria-label={`${master.username}, mastery ${master.rank ?? index + 1}, ${formatMasteredDate(master.masteredAt)}`}
+      aria-label={t("masteryRank", { name: master.username, rank: master.rank ?? index + 1, date: formatMasteredDate(master.masteredAt) })}
       onActivate={() => {}}
       onFocus={(event) => {
         revealLatestMasterRow(event.currentTarget);
@@ -214,7 +218,7 @@ function CommunityModeButton({
       className={COMMUNITY_MODE_BUTTON_CLASS}
       role="tab"
       aria-selected={selected}
-      aria-label={`${label} playtime stats`}
+      aria-label={t("playtimeForMode", { mode: label })}
       onActivate={onActivate}
       onClick={onActivate}
       {...(onGamepadDirection === undefined ? {} : { onGamepadDirection })}
@@ -242,7 +246,7 @@ function CommunityModeButton({
 
 function playerCaption(row: NativeRetroAchievementsCommunityRow): string | undefined {
   if (row.playerCount === undefined) return undefined;
-  const count = `${formatCount(row.playerCount)} players`;
+  const count = nativeSteamPlayerCount(Math.trunc(row.playerCount));
   return row.playerPercent === undefined ? count : `${count} (${formatPercent(row.playerPercent)})`;
 }
 
@@ -316,10 +320,10 @@ export function DeckyNativeRetroAchievementsCommunity({
         >
           {model !== undefined && <div style={{ minWidth: 0 }}>
             <div style={{ minHeight: 38, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-              <div style={{ color: palette.text, fontSize: 18, fontWeight: 650, whiteSpace: "nowrap" }}>Playtime Stats</div>
+              <div style={{ color: palette.text, fontSize: 18, fontWeight: 650, whiteSpace: "nowrap" }}>{t("playtimeStats")}</div>
               <Focusable
                 role="tablist"
-                aria-label="Playtime Stats mode"
+                aria-label={t("playtimeMode")}
                 flow-children="left-right"
                 tabIndex={-1}
                 style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 4, minWidth: 0 }}
@@ -348,7 +352,7 @@ export function DeckyNativeRetroAchievementsCommunity({
               <div style={{ flex: "1 1 auto", minHeight: 0, display: "flex", flexDirection: "column" }}>
               {model.rows.map((row, index) => {
               const caption = playerCaption(row);
-              const duration = formatRetroAchievementsCommunityDuration(row.medianSeconds);
+              const duration = formatRetroAchievementsCommunityDuration(row.medianSeconds, (count, unit) => t(durationUnits[unit], { count }));
               return (
                 <div
                   key={row.id}
@@ -368,13 +372,13 @@ export function DeckyNativeRetroAchievementsCommunity({
                     <MilestoneIcon row={row} />
                   </div>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ color: palette.text, fontSize: 17, lineHeight: 1.2, fontWeight: 500 }}>{row.label}</div>
+                    <div style={{ color: palette.text, fontSize: 17, lineHeight: 1.2, fontWeight: 500 }}>{t(milestones[row.id])}</div>
                     {caption !== undefined && <div style={{ marginTop: 4, color: palette.muted, fontSize: 15, lineHeight: 1.2 }}>{caption}</div>}
                   </div>
                   {duration !== undefined && (
                     <div style={{ minWidth: 120, textAlign: "right" }}>
                       <div style={{ color: palette.text, fontSize: 19, lineHeight: 1.1, fontWeight: 650 }}>{duration}</div>
-                      <div style={{ marginTop: 4, color: palette.muted, fontSize: 13 }}>median time</div>
+                      <div style={{ marginTop: 4, color: palette.muted, fontSize: 13 }}>{t("medianTime")}</div>
                     </div>
                   )}
                 </div>
@@ -383,20 +387,20 @@ export function DeckyNativeRetroAchievementsCommunity({
               </div>
             {model.achievementsAvailableSince !== undefined && (
               <div style={{ padding: "12px 16px", color: palette.muted, textAlign: "center", fontSize: 14, borderTop: `1px solid ${palette.rule}` }}>
-                Achievements available since {formatAvailabilityDate(model.achievementsAvailableSince)}
+                {t("achievementsSinceDate", { date: formatAvailabilityDate(model.achievementsAvailableSince) })}
               </div>
             )}
             </div>
           </div>}
           {hasLatestMasters && <div style={{ minWidth: 0 }}>
             <div style={{ minHeight: 38, display: "flex", alignItems: "center", color: palette.text, fontSize: 18, fontWeight: 650 }}>
-              Latest Masters
+              {t("latestMasters")}
             </div>
             <div data-achievement-companion-native-community-masters-scroll="true" style={{ height: COMMUNITY_PANEL_BODY_HEIGHT, overflowY: "auto", overflowX: "hidden", borderRadius: 8, background: palette.panel, scrollbarWidth: "thin", scrollPaddingTop: 36 }}>
               <div data-achievement-companion-native-community-masters-header="true" style={{ position: "sticky", top: 0, zIndex: 1, minHeight: 30, display: "grid", gridTemplateColumns: "40px minmax(0, 1fr) 96px", alignItems: "center", gap: 8, padding: "4px 10px", color: palette.muted, background: "rgba(10, 14, 18, 0.96)", borderBottom: `1px solid ${palette.rule}`, boxSizing: "border-box", fontSize: 12, fontWeight: 650 }}>
                 <span style={{ textAlign: "right" }}>#</span>
-                <span>User</span>
-                <span style={{ textAlign: "right" }}>Mastered</span>
+                <span>{t("user")}</span>
+                <span style={{ textAlign: "right" }}>{t("masteredDate")}</span>
               </div>
               {visibleLatestMasters.map((master, index) => (
                 <LatestMasterRow

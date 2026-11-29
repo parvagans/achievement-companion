@@ -210,6 +210,20 @@ test("theme switching applies and removes only AC variables", () => {
   clearAchievementCompanionThemes();
   assert.equal(values.size, 0);
   assert.equal(dataset["acTheme"], undefined);
+
+  values.set("--steam-host-color", "#fff");
+  applyAchievementCompanionTheme(ownerDocument, "ac-steam");
+  assert.equal(values.get("--ac-background"), AC_STEAM_THEME_VARIABLES["--ac-background"]);
+  applyAchievementCompanionTheme(ownerDocument, "ac-steam-decky");
+  assert.equal(dataset["acTheme"], "ac-steam-decky");
+  assert.deepEqual([...values], [["--steam-host-color", "#fff"]]);
+
+  applyAchievementCompanionTheme(ownerDocument, "ac-steam");
+  assert.equal(values.get("--ac-background"), AC_STEAM_THEME_VARIABLES["--ac-background"]);
+  applyAchievementCompanionTheme(ownerDocument, "ac-steam-decky");
+  clearAchievementCompanionThemes();
+  assert.equal(dataset["acTheme"], undefined);
+  assert.deepEqual([...values], [["--steam-host-color", "#fff"]]);
 });
 
 test("Halloween and Galaxy retain readable text and distinct focus over raised surfaces", () => {

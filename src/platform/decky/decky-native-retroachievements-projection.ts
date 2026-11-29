@@ -39,6 +39,7 @@ export interface NativeRetroAchievementsProjection {
   readonly refreshedAt?: number;
   readonly sourceRevision?: string | undefined;
   readonly shortcutIdentity?: string;
+  readonly opticalDiscOwner?: string;
 }
 
 export type NativeRetroAchievementsProjectionResult =
@@ -100,6 +101,7 @@ export function shortcutIdentity(metadata: DeckySteamShortcutMetadata): string {
     metadata.exe,
     metadata.startDir,
     metadata.launchOptions ?? "",
+    ...(metadata.opticalDisc !== undefined ? [metadata.opticalDisc] : []),
   ]);
 }
 
@@ -309,7 +311,9 @@ export function createNativeRetroAchievementsProjectionLoader(
       }
 
       const projected = projectNativeRetroAchievementsDetail(appId, summary.gameId, mode, detailState.data);
-      const result = projected.status === "ready" ? { ...projected, shortcutIdentity: identity, sourceRevision: detailState.data.canonicalSourceRevision ?? dependencies.detailRevision?.(summary.gameId) } : projected;
+      const result = projected.status === "ready" ? { ...projected, shortcutIdentity: identity,
+        ...(metadata.opticalDisc !== undefined ? { opticalDiscOwner: metadata.opticalDisc.owner } : {}),
+        sourceRevision: detailState.data.canonicalSourceRevision ?? dependencies.detailRevision?.(summary.gameId) } : projected;
       if (result.status !== "ready") {
         return result;
       }
@@ -427,7 +431,8 @@ export function disposeDeckyNativeRetroAchievementsProjection(): void {
 
 /** A presentation alone cannot authorize a new process session. No provider request. */
 export async function verifyNativeProjectionLaunch(projection: NativeRetroAchievementsProjection | undefined): Promise<string | undefined> {
-  if (projection?.shortcutIdentity === undefined) return undefined;
+  if (projection?.shortcutIdentity === undefined || projection.opticalDiscOwner !== undefined) return undefined;
   const metadata = await loadDeckySteamShortcutMetadata(projection.appId);
-  return metadata?.exe && shortcutIdentity(metadata) === projection.shortcutIdentity ? projection.raGameId : undefined;
+  return metadata?.exe && metadata.opticalDisc === undefined
+    && shortcutIdentity(metadata) === projection.shortcutIdentity ? projection.raGameId : undefined;
 }

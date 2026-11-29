@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Read local metadata and achievements for one verified EmuDeck Xenia shortcut."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import runpy
+import stat
+import sys
+import tomllib
+from pathlib import Path
+
+
+# Isolated system Python does not include the plugin directory on its module search path.
+is_local_emulator_storage = runpy.run_path(str(
+  Path(__file__).resolve().parents[1] / "py_modules/backend/emulator_storage.py",
+))["is_local_emulator_storage"]
+
+
+_MAX_CONFIG_SIZE = 256 * 1024
+_MAX_GPD_SIZE = 16 * 1024 * 1024
+_PROFILE_ID = re.compile(r"[0-9A-Fa-f]{16}\Z")
+
+
+def _stamp(value: os.stat_result) -> tuple[int, int, int, int, int]:
+  return value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns, value.st_ctime_ns
+
+
+def _local_path(path: Path, home: Path) -> Path:
+  if not path.is_absolute():
+    raise ValueError("Xenia uses absolute local paths.")
+  resolved = path.resolve(strict=True)
+  if not is_local_emulator_storage(resolved, home):
+    raise ValueError("Path leaves the player's storage.")
+  return resolved
+
+
+def _stable_read(path: Path, maximum: int) -> bytes:
+  flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+  with os.fdopen(os.open(path, flags), "rb") as stream:
+    before = os.fstat(stream.fileno())
+    if not stat.S_ISREG(before.st_mode) or before.st_size > maximum:
+      raise ValueError("Unsupported Xenia file.")
+    data = stream.read(maximum + 1)
+    latest = os.open(path, flags)
+    try:
+      same_path = _stamp(os.fstat(latest)) == _stamp(before)
+    finally:
+      os.close(latest)
+    if len(data) != before.st_size or _stamp(os.fstat(stream.fileno())) != _stamp(before) or not same_path:
+      raise ValueError("Xenia changed the file during the read.")
+  return data
+
+
+def _selected_profile(document: dict) -> str | None:
+  profile = document.get("Profiles", {})
+  if not isinstance(profile, dict):
+    raise ValueError("Invalid Xenia profile settings.")
+  value = profile.get("logged_profile_slot_0_xuid", "")
+  if not isinstance(value, str):
+    raise ValueError("Invalid primary profile ID.")
+  if value in ("", "0000000000000000"):
+    return None
+  if not _PROFILE_ID.fullmatch(value):
+    raise ValueError("Invalid primary profile ID.")
+  return value.upper()
+
+
+def _portable_root(launcher: Path, home: Path) -> Path:
+  if launcher.parts[-4:] != ("Emulation", "tools", "launchers", "xenia.sh") or not launcher.is_file():
+    raise ValueError("Unsupported Xenia launcher.")
+  root = _local_path(launcher.parents[2] / "roms/xbox360", home)
+  if not (root / "portable.txt").is_file() or not (root / "xenia_canary.exe").is_file():
+    raise ValueError("Unsupported Xenia installation.")
+  return root
+
+
+def _profile_config(root: Path, home: Path) -> tuple[Path, bytes, str | None]:
+  config = _local_path(root / "xenia-canary.config.toml", home)
+  if config != root / "xenia-canary.config.toml":
+    raise ValueError("Unsupported Xenia configuration link.")
+  before = _stable_read(config, _MAX_CONFIG_SIZE)
+  document = tomllib.loads(before.decode("utf-8-sig"))
+  profile = _selected_profile(document)
+  storage = document.get("Storage", {})
+  if not isinstance(storage, dict) or storage.get("storage_root") or storage.get("content_root"):
+    raise ValueError("Custom Xenia storage is unsupported.")
+  return config, before, profile
+
+
+def _verified_launch(home: Path, launcher: Path, media: Path) -> tuple[Path, Path, Path]:
+  home = home.resolve(strict=True)
+  launcher = _local_path(launcher, home)
+  return home, _portable_root(launcher, home), _local_path(media, home)
+
+
+def _profile_gpd(home: Path, root: Path, profile: str, title_id: str) -> bytes:
+  expected = root / "content" / profile / "FFFE07D1" / "00010000" / profile / f"{title_id}.gpd"
+  progress = _local_path(expected, home)
+  if progress != expected:
+    raise ValueError("Linked Xenia profile data is unsupported.")
+  return _stable_read(progress, _MAX_GPD_SIZE)
+
+
+def _read_achievements(home: Path, launcher: Path, media: Path) -> dict:
+  home, root, media = _verified_launch(home, launcher, media)
+  config, before, profile = _profile_config(root, home)
+  tool_dir = Path(__file__).resolve().parent
+  media_reader = runpy.run_path(str(tool_dir / "ac-xenia-media.py"))
+  identity = _stamp(media.stat())
+  title_id = media_reader["read_title_id"](media)
+  if not isinstance(title_id, str) or not re.fullmatch(r"[0-9A-F]{8}", title_id):
+    raise ValueError("Invalid Xenia title ID.")
+  if profile is None:
+    return {"status": "unavailable", "reason": "needs-profile"}
+  try:
+    data = _profile_gpd(home, root, profile, title_id)
+  except FileNotFoundError:
+    return {"status": "unavailable", "reason": "needs-initialization"}
+  gpd_reader = runpy.run_path(str(tool_dir / "ac-xenia-gpd.py"))
+
+  def read_missing_icons(image_ids: set[int]) -> dict[int, memoryview]:
+    try:
+      resource = media_reader["read_title_resource"](media, title_id)
+      if resource is not None:
+        return gpd_reader["read_spa_images"](resource, image_ids)
+    except (OSError, ValueError, RuntimeError):
+      # Optional artwork can fail independently of the verified GPD progress.
+      pass
+    return {}
+
+  model = gpd_reader["parse_gpd"](data, expected_title_id=title_id, read_missing_icons=read_missing_icons)
+  if not model["achievements"]:
+    return {"status": "unavailable"}
+  if _stable_read(config, _MAX_CONFIG_SIZE) != before or _stamp(media.stat()) != identity:
+    return {"status": "unavailable"}
+  return {"status": "ready", "titleId": title_id, **model}
+
+
+def _read_game_info(home: Path, launcher: Path, media: Path) -> dict:
+  home, root, media = _verified_launch(home, launcher, media)
+  tool_dir = Path(__file__).resolve().parent
+  read_media_info = runpy.run_path(str(tool_dir / "ac-xenia-media.py"))["read_media_info"]
+  identity = _stamp(media.stat())
+  metadata = read_media_info(media)
+  title_id = metadata["titleId"]
+  if title_id == "FFFE07D1":
+    return {"status": "unavailable"}
+
+  # The XEX identity and version are available before the emulator creates a
+  # profile. The optional title name and icon come from the selected profile only.
+  try:
+    config, before, profile = _profile_config(root, home)
+    if profile is not None:
+      parse_game_info = runpy.run_path(str(tool_dir / "ac-xenia-gpd.py"))["parse_gpd_game_info"]
+      profile_metadata = parse_game_info(
+        _profile_gpd(home, root, profile, title_id),
+        expected_title_id=title_id,
+      )
+      if _stable_read(config, _MAX_CONFIG_SIZE) == before:
+        metadata.update(profile_metadata)
+  except (OSError, ValueError, RuntimeError):
+    pass
+
+  if _stamp(media.stat()) != identity:
+    return {"status": "unavailable"}
+  return {"status": "ready", **metadata}
+
+
+def _main() -> int:
+  if len(sys.argv) == 5 and sys.argv[4] == "--game-info":
+    read = _read_game_info
+  elif len(sys.argv) == 4:
+    read = _read_achievements
+  else:
+    return 2
+  try:
+    result = read(*map(Path, sys.argv[1:4]))
+  except (OSError, ValueError, RuntimeError):
+    # Keep paths and local profile identifiers out of the response.
+    result = {"status": "unavailable"}
+  print(json.dumps(result, ensure_ascii=True, separators=(",", ":")))
+  return 0
+
+
+if __name__ == "__main__":
+  sys.exit(_main())

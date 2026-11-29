@@ -10,6 +10,7 @@ import { readDeckyRaShortcutHashMatch, writeDeckyRaShortcutHashMatch } from "./d
 import {
   loadDeckySteamShortcutMetadata,
   loadDeckySteamShortcutRomHashInfo,
+  type DeckySteamShortcutRomHashInfo,
   type DeckySteamShortcutMetadata,
 } from "./decky-steam-shortcut-metadata";
 import { loadDeckyRetroAchievementsProviderConfig } from "./providers/retroachievements/config";
@@ -352,6 +353,7 @@ function parsePositiveAppId(value: string | undefined): number | undefined {
 function normalizeRetroAchievementsShortcutPlatform(
   shortcutMetadata: DeckySteamShortcutMetadata | undefined,
 ): string | undefined {
+  if (shortcutMetadata?.opticalDisc !== undefined) return "PlayStation 2";
   const labels = [shortcutMetadata?.platformTag, shortcutMetadata?.platformLabel, ...(shortcutMetadata?.tags ?? [])];
   const recognized = new Set(labels.flatMap((label) => {
     if (label === undefined) return [];
@@ -360,6 +362,16 @@ function normalizeRetroAchievementsShortcutPlatform(
   }));
   if (recognized.size > 1) return undefined;
   if (recognized.size === 1) return recognized.values().next().value;
+
+  // Manual PCSX2 shortcuts often have no console tag. The launcher selects
+  // the catalogue only. The backend must still read a ROM and match its hash.
+  const exe = shortcutMetadata?.exe?.trim().match(/^(?:"([^"]+)"|'([^']+)'|(\S+))/u);
+  const launcher = (exe?.[1] ?? exe?.[2] ?? exe?.[3])?.split(/[\\/]/u).at(-1);
+  const args = [shortcutMetadata?.exe?.trim().slice(exe?.[0]?.length ?? 0), shortcutMetadata?.launchOptions].join(" ");
+  if (/^pcsx2(?:-qt)?(?:\.sh|(?:[-_][a-z0-9._-]+)?\.appimage)?$/iu.test(launcher ?? "")
+    || (launcher?.toLowerCase() === "flatpak" && /(?:^|\s)net\.pcsx2\.PCSX2(?=$|\s)/u.test(args))) {
+    return "PlayStation 2";
+  }
   return normalizeRetroAchievementsPlatformLabel(labels[0]);
 }
 
@@ -1060,6 +1072,15 @@ function normalizeRetroAchievementsRomHashPreview(value: string | undefined): st
   return trimmed.length > 0 ? trimmed.slice(0, 12) : undefined;
 }
 
+export async function findDeckyPs2DiscMatch(
+  hash: string,
+): Promise<Pick<RetroAchievementsApiGameListCandidate, "gameId" | "title"> | undefined> {
+  const result = await loadRetroAchievementsGameListCandidatesForPlatform("PlayStation 2");
+  if (result.status !== "resolved" || Number(result.system.consoleId) !== 21) return undefined;
+  const matches = collectRetroAchievementsGameListCandidatesForHash(result.candidates, hash);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 async function loadRetroAchievementsGameListCandidatesForPlatform(
   shortcutPlatform: string | undefined,
 ): Promise<RetroAchievementsGameListCandidatesLoadResult> {
@@ -1364,9 +1385,21 @@ async function attemptRetroAchievementsShortcutHashResolution(
     system = undefined;
   }
   const consoleId = system !== undefined ? Number(system.consoleId) : undefined;
-  const hashInfo = consoleId !== undefined && Number.isInteger(consoleId)
-    ? await loadDeckySteamShortcutRomHashInfo(appId, consoleId)
-    : undefined;
+  const disc = shortcutMetadata.opticalDisc;
+  const hashInfo: DeckySteamShortcutRomHashInfo | undefined = disc !== undefined
+    ? {
+      appId,
+      shortcutRomPathDetected: disc.savedHash !== undefined,
+      shortcutRomPathSource: "saved-disc-match",
+      romHashAttempted: false,
+      romHashStatus: disc.savedHash === undefined ? "skipped" : "resolved",
+      ...(disc.savedHash !== undefined
+        ? { romHashAlgorithm: "rcheevos", romHash: disc.savedHash }
+        : { hashResolverSkippedReason: "disc-match-required" }),
+    }
+    : consoleId !== undefined && Number.isInteger(consoleId)
+      ? await loadDeckySteamShortcutRomHashInfo(appId, consoleId)
+      : undefined;
   const romHashPrefix = normalizeRetroAchievementsRomHashPreview(hashInfo?.romHash);
   const hashResolverAttempted = true;
 
@@ -1455,7 +1488,7 @@ async function attemptRetroAchievementsShortcutHashResolution(
     };
   }
 
-  // A resolved hash can only exist after the platform produced a console ID.
+  // An optical binding reuses the catalogue; its stored hash does not attest to a running disc.
   const resolvedPlatform = shortcutPlatform!;
   const verifiedHashMatch = system === undefined ? undefined : readDeckyRaShortcutHashMatch(
     shortcutMetadata,
@@ -1829,6 +1862,20 @@ async function resolveSummaryFromRetroAchievementsShortcut(
       appId,
       shortcutMetadata,
     );
+    if (shortcutPlatform === "PlayStation 2") {
+      void deckyDiagnosticLogger.record({
+        event: "ps2_shortcut_resolution",
+        appId,
+        matchSource: shortcutMetadata?.opticalDisc === undefined ? "file" : "saved-disc",
+        ...(hashResolution.status === "mapped" ? { gameId: hashResolution.raGameId } : { errorKind:
+          hashResolution.status === "error" ? "resolution-error" : hashResolution.reason }),
+        ...(hashResolution.status === "error" ? {} : {
+          romPathDetected: hashResolution.shortcutRomPathDetected,
+          ...(hashResolution.romHashStatus !== undefined ? { hashOutcome: hashResolution.romHashStatus } : {}),
+          ...(hashResolution.raHashLookupStatus !== undefined ? { catalogueOutcome: hashResolution.raHashLookupStatus } : {}),
+        }),
+      });
+    }
     const resolvedHashResolutionSkipReason =
       hashResolution.status === "skipped"
         ? hashResolution.hashResolverSkippedReason ?? hashResolution.reason
@@ -2303,10 +2350,12 @@ async function loadDeckyGamePageAchievementSummaryImpl(
     return inFlight;
   }
 
+  let isOpticalShortcut = false;
   const loadPromise: Promise<GamePageAchievementSummary> = (async () => {
     markAchievementCompanionGamePageAchievementSummaryFetchStarted(appId);
     let steamUnavailableSummary: GamePageAchievementSummary | undefined;
     const shortcutMetadata = await loadDeckySteamShortcutMetadata(appId);
+    isOpticalShortcut = shortcutMetadata?.opticalDisc !== undefined;
 
     if (shortcutMetadata !== undefined) {
       const shortcutPlatform =
@@ -2423,7 +2472,7 @@ async function loadDeckyGamePageAchievementSummaryImpl(
   try {
     const summary = await loadPromise;
     // An invalidated request may still finish; it must not repopulate the cache.
-    if (gamePageAchievementSummaryInFlight.get(appId) === loadPromise) {
+    if (!isOpticalShortcut && gamePageAchievementSummaryInFlight.get(appId) === loadPromise) {
       gamePageAchievementSummaryCache.set(appId, {
         storedAt: Date.now(),
         sourceRevision: summary.status === "ready" ? summary.sourceRevision : undefined,

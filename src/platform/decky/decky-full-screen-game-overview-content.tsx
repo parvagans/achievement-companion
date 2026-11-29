@@ -11,6 +11,7 @@ import { registerDeckyFullscreenPopupCancel } from "./decky-full-screen-popup-st
 import { beginDeckyCompactPopup } from "./decky-compact-popup-state";
 import { requestDeckySteamGamepadFocusAfterMount, takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
 import { scrollDeckyFocusTargetToTop } from "./decky-focus-scroll";
+import { DeckyNativeProviderMenuButton } from "./decky-native-provider-menu-button";
 import { openDeckyStandardModal } from "./decky-standard-modal";
 import { DeckyCompletionProgressBar, type DeckyCompletionProgressBarTone } from "./decky-completion-progress-bar";
 import { DeckyAchievementTypeBadge } from "./decky-achievement-type-badge";
@@ -280,6 +281,13 @@ export function DeckyOverviewMenuButton({ label, displayLabel, items, compact = 
     focusGeneration.current += 1;
     setFocused(false);
   };
+  if (deckyDialogButton && compact) return <DeckyNativeProviderMenuButton
+    label={label}
+    preferredFocus={preferredFocus}
+    elementRef={(node) => { triggerRef.current = node as HTMLDivElement | null; elementRef?.(triggerRef.current); }}
+    onFocused={focus}
+    onSelect={openMenu}
+  />;
   if (deckyDialogButton) return <DialogButton ref={(node) => { triggerRef.current = node; elementRef?.(node); }} onClick={openMenu}
     style={{ flex: "0 0 160px", fontSize: 15, height: 40, minWidth: 160, padding: "0 12px", width: 160 }}>
     {displayLabel ?? label}

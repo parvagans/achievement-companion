@@ -1,0 +1,135 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { setDeckyBackendCallImplementationForTests } from "../src/platform/decky/decky-backend-bridge";
+import { buildAchievementQueries } from "../src/platform/decky/decky-native-steam-achievement-queries";
+import {
+  loadDeckyShadPs4NativeProjection, shadPs4NativeAchievementQueryAdapter,
+} from "../src/platform/decky/providers/shadps4/native-projection";
+import { loadLocalComponent } from "./helpers/render-decky-component";
+
+const appId = 3_400_000_042;
+const viewer = "76561198000000000";
+const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO9R5XkAAAAASUVORK5CYII=";
+const platinum = { id: "NPWR12345_00:0", title: "Platinum earned", description: "Earn all base trophies.",
+  grade: "platinum", hidden: false, unlocked: true, unlockedAt: 1_760_000_000, iconUrl: png };
+const expansion = { ...platinum, id: "NPWR12345_00:127", title: "Expansion trophy", grade: "gold",
+  unlocked: false, groupId: 0, groupTitle: "Expansion" };
+
+function matched(trophies: readonly unknown[]) {
+  return { status: "matched", appId, titleId: "CUSA98765", title: "A PS4 title", trophies };
+}
+
+test("PS4 projection uses selected verified data, earned art, and unique group keys", async (context) => {
+  let payload: unknown = matched([platinum, expansion]);
+  const responses: Array<{ method: string; params: unknown }> = [];
+  setDeckyBackendCallImplementationForTests(async <T>(method: string, params: unknown) => {
+    responses.push({ method, params });
+    return payload as T;
+  });
+  context.after(() => setDeckyBackendCallImplementationForTests(undefined));
+  const projection = await loadDeckyShadPs4NativeProjection(appId, viewer);
+  assert.ok(projection);
+  assert.deepEqual(responses, [{ method: "get_shadps4_shortcut_trophies", params: { appid: String(appId), steamId64: viewer } }]);
+  assert.equal(projection.platinumEarned, true);
+  assert.equal(projection.model.vecHighlight[0]?.strImage, png);
+  assert.equal(projection.model.vecHighlight[0]?.rtUnlocked, 1_760_000_000);
+  assert.equal(projection.model.vecUnachieved[0]?.rtUnlocked, 0);
+  assert.equal(projection.querySubsets[0]?.name, "Expansion");
+  const query = buildAchievementQueries(appId, viewer, projection.queryBase, projection.querySubsets,
+    shadPs4NativeAchievementQueryAdapter);
+  assert.deepEqual(query?.map((entry) => entry.queryKey[2]), ["schema", "user_achievements"]);
+
+  for (const invalid of [
+    { ...matched([platinum]), appId: appId + 1 },
+    matched([platinum, platinum]),
+    matched([{ ...expansion, id: "NPWR12345_00:128" }]),
+    matched([{ ...platinum, iconUrl: "file:///tmp/trophy.png" }]),
+    matched([]),
+    { status: "unavailable" },
+  ]) {
+    payload = invalid;
+    assert.equal(await loadDeckyShadPs4NativeProjection(appId, viewer), undefined);
+  }
+});
+
+test("PS4 collection projects all verified sets on one shortcut with distinct native groups", async (context) => {
+  const second = { ...platinum, id: "NPWR12346_00:0", setTitle: "Second game", unlocked: false };
+  const third = { ...platinum, id: "NPWR12347_00:0", setTitle: "Third game" };
+  setDeckyBackendCallImplementationForTests(async <T>() => matched([platinum, second, third]) as T);
+  context.after(() => setDeckyBackendCallImplementationForTests(undefined));
+  const projection = await loadDeckyShadPs4NativeProjection(appId, viewer);
+  assert.ok(projection);
+  assert.equal(projection.model.nTotal, 3);
+  assert.equal(projection.model.nAchieved, 2);
+  assert.equal(projection.queryBase.nTotal, 1);
+  assert.deepEqual(projection.querySubsets.map(({ name, model }) => [name, model.nTotal, model.nAchieved]), [
+    ["Second game", 1, 0],
+    ["Third game", 1, 1],
+  ]);
+});
+
+test("PS4 badge opens Steam’s trophy route for the active shortcut and returns focus", async (context) => {
+  setDeckyBackendCallImplementationForTests(async <T>() => matched([platinum, expansion]) as T);
+  context.after(() => setDeckyBackendCallImplementationForTests(undefined));
+  const projection = await loadDeckyShadPs4NativeProjection(appId, viewer);
+  assert.ok(projection);
+
+  const navigations: string[] = [];
+  const focusTargets: unknown[] = [];
+  const { exports } = loadLocalComponent("src/platform/decky/providers/shadps4/library.ts", {
+    "@decky/ui": { Navigation: { Navigate: (route: string) => navigations.push(route) } },
+    "../../decky-steam-gamepad-focus": { requestDeckySteamGamepadFocusAfterMount: (target: unknown) => focusTargets.push(target) },
+    "./native-projection": { loadDeckyShadPs4NativeProjection: async () => projection },
+  });
+  assert.equal(exports.isDeckyShadPs4ShortcutCandidate({
+    strShortcutExe: '"/home/deck/Applications/Shadps4-qt.AppImage"',
+  }), true);
+  assert.equal(exports.isDeckyShadPs4ShortcutCandidate({
+    strShortcutExe: '"/home/deck/Applications/shadps4"', strShortcutLaunchOptions: "CUSA00123",
+  }), true);
+  assert.equal(exports.isDeckyShadPs4ShortcutCandidate({
+    strShortcutExe: "/bin/bash", strShortcutLaunchOptions: '-c "/home/deck/Emulation/tools/launchers/shadps4.sh"',
+  }), false);
+  const badge = exports.resolveDeckyShadPs4LibraryBadgePresentation(projection);
+  assert.equal(badge.provider, "shadps4");
+  assert.equal(badge.statusLabel, "PLATINUM");
+  assert.equal(badge.progress, 0.5, "DLC trophies still count toward total progress");
+
+  let active = true;
+  exports.loadDeckyShadPs4LibraryProjection({ appId, identity: "PS4 shortcut", viewer, isCurrent: () => active }, () => undefined);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(exports.openDeckyShadPs4LibraryTrophies(String(appId + 1)), undefined);
+  const route = "/library/app/" + appId + "/achievements/my/individual";
+  assert.equal(exports.openDeckyShadPs4LibraryTrophies(String(appId)), route);
+  const badgeElement = {};
+  exports.restoreDeckyShadPs4LibraryBadgeFocus(String(appId), badgeElement);
+  assert.deepEqual(focusTargets, [badgeElement]);
+  active = false;
+  assert.equal(exports.openDeckyShadPs4LibraryTrophies(String(appId)), undefined);
+  assert.deepEqual(navigations, [route]);
+});
+
+test("PS4 preserves the launch-once reason only for verified initialization failures", async (context) => {
+  let response: unknown;
+  setDeckyBackendCallImplementationForTests(async <T>() => response as T);
+  context.after(() => setDeckyBackendCallImplementationForTests(undefined));
+  const { exports } = loadLocalComponent("src/platform/decky/providers/shadps4/library.ts", {
+    "@decky/ui": { Navigation: {} },
+    "react": {
+      useCallback: (callback: () => unknown) => callback,
+      useSyncExternalStore: (_subscribe: unknown, read: () => unknown) => read(),
+      useMemo: (resolve: () => unknown) => resolve(),
+    },
+    "./native-projection": { loadDeckyShadPs4NativeProjection },
+    "../../decky-steam-gamepad-focus": {},
+  });
+  for (const reason of ["bad-media", "needs-initialization"]) {
+    response = { status: "unavailable", reason };
+    exports.loadDeckyShadPs4LibraryProjection({ appId, viewer, identity: reason, isCurrent: () => true },
+      () => assert.fail("PS4 setup status published trophies"));
+    await new Promise(resolve => setImmediate(resolve));
+    const badge = exports.useDeckyShadPs4LibraryBadge(String(appId));
+    assert.equal(badge.ready, false);
+    assert.equal(badge.notice, reason === "needs-initialization" ? "Launch once in shadPS4 to initialize trophies." : undefined);
+  }
+});

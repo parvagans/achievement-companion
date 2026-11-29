@@ -16,7 +16,7 @@
       "emulation",
       "steam deck"
     ],
-    "description": "Bring RetroAchievements and Steam achievement progress directly into Game Mode, with unlock history, game stats, achievement tracking, and compact or full-screen controller-friendly views.",
+    "description": "Track Steam and RetroAchievements progress in Game Mode with unlock history, game stats, and controller-friendly compact and full-screen views. See local PS3 and PS4 trophies and Xbox 360 achievements on supported Steam library shortcuts.",
     "image": "https://raw.githubusercontent.com/parvagans/achievement-companion/main/docs/screenshots/readme/ra-native-steam-achievements.png"
   },
   "flags": []

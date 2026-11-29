@@ -5,7 +5,7 @@ import { createUpNextPinAction } from "./decky-up-next-pin-action";
 import { isAchievementCompleteForPin } from "./decky-game-overview-recommendations";
 import { useDeckyUpNextSnapshot } from "./decky-up-next-snapshot";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
-import { Focusable, useQuickAccessVisible, type GamepadEvent } from "@decky/ui";
+import { Field, Focusable, PanelSection, ProgressBar, useQuickAccessVisible, type GamepadEvent } from "@decky/ui";
 import type { ResourceState } from "@core/cache";
 import type { GameDetailSnapshot, RecentlyPlayedGame } from "@core/domain";
 import type { RetroAchievementsAchievementMode } from "@core/settings";
@@ -13,6 +13,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { getSteamHuntersGameEnrichment } from "../../providers/steamhunters";
 import { loadDeckyGameDetailState, loadDeckySteamHuntersEnrichedGameDetail } from "./decky-app-services";
 import type { CompactAchievementTarget } from "./decky-compact-achievement-model";
+import { DeckyNativeProviderMenuButton } from "./decky-native-provider-menu-button";
 import { DeckyGameArtwork } from "./decky-game-artwork";
 import { buildSteamPinMenu } from "./decky-steam-pin-menu";
 import { useDeckyGameOverviewPreferences } from "./decky-game-overview-preferences";
@@ -65,6 +66,7 @@ export interface DeckyCompactUpNextFocusTargetProps {
 
 export interface DeckyCompactUpNextCardProps {
   readonly providerId: string;
+  readonly native?: boolean;
   readonly games: readonly RecentlyPlayedGame[];
   readonly activeGameId?: string;
   readonly achievementMode: RetroAchievementsAchievementMode;
@@ -126,7 +128,7 @@ function SecondaryAction({ label, children, onActivate, onCancel, targetProps, a
 }
 
 export function DeckyCompactUpNextCard({
-  providerId, games, activeGameId, achievementMode,
+  providerId, native = false, games, activeGameId, achievementMode,
   onOpenAchievementDetail, onOpenAchievements, onCancel, getFocusTargetProps,
 }: DeckyCompactUpNextCardProps): JSX.Element | null {
   const candidates = useMemo(() => selectDeckyCompactUpNextCandidates({ providerId, games, ...(activeGameId !== undefined ? { activeGameId } : {}) }), [activeGameId, games, providerId]);
@@ -322,12 +324,87 @@ export function DeckyCompactUpNextCard({
       : model?.outcome.kind === "all-hidden" ? "All suggestions hidden"
         : model?.outcome.kind === "empty" ? "No eligible recommendations right now." : undefined;
 
+  const recommendationFooterActions = !recommendationActionable || suggestion === undefined || !recommendationFocused ? {} : {
+          onSecondaryActionDescription: "Skip",
+          onOptionsActionDescription: "List",
+          onSecondaryButton: (event: GamepadEvent) => { event.preventDefault(); event.stopPropagation(); if (!event.detail.is_repeat) skip(); },
+          onOptionsButton: (event: GamepadEvent) => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (!event.detail.is_repeat) {
+              if (recommendationRef.current !== null) recommendationTargetProps.onActivated(recommendationRef.current);
+              openAchievements();
+            }
+          },
+        };
+  const displayArtwork = artworkUrl !== undefined || displayedGame.appid !== undefined
+    ? <DeckyGameArtwork compact size={46} title={displayedGame.title}
+      {...(artworkUrl !== undefined ? { src: artworkUrl } : {})}
+      {...(displayedGame.appid !== undefined ? { steamAppId: displayedGame.appid } : {})} />
+    : <Initials title={displayedGame.title} />;
+
+  if (native) {
+    const count = formatCount(progress.unlockedCount, progress.totalCount);
+    const summary = [
+      providerId === "retroachievements" ? displayedGame.platformLabel : undefined,
+      count,
+      completionPercent === undefined ? undefined : `${completionPercent}%`,
+    ].filter(Boolean).join(" · ");
+    const suggested = suggestion?.achievement;
+    const optionTarget = getFocusTargetProps("options", currentGame.gameId);
+    const pinTarget = pinAction === undefined ? undefined : getFocusTargetProps("pin", currentGame.gameId);
+    return <Focusable data-ac-compact-up-next={providerId} data-ac-native-compact-up-next="true"
+      flow-children="column" tabIndex={-1} onCancel={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onCancel();
+      }}>
+      <PanelSection title={suggestion === undefined ? "Up Next" : recommendationLabel}>
+        <Field label={displayedGame.title} description={summary} icon={displayArtwork} focusable={false} childrenLayout="below">
+          {completionPercent === undefined ? null : <ProgressBar nProgress={completionPercent} focusable={false} />}
+        </Field>
+        {recommendationActionable ? <DeckyNativeProviderMenuButton
+          label={suggested?.title ?? statusText ?? "Up Next"}
+          ariaLabel={recommendationsUnavailable ? "Recommendations unavailable. Retry" : undefined}
+          description={suggested?.description}
+          iconSrc={suggested?.badgeImageUrl}
+          actionDescription={suggested !== undefined ? "Details" : recommendationsUnavailable ? "Retry" : "Restore Suggestions"}
+          elementRef={(node) => {
+            recommendationRef.current = node as HTMLDivElement | null;
+            recommendationTargetProps.elementRef?.(recommendationRef.current);
+          }}
+          preferredFocus={recommendationTargetProps.preferredFocus}
+          onFocused={(node) => { setRecommendationFocused(true); recommendationTargetProps.onFocused(node); }}
+          footerActions={{ ...recommendationFooterActions, onGamepadBlur: () => setRecommendationFocused(false) }}
+          onSelect={activateRecommendation}
+        /> : <Field {...{ role: "status" }} label={loading ? "Loading Up Next" : statusText} focusable={false} />}
+        <DeckyNativeProviderMenuButton label="Achievements" ariaLabel={`View achievements for ${currentGame.title}`}
+          elementRef={(node) => {
+            achievementsRef.current = node as HTMLDivElement | null;
+            achievementsTargetProps.elementRef?.(achievementsRef.current);
+          }}
+          preferredFocus={achievementsTargetProps.preferredFocus} onFocused={achievementsTargetProps.onFocused}
+          onSelect={(node) => { achievementsTargetProps.onActivated(node); openAchievements(); }}
+        />
+        {pinAction === undefined || pinTarget === undefined ? null : <DeckyNativeProviderMenuButton
+          label={pinAction.label} ariaLabel={pinAction.pinned ? "Unpin achievement" : "Pin achievement"}
+          elementRef={pinTarget.elementRef} preferredFocus={pinTarget.preferredFocus} onFocused={pinTarget.onFocused}
+          onSelect={(node) => { pinTarget.onActivated(node); pinAction.activate(); }}
+        />}
+        <DeckyOverviewMenuButton label="Suggestion options" items={menuItems} compact deckyDialogButton preserveCompactSession
+          preferredFocus={optionTarget.preferredFocus}
+          {...(optionTarget.elementRef === undefined ? {} : { elementRef: optionTarget.elementRef })}
+          onActivated={optionTarget.onActivated} onFocused={optionTarget.onFocused} />
+      </PanelSection>
+    </Focusable>;
+  }
+
   const RecommendationContainer = recommendationActionable ? Focusable : "div";
   return <section data-ac-compact-up-next={providerId} style={{ display: "flex", flexDirection: "column", gap: theme.compactProfileSpacing.content, minWidth: 0 }}>
     <div style={{ width: "100%", minWidth: 0, padding: 10, display: "flex", flexDirection: "column", gap: 8, boxSizing: "border-box", borderRadius: theme.radius.medium,
       border: `1px solid ${theme.color.borderSubtle}`, background: theme.surface.contentCard, color: theme.color.textPrimary }}>
       <div style={{ display: "grid", gridTemplateColumns: "46px minmax(0, 1fr)", alignItems: "center", gap: 9, minWidth: 0 }}>
-        {artworkUrl !== undefined || displayedGame.appid !== undefined ? <DeckyGameArtwork compact size={46} title={displayedGame.title} {...(artworkUrl !== undefined ? { src: artworkUrl } : {})} {...(displayedGame.appid !== undefined ? { steamAppId: displayedGame.appid } : {})} /> : <Initials title={displayedGame.title} />}
+        {displayArtwork}
         <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
           <strong title={displayedGame.title} style={{ ...lineClamp(2), fontSize: theme.type.fullscreen.title, fontWeight: 800, lineHeight: 1.2 }}>{displayedGame.title}</strong>
           {providerId === "retroachievements" && displayedGame.platformLabel ? <span style={{ ...lineClamp(1), color: theme.color.textMuted, fontSize: theme.type.compact.metadata, lineHeight: 1.2 }}>{displayedGame.platformLabel}</span> : null}
@@ -343,19 +420,7 @@ export function DeckyCompactUpNextCard({
       <RecommendationContainer role={recommendationActionable ? "button" : "status"} tabIndex={recommendationActionable ? 0 : -1} aria-label={recommendationsUnavailable ? "Recommendations unavailable. Retry" : suggestion === undefined ? statusText ?? "Loading recommendation" : `${suggestion.achievement.title}. ${suggestion.achievement.description ?? ""}`}
         {...(recommendationActionable ? { noFocusRing: true, preferredFocus: recommendationTargetProps.preferredFocus } : {})} ref={(node) => { recommendationRef.current = node; recommendationTargetProps.elementRef?.(recommendationActionable ? node : null); }}
         {...(recommendationActionable ? { onActivate: activateRecommendation, onClick: activateRecommendation, onOKActionDescription: suggestion !== undefined ? "Details" : recommendationsUnavailable ? "Retry" : "Restore Suggestions" } : {})} {...(recommendationActionable ? { onCancel } : {})}
-        {...(!recommendationActionable || suggestion === undefined || !recommendationFocused ? {} : {
-          onSecondaryActionDescription: "Skip",
-          onOptionsActionDescription: "List",
-          onSecondaryButton: (event: GamepadEvent) => { event.preventDefault(); event.stopPropagation(); if (!event.detail.is_repeat) skip(); },
-          onOptionsButton: (event: GamepadEvent) => {
-            event.preventDefault();
-            event.stopPropagation();
-            if (!event.detail.is_repeat) {
-              if (recommendationRef.current !== null) recommendationTargetProps.onActivated(recommendationRef.current);
-              openAchievements();
-            }
-          },
-        })}
+        {...recommendationFooterActions}
         {...(recommendationActionable ? { onGamepadFocus: () => {
           setRecommendationFocused(true);
           if (recommendationRef.current !== null) {
