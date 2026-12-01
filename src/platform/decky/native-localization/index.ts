@@ -1,9 +1,12 @@
+import type { NativeSteamLanguage } from "@core/settings";
+import { readDeckySettings } from "../decky-settings";
 import { german } from "./de";
 import { english } from "./en";
 import { spanish } from "./es";
 import { polish } from "./pl";
+import { russian } from "./ru";
 
-const catalogs = { en: english, de: german, es: spanish, pl: polish };
+const catalogs = { en: english, de: german, es: spanish, pl: polish, ru: russian } satisfies Record<Exclude<NativeSteamLanguage, "auto">, Record<keyof typeof english, string>>;
 
 export type NativeSteamLocale = keyof typeof catalogs;
 export type NativeSteamMessage = keyof typeof english;
@@ -15,16 +18,19 @@ function normalizeLanguage(value: unknown): string {
   return typeof value === "string" ? value.trim().toLowerCase().split(/[-_]/u)[0] ?? "" : "";
 }
 
-/** Use the Chromium language signal Decky Loader reads in Steam's frontend. */
+/** Use the plugin preference, or the language signal Decky Loader reads in Steam. */
 export function readNativeSteamLocale(
   source: NativeWindow | undefined = typeof window === "undefined" ? undefined : window,
 ): NativeSteamLocale {
+  const preference = readDeckySettings().nativeSteamLanguage;
+  if (preference !== "auto") return preference;
   try {
     const language = normalizeLanguage(source?.navigator?.language)
       || normalizeLanguage(source?.document?.documentElement?.lang);
     if (language === "de" || language === "german") return "de";
     if (language === "es" || language === "spanish" || language === "latam") return "es";
-    return language === "pl" || language === "polish" ? "pl" : "en";
+    if (language === "pl" || language === "polish") return "pl";
+    return language === "ru" || language === "russian" ? "ru" : "en";
   } catch {
     return "en";
   }
@@ -35,8 +41,14 @@ const numbers = {
   de: new Intl.NumberFormat("de"),
   es: new Intl.NumberFormat("es"),
   pl: new Intl.NumberFormat("pl"),
+  ru: new Intl.NumberFormat("ru"),
 };
-const plurals = { de: new Intl.PluralRules("de"), es: new Intl.PluralRules("es"), pl: new Intl.PluralRules("pl") };
+const plurals = {
+  de: new Intl.PluralRules("de"),
+  es: new Intl.PluralRules("es"),
+  pl: new Intl.PluralRules("pl"),
+  ru: new Intl.PluralRules("ru"),
+};
 
 export function formatNativeSteamNumber(value: number, locale = readNativeSteamLocale()): string {
   return numbers[locale].format(value);
@@ -47,7 +59,7 @@ export function formatNativeSteamDate(
   options: Intl.DateTimeFormatOptions,
   locale = readNativeSteamLocale(),
 ): string {
-  return date.toLocaleDateString(locale === "en" ? undefined : locale, options);
+  return date.toLocaleDateString(locale === "en" && readDeckySettings().nativeSteamLanguage === "auto" ? undefined : locale, options);
 }
 
 export function nativeSteamText(key: NativeSteamMessage, values?: MessageValues, locale = readNativeSteamLocale()): string {

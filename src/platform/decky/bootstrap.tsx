@@ -27,6 +27,8 @@ import {
   GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_OPTIONS,
   GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_OPTIONS,
   GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS,
+  NATIVE_STEAM_LANGUAGE_OPTIONS,
+  type NativeSteamLanguage,
   type GamePageUpNextPreview,
   type AchievementCompanionSettings,
   ACHIEVEMENT_COMPANION_THEME_OPTIONS,
@@ -597,6 +599,42 @@ function PluginSettingsDisclosure({
       </span>
     </Focusable>
   );
+}
+
+const nativeSteamLanguageLabels: Record<NativeSteamLanguage, string> = {
+  auto: "Follow Steam",
+  en: "English",
+  de: "Deutsch",
+  es: "Español",
+  pl: "Polski",
+  ru: "Русский",
+};
+
+function NativeSteamLanguageDropdown({ value, native = false }: {
+  readonly value: NativeSteamLanguage;
+  readonly native?: boolean;
+}): JSX.Element {
+  const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
+  return <DeckyAppearanceSettingsRow native={native}>
+    <DropdownItem
+      {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
+      layout="inline"
+      bottomSeparator={native ? "standard" : "none"}
+      childrenContainerWidth="max"
+      label="Native Steam language"
+      description="Only affects Achievement Companion text in Steam."
+      selectedOption={value}
+      menuLabel="Native Steam language"
+      onMenuWillOpen={openGuardedMenu}
+      rgOptions={NATIVE_STEAM_LANGUAGE_OPTIONS.map((data) => ({ data, label: nativeSteamLanguageLabels[data] }))}
+      onChange={({ data }) => {
+        const nativeSteamLanguage = NATIVE_STEAM_LANGUAGE_OPTIONS.find((option) => option === data);
+        if (nativeSteamLanguage !== undefined && nativeSteamLanguage !== value) {
+          void saveDeckySettings({ ...readDeckySettings(), nativeSteamLanguage });
+        }
+      }}
+    />
+  </DeckyAppearanceSettingsRow>;
 }
 
 function GamePageUpNextDisplayDropdown({ mode, disabled, setting, label, native = false }: {
@@ -2060,6 +2098,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
               appearance={<>
                 <PanelSection><ThemeDropdown selectedTheme={settings.theme} native onThemeSaved={returnToLegacyAppearance} /></PanelSection>
                 <PanelSection title="Game Page Badge"><GamePageBadgeSettingsFields settings={settings} native /></PanelSection>
+                <PanelSection><NativeSteamLanguageDropdown value={settings.nativeSteamLanguage} native /></PanelSection>
                 <PanelSection><DeckyResetAppearanceButton compact native onReset={() => returnToLegacyAppearance(readDeckySettings().theme)} /></PanelSection>
               </>}
             />
@@ -2206,6 +2245,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                         >{gamePageBadgeSettingsExpanded ? "▴" : "▾"}</Field>
                       </PanelSectionRow>
                       {gamePageBadgeSettingsExpanded ? <GamePageBadgeSettingsFields settings={settings} /> : null}
+                      <NativeSteamLanguageDropdown value={settings.nativeSteamLanguage} />
                       <DeckyResetAppearanceButton compact />
                     </div>
                   </PanelSection>

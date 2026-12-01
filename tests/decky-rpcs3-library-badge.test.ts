@@ -42,11 +42,13 @@ test("RPCS3 badge distinguishes active progress, completion, and Platinum with u
   assert.equal(resolveDeckyRpcs3LibraryBadgePresentation(trophies(6, 5)), undefined);
 });
 
-test("Classic trophy badge shares the trophy icon and renders completion check only for a full set", () => {
+test("Classic console badges use their own logos and renders completion check only for a full set", () => {
   const { exports } = loadLocalComponent("src/platform/decky/decky-game-page-achievement-badge-theme.tsx", {
     "./assets/steam.svg": "steam.svg",
     "./assets/info.svg": "info.svg",
-    "./assets/trophy-filled.svg": "trophy.svg",
+    "./assets/achievement-badge/ps3.svg": "ps3.svg",
+    "./assets/achievement-badge/ps4.svg": "ps4.svg",
+    "./assets/achievement-badge/xbox-360.svg": "xbox-360.svg",
     "./decky-game-status-icon": { DeckyGameStatusIcon: () => null },
     "./providers/retroachievements/icon": { RETROACHIEVEMENTS_PROVIDER_ICON_SRC: "ra.png" },
   });
@@ -55,7 +57,10 @@ test("Classic trophy badge shares the trophy icon and renders completion check o
     presentation: resolveDeckyRpcs3LibraryBadgePresentation(trophies(earned, 5, platinumEarned)),
     size: "small",
   }));
-  assert.match(render(4), /src="trophy.svg"/u);
+  assert.match(render(4), /src="ps3.svg"/u);
+  assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("shadps4", "perfected"), "ps4.svg");
+  assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("xenia", "in-progress"), "xbox-360.svg");
+  assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("xenia", "loading"), "info.svg");
   assert.match(render(4), /IN PROGRESS.*4 \/ 5/u);
   const platinum = render(4, true);
   assert.match(platinum, /PLATINUM.*4 \/ 5/u);
@@ -73,7 +78,7 @@ test("Minimal RPCS3 badge uses the shared compact shell and identifies the local
       resolveDeckyGamePageAchievementBadgeProviderIconUrl: (provider: string, variant: string) => {
         assert.equal(provider, "rpcs3");
         assert.equal(variant, "in-progress");
-        return "trophy.svg";
+        return "ps3.svg";
       },
     },
   });
@@ -83,7 +88,7 @@ test("Minimal RPCS3 badge uses the shared compact shell and identifies the local
     size: "small",
   }));
   assert.match(markup, /data-ac-game-page-badge-style="minimal"/u);
-  assert.match(markup, /data-ac-game-page-badge-provider-icon="rpcs3" src="trophy.svg"/u);
+  assert.match(markup, /data-ac-game-page-badge-provider-icon="rpcs3" src="ps3.svg" width="27" height="15"/u);
   assert.match(markup, /IN PROGRESS.*>4\/5</u);
 });
 

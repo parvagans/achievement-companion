@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { NATIVE_HIDDEN_ACHIEVEMENT_ICON } from "../src/platform/decky/decky-native-steam-achievement-conversion";
 import test, { type TestContext } from "node:test";
-import { createElement } from "react";
+import { createElement, forwardRef, type HTMLAttributes } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { setDeckyBackendCallImplementationForTests } from "../src/platform/decky/decky-backend-bridge";
 import { buildAchievementQueries } from "../src/platform/decky/decky-native-steam-achievement-queries";
@@ -160,10 +160,11 @@ test("the Xenia badge opens the matching native list only while its verified lib
   assert.equal(projection.titleId, TITLE_ID);
 
   const routes: string[] = [];
+  const restored: unknown[] = [];
   const { exports } = loadLocalComponent("src/platform/decky/providers/xenia/library-badge.ts", {
     "@decky/ui": { Navigation: { Navigate: (route: string) => routes.push(route) } },
     "./library-projection": { readDeckyXeniaLibraryProjection },
-    "../../decky-steam-gamepad-focus": {},
+    "../../decky-steam-gamepad-focus": { requestDeckySteamGamepadFocusAfterMount: (element: unknown) => restored.push(element) },
   });
   const completed = exports.resolveDeckyXeniaLibraryBadgePresentation(projection);
   assert.equal(completed.provider, "xenia");
@@ -174,10 +175,19 @@ test("the Xenia badge opens the matching native list only while its verified lib
 
   const route = `/library/app/${APP_ID}/achievements/my/individual`;
   assert.equal(exports.openDeckyXeniaLibraryAchievements(String(APP_ID + 1)), undefined);
+  const badge = {};
+  const score = {};
   assert.equal(exports.openDeckyXeniaLibraryAchievements(String(APP_ID)), route);
+  exports.restoreDeckyXeniaLibraryBadgeFocus(String(APP_ID), score, "gamerscore");
+  exports.restoreDeckyXeniaLibraryBadgeFocus(String(APP_ID), badge);
+  assert.equal(exports.openDeckyXeniaLibraryAchievements(String(APP_ID), "gamerscore"), route);
+  exports.restoreDeckyXeniaLibraryBadgeFocus(String(APP_ID), badge);
+  exports.restoreDeckyXeniaLibraryBadgeFocus(String(APP_ID), score, "gamerscore");
+  exports.restoreDeckyXeniaLibraryBadgeFocus(String(APP_ID), score, "gamerscore");
+  assert.deepEqual(restored, [badge, score]);
   clearDeckyXeniaLibraryProjection();
   assert.equal(exports.openDeckyXeniaLibraryAchievements(String(APP_ID)), undefined);
-  assert.deepEqual(routes, [route]);
+  assert.deepEqual(routes, [route, route]);
 });
 
 test("Xenia’s library state keeps actionable setup reasons without publishing progress", async (context) => {
@@ -192,6 +202,48 @@ test("Xenia’s library state keeps actionable setup reasons without publishing 
     assert.equal(readDeckyXeniaLibrarySnapshot(APP_ID), reason === "unmatched-media" ? "unavailable" : reason);
   }
 });
+
+test("the Xenia Gamerscore card displays the verified score and exposes native activation only in a safe slot", () => {
+  let visible = true;
+  let placement: { left: number; top: number } | undefined = { left: 18, top: 68 };
+  let progress: number | undefined;
+  let activations = 0;
+  const control = { current: undefined as { onActivate: () => void; tabIndex: number } | undefined };
+  const Focusable = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement> & {
+    readonly onActivate: () => void;
+    readonly tabIndex: number;
+  }>((props, ref) => {
+    control.current = props;
+    const { onActivate: _, ...rest } = props;
+    return createElement("div", { ...rest, ref });
+  });
+  const { exports } = loadLocalComponent("src/platform/decky/providers/xenia/gamerscore-card.tsx", {
+    "@decky/ui": { Focusable, ProgressBar: ({ nProgress }: { nProgress: number }) => { progress = nProgress; return null; } },
+    "../../decky-native-badge-companion-placement": {
+      useNativeBadgeCompanionPlacement: () => ({ cardRef: { current: null }, placement }),
+    },
+    "../../decky-native-game-page-visibility": { useNativeGamePageSurfaceVisible: () => visible },
+  });
+  const render = (earned: number, total: number) => renderToStaticMarkup(createElement(exports.DeckyXeniaGamerscoreCard, {
+    appId: String(APP_ID), badge: {}, score: { earned, total }, onActivate: () => { activations += 1; },
+  }));
+
+  assert.match(render(10, 1000), /aria-label="Gamerscore 10 \/ 1,000 G\. View My Achievements"/u);
+  assert.equal(progress, 1);
+  assert.equal(control.current?.tabIndex, 0);
+  control.current?.onActivate();
+  assert.equal(activations, 1);
+
+  placement = undefined;
+  assert.match(render(0, 1000), /visibility:hidden/u);
+  assert.equal(control.current?.tabIndex, -1);
+  progress = undefined;
+  assert.match(render(0, 0), /aria-label="Gamerscore 0 G\. View My Achievements"/u);
+  assert.equal(progress, undefined);
+  visible = false;
+  assert.equal(render(10, 1000), "");
+});
+
 
 test("the Xbox 360 view starts with Blades styling and remembers the native toggle", () => {
   let saved: string | undefined;

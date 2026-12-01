@@ -1,4 +1,4 @@
-import { nativeSteamText as t } from "../../native-localization";
+import { nativeSteamText as t, readNativeSteamLocale } from "../../native-localization";
 import { Navigation } from "@decky/ui";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import type { DeckyGamePageAchievementBadgePresentation } from "../../decky-game-page-achievement-badge-presentation";
@@ -127,6 +127,7 @@ export function resolveDeckyShadPs4LibraryBadgePresentation(
 export function useDeckyShadPs4LibraryBadge(appId: string) {
   const read = useCallback(() => readSnapshot(Number(appId)), [appId]);
   const snapshot = useSyncExternalStore(subscribeDeckyShadPs4LibraryProjection, read, () => undefined);
+  const locale = readNativeSteamLocale();
   return useMemo(() => {
     if (snapshot === undefined) return undefined;
     if (typeof snapshot === "object") {
@@ -136,7 +137,7 @@ export function useDeckyShadPs4LibraryBadge(appId: string) {
       return { presentation: undefined, ready: false, notice: t("shadps4Initialize") };
     }
     return { presentation: snapshot === "pending" ? loadingPresentation() : undefined, ready: false };
-  }, [snapshot]);
+  }, [snapshot, locale]);
 }
 
 let returnFocusToApp: string | undefined;

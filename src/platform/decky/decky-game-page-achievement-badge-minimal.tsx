@@ -1,4 +1,5 @@
 import { NATIVE_BADGE_SURFACE } from "./decky-native-badge-surface";
+import { badgeStatusTextSlotStyle, DeckyGamePageBadgeStatusText } from "./decky-game-page-achievement-badge-status-text";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import type { GamePageAchievementBadgeSize } from "@core/settings";
 import crownLaurelIconUrl from "./assets/achievement-badge/crown-laurel.svg";
@@ -131,6 +132,9 @@ export function DeckyGamePageAchievementBadgeMinimal({
     presentation.provider,
     presentation.variant,
   );
+  const { provider, variant } = presentation;
+  const isConsoleLogo = variant !== "loading" && (provider === "rpcs3" || provider === "shadps4" || provider === "xenia");
+  const providerIconWidth = isConsoleLogo ? Math.round(dimensions.providerIcon * 1.8) : dimensions.providerIcon;
   const statusIcon = renderMinimalStatusIcon(presentation, dimensions);
 
   return (
@@ -148,13 +152,13 @@ export function DeckyGamePageAchievementBadgeMinimal({
           presentation.variant === "loading" ? "info" : presentation.provider
         }
         src={providerIconUrl}
-        width={dimensions.providerIcon}
+        width={providerIconWidth}
         height={dimensions.providerIcon}
         style={{
           display: "block",
-          width: dimensions.providerIcon,
+          width: providerIconWidth,
           height: dimensions.providerIcon,
-          flex: `0 0 ${String(dimensions.providerIcon)}px`,
+          flex: `0 0 ${String(providerIconWidth)}px`,
           objectFit: "contain",
           filter: "grayscale(1) brightness(0) invert(1)",
         }}
@@ -165,9 +169,10 @@ export function DeckyGamePageAchievementBadgeMinimal({
         data-ac-game-page-badge-loading-label={
           presentation.variant === "loading" ? "true" : undefined
         }
-        style={{ minWidth: 0, whiteSpace: "nowrap", color: "#f5f5f5" }}
+        style={{ ...badgeStatusTextSlotStyle, flex: "1 1 auto", color: "#f5f5f5" }}
       >
-        {presentation.statusLabel}
+        <DeckyGamePageBadgeStatusText label={presentation.statusLabel}
+          preferredScale={isConsoleLogo && variant === "perfected" && presentation.statusLabel.length >= 7 ? 0.72 : 1} />
       </span>
       <span
         style={{

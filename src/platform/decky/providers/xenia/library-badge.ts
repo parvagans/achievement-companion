@@ -1,4 +1,4 @@
-import { nativeSteamText as t } from "../../native-localization";
+import { nativeSteamText as t, readNativeSteamLocale } from "../../native-localization";
 import { Navigation } from "@decky/ui";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import type { DeckyGamePageAchievementBadgePresentation } from "../../decky-game-page-achievement-badge-presentation";
@@ -14,6 +14,7 @@ import type { DeckyXeniaNativeProjection } from "./native-projection";
 interface XeniaLibraryBadge {
   readonly presentation: DeckyGamePageAchievementBadgePresentation | undefined;
   readonly ready: boolean;
+  readonly gamerscore?: DeckyXeniaNativeProjection["gamerscore"];
   readonly notice?: string;
 }
 
@@ -25,7 +26,8 @@ const loadingPresentation = (): DeckyGamePageAchievementBadgePresentation => ({
   progress: 0.18,
 });
 
-let returnFocusToApp: string | undefined;
+type XeniaAchievementOrigin = "badge" | "gamerscore";
+let returnFocusTo: { appId: string; origin: XeniaAchievementOrigin } | undefined;
 
 export function resolveDeckyXeniaLibraryBadgePresentation(
   projection: Pick<DeckyXeniaNativeProjection, "title" | "model">,
@@ -48,11 +50,12 @@ export function resolveDeckyXeniaLibraryBadgePresentation(
 export function useDeckyXeniaLibraryBadge(appId: string): XeniaLibraryBadge | undefined {
   const readSnapshot = useCallback(() => readDeckyXeniaLibrarySnapshot(Number(appId)), [appId]);
   const snapshot = useSyncExternalStore(subscribeDeckyXeniaLibraryProjection, readSnapshot, () => undefined);
+  const locale = readNativeSteamLocale();
   return useMemo(() => {
     if (snapshot === undefined) return undefined;
     if (typeof snapshot === "object") {
       const presentation = resolveDeckyXeniaLibraryBadgePresentation(snapshot);
-      return { presentation, ready: presentation !== undefined };
+      return { presentation, ready: presentation !== undefined, gamerscore: snapshot.gamerscore };
     }
     if (snapshot === "needs-profile") {
       return { presentation: undefined, ready: false, notice: t("xeniaProfile") };
@@ -61,30 +64,36 @@ export function useDeckyXeniaLibraryBadge(appId: string): XeniaLibraryBadge | un
       return { presentation: undefined, ready: false, notice: t("xeniaInitialize") };
     }
     return { presentation: snapshot === "pending" ? loadingPresentation() : undefined, ready: false };
-  }, [snapshot]);
+  }, [snapshot, locale]);
 }
 
-export function openDeckyXeniaLibraryAchievements(appId: string): string | undefined {
+export function openDeckyXeniaLibraryAchievements(appId: string, origin: XeniaAchievementOrigin = "badge"): string | undefined {
   const normalizedAppId = Number(appId);
   if (readDeckyXeniaLibraryProjection(normalizedAppId) === undefined) return undefined;
   const route = buildDeckyNativeSteamAchievementsRoute(normalizedAppId);
-  returnFocusToApp = appId;
+  returnFocusTo = { appId, origin };
   try {
     Navigation.Navigate(route);
   } catch (error) {
-    returnFocusToApp = undefined;
+    returnFocusTo = undefined;
     throw error;
   }
   return route;
 }
 
-export function restoreDeckyXeniaLibraryBadgeFocus(appId: string, element: HTMLDivElement | null): void {
-  if (element === null || returnFocusToApp === undefined) return;
-  const matchesApp = returnFocusToApp === appId;
-  returnFocusToApp = undefined;
-  if (matchesApp) requestDeckySteamGamepadFocusAfterMount(element, 6);
+export function restoreDeckyXeniaLibraryBadgeFocus(
+  appId: string, element: HTMLDivElement | null, origin: XeniaAchievementOrigin = "badge",
+): void {
+  if (element === null || returnFocusTo === undefined) return;
+  if (returnFocusTo.appId !== appId) {
+    returnFocusTo = undefined;
+    return;
+  }
+  if (returnFocusTo.origin !== origin) return;
+  returnFocusTo = undefined;
+  requestDeckySteamGamepadFocusAfterMount(element, 6);
 }
 
 export function clearDeckyXeniaLibraryBadgeFocus(): void {
-  returnFocusToApp = undefined;
+  returnFocusTo = undefined;
 }

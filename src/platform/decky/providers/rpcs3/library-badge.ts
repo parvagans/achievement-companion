@@ -1,4 +1,4 @@
-import { nativeSteamText as t, type NativeSteamMessage } from "../../native-localization";
+import { nativeSteamText as t, readNativeSteamLocale, type NativeSteamMessage } from "../../native-localization";
 import { Navigation } from "@decky/ui";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import type { DeckyGamePageAchievementBadgePresentation } from "../../decky-game-page-achievement-badge-presentation";
@@ -41,6 +41,7 @@ export function useDeckyRpcs3LibraryBadge(appId: string): Rpcs3LibraryBadge | un
     return readDeckyRpcs3LibraryProjection(appIdNumber) ?? readDeckyRpcs3LibraryStatus(appIdNumber);
   }, [appId]);
   const snapshot = useSyncExternalStore(subscribeDeckyRpcs3LibraryProjection, readSnapshot, () => undefined);
+  const locale = readNativeSteamLocale();
   return useMemo(() => {
     if (snapshot === undefined) return undefined;
     if (typeof snapshot !== "string") {
@@ -59,7 +60,7 @@ export function useDeckyRpcs3LibraryBadge(appId: string): Rpcs3LibraryBadge | un
     if (snapshot === "pending") return { presentation: loadingPresentation(), ready: false };
     if (snapshot === "unavailable" || snapshot === "ready") return { presentation: undefined, ready: false };
     return { presentation: undefined, ready: false, notice: t(trophyNotices[snapshot]) };
-  }, [snapshot]);
+  }, [snapshot, locale]);
 }
 
 export function openDeckyRpcs3LibraryTrophies(appId: string): string | undefined {

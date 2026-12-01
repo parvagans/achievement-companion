@@ -19,6 +19,8 @@ import { takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
 import { playDeckySteamNavigationSound } from "./decky-steam-navigation-sound";
 import { DeckyNativeUpNextPreview } from "./decky-native-up-next-preview";
 import type { NativeUpNextIdentity } from "./decky-native-up-next-preview-model";
+import { DeckyXeniaGamerscoreCard } from "./providers/xenia/gamerscore-card";
+import type { DeckyXeniaNativeProjection } from "./providers/xenia/native-projection";
 
 export interface DeckyGamePageAchievementBadgeProps {
   readonly appId?: string | undefined;
@@ -33,6 +35,11 @@ export interface DeckyGamePageAchievementBadgeProps {
   readonly elementRef?: ((element: HTMLDivElement | null) => void) | undefined;
   readonly onActivate?: (() => void) | undefined;
   readonly upNextIdentity?: NativeUpNextIdentity | undefined;
+  readonly xeniaGamerscore?: {
+    readonly score: DeckyXeniaNativeProjection["gamerscore"];
+    readonly onActivate: () => void;
+    readonly onElement: (element: HTMLDivElement | null) => void;
+  } | undefined;
 }
 
 const GAME_PAGE_ACHIEVEMENT_BADGE_FOCUS_CSS = `
@@ -79,6 +86,7 @@ export function DeckyGamePageAchievementBadge({
   elementRef,
   onActivate,
   upNextIdentity,
+  xeniaGamerscore,
 }: DeckyGamePageAchievementBadgeProps): JSX.Element {
   const [focused, setFocused] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -97,7 +105,7 @@ export function DeckyGamePageAchievementBadge({
     onActivate?.();
   }, [appId, onActivate]);
 
-  return (
+  return (<>
     <Focusable
       aria-label={ariaLabel}
       className="ac-game-page-achievement-badge"
@@ -140,5 +148,9 @@ export function DeckyGamePageAchievementBadge({
       )}
       {badge !== null && upNextIdentity !== undefined && appId !== undefined ? <DeckyNativeUpNextPreview key={`${appId}:${upNextIdentity.providerId}:${upNextIdentity.gameId}`} identity={upNextIdentity} appId={appId} badge={badge} focused={focused} hovered={hovered} /> : null}
     </Focusable>
-  );
+    {badge !== null && appId !== undefined && xeniaGamerscore !== undefined
+      ? <DeckyXeniaGamerscoreCard appId={appId} badge={badge} score={xeniaGamerscore.score}
+        onActivate={xeniaGamerscore.onActivate} onElement={xeniaGamerscore.onElement} />
+      : null}
+  </>);
 }
