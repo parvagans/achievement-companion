@@ -185,6 +185,8 @@ export const german = {
   rpcs3Trophies: "Lokale RPCS3-Trophäen für „{title}“ öffnen. {earned} von {total} erhalten. Status: {status}",
   shadps4Trophies: "Lokale shadPS4-Trophäen für „{title}“ öffnen. {earned} von {total} erhalten. Status: {status}",
   xeniaAchievements: "Lokale Xenia-Erfolge für „{title}“ öffnen. {earned} von {total} erhalten. Status: {status}",
+  xeniaBladesStyle: "Blades-Stil",
+  xeniaBladesUnlockedCount: "{earned} / {total} freigeschaltet",
   platinumEarned: "Platin-Trophäe erhalten",
   rpcs3PlatinumEarned: "Platin-Trophäe erhalten",
   trophiesEarned: "alle Trophäen erhalten",

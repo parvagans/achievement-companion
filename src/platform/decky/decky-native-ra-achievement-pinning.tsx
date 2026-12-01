@@ -1,7 +1,7 @@
 import { afterPatch, beforePatch, findModuleExport, type Patch } from "@decky/ui";
 import { cloneElement, createElement, Fragment, isValidElement, useEffect, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
 import { pinAchievement, readPinnedAchievement, unpinAchievement, useSavedPinnedAchievements } from "./decky-game-overview-preferences";
-import type { NativeAchievementPinTarget, NativeAchievementRow } from "./decky-native-achievement-actions";
+import { mapNativeChildren, wrapNativeRenderer, type NativeAchievementPinTarget, type NativeAchievementRow } from "./decky-native-achievement-actions";
 import { nativeRaPinSetter } from "./decky-native-achievement-navigation-node";
 import type { NativeRetroAchievementsProjection } from "./decky-native-retroachievements-projection";
 import type { NativeRaAchievementSet } from "./decky-native-ra-achievement-sets";
@@ -10,9 +10,20 @@ const MY_ACHIEVEMENTS_PATH = "/library/app/:appid/achievements/my";
 const EMPTY_SETS: readonly NativeRaAchievementSet[] = [];
 type Element = ReactElement<Record<string, unknown>>;
 
+export type RenderNativeAchievementToggle = (
+  label: string, value: boolean, onChange: (value: boolean) => void,
+) => ReactElement;
+
+type ReplaceGlobalStats = (renderToggle: RenderNativeAchievementToggle) => ReactElement;
+
 interface PinningOptions {
   isShortcut(appId: number): boolean;
   readAccountRevision(): number;
+  hideGlobalStats?(appId: number, viewer: string): boolean;
+  globalStatsReplacements?: readonly {
+    appliesTo(appId: number, viewer: string): boolean;
+    render: ReplaceGlobalStats;
+  }[];
   readProjection(appId: number, viewer: string): NativeRetroAchievementsProjection | undefined;
   readSubsets?(base: NativeRetroAchievementsProjection): readonly NativeRaAchievementSet[] | undefined;
   onOpen?(base: NativeRetroAchievementsProjection, viewer: string): void;
@@ -80,6 +91,41 @@ function createNativeRaPinPanel(options: PinningOptions) {
   };
 }
 
+/** Replace or remove the stats group, preserving the rest of Steam's toolbar. */
+function updateGlobalStatsSlot(rendered: ReactNode, replace?: ReplaceGlobalStats): ReactNode {
+  if (!isValidElement<Record<string, unknown>>(rendered)) return rendered;
+  const children = rendered.props["children"];
+  if (!Array.isArray(children) || children.length < 2) return rendered;
+  const [left, ...rest] = children;
+  if (!isValidElement<Record<string, unknown>>(left) || left.props["minWidth"] !== "max-content") return rendered;
+  const leftChildren = left.props["children"];
+  if (!Array.isArray(leftChildren)) return rendered;
+  const [stats, ...leftRest] = leftChildren;
+  if (!isValidElement<Record<string, unknown>>(stats)) return rendered;
+  const pair = stats.props["children"];
+  if (!Array.isArray(pair) || pair.length !== 2) return rendered;
+  const [label, toggle] = pair;
+  if (!isValidElement<Record<string, unknown>>(label) || typeof label.props["children"] !== "string"
+    || !isValidElement<Record<string, unknown>>(toggle) || typeof toggle.props["value"] !== "boolean"
+    || typeof toggle.props["onChange"] !== "function") return rendered;
+  const replacement = replace?.((text, value, onChange) => cloneElement(stats, { children: [
+    cloneElement(label, { children: text }),
+    cloneElement(toggle, { value, onChange }),
+  ] }));
+  const updatedLeft = replacement === undefined ? leftRest : [cloneElement(replacement, { key: stats.key }), ...leftRest];
+  return cloneElement(rendered, { children: [cloneElement(left, { children: updatedLeft }), ...rest] });
+}
+
+function createConsolePanelWrapper(replace?: ReplaceGlobalStats) {
+  const wrapToolbar = wrapNativeRenderer(rendered => updateGlobalStatsSlot(rendered, replace));
+  return wrapNativeRenderer(rendered => mapNativeChildren(rendered, node => {
+    if (typeof node.props["setTypeFilter"] !== "function" || typeof node.type !== "function") return node;
+    const source = String(node.type);
+    return source.includes("#Achievements_Toolbar_ShowGlobalStats") && source.includes("setShowGlobalRate")
+      ? wrapToolbar(node) : node;
+  }));
+}
+
 export function installNativeRaAchievementPinning(
   options: PinningOptions,
   renderNativeHeader?: (appId: number, viewer: string) => ReactElement | undefined,
@@ -87,6 +133,16 @@ export function installNativeRaAchievementPinning(
   const route = findModuleExport(isReactRouterRoute);
   if (!isReactRouterRoute(route)) return undefined;
   const wrapPinPanel = createNativeRaPinPanel(options);
+  const wrapConsolePanel = createConsolePanelWrapper();
+  const replacements = options.globalStatsReplacements?.map(({ appliesTo, render }) => ({
+    appliesTo, wrapPanel: createConsolePanelWrapper(render),
+  }));
+
+  function wrapConsoleToolbar(panel: Element, appId: number, viewer: string): ReactNode {
+    if (!options.hideGlobalStats?.(appId, viewer)) return panel;
+    const replacement = replacements?.find(option => option.appliesTo(appId, viewer));
+    return (replacement?.wrapPanel ?? wrapConsolePanel)(panel);
+  }
 
   return afterPatch(route.prototype, "render", function (this: { props?: { path?: unknown } }, _args, consumer: unknown) {
     if (this.props?.path !== MY_ACHIEVEMENTS_PATH || !isValidElement<Record<string, unknown>>(consumer)) return consumer;
@@ -104,7 +160,9 @@ export function installNativeRaAchievementPinning(
       const withHeader = header === undefined ? panel : cloneElement(panel, {
         headerContent: createElement(Fragment, null, headerContent as ReactNode, header),
       });
-      const wrapped = wrapPinPanel(withHeader);
+      const consolePanel = typeof appid === "number" && typeof targetsteamid === "string"
+        ? wrapConsoleToolbar(withHeader, appid, targetsteamid) : withHeader;
+      const wrapped = wrapPinPanel(isValidElement<Record<string, unknown>>(consolePanel) ? consolePanel : withHeader);
       return wrapped === panel ? provider : cloneElement(provider, { children: wrapped });
     } });
   });

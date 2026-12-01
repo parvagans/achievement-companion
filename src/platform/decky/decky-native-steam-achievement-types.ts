@@ -3,6 +3,7 @@ export interface NativeSteamAchievement {
   readonly strID: string;
   readonly strName: string;
   readonly strDescription: string;
+  readonly xeniaScore?: { readonly gamerscore: number; readonly description: string };
   readonly strImage: string;
   readonly bAchieved: boolean;
   readonly bHidden: boolean;

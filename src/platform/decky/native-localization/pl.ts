@@ -185,6 +185,8 @@ export const polish = {
   rpcs3Trophies: "Otwórz lokalne trofea RPCS3 dla gry „{title}”. Zdobyte: {earned} z {total}. Stan: {status}",
   shadps4Trophies: "Otwórz lokalne trofea shadPS4 dla gry „{title}”. Zdobyte: {earned} z {total}. Stan: {status}",
   xeniaAchievements: "Otwórz lokalne osiągnięcia Xenia dla gry „{title}”. Zdobyte: {earned} z {total}. Stan: {status}",
+  xeniaBladesStyle: "Styl Blades",
+  xeniaBladesUnlockedCount: "Odblokowano {earned} / {total}",
   platinumEarned: "zdobyto platynę",
   rpcs3PlatinumEarned: "zdobyto platynę",
   trophiesEarned: "zdobyto wszystkie trofea",

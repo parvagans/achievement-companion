@@ -8,6 +8,7 @@ This file identifies third-party components relevant to Achievement Companion's 
 - Steam and the Steam logo are trademarks and/or registered trademarks of Valve Corporation in the U.S. and/or other countries.
 - Achievement Companion is not affiliated with, endorsed by, sponsored by, or approved by Valve Corporation.
 - The Steam provider icon uses an icon from [Streamline](https://streamlinehq.com/). Streamline attribution remains visible in the icon source and project README.
+- Xbox 360 is a Microsoft trademark. The Blades Gamerscore banner uses the full-color, white-wordmark Xbox 360™ logo from Microsoft’s [Xbox 360 Logo Guidelines](https://download.microsoft.com/download/e/5/4/e5498215-0265-4095-819f-684147b4d8e7/Xbox360_Logo_Guidelines.pdf).
 - GitHub's Invertocat artwork comes from the official [GitHub Logo Brand Toolkit](https://brand.github.com/foundations/logo) and is used only for the project's GitHub action.
 - Ko-fi's symbol comes from the official [Ko-fi Brand Assets](https://more.ko-fi.com/brand-assets) and is used only for the project's support action.
 - Achievement Companion does not provide ROMs, BIOS files, game files, or copyrighted game content.

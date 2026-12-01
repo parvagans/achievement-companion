@@ -63,6 +63,7 @@ import { readDeckySettings } from "./decky-settings";
 import { DeckyNativeUpNext, NATIVE_UP_NEXT_TAB_ID, withNativeUpNextTab } from "./decky-native-up-next";
 import { cancelNativeAchievementJump, readNativeAchievementJumpReturn } from "./decky-native-achievement-jump";
 import { observeNativeAchievementClassifications } from "./decky-native-achievement-classifications";
+import { renderXeniaBladesToggle, XeniaAchievementsStyle } from "./providers/xenia/achievements-style";
 import { createNativeMyAchievementsEnhancer, installNativeQueryYourStuffSummary, installNativeYourStuffAchievementActions, observeNativeQueryAchievementActions, type NativeAchievementPinTarget, type NativeAchievementRow } from "./decky-native-achievement-actions";
 import { isAchievementCompleteForPin } from "./decky-game-overview-recommendations";
 import { loadDeckyProviderConfigs, readDeckyProviderConfigs } from "./providers/provider-config-store";
@@ -543,6 +544,8 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       const patch = installNativeRaAchievementPinning({
         isShortcut: (appId) => !disposed && isShortcutAppId(runtime, appId),
         readAccountRevision: () => getDeckyAccountRevision("retroachievements"),
+        hideGlobalStats: canShowXeniaListScore,
+        globalStatsReplacements: [{ appliesTo: canShowXeniaListScore, render: renderXeniaBladesToggle }],
         readProjection: (appId, viewer) => activePage?.appId === appId && activePage.verified
           && isCurrentLibraryAchievementListPage(appId)
           && runtime.friendStore?.currentUserSteamID?.ConvertTo64BitString?.() === viewer
@@ -648,10 +651,12 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   }
 
   function XeniaMyAchievementsGamerscore({ appId, viewer }: { appId: number; viewer: string }): ReactElement | null {
-    const readScore = () => canShowXeniaListScore(appId, viewer)
-      ? readDeckyXeniaLibraryProjection(appId)?.gamerscore : undefined;
-    const score = useSyncExternalStore(subscribeDeckyXeniaLibraryProjection, readScore, readScore);
-    return score === undefined ? null : renderXeniaScore(score);
+    const readProjection = () => canShowXeniaListScore(appId, viewer)
+      ? readDeckyXeniaLibraryProjection(appId) : undefined;
+    const projection = useSyncExternalStore(subscribeDeckyXeniaLibraryProjection, readProjection, readProjection);
+    return projection === undefined ? null : createElement(XeniaAchievementsStyle, {
+      projection, readProjection, standardSummary: renderXeniaScore(projection.gamerscore),
+    });
   }
 
   function renderXeniaGamerscore(appId: number): ReactElement | undefined {

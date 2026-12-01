@@ -6,10 +6,17 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
   const script = String.raw`
     import assert from "node:assert/strict";
     import { mock } from "node:test";
+    import { registerHooks } from "node:module";
     import { resolve } from "node:path";
     import { pathToFileURL } from "node:url";
     import { createContext, createElement } from "react";
     import { renderToStaticMarkup } from "react-dom/server";
+
+    const logoUrl = pathToFileURL(resolve("src/platform/decky/assets/achievement-badge/xbox-360-gamerscore-logo.png")).href;
+    registerHooks({ load(url, context, next) {
+      if (url !== logoUrl) return next(url, context);
+      return { shortCircuit: true, format: "module", source: "export default 'xbox-360-gamerscore-logo.png'" };
+    } });
 
     const callOriginal = Symbol("callOriginal");
     const patchRecords = [];
@@ -913,10 +920,10 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     window.location.pathname += "/achievements/my/individual";
     assert.doesNotMatch(queryYourStuff(xeniaId), /Gamerscore/u);
     const fullList = renderNativeMyAchievements(xeniaId, steamViewer);
-    assert.match(fullList, /10 \/ 30 G/u);
+    assert.match(fullList, /<strong[^>]*>10<\/strong><span class="ac-xenia-score-unit"><span>\/ 30<\/span><svg class="ac-xenia-score-symbol"/u);
     assert.match(fullList, /Steam’s existing header/u);
     assert.match(fullList, /Steam achievement list/u);
-    assert.equal(fullList.match(/data-ac-native-xenia-gamerscore/gu)?.length, 1);
+    assert.equal(fullList.match(/<div data-ac-xenia-blade-score=""/gu)?.length, 1);
     assert.doesNotMatch(renderNativeMyAchievements(620, steamViewer), /Gamerscore/u);
     assert.doesNotMatch(renderNativeMyAchievements(xeniaId, "76561198000000003"), /Gamerscore/u);
     assert.doesNotMatch(renderNativeMyAchievements(xeniaId, steamViewer, "/library/app/:appid/achievements/global"), /Gamerscore/u);

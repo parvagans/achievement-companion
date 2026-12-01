@@ -83,6 +83,7 @@ function toNativeAchievement(titleId: string, value: unknown): {
       strID: `xenia:${titleId}:${id}`,
       strName: hiddenWhileLocked ? t("hiddenAchievement") : title,
       strDescription: hiddenWhileLocked ? "" : [`${formatNativeSteamNumber(gamerscore)} Gamerscore`, description].filter(Boolean).join(" · "),
+      ...(hiddenWhileLocked ? {} : { xeniaScore: { gamerscore, description } }),
       strImage: !unlocked && image !== "" ? grayscaleIconUrl(image) : image,
       bAchieved: unlocked,
       bHidden: hidden,

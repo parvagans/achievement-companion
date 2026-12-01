@@ -7,7 +7,7 @@ import { loadLocalComponent } from "./helpers/render-decky-component";
 const MY_ROUTE = "/library/app/:appid/achievements/my";
 const initialProjection = { raGameId: "31" };
 
-function fixture({ install = true, allowRouteDiscovery = true, overlay = false, withSubsets = false } = {}) {
+function fixture({ install = true, allowRouteDiscovery = true, overlay = false, withSubsets = false, consoleStats = false } = {}) {
   const calls: string[] = [];
   const rendered: Record<string, unknown>[] = [];
   const storedPins = new Map([["first:31", "501"]]);
@@ -15,13 +15,50 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
   let projection: typeof initialProjection | undefined = initialProjection;
   let account = "first";
   let accountRevision = 0;
+  let markup = "";
   const routeContext = createContext(null);
   const nativeToggle = () => calls.push("steam-toggle");
   const nativeWrite = () => calls.push("steam-pins");
+  let stylePreference = "steam";
+  let changeToolbarToggle: ((value: boolean) => void) | undefined;
+  const { renderXeniaBladesToggle } = loadLocalComponent("src/platform/decky/providers/xenia/achievements-style.tsx", {
+    "../../assets/achievement-badge/xbox-360-gamerscore-logo.png": "xbox-360-gamerscore-logo.png",
+    "../../decky-native-achievement-jump": {},
+    "../../storage": {
+      readDeckyStorageText: () => stylePreference,
+      writeDeckyStorageTextPreservingExisting: (key: string, value: string) => {
+        assert.equal(key, "ac-xenia-native-achievement-style");
+        stylePreference = value;
+        return true;
+      },
+    },
+    "../../native-localization": { nativeSteamText: () => "Blades style" },
+  }).exports;
+
+  function Toolbar({ setShowGlobalRate }: { setTypeFilter: () => void; setShowGlobalRate: () => void }) {
+    const localized = "#Achievements_Toolbar_ShowGlobalStats";
+    function Group({ children }: { children?: ReactNode; minWidth?: string }) {
+      return createElement("div", null, children);
+    }
+    function Toggle({ value, onChange }: { value: boolean; onChange: (value: boolean) => void }) {
+      changeToolbarToggle = onChange;
+      return createElement("button", { role: "switch", "aria-checked": value }, "Native switch");
+    }
+    return createElement(Group, null, [
+      createElement(Group, { key: "left", minWidth: "max-content" }, [
+        createElement(Group, { key: "stats" }, [
+          createElement("span", { key: "label" }, localized),
+          createElement(Toggle, { key: "toggle", value: false, onChange: setShowGlobalRate }),
+        ]),
+        createElement("button", { key: "pins" }, "Pin Achievements"),
+      ]),
+      createElement("input", { key: "search", placeholder: "Search" }),
+    ]);
+  }
 
   function Panel(props: Record<string, unknown>) {
     rendered.push(props);
-    return createElement("div");
+    return createElement("div", null, consoleStats ? createElement(Toolbar, { setTypeFilter: () => {}, setShowGlobalRate: () => {} }) : null);
   }
 
   class Route {
@@ -58,6 +95,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
         return { unpatch: () => { prototype[property] = original; } };
       },
     },
+    "./decky-native-achievement-actions": loadLocalComponent("src/platform/decky/decky-native-achievement-actions.tsx").exports,
     "./decky-game-overview-preferences": {
       useSavedPinnedAchievements: () => ({
         pins: [...storedPins].flatMap(([key, achievementId]) => {
@@ -85,6 +123,10 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
   const patch = install ? (overlay ? exports.installNativeRaOverlayAchievementPinning : exports.installNativeRaAchievementPinning)({
     isShortcut: (appId: number) => appId === 7,
     readAccountRevision: () => accountRevision,
+    hideGlobalStats: (appId: number, viewer: string) => consoleStats && [8, 11].includes(appId) && viewer === "current",
+    globalStatsReplacements: [
+      { appliesTo: (appId: number) => appId === 8 || appId === 11, render: renderXeniaBladesToggle },
+    ],
     readProjection: (appId: number, viewer: string) => appId === 7 && viewer === "current" ? projection : undefined,
     readSubsets: () => sets,
     resolveTarget: (_appId: number, { strID }: { strID: string }) => {
@@ -103,7 +145,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
       ...(overlay ? { asPanel: true, headerVariant: "compact" } : {}),
       ...(hasNativePinning ? { setPinnedAchievements: nativeWrite, setShowPinning: nativeToggle } : {}),
     });
-    renderToStaticMarkup(overlay
+    markup = renderToStaticMarkup(overlay
       ? layout.render({ children: createElement("section", null, panel), padForHeader: false, padForFooter: false, scrollable: false } as Parameters<typeof layout.render>[0])
       : new Route({ path, children: panel, computedMatch: true }).render());
     const props = rendered.at(-1)!;
@@ -111,7 +153,9 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
   }
 
   return {
-    calls, render, patch, nativeWrite, nativeToggle,
+    calls, render, patch, nativeWrite, nativeToggle, markup: () => markup,
+    changeToolbarToggle: (value: boolean) => changeToolbarToggle?.(value),
+    stylePreference: () => stylePreference,
     externalPin: (id: string | undefined) => { if (id === undefined) storedPins.delete(account + ":31"); else storedPins.set(account + ":31", id); },
     readSavedPin: (gameId: string) => storedPins.get(account + ":" + gameId),
     clearSubsets: () => { sets = []; },
@@ -206,4 +250,35 @@ test("a native callback retained after leaving a verified subset cannot change i
   withPin.setPinnedAchievements?.(["ra:501", "ra:601", "ra:602"]);
   assert.equal(f.readSavedPin("32"), "601");
   assert.deepEqual(f.render()["pinnedAchievements"], ["ra:501"]);
+});
+
+test("Blades styling keeps Steam's stats controls outside the current Xbox 360 list", () => {
+  const f = fixture({ consoleStats: true });
+  for (const appId of [7, 9, 10, 620]) {
+    f.render({ appId });
+    assert.match(f.markup(), /ShowGlobalStats/u);
+    assert.match(f.markup(), /Native switch/u);
+  }
+  f.render({ appId: 8, viewer: "other" });
+  assert.match(f.markup(), /ShowGlobalStats/u);
+  assert.doesNotMatch(f.markup(), /Blades style/u);
+  f.render({ appId: 8, path: "/library/app/:appid/achievements/global" });
+  assert.match(f.markup(), /ShowGlobalStats/u);
+  assert.doesNotMatch(f.markup(), /Blades style/u);
+});
+
+test("Xbox 360 titles share the saved Blades style through the native stats switch slot", () => {
+  const f = fixture({ consoleStats: true });
+  f.render({ appId: 8 });
+  assert.doesNotMatch(f.markup(), /ShowGlobalStats/u);
+  assert.match(f.markup(), /Blades style<\/span><button role="switch" aria-checked="false">Native switch<\/button>/u);
+  assert.match(f.markup(), /Native switch.*Pin Achievements.*placeholder="Search"/u);
+  f.changeToolbarToggle(true);
+  assert.equal(f.stylePreference(), "blades");
+  f.render({ appId: 11 });
+  assert.match(f.markup(), /role="switch" aria-checked="true"/u);
+  f.changeToolbarToggle(false);
+  assert.equal(f.stylePreference(), "steam");
+  f.render({ appId: 8 });
+  assert.match(f.markup(), /role="switch" aria-checked="false"/u);
 });

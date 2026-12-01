@@ -183,6 +183,8 @@ export const english = {
   rpcs3Trophies: "Open local RPCS3 trophies for {title}, {earned} of {total} earned, {status}",
   shadps4Trophies: "Open local shadPS4 trophies for {title}, {earned} of {total} earned, {status}",
   xeniaAchievements: "Open local Xenia achievements for {title}, {earned} of {total} earned, {status}",
+  xeniaBladesStyle: "Blades style",
+  xeniaBladesUnlockedCount: "{earned} / {total} unlocked",
   platinumEarned: "platinum earned",
   rpcs3PlatinumEarned: "Platinum earned",
   trophiesEarned: "all trophies earned",
