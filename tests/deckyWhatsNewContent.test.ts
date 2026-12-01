@@ -20,24 +20,19 @@ test("bundled What's New notes cover the update and remain readable offline", ()
   }
 });
 
-test("What's New introduces local console progress and retains Hotfix", () => {
+test("What's New describes the 0.44.0 console styles, language, and fixes", () => {
   assert.deepEqual(
     WHATS_NEW_SECTIONS.map((section) => section.title),
-    ["Overview", "PlayStation", "Xbox 360", "Hotfix"],
+    ["Overview", "Console Styles", "Language", "Hotfix"],
   );
   assert.ok(WHATS_NEW_SECTIONS.every((section) => section.title.length <= 16));
 
   const copy = Object.fromEntries(WHATS_NEW_SECTIONS.map(section => [section.title, section.items.join(" ")]));
-  assert.match(copy["Overview"] ?? "", /PlayStation 3, PlayStation 4, and Xbox 360.*offline/u);
-  assert.match(copy["PlayStation"] ?? "", /RPCS3 and shadPS4.*Platinum.*trophy groups/u);
-  assert.match(copy["Xbox 360"] ?? "", /Xenia Canary.*Gamerscore.*disc ISO and direct XEX2/u);
-  assert.equal(copy["Game Info"], undefined, "the paused console tab is not advertised");
-  assert.match(copy["Hotfix"] ?? "", /v0\.41\.1 hotfix.*Your Stuff and My Achievements.*grayscale/u);
-  assert.match(copy["Hotfix"] ?? "", /points and Ratio.*without the coin and pie icons.*GitHub and Ko-fi icons load again/u);
-  assert.match(copy["Hotfix"] ?? "", /Press B to return to the original tile or recommendation/u);
-  assert.match(copy["Hotfix"] ?? "", /duplicate Y Unpin.*native X/u);
-  assert.match(copy["Hotfix"] ?? "", /stay aligned.*hide together/u);
-  assert.doesNotMatch(Object.values(copy).join(" "), /Halloween|Library Collections/u);
+  assert.match(copy["Overview"] ?? "", /PS3, PS4, and Xbox 360.*My Achievements.*Gamerscore card/u);
+  assert.match(copy["Console Styles"] ?? "", /trophy grade.*Blades style.*Each style starts on.*Pin Achievements/u);
+  assert.match(copy["Language"] ?? "", /Russian.*Native Steam language.*Follow Steam/u);
+  assert.match(copy["Hotfix"] ?? "", /Classic and Minimal badges.*padlock.*v0\.41\.1 hotfix.*grayscale/u);
+  assert.doesNotMatch(Object.values(copy).join(" "), /Game Info|Library Collections|PSN/u);
 });
 
 test("actual What's New tab handlers scroll first, then hand off to native Close from every subject", async () => {

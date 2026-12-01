@@ -1,41 +1,33 @@
-import { SHOW_NATIVE_LOCAL_GAME_INFO } from "./decky-native-local-game-info";
-
-/** Player-facing changes in v0.43.0 and retained hotfix notes. */
+/** Player-facing changes in v0.44.0 and the retained RetroAchievements hotfix. */
 export const WHATS_NEW_SECTIONS = [
   {
     title: "Overview",
     items: [
-      "See local PlayStation 3, PlayStation 4, and Xbox 360 progress directly on supported Steam library shortcuts.",
-      "Open Your Stuff, the Achievements icon beside Play, or the Classic or Minimal badge. Local progress works offline after the emulator initializes the game's data.",
+      "Use optional PS3, PS4, and Xbox 360 styles in Steam’s My Achievements on supported shortcuts.",
+      "Console logos identify Classic and Minimal badges. Select the Gamerscore card beside the Xbox 360 badge to open My Achievements.",
     ],
   },
   {
-    title: "PlayStation",
+    title: "Console Styles",
     items: [
-      "View RPCS3 and shadPS4 trophies with grades, unlock dates, and available artwork. The game-page badge shows Platinum when you earn a platinum trophy.",
-      "Browse separate trophy groups on supported PlayStation 4 games.",
+      "PS3 and PS4 styles show counts by trophy grade and progress for available trophy sets. Trophy icons sit beside descriptions.",
+      "Blades style shows earned Gamerscore and achievement progress together in the Xbox 360 header.",
+      "Each style starts on. Use the switch beside Pin Achievements to restore Steam’s standard appearance for that console.",
     ],
   },
   {
-    title: "Xbox 360",
+    title: "Language",
     items: [
-      "View local Xenia Canary achievements, Gamerscore, and available earned artwork on supported EmuDeck disc ISO and direct XEX2 shortcuts.",
+      "Native Steam additions now support Russian alongside English, German, Spanish, and Polish.",
+      "In Plugin Settings, open Native Steam language to choose a language or Follow Steam.",
     ],
   },
-  ...(SHOW_NATIVE_LOCAL_GAME_INFO ? [{
-    title: "Game Info",
-    items: [
-      "Open Steam's Game Info tab on a supported console shortcut to see its title ID, media format, and available version and artwork.",
-    ],
-  }] as const : []),
   {
     title: "Hotfix",
     items: [
-      "The v0.41.1 hotfix restored RetroAchievements in Steam's Your Stuff and My Achievements. Locked achievement artwork is grayscale again.",
-      "Activity and Up Next open the exact achievement in Steam's list. Press B to return to the original tile or recommendation.",
-      "Removed the duplicate Y Unpin prompt from Steam's pinned section. The native X action handles pinning there.",
-      "The game-page badge and Up Next stay aligned as the library page opens. Both hide together when Steam shows its launch screen.",
-      "RA points and Ratio still show their values without the coin and pie icons. GitHub and Ko-fi icons load again in Quick Access and What's New.",
+      "Long translated status labels now fit beside progress on Classic and Minimal badges.",
+      "More console trophy and achievement artwork fits in Steam, including larger icons. Hidden PS3, PS4, and Xbox 360 rows use a padlock when Steam shows them individually.",
+      "The v0.41.1 hotfix restored RetroAchievements in Steam’s Your Stuff and My Achievements, including grayscale locked artwork.",
     ],
   },
 ] as const;

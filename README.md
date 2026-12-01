@@ -11,7 +11,7 @@
   <a href="#local-rpcs3-trophies-inside-steam"><img src="https://img.shields.io/badge/PS3-supported-003791" alt="PS3 trophies supported via RPCS3"></a>
   <a href="#local-playstation-4-trophies-with-shadps4"><img src="https://img.shields.io/badge/PS4-supported-003791" alt="PS4 trophies supported via shadPS4"></a>
   <a href="#local-xbox-360-achievements-with-xenia-canary"><img src="https://img.shields.io/badge/Xbox%20360-supported-107c10" alt="Xbox 360 achievements supported via Xenia Canary"></a>
-  <a href="#native-steam-integration"><img src="https://img.shields.io/badge/Steam%20UI%20languages-EN%20%C2%B7%20DE%20%C2%B7%20PL%20%C2%B7%20ES-7357ff" alt="Native Steam UI available in English, German, Polish, and Spanish"></a>
+  <a href="#native-steam-integration"><img src="https://img.shields.io/badge/Steam%20UI%20languages-EN%20%C2%B7%20DE%20%C2%B7%20PL%20%C2%B7%20ES%20%C2%B7%20RU-7357ff" alt="Native Steam UI available in English, German, Polish, Spanish, and Russian"></a>
 </p>
 
 <p align="center">
@@ -32,9 +32,9 @@
 
 ## Native Steam integration
 
-Achievement Companion’s additions to native Steam follow Steam’s display language in German, Polish, and Spanish. English is the fallback.
+Achievement Companion’s additions to native Steam follow Steam’s display language in German, Polish, Spanish, and Russian. English is the fallback. You can choose a different language for these additions under **Quick Access → Achievement Companion → Plugin Settings → Native Steam language**.
 
-[Local console trophies and achievements](#local-console-trophies-and-achievements) · [Match a physical disc](#match-a-physical-disc) · [RetroAchievements](#retroachievements-inside-steam) · [Game-page badges](#native-game-page-status-badges)
+[Local console trophies and achievements](#local-console-trophies-and-achievements) · [Optional console styles](#optional-console-styles-in-my-achievements) · [Match a physical disc](#match-a-physical-disc) · [RetroAchievements](#retroachievements-inside-steam) · [Game-page badges](#native-game-page-status-badges)
 
 ### Local console trophies and achievements
 
@@ -43,6 +43,23 @@ Starting with **0.43.0**, supported PS3, PS4, and Xbox 360 shortcuts show local 
 > **First launch required for PS3, PS4, and Xbox 360.** Launch each game at least once in RPCS3, shadPS4, or Xenia Canary using the emulator profile you play on. Let the game start so the emulator can create that profile’s local trophy or achievement records. Then return to Steam and reopen the game’s shortcut. Achievement Companion reads those records to populate **Your Stuff** and **My Achievements**.
 
 While the game is running, press **STEAM → Achievements** to open its list in the native Steam overlay. Progress reads work offline without setting up a Steam or RetroAchievements Web API key. Locked hidden trophies and achievements keep their details covered until earned. These console shortcuts show dated local unlocks in the native **Activity** tab. Select an unlock to open it in **My Achievements**. Community and Game Info are hidden.
+
+#### Optional console styles in My Achievements
+
+Open **My Achievements** on a matched console shortcut. Use **PS3 style**, **PS4 style**, or **Blades style** beside **Pin Achievements** to switch between the console theme and Steam’s standard appearance. Each console style starts on by default and the switch applies to all games for that console.
+
+PS3 and PS4 themes show counts for bronze, silver, gold, and platinum trophies, with separate progress for available trophy sets. The Xbox 360 Blades theme puts achievement progress and Gamerscore in the header. Steam’s search, filters, and footer controls remain available.
+
+<table>
+  <tr><th>PS3 style · The Last of Us</th><th>PS4 style · Bloodborne</th><th>Blades style · Gears of War</th></tr>
+  <tr>
+    <td><img src="docs/screenshots/readme/native-rpcs3-the-last-of-us-ps3-style.png" alt="PS3 style in The Last of Us, with the Trophy Collection banner and counts by trophy grade" width="100%"></td>
+    <td><img src="docs/screenshots/readme/native-shadps4-bloodborne-ps4-style.png" alt="PS4 style in Bloodborne, with separate progress for the base game and The Old Hunters" width="100%"></td>
+    <td><img src="docs/screenshots/readme/native-xenia-gears-of-war-blades-style.png" alt="Blades style in Gears of War showing 30 out of 1,000 Gamerscore and the focused Completed Act 1 on Casual row" width="100%"></td>
+  </tr>
+</table>
+
+[PS3 focused trophy](docs/screenshots/readme/native-rpcs3-the-last-of-us-ps3-style-focused.png) · [PS4 focused trophy](docs/screenshots/readme/native-shadps4-bloodborne-ps4-style-focused.png)
 
 #### Local RPCS3 trophies inside Steam
 
@@ -56,7 +73,7 @@ Use a verified EmuDeck or shadPS4 shortcut to an installed PS4 game. Achievement
 
 #### Local Xbox 360 achievements with Xenia Canary
 
-Use an EmuDeck shortcut to an Xbox 360 disc ISO, a direct XEX executable, an STFS package such as Xbox Live Arcade, a Games on Demand package, or a ZArchive. After you launch the game once with a Xenia Canary profile, Steam shows the earned and available Gamerscore in **Your Stuff** and **My Achievements** alongside achievement progress. The score reflects the achievements registered in the local Xenia profile. Achievement Companion reads each icon from the profile first and fills missing artwork from the verified game’s embedded resources. Visible locked artwork appears in grayscale. The integration uses EmuDeck’s portable Xenia profile storage.
+Use an EmuDeck shortcut to an Xbox 360 disc ISO, a direct XEX executable, an STFS package such as Xbox Live Arcade, a Games on Demand package, or a ZArchive. After you launch the game once with a Xenia Canary profile, Steam shows the earned and available Gamerscore in **Your Stuff** and **My Achievements** alongside achievement progress. The score reflects the achievements registered in the local Xenia profile. A compact Gamerscore card also appears next to the game-page badge on matched shortcuts. Select it to open Steam’s native **My Achievements**. Achievement Companion reads each icon from the profile first and fills missing artwork from the verified game’s embedded resources. Visible locked artwork appears in grayscale. The integration uses EmuDeck’s portable Xenia profile storage.
 
 <table>
   <tr>
@@ -498,7 +515,7 @@ For private questions or matters that do not belong in the public issue tracker,
 
 ## Contributors
 
-Special thanks to [@fajerblade](https://github.com/fajerblade) for extensive testing, valuable feedback, and feature ideas that helped shape Achievement Companion's development.
+Thanks for continuing to test console achievements and share feedback and feature ideas through the 0.44.0 release. [@fajerblade](https://github.com/fajerblade)
 
 ## Credits and acknowledgements
 
