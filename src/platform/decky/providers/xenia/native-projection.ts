@@ -1,4 +1,5 @@
 import { nativeSteamText as t, formatNativeSteamNumber } from "../../native-localization";
+import { NATIVE_HIDDEN_ACHIEVEMENT_ICON } from "../../decky-native-steam-achievement-conversion";
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
 import type { NativeSteamAchievementQueryAdapter } from "../../decky-native-steam-achievement-queries";
 import type { NativeSteamAchievement, NativeSteamAchievements } from "../../decky-native-steam-achievement-types";
@@ -84,7 +85,7 @@ function toNativeAchievement(titleId: string, value: unknown): {
       strName: hiddenWhileLocked ? t("hiddenAchievement") : title,
       strDescription: hiddenWhileLocked ? "" : [`${formatNativeSteamNumber(gamerscore)} Gamerscore`, description].filter(Boolean).join(" · "),
       ...(hiddenWhileLocked ? {} : { xeniaScore: { gamerscore, description } }),
-      strImage: !unlocked && image !== "" ? grayscaleIconUrl(image) : image,
+      strImage: hiddenWhileLocked ? NATIVE_HIDDEN_ACHIEVEMENT_ICON : !unlocked && image !== "" ? grayscaleIconUrl(image) : image,
       bAchieved: unlocked,
       bHidden: hidden,
       rtUnlocked: unlocked ? unlockedAt ?? 0 : 0,
@@ -168,10 +169,11 @@ export const xeniaNativeAchievementQueryAdapter: NativeSteamAchievementQueryAdap
     return isUnsignedInteger(id) ? id + 1 : undefined;
   },
   achievedIcon(row) {
-    return row.bHidden && !row.bAchieved ? "" : row.strImage;
+    return row.bHidden && !row.bAchieved ? NATIVE_HIDDEN_ACHIEVEMENT_ICON : row.strImage;
   },
   unachievedIcon(row) {
-    if (row.bHidden || row.strImage === "") return "";
+    if (row.bHidden) return NATIVE_HIDDEN_ACHIEVEMENT_ICON;
+    if (row.strImage === "") return "";
     return row.bAchieved ? grayscaleIconUrl(row.strImage) : row.strImage;
   },
   includeGlobalPercentages: false,

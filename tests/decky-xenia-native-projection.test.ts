@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { NATIVE_HIDDEN_ACHIEVEMENT_ICON } from "../src/platform/decky/decky-native-steam-achievement-conversion";
 import test, { type TestContext } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -69,10 +70,11 @@ test("verified Xenia progress uses namespaced Steam rows and keeps locked secret
   assert.equal(earned.strID, `xenia:${TITLE_ID}:0`);
   assert.equal(secret.strName, "Hidden Achievement");
   assert.equal(secret.strDescription, "");
-  assert.equal(secret.strImage, "");
+  assert.equal(secret.xeniaScore, undefined);
+  assert.equal(secret.strImage, NATIVE_HIDDEN_ACHIEVEMENT_ICON);
   assert.equal(secret.rtUnlocked, 0);
   assert.equal(xeniaNativeAchievementQueryAdapter.achievedIcon(revealed), ICON);
-  assert.equal(xeniaNativeAchievementQueryAdapter.unachievedIcon(revealed), "");
+  assert.equal(xeniaNativeAchievementQueryAdapter.unachievedIcon(revealed), NATIVE_HIDDEN_ACHIEVEMENT_ICON);
   assert.equal(xeniaNativeAchievementQueryAdapter.key(revealed), 0x1_0000_0000);
   const queries = buildAchievementQueries(APP_ID, VIEWER, model, [], xeniaNativeAchievementQueryAdapter);
   assert.deepEqual(queries?.map((entry) => entry.queryKey[2]), ["schema", "user_achievements"]);
@@ -82,7 +84,7 @@ test("verified Xenia progress uses namespaced Steam rows and keeps locked secret
   const icons = schema.groups[0]?.achievements;
   assert.equal(icons?.find((row) => row.api_name === locked.strID)?.icon_unachieved, locked.strImage);
   assert.equal(icons?.find((row) => row.api_name === earned.strID)?.icon_achieved, ICON);
-  assert.equal(icons?.find((row) => row.api_name === secret.strID)?.icon_unachieved, "");
+  assert.equal(icons?.find((row) => row.api_name === secret.strID)?.icon_unachieved, NATIVE_HIDDEN_ACHIEVEMENT_ICON);
 });
 
 test("full local Gamerscore does not complete a game with a locked 0 G achievement", async (context) => {

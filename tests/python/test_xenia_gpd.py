@@ -6,6 +6,7 @@ import struct
 import unittest
 import zlib
 from pathlib import Path
+from unittest.mock import patch
 
 
 def _load_parser():
@@ -141,14 +142,63 @@ class GpdTest(unittest.TestCase):
     self.assertTrue(row["unlocked"])
     self.assertNotIn("iconUrl", row)
 
-  def test_embedded_artwork_for_a_larger_set_stays_within_the_budget(self):
-    art = memoryview(_png(padding=11_200))
-    for count in (49, 100, 200):
-      data = _container([(1, n, _achievement(n, flags=0x8, image=n)) for n in range(1, count + 1)])
-      rows = parse_gpd(data, expected_title_id=TITLE_ID,
-                       read_missing_icons=lambda image_ids: dict.fromkeys(image_ids, art))["achievements"]
-      self.assertEqual(len(rows), count)
-      self.assertEqual(sum("iconUrl" in row for row in rows), min(count, (2 * 1024 * 1024) // len(art)))
+  def test_large_profile_and_embedded_icons_all_fit_after_compaction(self):
+    for padding in (52 * 1024, 100 * 1024):
+      for profile_count in (0, 22, 44):
+        with self.subTest(padding=padding, profile_count=profile_count):
+          art = _png(padding=padding)
+          records = [(1, i, _achievement(i, flags=0x8, image=i)) for i in range(1, 45)]
+          records += [(2, i, art) for i in range(1, profile_count + 1)]
+          data = _container(records)
+          small = _png()
+          requested = []
+
+          def read_missing(image_ids):
+            requested.append(image_ids)
+            return dict.fromkeys(image_ids, memoryview(art))
+
+          def thumbnail(image, budget):
+            self.assertEqual(image, art)
+            self.assertGreater(len(image), budget)
+            self.assertLessEqual(len(small), budget)
+            return small
+
+          with patch.object(_parser, "_load_thumbnail_codec", return_value=thumbnail) as load_codec:
+            rows = parse_gpd(data, expected_title_id=TITLE_ID, read_missing_icons=read_missing)["achievements"]
+
+          load_codec.assert_called_once()
+          self.assertEqual(len(rows), 44)
+          self.assertEqual(requested, [set(range(profile_count + 1, 45))] if profile_count != 44 else [])
+          artwork = [base64.b64decode(row["iconUrl"].split(",")[1]) for row in rows]
+          self.assertEqual(artwork, [small] * 44)
+          self.assertLessEqual(sum(map(len, artwork)), _parser._MAX_ALL_ICON_BYTES)
+
+  def test_prefers_valid_profile_art_and_preserves_trophies_without_the_codec(self):
+    small = _png()
+    duplicate = _png(padding=100)
+    large = _png(padding=100 * 1024)
+    records = _container([
+      (1, 1, _achievement(1, flags=0x8, image=1)),
+      (1, 2, _achievement(2, flags=0x20008, image=2)),
+      (1, 3, _achievement(3, flags=0, image=3)),
+      (2, 1, small),
+      (2, 2, large),
+      (2, 3, large),
+    ])
+
+    def read_missing(ids):
+      self.assertEqual(ids, {2})
+      return {1: memoryview(duplicate), 2: memoryview(duplicate), 3: memoryview(duplicate)}
+
+    with patch.object(_parser, "_load_thumbnail_codec", return_value=None):
+      first, second, secret = parse_gpd(
+        records, expected_title_id=TITLE_ID, read_missing_icons=read_missing,
+      )["achievements"]
+    self.assertEqual(base64.b64decode(first["iconUrl"].split(",")[1]), small)
+    self.assertEqual(base64.b64decode(second["iconUrl"].split(",")[1]), duplicate)
+    self.assertTrue(second["unlocked"])
+    self.assertEqual(second["gamerscore"], 25)
+    self.assertNotIn("iconUrl", secret)
 
   def test_empty_valid_title_and_invalid_requested_identity(self):
     data = _container([])

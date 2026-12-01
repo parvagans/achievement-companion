@@ -32,6 +32,7 @@ EXPECTED_RELEASE_ARCHIVE_NAMES = {
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/rpcs3_trophies.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/shadps4_trophies.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/ac_shadps4_trophies.py",
+  f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/ac_trophy_artwork.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/xenia_achievements.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/rpcs3_trophy_xml.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/ra_hash.py",

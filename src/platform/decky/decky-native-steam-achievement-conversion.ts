@@ -4,6 +4,16 @@ import type { RetroAchievementsAchievementMode } from "@core/settings";
 import type { NativeSteamAchievement, NativeSteamAchievements } from "./decky-native-steam-achievement-types";
 export type { NativeSteamAchievement, NativeSteamAchievements } from "./decky-native-steam-achievement-types";
 
+// Steam renders this in the same image slot as an earned trophy. Keep it local
+// so hidden rows can use it in both the library and the in-game Steam menu.
+const hiddenAchievementSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="64" height="64">'
+  + '<rect width="40" height="40" rx="3" fill="#25303c"/>'
+  + '<g transform="translate(8 7)" fill="none" stroke="#c6d0dc" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+  + '<rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5"/>'
+  + '<path d="M8 10.5v-3a4 4 0 0 1 8 0v3M12 14.5v3.3"/>'
+  + '</g></svg>';
+export const NATIVE_HIDDEN_ACHIEVEMENT_ICON = `data:image/svg+xml,${encodeURIComponent(hiddenAchievementSvg)}`;
+
 /** Use RA's own locked artwork only for canonical badge URLs. */
 export function nativeRetroAchievementsBadgeImage(url: string, unlocked: boolean): string {
   return url.replace(/^(https:\/\/(?:i|media)\.retroachievements\.org\/Badge\/\d+)(?:_lock)?\.png$/iu,

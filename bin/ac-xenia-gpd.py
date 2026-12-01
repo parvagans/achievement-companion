@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import base64
 import re
+import runpy
 import struct
 import zlib
 from collections.abc import Callable
+from pathlib import Path
+from time import monotonic
 
 
 _HEADER = struct.Struct(">4sIIIII")
@@ -30,6 +33,8 @@ _MAX_TABLE_ENTRIES = 32768
 _MAX_ACHIEVEMENTS = 1000
 _MAX_TEXT_BYTES = 16 * 1024
 _MAX_ICON_BYTES = 96 * 1024
+_MAX_ICON_SOURCE_BYTES = 1280 * 1024
+_ARTWORK_PROCESSING_SECONDS = 2
 # Keep the total artwork budget in sync with the Xenia frontend projection.
 _MAX_ALL_ICON_BYTES = 2 * 1024 * 1024
 _MAX_ICON_DIMENSION = 512
@@ -156,6 +161,61 @@ def read_spa_images(data: bytes, image_ids: set[int]) -> dict[int, memoryview]:
           if section == _IMAGE_SECTION and image_id != _TITLE_METADATA_ID and image_id in image_ids}
 
 
+def _load_thumbnail_codec() -> Callable[[bytes, int], bytes | None] | None:
+  try:
+    module = runpy.run_path(str(Path(__file__).resolve().parents[1] / "py_modules/backend/ac_trophy_artwork.py"))
+    codec = module["PngThumbnailer"]()
+    return lambda image, limit: module["thumbnail"](codec, image, limit)
+  except (ImportError, OSError):
+    return None
+
+
+def _attach_achievement_icons(
+    targets: list[tuple[dict, int]], entries: dict[tuple[int, int], memoryview],
+    read_missing_icons: Callable[[set[int]], dict[int, memoryview]] | None,
+) -> None:
+  if not targets:
+    return
+
+  remaining = _MAX_ALL_ICON_BYTES
+  fair_limit = min(_MAX_ICON_BYTES, remaining // len(targets))
+  deadline = monotonic() + _ARTWORK_PROCESSING_SECONDS
+  thumbnail = None
+  codec_checked = False
+
+  def attach(row: dict, image: memoryview | None) -> bool:
+    nonlocal remaining, thumbnail, codec_checked
+    if image is None or len(image) > _MAX_ICON_SOURCE_BYTES or not _png_ok(image):
+      return False
+    limit = min(fair_limit, remaining)
+    selected = image
+    if len(image) > limit and limit >= 128 and monotonic() < deadline:
+      if not codec_checked:
+        thumbnail = _load_thumbnail_codec()
+        codec_checked = True
+      if thumbnail is not None:
+        try:
+          compact = thumbnail(bytes(image), limit)
+        except (OSError, ValueError):
+          return False
+        if not compact:
+          return False
+        selected = compact
+    # When resizing is unavailable, preserve any original that still fits.
+    if not 0 < len(selected) <= min(_MAX_ICON_BYTES, remaining):
+      return False
+    row["iconUrl"] = "data:image/png;base64," + base64.b64encode(selected).decode("ascii")
+    remaining -= len(selected)
+    return True
+
+  missing = [(row, image_id) for row, image_id in targets if not attach(row, entries.get((_IMAGE_SECTION, image_id)))]
+  if read_missing_icons is None or not missing or remaining < 45:
+    return
+  embedded = read_missing_icons({image_id for _, image_id in missing})
+  for row, image_id in missing:
+    attach(row, embedded.get(image_id))
+
+
 def parse_gpd(
     data: bytes, *, expected_title_id: str,
     read_missing_icons: Callable[[set[int]], dict[int, memoryview]] | None = None,
@@ -166,8 +226,7 @@ def parse_gpd(
   # participates in shortcut matching.
   title = _game_name(entries) or title_id
   achievements = []
-  missing_icons = []
-  icon_bytes = 0
+  artwork_targets = []
   for (section, entry_id), record in entries.items():
     if section != _ACHIEVEMENT_SECTION or entry_id in _SYNC_IDS:
       continue
@@ -193,26 +252,8 @@ def parse_gpd(
       if timestamp <= _MAX_UNLOCKED_AT:
         row["unlockedAt"] = timestamp
     if not secret and image_id != _TITLE_METADATA_ID:
-      image = entries.get((_IMAGE_SECTION, image_id))
-      if image is None or len(image) > _MAX_ICON_BYTES or not _png_ok(image):
-        missing_icons.append((row, image_id))
-      elif icon_bytes + len(image) <= _MAX_ALL_ICON_BYTES:
-        row["iconUrl"] = "data:image/png;base64," + base64.b64encode(image).decode("ascii")
-        icon_bytes += len(image)
+      artwork_targets.append((row, image_id))
     achievements.append(row)
 
-  # Give existing profile images priority over optional embedded artwork.
-  if read_missing_icons is not None and missing_icons and icon_bytes < _MAX_ALL_ICON_BYTES:
-    embedded = read_missing_icons({image_id for _, image_id in missing_icons})
-    for row, image_id in missing_icons:
-      image = embedded.get(image_id)
-      if (
-        image is not None
-        and len(image) <= _MAX_ICON_BYTES
-        and icon_bytes + len(image) <= _MAX_ALL_ICON_BYTES
-        and _png_ok(image)
-      ):
-        row["iconUrl"] = "data:image/png;base64," + base64.b64encode(image).decode("ascii")
-        icon_bytes += len(image)
-
+  _attach_achievement_icons(artwork_targets, entries, read_missing_icons)
   return {"title": title, "achievements": achievements}

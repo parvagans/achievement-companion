@@ -6,23 +6,27 @@ import base64
 import json
 import os
 import re
+import runpy
 import stat
 import struct
 import subprocess
 import sys
 from binascii import crc32
 from pathlib import Path
-from typing import Any
+from time import monotonic
+from typing import Any, Callable
 
 
 _SET_ID = re.compile(r"NPWR[0-9]{5}_[0-9]{2}\Z")
 _GRADES = {"B": "bronze", "S": "silver", "G": "gold", "P": "platinum"}
 _MAX_SET_COUNT = 8
 _MAX_TROPHIES_PER_SET = 128
-_MAX_TROPHIES = 512
 _MAX_XML_BYTES = 256 * 1024
 _MAX_ICON_BYTES = 96 * 1024
 _MAX_ICON_BYTES_TOTAL = 2 * 1024 * 1024
+_MAX_ICON_SOURCE_BYTES = 1280 * 1024
+_MAX_ICON_SOURCE_BYTES_TOTAL = 64 * 1024 * 1024
+_ARTWORK_PROCESSING_SECONDS = 2
 _MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 _MAX_UNLOCK_TIMESTAMP = 4_102_444_800
 _SYSTEM_PYTHON = Path("/usr/bin/python3")
@@ -171,22 +175,77 @@ def _png_is_valid(data: bytes) -> bool:
   return False
 
 
-def _read_icon(path: Path, remaining_bytes: int) -> bytes:
-  if not remaining_bytes:
-    return b""
+class _ArtworkCompactionNeeded(Exception):
+  def __init__(self, sets: list[dict[str, Any]]) -> None:
+    self.sets = sets
+
+
+def _load_thumbnail_codec() -> Callable[[bytes, int], bytes | None] | None:
+  # This is only called by the bounded system Python reader.
   try:
-    data = read_shadps4_file(path, min(_MAX_ICON_BYTES, remaining_bytes))
-  except (OSError, ValueError):
-    return b""
-  return data if _png_is_valid(data) else b""
+    module = runpy.run_path(str(Path(__file__).with_name("ac_trophy_artwork.py")))
+    codec = module["PngThumbnailer"]()
+    return lambda image, limit: module["thumbnail"](codec, image, limit)
+  except (ImportError, OSError):
+    return None
+
+
+def _attach_trophy_artwork(
+  icons: list[tuple[dict[str, Any], Path]], *, compact: bool,
+) -> bool:
+  """Attach verified PNGs and report whether the system reader could recover more."""
+  if not icons:
+    return False
+  remaining = _MAX_ICON_BYTES_TOTAL
+  source_remaining = _MAX_ICON_SOURCE_BYTES_TOTAL
+  # A busy collection still gets a fair share per visible trophy.
+  fair_limit = min(_MAX_ICON_BYTES, max(128, remaining // len(icons)))
+  thumbnail = None
+  codec_checked = False
+  deadline = monotonic() + _ARTWORK_PROCESSING_SECONDS if compact else 0
+  needs_compaction = False
+  for row, path in sorted(icons, key=lambda entry: not entry[0]["unlocked"]):
+    limit = min(_MAX_ICON_BYTES, remaining)
+    source_limit = min(_MAX_ICON_SOURCE_BYTES, source_remaining)
+    if compact and min(limit, source_limit) < 45:
+      break
+    # On a slow system, keep providing normal-sized artwork and leave time
+    # for the isolated reader to return the trophy model.
+    can_compact = compact and monotonic() < deadline
+    try:
+      if not compact:
+        info = path.lstat()
+        if stat.S_ISREG(info.st_mode) and limit < info.st_size <= source_limit:
+          needs_compaction = True
+          continue
+      icon = read_shadps4_file(path, source_limit if can_compact else limit)
+    except (OSError, ValueError):
+      continue
+    source_remaining -= len(icon)
+    if not _png_is_valid(icon):
+      continue
+
+    if can_compact and len(icon) > min(fair_limit, remaining):
+      if not codec_checked:
+        thumbnail = _load_thumbnail_codec()
+        codec_checked = True
+      if thumbnail is not None:
+        try:
+          icon = thumbnail(icon, min(fair_limit, remaining)) or b""
+        except (OSError, ValueError):
+          continue
+    if 0 < len(icon) <= limit:
+      row["iconUrl"] = _PNG_DATA_URI + base64.b64encode(icon).decode("ascii")
+      remaining -= len(icon)
+  return needs_compaction
 
 
 def _read_trophy_sets(
   trophy_root: Path, user_trophy_root: Path, set_ids: tuple[str, ...], language: int | None,
+  *, compact_artwork: bool = False,
 ) -> list[dict[str, Any]]:
   sets = []
   icons_to_read = []
-  trophy_count = 0
   for set_id in set_ids:
     set_root = trophy_root / set_id
     schema = _read_schema(set_root / "Xml", set_id, language)
@@ -199,8 +258,7 @@ def _read_trophy_sets(
       raise ValueError("shadPS4 trophy progress does not match the verified schema.")
     title = _text(schema, "title-name", 256)
     groups = _read_groups(schema)
-    trophy_count += len(schema_by_id)
-    if not title or trophy_count > _MAX_TROPHIES:
+    if not title:
       raise ValueError("Invalid shadPS4 trophy presentation metadata.")
 
     rows = []
@@ -237,13 +295,9 @@ def _read_trophy_sets(
       "trophies": rows,
     })
 
-  remaining_bytes = _MAX_ICON_BYTES_TOTAL
-  # Prioritize artwork for earned trophies if unusually large assets hit the transport budget.
-  for row, icon_path in sorted(icons_to_read, key=lambda entry: not entry[0]["unlocked"]):
-    icon = _read_icon(icon_path, remaining_bytes)
-    if icon:
-      row["iconUrl"] = _PNG_DATA_URI + base64.b64encode(icon).decode("ascii")
-      remaining_bytes -= len(icon)
+  needs_compaction = _attach_trophy_artwork(icons_to_read, compact=compact_artwork)
+  if needs_compaction and sys.platform == "linux":
+    raise _ArtworkCompactionNeeded(sets)
   return sets
 
 
@@ -263,29 +317,40 @@ def read_shadps4_trophy_sets(
   _validate_selection(set_ids, language)
   try:
     return _read_trophy_sets(trophy_root, user_trophy_root, set_ids, language)
+  except _ArtworkCompactionNeeded as fallback:
+    try:
+      return _read_trophy_sets_with_system_python(trophy_root, user_trophy_root, set_ids, language)
+    except (OSError, ValueError):
+      return fallback.sets
   except ImportError:
     # Frozen Decky deployments can omit the stdlib XML extensions.
-    from .tls import sanitize_backend_runtime_environment
+    return _read_trophy_sets_with_system_python(trophy_root, user_trophy_root, set_ids, language)
 
-    interpreter = _SYSTEM_PYTHON.resolve(strict=True)
-    if not interpreter.is_relative_to(_SYSTEM_PYTHON.parent.resolve(strict=True)):
-      raise ValueError("Unexpected system Python path.")
-    sanitize_backend_runtime_environment()
-    try:
-      result = subprocess.run(
-        [
-          str(interpreter), "-I", "-B", str(Path(__file__).resolve()), str(trophy_root),
-          str(user_trophy_root), str(language) if language is not None else "-", *set_ids,
-        ],
-        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False, timeout=4,
-      )
-    except subprocess.TimeoutExpired as error:
-      raise ValueError("shadPS4 trophy reader timed out.") from error
-    if result.returncode == 2:
-      raise FileNotFoundError("shadPS4 has not initialized this user's trophy data.")
-    if result.returncode != 0 or len(result.stdout) > _MAX_RESPONSE_BYTES:
-      raise ValueError("shadPS4 trophy data could not be read.")
-    return json.loads(result.stdout)
+
+def _read_trophy_sets_with_system_python(
+  trophy_root: Path, user_trophy_root: Path, set_ids: tuple[str, ...], language: int | None,
+) -> list[dict[str, Any]]:
+  from .tls import sanitize_backend_runtime_environment
+
+  interpreter = _SYSTEM_PYTHON.resolve(strict=True)
+  if not interpreter.is_relative_to(_SYSTEM_PYTHON.parent.resolve(strict=True)):
+    raise ValueError("Unexpected system Python path.")
+  sanitize_backend_runtime_environment()
+  try:
+    result = subprocess.run(
+      [
+        str(interpreter), "-I", "-B", str(Path(__file__).resolve()), str(trophy_root),
+        str(user_trophy_root), str(language) if language is not None else "-", *set_ids,
+      ],
+      stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False, timeout=4,
+    )
+  except subprocess.TimeoutExpired as error:
+    raise ValueError("shadPS4 trophy reader timed out.") from error
+  if result.returncode == 2:
+    raise FileNotFoundError("shadPS4 has not initialized this user's trophy data.")
+  if result.returncode != 0 or len(result.stdout) > _MAX_RESPONSE_BYTES:
+    raise ValueError("shadPS4 trophy data could not be read.")
+  return json.loads(result.stdout)
 
 
 def _run_as_system_reader() -> int:
@@ -296,7 +361,7 @@ def _run_as_system_reader() -> int:
     language = int(sys.argv[3]) if sys.argv[3] != "-" else None
     set_ids = tuple(sys.argv[4:])
     _validate_selection(set_ids, language)
-    result = _read_trophy_sets(trophy_root, user_trophy_root, set_ids, language)
+    result = _read_trophy_sets(trophy_root, user_trophy_root, set_ids, language, compact_artwork=True)
     result_bytes = json.dumps(result, ensure_ascii=False).encode("utf-8")
     if len(result_bytes) > _MAX_RESPONSE_BYTES:
       return 1

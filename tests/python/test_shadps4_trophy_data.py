@@ -130,6 +130,110 @@ class ShadPs4TrophyDataTests(unittest.TestCase):
     self.assertEqual(len(rows), 50)
     self.assertTrue(all(base64.b64decode(row["iconUrl"].split(",")[1]) == icon for row in rows))
 
+  def test_compacts_oversized_art_and_shares_budget_across_visible_trophies(self) -> None:
+    count = 44
+    definitions = "".join(
+      f'<trophy id="{i:03d}" ttype="B"><name>Trophy {i}</name></trophy>' for i in range(count)
+    )
+    progress = "".join(f'<trophy id="{i:03d}" ttype="B" unlockstate="true"/>' for i in range(count))
+    self.write(self.trophy_root / _SET_ID / "Xml" / "TROP.XML", _schema(_SET_ID, definitions))
+    self.write(self.current_user / f"{_SET_ID}.xml", _progress(_SET_ID, progress))
+    oversized = _png(padding=100 * 1024)
+    under_limit = _png(padding=52 * 1024)
+    small = _png()
+    icons = self.trophy_root / _SET_ID / "Icons"
+    for i in range(count):
+      self.write(icons / f"TROP{i:03d}.PNG", oversized if i == 0 else under_limit)
+
+    with patch.object(shadps4.sys, "platform", "win32"):
+      original = self.read()[0]["trophies"]
+    self.assertNotIn("iconUrl", original[0])
+    self.assertNotIn("iconUrl", original[-1])
+
+    converted = []
+
+    def thumbnail(image: bytes, budget: int) -> bytes:
+      converted.append((len(image), budget))
+      return small
+
+    with patch.object(shadps4, "_load_thumbnail_codec", return_value=thumbnail) as load_codec:
+      rows = shadps4._read_trophy_sets(
+        self.trophy_root, self.current_user, (_SET_ID,), None, compact_artwork=True,
+      )[0]["trophies"]
+    self.assertEqual(len(converted), count)
+    load_codec.assert_called_once()
+    self.assertTrue(all(base64.b64decode(row["iconUrl"].split(",")[1]) == small for row in rows))
+    self.assertLessEqual(sum(len(small) for row in rows), shadps4._MAX_ICON_BYTES_TOTAL)
+
+  def test_uses_the_system_reader_only_when_icons_need_compacting(self) -> None:
+    self.write_set()
+    icon = self.trophy_root / _SET_ID / "Icons" / "TROP001.PNG"
+    with patch.object(shadps4.sys, "platform", "linux"), patch.object(
+      shadps4, "_read_trophy_sets_with_system_python", side_effect=ValueError("Artwork unavailable"),
+    ) as read_system:
+      normal = self.read()[0]["trophies"]
+      self.assertEqual(sum("iconUrl" in row for row in normal), 3)
+      read_system.assert_not_called()
+
+      self.write(icon, _png(padding=100 * 1024))
+      fallback = {row["id"]: row for row in self.read()[0]["trophies"]}
+      read_system.assert_called_once_with(self.trophy_root, self.current_user, (_SET_ID,), None)
+      self.assertNotIn("iconUrl", fallback[1])
+      self.assertTrue(fallback[1]["unlocked"])
+      self.assertIn("iconUrl", fallback[0])
+      self.assertNotIn("iconUrl", fallback[2])
+
+  def test_slow_artwork_keeps_normal_pngs_and_trophy_data(self) -> None:
+    self.write_set()
+    self.write(self.trophy_root / _SET_ID / "Icons" / "TROP001.PNG", _png(padding=100 * 1024))
+    with (
+      patch.object(shadps4, "monotonic", side_effect=[0, 3, 3, 3]),
+      patch.object(shadps4, "_load_thumbnail_codec") as codec,
+    ):
+      rows = {row["id"]: row for row in shadps4._read_trophy_sets(
+        self.trophy_root, self.current_user, (_SET_ID,), None, compact_artwork=True,
+      )[0]["trophies"]}
+    codec.assert_not_called()
+    self.assertTrue(rows[1]["unlocked"])
+    self.assertNotIn("iconUrl", rows[1])
+    self.assertIn("iconUrl", rows[0])
+    self.assertIn("iconUrl", rows[3])
+
+  def test_resizes_valid_png_without_exposing_hidden_artwork(self) -> None:
+    if shadps4._load_thumbnail_codec() is None:
+      self.skipTest("System libpng is unavailable.")
+    self.write_set()
+    oversized = _png(padding=100 * 1024)
+    icons = self.trophy_root / _SET_ID / "Icons"
+    for trophy_id in (1, 2):
+      self.write(icons / f"TROP{trophy_id:03d}.PNG", oversized)
+
+    rows = {row["id"]: row for row in shadps4._read_trophy_sets(
+      self.trophy_root, self.current_user, (_SET_ID,), None, compact_artwork=True,
+    )[0]["trophies"]}
+    resized = base64.b64decode(rows[1]["iconUrl"].split(",")[1])
+    self.assertTrue(shadps4._png_is_valid(resized))
+    self.assertLess(len(resized), shadps4._MAX_ICON_BYTES)
+    self.assertEqual(struct.unpack_from(">II", resized, 16), (1, 1))
+    self.assertNotIn("iconUrl", rows[2])
+
+  def test_reads_all_trophies_from_eight_full_verified_sets(self) -> None:
+    set_ids = tuple(f"NPWR{10000 + i}_00" for i in range(8))
+    definitions = "".join(
+      f'<trophy id="{i:03d}" ttype="B"><name>Trophy {i}</name></trophy>' for i in range(128)
+    )
+    progress = "".join(
+      f'<trophy id="{i:03d}" unlockstate="{str(i % 2 == 0).lower()}"/>' for i in range(128)
+    )
+    for set_id in set_ids:
+      self.write(self.trophy_root / set_id / "Xml" / "TROP.XML", _schema(set_id, definitions))
+      self.write(self.current_user / f"{set_id}.xml", _progress(set_id, progress))
+
+    sets = self.read(*set_ids)
+    self.assertEqual([entry["setId"] for entry in sets], list(set_ids))
+    self.assertTrue(all(len(entry["trophies"]) == 128 for entry in sets))
+    self.assertEqual(sum(row["unlocked"] for entry in sets for row in entry["trophies"]), 512)
+
   def test_reads_multiple_sets_without_merging_their_ids(self) -> None:
     self.write_set()
     self.write_set(_OTHER_SET_ID)

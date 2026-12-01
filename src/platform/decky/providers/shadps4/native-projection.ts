@@ -1,5 +1,6 @@
 import { nativeSteamText as t } from "../../native-localization";
 import { isNativeTrophyGrade } from "../../decky-native-trophy-grade-icon";
+import { NATIVE_HIDDEN_ACHIEVEMENT_ICON } from "../../decky-native-steam-achievement-conversion";
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
 import type {
   NativeSteamAchievementQueryAdapter,
@@ -10,6 +11,7 @@ import type { NativeSteamAchievement, NativeSteamAchievements } from "../../deck
 const TITLE_ID_PATTERN = /^CUSA[0-9]{5}$/u;
 const TROPHY_ID_PATTERN = /^NPWR([0-9]{5})_([0-9]{2}):(0|[1-9][0-9]{0,2})$/u;
 const PS4_TROPHIES_PER_SET = 128;
+const MAX_PS4_TROPHY_SETS = 8;
 const BASE_GAME_GROUP_ID = -1;
 const PNG_PREFIX = "data:image/png;base64,";
 const BASE64_PNG_PATTERN = /^iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$/u;
@@ -65,7 +67,7 @@ function parseTrophy(trophy: unknown) {
     strName: hiddenWhileLocked ? t("hiddenTrophy") : title,
     strDescription: hiddenWhileLocked ? "" : description,
     ...(!hiddenWhileLocked && grade !== "unknown" ? { trophyGrade: grade } : {}),
-    strImage: !hiddenWhileLocked && typeof iconUrl === "string" ? iconUrl : "",
+    strImage: hiddenWhileLocked ? NATIVE_HIDDEN_ACHIEVEMENT_ICON : typeof iconUrl === "string" ? iconUrl : "",
     bAchieved: unlocked,
     bHidden: hidden,
     rtUnlocked: unlocked ? unlockedAt ?? 0 : 0,
@@ -91,12 +93,13 @@ function readProjection(response: unknown, appId: number): DeckyShadPs4NativePro
   if (!isRecord(response) || response["status"] !== "matched" || response["appId"] !== appId) return undefined;
   const { titleId, title, trophies } = response;
   if (typeof titleId !== "string" || !TITLE_ID_PATTERN.test(titleId) || !isText(title, 256) || title.trim() === ""
-    || !Array.isArray(trophies) || trophies.length === 0 || trophies.length > 1_000) return undefined;
+    || !Array.isArray(trophies) || trophies.length === 0 || trophies.length > MAX_PS4_TROPHY_SETS * PS4_TROPHIES_PER_SET) return undefined;
 
   const rows: NativeSteamAchievement[] = [];
   const baseRows: NativeSteamAchievement[] = [];
   const subsets = new Map<string, { readonly name: string; readonly rows: NativeSteamAchievement[] }>();
   const ids = new Set<string>();
+  const trophySets = new Set<string>();
   let baseSet: string | undefined;
   let baseTrophySetTitle: string | undefined;
   let platinumEarned = false;
@@ -109,6 +112,8 @@ function readProjection(response: unknown, appId: number): DeckyShadPs4NativePro
     if (totalIconBytes > MAX_TOTAL_ICON_BYTES) return undefined;
 
     const setId = parsed.id.slice(0, 12);
+    trophySets.add(setId);
+    if (trophySets.size > MAX_PS4_TROPHY_SETS) return undefined;
     baseSet ??= setId;
     rows.push(parsed.row);
     if (setId === baseSet && parsed.groupId === BASE_GAME_GROUP_ID) {
@@ -164,6 +169,6 @@ export const shadPs4NativeAchievementQueryAdapter: NativeSteamAchievementQueryAd
     return (Number(match[1]) * 100 + Number(match[2])) * PS4_TROPHIES_PER_SET + Number(match[3]) + 1;
   },
   achievedIcon: (row) => row.strImage,
-  unachievedIcon: (row) => row.bHidden ? "" : row.strImage,
+  unachievedIcon: (row) => row.bHidden ? NATIVE_HIDDEN_ACHIEVEMENT_ICON : row.strImage,
   includeGlobalPercentages: false,
 };

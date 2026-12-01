@@ -1,5 +1,6 @@
 import { nativeSteamText as t } from "../../native-localization";
 import { isNativeTrophyGrade } from "../../decky-native-trophy-grade-icon";
+import { NATIVE_HIDDEN_ACHIEVEMENT_ICON } from "../../decky-native-steam-achievement-conversion";
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
 import type { NativeSteamAchievementQueryAdapter, NativeSteamAchievementSet } from "../../decky-native-steam-achievement-queries";
 import type { NativeSteamAchievement, NativeSteamAchievements } from "../../decky-native-steam-achievement-types";
@@ -90,7 +91,7 @@ function toNativeTrophyRow(setId: string, trophy: unknown): {
       strName: hiddenWhileLocked ? t("hiddenTrophy") : title,
       strDescription: hiddenWhileLocked ? "" : description,
       ...(!hiddenWhileLocked && grade !== "unknown" ? { trophyGrade: grade } : {}),
-      strImage: !hiddenWhileLocked && typeof iconUrl === "string" ? iconUrl : "",
+      strImage: hiddenWhileLocked ? NATIVE_HIDDEN_ACHIEVEMENT_ICON : typeof iconUrl === "string" ? iconUrl : "",
       bAchieved: unlocked,
       bHidden: hidden,
       rtUnlocked: unlocked ? unlockedAt ?? 0 : 0,
@@ -222,10 +223,10 @@ export const rpcs3NativeAchievementQueryAdapter: NativeSteamAchievementQueryAdap
     return match === null ? undefined : groupId * MAX_TROPHIES + Number(match[1]) + 1;
   },
   achievedIcon(row) {
-    return row.bHidden && !row.bAchieved ? "" : row.strImage;
+    return row.bHidden && !row.bAchieved ? NATIVE_HIDDEN_ACHIEVEMENT_ICON : row.strImage;
   },
   unachievedIcon(row) {
-    return row.bHidden ? "" : row.strImage;
+    return row.bHidden ? NATIVE_HIDDEN_ACHIEVEMENT_ICON : row.strImage;
   },
   includeGlobalPercentages: false,
 };
