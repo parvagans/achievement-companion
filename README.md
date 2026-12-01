@@ -40,15 +40,15 @@ Achievement Companion’s additions to native Steam follow Steam’s display lan
 
 Starting with **0.43.0**, supported PS3, PS4, and Xbox 360 shortcuts show local progress in **Your Stuff → Achievements** and Steam’s full **My Achievements** list. Open the list from the **Achievements** icon beside **Play** or from the **Classic** or **Minimal** Achievement Companion badge.
 
-> **First launch required for PS3, PS4, and Xbox 360.** Launch each game at least once in RPCS3, shadPS4, or Xenia Canary using the emulator profile you play on. Let the game start so the emulator can create that profile’s local trophy or achievement records. Then return to Steam and reopen the game’s shortcut. Achievement Companion reads those records to populate **Your Stuff** and **My Achievements**.
+> **First launch required for PS3, PS4, and Xbox 360.** Launch each game at least once in RPCS3, shadPS4, or Xenia Canary using the emulator profile you play on. Let the game start so the emulator can create that profile’s local trophy or achievement records. Then return to Steam and reopen the game’s shortcut. Achievement Companion reads those records to populate **Your Stuff** and **My Achievements**, even at zero unlocks.
 
-While the game is running, press **STEAM → Achievements** to open its list in the native Steam overlay. Progress reads work offline without setting up a Steam or RetroAchievements Web API key. Locked hidden trophies and achievements keep their details covered until earned. These console shortcuts show dated local unlocks in the native **Activity** tab. Select an unlock to open it in **My Achievements**. Community and Game Info are hidden.
+While the game is running, press **STEAM → Achievements** to open its list in the native Steam overlay. Progress reads work offline without setting up a Steam or RetroAchievements Web API key. When Steam displays a hidden trophy or achievement individually, its row shows a padlock until you earn it. These console shortcuts show dated local unlocks in the native **Activity** tab. Select an unlock to open it in **My Achievements**. Community and Game Info are hidden.
 
 #### Optional console styles in My Achievements
 
 Open **My Achievements** on a matched console shortcut. Use **PS3 style**, **PS4 style**, or **Blades style** beside **Pin Achievements** to switch between the console theme and Steam’s standard appearance. Each console style starts on by default and the switch applies to all games for that console.
 
-PS3 and PS4 themes show counts for bronze, silver, gold, and platinum trophies, with separate progress for available trophy sets. The Xbox 360 Blades theme puts achievement progress and Gamerscore in the header. Steam’s search, filters, and footer controls remain available.
+PS3 and PS4 themes show counts for bronze, silver, gold, and platinum trophies, with separate progress for available trophy sets. The Xbox 360 Blades theme puts achievement progress and Gamerscore in the header. Steam’s search, filters, and footer controls remain available. **Show Global Stats** is hidden for these locally tracked games.
 
 <table>
   <tr><th>PS3 style · The Last of Us</th><th>PS4 style · Bloodborne</th><th>Blades style · Gears of War</th></tr>
@@ -73,7 +73,7 @@ Use a verified EmuDeck or shadPS4 shortcut to an installed PS4 game. Achievement
 
 #### Local Xbox 360 achievements with Xenia Canary
 
-Use an EmuDeck shortcut to an Xbox 360 disc ISO, a direct XEX executable, an STFS package such as Xbox Live Arcade, a Games on Demand package, or a ZArchive. After you launch the game once with a Xenia Canary profile, Steam shows the earned and available Gamerscore in **Your Stuff** and **My Achievements** alongside achievement progress. The score reflects the achievements registered in the local Xenia profile. A compact Gamerscore card also appears next to the game-page badge on matched shortcuts. Select it to open Steam’s native **My Achievements**. Achievement Companion reads each icon from the profile first and fills missing artwork from the verified game’s embedded resources. Visible locked artwork appears in grayscale. The integration uses EmuDeck’s portable Xenia profile storage.
+Use an EmuDeck shortcut to an Xbox 360 disc ISO, a direct XEX executable, an STFS package such as Xbox Live Arcade, a Games on Demand package, or a ZArchive. After you launch the game once with a Xenia Canary profile, Steam shows the earned and available Gamerscore in **Your Stuff** and **My Achievements** alongside achievement progress. The score reflects the achievements registered in the local Xenia profile. A compact Gamerscore card appears on matched shortcuts when the game-page badge is enabled and there’s room beside it. Select it to open Steam’s native **My Achievements**. Achievement Companion reads each icon from the profile first and fills missing artwork from the verified game’s embedded resources. Visible locked artwork appears in grayscale. The integration uses EmuDeck’s portable Xenia profile storage.
 
 <table>
   <tr>
@@ -222,7 +222,7 @@ Press **A** to open a resource in Steam's browser. Press **B** to close the dial
 
 ### Native game-page status badges
 
-Library game-page badges show progress, Steam Perfected, and RetroAchievements Beaten or Mastered. Supported local console shortcuts also show In Progress, Complete, or Platinum when applicable. For Steam and RetroAchievements, select the badge to open Achievement Companion’s game details. For local console shortcuts, it opens Steam’s native achievement list. Choose the colorful **Classic** or monochrome **Minimal** style, then select Small, Medium, or Large and one of six positions. Both styles support controller focus and activation alongside Steam's normal game-page navigation.
+Library game-page badges show progress, Steam Perfected, and RetroAchievements Beaten or Mastered. Supported local console shortcuts also show their PS3, PS4, or Xbox 360 logo and an In Progress, Complete, or Platinum status when applicable. For Steam and RetroAchievements, select the badge to open Achievement Companion’s game details. For local console shortcuts, it opens Steam’s native achievement list. Choose the colorful **Classic** or monochrome **Minimal** style, then select Small, Medium, or Large and one of six positions. Both styles support controller focus and activation alongside Steam's normal game-page navigation.
 
 Classic has separate colors for each status: Perfected Purple, Mastered Gold, Beaten Blue, and In Progress Gray by default. Minimal uses a charcoal surface and monochrome artwork. Switching styles keeps your Classic color choices. New installations use Classic and Small; settings saved before badge sizes were introduced retain the original Large layout. Unmatched non-Steam games do not receive a badge.
 
