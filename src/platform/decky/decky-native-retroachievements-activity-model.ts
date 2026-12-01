@@ -1,11 +1,12 @@
 import type { NormalizedAchievement } from "@core/domain";
 import type { NativeSteamAchievementQueryAdapter, NativeSteamAchievementSet } from "./decky-native-steam-achievement-queries";
-import type { NativeSteamAchievement, NativeSteamAchievements } from "./decky-native-steam-achievement-types";
+import type { NativeSteamAchievement, NativeSteamAchievements, NativeTrophyGrade } from "./decky-native-steam-achievement-types";
 
 export interface NativeRetroAchievementsActivityItem {
   readonly achievement: Pick<NormalizedAchievement, "achievementId" | "title" | "description" | "badgeImageUrl" | "unlockMode">;
   readonly nativeId: string;
   readonly virtualKey?: number;
+  readonly trophyGrade?: NativeTrophyGrade;
   readonly unlockedAt: number;
 }
 
@@ -54,6 +55,7 @@ export function getNativeLocalActivityItems(
           achievementId: row.strID, title: row.strName, description: row.strDescription, badgeImageUrl: row.strImage,
         },
         nativeId: row.strID,
+        ...(row.trophyGrade === undefined ? {} : { trophyGrade: row.trophyGrade }),
         unlockedAt: row.rtUnlocked * 1_000,
         ...(virtualKey === undefined ? {} : { virtualKey }),
       };

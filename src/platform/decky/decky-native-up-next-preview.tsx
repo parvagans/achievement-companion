@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useNativeGamePageSurfaceVisible } from "./decky-native-game-page-visibility";
 import { DeckyNativeUpNextPreviewCard } from "./decky-native-up-next-preview-card";
 import type { GameDetailSnapshot } from "@core/domain";
@@ -12,8 +12,8 @@ import { loadDeckyCompactGameState, loadDeckyCompactRecommendationGameState, rea
 import { readDeckySteamGameDetailState } from "./decky-steam-game-detail-cache";
 import { subscribeDeckyGameDetailPublication } from "./decky-game-detail-publication";
 import { getDeckyRetroAchievementsDataCoordinator, getDeckyRetroAchievementsGameResourceRevision, isDeckyRetroAchievementsGameResourceFresh } from "./providers/retroachievements/backend-transport";
-import { createNativeUpNextPreviewSession, measureNativeUpNextPreviewPlacement, nativeUpNextPresentation, placeNativeUpNextPreview, shouldShowNativeUpNextPreview, toNativeUpNextBadgeOffset, type NativeUpNextBadgeOffset, type NativeUpNextIdentity } from "./decky-native-up-next-preview-model";
-import { appDetailsClasses } from "@decky/ui";
+import { createNativeUpNextPreviewSession, nativeUpNextPresentation, shouldShowNativeUpNextPreview, type NativeUpNextIdentity } from "./decky-native-up-next-preview-model";
+import { useNativeBadgeCompanionPlacement } from "./decky-native-badge-companion-placement";
 
 export function DeckyNativeUpNextPreview({ identity, appId, badge, focused, hovered }: {
   readonly identity: NativeUpNextIdentity;
@@ -76,53 +76,7 @@ export function DeckyNativeUpNextPreview({ identity, appId, badge, focused, hove
     steamPinIds: preferences.steamPinIds,
     hiddenAchievementIds: preferences.hiddenAchievementIds, goal: preferences.retroAchievementsGoal, achievementMode: settings.retroAchievementsAchievementMode }).suggestions[0],
   [snapshot, preferences.pinnedAchievement, preferences.steamPinIds, preferences.hiddenAchievementIds, preferences.retroAchievementsGoal, settings.retroAchievementsAchievementMode]);
-  const cardRef = useRef<HTMLDivElement | null>(null);
-  const [placement, setPlacement] = useState<NativeUpNextBadgeOffset>();
-  useLayoutEffect(() => {
-    if (!active || target === undefined) return;
-    const document = badge.ownerDocument;
-    const window = document.defaultView;
-    const container = badge.parentElement;
-    const header = Array.from(container?.children ?? []).find((element) => typeof element.className === "string" && element.className.includes(appDetailsClasses.Header)) ?? container?.firstElementChild;
-    if (window === null || header === undefined || header === null || header === badge) return;
-    const measure = (): void => {
-      const card = cardRef.current;
-      if (card === null || !badge.isConnected) return;
-      const shell = badge.querySelector<HTMLElement>("[data-ac-game-page-badge-variant]");
-      const badgeRect = badge.getBoundingClientRect();
-      const anchor = shell?.getBoundingClientRect() ?? badgeRect;
-      const scaleX = badgeRect.width / Math.max(1, badge.offsetWidth);
-      const scaleY = badgeRect.height / Math.max(1, badge.offsetHeight);
-      if (scaleX <= 0 || scaleY <= 0) {
-        setPlacement(undefined);
-        return;
-      }
-      card.style.width = `${anchor.width / scaleX}px`;
-      // Measure the shell's width, not its silhouette: Classic's capsule radius
-      // is unsuitable for multiline content. The card owns its Minimal radius.
-      const obstacles = Array.from(header.querySelectorAll<HTMLElement>('button,a[href],[tabindex]:not([tabindex="-1"]),[role="button"]'));
-      for (const sibling of Array.from(container?.children ?? [])) {
-        if (sibling === badge || sibling === header) continue;
-        if (["absolute", "fixed"].includes(window.getComputedStyle(sibling).position)) obstacles.push(sibling as HTMLElement);
-      }
-      const rects = obstacles.filter((element) => window.getComputedStyle(element).visibility !== "hidden" && window.getComputedStyle(element).display !== "none")
-        .map((element) => element.getBoundingClientRect()).filter((rect) => rect.width > 0 && rect.height > 0);
-      // Never crop text to force a fit. Prefer a usable compact indication when
-      // the full description has no safe slot; A still opens the details page.
-      const next = measureNativeUpNextPreviewPlacement(card, (size) => placeNativeUpNextPreview(anchor, header.getBoundingClientRect(), { width: window.innerWidth, height: window.innerHeight }, size, rects));
-      const offset = next === undefined ? undefined : toNativeUpNextBadgeOffset(next, badgeRect, scaleX, scaleY);
-      setPlacement(previous => previous?.left === offset?.left && previous?.top === offset?.top ? previous : offset);
-    };
-    measure();
-    const resize = new ResizeObserver(measure);
-    resize.observe(badge); resize.observe(header); if (cardRef.current !== null) resize.observe(cardRef.current);
-    const mutation = new MutationObserver(measure);
-    mutation.observe(badge, { attributes: true, attributeFilter: ["style"] });
-    window.addEventListener("resize", measure);
-    badge.addEventListener("transitionend", measure);
-    document.addEventListener("scroll", measure, true);
-    return () => { resize.disconnect(); mutation.disconnect(); window.removeEventListener("resize", measure); badge.removeEventListener("transitionend", measure); document.removeEventListener("scroll", measure, true); };
-  }, [active, presentation, target?.achievement, badge, settings.gamePageAchievementBadgePosition, settings.gamePageAchievementBadgeSize, settings.gamePageAchievementBadgeStyle]);
+  const { cardRef, placement } = useNativeBadgeCompanionPlacement(badge, active && target !== undefined, target?.achievement, presentation);
   if (!active || target === undefined) return null;
   return <DeckyNativeUpNextPreviewCard target={target} presentation={presentation} elementRef={(element) => { cardRef.current = element; }}
     style={{ position: "absolute", left: placement?.left ?? 0, top: placement?.top ?? 0,

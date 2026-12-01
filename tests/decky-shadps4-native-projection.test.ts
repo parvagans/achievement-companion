@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { NATIVE_HIDDEN_ACHIEVEMENT_ICON } from "../src/platform/decky/decky-native-steam-achievement-conversion";
 import test from "node:test";
 import { setDeckyBackendCallImplementationForTests } from "../src/platform/decky/decky-backend-bridge";
 import { buildAchievementQueries } from "../src/platform/decky/decky-native-steam-achievement-queries";
@@ -32,6 +33,9 @@ test("PS4 projection uses selected verified data, earned art, and unique group k
   assert.deepEqual(responses, [{ method: "get_shadps4_shortcut_trophies", params: { appid: String(appId), steamId64: viewer } }]);
   assert.equal(projection.platinumEarned, true);
   assert.equal(projection.model.vecHighlight[0]?.strImage, png);
+  assert.equal(projection.model.vecHighlight[0]?.strDescription, platinum.description);
+  assert.equal(projection.model.vecHighlight[0]?.trophyGrade, "platinum");
+  assert.equal(projection.model.vecUnachieved[0]?.trophyGrade, "gold");
   assert.equal(projection.model.vecHighlight[0]?.rtUnlocked, 1_760_000_000);
   assert.equal(projection.model.vecUnachieved[0]?.rtUnlocked, 0);
   assert.equal(projection.querySubsets[0]?.name, "Expansion");
@@ -50,6 +54,71 @@ test("PS4 projection uses selected verified data, earned art, and unique group k
     payload = invalid;
     assert.equal(await loadDeckyShadPs4NativeProjection(appId, viewer), undefined);
   }
+});
+
+test("a hidden PS4 trophy has native padlock art until the same trophy unlocks", async (context) => {
+  const trophy = { ...platinum, hidden: true, unlocked: false, unlockedAt: undefined };
+  let payload = matched([trophy]);
+  setDeckyBackendCallImplementationForTests(async <T>() => payload as T);
+  context.after(() => setDeckyBackendCallImplementationForTests(undefined));
+
+  async function read() {
+    const projection = await loadDeckyShadPs4NativeProjection(appId, viewer);
+    assert.ok(projection);
+    const query = buildAchievementQueries(appId, viewer, projection.queryBase, projection.querySubsets,
+      shadPs4NativeAchievementQueryAdapter);
+    assert.ok(query);
+    const schema = query.find((entry) => entry.queryKey[2] === "schema")?.value as {
+      groups: { achievements: { api_name: string; icon_achieved: string; icon_unachieved: string }[] }[];
+    };
+    return { projection, row: schema.groups[0]?.achievements[0] };
+  }
+
+  const locked = await read();
+  assert.equal(locked.projection.model.vecUnachieved[0]?.strName, "Hidden Trophy");
+  assert.equal(locked.projection.model.vecUnachieved[0]?.strDescription, "");
+  assert.equal(locked.projection.model.vecUnachieved[0]?.trophyGrade, undefined);
+  assert.equal(locked.projection.model.vecUnachieved[0]?.strImage, NATIVE_HIDDEN_ACHIEVEMENT_ICON);
+  assert.equal(locked.row?.icon_achieved, NATIVE_HIDDEN_ACHIEVEMENT_ICON);
+  assert.equal(locked.row?.icon_unachieved, NATIVE_HIDDEN_ACHIEVEMENT_ICON);
+  assert.ok(!JSON.stringify(locked.row).includes(png));
+
+  payload = matched([{ ...trophy, unlocked: true }]);
+  const unlocked = await read();
+  assert.equal(unlocked.row?.api_name, locked.row?.api_name);
+  assert.equal(unlocked.projection.model.vecHighlight[0]?.strImage, png);
+  assert.equal(unlocked.row?.icon_achieved, png);
+  assert.equal(unlocked.row?.icon_unachieved, NATIVE_HIDDEN_ACHIEVEMENT_ICON);
+});
+
+test("all 1024 trophies from eight full PS4 sets reach Steam's native queries", async (context) => {
+  const trophies = Array.from({ length: 8 }, (_, set) =>
+    Array.from({ length: 128 }, (_, id) => ({
+      ...platinum,
+      id: `NPWR${12345 + set}_00:${id}`,
+      setTitle: `Set ${set + 1}`,
+      unlocked: id % 2 === 0,
+      iconUrl: undefined,
+    })),
+  ).flat();
+  let payload: unknown = matched(trophies);
+  setDeckyBackendCallImplementationForTests(async <T>() => payload as T);
+  context.after(() => setDeckyBackendCallImplementationForTests(undefined));
+  const projection = await loadDeckyShadPs4NativeProjection(appId, viewer);
+  assert.ok(projection);
+  assert.equal(projection.model.nTotal, 1024);
+  assert.equal(projection.model.nAchieved, 512);
+  assert.deepEqual(projection.querySubsets.map((set) => set.model.nTotal), Array(7).fill(128));
+  const query = buildAchievementQueries(appId, viewer, projection.queryBase, projection.querySubsets,
+    shadPs4NativeAchievementQueryAdapter);
+  assert.ok(query);
+  const schema = query.find((entry) => entry.queryKey[2] === "schema")?.value as {
+    groups: { achievements: unknown[] }[];
+  };
+  assert.deepEqual(schema.groups.map((set) => set.achievements.length), Array(8).fill(128));
+
+  payload = matched([...trophies.slice(0, -1), { ...platinum, id: "NPWR12399_00:0" }]);
+  assert.equal(await loadDeckyShadPs4NativeProjection(appId, viewer), undefined);
 });
 
 test("PS4 collection projects all verified sets on one shortcut with distinct native groups", async (context) => {

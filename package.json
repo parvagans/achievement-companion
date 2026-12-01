@@ -2,6 +2,10 @@
   "name": "steam-deck-achievement-companion",
   "private": true,
   "version": "1.0.0-rc.1",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/parvagans/achievement-companion.git"
+  },
   "author": "parvagans <achievement-companion@proton.me>",
   "license": "BSD-3-Clause",
   "type": "module",

@@ -1,8 +1,12 @@
+export type NativeTrophyGrade = "bronze" | "silver" | "gold" | "platinum";
+
 /** Values consumed by Steam's own app-details achievement components. */
 export interface NativeSteamAchievement {
   readonly strID: string;
   readonly strName: string;
   readonly strDescription: string;
+  readonly trophyGrade?: NativeTrophyGrade;
+  readonly xeniaScore?: { readonly gamerscore: number; readonly description: string };
   readonly strImage: string;
   readonly bAchieved: boolean;
   readonly bHidden: boolean;

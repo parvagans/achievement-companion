@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { NATIVE_HIDDEN_ACHIEVEMENT_ICON } from "../src/platform/decky/decky-native-steam-achievement-conversion";
 import test, { type TestContext } from "node:test";
+import { createElement, forwardRef, type HTMLAttributes } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { setDeckyBackendCallImplementationForTests } from "../src/platform/decky/decky-backend-bridge";
 import { buildAchievementQueries } from "../src/platform/decky/decky-native-steam-achievement-queries";
 import {
@@ -62,14 +65,16 @@ test("verified Xenia progress uses namespaced Steam rows and keeps locked secret
   assert.ok(lockedSvg.includes(ICON));
   assert.match(lockedSvg, /<feColorMatrix type="saturate" values="0"\/>/u);
   assert.equal(earned.strDescription, "10 Gamerscore · Completed a challenge.");
+  assert.deepEqual(earned.xeniaScore, { gamerscore: 10, description: "Completed a challenge." });
   assert.equal(earned.rtUnlocked, 1_746_336_000);
   assert.equal(earned.strID, `xenia:${TITLE_ID}:0`);
   assert.equal(secret.strName, "Hidden Achievement");
   assert.equal(secret.strDescription, "");
-  assert.equal(secret.strImage, "");
+  assert.equal(secret.xeniaScore, undefined);
+  assert.equal(secret.strImage, NATIVE_HIDDEN_ACHIEVEMENT_ICON);
   assert.equal(secret.rtUnlocked, 0);
   assert.equal(xeniaNativeAchievementQueryAdapter.achievedIcon(revealed), ICON);
-  assert.equal(xeniaNativeAchievementQueryAdapter.unachievedIcon(revealed), "");
+  assert.equal(xeniaNativeAchievementQueryAdapter.unachievedIcon(revealed), NATIVE_HIDDEN_ACHIEVEMENT_ICON);
   assert.equal(xeniaNativeAchievementQueryAdapter.key(revealed), 0x1_0000_0000);
   const queries = buildAchievementQueries(APP_ID, VIEWER, model, [], xeniaNativeAchievementQueryAdapter);
   assert.deepEqual(queries?.map((entry) => entry.queryKey[2]), ["schema", "user_achievements"]);
@@ -79,7 +84,7 @@ test("verified Xenia progress uses namespaced Steam rows and keeps locked secret
   const icons = schema.groups[0]?.achievements;
   assert.equal(icons?.find((row) => row.api_name === locked.strID)?.icon_unachieved, locked.strImage);
   assert.equal(icons?.find((row) => row.api_name === earned.strID)?.icon_achieved, ICON);
-  assert.equal(icons?.find((row) => row.api_name === secret.strID)?.icon_unachieved, "");
+  assert.equal(icons?.find((row) => row.api_name === secret.strID)?.icon_unachieved, NATIVE_HIDDEN_ACHIEVEMENT_ICON);
 });
 
 test("full local Gamerscore does not complete a game with a locked 0 G achievement", async (context) => {
@@ -155,10 +160,11 @@ test("the Xenia badge opens the matching native list only while its verified lib
   assert.equal(projection.titleId, TITLE_ID);
 
   const routes: string[] = [];
+  const restored: unknown[] = [];
   const { exports } = loadLocalComponent("src/platform/decky/providers/xenia/library-badge.ts", {
     "@decky/ui": { Navigation: { Navigate: (route: string) => routes.push(route) } },
     "./library-projection": { readDeckyXeniaLibraryProjection },
-    "../../decky-steam-gamepad-focus": {},
+    "../../decky-steam-gamepad-focus": { requestDeckySteamGamepadFocusAfterMount: (element: unknown) => restored.push(element) },
   });
   const completed = exports.resolveDeckyXeniaLibraryBadgePresentation(projection);
   assert.equal(completed.provider, "xenia");
@@ -169,10 +175,19 @@ test("the Xenia badge opens the matching native list only while its verified lib
 
   const route = `/library/app/${APP_ID}/achievements/my/individual`;
   assert.equal(exports.openDeckyXeniaLibraryAchievements(String(APP_ID + 1)), undefined);
+  const badge = {};
+  const score = {};
   assert.equal(exports.openDeckyXeniaLibraryAchievements(String(APP_ID)), route);
+  exports.restoreDeckyXeniaLibraryBadgeFocus(String(APP_ID), score, "gamerscore");
+  exports.restoreDeckyXeniaLibraryBadgeFocus(String(APP_ID), badge);
+  assert.equal(exports.openDeckyXeniaLibraryAchievements(String(APP_ID), "gamerscore"), route);
+  exports.restoreDeckyXeniaLibraryBadgeFocus(String(APP_ID), badge);
+  exports.restoreDeckyXeniaLibraryBadgeFocus(String(APP_ID), score, "gamerscore");
+  exports.restoreDeckyXeniaLibraryBadgeFocus(String(APP_ID), score, "gamerscore");
+  assert.deepEqual(restored, [badge, score]);
   clearDeckyXeniaLibraryProjection();
   assert.equal(exports.openDeckyXeniaLibraryAchievements(String(APP_ID)), undefined);
-  assert.deepEqual(routes, [route]);
+  assert.deepEqual(routes, [route, route]);
 });
 
 test("Xenia’s library state keeps actionable setup reasons without publishing progress", async (context) => {
@@ -186,4 +201,150 @@ test("Xenia’s library state keeps actionable setup reasons without publishing 
     await waitForProjection();
     assert.equal(readDeckyXeniaLibrarySnapshot(APP_ID), reason === "unmatched-media" ? "unavailable" : reason);
   }
+});
+
+test("the Xenia Gamerscore card displays the verified score and exposes native activation only in a safe slot", () => {
+  let visible = true;
+  let placement: { left: number; top: number } | undefined = { left: 18, top: 68 };
+  let progress: number | undefined;
+  let activations = 0;
+  const control = { current: undefined as { onActivate: () => void; tabIndex: number } | undefined };
+  const Focusable = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement> & {
+    readonly onActivate: () => void;
+    readonly tabIndex: number;
+  }>((props, ref) => {
+    control.current = props;
+    const { onActivate: _, ...rest } = props;
+    return createElement("div", { ...rest, ref });
+  });
+  const { exports } = loadLocalComponent("src/platform/decky/providers/xenia/gamerscore-card.tsx", {
+    "@decky/ui": { Focusable, ProgressBar: ({ nProgress }: { nProgress: number }) => { progress = nProgress; return null; } },
+    "../../decky-native-badge-companion-placement": {
+      useNativeBadgeCompanionPlacement: () => ({ cardRef: { current: null }, placement }),
+    },
+    "../../decky-native-game-page-visibility": { useNativeGamePageSurfaceVisible: () => visible },
+  });
+  const render = (earned: number, total: number) => renderToStaticMarkup(createElement(exports.DeckyXeniaGamerscoreCard, {
+    appId: String(APP_ID), badge: {}, score: { earned, total }, onActivate: () => { activations += 1; },
+  }));
+
+  assert.match(render(10, 1000), /aria-label="Gamerscore 10 \/ 1,000 G\. View My Achievements"/u);
+  assert.equal(progress, 1);
+  assert.equal(control.current?.tabIndex, 0);
+  control.current?.onActivate();
+  assert.equal(activations, 1);
+
+  placement = undefined;
+  assert.match(render(0, 1000), /visibility:hidden/u);
+  assert.equal(control.current?.tabIndex, -1);
+  progress = undefined;
+  assert.match(render(0, 0), /aria-label="Gamerscore 0 G\. View My Achievements"/u);
+  assert.equal(progress, undefined);
+  visible = false;
+  assert.equal(render(10, 1000), "");
+});
+
+
+test("the Xbox 360 view starts with Blades styling and remembers the native toggle", () => {
+  let saved: string | undefined;
+  let changeStyle: ((enabled: boolean) => void) | undefined;
+  const { exports } = loadLocalComponent("src/platform/decky/providers/xenia/achievements-style.tsx", {
+    "../../assets/achievement-badge/xbox-360-gamerscore-logo.png": "xbox-360-gamerscore-logo.png",
+    "../../decky-native-achievement-jump": {},
+    "../../storage": {
+      readDeckyStorageText: () => saved,
+      writeDeckyStorageTextPreservingExisting: (_key: string, value: string) => { saved = value; return true; },
+    },
+  });
+  const render = () => renderToStaticMarkup(createElement(exports.XeniaAchievementsStyle, {
+    projection: { gamerscore: { earned: 60, total: 200 }, model: { nAchieved: 3, nTotal: 7 } },
+    readProjection: () => undefined,
+    standardSummary: createElement("div", null, "Standard Gamerscore"),
+  }));
+  const initiallyOn = render();
+  assert.match(initiallyOn, /data-ac-xenia-achievements-style="blades"/u);
+  assert.doesNotMatch(initiallyOn, /Standard Gamerscore/u);
+  renderToStaticMarkup(exports.renderXeniaBladesToggle((label: string, value: boolean, onChange: (enabled: boolean) => void) => {
+    changeStyle = onChange;
+    return createElement("button", { role: "switch", "aria-checked": value }, label);
+  }));
+  changeStyle?.(false);
+  assert.equal(saved, "steam");
+  const off = render();
+  assert.match(off, /data-ac-xenia-achievements-style="steam"/u);
+  assert.match(off, /Standard Gamerscore/u);
+  assert.doesNotMatch(off, /xbox-360-gamerscore-logo/u);
+  changeStyle?.(true);
+  assert.equal(saved, "blades");
+
+  const on = render();
+  assert.match(on, /data-ac-xenia-achievements-style="blades"/u);
+  assert.match(on, /<img[^>]*src="xbox-360-gamerscore-logo\.png"[^>]*alt="Xbox 360™"/u);
+  assert.match(on, /<strong>60<\/strong><span class="ac-xenia-score-unit"><span>\/ 200<\/span><svg class="ac-xenia-score-symbol"/u);
+  assert.doesNotMatch(on, /Standard Gamerscore/u);
+  changeStyle?.(false);
+  assert.equal(saved, "steam");
+  assert.match(render(), /Standard Gamerscore/u);
+});
+
+test("Blades styles the native Xbox scroll pane and clears the markers when it unmounts", (context) => {
+  const { exports } = loadLocalComponent("src/platform/decky/providers/xenia/achievements-style.tsx", {
+    "../../assets/achievement-badge/xbox-360-gamerscore-logo.png": "xbox-360-gamerscore-logo.png",
+    "../../decky-native-achievement-jump": {},
+  });
+  const originalObserver = globalThis.MutationObserver;
+  globalThis.MutationObserver = class {
+    observe() {}
+    disconnect() {}
+  } as unknown as typeof MutationObserver;
+  context.after(() => { globalThis.MutationObserver = originalObserver; });
+  let frame: FrameRequestCallback | undefined;
+  const makePanel = (parentElement: unknown, overflowY = "visible") => {
+    const attributes = new Set<string>();
+    return { parentElement, attributes, overflowY, setAttribute: (name: string) => attributes.add(name),
+      removeAttribute: (name: string) => attributes.delete(name), hasAttribute: (name: string) => attributes.has(name),
+      contains: () => false, matches: () => false, querySelector: (_selector: string): object | null => null };
+  };
+  const body = makePanel(null);
+  const scroll = makePanel(body, "auto");
+  const shell = makePanel(scroll);
+  const caption = { ...makePanel(null), textContent: "Achievements: 1 / 2" };
+  const heading = { parentElement: { children: [] as object[] } };
+  heading.parentElement.children.push(heading, caption);
+  const summary = { ...makePanel(null), style: { getPropertyValue: () => "header" } };
+  const capsule = { ...makePanel(null), style: { getPropertyValue: () => "capsule" } };
+  const title = { ...makePanel(null), contains: (element: unknown) => element === heading, nextElementSibling: summary };
+  const header = { ...makePanel(shell), children: [capsule, title, summary], querySelector: () => heading };
+  const document = {
+    body,
+    defaultView: {
+      getComputedStyle: (panel: { overflowY: string }) => ({ overflowY: panel.overflowY }),
+      requestAnimationFrame: (callback: FrameRequestCallback) => { frame = callback; return 1; },
+      cancelAnimationFrame: () => { frame = undefined; },
+    },
+  };
+  const projection = { model: { nAchieved: 1, nTotal: 2, vecHighlight: [], vecAchievedHidden: [], vecUnachieved: [] } };
+  const hosts: (typeof header | null)[] = [];
+  const dispose = exports.observeXeniaBladesRows({
+    ownerDocument: document, parentElement: shell, nextElementSibling: header, isConnected: true,
+  }, () => projection, (host: typeof header | null) => hosts.push(host));
+  context.after(dispose);
+
+  frame?.(0);
+  assert.deepEqual([...scroll.attributes], ["data-ac-xenia-blade-page"]);
+  assert.deepEqual([...header.attributes], ["data-ac-xenia-blade-native-header"]);
+  assert.deepEqual([...title.attributes], ["data-ac-xenia-blade-title"]);
+  assert.deepEqual([...summary.attributes], ["data-ac-xenia-blade-native-progress"]);
+  assert.deepEqual([...caption.attributes], ["data-ac-xenia-blade-native-progress"]);
+  assert.equal(capsule.attributes.size, 0);
+  assert.deepEqual(hosts, [header]);
+  assert.equal(body.attributes.size, 0);
+  assert.equal(shell.attributes.size, 0);
+  dispose();
+  assert.equal(scroll.attributes.size, 0);
+  assert.equal(header.attributes.size, 0);
+  assert.equal(title.attributes.size, 0);
+  assert.equal(summary.attributes.size, 0);
+  assert.equal(caption.attributes.size, 0);
+  assert.deepEqual(hosts, [header, null]);
 });

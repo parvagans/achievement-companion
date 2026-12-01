@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { loadLocalComponent } from "./helpers/render-decky-component";
+import { NATIVE_HIDDEN_ACHIEVEMENT_ICON } from "../src/platform/decky/decky-native-steam-achievement-conversion";
 import { buildAchievementQueries } from "../src/platform/decky/decky-native-steam-achievement-queries";
 import test, { type TestContext } from "node:test";
 import { setDeckyBackendCallImplementationForTests } from "../src/platform/decky/decky-backend-bridge";
@@ -55,7 +59,8 @@ test("RPCS3 projects only local trophies, with a Steam-compatible key for trophy
   assert.deepEqual(projection.model.vecAchievedHidden, []);
   assert.equal(platinum.strID, "rpcs3:NPWR01234_00:0");
   assert.equal(platinum.rtUnlocked, TIMESTAMP);
-  assert.equal(platinum.strDescription, "Platinum · Completed a challenge.");
+  assert.equal(platinum.strDescription, "Completed a challenge.");
+  assert.equal(platinum.trophyGrade, "platinum");
   assert.equal(platinum.flCurrentProgress, 1);
   assert.equal(unknownDate.rtUnlocked, 0);
   assert.equal(revealed.strName, "Revealed title");
@@ -63,7 +68,9 @@ test("RPCS3 projects only local trophies, with a Steam-compatible key for trophy
   assert.equal(revealed.bHidden, true);
   assert.equal(hiddenLocked.strName, "Hidden Trophy");
   assert.equal(hiddenLocked.strDescription, "");
-  assert.equal(hiddenLocked.strImage, "");
+  assert.equal(hiddenLocked.trophyGrade, undefined);
+  assert.equal(unknownDate.trophyGrade, undefined);
+  assert.equal(hiddenLocked.strImage, NATIVE_HIDDEN_ACHIEVEMENT_ICON);
   assert.equal(hiddenLocked.bHidden, true);
   assert.equal(hiddenLocked.bAchieved, false);
   assert.equal(hiddenLocked.rtUnlocked, 0);
@@ -77,10 +84,10 @@ test("RPCS3 projects only local trophies, with a Steam-compatible key for trophy
   assert.equal(adapter.key(hiddenLocked), 2);
   assert.equal(adapter.key({ ...platinum, strID: "ra:42" }), undefined);
   assert.equal(adapter.key({ ...platinum, strID: "rpcs3:NPWR01234_00:01" }), undefined);
-  assert.equal(adapter.achievedIcon(hiddenLocked), "");
-  assert.equal(adapter.unachievedIcon(hiddenLocked), "");
+  assert.equal(adapter.achievedIcon(hiddenLocked), NATIVE_HIDDEN_ACHIEVEMENT_ICON);
+  assert.equal(adapter.unachievedIcon(hiddenLocked), NATIVE_HIDDEN_ACHIEVEMENT_ICON);
   assert.equal(adapter.achievedIcon(revealed), ICON);
-  assert.equal(adapter.unachievedIcon(revealed), "");
+  assert.equal(adapter.unachievedIcon(revealed), NATIVE_HIDDEN_ACHIEVEMENT_ICON);
   assert.equal(adapter.unachievedIcon(visibleLocked), ICON);
   assert.equal(adapter.includeGlobalPercentages, false);
 });
@@ -113,6 +120,7 @@ test("RPCS3 puts verified collection sets into Steam groups with distinct trophy
   assert.equal(projection.model.nAchieved, 1);
   assert.equal(projection.platinumEarned, false);
   assert.equal(projection.queryBase?.nTotal, 2);
+  assert.equal(projection.baseTrophySetTitle, "Fixture trophy set");
   assert.deepEqual(projection.querySubsets?.map(({ name, model }) => [name, model.nTotal]), [["Second game", 1]]);
   const entries = buildAchievementQueries(APP_ID, VIEWER, projection.queryBase ?? projection.model,
     projection.querySubsets, rpcs3NativeAchievementQueryAdapter);
@@ -124,6 +132,70 @@ test("RPCS3 puts verified collection sets into Steam groups with distinct trophy
     [[[1, "rpcs3:NPWR01234_00:0"], [2, "rpcs3:NPWR01234_00:1"]], [[1001, "rpcs3:NPWR01234_01:0"]]]);
   response = { status: "ready", title: "Fixture collection", sets: [sets[0], sets[0]] };
   assert.equal(await loadDeckyRpcs3NativeProjection(APP_ID, VIEWER), undefined);
+});
+
+test("PS3 style shows verified trophy counts and only marks a collection set’s earned platinum", async (context) => {
+  mockResponse(context, () => ({ status: "ready", title: "Fixture collection", sets: [
+    { ...ready([{ ...trophy, grade: "platinum" }, { ...trophy, id: 1, grade: "silver" }]), title: "First game" },
+    { ...ready([{ ...trophy, grade: "platinum", hidden: true, unlocked: false }, { ...trophy, id: 1, grade: "unknown" }], "NPWR01234_01"), title: "Second game" },
+  ] }));
+  const projection = await loadDeckyRpcs3NativeProjection(APP_ID, VIEWER);
+  assert.ok(projection && typeof projection === "object" && "model" in projection);
+
+  let saved: string | undefined;
+  const { exports } = loadLocalComponent("src/platform/decky/decky-native-playstation-trophy-banner.tsx", {
+    "./assets/achievement-badge/ps3.svg": "ps3.svg",
+    "./assets/achievement-badge/ps4.svg": "ps4.svg",
+    "./storage": {
+      readDeckyStorageText: () => saved,
+      writeDeckyStorageTextPreservingExisting: (_key: string, value: string) => { saved = value; return true; },
+    },
+  });
+  const render = () => renderToStaticMarkup(createElement(exports.PlayStationTrophyBanner, { platform: "ps3", projection }));
+  const banner = render();
+  assert.match(banner, /aria-label="Trophy Collection"/u);
+  assert.match(banner, /<progress[^>]*value="3" max="4"/u);
+  assert.match(banner, /alt="Silver"[^>]*\/><span>1<\/span>/u);
+  assert.match(banner, /alt="Platinum"[^>]*\/><span>1<\/span>/u);
+  assert.match(banner, /Grade unknown: 1/u);
+  assert.match(banner, /First game<\/strong><span>2 \/ 2<\/span>.*Platinum earned<\/span><\/li>/u);
+  assert.match(banner, /Second game<\/strong><span>1 \/ 2<\/span><\/div><\/li>/u);
+
+  let changeStyle: ((enabled: boolean) => void) | undefined;
+  renderToStaticMarkup(exports.renderRpcs3StyleToggle((label: string, value: boolean, onChange: (enabled: boolean) => void) => {
+    changeStyle = onChange;
+    return createElement("button", { role: "switch", "aria-checked": value }, label);
+  }));
+  changeStyle?.(false);
+  assert.equal(saved, "steam");
+  assert.equal(render(), "");
+});
+
+test("PlayStation styles scope the native scroll surface and clean up retained routes", () => {
+  const { exports } = loadLocalComponent("src/platform/decky/decky-native-playstation-trophy-banner.tsx", {
+    "./assets/achievement-badge/ps3.svg": "ps3.svg",
+    "./assets/achievement-badge/ps4.svg": "ps4.svg",
+  });
+  const body = {};
+  const attributes = new Map<string, string>();
+  const scrollPane = {
+    parentElement: body, overflowY: "auto",
+    setAttribute: (attribute: string, value: string) => attributes.set(attribute, value),
+    removeAttribute: (attribute: string) => attributes.delete(attribute),
+  };
+  const wrapper = { parentElement: scrollPane, overflowY: "visible" };
+  const document = { body, defaultView: { getComputedStyle: (element: { overflowY: string }) => element } };
+  const anchor = { ownerDocument: document, parentElement: wrapper, isConnected: true };
+  const marker = "data-ac-playstation-trophy-page";
+  const releasePs3 = exports.attachPlayStationTrophyPage(anchor, "ps3");
+  assert.equal(attributes.get(marker), "ps3");
+  const releasePs4 = exports.attachPlayStationTrophyPage({ ...anchor }, "ps4");
+  releasePs3();
+  assert.equal(attributes.get(marker), "ps4");
+  releasePs4();
+  assert.equal(attributes.has(marker), false);
+  assert.equal(exports.attachPlayStationTrophyPage({ ...anchor, parentElement: body }, "ps3"), undefined);
+  assert.equal(exports.attachPlayStationTrophyPage({ ...anchor, isConnected: false }, "ps3"), undefined);
 });
 
 test("RPCS3 rejects malformed trophy payloads without exposing partial progress", async (context) => {

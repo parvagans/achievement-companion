@@ -28,6 +28,9 @@ export type RetroAchievementsRankDisplay = "site" | "casual";
 export type RetroAchievementsAchievementMode = "hardcore" | "softcore" | "both";
 export const GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS = ["focus", "always", "hidden"] as const;
 export type GamePageUpNextPreview = (typeof GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS)[number];
+
+export const NATIVE_STEAM_LANGUAGE_OPTIONS = ["auto", "en", "de", "es", "pl", "ru"] as const;
+export type NativeSteamLanguage = (typeof NATIVE_STEAM_LANGUAGE_OPTIONS)[number];
 export const ACHIEVEMENT_COMPANION_THEME_OPTIONS = [
   "ac-arcade", "ac-aurora", "ac-blue", "ac-carbon", "ac-dune", "ac-ember", "ac-galaxy", "ac-grove",
   "ac-halloween", "ac-neon", "ac-onyx", "ac-paper", "ac-pocket-lcd", "ac-ra-classic", "ac-rosewood",
@@ -86,6 +89,7 @@ export const DEFAULT_GAME_PAGE_ACHIEVEMENT_BADGE_COLORS: GamePageAchievementBadg
 
 export interface AchievementCompanionSettings {
   readonly theme: AchievementCompanionTheme;
+  readonly nativeSteamLanguage: NativeSteamLanguage;
   readonly recentAchievementsCount: AchievementCompanionCount;
   readonly recentlyPlayedCount: AchievementCompanionCount;
   readonly showCompletionProgressSubsets: boolean;
@@ -115,6 +119,7 @@ export interface AchievementCompanionSettings {
 
 export const DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS: AchievementCompanionSettings = {
   theme: "ac-blue",
+  nativeSteamLanguage: "auto",
   recentAchievementsCount: 5,
   recentlyPlayedCount: 5,
   showCompletionProgressSubsets: true,
@@ -280,6 +285,8 @@ export function normalizeAchievementCompanionSettings(
 
   return {
     theme: normalizeTheme(value["theme"]),
+    nativeSteamLanguage: NATIVE_STEAM_LANGUAGE_OPTIONS.find((option) => option === value["nativeSteamLanguage"])
+      ?? DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.nativeSteamLanguage,
     recentAchievementsCount: normalizeCount(
       value["recentAchievementsCount"],
       DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.recentAchievementsCount,

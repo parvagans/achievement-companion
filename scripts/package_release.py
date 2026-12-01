@@ -49,6 +49,7 @@ REQUIRED_RELATIVE_PATHS: tuple[Path, ...] = (
   Path("py_modules/backend/rpcs3_trophies.py"),
   Path("py_modules/backend/shadps4_trophies.py"),
   Path("py_modules/backend/ac_shadps4_trophies.py"),
+  Path("py_modules/backend/ac_trophy_artwork.py"),
   Path("py_modules/backend/xenia_achievements.py"),
   Path("py_modules/backend/rpcs3_trophy_xml.py"),
   Path("py_modules/backend/ra_hash.py"),
@@ -82,6 +83,7 @@ REQUIRED_RELATIVE_PATHS: tuple[Path, ...] = (
 RELEASE_PACKAGE_JSON_ALLOWED_FIELDS: tuple[str, ...] = (
   "name",
   "version",
+  "repository",
   "author",
   "license",
   "type",

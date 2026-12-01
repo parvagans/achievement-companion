@@ -8,6 +8,8 @@ import {
 import { buildDeckyNativeSteamAchievementsRoute } from "./decky-game-page-achievement-route";
 import { focusNativeAchievementAfterNavigation, restoreNativeAchievementJumpReturn } from "./decky-native-achievement-jump";
 
+import { nativeTrophyGradeIcon, nativeTrophyGradeIconStyle } from "./decky-native-trophy-grade-icon";
+
 const MAX_EVENT_ACHIEVEMENTS = 7;
 const visibleDaysByApp = new Map<number, number>();
 
@@ -72,6 +74,7 @@ function ActivityAchievement({
     Navigation.Navigate(buildDeckyNativeSteamAchievementsRoute(appId));
   };
   const details = unlockLabel(item);
+  const trophy = item.trophyGrade === undefined ? undefined : nativeTrophyGradeIcon(item.trophyGrade);
   const onFocused = (element: HTMLElement): void => {
     setFocused(true);
     element.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -81,7 +84,7 @@ function ActivityAchievement({
       ref={(element) => { tileRef.current = element; }}
       className={[styles?.PrimaryAchievement, styles?.Achieved, styles?.Featured].filter(Boolean).join(" ")}
       role="link"
-      aria-label={t("activityView", { title: item.achievement.title, details })}
+      aria-label={t("activityView", { title: item.achievement.title, details: trophy ? `${details} · ${trophy.alt}` : details })}
       title={details}
       onOKActionDescription={t("viewAchievements")}
       onActivate={open}
@@ -106,8 +109,9 @@ function ActivityAchievement({
         <span className={styles?.Name} style={{ color: "rgba(255,255,255,.878)", fontSize: 14, fontWeight: 300, lineHeight: "16px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {item.achievement.title}
         </span>
-        {item.achievement.description ? (
+        {item.achievement.description || trophy ? (
           <span className={styles?.Desc} style={{ color: "rgba(255,255,255,.502)", display: "-webkit-box", fontSize: 13, fontWeight: 300, lineHeight: "16px", overflow: "hidden", WebkitBoxOrient: "vertical", WebkitLineClamp: 2 }}>
+            {trophy && <img {...trophy} style={nativeTrophyGradeIconStyle} />}
             {item.achievement.description}
           </span>
         ) : null}

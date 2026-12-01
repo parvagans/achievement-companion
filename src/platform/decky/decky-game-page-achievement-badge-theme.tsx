@@ -6,8 +6,11 @@ import {
 } from "@core/settings";
 import steamIconUrl from "./assets/steam.svg";
 import infoIconUrl from "./assets/info.svg";
-import trophyIconUrl from "./assets/trophy-filled.svg";
+import ps3IconUrl from "./assets/achievement-badge/ps3.svg";
+import ps4IconUrl from "./assets/achievement-badge/ps4.svg";
+import xbox360IconUrl from "./assets/achievement-badge/xbox-360.svg";
 import { DeckyGameStatusIcon } from "./decky-game-status-icon";
+import { badgeStatusTextSlotStyle, DeckyGamePageBadgeStatusText } from "./decky-game-page-achievement-badge-status-text";
 import { RETROACHIEVEMENTS_PROVIDER_ICON_SRC } from "./providers/retroachievements/icon";
 import type {
   DeckyGamePageAchievementBadgePresentation,
@@ -23,19 +26,19 @@ export const GAME_PAGE_BADGE_DIMENSIONS = {
   small: {
     width: 232, height: 58, medallion: 52, steamIcon: 32, providerIcon: 40,
     divider: 38, dividerMargin: 5, statusSlot: 38, statusIcon: 34, barsIcon: 32,
-    textPadding: 3, textGap: 3, labelFont: 10, loadingFont: 10, countFont: 13,
+    textPadding: 3, textGap: 3, textEndPadding: 3, labelFont: 10, loadingFont: 10, countFont: 13,
     ring: 42, ringPadding: 5,
   },
   medium: {
     width: 264, height: 66, medallion: 60, steamIcon: 37, providerIcon: 46,
     divider: 43, dividerMargin: 6, statusSlot: 45, statusIcon: 41, barsIcon: 38,
-    textPadding: 4, textGap: 3, labelFont: 12, loadingFont: 11, countFont: 15,
+    textPadding: 4, textGap: 3, textEndPadding: 4, labelFont: 12, loadingFont: 11, countFont: 15,
     ring: 48, ringPadding: 6,
   },
   large: {
     width: 292, height: 74, medallion: 68, steamIcon: 42, providerIcon: 52,
     divider: 48, dividerMargin: 7, statusSlot: 52, statusIcon: 48, barsIcon: 44,
-    textPadding: 4, textGap: 4, labelFont: 13, loadingFont: 12, countFont: 17,
+    textPadding: 4, textGap: 4, textEndPadding: 5, labelFont: 13, loadingFont: 12, countFont: 17,
     ring: 54, ringPadding: 7,
   },
 } as const;
@@ -50,7 +53,9 @@ export function resolveDeckyGamePageAchievementBadgeProviderIconUrl(
   variant?: DeckyGamePageAchievementBadgeVariant,
 ): string {
   if (variant === "loading" || provider === undefined) return infoIconUrl;
-  if (provider === "rpcs3" || provider === "xenia" || provider === "shadps4") return trophyIconUrl;
+  if (provider === "rpcs3") return ps3IconUrl;
+  if (provider === "shadps4") return ps4IconUrl;
+  if (provider === "xenia") return xbox360IconUrl;
   return provider === "steam" ? steamIconUrl : RETROACHIEVEMENTS_PROVIDER_ICON_SRC;
 }
 
@@ -258,7 +263,11 @@ export function DeckyGamePageAchievementBadgeVisual({
 
   const palette = resolveDeckyGamePageAchievementBadgePalette(presentation.variant, colors);
   const dimensions = GAME_PAGE_BADGE_DIMENSIONS[size];
-  const providerIconUrl = resolveDeckyGamePageAchievementBadgeProviderIconUrl(presentation.provider, presentation.variant);
+  const { provider, variant, statusLabel } = presentation;
+  const providerIconUrl = resolveDeckyGamePageAchievementBadgeProviderIconUrl(provider, variant);
+  const isConsole = provider === "rpcs3" || provider === "shadps4" || provider === "xenia";
+  const statusScale = variant === "loading" && statusLabel.length >= 12 ? .62
+    : isConsole && statusLabel.length >= 9 ? .8 : undefined;
 
   return (
     <span
@@ -276,8 +285,10 @@ export function DeckyGamePageAchievementBadgeVisual({
         {renderStatusIcon(presentation.variant, palette, dimensions)}
       </span>
       <span style={getBadgeContentStyle({ minWidth: 0, flex: "1 1 auto", display: "flex", flexDirection: "column", justifyContent: "center", gap: dimensions.textGap, paddingLeft: dimensions.textPadding })}>
-        <span style={{ color: "#ffffff", fontSize: presentation.variant === "loading" ? dimensions.loadingFont : dimensions.labelFont, fontWeight: 800, letterSpacing: "0.025em", lineHeight: 1, whiteSpace: "nowrap", textShadow: "0 1px 2px rgba(0,0,0,.9)" }}>
-          {presentation.statusLabel}
+        <span style={{ ...badgeStatusTextSlotStyle, marginRight: dimensions.textEndPadding, color: "#ffffff",
+          fontSize: variant === "loading" ? dimensions.loadingFont : dimensions.labelFont,
+          fontWeight: 800, letterSpacing: "0.025em", lineHeight: 1, textShadow: "0 1px 2px rgba(0,0,0,.9)" }}>
+          <DeckyGamePageBadgeStatusText label={statusLabel} preferredScale={statusScale ?? 1} />
         </span>
         <span style={{ color: "#dcecff", fontSize: dimensions.countFont, fontWeight: 700, letterSpacing: "0.01em", lineHeight: 1, whiteSpace: "nowrap", textShadow: "0 1px 2px rgba(0,0,0,.9)" }}>
           {presentation.countLabel}

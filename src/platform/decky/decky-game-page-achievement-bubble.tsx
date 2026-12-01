@@ -1,5 +1,5 @@
 import { runDeckyCleanup } from "./decky-cleanup";
-import { nativeSteamText as t } from "./native-localization";
+import { nativeSteamText as t, readNativeSteamLocale } from "./native-localization";
 import { nativeUpNextIdentity } from "./decky-native-up-next-preview-model";
 import { isNativeGamePageShowingLaunchDetails } from "./decky-native-game-page-visibility";
 import { routerHook } from "@decky/api";
@@ -361,6 +361,7 @@ function collectDeckyGamePageAchievementRouteBadgeObstacleRects(
     .filter((element) => {
       if (
         element === badgeElement ||
+        element.closest("[data-ac-native-gamerscore-card]") !== null ||
         badgeElement.contains(element) ||
         element.contains(badgeElement)
       ) {
@@ -414,7 +415,7 @@ function collectDeckyGamePageAchievementRouteBadgeHeroOverlayRects(
 ): DeckyGamePageAchievementRelativeRect[] {
   const overlays: DeckyGamePageAchievementRelativeRect[] = [];
   for (const element of containerElement.children) {
-    if (element === badgeElement || element === headerElement) {
+    if (element === badgeElement || element === headerElement || element.hasAttribute("data-ac-native-gamerscore-card")) {
       continue;
     }
 
@@ -789,7 +790,7 @@ function useDeckyGamePageAchievementRouteBadgePlacement(): {
       if (headerElement !== null) nextElements.add(headerElement);
       if (containerElement !== null) {
         for (const sibling of containerElement.children) {
-          if (sibling === badgeElement || sibling === headerElement) continue;
+          if (sibling === badgeElement || sibling === headerElement || sibling.hasAttribute("data-ac-native-gamerscore-card")) continue;
           const siblingWindow = sibling.ownerDocument.defaultView;
           if (siblingWindow === null) continue;
           const position = siblingWindow.getComputedStyle(sibling).position;
@@ -823,7 +824,7 @@ function useDeckyGamePageAchievementRouteBadgePlacement(): {
       }
       if (containerElement !== null) {
         for (const sibling of containerElement.children) {
-          if (sibling === badgeElement || sibling === headerElement) continue;
+          if (sibling === badgeElement || sibling === headerElement || sibling.hasAttribute("data-ac-native-gamerscore-card")) continue;
           mutationObserver?.observe(sibling, {
             attributes: true,
             attributeFilter: ["class", "style"],
@@ -879,21 +880,23 @@ function useDeckyGamePageAchievementBadgeActivation(
   localProvider: keyof typeof localBadgeNavigation | undefined,
   localBadgeReady: boolean | undefined,
 ): {
-  readonly onActivate: () => void;
+  readonly onActivate: (origin?: "gamerscore") => void;
 } {
   const navigationTarget = useMemo(
     () => resolveDeckyGamePageAchievementBadgeNavigationTarget(summary),
     [summary],
   );
 
-  const onActivate = useCallback(() => {
+  const onActivate = useCallback((origin?: "gamerscore") => {
     const routeState = readDeckyGamePageAchievementRouteState();
     const sourceRoute = routeState.currentRouteUrl;
 
     if (localProvider !== undefined) {
       if (!localBadgeReady || appId === undefined) return;
       try {
-        const route = localBadgeNavigation[localProvider].open(appId);
+        const route = localProvider === "xenia"
+          ? openDeckyXeniaLibraryAchievements(appId, origin)
+          : localBadgeNavigation[localProvider].open(appId);
         if (route !== undefined) {
           markAchievementCompanionGamePageBadgeActivated({
             appId,
@@ -993,13 +996,18 @@ function DeckyGamePageAchievementRouteBadgeEnabled({
     : xeniaBadge !== undefined ? "xenia" : shadPs4Badge !== undefined ? "shadps4" : undefined;
   const summary = useGamePageAchievementSummary(localProvider !== undefined ? undefined : appId);
   const badgeCompletionStatus = resolveDeckyGamePageAchievementBadgeCompletionStatus(summary);
+  const locale = readNativeSteamLocale();
   const presentation = useMemo(
     () => localBadge === undefined ? resolveDeckyGamePageAchievementBadgePresentation(summary) : localBadge.presentation,
-    [localBadge, summary],
+    [localBadge, summary, locale],
   );
   const badgeStatusVariant = presentation?.variant ?? "loading";
   const badgeLabel = localBadge === undefined ? formatDeckyGamePageAchievementBadgeLabel(summary) : presentation?.ariaLabel;
   const { onActivate } = useDeckyGamePageAchievementBadgeActivation(appId, summary, localProvider, localBadge?.ready);
+  const activateGamerscore = useCallback(() => onActivate("gamerscore"), [onActivate]);
+  const restoreGamerscore = useCallback((element: HTMLDivElement | null) => {
+    restoreDeckyXeniaLibraryBadgeFocus(appId, element, "gamerscore");
+  }, [appId]);
   const setElement = useCallback((element: HTMLDivElement | null) => {
     setBadgeElement(element);
     if (localProvider !== undefined) localBadgeNavigation[localProvider].restore(appId, element);
@@ -1096,6 +1104,9 @@ function DeckyGamePageAchievementRouteBadgeEnabled({
       appId={appId}
       ariaLabel={presentation.ariaLabel}
       upNextIdentity={nativeUpNextIdentity(summary, appId)}
+      xeniaGamerscore={localProvider === "xenia" && xeniaBadge?.gamerscore !== undefined
+        ? { score: xeniaBadge.gamerscore, onActivate: activateGamerscore, onElement: restoreGamerscore }
+        : undefined}
       badgeStyle={settings.gamePageAchievementBadgeStyle}
       colors={settings.gamePageAchievementBadgeColors}
       size={settings.gamePageAchievementBadgeSize}
