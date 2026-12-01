@@ -1,11 +1,11 @@
-import { nativeSteamText as t, nativeSteamTrophyGrade } from "../../native-localization";
+import { nativeSteamText as t } from "../../native-localization";
+import { isNativeTrophyGrade } from "../../decky-native-trophy-grade-icon";
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
 import type { NativeSteamAchievementQueryAdapter, NativeSteamAchievementSet } from "../../decky-native-steam-achievement-queries";
 import type { NativeSteamAchievement, NativeSteamAchievements } from "../../decky-native-steam-achievement-types";
 
 const SET_ID_PATTERN = /^NPWR[0-9]{5}_[0-9]{2}$/u;
 const TROPHY_ROW_PATTERN = /^rpcs3:NPWR[0-9]{5}_[0-9]{2}:(0|[1-9][0-9]{0,2})$/u;
-const TROPHY_GRADES: ReadonlySet<unknown> = new Set(["bronze", "silver", "gold", "platinum", "unknown"]);
 const MAX_TROPHIES = 1_000;
 const MAX_TROPHY_SETS = 64;
 const MAX_TROPHY_ID = 999;
@@ -35,6 +35,7 @@ export interface DeckyRpcs3NativeProjection {
   readonly title: string;
   readonly model: NativeSteamAchievements;
   readonly platinumEarned: boolean;
+  readonly baseTrophySetTitle?: string;
   readonly queryBase?: NativeSteamAchievements;
   readonly querySubsets?: readonly NativeSteamAchievementSet[];
 }
@@ -73,14 +74,13 @@ function toNativeTrophyRow(setId: string, trophy: unknown): {
   const { id, title, description, grade, hidden, unlocked, unlockedAt, iconUrl } = trophy;
   if (typeof id !== "number" || !Number.isInteger(id) || id < 0 || id > MAX_TROPHY_ID
     || !isTitle(title) || !isBoundedText(description, MAX_DESCRIPTION_LENGTH)
-    || !TROPHY_GRADES.has(grade) || typeof hidden !== "boolean" || typeof unlocked !== "boolean"
+    || (grade !== "unknown" && !isNativeTrophyGrade(grade)) || typeof hidden !== "boolean" || typeof unlocked !== "boolean"
     || (unlockedAt !== undefined && (typeof unlockedAt !== "number" || !Number.isInteger(unlockedAt)
       || unlockedAt < 0 || unlockedAt > MAX_UNLOCK_TIMESTAMP))) return undefined;
   const iconBytes = iconByteCount(iconUrl);
   if (iconBytes === undefined) return undefined;
 
   const hiddenWhileLocked = hidden && !unlocked;
-  const gradeLabel = nativeSteamTrophyGrade(grade);
   return {
     id,
     iconBytes,
@@ -88,7 +88,8 @@ function toNativeTrophyRow(setId: string, trophy: unknown): {
     row: {
       strID: `rpcs3:${setId}:${id}`,
       strName: hiddenWhileLocked ? t("hiddenTrophy") : title,
-      strDescription: hiddenWhileLocked ? "" : [gradeLabel, description].filter(Boolean).join(" · "),
+      strDescription: hiddenWhileLocked ? "" : description,
+      ...(!hiddenWhileLocked && grade !== "unknown" ? { trophyGrade: grade } : {}),
       strImage: !hiddenWhileLocked && typeof iconUrl === "string" ? iconUrl : "",
       bAchieved: unlocked,
       bHidden: hidden,
@@ -169,6 +170,7 @@ function readProjection(response: unknown): DeckyRpcs3NativeProjection | undefin
       nAchieved: unlocked.length, nTotal: total, vecHighlight: unlocked,
       vecUnachieved: sets.flatMap(({ model }) => model.vecUnachieved), vecAchievedHidden: [],
     },
+    baseTrophySetTitle: base.title,
     queryBase: base.model,
     querySubsets: additional.map(({ title, model }, index) => ({ id: index + 1, name: title, model })),
   };

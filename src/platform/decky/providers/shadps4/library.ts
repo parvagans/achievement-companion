@@ -31,7 +31,7 @@ function notify(): void {
   });
 }
 
-function subscribe(listener: () => void): () => void {
+export function subscribeDeckyShadPs4LibraryProjection(listener: () => void): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }
@@ -126,7 +126,7 @@ export function resolveDeckyShadPs4LibraryBadgePresentation(
 
 export function useDeckyShadPs4LibraryBadge(appId: string) {
   const read = useCallback(() => readSnapshot(Number(appId)), [appId]);
-  const snapshot = useSyncExternalStore(subscribe, read, () => undefined);
+  const snapshot = useSyncExternalStore(subscribeDeckyShadPs4LibraryProjection, read, () => undefined);
   return useMemo(() => {
     if (snapshot === undefined) return undefined;
     if (typeof snapshot === "object") {

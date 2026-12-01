@@ -32,6 +32,9 @@ test("PS4 projection uses selected verified data, earned art, and unique group k
   assert.deepEqual(responses, [{ method: "get_shadps4_shortcut_trophies", params: { appid: String(appId), steamId64: viewer } }]);
   assert.equal(projection.platinumEarned, true);
   assert.equal(projection.model.vecHighlight[0]?.strImage, png);
+  assert.equal(projection.model.vecHighlight[0]?.strDescription, platinum.description);
+  assert.equal(projection.model.vecHighlight[0]?.trophyGrade, "platinum");
+  assert.equal(projection.model.vecUnachieved[0]?.trophyGrade, "gold");
   assert.equal(projection.model.vecHighlight[0]?.rtUnlocked, 1_760_000_000);
   assert.equal(projection.model.vecUnachieved[0]?.rtUnlocked, 0);
   assert.equal(projection.querySubsets[0]?.name, "Expansion");

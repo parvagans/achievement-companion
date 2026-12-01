@@ -1,4 +1,5 @@
-import { nativeSteamText as t, nativeSteamTrophyGrade } from "../../native-localization";
+import { nativeSteamText as t } from "../../native-localization";
+import { isNativeTrophyGrade } from "../../decky-native-trophy-grade-icon";
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
 import type {
   NativeSteamAchievementQueryAdapter,
@@ -10,7 +11,6 @@ const TITLE_ID_PATTERN = /^CUSA[0-9]{5}$/u;
 const TROPHY_ID_PATTERN = /^NPWR([0-9]{5})_([0-9]{2}):(0|[1-9][0-9]{0,2})$/u;
 const PS4_TROPHIES_PER_SET = 128;
 const BASE_GAME_GROUP_ID = -1;
-const TROPHY_GRADES: ReadonlySet<unknown> = new Set(["bronze", "silver", "gold", "platinum", "unknown"]);
 const PNG_PREFIX = "data:image/png;base64,";
 const BASE64_PNG_PATTERN = /^iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$/u;
 const MAX_ICON_LENGTH = PNG_PREFIX.length + 4 * (96 * 1024 / 3);
@@ -22,6 +22,7 @@ export interface DeckyShadPs4NativeProjection {
   readonly title: string;
   readonly model: NativeSteamAchievements;
   readonly platinumEarned: boolean;
+  readonly baseTrophySetTitle?: string;
   readonly queryBase: NativeSteamAchievements;
   readonly querySubsets: readonly NativeSteamAchievementSet[];
 }
@@ -44,7 +45,7 @@ function parseTrophy(trophy: unknown) {
   const match = typeof id === "string" ? TROPHY_ID_PATTERN.exec(id) : null;
   if (typeof id !== "string" || match === null || Number(match[3]) >= PS4_TROPHIES_PER_SET
     || !isText(title, 256) || title.trim() === "" || !isText(description, 2048)
-    || !TROPHY_GRADES.has(grade) || typeof hidden !== "boolean" || typeof unlocked !== "boolean"
+    || (grade !== "unknown" && !isNativeTrophyGrade(grade)) || typeof hidden !== "boolean" || typeof unlocked !== "boolean"
     || (unlockedAt !== undefined && !isIntegerInRange(unlockedAt, 0, 4_102_444_800))
     || (groupId !== undefined && !isIntegerInRange(groupId, 0, 999))
     || (groupTitle !== undefined && !isText(groupTitle, 256))
@@ -59,11 +60,11 @@ function parseTrophy(trophy: unknown) {
     iconBytes = encoded.length / 4 * 3 - padding;
   }
   const hiddenWhileLocked = hidden && !unlocked;
-  const gradeLabel = nativeSteamTrophyGrade(grade);
   const row: NativeSteamAchievement = {
     strID: `shadps4:${id}`,
     strName: hiddenWhileLocked ? t("hiddenTrophy") : title,
-    strDescription: hiddenWhileLocked ? "" : [gradeLabel, description].filter(Boolean).join(" · "),
+    strDescription: hiddenWhileLocked ? "" : description,
+    ...(!hiddenWhileLocked && grade !== "unknown" ? { trophyGrade: grade } : {}),
     strImage: !hiddenWhileLocked && typeof iconUrl === "string" ? iconUrl : "",
     bAchieved: unlocked,
     bHidden: hidden,
@@ -97,6 +98,7 @@ function readProjection(response: unknown, appId: number): DeckyShadPs4NativePro
   const subsets = new Map<string, { readonly name: string; readonly rows: NativeSteamAchievement[] }>();
   const ids = new Set<string>();
   let baseSet: string | undefined;
+  let baseTrophySetTitle: string | undefined;
   let platinumEarned = false;
   let totalIconBytes = 0;
   for (const trophy of trophies) {
@@ -111,6 +113,7 @@ function readProjection(response: unknown, appId: number): DeckyShadPs4NativePro
     rows.push(parsed.row);
     if (setId === baseSet && parsed.groupId === BASE_GAME_GROUP_ID) {
       baseRows.push(parsed.row);
+      if (parsed.setTitle?.trim()) baseTrophySetTitle ??= parsed.setTitle;
       platinumEarned ||= parsed.platinumEarned;
       continue;
     }
@@ -126,6 +129,7 @@ function readProjection(response: unknown, appId: number): DeckyShadPs4NativePro
   return {
     titleId, title, platinumEarned,
     model: toModel(rows),
+    ...(baseTrophySetTitle === undefined ? {} : { baseTrophySetTitle }),
     queryBase: toModel(baseRows),
     querySubsets: [...subsets.values()].map(({ name, rows: groupRows }, index) => ({
       id: index + 1, name, model: toModel(groupRows),

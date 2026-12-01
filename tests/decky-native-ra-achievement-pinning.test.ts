@@ -35,6 +35,19 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
     "../../native-localization": { nativeSteamText: () => "Blades style" },
   }).exports;
 
+  const { renderRpcs3StyleToggle, renderShadPs4StyleToggle } = loadLocalComponent("src/platform/decky/decky-native-playstation-trophy-banner.tsx", {
+    "./assets/achievement-badge/ps3.svg": "ps3.svg",
+    "./assets/achievement-badge/ps4.svg": "ps4.svg",
+    "./storage": {
+      readDeckyStorageText: () => undefined,
+      writeDeckyStorageTextPreservingExisting: (key: string, value: string) => {
+        assert.match(key, /^ac-(?:rpcs3|shadps4)-native-achievement-style$/u);
+        calls.push((key.includes("shadps4") ? "PS4 style:" : "PS3 style:") + value);
+        return true;
+      },
+    },
+  }).exports;
+
   function Toolbar({ setShowGlobalRate }: { setTypeFilter: () => void; setShowGlobalRate: () => void }) {
     const localized = "#Achievements_Toolbar_ShowGlobalStats";
     function Group({ children }: { children?: ReactNode; minWidth?: string }) {
@@ -123,9 +136,11 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
   const patch = install ? (overlay ? exports.installNativeRaOverlayAchievementPinning : exports.installNativeRaAchievementPinning)({
     isShortcut: (appId: number) => appId === 7,
     readAccountRevision: () => accountRevision,
-    hideGlobalStats: (appId: number, viewer: string) => consoleStats && [8, 11].includes(appId) && viewer === "current",
+    hideGlobalStats: (appId: number, viewer: string) => consoleStats && [8, 9, 10, 11, 12, 13, 14, 15].includes(appId) && viewer === "current",
     globalStatsReplacements: [
       { appliesTo: (appId: number) => appId === 8 || appId === 11, render: renderXeniaBladesToggle },
+      { appliesTo: (appId: number) => appId === 12 || appId === 13, render: renderRpcs3StyleToggle },
+      { appliesTo: (appId: number) => appId === 14 || appId === 15, render: renderShadPs4StyleToggle },
     ],
     readProjection: (appId: number, viewer: string) => appId === 7 && viewer === "current" ? projection : undefined,
     readSubsets: () => sets,
@@ -252,9 +267,15 @@ test("a native callback retained after leaving a verified subset cannot change i
   assert.deepEqual(f.render()["pinnedAchievements"], ["ra:501"]);
 });
 
-test("Blades styling keeps Steam's stats controls outside the current Xbox 360 list", () => {
+test("console My Achievements removes only Steam's native global stats control", () => {
   const f = fixture({ consoleStats: true });
-  for (const appId of [7, 9, 10, 620]) {
+  for (const appId of [9, 10]) {
+    f.render({ appId });
+    assert.doesNotMatch(f.markup(), /ShowGlobalStats|Native switch|Blades style/u);
+    assert.match(f.markup(), /Pin Achievements/u);
+    assert.match(f.markup(), /placeholder="Search"/u);
+  }
+  for (const appId of [7, 620]) {
     f.render({ appId });
     assert.match(f.markup(), /ShowGlobalStats/u);
     assert.match(f.markup(), /Native switch/u);
@@ -281,4 +302,28 @@ test("Xbox 360 titles share the saved Blades style through the native stats swit
   assert.equal(f.stylePreference(), "steam");
   f.render({ appId: 8 });
   assert.match(f.markup(), /role="switch" aria-checked="false"/u);
+});
+
+test("PlayStation styles default on and share the native switch within each console", () => {
+  const f = fixture({ consoleStats: true });
+  f.render({ appId: 12 });
+  assert.match(f.markup(), /PS3 style<\/span><button role="switch" aria-checked="true"/u);
+  assert.doesNotMatch(f.markup(), /Blades style|ShowGlobalStats/u);
+  assert.match(f.markup(), /Native switch.*Pin Achievements.*placeholder="Search"/u);
+  f.changeToolbarToggle(false);
+  assert.deepEqual(f.calls, ["PS3 style:steam"]);
+  f.render({ appId: 13 });
+  assert.match(f.markup(), /PS3 style<\/span><button role="switch" aria-checked="false"/u);
+  f.render({ appId: 8 });
+  f.changeToolbarToggle(true);
+  f.render({ appId: 14 });
+  assert.match(f.markup(), /PS4 style<\/span><button role="switch" aria-checked="true"/u);
+  assert.doesNotMatch(f.markup(), /PS3 style|ShowGlobalStats/u);
+  f.changeToolbarToggle(false);
+  assert.deepEqual(f.calls, ["PS3 style:steam", "PS4 style:steam"]);
+  f.render({ appId: 15 });
+  assert.match(f.markup(), /PS4 style<\/span><button role="switch" aria-checked="false"/u);
+  f.changeToolbarToggle(true);
+  f.render({ appId: 12 });
+  assert.match(f.markup(), /PS3 style<\/span><button role="switch" aria-checked="false"/u);
 });

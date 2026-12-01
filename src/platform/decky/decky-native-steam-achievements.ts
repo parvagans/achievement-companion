@@ -20,6 +20,7 @@ import {
   isDeckyRpcs3ShortcutCandidate,
   loadDeckyRpcs3LibraryProjection,
   readDeckyRpcs3LibraryProjection,
+  subscribeDeckyRpcs3LibraryProjection,
 } from "./providers/rpcs3/library-projection";
 import { loadDeckyRpcs3NativeProjection, rpcs3NativeAchievementQueryAdapter } from "./providers/rpcs3/native-projection";
 import {
@@ -27,6 +28,7 @@ import {
   isDeckyShadPs4ShortcutCandidate,
   loadDeckyShadPs4LibraryProjection,
   readDeckyShadPs4LibraryProjection,
+  subscribeDeckyShadPs4LibraryProjection,
 } from "./providers/shadps4/library";
 import { loadDeckyShadPs4NativeProjection, shadPs4NativeAchievementQueryAdapter } from "./providers/shadps4/native-projection";
 import {
@@ -63,6 +65,8 @@ import { readDeckySettings } from "./decky-settings";
 import { DeckyNativeUpNext, NATIVE_UP_NEXT_TAB_ID, withNativeUpNextTab } from "./decky-native-up-next";
 import { cancelNativeAchievementJump, readNativeAchievementJumpReturn } from "./decky-native-achievement-jump";
 import { observeNativeAchievementClassifications } from "./decky-native-achievement-classifications";
+import { observeNativeTrophyGrades } from "./decky-native-trophy-grades";
+import { PlayStationTrophyBanner, renderRpcs3StyleToggle, renderShadPs4StyleToggle } from "./decky-native-playstation-trophy-banner";
 import { renderXeniaBladesToggle, XeniaAchievementsStyle } from "./providers/xenia/achievements-style";
 import { createNativeMyAchievementsEnhancer, installNativeQueryYourStuffSummary, installNativeYourStuffAchievementActions, observeNativeQueryAchievementActions, type NativeAchievementPinTarget, type NativeAchievementRow } from "./decky-native-achievement-actions";
 import { isAchievementCompleteForPin } from "./decky-game-overview-recommendations";
@@ -469,6 +473,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   let gameInfoObservedDocument: Document | undefined;
   let gameInfoObserver: MutationObserver | undefined;
   let stopNativeAchievementClassifications: (() => void) | undefined;
+  let stopNativeTrophyGrades: (() => void) | undefined;
   let stopNativeQueryAchievementActions: (() => void) | undefined;
   let routeRenderPatch: Patch | undefined;
   let routeRenderOwner: object | undefined;
@@ -544,8 +549,12 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       const patch = installNativeRaAchievementPinning({
         isShortcut: (appId) => !disposed && isShortcutAppId(runtime, appId),
         readAccountRevision: () => getDeckyAccountRevision("retroachievements"),
-        hideGlobalStats: canShowXeniaListScore,
-        globalStatsReplacements: [{ appliesTo: canShowXeniaListScore, render: renderXeniaBladesToggle }],
+        hideGlobalStats: isCurrentLocalAchievementList,
+        globalStatsReplacements: [
+          { appliesTo: canShowXeniaListScore, render: renderXeniaBladesToggle },
+          { appliesTo: canShowRpcs3TrophyBanner, render: renderRpcs3StyleToggle },
+          { appliesTo: canShowShadPs4TrophyBanner, render: renderShadPs4StyleToggle },
+        ],
         readProjection: (appId, viewer) => activePage?.appId === appId && activePage.verified
           && isCurrentLibraryAchievementListPage(appId)
           && runtime.friendStore?.currentUserSteamID?.ConvertTo64BitString?.() === viewer
@@ -557,9 +566,12 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
           nativeRaPinningListeners.add(listener);
           return () => nativeRaPinningListeners.delete(listener);
         },
-      }, (appId, viewer) => canShowXeniaListScore(appId, viewer)
-        ? createElement(XeniaMyAchievementsGamerscore, { appId, viewer })
-        : undefined);
+      }, (appId, viewer) => {
+        if (canShowXeniaListScore(appId, viewer)) return createElement(XeniaMyAchievementsGamerscore, { appId, viewer });
+        if (canShowRpcs3TrophyBanner(appId, viewer)) return createElement(Rpcs3MyAchievementsSummary, { appId, viewer });
+        if (canShowShadPs4TrophyBanner(appId, viewer)) return createElement(ShadPs4MyAchievementsSummary, { appId, viewer });
+        return undefined;
+      });
       if (patch !== undefined) {
         patches.push(patch);
         nativeRaPinningPatched = true;
@@ -645,9 +657,35 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
 
   const enhanceMyAchievements = createNativeMyAchievementsEnhancer(resolveNativePinTarget);
 
-  function canShowXeniaListScore(appId: number, viewer: string): boolean {
-    return !disposed && activePage?.appId === appId && activePage.trophySource === "xenia"
+  function isCurrentLocalAchievementList(appId: number, viewer: string): boolean {
+    return !disposed && activePage?.appId === appId && activePage.trophySource !== "retroachievements"
       && isCurrentLibraryAchievementListPage(appId) && currentSteamViewer() === viewer;
+  }
+
+  function canShowXeniaListScore(appId: number, viewer: string): boolean {
+    return activePage?.trophySource === "xenia" && isCurrentLocalAchievementList(appId, viewer);
+  }
+
+  function canShowRpcs3TrophyBanner(appId: number, viewer: string): boolean {
+    return activePage?.trophySource === "rpcs3" && isCurrentLocalAchievementList(appId, viewer);
+  }
+
+  function Rpcs3MyAchievementsSummary({ appId, viewer }: { appId: number; viewer: string }): ReactElement | null {
+    const readProjection = () => canShowRpcs3TrophyBanner(appId, viewer)
+      ? readDeckyRpcs3LibraryProjection(appId) : undefined;
+    const projection = useSyncExternalStore(subscribeDeckyRpcs3LibraryProjection, readProjection, readProjection);
+    return projection === undefined ? null : createElement(PlayStationTrophyBanner, { platform: "ps3", projection });
+  }
+
+  function canShowShadPs4TrophyBanner(appId: number, viewer: string): boolean {
+    return activePage?.trophySource === "shadps4" && isCurrentLocalAchievementList(appId, viewer);
+  }
+
+  function ShadPs4MyAchievementsSummary({ appId, viewer }: { appId: number; viewer: string }): ReactElement | null {
+    const readProjection = () => canShowShadPs4TrophyBanner(appId, viewer)
+      ? readDeckyShadPs4LibraryProjection(appId) : undefined;
+    const projection = useSyncExternalStore(subscribeDeckyShadPs4LibraryProjection, readProjection, readProjection);
+    return projection === undefined ? null : createElement(PlayStationTrophyBanner, { platform: "ps4", projection });
   }
 
   function XeniaMyAchievementsGamerscore({ appId, viewer }: { appId: number; viewer: string }): ReactElement | null {
@@ -1133,6 +1171,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     if (ownerDocument !== undefined && ownerDocument !== gameInfoObservedDocument && ownerDocument.body !== null) {
       gameInfoObserver?.disconnect();
       stopNativeAchievementClassifications?.();
+      stopNativeTrophyGrades?.();
       stopNativeQueryAchievementActions?.();
       gameInfoObservedDocument = ownerDocument;
       gameInfoObserver = new MutationObserver(() => {
@@ -1144,6 +1183,19 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         const currentPage = activePage;
         return currentPage?.verified === true && isCurrentLibraryAchievementListPage(currentPage.appId)
           ? getProjection(currentPage.appId)?.achievements : undefined;
+      });
+      stopNativeTrophyGrades = observeNativeTrophyGrades(ownerDocument, () => {
+        const currentPage = activePage;
+        const viewer = currentSteamViewer();
+        if (currentPage === undefined || viewer === undefined || viewer !== localViewer
+          || (currentPage.trophySource !== "rpcs3" && currentPage.trophySource !== "shadps4")) return undefined;
+        const isList = isCurrentLibraryAchievementListPage(currentPage.appId);
+        const path = window.location.pathname;
+        const isYourStuff = isCurrentLibraryRootPage(currentPage.appId)
+          && (path.endsWith("/tab/YourStuff") || path.endsWith("/tab/YourStuff/"));
+        if (!isList && !isYourStuff) return undefined;
+        const model = readLocalLibraryModel(currentPage);
+        return model === undefined ? undefined : { model, isList };
       });
       stopNativeQueryAchievementActions = observeNativeQueryAchievementActions(ownerDocument, () => {
         const currentPage = activePage;
@@ -1805,6 +1857,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     routeRenderOwner = undefined;
     cancelNativeAchievementJump();
     stopNativeAchievementClassifications?.();
+    stopNativeTrophyGrades?.();
     stopNativeQueryAchievementActions?.();
     invalidateDeckyNativeRetroAchievementsProjection();
     attempts.clear();

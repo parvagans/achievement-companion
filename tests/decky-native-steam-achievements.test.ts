@@ -12,10 +12,13 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     import { createContext, createElement } from "react";
     import { renderToStaticMarkup } from "react-dom/server";
 
-    const logoUrl = pathToFileURL(resolve("src/platform/decky/assets/achievement-badge/xbox-360-gamerscore-logo.png")).href;
+    const logoUrls = new Map(["ps3.svg", "ps4.svg", "xbox-360-gamerscore-logo.png"].map(name => [
+      pathToFileURL(resolve("src/platform/decky/assets/achievement-badge", name)).href, name,
+    ]));
     registerHooks({ load(url, context, next) {
-      if (url !== logoUrl) return next(url, context);
-      return { shortCircuit: true, format: "module", source: "export default 'xbox-360-gamerscore-logo.png'" };
+      const logo = logoUrls.get(url);
+      if (logo === undefined) return next(url, context);
+      return { shortCircuit: true, format: "module", source: "export default " + JSON.stringify(logo) };
     } });
 
     const callOriginal = Symbol("callOriginal");
@@ -804,6 +807,13 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.equal(readRpcs3("user_achievements", ownerA).achievements[1].unlocked, true);
     window.location.pathname += "/achievements/my/individual";
     assert.equal(playBarEligible(ps3Id), false, "the shortcut belongs to the game page");
+    const ps3FullList = renderNativeMyAchievements(ps3Id, ownerA);
+    assert.match(ps3FullList, /aria-label="Trophy Collection"/u);
+    assert.match(ps3FullList, /Trophies earned: 1 \/ 3/u);
+    assert.match(ps3FullList, /Steam’s existing header/u);
+    assert.match(ps3FullList, /Steam achievement list/u);
+    assert.doesNotMatch(renderNativeMyAchievements(ps3Id, "76561198000000003"), /Trophy Collection/u);
+    assert.doesNotMatch(renderNativeMyAchievements(ps3Id, ownerA, "/library/app/:appid/achievements/global"), /Trophy Collection/u);
     assert.equal(personalStore.GetMyAchievements(ps3Id).data.achieved["rpcs3:NPWR12345_00:0"].bAchieved, true);
     assert.equal(detailsStore.GetAppDetails(ps3Id).achievements.nTotal, 0, "a game that is not running keeps Steam’s original menu data");
     assert.equal(detailsStore.GetAchievements(620), "original-details-620");
@@ -985,6 +995,15 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     const ps4Owner = steamViewer;
     window.location.pathname += "/achievements/my/individual";
     assert.equal(personalStore.GetMyAchievements(ps4Id).data.achieved["shadps4:NPWR00111_00:0"].bAchieved, true);
+    const ps4FullList = renderNativeMyAchievements(ps4Id, ps4Owner);
+    assert.match(ps4FullList, /data-ac-playstation-style="ps4" aria-label="Trophy Collection"/u);
+    assert.match(ps4FullList, /src="ps4.svg" alt="PlayStation 4"/u);
+    assert.match(ps4FullList, /Trophies earned: 1 \/ 4/u);
+    assert.match(ps4FullList, /Expansion<\/strong><span>0 \/ 1/u);
+    assert.match(ps4FullList, /Add-on<\/strong><span>0 \/ 1/u);
+    assert.match(ps4FullList, /Platinum earned/u);
+    assert.match(ps4FullList, /Steam achievement list/u);
+    assert.doesNotMatch(renderNativeMyAchievements(ps4Id, "76561198000000003"), /Trophy Collection/u);
 
     window.location.pathname = "/routes/apprunning";
     rpcs3Response = fixture;
