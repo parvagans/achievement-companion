@@ -15,7 +15,7 @@ export interface NativeRaAchievementHeroProps {
 }
 
 export function NativeRaAchievementHeroContent({ platform, logo, extraMetrics, projection, model, subsets, steamDetails, host, layout, hardware }: NativeRaAchievementHeroProps & NativeAchievementHeroView & {
-  readonly platform: "ps2" | "n64";
+  readonly platform: "ps2" | "n64" | "snes";
   readonly logo: ReactElement;
   readonly extraMetrics?: ReactNode;
 }): ReactElement {
@@ -33,7 +33,7 @@ export function NativeRaAchievementHeroContent({ platform, logo, extraMetrics, p
     metadata={steamDetails?.totalMinutes !== undefined && <NativeAchievementHeroPlaytime {...steamDetails} />}
     logo={logo}
     progress={{ earned, total, label: t("achievementProgress", { earned, total }), percent }}
-    metrics={<><span className={platform === "ps2" ? "ac-ps2-hero-mode" : "ac-n64-hero-mode"}>RetroAchievements{mode === "both" ? "" : mode === "hardcore" ? " · Hardcore" : " · Softcore"}</span>{extraMetrics}</>}
+    metrics={<><span className={`ac-${platform}-hero-mode`}>RetroAchievements{mode === "both" ? "" : mode === "hardcore" ? " · Hardcore" : " · Softcore"}</span>{extraMetrics}</>}
     latest={latest && <NativeAchievementHeroLatest row={latest} label={t("latestAchievement")} />}>
     {sets.length > 0 && <NativeAchievementHeroSets kind="achievement" sets={sets} pane={host.pane} />}
   </NativeAchievementHero>;

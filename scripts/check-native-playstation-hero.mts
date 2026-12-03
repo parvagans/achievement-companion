@@ -48,6 +48,7 @@ const specimens: string[] = [];
 let setCss = "";
 let ps2Css = "";
 let n64Css = "";
+let snesCss = "";
 let bladesCss = "";
 for (const locale of ["en", "pl", "de"] as const) {
   const local = {
@@ -93,29 +94,36 @@ for (const locale of ["en", "pl", "de"] as const) {
     "./assets/achievement-badge/nintendo-64.svg": asset("nintendo-64.svg"),
   });
   n64Css = n64.NATIVE_N64_HERO_STYLE;
+  const { exports: snes } = loadLocalComponent(`${source}/decky-native-snes-achievements.tsx`, {
+    "./native-localization": local,
+    "./decky-native-achievement-hero-sets": sets,
+    "./decky-native-ra-achievement-hero": raHero,
+    "./assets/achievement-badge/super-nintendo.svg": asset("super-nintendo.svg"),
+  });
+  snesCss = snes.NATIVE_SNES_HERO_STYLE;
   const { exports: blades } = loadLocalComponent(`${source}/providers/xenia/achievements-style.tsx`, {
     "../../native-localization": local,
     "../../assets/achievement-badge/xbox-360-gamerscore-logo.png":
       `data:image/png;base64,${readFileSync(resolve(source, "assets/achievement-badge/xbox-360-gamerscore-logo.png")).toString("base64")}`,
   });
   bladesCss = blades.NATIVE_XENIA_HERO_STYLE;
-  for (const platform of ["ps2", "ps3", "ps4", "blades", "n64"]) for (const [index, input] of
+  for (const platform of ["ps2", "ps3", "ps4", "blades", "n64", "snes"]) for (const [index, input] of
     (platform === "blades" ? bladesInputs : inputs).entries()) {
     const layout = resolveNativeAchievementHeroLayout(input.width, input.height);
     const xbox = platform === "blades";
-    const retro = platform === "ps2" || platform === "n64";
+    const retro = platform === "ps2" || platform === "n64" || platform === "snes";
     const earned = (xbox ? [0, 3, 49] : [0, 25, 72])[index % 3]!;
     expandedSets = index === 3 && !xbox;
     firstHook = true;
     const title = xbox ? "Gears of War" : platform === "ps2" ? "Ghost Recon 2" : platform === "ps3" ? "The Last of Us"
-      : platform === "ps4" ? "Bloodborne" : "The Legend of Zelda: Ocarina of Time";
+      : platform === "ps4" ? "Bloodborne" : platform === "snes" ? "Super Mario World" : "The Legend of Zelda: Ocarina of Time";
     const main = model(earned, xbox ? 49 : 72);
     const subsets = Array.from({ length: 10 }, (_, i) => ({
       id: i + 1, name: "Dodatkowy zestaw — ein langer Name für einen Zusatzinhalt", model: model(i % 3, 3),
       projection: { achievements: Array.from({ length: 3 }, (_, row) => ({ points: 2, isUnlocked: row < i % 3 })) },
     }));
     const component = xbox ? blades.XeniaBladesHeroContent : platform === "ps2" ? ps2.NativePs2HeroContent
-      : platform === "n64" ? n64.NativeN64HeroContent : exports.PlayStationHeroContent;
+      : platform === "n64" ? n64.NativeN64HeroContent : platform === "snes" ? snes.NativeSnesHeroContent : exports.PlayStationHeroContent;
     const xboxProjection = { model: main, gamerscore: { earned: [0, 30, 1000][index % 3]!, total: 1000 } };
     const markup = renderToStaticMarkup(createElement(component, {
       platform, layout,
@@ -159,6 +167,7 @@ ${NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS}
 ${NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS}
 ${ps2Css}
 ${n64Css}
+${snesCss}
 ${bladesCss}
 ${setCss}
 </style>${specimens.join("\n")}

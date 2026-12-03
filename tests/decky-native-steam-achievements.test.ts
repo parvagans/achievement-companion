@@ -12,7 +12,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     import { createContext, createElement } from "react";
     import { renderToStaticMarkup } from "react-dom/server";
 
-    const logoUrls = new Map(["nintendo-64.svg", "ps2.svg", "ps3.svg", "ps4.svg", "xbox-360-gamerscore-logo.png"].map(name => [
+    const logoUrls = new Map(["nintendo-64.svg", "ps2.svg", "ps3.svg", "ps4.svg", "super-nintendo.svg", "xbox-360-gamerscore-logo.png"].map(name => [
       pathToFileURL(resolve("src/platform/decky/assets/achievement-badge", name)).href, name,
     ]));
     registerHooks({ load(url, context, next) {
@@ -683,6 +683,9 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     window.SteamUIStore = undefined;
     lifetimeListener({ unAppID: shortcutId, bRunning: false });
     assert.equal(nativeShortcutDetails.achievements.nTotal, 0, "Steam's running menu starts with no shortcut achievements");
+    const consoleProjection = projectionFor(String(shortcutId));
+    const originalPlatformId = consoleProjection.platformId;
+    consoleProjection.platformId = "3";
     lifetimeListener({ unAppID: shortcutId, bRunning: true });
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(detailsStore.GetAppDetails(shortcutId).achievements.nTotal, 3);
@@ -690,9 +693,12 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.equal(nativeShortcutDetails.achievements.nTotal, 0, "the host's stored record is never modified");
     assert.equal(detailsStore.GetAppDetails(620), nativeSteamDetails);
     assert.equal(readNativeRows().length, 3, "the native overlay renders the verified query data");
+    assert.match(renderOverlayAchievements(shortcutId, steamViewer), /data-ac-native-achievement-hero-anchor="snes"/u);
+    assert.doesNotMatch(renderOverlayAchievements(shortcutId, "76561198000000003"), /data-ac-native-achievement-hero-anchor="snes"/u);
     lifetimeListener({ unAppID: shortcutId, bRunning: false });
     assert.equal(detailsStore.GetAppDetails(shortcutId), nativeShortcutDetails);
     assert.deepEqual(readNativeRows(), [], "exit clears the running game's native data");
+    consoleProjection.platformId = originalPlatformId;
 
     let finishLaunch;
     queuedProjectionLoads.push(() => new Promise(resolve => { finishLaunch = resolve; }));

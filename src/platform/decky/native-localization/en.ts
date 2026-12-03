@@ -196,6 +196,7 @@ export const english = {
   shadps4Style: "PS4 style",
   ps2Style: "PS2 style",
   n64Style: "N64 style",
+  snesStyle: "SNES style",
   playStationTrophyCollection: "Trophy Collection",
   nativeHeroPlaytime: "Playtime: {time}",
   nativeHeroRecentPlaytime: "Last two weeks: {time}",

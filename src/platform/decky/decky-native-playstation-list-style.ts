@@ -7,7 +7,7 @@ const emptyAttribute = "data-ac-playstation-empty-section";
 const setAttribute = "data-ac-playstation-achievement-set";
 const paneFor = (platform: string) => `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="${platform}"]`;
 const playStationPane = `:is(${["ps2", "ps3", "ps4"].map(paneFor).join(",")})`;
-const setPane = `:is(${playStationPane}, ${paneFor("n64")})`;
+const setPane = `:is(${playStationPane}, ${paneFor("n64")}, ${paneFor("snes")})`;
 const overlay = `[${NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY}]`;
 const page = `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}]`;
 const themedOverlay = `${page}${overlay}`;
@@ -40,6 +40,17 @@ ${paneFor("n64")}, [data-ac-native-achievement-hero="n64"] {
   --ac-set-reflection: #babcc633;
   --ac-set-open-reflection: #568cdc;
   --ac-set-symbol: #d3def3;
+}
+${paneFor("snes")}, [data-ac-native-achievement-hero="snes"] {
+  --ac-hero-track: linear-gradient(#1b1721, #32283d);
+  --ac-hero-fill: linear-gradient(180deg, #e5d1ff80, transparent 45%), linear-gradient(90deg, #8461bd, #bba2ef);
+  --ac-hero-fill-highlight: inset 0 1px #ebddffc0;
+  --ac-set-glass: linear-gradient(180deg, #625970, #484052 23%, #3b3447 87%, #343042);
+  --ac-set-edge: #8c789cbd;
+  --ac-set-open-edge: #c4a8f4;
+  --ac-set-reflection: #f0def64f;
+  --ac-set-open-reflection: #ad8ee1;
+  --ac-set-symbol: #ecddfb;
 }
 ${paneFor("ps2")}, [data-ac-native-achievement-hero="ps2"] {
   --ac-hero-track: linear-gradient(#080a20, #141434);
@@ -255,7 +266,7 @@ export function observeNativeConsoleAchievementList(pane: HTMLElement, platform:
 
     if (!dirty) return;
     dirty = false;
-    if (platform === "ps2" || platform === "n64") {
+    if (platform === "ps2" || platform === "n64" || platform === "snes") {
       const searches = pane.querySelectorAll('[style*="--min-width: 15%"] input');
       const toolbar = [...searches].map(input => input.closest('[style*="--min-width: 15%"]')?.parentElement)
         .find(candidate => candidate?.matches('[style*="--wrap: nowrap"]'));

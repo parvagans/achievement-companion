@@ -198,6 +198,7 @@ export const russian = {
   shadps4Style: "Стиль PS4",
   ps2Style: "Стиль PS2",
   n64Style: "Стиль N64",
+  snesStyle: "Стиль SNES",
   playStationTrophyCollection: "Коллекция призов",
   nativeHeroPlaytime: "Время в игре: {time}",
   nativeHeroRecentPlaytime: "За последние две недели: {time}",

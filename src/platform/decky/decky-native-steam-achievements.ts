@@ -73,6 +73,7 @@ import { PlayStationTrophyBanner, renderRpcs3StyleToggle, renderShadPs4StyleTogg
 import type { NativeAchievementHeroSteamDetails } from "./decky-native-achievement-hero";
 import { NativePs2AchievementSummary, isNativePs2AchievementPlatform, renderPs2StyleToggle } from "./decky-native-ps2-achievements";
 import { NativeN64AchievementSummary, isNativeN64AchievementPlatform, renderN64StyleToggle } from "./decky-native-n64-achievements";
+import { NativeSnesAchievementSummary, isNativeSnesAchievementPlatform, renderSnesStyleToggle } from "./decky-native-snes-achievements";
 import { renderXeniaBladesToggle, XeniaAchievementsStyle } from "./providers/xenia/achievements-style";
 import { createNativeMyAchievementsEnhancer, installNativeQueryYourStuffSummary, installNativeYourStuffAchievementActions, observeNativeQueryAchievementActions, type NativeAchievementPinTarget, type NativeAchievementRow } from "./decky-native-achievement-actions";
 import { isAchievementCompleteForPin } from "./decky-game-overview-recommendations";
@@ -377,6 +378,15 @@ const localTrophyProviders = {
 } as const;
 
 const localTrophyProviderOrder = ["xenia", "shadps4", "rpcs3"] as const satisfies readonly (keyof typeof localTrophyProviders)[];
+const nativeRaConsoleThemes = [
+  { matches: isNativePs2AchievementPlatform, Summary: NativePs2AchievementSummary, render: renderPs2StyleToggle },
+  { matches: isNativeN64AchievementPlatform, Summary: NativeN64AchievementSummary, render: renderN64StyleToggle },
+  { matches: isNativeSnesAchievementPlatform, Summary: NativeSnesAchievementSummary, render: renderSnesStyleToggle },
+];
+
+function findNativeRaConsoleTheme(projection: NativeRetroAchievementsProjection) {
+  return nativeRaConsoleThemes.find(({ matches }) => matches(projection));
+}
 
 type LocalTrophyProvider = keyof typeof localTrophyProviders;
 type RunningLocalProjection = Extract<Awaited<ReturnType<(typeof localTrophyProviders)[LocalTrophyProvider]["loadRunning"]>>,
@@ -604,8 +614,13 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
           { appliesTo: canShowXeniaListScore, render: renderXeniaBladesToggle },
           { appliesTo: canShowRpcs3TrophyBanner, render: renderRpcs3StyleToggle },
           { appliesTo: canShowShadPs4TrophyBanner, render: renderShadPs4StyleToggle },
-          { appliesTo: canShowPs2Style, render: renderPs2StyleToggle, keepGlobalStats: true },
-          { appliesTo: canShowN64Style, render: renderN64StyleToggle, keepGlobalStats: true },
+          ...nativeRaConsoleThemes.map(({ matches, render }) => ({
+            appliesTo: (appId: number, viewer: string) => {
+              const projection = readOwnRaProjection(appId, viewer);
+              return projection !== undefined && matches(projection);
+            },
+            render, keepGlobalStats: true,
+          })),
         ],
         readProjection: (appId, viewer) => activePage?.appId === appId && activePage.verified
           && isCurrentLibraryAchievementListPage(appId)
@@ -725,48 +740,31 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       const platform = provider === "rpcs3" ? "ps3" : provider === "shadps4" ? "ps4" : undefined;
       return platform === undefined ? null : createElement(PlayStationTrophyBanner, { platform, projection, surface: "overlay" });
     }
-    if (isNativePs2AchievementPlatform(projection)) return createElement(NativePs2AchievementSummary, {
+    const theme = findNativeRaConsoleTheme(projection);
+    return theme === undefined ? null : createElement(theme.Summary, {
       projection, model: modelForProjection(projection), surface: "overlay",
     });
-    return isNativeN64AchievementPlatform(projection) ? createElement(NativeN64AchievementSummary, {
-      projection, model: modelForProjection(projection), surface: "overlay",
-    }) : null;
   }
 
   function isCurrentOwnShortcutAchievementList(appId: number, viewer: string): boolean {
     return !disposed && isShortcutAppId(runtime, appId) && isCurrentLibraryAchievementListPage(appId) && currentSteamViewer() === viewer;
   }
 
-  function readThemedRaProjection(appId: number, viewer: string): NativeRetroAchievementsProjection | undefined {
-    if (!isCurrentOwnShortcutAchievementList(appId, viewer)) return undefined;
-    const projection = getProjection(appId);
-    return projection !== undefined && (isNativePs2AchievementPlatform(projection) || isNativeN64AchievementPlatform(projection))
-      ? projection : undefined;
-  }
-
-  function canShowPs2Style(appId: number, viewer: string): boolean {
-    const projection = readThemedRaProjection(appId, viewer);
-    return projection !== undefined && isNativePs2AchievementPlatform(projection);
-  }
-
-  function canShowN64Style(appId: number, viewer: string): boolean {
-    const projection = readThemedRaProjection(appId, viewer);
-    return projection !== undefined && isNativeN64AchievementPlatform(projection);
+  function readOwnRaProjection(appId: number, viewer: string): NativeRetroAchievementsProjection | undefined {
+    return isCurrentOwnShortcutAchievementList(appId, viewer) ? getProjection(appId) : undefined;
   }
 
   function RaConsoleMyAchievementsSummary({ appId, viewer }: { appId: number; viewer: string }): ReactElement | null {
-    const readProjection = () => readThemedRaProjection(appId, viewer);
+    const readProjection = () => readOwnRaProjection(appId, viewer);
     const current = useSyncExternalStore(subscribeNativeRaPinning, readProjection, readProjection);
-    const readSets = () => current === undefined ? undefined : readLibraryAchievementSets(current);
+    const theme = current === undefined ? undefined : findNativeRaConsoleTheme(current);
+    const readSets = () => current === undefined || theme === undefined ? undefined : readLibraryAchievementSets(current);
     const subsets = useSyncExternalStore(subscribeNativeRaPinning, readSets, readSets);
-    if (current === undefined) return null;
-    const heroProps = {
+    if (current === undefined || theme === undefined) return null;
+    return createElement(theme.Summary, {
       projection: current, model: modelForProjection(current), subsets,
       steamDetails: readNativeAchievementHeroSteamDetails(runtime, appId),
-    };
-    return isNativeN64AchievementPlatform(current)
-      ? createElement(NativeN64AchievementSummary, heroProps)
-      : createElement(NativePs2AchievementSummary, heroProps);
+    });
   }
 
   function isCurrentLocalAchievementList(appId: number, viewer: string): boolean {
