@@ -1,5 +1,5 @@
 import { DialogButton, type FooterLegendProps } from "@decky/ui";
-import type { CSSProperties, HTMLAttributes, RefCallback } from "react";
+import type { CSSProperties, HTMLAttributes, ReactNode, RefCallback } from "react";
 import { scrollDeckyFocusTargetIntoView } from "./decky-focus-scroll";
 
 // Steam multiplies the settings Field indent by 20 px in GamepadUI.
@@ -23,7 +23,9 @@ interface NativeProviderMenuButtonProps {
   readonly ariaLabel?: string | undefined;
   readonly description?: string | undefined;
   readonly iconSrc?: string | undefined;
+  readonly icon?: ReactNode;
   readonly link?: boolean;
+  readonly expanded?: boolean;
   readonly preferredFocus?: boolean;
   readonly elementRef?: RefCallback<HTMLElement> | undefined;
   readonly onFocused?: ((target: HTMLDivElement) => void) | undefined;
@@ -34,7 +36,7 @@ interface NativeProviderMenuButtonProps {
 }
 
 export function DeckyNativeProviderMenuButton({
-  label, ariaLabel = label, description, iconSrc, link, preferredFocus,
+  label, ariaLabel = label, description, iconSrc, icon, link, expanded, preferredFocus,
   elementRef, onFocused, onSelect, actionDescription, footerActions,
 }: NativeProviderMenuButtonProps): JSX.Element {
   const focus = (target: EventTarget | null): void => {
@@ -49,6 +51,7 @@ export function DeckyNativeProviderMenuButton({
     onFocus: event => focus(event.currentTarget),
   };
   return <DialogButton ref={elementRef} {...navigation}
+    aria-expanded={expanded}
     {...(preferredFocus === undefined ? {} : { preferredFocus })}
     data-ac-qam-support-action={link ? label : undefined}
     focusable
@@ -58,10 +61,11 @@ export function DeckyNativeProviderMenuButton({
     onClick={event => onSelect(event.currentTarget as HTMLDivElement)}
     style={buttonLayout}
   >
-    {iconSrc === undefined ? null : <img alt="" src={iconSrc} width={24} height={24} style={{ flexShrink: 0 }} />}
+    {icon ?? (iconSrc === undefined ? null : <img alt="" src={iconSrc} width={24} height={24} style={{ flexShrink: 0 }} />)}
     <span>
       {label}
       {description === undefined ? null : <span style={{ display: "block", fontSize: "0.85em" }}>{description}</span>}
     </span>
+    {expanded === undefined ? null : <span aria-hidden="true" style={{ marginInlineStart: "auto" }}>{expanded ? "▴" : "▾"}</span>}
   </DialogButton>;
 }

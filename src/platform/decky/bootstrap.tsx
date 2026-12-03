@@ -157,7 +157,7 @@ import { openDeckyWhatsNewModal } from "./decky-whats-new-modal";
 import { DeckyUpdateSettingsPanel } from "./decky-update-settings-panel";
 import { DeckyNativeProviderMenuButton, NATIVE_QAM_FIELD_INDENT } from "./decky-native-provider-menu-button";
 import { DeckyNativeProviderMenuPage } from "./decky-native-provider-menu-page";
-import { PsRayAccountDropdown } from "./providers/psray/shortcut-controls";
+import { PsRayAccountDropdown, PsRayPlayStationSymbol } from "./providers/psray/shortcut-controls";
 import { openDeckyNativeProviderSettingsModal } from "./decky-native-provider-settings-modal";
 import { achievementCompanionThemeUsesDarkText } from "./decky-theme-palette";
 import { getDeckyGamePageAchievementBadgeColorPreview } from "./decky-game-page-achievement-badge-colors";
@@ -552,10 +552,12 @@ function PluginSettingsDisclosure({
   expanded,
   onToggle,
   label = "Plugin Settings",
+  icon,
 }: {
   readonly expanded: boolean;
   readonly onToggle: () => void;
-  readonly label?: "Plugin Settings" | "Updates";
+  readonly label?: string;
+  readonly icon?: ReactNode;
 }): JSX.Element {
   const [focused, setFocused] = useState(false);
 
@@ -583,7 +585,7 @@ function PluginSettingsDisclosure({
       style={getPluginSettingsDisclosureStyle(focused, expanded)}
     >
       <span aria-hidden="true" style={getChooserProviderCardSettingsIconStyle()}>
-        {label === "Updates" ? <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" /></svg> : "\u2699"}
+        {icon ?? (label === "Updates" ? <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" /></svg> : "\u2699")}
       </span>
       <span style={getChooserProviderCardBodyStyle()}>
         <span style={getChooserProviderCardTitleStyle()}>{label}</span>
@@ -2199,8 +2201,9 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                   </PanelSectionRow>
                 </PanelSection>
 
-                <PsRayAccountDropdown />
                 {nativeProviderMenu ? <PanelSection>
+                  <PsRayAccountDropdown native renderDisclosure={(label, expanded, onToggle) =>
+                    <DeckyNativeProviderMenuButton label={label} icon={<PsRayPlayStationSymbol />} expanded={expanded} onSelect={onToggle} />} />
                   <DeckyNativeProviderMenuButton label="Settings & Support" preferredFocus={visibleProviders.length === 0}
                     elementRef={element => {
                       nativeSettingsEntry.current = element;
@@ -2259,6 +2262,9 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                         data-ac-qam-news-support-stack="true"
                         style={getChooserProviderListStyle()}
                       >
+                        <PsRayAccountDropdown native={false} renderDisclosure={(label, expanded, onToggle) =>
+                          <PluginSettingsDisclosure label={label} icon={<PsRayPlayStationSymbol />} expanded={expanded} onToggle={onToggle} />}
+                          cardStyle={{ ...getPluginSettingsContentCardStyle(), margin: 0 }} />
                         <ProviderLauncherCard
                           providerId="news"
                           iconSrc={undefined}

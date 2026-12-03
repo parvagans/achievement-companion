@@ -6,9 +6,8 @@ import { openNativeSteamAchievements, restoreNativeAchievementJumpReturn } from 
 import { openDeckyNativeOpticalDiscMatchDialog } from "./decky-native-optical-disc-dialog";
 import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
-import { openPsRayTitleMatch } from "./providers/psray/shortcut-controls";
+import { openPsRayTitleMatch, PsRayPlayStationSymbol } from "./providers/psray/shortcut-controls";
 import type { PsRayShortcut } from "./providers/psray/library";
-import playStationLogo from "./assets/achievement-badge/playstation.svg";
 
 interface PlayBarProps {
   readonly overview?: { readonly appid?: number };
@@ -159,7 +158,10 @@ export function installNativeRaPlayBarAchievementAction(
     };
     return <NativeButton ref={button} className={MenuButton} role="button" aria-label={t("psnTrophies")} focusable
       data-ac-native-psn-match="true" onOKActionDescription={t("psnTrophies")} onActivate={open} onClick={open}>
-      <img alt="" src={playStationLogo} style={{ width: 21, height: 21, objectFit: "contain", filter: "brightness(0) invert(1)" }} />
+      <style>{`
+        [data-ac-native-psn-match]:is(.gpfocus,:focus-visible) [data-ac-psn-symbol] { color: #17212c; }
+      `}</style>
+      <PsRayPlayStationSymbol size={21} />
     </NativeButton>;
   }
 

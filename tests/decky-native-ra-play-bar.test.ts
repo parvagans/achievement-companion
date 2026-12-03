@@ -70,8 +70,8 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
     },
     "./decky-steam-shortcut-metadata": { readDeckySteamShortcutViewer: () => viewer },
     "./decky-steam-gamepad-focus": { requestDeckySteamGamepadFocusAfterMount: () => undefined },
-    "./assets/achievement-badge/playstation.svg": "playstation.svg",
     "./providers/psray/shortcut-controls": {
+      PsRayPlayStationSymbol: () => createElement("span", { "data-ac-psn-symbol": true }),
       openPsRayTitleMatch(shortcut: { appId: number }, _readShortcut: unknown, onClose: () => void) {
         psnMatches.push(shortcut.appId);
         return () => { psnDialogClosed += 1; onClose(); };
@@ -96,7 +96,7 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
   assert.match(render(88), /Play.*aria-label="Disc Match".*ac-optical-disc-icon.*Manage/u);
   assert.doesNotMatch(render(88), /Steam trophy/u);
   assert.doesNotMatch(render(88, 77), /Disc Match/u);
-  assert.match(render(99), /Play.*aria-label="PlayStation Trophies".*playstation.svg.*Manage/u);
+  assert.match(render(99), /Play.*aria-label="PlayStation Trophies".*data-ac-psn-symbol="true".*Manage/su);
   assert.doesNotMatch(render(88), /PlayStation Trophies/u);
   const psnButton = buttons.find(button => button["aria-label"] === "PlayStation Trophies");
   const activatePsRay = psnButton?.["onActivate"] as () => void;

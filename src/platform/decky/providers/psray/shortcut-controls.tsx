@@ -1,7 +1,10 @@
 import { ButtonItem, PanelSection, PanelSectionRow, ScrollPanel, TextField } from "@decky/ui";
-import { useState, type ReactElement } from "react";
+import { useState, type CSSProperties, type ReactElement } from "react";
+import { DeckyCompactPillActionItem } from "../../decky-compact-pill-action-item";
 import { openNativeSteamAchievements } from "../../decky-native-achievement-jump";
 import { openDeckyStandardModal } from "../../decky-standard-modal";
+import { achievementCompanionQamTheme as qamTheme } from "../../decky-qam-theme";
+import playStationLogo from "../../assets/achievement-badge/playstation.svg";
 import { readDeckySteamShortcutViewer } from "../../decky-steam-shortcut-metadata";
 import { formatNativeSteamNumber, nativeSteamText as t, type NativeSteamMessage } from "../../native-localization";
 import {
@@ -17,12 +20,25 @@ const matchScrollProps = {
   scrollPaddingBottom: 8,
 };
 
-export function PsRayAccountDropdown(): ReactElement | null {
-  const viewer = readDeckySteamShortcutViewer();
-  return viewer === undefined ? null : <PsRayAccountField key={viewer} viewer={viewer} />;
+export function PsRayPlayStationSymbol({ size = 23 }: { readonly size?: number }): ReactElement {
+  return <span aria-hidden="true" data-ac-psn-symbol="true" style={{
+    display: "inline-block", width: size, height: size, flexShrink: 0,
+    backgroundColor: "currentColor", mask: `url("${playStationLogo}") center / contain no-repeat`,
+  }} />;
 }
 
-function PsRayAccountField({ viewer }: { readonly viewer: string }): ReactElement {
+interface PsRayAccountDropdownProps {
+  readonly native: boolean;
+  readonly renderDisclosure: (label: string, expanded: boolean, onToggle: () => void) => ReactElement;
+  readonly cardStyle?: CSSProperties | undefined;
+}
+
+export function PsRayAccountDropdown(props: PsRayAccountDropdownProps): ReactElement | null {
+  const viewer = readDeckySteamShortcutViewer();
+  return viewer === undefined ? null : <PsRayAccountField key={viewer} viewer={viewer} {...props} />;
+}
+
+function PsRayAccountField({ viewer, native, renderDisclosure, cardStyle }: PsRayAccountDropdownProps & { readonly viewer: string }): ReactElement {
   const [expanded, setExpanded] = useState(false);
   const [saved, setSaved] = useState(() => readPsRayDefaultOnlineId(viewer) ?? "");
   const [onlineId, setOnlineId] = useState(saved);
@@ -39,24 +55,32 @@ function PsRayAccountField({ viewer }: { readonly viewer: string }): ReactElemen
     setMessage(updated === "" ? "psnIdCleared" : "psnIdSaved");
   };
 
-  return <PanelSection>
-    <PanelSectionRow>
-      <ButtonItem layout="below" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
-        {t("psnOnlineId")} <span aria-hidden="true">{expanded ? "▴" : "▾"}</span>
-      </ButtonItem>
-    </PanelSectionRow>
-    {expanded && <>
+  const saveDisabled = onlineId.trim() === saved || (onlineId.trim() !== "" && !isPsRayOnlineId(onlineId));
+  return <div style={{ width: "100%", minWidth: 0 }}>
+    {renderDisclosure(t("psnOnlineId"), expanded, () => setExpanded(value => !value))}
+    {expanded && <div style={cardStyle} data-ac-qam-psn-account={native ? "steam" : "themed"}>
+      {!native && <style>{`
+        [data-ac-qam-psn-account="themed"] input {
+          background: ${qamTheme.surface.compactRow};
+          border-radius: ${qamTheme.radius.small}px;
+          color: ${qamTheme.color.textPrimary};
+          box-shadow: inset 0 0 0 1px ${qamTheme.color.borderSubtle};
+        }
+        [data-ac-qam-psn-account="themed"] input:is(.gpfocus,:focus-visible) {
+          box-shadow: inset 0 0 0 1px ${qamTheme.focus.compactBorder};
+        }
+      `}</style>}
       <PanelSectionRow>
         <TextField label={t("psnOnlineId")} description={t("psnIdHelp")} value={onlineId}
           onChange={event => { setOnlineId(event.currentTarget.value); setMessage(undefined); }} />
       </PanelSectionRow>
       <PanelSectionRow>
-        <ButtonItem layout="below" disabled={onlineId.trim() === saved || (onlineId.trim() !== "" && !isPsRayOnlineId(onlineId))}
-          onClick={save}>{t("psnSaveId")}</ButtonItem>
+        {native ? <ButtonItem layout="below" disabled={saveDisabled} onClick={save}>{t("psnSaveId")}</ButtonItem>
+          : <DeckyCompactPillActionItem label={t("psnSaveId")} emphasis="primary" stretch disabled={saveDisabled} onClick={save} />}
       </PanelSectionRow>
       {message && <PanelSectionRow><div role="status">{t(message)}</div></PanelSectionRow>}
-    </>}
-  </PanelSection>;
+    </div>}
+  </div>;
 }
 
 function PsRayTitleMatchDialog({ shortcut, isCurrent, close }: {
