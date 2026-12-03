@@ -21,13 +21,12 @@ test("the four trophy grades have distinct cup icons with accessible text", () =
 test("native trophy icons follow recycled rows and leave the native description intact", (context) => {
   let scheduleMutation: () => void = () => undefined;
   let frame: FrameRequestCallback | undefined;
-  const observers = globalThis.MutationObserver;
-  globalThis.MutationObserver = class {
+  let observedRoot: unknown;
+  const Observer = class {
     constructor(schedule: () => void) { scheduleMutation = schedule; }
-    observe() {}
+    observe(root: unknown) { observedRoot = root; }
     disconnect() {}
-  } as unknown as typeof MutationObserver;
-  context.after(() => { globalThis.MutationObserver = observers; });
+  };
 
   const row: NativeSteamAchievement = {
     strID: "rpcs3:NPWR01234_00:4", strName: "Trophy title", strDescription: "Srebro · Zachowaj cały opis.",
@@ -54,13 +53,16 @@ test("native trophy icons follow recycled rows and leave the native description 
     querySelectorAll: () => [description],
     __reactFiber$test: { memoizedProps: { achievement: { api_name: row.strID } } },
   };
+  const overlayList = {
+    querySelectorAll: (selector: string) => selector.includes("tableindex") ? [card] : [description],
+  };
   const document = {
     body: {},
     defaultView: {
+      MutationObserver: Observer,
       requestAnimationFrame: (callback: FrameRequestCallback) => { frame = callback; return 1; },
       cancelAnimationFrame: () => { frame = undefined; },
     },
-    querySelectorAll: (selector: string) => selector.includes("tableindex") ? [card] : [description],
     createElement() {
       const dataset: Record<string, string> = {};
       return {
@@ -73,8 +75,9 @@ test("native trophy icons follow recycled rows and leave the native description 
     },
   };
   let surface: { model: NativeSteamAchievements; isList: boolean } | undefined = { model, isList: true };
-  const dispose = observeNativeTrophyGrades(document as unknown as Document, () => surface);
+  const dispose = observeNativeTrophyGrades(document as unknown as Document, () => surface, overlayList as unknown as HTMLElement);
   context.after(dispose);
+  assert.equal(observedRoot, overlayList);
 
   function redraw(): void {
     scheduleMutation();

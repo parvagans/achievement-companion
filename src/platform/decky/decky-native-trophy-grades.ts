@@ -24,9 +24,11 @@ function findGradeHost(card: HTMLElement, row: NativeSteamAchievement): HTMLElem
 }
 
 /** Decorate verified PlayStation rows without replacing Steam's focusable or virtualized components. */
-export function observeNativeTrophyGrades(document: Document, getSurface: () => TrophyGradeSurface | undefined): () => void {
+export function observeNativeTrophyGrades(
+  document: Document, getSurface: () => TrophyGradeSurface | undefined, root: HTMLElement = document.body,
+): () => void {
   const owner = document.defaultView;
-  if (owner === null || document.body === null) return () => undefined;
+  if (owner === null || root === null) return () => undefined;
   const mounted = new Map<HTMLElement, HTMLImageElement>();
   let frame: number | undefined;
   let disposed = false;
@@ -39,7 +41,7 @@ export function observeNativeTrophyGrades(document: Document, getSurface: () => 
     if (surface !== undefined) {
       const { model, isList } = surface;
       const rows = new Map([...model.vecHighlight, ...model.vecAchievedHidden, ...model.vecUnachieved].map(row => [row.strID, row]));
-      for (const card of document.querySelectorAll<HTMLElement>(isList ? NATIVE_LIST_ROWS : NATIVE_DESCRIPTIONS)) {
+      for (const card of root.querySelectorAll<HTMLElement>(isList ? NATIVE_LIST_ROWS : NATIVE_DESCRIPTIONS)) {
         const id = nativeAchievementId(card);
         const row = id === undefined ? undefined : rows.get(id);
         const grade = row?.trophyGrade;
@@ -73,8 +75,9 @@ export function observeNativeTrophyGrades(document: Document, getSurface: () => 
     if (!disposed && frame === undefined) frame = owner.requestAnimationFrame(sync);
   };
 
-  const observer = new MutationObserver(schedule);
-  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+  const Observer = (owner as Window & typeof globalThis).MutationObserver;
+  const observer = new Observer(schedule);
+  observer.observe(root, { childList: true, subtree: true, characterData: true });
   schedule();
   return () => {
     disposed = true;

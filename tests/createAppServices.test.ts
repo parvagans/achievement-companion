@@ -12148,7 +12148,8 @@ test("steam game page achievement badge uses the route-patched header path witho
   assert.match(bubbleSource, /iconUrl !== undefined/u);
   assert.match(bubbleSource, /useDeckyGamePageAchievementBadgeActivation/u);
   assert.match(bubbleSource, /resolveDeckyGamePageAchievementBadgeNavigationTarget/u);
-  assert.match(bubbleSource, /openDeckyFullScreenGameFromLibraryGamePage/u);
+  assert.match(bubbleSource, /openNativeSteamAchievements/u);
+  assert.doesNotMatch(bubbleSource, /openDeckyFullScreenGameFromLibraryGamePage/u);
   assert.match(bubbleSource, /routerHook\.addPatch\(DECKY_GAME_PAGE_ACHIEVEMENT_ROUTE_PATTERN/u);
   assert.match(bubbleSource, /routerHook\.removePatch\(DECKY_GAME_PAGE_ACHIEVEMENT_ROUTE_PATTERN/u);
   assert.match(bubbleSource, /Game-page achievement badge activated/u);
@@ -12202,7 +12203,7 @@ test("steam game page achievement badge uses the route-patched header path witho
   assert.match(bubbleSource, /noFocusRing/u);
   assert.match(bubbleSource, /tabIndex=\{0\}/u);
   assert.match(resolveDeckyGamePageAchievementBadgePresentation({ status: "ready", appId: "7", provider: "steam", earned: 3, total: 5 })?.ariaLabel ?? "", /Open Achievement Companion details for app 7/u);
-  assert.match(bubbleSource, /onActivate\?\.\(\)/u);
+  assert.match(bubbleSource, /onActivate\?\.\(previewTarget\.current\)/u);
   assert.match(bubbleSource, /event\.key === "Enter" \|\| event\.key === " "/u);
   assert.match(bubbleSource, /markAchievementCompanionGamePageBadgeActivated/u);
   assert.match(bubbleSource, /reportAchievementCompanionGamePageBadgeNavigationError/u);

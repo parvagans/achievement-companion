@@ -26,6 +26,28 @@ export function isSteamAchievementQueryClient(value: unknown): value is QueryCli
     && typeof candidate.getQueryCache === "function" && typeof candidate.getQueryCache()?.subscribe === "function";
 }
 
+export interface NativeAchievementSchemaTarget {
+  readonly key: number;
+  readonly group: number;
+  readonly name: string;
+  readonly description: string;
+  readonly hidden: boolean;
+}
+
+export function readNativeAchievementSchemaTarget(client: QueryClient, appId: number, targetId: string): NativeAchievementSchemaTarget | undefined {
+  const schema = client.getQueryData(["achievements", appId, "schema"]) as
+    { appid?: unknown; groups?: { id?: unknown; achievements?: Record<string, unknown>[] }[] } | undefined;
+  if (schema?.appid !== appId || !Array.isArray(schema.groups)) return undefined;
+  for (const group of schema.groups) {
+    if (typeof group?.id !== "number" || !Array.isArray(group.achievements)) continue;
+    const row = group.achievements.find(achievement => achievement?.["api_name"] === targetId);
+    if (typeof row?.["internal_key"] !== "number" || !Number.isSafeInteger(row["internal_key"])) continue;
+    return { key: row["internal_key"], group: group.id, name: String(row["name"] ?? ""),
+      description: String(row["description"] ?? ""), hidden: row["hidden"] === true };
+  }
+  return undefined;
+}
+
 export interface NativeSteamAchievementSet {
   readonly id: number;
   readonly name: string;

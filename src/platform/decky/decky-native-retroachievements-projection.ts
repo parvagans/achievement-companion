@@ -21,6 +21,7 @@ export interface NativeRetroAchievementsProjection {
   readonly raGameId: string;
   readonly title: string;
   readonly boxArtImageUrl?: string;
+  readonly platformId?: string;
   readonly platformLabel?: string;
   readonly releaseDate?: string;
   readonly releaseDateGranularity?: GameDetailSnapshot["game"]["releaseDateGranularity"];
@@ -81,6 +82,7 @@ export interface NativeRetroAchievementsProjectionLoader {
     options?: { readonly forceRefresh?: boolean; readonly revalidateOnEntry?: boolean },
   ): Promise<NativeRetroAchievementsProjectionResult>;
   read(appId: string, mode: RetroAchievementsAchievementMode): NativeRetroAchievementsProjection | undefined;
+  findAppId(raGameId: string, mode: RetroAchievementsAchievementMode, viewer: string): number | undefined;
   invalidate(appId?: string, options?: { readonly refreshIncompleteOnly?: boolean }): void;
   dispose(): void;
 }
@@ -161,6 +163,7 @@ export function projectNativeRetroAchievementsDetail(
     raGameId,
     title: detail.game.title,
     ...(detail.game.boxArtImageUrl ? { boxArtImageUrl: detail.game.boxArtImageUrl } : {}),
+    ...(detail.game.platformId ? { platformId: detail.game.platformId } : {}),
     ...(detail.game.platformLabel ? { platformLabel: detail.game.platformLabel } : {}),
     ...(releaseDate ? { releaseDate } : {}),
     ...(detail.game.releaseDateGranularity ? { releaseDateGranularity: detail.game.releaseDateGranularity } : {}),
@@ -358,6 +361,13 @@ export function createNativeRetroAchievementsProjectionLoader(
     return !disposed && value?.mode === mode ? value : undefined;
   }
 
+  function findAppId(raGameId: string, mode: RetroAchievementsAchievementMode, viewer: string): number | undefined {
+    if (disposed) return undefined;
+    const matches = [...committed.values()].filter(projection => projection.raGameId === raGameId && projection.mode === mode
+      && (projection.opticalDiscOwner === undefined || projection.opticalDiscOwner === viewer));
+    return matches.length === 1 ? Number(matches[0]!.appId) : undefined;
+  }
+
   function invalidate(appId?: string, options?: { readonly refreshIncompleteOnly?: boolean }): void {
     if (appId !== undefined) {
       const current = committed.get(appId);
@@ -383,7 +393,7 @@ export function createNativeRetroAchievementsProjectionLoader(
     needsFreshDetail.clear();
   }
 
-  return { load, read, invalidate, dispose };
+  return { load, read, findAppId, invalidate, dispose };
 }
 
 const deckyDependencies: NativeRetroAchievementsProjectionDependencies = {
@@ -415,6 +425,10 @@ export function readDeckyNativeRetroAchievementsProjection(
   mode: RetroAchievementsAchievementMode,
 ): NativeRetroAchievementsProjection | undefined {
   return deckyNativeRetroAchievementsProjectionLoader.read(appId, mode);
+}
+
+export function findDeckyNativeRetroAchievementsAppId(raGameId: string, mode: RetroAchievementsAchievementMode, viewer: string): number | undefined {
+  return deckyNativeRetroAchievementsProjectionLoader.findAppId(raGameId, mode, viewer);
 }
 
 export function invalidateDeckyNativeRetroAchievementsProjection(

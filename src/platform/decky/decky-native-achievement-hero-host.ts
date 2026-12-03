@@ -1,0 +1,89 @@
+const headerMarker = "data-ac-native-achievement-hero-replaced";
+const interactive = "button, a[href], input, select, textarea, [role='button'], [role='link'], [tabindex]:not([tabindex='-1'])";
+export type NativeAchievementHeroSurface = "library" | "overlay";
+
+export const NATIVE_ACHIEVEMENT_HERO_HOST_CSS = `
+[data-ac-native-achievement-hero-anchor][data-ac-native-achievement-hero-visible] + [${headerMarker}] { display: none; }
+[data-ac-native-achievement-hero-anchor]:not([data-ac-native-achievement-hero-visible]) { display: none; }
+`;
+
+export interface NativeAchievementHeroHost {
+  readonly header: Element;
+  readonly pane: HTMLElement;
+  readonly title: string;
+  readonly artwork?: string | undefined;
+  readonly portrait: boolean;
+}
+
+/** Both Steam headers use named grid slots. The compact overlay omits the summary slot. */
+export function readNativeAchievementHeroHost(anchor: HTMLElement, pane: HTMLElement, surface: NativeAchievementHeroSurface = "library"): NativeAchievementHeroHost | undefined {
+  const header = anchor.nextElementSibling;
+  if (header === null || header.matches(interactive) || header.querySelector(interactive) !== null) return undefined;
+  const slots = new Map(Array.from(header.children, (element) => [
+    (element as HTMLElement).style?.getPropertyValue("--grid-area").trim(), element,
+  ]));
+  const capsule = slots.get("capsule");
+  const title = slots.get("title")?.querySelector("h1,[role='heading']")?.textContent?.trim();
+  const expectedSlots = surface === "overlay" ? 2 : 3;
+  if (header.children.length !== expectedSlots || capsule === undefined || !title
+    || (surface === "library" && !slots.has("header"))) return undefined;
+  const image = capsule.querySelector("img");
+  return { header, pane, title, artwork: image?.currentSrc || image?.getAttribute("src") || undefined,
+    portrait: image !== null && image.naturalWidth > 0 && image.naturalHeight > image.naturalWidth * 1.25 };
+}
+
+/** Steam places the compact header region and the scrollable list next to each other. */
+export function readNativeOverlayAchievementLayout(anchor: HTMLElement): { scope: HTMLElement; pane: HTMLElement } | undefined {
+  const headerRegion = anchor.parentElement?.parentElement;
+  const scope = headerRegion?.parentElement;
+  const pane = headerRegion?.nextElementSibling;
+  const view = anchor.ownerDocument.defaultView;
+  if (scope == null || scope.childElementCount !== 2 || pane == null || view == null || !(pane instanceof view.HTMLElement)) return undefined;
+  const { overflowY } = view.getComputedStyle(pane);
+  return overflowY === "auto" || overflowY === "scroll" ? { scope, pane } : undefined;
+}
+
+export function observeNativeAchievementHeroHost(
+  anchor: HTMLElement,
+  pane: HTMLElement,
+  onChange: (host: NativeAchievementHeroHost | undefined) => void,
+  surface: NativeAchievementHeroSurface = "library",
+): () => void {
+  const parent = anchor.parentElement;
+  const owner = anchor.ownerDocument.defaultView;
+  if (parent === null || owner === null) return () => undefined;
+  let current: NativeAchievementHeroHost | undefined;
+  let observedHeader: Element | null = null;
+  const Observer = (owner as Window & typeof globalThis).MutationObserver;
+  const headerObserver = new Observer(update);
+  const parentObserver = new Observer(update);
+  parentObserver.observe(parent, { childList: true });
+
+  function update(): void {
+    const header = anchor.nextElementSibling;
+    if (header !== observedHeader) {
+      headerObserver.disconnect();
+      observedHeader?.removeEventListener("load", update, true);
+      observedHeader = header;
+      if (header !== null) {
+        headerObserver.observe(header, { childList: true, subtree: true, characterData: true,
+          attributes: true, attributeFilter: ["src", "srcset", "style", "role", "tabindex", "href"] });
+        header.addEventListener("load", update, true);
+      }
+    }
+    const next = readNativeAchievementHeroHost(anchor, pane, surface);
+    if (next?.header === current?.header && next?.title === current?.title
+      && next?.artwork === current?.artwork && next?.portrait === current?.portrait) return;
+    current?.header.removeAttribute(headerMarker);
+    next?.header.setAttribute(headerMarker, "");
+    current = next;
+    onChange(next);
+  }
+  update();
+  return () => {
+    parentObserver.disconnect();
+    headerObserver.disconnect();
+    observedHeader?.removeEventListener("load", update, true);
+    current?.header.removeAttribute(headerMarker);
+  };
+}

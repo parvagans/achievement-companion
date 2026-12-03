@@ -12,7 +12,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     import { createContext, createElement } from "react";
     import { renderToStaticMarkup } from "react-dom/server";
 
-    const logoUrls = new Map(["ps3.svg", "ps4.svg", "xbox-360-gamerscore-logo.png"].map(name => [
+    const logoUrls = new Map(["nintendo-64.svg", "ps2.svg", "ps3.svg", "ps4.svg", "xbox-360-gamerscore-logo.png"].map(name => [
       pathToFileURL(resolve("src/platform/decky/assets/achievement-badge", name)).href, name,
     ]));
     registerHooks({ load(url, context, next) {
@@ -176,6 +176,21 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
         headerContent: createElement("div", null, "Steam’s existing header"),
       })).render());
     }
+    const NativeOverlayLayout = {
+      $$typeof: Symbol.for("react.forward_ref"),
+      render({ padForHeader, padForFooter, contentMaxWidth, children }) {
+        return createElement("div", { className: "GamepadPage", "data-pads": [padForHeader, padForFooter, contentMaxWidth].join() }, children);
+      },
+    };
+    function renderOverlayAchievements(appId, viewer, headerVariant = "compact") {
+      return renderToStaticMarkup(NativeOverlayLayout.render({
+        padForHeader: false, padForFooter: false, scrollable: false,
+        children: createElement(NativeAchievementList, {
+          appid: appId, targetsteamid: viewer, asPanel: true, headerVariant, title: "Steam overlay achievements",
+          headerContent: createElement("div", null, "Steam’s existing overlay content"),
+        }),
+      }));
+    }
     const exportsToFind = [LibraryPage, activityWrapper, personalStore, observable, queryClient, NativeAchievementRoute];
     const findModuleExport = (predicate) => exportsToFind.find(predicate);
     const findModuleByExport = (predicate) => predicate(NativeCommunityBody) ? nativeCommunityModule : undefined;
@@ -317,6 +332,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     });
     mock.module(pathToFileURL(resolve("src/platform/decky/decky-native-retroachievements-projection.ts")).href, {
       exports: {
+        findDeckyNativeRetroAchievementsAppId() { return undefined; },
         async verifyNativeProjectionLaunch() { return undefined; },
         projectNativeRetroAchievementsDetail(_appId, _gameId, _mode, detail) { return detail; },
         readDeckyNativeRetroAchievementsProjection(appId, mode) {
@@ -641,6 +657,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.equal(routeRecords.length, 2);
     assert.equal(patchRecords.length, reloadedPatchCount);
     assert.equal(reloadedPatchCount, initialPatchCount * 2 + 1);
+    exportsToFind.push(NativeOverlayLayout);
     window.location.pathname = "/library/app/" + unmatched.appid;
     const unmatchedPage = new LibraryPage();
     queuedProjectionLoads.push({ status: "unavailable", appId: String(unmatched.appid), reason: "unmatched" });
@@ -699,6 +716,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.deepEqual(discLaunchRequests, [{ appId: String(ps2DiscId), operation: "verify-ps2-launch", steamId64: steamViewer }]);
 
     discLaunchResponse = { status: "verified", romHash: ps2DiscHash };
+    projectionFor(String(ps2DiscId)).platformId = "21";
     for (const listener of runningListeners) listener();
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(discLaunchRequests.length, 1, "an insertion after a wrong-disc launch cannot replace that session");
@@ -709,6 +727,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.equal(discLaunchRequests.length, 2);
     assert.equal(detailsStore.GetAppDetails(ps2DiscId).achievements.nTotal, 3);
     assert.equal(queryClient.getQueryData(["achievements", ps2DiscId, "schema"]).groups[0].achievements.length, 3);
+    assert.match(renderOverlayAchievements(ps2DiscId, steamViewer), /data-ac-native-achievement-hero-anchor="ps2"/u);
     lifetimeListener({ unAppID: ps2DiscId, bRunning: false });
     assert.equal(queryClient.getQueryData(["achievements", ps2DiscId, "schema"]), undefined);
 
@@ -808,12 +827,11 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     window.location.pathname += "/achievements/my/individual";
     assert.equal(playBarEligible(ps3Id), false, "the shortcut belongs to the game page");
     const ps3FullList = renderNativeMyAchievements(ps3Id, ownerA);
-    assert.match(ps3FullList, /aria-label="Trophy Collection"/u);
-    assert.match(ps3FullList, /Trophies earned: 1 \/ 3/u);
+    assert.match(ps3FullList, /data-ac-native-achievement-hero-anchor="ps3"/u);
     assert.match(ps3FullList, /Steam’s existing header/u);
     assert.match(ps3FullList, /Steam achievement list/u);
-    assert.doesNotMatch(renderNativeMyAchievements(ps3Id, "76561198000000003"), /Trophy Collection/u);
-    assert.doesNotMatch(renderNativeMyAchievements(ps3Id, ownerA, "/library/app/:appid/achievements/global"), /Trophy Collection/u);
+    assert.doesNotMatch(renderNativeMyAchievements(ps3Id, "76561198000000003"), /data-ac-native-achievement-hero-anchor="ps3"/u);
+    assert.doesNotMatch(renderNativeMyAchievements(ps3Id, ownerA, "/library/app/:appid/achievements/global"), /data-ac-native-achievement-hero-anchor="ps3"/u);
     assert.equal(personalStore.GetMyAchievements(ps3Id).data.achieved["rpcs3:NPWR12345_00:0"].bAchieved, true);
     assert.equal(detailsStore.GetAppDetails(ps3Id).achievements.nTotal, 0, "a game that is not running keeps Steam’s original menu data");
     assert.equal(detailsStore.GetAchievements(620), "original-details-620");
@@ -930,10 +948,9 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     window.location.pathname += "/achievements/my/individual";
     assert.doesNotMatch(queryYourStuff(xeniaId), /Gamerscore/u);
     const fullList = renderNativeMyAchievements(xeniaId, steamViewer);
-    assert.match(fullList, /<strong[^>]*>10<\/strong><span class="ac-xenia-score-unit"><span>\/ 30<\/span><svg class="ac-xenia-score-symbol"/u);
     assert.match(fullList, /Steam’s existing header/u);
     assert.match(fullList, /Steam achievement list/u);
-    assert.equal(fullList.match(/<div data-ac-xenia-blade-score=""/gu)?.length, 1);
+    assert.equal(fullList.match(/<div data-ac-native-achievement-hero-anchor="blades"/gu)?.length, 1);
     assert.doesNotMatch(renderNativeMyAchievements(620, steamViewer), /Gamerscore/u);
     assert.doesNotMatch(renderNativeMyAchievements(xeniaId, "76561198000000003"), /Gamerscore/u);
     assert.doesNotMatch(renderNativeMyAchievements(xeniaId, steamViewer, "/library/app/:appid/achievements/global"), /Gamerscore/u);
@@ -996,14 +1013,10 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     window.location.pathname += "/achievements/my/individual";
     assert.equal(personalStore.GetMyAchievements(ps4Id).data.achieved["shadps4:NPWR00111_00:0"].bAchieved, true);
     const ps4FullList = renderNativeMyAchievements(ps4Id, ps4Owner);
-    assert.match(ps4FullList, /data-ac-playstation-style="ps4" aria-label="Trophy Collection"/u);
-    assert.match(ps4FullList, /src="ps4.svg" alt="PlayStation 4"/u);
-    assert.match(ps4FullList, /Trophies earned: 1 \/ 4/u);
-    assert.match(ps4FullList, /Expansion<\/strong><span>0 \/ 1/u);
-    assert.match(ps4FullList, /Add-on<\/strong><span>0 \/ 1/u);
-    assert.match(ps4FullList, /Platinum earned/u);
+    assert.match(ps4FullList, /data-ac-native-achievement-hero-anchor="ps4"/u);
+    assert.match(ps4FullList, /Steam’s existing header/u);
     assert.match(ps4FullList, /Steam achievement list/u);
-    assert.doesNotMatch(renderNativeMyAchievements(ps4Id, "76561198000000003"), /Trophy Collection/u);
+    assert.doesNotMatch(renderNativeMyAchievements(ps4Id, "76561198000000003"), /data-ac-native-achievement-hero-anchor="ps4"/u);
 
     window.location.pathname = "/routes/apprunning";
     rpcs3Response = fixture;
@@ -1030,11 +1043,20 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       assert.equal(rows[0].api_name, firstRow);
       const progress = queryClient.getQueryData(["achievements", appid, "user_achievements", steamViewer]);
       assert.equal(progress.achievements[rows[0].internal_key].unlocked, true);
+      const overlay = renderOverlayAchievements(appid, steamViewer);
+      assert.match(overlay, /Steam’s existing overlay content/u);
+      assert.match(overlay, /Steam overlay achievements/u);
+      const theme = appid === ps3Id ? "ps3" : appid === ps4Id ? "ps4" : "blades";
+      assert.ok(overlay.includes('data-ac-native-achievement-hero-anchor="' + theme + '"'));
+      assert.doesNotMatch(renderOverlayAchievements(appid, "76561198000000003"), /data-ac-native-achievement-hero-anchor/u);
+      assert.doesNotMatch(renderOverlayAchievements(appid, steamViewer, "full"), /data-ac-native-achievement-hero-anchor/u);
       lifetimeListener({ unAppID: appid, bRunning: false });
+      assert.doesNotMatch(renderOverlayAchievements(appid, steamViewer), /data-ac-native-achievement-hero-anchor/u);
       assert.equal(detailsStore.GetAppDetails(appid), native);
       assert.equal(queryClient.getQueryData(["achievements", appid, "schema"]), undefined);
     }
     assert.equal(projectionLoads.length, overlayRaRequests, "local running games never call RetroAchievements");
+    assert.doesNotMatch(renderOverlayAchievements(620, steamViewer), /data-ac-native-achievement-hero-anchor/u);
 
     const opticalDetails = {
       ...ps3Details,

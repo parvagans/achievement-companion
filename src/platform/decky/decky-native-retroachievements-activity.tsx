@@ -1,12 +1,11 @@
 import { nativeSteamText as t, formatNativeSteamDate, nativeSteamPlural, readNativeSteamLocale } from "./native-localization";
-import { Focusable, Navigation } from "@decky/ui";
+import { Focusable } from "@decky/ui";
 import { useLayoutEffect, useEffect, useMemo, useRef, useState, type CSSProperties, type JSX } from "react";
 import {
   groupNativeRetroAchievementsActivityItems,
   type NativeRetroAchievementsActivityItem,
 } from "./decky-native-retroachievements-activity-model";
-import { buildDeckyNativeSteamAchievementsRoute } from "./decky-game-page-achievement-route";
-import { focusNativeAchievementAfterNavigation, restoreNativeAchievementJumpReturn } from "./decky-native-achievement-jump";
+import { openNativeSteamAchievements, restoreNativeAchievementJumpReturn } from "./decky-native-achievement-jump";
 
 import { nativeTrophyGradeIcon, nativeTrophyGradeIconStyle } from "./decky-native-trophy-grade-icon";
 
@@ -69,9 +68,7 @@ function ActivityAchievement({
   const originKey = item.achievement.achievementId + ":" + item.unlockedAt;
   useLayoutEffect(() => restoreNativeAchievementJumpReturn(tileRef.current, appId, "activity", originKey), [appId, originKey]);
   const open = (): void => {
-    const document = tileRef.current?.ownerDocument;
-    if (document !== undefined) focusNativeAchievementAfterNavigation(document, appId, item.nativeId, "activity", originKey, item.virtualKey);
-    Navigation.Navigate(buildDeckyNativeSteamAchievementsRoute(appId));
+    openNativeSteamAchievements({ appId, targetId: item.nativeId, surface: "activity", originKey, virtualKey: item.virtualKey, origin: tileRef.current });
   };
   const details = unlockLabel(item);
   const trophy = item.trophyGrade === undefined ? undefined : nativeTrophyGradeIcon(item.trophyGrade);
@@ -131,7 +128,7 @@ function ActivityRemainder({ appId, count, styles }: {
   readonly styles: NativeSteamActivityStyles | undefined;
 }): JSX.Element {
   const [focused, setFocused] = useState(false);
-  const open = (): void => Navigation.Navigate(buildDeckyNativeSteamAchievementsRoute(appId));
+  const open = (): void => { openNativeSteamAchievements({ appId }); };
   return (
     <Focusable
       className={styles?.AchievementRemainder}

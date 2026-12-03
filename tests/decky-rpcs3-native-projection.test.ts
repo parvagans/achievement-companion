@@ -134,7 +134,7 @@ test("RPCS3 puts verified collection sets into Steam groups with distinct trophy
   assert.equal(await loadDeckyRpcs3NativeProjection(APP_ID, VIEWER), undefined);
 });
 
-test("PS3 style shows verified trophy counts and only marks a collection set’s earned platinum", async (context) => {
+test("PS3 hero shows one overall trophy bar and starts with its sets collapsed", async (context) => {
   mockResponse(context, () => ({ status: "ready", title: "Fixture collection", sets: [
     { ...ready([{ ...trophy, grade: "platinum" }, { ...trophy, id: 1, grade: "silver" }]), title: "First game" },
     { ...ready([{ ...trophy, grade: "platinum", hidden: true, unlocked: false }, { ...trophy, id: 1, grade: "unknown" }], "NPWR01234_01"), title: "Second game" },
@@ -143,23 +143,37 @@ test("PS3 style shows verified trophy counts and only marks a collection set’s
   assert.ok(projection && typeof projection === "object" && "model" in projection);
 
   let saved: string | undefined;
-  const { exports } = loadLocalComponent("src/platform/decky/decky-native-playstation-trophy-banner.tsx", {
-    "./assets/achievement-badge/ps3.svg": "ps3.svg",
-    "./assets/achievement-badge/ps4.svg": "ps4.svg",
+  const { exports: preference } = loadLocalComponent("src/platform/decky/decky-native-console-style-preference.ts", {
     "./storage": {
       readDeckyStorageText: () => saved,
       writeDeckyStorageTextPreservingExisting: (_key: string, value: string) => { saved = value; return true; },
     },
   });
+  const { exports } = loadLocalComponent("src/platform/decky/decky-native-playstation-trophy-banner.tsx", {
+    "./assets/achievement-badge/ps3.svg": "ps3.svg",
+    "./assets/achievement-badge/ps4.svg": "ps4.svg",
+    "./decky-native-console-style-preference": preference,
+    "./decky-native-achievement-hero-sets": loadLocalComponent("src/platform/decky/decky-native-achievement-hero-sets.tsx").exports,
+  });
+  assert.equal(exports.formatPlayStationHeroTitle("ps4", "Bloodborne™ [shadPS4]", "Bloodborne"), "Bloodborne™");
+  assert.equal(exports.formatPlayStationHeroTitle("ps3", "Bloodborne [shadPS4]", "Bloodborne"), "Bloodborne [shadPS4]");
+  assert.equal(exports.formatPlayStationHeroTitle("ps4", "Bloodborne [shadPS4]", "Bloodborne [shadPS4]"), "Bloodborne [shadPS4]");
+  assert.equal(exports.formatPlayStationHeroTitle("ps4", "My shortcut [shadPS4]", "Bloodborne"), "My shortcut [shadPS4]");
+  assert.equal(exports.formatPlayStationHeroTitle("ps4", "Bloodborne [PS4]", "Bloodborne"), "Bloodborne [PS4]");
   const render = () => renderToStaticMarkup(createElement(exports.PlayStationTrophyBanner, { platform: "ps3", projection }));
-  const banner = render();
+  const banner = renderToStaticMarkup(createElement(exports.PlayStationHeroContent, {
+    platform: "ps3", projection, layout: "compact", host: { title: "Native collection name", artwork: "capsule.png", portrait: false },
+  }));
   assert.match(banner, /aria-label="Trophy Collection"/u);
+  assert.match(banner, /Native collection name/u);
   assert.match(banner, /<progress[^>]*value="3" max="4"/u);
+  assert.equal((banner.match(/<progress/gu) ?? []).length, 1);
   assert.match(banner, /alt="Silver"[^>]*\/><span>1<\/span>/u);
   assert.match(banner, /alt="Platinum"[^>]*\/><span>1<\/span>/u);
   assert.match(banner, /Grade unknown: 1/u);
-  assert.match(banner, /First game<\/strong><span>2 \/ 2<\/span>.*Platinum earned<\/span><\/li>/u);
-  assert.match(banner, /Second game<\/strong><span>1 \/ 2<\/span><\/div><\/li>/u);
+  assert.match(banner, /1 \/ 2 complete/u);
+  assert.match(banner, /aria-expanded="false"/u);
+  assert.doesNotMatch(banner, /Second game/u);
 
   let changeStyle: ((enabled: boolean) => void) | undefined;
   renderToStaticMarkup(exports.renderRpcs3StyleToggle((label: string, value: boolean, onChange: (enabled: boolean) => void) => {
@@ -172,10 +186,7 @@ test("PS3 style shows verified trophy counts and only marks a collection set’s
 });
 
 test("PlayStation styles scope the native scroll surface and clean up retained routes", () => {
-  const { exports } = loadLocalComponent("src/platform/decky/decky-native-playstation-trophy-banner.tsx", {
-    "./assets/achievement-badge/ps3.svg": "ps3.svg",
-    "./assets/achievement-badge/ps4.svg": "ps4.svg",
-  });
+  const { exports } = loadLocalComponent("src/platform/decky/decky-native-console-achievement-backdrop.ts");
   const body = {};
   const attributes = new Map<string, string>();
   const scrollPane = {
@@ -186,16 +197,16 @@ test("PlayStation styles scope the native scroll surface and clean up retained r
   const wrapper = { parentElement: scrollPane, overflowY: "visible" };
   const document = { body, defaultView: { getComputedStyle: (element: { overflowY: string }) => element } };
   const anchor = { ownerDocument: document, parentElement: wrapper, isConnected: true };
-  const marker = "data-ac-playstation-trophy-page";
-  const releasePs3 = exports.attachPlayStationTrophyPage(anchor, "ps3");
+  const marker = "data-ac-console-achievement-page";
+  const releasePs3 = exports.attachNativeConsoleAchievementPage(anchor, "ps3");
   assert.equal(attributes.get(marker), "ps3");
-  const releasePs4 = exports.attachPlayStationTrophyPage({ ...anchor }, "ps4");
+  const releasePs4 = exports.attachNativeConsoleAchievementPage({ ...anchor }, "ps4");
   releasePs3();
   assert.equal(attributes.get(marker), "ps4");
   releasePs4();
   assert.equal(attributes.has(marker), false);
-  assert.equal(exports.attachPlayStationTrophyPage({ ...anchor, parentElement: body }, "ps3"), undefined);
-  assert.equal(exports.attachPlayStationTrophyPage({ ...anchor, isConnected: false }, "ps3"), undefined);
+  assert.equal(exports.attachNativeConsoleAchievementPage({ ...anchor, parentElement: body }, "ps3"), undefined);
+  assert.equal(exports.attachNativeConsoleAchievementPage({ ...anchor, isConnected: false }, "ps2"), undefined);
 });
 
 test("RPCS3 rejects malformed trophy payloads without exposing partial progress", async (context) => {

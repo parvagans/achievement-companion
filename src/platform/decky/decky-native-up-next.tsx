@@ -2,15 +2,14 @@ import { nativeSteamText as t, readNativeSteamLocale } from "./native-localizati
 import { createUpNextPinAction } from "./decky-up-next-pin-action";
 import { DeckyUpNextPinIcon } from "./decky-up-next-pin-icon";
 import { useDeckyUpNextSnapshot } from "./decky-up-next-snapshot";
-import { DialogButton, Focusable, Navigation, type GamepadEvent } from "@decky/ui";
+import { DialogButton, Focusable, type GamepadEvent } from "@decky/ui";
 import { useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
 import type { NativeRetroAchievementsProjection } from "./decky-native-retroachievements-projection";
-import { buildDeckyNativeSteamAchievementsRoute } from "./decky-game-page-achievement-route";
 import { useDeckyGameOverviewPreferences } from "./decky-game-overview-preferences";
 import { isGameOverviewGoalComplete, selectGameOverviewSuggestions } from "./decky-game-overview-recommendations";
 import { buildDeckyManageSuggestionsMenuItems, buildRetroAchievementsGoalSettingsMenuItem, type DeckyGameOverviewActions, type DeckyOverviewMenuItem } from "./decky-overview-menu-model";
 import { DeckyOverviewMenuButton } from "./decky-full-screen-game-overview-content";
-import { focusNativeAchievementAfterNavigation, readNativeAchievementJumpReturn, restoreNativeAchievementJumpReturn } from "./decky-native-achievement-jump";
+import { openNativeSteamAchievements, readNativeAchievementJumpReturn, restoreNativeAchievementJumpReturn } from "./decky-native-achievement-jump";
 import { DeckyNativeAchievementTypeLabel, getNativeAchievementTypeLabel, getAchievementTypeBadgeDescriptor } from "./decky-achievement-type-badge";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
 import { openDeckyNativePinnedAchievementsModal } from "./decky-pinned-achievements-modal";
@@ -61,7 +60,10 @@ const styles = `
 @media (max-width:900px) { .ac-native-up-next { padding:16px 28px; } .ac-native-up-next__grid { grid-template-columns:1fr; } .ac-native-up-next__item.Panel { min-height:82px; } }
 `;
 
-export function DeckyNativeUpNext({ projection }: { readonly projection: NativeRetroAchievementsProjection }): JSX.Element {
+export function DeckyNativeUpNext({ projection, resolvePinAppId }: {
+  readonly projection: NativeRetroAchievementsProjection;
+  readonly resolvePinAppId?: (gameId: string) => number | undefined;
+}): JSX.Element {
   const rootRef = useRef<HTMLDivElement>(null);
   const suggestionRefs = useRef(new Map<string, HTMLDivElement>());
   const suggestionsMenuRef = useRef<HTMLDivElement | null>(null);
@@ -120,15 +122,18 @@ export function DeckyNativeUpNext({ projection }: { readonly projection: NativeR
     const appId = Number(projection.appId);
     const id = readNativeAchievementJumpReturn(appId, "up-next");
     if (id === undefined) return;
-    const target = suggestionRefs.current.get(id) ?? suggestionsMenuRef.current;
+    const target = id === "pins" ? pinsButtonRef.current : id === "browse" ? browseRef.current
+      : suggestionRefs.current.get(id) ?? suggestionsMenuRef.current;
     return restoreNativeAchievementJumpReturn(target, appId, "up-next", id);
   }, [projection.appId, suggestions]);
   const percent = projection.total > 0 ? Math.round(projection.earned / projection.total * 100) : 0;
-  const browse = (): void => Navigation.Navigate(buildDeckyNativeSteamAchievementsRoute(Number(projection.appId)));
+  const browse = (): void => {
+    openNativeSteamAchievements({ appId: Number(projection.appId), surface: "up-next", originKey: "browse", origin: browseRef.current });
+  };
   const browseAchievement = (achievementId: string): void => {
-    const document = rootRef.current?.ownerDocument;
-    if (document !== undefined) focusNativeAchievementAfterNavigation(document, Number(projection.appId), `ra:${achievementId}`, "up-next", achievementId);
-    browse();
+    openNativeSteamAchievements({ appId: Number(projection.appId), targetId: `ra:${achievementId}`,
+      surface: "up-next", originKey: achievementId, origin: suggestionRefs.current.get(achievementId) ?? suggestionsMenuRef.current,
+      document: rootRef.current?.ownerDocument });
   };
   const skipSuggestion = (achievementId: string, restoreCardFocus: boolean): void => {
     if (restoreCardFocus) {
@@ -181,7 +186,15 @@ export function DeckyNativeUpNext({ projection }: { readonly projection: NativeR
         style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, flex: "0 0 auto", width: "auto", height: 40, padding: "0 12px", fontSize: 15, whiteSpace: "nowrap" }}
         onClick={() => {
           const trigger = pinsButtonRef.current;
-          openDeckyNativePinnedAchievementsModal({ providerId: "retroachievements", locale, onClose: () => { requestDeckySteamGamepadFocusAfterMount(trigger); } });
+          openDeckyNativePinnedAchievementsModal({ providerId: "retroachievements", locale,
+            resolveNativeTarget: (pin) => {
+              const appId = pin.providerId === "steam" ? Number(pin.gameId)
+                : pin.gameId === projection.raGameId ? Number(projection.appId) : resolvePinAppId?.(pin.gameId);
+              return appId === undefined ? undefined : { appId, surface: "up-next", originKey: "pins", origin: trigger,
+                targetId: pin.providerId === "retroachievements" ? `ra:${pin.achievementId}` : pin.achievementId };
+            },
+            onClose: () => { requestDeckySteamGamepadFocusAfterMount(trigger); },
+          });
         }}>
         <span aria-hidden="true" style={{ display: "inline-flex" }}><DeckyUpNextPinIcon /></span>
         {t("pinnedAchievements")}

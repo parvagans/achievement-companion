@@ -21,10 +21,8 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
   const nativeWrite = () => calls.push("steam-pins");
   let stylePreference = "steam";
   let changeToolbarToggle: ((value: boolean) => void) | undefined;
-  const { renderXeniaBladesToggle } = loadLocalComponent("src/platform/decky/providers/xenia/achievements-style.tsx", {
-    "../../assets/achievement-badge/xbox-360-gamerscore-logo.png": "xbox-360-gamerscore-logo.png",
-    "../../decky-native-achievement-jump": {},
-    "../../storage": {
+  const { exports: xeniaPreference } = loadLocalComponent("src/platform/decky/decky-native-console-style-preference.ts", {
+    "./storage": {
       readDeckyStorageText: () => stylePreference,
       writeDeckyStorageTextPreservingExisting: (key: string, value: string) => {
         assert.equal(key, "ac-xenia-native-achievement-style");
@@ -32,12 +30,15 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
         return true;
       },
     },
+  });
+  const { renderXeniaBladesToggle } = loadLocalComponent("src/platform/decky/providers/xenia/achievements-style.tsx", {
+    "../../assets/achievement-badge/xbox-360-gamerscore-logo.png": "xbox-360-gamerscore-logo.png",
+    "../../decky-native-achievement-jump": {},
+    "../../decky-native-console-style-preference": xeniaPreference,
     "../../native-localization": { nativeSteamText: () => "Blades style" },
   }).exports;
 
-  const { renderRpcs3StyleToggle, renderShadPs4StyleToggle } = loadLocalComponent("src/platform/decky/decky-native-playstation-trophy-banner.tsx", {
-    "./assets/achievement-badge/ps3.svg": "ps3.svg",
-    "./assets/achievement-badge/ps4.svg": "ps4.svg",
+  const { exports: preference } = loadLocalComponent("src/platform/decky/decky-native-console-style-preference.ts", {
     "./storage": {
       readDeckyStorageText: () => undefined,
       writeDeckyStorageTextPreservingExisting: (key: string, value: string) => {
@@ -46,6 +47,12 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
         return true;
       },
     },
+  });
+  const { renderRpcs3StyleToggle, renderShadPs4StyleToggle } = loadLocalComponent("src/platform/decky/decky-native-playstation-trophy-banner.tsx", {
+    "./assets/achievement-badge/ps3.svg": "ps3.svg",
+    "./assets/achievement-badge/ps4.svg": "ps4.svg",
+    "./decky-native-console-style-preference": preference,
+    "./decky-native-achievement-hero-sets": loadLocalComponent("src/platform/decky/decky-native-achievement-hero-sets.tsx").exports,
   }).exports;
 
   function Toolbar({ setShowGlobalRate }: { setTypeFilter: () => void; setShowGlobalRate: () => void }) {

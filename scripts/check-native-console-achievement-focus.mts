@@ -1,0 +1,165 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS } from "../src/platform/decky/decky-native-console-achievement-focus";
+import { NATIVE_CONSOLE_FOCUSED_ROW, NATIVE_CONSOLE_HIDDEN_RING } from "../src/platform/decky/decky-native-console-achievement-markers";
+import { NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS } from "../src/platform/decky/decky-native-playstation-list-style";
+import { NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS } from "../src/platform/decky/decky-native-achievement-hero";
+import { loadLocalComponent } from "../tests/helpers/render-decky-component";
+
+const { exports: { NATIVE_ACHIEVEMENT_HERO_SET_CSS } } = loadLocalComponent(
+  "src/platform/decky/decky-native-achievement-hero-sets.tsx", { "@decky/ui": {}, "./decky-native-achievement-jump": {} },
+);
+
+assert.doesNotMatch(NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS + NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS
+  + NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS + NATIVE_ACHIEVEMENT_HERO_SET_CSS, /:has\(/u);
+
+// Check the shipped CSS in Chromium. Steam's input and virtualizer are tested on-device.
+const output = resolve(".tmp/native-console-achievement-focus");
+mkdirSync(output, { recursive: true });
+const fixture = resolve(output, "focus.html");
+const rows = `
+  <div data-tableindex="0" tabindex="0">Completed Act 1 on Casual <span>10 G</span> <time>Nov 29</time></div>
+  <div data-tableindex="1" tabindex="0"><button aria-label="Pin achievement" aria-pressed="true">Pin</button>
+    An unusually long locked achievement whose description wraps onto more than one line.
+    <img alt="Grayscale locked trophy" style="filter:grayscale(1)">
+  </div>
+  <div data-tableindex="2" tabindex="0">Hidden trophy</div>
+  <button id="filter">All Achievements</button>
+`;
+writeFileSync(fixture, `<!doctype html><meta charset="utf-8"><style>
+body { background:#151922; color:#e4ebf3; font:16px sans-serif; }
+main { width:540px; }
+:root { --color-greyneutral-4:#171d25; --color-greyneutral-6:#232a33; }
+.steam-achievement-group { background:var(--background); }
+.steam-pinned-row { background-color:var(--color-greyneutral-4); }
+.steam-pinned-row.is-dragging { background-color:var(--color-greyneutral-6); }
+[data-tableindex] { padding:8px; min-height:32px; border-block-end:1px solid #444; }
+[data-tableindex].gpfocus { outline:2px solid white; }
+[data-fixture-progress] { width:100px; height:8px; position:relative; }
+[data-fixture-progress]::after { content:''; position:absolute; width:calc(var(--percent) * 100%); height:100%; }
+[data-ac-playstation-achievement-set] svg { width:12px; color:#8b929a; }
+${NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS}
+${NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS}
+</style><div id="GamepadUI_Full_Root"><main>${rows}
+<div data-index="3"><div class="steam-achievement-group" style="--background: var(--color-greyneutral-4)"><span>Steam group heading</span></div></div>
+<div data-index="4"><div class="steam-pinned-row" data-rbd-draggable-id="pin"><div data-tableindex="3" tabindex="0">Pinned row</div></div></div>
+<div class="steam-achievement-group" style="--background: var(--color-greyneutral-4)" id="other-stock">Other Steam surface</div>
+<div data-ac-playstation-empty-section>Empty native section fixture</div>
+<div data-ac-playstation-achievement-set="collapsed" tabindex="0">
+  <span><svg><path fill="currentColor" d="M0 0H10V10H0Z"/></svg></span>
+  <div>Native set header fixture <div data-fixture-progress style="--percent: 0.425;"></div></div>
+  <span><svg><path fill="currentColor" d="M0 0H10V10H0Z"/></svg></span>
+</div>
+</main><div id="portal-ring"></div></div><pre id="result"></pre><script>
+const page = document.querySelector('main');
+const [earned, locked, hidden] = page.querySelectorAll('[data-tableindex]');
+const pin = locked.querySelector('button');
+const filter = document.getElementById('filter');
+const portalRing = document.getElementById('portal-ring');
+const emptySection = page.querySelector('[data-ac-playstation-empty-section]');
+const setHeader = page.querySelector('[data-ac-playstation-achievement-set]');
+const setProgress = setHeader.querySelector('[data-fixture-progress]');
+const [setIcon, chevron] = setHeader.querySelectorAll('svg');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const geometry = row => JSON.stringify(row.getBoundingClientRect());
+const paint = row => getComputedStyle(row).backgroundImage;
+const reflection = row => getComputedStyle(row, '::after');
+const surfaces = new Set();
+const setSurfaces = new Set();
+const setFills = new Set();
+const failures = [];
+const check = (condition, name) => { if (!condition) failures.push(name); };
+const stockIcon = getComputedStyle(setIcon).color;
+const stockGroup = page.querySelector('[data-index="3"] > div');
+const pinnedGroup = page.querySelector('.steam-pinned-row');
+const unrelated = document.querySelector('#other-stock');
+const color = node => getComputedStyle(node).backgroundColor;
+const stockBackground = color(stockGroup);
+const transparent = 'rgba(0, 0, 0, 0)';
+for (const theme of ['blades', 'ps2', 'ps3', 'ps4', 'n64']) {
+  const hasSetStyle = theme !== 'blades';
+  const markFocus = row => {
+    for (const candidate of [earned,locked,hidden]) candidate.toggleAttribute('${NATIVE_CONSOLE_FOCUSED_ROW}', candidate===row);
+    portalRing.toggleAttribute('${NATIVE_CONSOLE_HIDDEN_RING}', !!row);
+  };
+  page.dataset.acConsoleAchievementPage = theme;
+  check(color(stockGroup) === stockBackground && color(pinnedGroup) === stockBackground, theme + ': library background stays intact');
+  page.setAttribute('data-ac-console-achievement-overlay', '');
+  const expectedOverlay = transparent;
+  check(color(stockGroup) === expectedOverlay && color(pinnedGroup) === expectedOverlay, theme + ': overlay row backdrop');
+  check(color(unrelated) === stockBackground, theme + ': unrelated Steam color');
+  pinnedGroup.classList.add('is-dragging');
+  check(color(pinnedGroup) === 'rgb(35, 42, 51)', theme + ': native drag feedback');
+  pinnedGroup.classList.remove('is-dragging');
+  const before = [earned, locked, hidden].map(geometry);
+  earned.classList.add('gpfocus');
+  locked.focus();
+  markFocus(earned);
+  check(getComputedStyle(portalRing).visibility === 'hidden', theme + ': portal ring ownership');
+  check(getComputedStyle(emptySection).visibility === 'hidden', theme + ': empty section isolation');
+  check((paint(setHeader) !== 'none') === hasSetStyle, theme + ': set header isolation');
+  if (hasSetStyle) {
+    setSurfaces.add(paint(setHeader));
+    setFills.add(reflection(setProgress).backgroundImage);
+    check(getComputedStyle(setIcon).color === getComputedStyle(chevron).color
+      && getComputedStyle(setIcon).color !== stockIcon, theme + ': cool silver glyphs');
+    const collapsedBorder = getComputedStyle(setHeader).borderColor;
+    setHeader.dataset.acPlaystationAchievementSet = 'expanded';
+    check(getComputedStyle(setHeader).borderColor !== collapsedBorder, theme + ': expanded set edge');
+    setHeader.dataset.acPlaystationAchievementSet = 'collapsed';
+    for (const [fraction, expected] of [[0, 0], [.425, 42.5], [1, 100]]) {
+      setProgress.style.setProperty('--percent', fraction);
+      check(Math.abs(parseFloat(reflection(setProgress).width) - expected) < .02, theme + ': set width ' + fraction);
+    }
+  }
+  check((getComputedStyle(earned, '::before').maskImage !== 'none') === (theme === 'ps2'), theme + ': crystal mask isolation');
+  check((getComputedStyle(earned, '::before').clipPath !== 'none') === (theme === 'n64'), theme + ': controller-color facets');
+  surfaces.add(paint(earned));
+  check(paint(earned) !== 'none' && paint(locked) === 'none', theme + ': controller wins over DOM focus');
+  check(reflection(earned).animationName === 'none', theme + ': static focus reflection');
+  check(reflection(earned).pointerEvents === 'none' && reflection(earned).zIndex === '-1', theme + ': reflection layer');
+  check(getComputedStyle(earned).outlineStyle === 'none', theme + ': console edge replaces native row outline');
+  earned.classList.remove('gpfocus');
+  markFocus(locked);
+  check(paint(locked) !== 'none' && paint(earned) === 'none', theme + ': keyboard/pointer focus fallback');
+  check(pin.getAttribute('aria-pressed') === 'true' && getComputedStyle(locked.querySelector('img')).filter === 'grayscale(1)', theme + ': pin and locked art');
+  const pinBox = pin.getBoundingClientRect();
+  check(document.elementFromPoint(pinBox.x + 5, pinBox.y + 5) === pin, theme + ': pointer reaches pin');
+  filter.focus();
+  markFocus(null);
+  check(getComputedStyle(portalRing).visibility === 'visible', theme + ': native ring restored on non-row focus');
+  hidden.classList.add('gpfocus');
+  markFocus(hidden);
+  check(paint(hidden) !== 'none' && paint(filter) === 'none', theme + ': hidden row and filter isolation');
+  check(before.every((box, index) => box === geometry([earned, locked, hidden][index])), theme + ': stable row bounds');
+  delete page.dataset.acConsoleAchievementPage;
+  markFocus(null);
+  check(color(stockGroup) === stockBackground && color(pinnedGroup) === stockBackground, theme + ': stock overlay background restored');
+  page.removeAttribute('data-ac-console-achievement-overlay');
+  check(paint(setHeader) === 'none' && reflection(setProgress).backgroundImage === 'none', theme + ': native sets restored');
+  check(getComputedStyle(emptySection).visibility === 'visible' && getComputedStyle(portalRing).visibility === 'visible', theme + ': original display restored');
+  check(paint(hidden) === 'none' && getComputedStyle(hidden).outlineStyle === 'solid', theme + ': native focus restored');
+  hidden.classList.remove('gpfocus');
+}
+check(surfaces.size === 5, 'five distinct painted surfaces');
+check(setSurfaces.size === 4 && setFills.size === 4 && !setFills.has('none'), 'distinct set glass and progress');
+document.getElementById('result').textContent = JSON.stringify({ reduced, failures });
+</script>`);
+
+const browser = process.env["AC_LAYOUT_BROWSER"] ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
+for (const reduced of [false, true]) {
+  const result = spawnSync(browser, [
+    "--headless", "--disable-gpu", "--no-first-run", `--user-data-dir=${output}/profile-${reduced}`,
+    ...(reduced ? ["--force-prefers-reduced-motion"] : []),
+    "--dump-dom", "--window-size=1280,800", pathToFileURL(fixture).href,
+  ], { encoding: "utf8", timeout: 30000 });
+  if (result.error) throw result.error;
+  assert.equal(result.status, 0, result.stderr);
+  const payload = result.stdout.match(/<pre id="result">(.*?)<\/pre>/s)?.[1];
+  assert.ok(payload, "Chromium did not return the focus checks");
+  assert.deepEqual(JSON.parse(payload), { reduced, failures: [] });
+  console.log(`Five console focus styles passed with reduced motion ${reduced ? "on" : "off"}.`);
+}

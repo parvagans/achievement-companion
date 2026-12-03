@@ -44,7 +44,6 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
         predicate(overlayIcon, "OverlayAchievements") ? overlayIcon : undefined,
       createModuleMapping: (predicate: (value: unknown) => boolean) =>
         new Map([rowStyles, menuStyles].filter(predicate).map((styles, index) => [index, styles])),
-      Navigation: { Navigate: (route: string) => routes.push(route) },
       afterPatch: (target: typeof playBar, name: "render", handler: (args: unknown[], native: ReactNode) => ReactNode) => {
         const original = target[name];
         target[name] = (props, ref) => handler([props, ref], original(props, ref));
@@ -52,6 +51,10 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
       },
     },
     "./decky-native-achievement-actions": actions.exports,
+    "./decky-native-achievement-jump": {
+      openNativeSteamAchievements: ({ appId }: { appId: number }) => routes.push(`/library/app/${appId}/achievements/my/individual`),
+      restoreNativeAchievementJumpReturn: () => undefined,
+    },
     "./native-localization": { nativeSteamText: (key: Parameters<typeof nativeSteamText>[0]) => nativeSteamText(key, undefined, locale) },
     "./decky-native-optical-disc-dialog": {
       openDeckyNativeOpticalDiscMatchDialog(appId: string, isCurrent: () => boolean, onClose: () => void) {

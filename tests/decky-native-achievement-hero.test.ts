@@ -1,0 +1,235 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { loadLocalComponent } from "./helpers/render-decky-component";
+import { observeNativeAchievementHeroLayout, resolveNativeAchievementHeroLayout } from "../src/platform/decky/decky-native-achievement-hero-layout";
+import { readNativeAchievementHeroHost } from "../src/platform/decky/decky-native-achievement-hero-host";
+import { NATIVE_CONSOLE_FOCUSED_ROW, NATIVE_CONSOLE_HIDDEN_RING } from "../src/platform/decky/decky-native-console-achievement-markers";
+import { observeNativeConsoleAchievementList, readNativePlayStationItem } from "../src/platform/decky/decky-native-playstation-list-style";
+import { formatNativeSteamPercent } from "../src/platform/decky/native-localization";
+
+test("the native layout follows the available CSS size rather than the hardware or physical resolution", () => {
+  for (const [width, height] of [[854, 534], [1000, 500], [900, 1080], [960, 540]]) {
+    assert.equal(resolveNativeAchievementHeroLayout(width, height), "compact");
+  }
+  for (const [width, height] of [[1280, 720], [1706, 960], [2560, 1440], [1800, 620]]) {
+    assert.equal(resolveNativeAchievementHeroLayout(width, height), "expanded");
+  }
+  let resize: (() => void) | undefined;
+  let disconnected = false;
+  const callbacks = new Map<string, () => void>();
+  const owner = {
+    ResizeObserver: class {
+      constructor(update: () => void) { resize = update; }
+      observe() {}
+      disconnect() { disconnected = true; }
+    },
+    addEventListener: (type: string, handler: () => void) => callbacks.set(type, handler),
+    removeEventListener: (type: string) => callbacks.delete(type),
+  };
+  const pane = { clientWidth: 854, clientHeight: 470, scrollTop: 240, ownerDocument: { defaultView: owner } };
+  const layouts: string[] = [];
+  const stop = observeNativeAchievementHeroLayout(pane as unknown as HTMLElement, layout => layouts.push(layout));
+  resize?.();
+  pane.clientWidth = 1280;
+  pane.clientHeight = 660;
+  resize?.();
+  pane.clientHeight = 540;
+  callbacks.get("resize")?.();
+  assert.deepEqual(layouts, ["compact", "expanded", "compact"]);
+  assert.equal(pane.scrollTop, 240);
+  stop();
+  assert.equal(disconnected, true);
+  assert.equal(callbacks.size, 0);
+});
+
+test("the hero only replaces the verified passive native header and reuses the actual capsule", () => {
+  const slot = (area: string, element?: unknown) => ({
+    style: { getPropertyValue: () => area }, querySelector: () => element,
+  });
+  const image = { currentSrc: "image.png", naturalWidth: 300, naturalHeight: 450 };
+  const header = {
+    matches: () => false, querySelector: () => null as object | null,
+    children: [slot("capsule", image), slot("title", { textContent: " Native title " }), slot("header")],
+  };
+  const anchor = { nextElementSibling: header } as unknown as HTMLElement;
+  const pane = {} as HTMLElement;
+  assert.deepEqual(readNativeAchievementHeroHost(anchor, pane), {
+    header, pane, title: "Native title", artwork: "image.png", portrait: true,
+  });
+  header.querySelector = () => ({ interactive: true });
+  assert.equal(readNativeAchievementHeroHost(anchor, pane), undefined);
+  header.querySelector = () => null;
+  header.children.push(slot("unrecognized"));
+  assert.equal(readNativeAchievementHeroHost(anchor, pane), undefined);
+  header.children.splice(2);
+  assert.equal(readNativeAchievementHeroHost(anchor, pane), undefined);
+  assert.equal(readNativeAchievementHeroHost(anchor, pane, "overlay")?.artwork, "image.png");
+  header.querySelector = () => ({ interactive: true });
+  assert.equal(readNativeAchievementHeroHost(anchor, pane, "overlay"), undefined);
+});
+
+test("hardware adapter makes a single request and exposes only normalized fields", async () => {
+  let calls = 0;
+  const { exports } = loadLocalComponent("src/platform/decky/decky-steam-hardware.ts", {
+    "./decky-backend-bridge": {
+      callDeckyBackendMethod: async (method: string) => {
+        assert.equal(method, "get_native_steam_hardware");
+        calls++;
+        return { kind: "steam-machine", isSteamOS: true, formFactor: "unexpected", serial: "ignored" };
+      },
+    },
+  });
+  assert.deepEqual(await Promise.all([exports.loadDeckySteamHardware(), exports.loadDeckySteamHardware()]), [
+    { kind: "steam-machine", formFactor: "computer", isSteamOS: true },
+    { kind: "steam-machine", formFactor: "computer", isSteamOS: true },
+  ]);
+  assert.deepEqual(exports.normalizeDeckySteamHardware({ kind: "__proto__", isSteamOS: null }),
+    { kind: "unknown", formFactor: "unknown", isSteamOS: false });
+  assert.equal(calls, 1);
+});
+
+test("the PlayStation list styles exact Steam set headers and only semantically empty section headings", () => {
+  const createItem = (key: string, props: Record<string, unknown>, interactive = false) => {
+    const node = { hasAttribute: () => false, __reactFiber$test: { memoizedProps: props, return: { memoizedProps: {
+      virtualizer: { options: { count: 4, getItemKey: (index: number) => index === 1 ? key : "unused" } },
+    } } } };
+    const item = { dataset: { index: "1" }, querySelector: () => interactive ? node : null,
+      firstElementChild: { firstElementChild: node } } as unknown as HTMLElement;
+    return { item, node };
+  };
+  const empty = { isEmpty: true, title: "Any locale", dividerWhenEmpty: true };
+  assert.equal(readNativePlayStationItem(createItem("s0:unlocked", empty).item).hideSection, true);
+  assert.equal(readNativePlayStationItem(createItem("s7:locked", empty).item).hideSection, true);
+  assert.equal(readNativePlayStationItem(createItem("s7:locked", { ...empty, isEmpty: false }).item).hideSection, false);
+  for (const key of ["s7:hidden", "f7", "r7:425"]) {
+    assert.equal(readNativePlayStationItem(createItem(key, empty).item).hideSection, false);
+  }
+  const group = createItem("h7", { group: { id: 7 }, collapsed: true, setCollapsed: () => undefined }, true);
+  assert.deepEqual(readNativePlayStationItem(group.item), {
+    hideSection: false, groupHeader: group.node, groupState: "collapsed",
+  });
+  assert.deepEqual(readNativePlayStationItem(createItem("h8", { group: { id: 7 }, collapsed: false,
+    setCollapsed: () => undefined }, true).item), { hideSection: false });
+});
+
+test("the native percentage formatter keeps precision and locale-specific punctuation", () => {
+  for (const locale of ["en", "de", "es", "pl", "ru"] as const) {
+    const decimal = locale === "en" ? "." : ",";
+    const format = (value: number) => formatNativeSteamPercent(value, locale).replace(/\s/gu, "");
+    assert.deepEqual([format(0), format(111 / 261), format(129 / 539), format(1)], [
+      "0%", `42${decimal}5%`, `23${decimal}9%`, "100%",
+    ]);
+  }
+});
+
+test("only themed native group labels use the Steam bar fraction and restore their original text", () => {
+  const attributes = new Map<string, string>();
+  const nativeText = { nodeType: 3, nextSibling: null, data: "Unlocked 111 / 261 (42,5%)" };
+  const bar = {
+    style: { getPropertyValue: () => "0.425287356321839" },
+    previousElementSibling: { firstElementChild: { tagName: "SPAN", firstChild: nativeText } },
+  };
+  const header = {
+    hasAttribute: () => false,
+    setAttribute: (name: string, value: string) => attributes.set(name, value),
+    getAttribute: (name: string) => attributes.get(name) ?? null,
+    removeAttribute: (name: string) => attributes.delete(name),
+    querySelector: () => bar,
+    __reactFiber$test: { memoizedProps: {
+      group: { id: 8 }, collapsed: false, setCollapsed: () => undefined,
+      virtualizer: { options: { count: 1, getItemKey: () => "h8" } },
+    } },
+  };
+  const pane = {
+    ownerDocument: { defaultView: { navigator: { language: "en-US" },
+      MutationObserver: class { observe() {} disconnect() {} },
+    } },
+    closest: () => null,
+    isConnected: true,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    querySelector: () => null,
+    querySelectorAll: (selector: string) => selector !== "[data-index]" ? [] : [{
+      dataset: { index: "0" }, querySelector: () => header, toggleAttribute: () => undefined,
+    }],
+  } as unknown as HTMLElement;
+  for (const platform of ["steam", "blades", "ps2", "ps3", "ps4", "n64"] as const) {
+    const active = platform !== "steam" && platform !== "blades";
+    const stop = observeNativeConsoleAchievementList(pane, platform);
+    assert.equal(attributes.get("data-ac-playstation-achievement-set"), active ? "expanded" : undefined);
+    assert.equal(nativeText.data, active ? "Unlocked 111 / 261 (42.5%)" : "Unlocked 111 / 261 (42,5%)");
+    stop();
+    assert.equal(nativeText.data, "Unlocked 111 / 261 (42,5%)");
+    assert.equal(attributes.size, 0);
+  }
+});
+
+test("all five styles share Steam row focus and class changes skip virtual list decoration", () => {
+  function node() {
+    const markers = new Set<string>();
+    return {
+      markers, setAttribute: (name: string) => markers.add(name), removeAttribute: (name: string) => markers.delete(name),
+      toggleAttribute: (name: string, value: boolean) => value ? markers.add(name) : markers.delete(name),
+    };
+  }
+  for (const platform of ["ps2", "ps3", "ps4", "blades", "n64"] as const) {
+    const first = { ...node(), matches: () => true };
+    const second = { ...node(), matches: () => true };
+    const controller = { closest: () => first };
+    const wrapped = { closest: () => null, childElementCount: 1, firstElementChild: second };
+    const ring = { ...node(), isConnected: true, childElementCount: 0, style: { left: "0", width: "10px", height: "10px" },
+      __reactFiber$test: { type: () => ".FocusRing", memoizedProps: { target: first } } };
+    let gp: typeof controller | typeof wrapped | null = controller;
+    let active = { closest: () => second as typeof second | null };
+    let onMutation: ((records: { attributeName: string }[]) => void) | undefined;
+    let frame: (() => void) | undefined;
+    let listReads = 0;
+    let connected = true;
+    const ownerDocument = {
+      get activeElement() { return active; },
+      defaultView: {
+        MutationObserver: class {
+          constructor(callback: typeof onMutation) { onMutation = callback; }
+          observe() {}
+          disconnect() { connected = false; }
+        },
+        requestAnimationFrame: (update: () => void) => { frame = update; return 1; },
+      },
+    };
+    const pane = {
+      ownerDocument, isConnected: true, closest: () => ({ children: [{ contains: () => false, children: [ring] }] }),
+      querySelector: () => gp, contains: (row: unknown) => row === first || row === second,
+      querySelectorAll: (selector: string) => { if (selector === "[data-index]") listReads++; return []; },
+      addEventListener() {}, removeEventListener() {},
+    } as unknown as HTMLElement;
+    const stop = observeNativeConsoleAchievementList(pane, platform);
+    assert.equal(first.markers.has(NATIVE_CONSOLE_FOCUSED_ROW), true);
+    assert.equal(second.markers.size, 0);
+    assert.equal(ring.markers.has(NATIVE_CONSOLE_HIDDEN_RING), true);
+
+    gp = wrapped;
+    onMutation?.([{ attributeName: "class" }]);
+    frame?.();
+    assert.equal(first.markers.size, 0);
+    assert.equal(second.markers.has(NATIVE_CONSOLE_FOCUSED_ROW), true);
+    assert.equal(listReads, 1);
+
+    gp = null;
+    onMutation?.([{ attributeName: "class" }]);
+    frame?.();
+    assert.equal(second.markers.has(NATIVE_CONSOLE_FOCUSED_ROW), true);
+    active = { closest: () => null };
+    onMutation?.([{ attributeName: "class" }]);
+    frame?.();
+    assert.equal(second.markers.size, 0);
+    assert.equal(ring.markers.size, 0);
+
+    gp = controller;
+    onMutation?.([{ attributeName: "class" }]);
+    frame?.();
+    stop();
+    assert.equal(first.markers.size, 0);
+    assert.equal(ring.markers.size, 0);
+    assert.equal(connected, false);
+  }
+});

@@ -38,24 +38,18 @@ import {
   type GamePageAchievementSummary,
   useGamePageAchievementSummary,
 } from "./decky-game-page-achievement-summary";
-import { openDeckyFullScreenGameFromLibraryGamePage } from "./decky-navigation";
+import { openNativeSteamAchievements, restoreNativeAchievementJumpReturn } from "./decky-native-achievement-jump";
 import { deckyDiagnosticLogger } from "./decky-diagnostic-logger";
 import {
   clearDeckyRpcs3LibraryBadgeFocus,
-  openDeckyRpcs3LibraryTrophies,
-  restoreDeckyRpcs3LibraryBadgeFocus,
   useDeckyRpcs3LibraryBadge,
 } from "./providers/rpcs3/library-badge";
 import {
   clearDeckyShadPs4LibraryBadgeFocus,
-  openDeckyShadPs4LibraryTrophies,
-  restoreDeckyShadPs4LibraryBadgeFocus,
   useDeckyShadPs4LibraryBadge,
 } from "./providers/shadps4/library";
 import {
   clearDeckyXeniaLibraryBadgeFocus,
-  openDeckyXeniaLibraryAchievements,
-  restoreDeckyXeniaLibraryBadgeFocus,
   useDeckyXeniaLibraryBadge,
 } from "./providers/xenia/library-badge";
 import {
@@ -868,9 +862,9 @@ function useDeckyGamePageAchievementRouteBadgePlacement(): {
 }
 
 const localBadgeNavigation = {
-  rpcs3: { open: openDeckyRpcs3LibraryTrophies, restore: restoreDeckyRpcs3LibraryBadgeFocus, label: "RPCS3" },
-  shadps4: { open: openDeckyShadPs4LibraryTrophies, restore: restoreDeckyShadPs4LibraryBadgeFocus, label: "shadPS4" },
-  xenia: { open: openDeckyXeniaLibraryAchievements, restore: restoreDeckyXeniaLibraryBadgeFocus, label: "Xenia" },
+  rpcs3: { label: "RPCS3" },
+  shadps4: { label: "shadPS4" },
+  xenia: { label: "Xenia" },
 } as const;
 
 function useDeckyGamePageAchievementBadgeActivation(
@@ -878,52 +872,26 @@ function useDeckyGamePageAchievementBadgeActivation(
   summary: GamePageAchievementSummary | undefined,
   localProvider: keyof typeof localBadgeNavigation | undefined,
   localBadgeReady: boolean | undefined,
+  elements: { readonly badge: HTMLDivElement | null; readonly gamerscore: HTMLDivElement | null },
 ): {
-  readonly onActivate: (origin?: "gamerscore") => void;
+  readonly onActivate: (origin?: "gamerscore", targetId?: string) => void;
 } {
   const navigationTarget = useMemo(
     () => resolveDeckyGamePageAchievementBadgeNavigationTarget(summary),
     [summary],
   );
 
-  const onActivate = useCallback((origin?: "gamerscore") => {
+  const onActivate = useCallback((origin?: "gamerscore", targetId?: string) => {
     const routeState = readDeckyGamePageAchievementRouteState();
     const sourceRoute = routeState.currentRouteUrl;
 
-    if (localProvider !== undefined) {
-      if (!localBadgeReady || appId === undefined) return;
-      try {
-        const route = localProvider === "xenia"
-          ? openDeckyXeniaLibraryAchievements(appId, origin)
-          : localBadgeNavigation[localProvider].open(appId);
-        if (route !== undefined) {
-          markAchievementCompanionGamePageBadgeActivated({
-            appId,
-            navigationTarget: route,
-            sourceRoute,
-            backRoute: sourceRoute,
-          });
-        }
-      } catch (error) {
-        reportAchievementCompanionGamePageBadgeNavigationError(error, "game-page-badge:navigate:" + localProvider);
-      }
-      return;
-    }
-
-    if (navigationTarget === undefined) {
-      reportAchievementCompanionGamePageBadgeNavigationError(
-        `Navigation target unavailable for app ${appId ?? "unknown"}.`,
-        "game-page-badge:navigate:missing-target",
-      );
-      return;
-    }
+    if (appId === undefined || (localProvider === undefined ? navigationTarget === undefined : !localBadgeReady)) return;
 
     try {
-      void deckyDiagnosticLogger.record({ event: "badge_opened", providerId: navigationTarget.providerId, entryPoint: "native-game-page", ...(appId !== undefined ? { appId } : {}), gameId: navigationTarget.gameId });
-      const route = openDeckyFullScreenGameFromLibraryGamePage(
-        navigationTarget.providerId,
-        navigationTarget.gameId,
-      );
+      if (navigationTarget !== undefined) void deckyDiagnosticLogger.record({ event: "badge_opened", providerId: navigationTarget.providerId, entryPoint: "native-game-page", appId, gameId: navigationTarget.gameId });
+      const originKey = origin ?? "badge";
+      const route = openNativeSteamAchievements({ appId: Number(appId), targetId, surface: "badge", originKey, origin: elements[originKey] });
+      if (route === undefined) return;
       markAchievementCompanionGamePageBadgeActivated({
         appId,
         navigationTarget: route,
@@ -936,7 +904,7 @@ function useDeckyGamePageAchievementBadgeActivation(
         "game-page-badge:navigate",
       );
     }
-  }, [appId, navigationTarget, localProvider, localBadgeReady]);
+  }, [appId, navigationTarget, localProvider, localBadgeReady, elements]);
 
   return {
     onActivate,
@@ -1002,15 +970,19 @@ function DeckyGamePageAchievementRouteBadgeEnabled({
   );
   const badgeStatusVariant = presentation?.variant ?? "loading";
   const badgeLabel = localBadge === undefined ? formatDeckyGamePageAchievementBadgeLabel(summary) : presentation?.ariaLabel;
-  const { onActivate } = useDeckyGamePageAchievementBadgeActivation(appId, summary, localProvider, localBadge?.ready);
+  const elements = useRef<{ badge: HTMLDivElement | null; gamerscore: HTMLDivElement | null }>({ badge: null, gamerscore: null });
+  const { onActivate } = useDeckyGamePageAchievementBadgeActivation(appId, summary, localProvider, localBadge?.ready, elements.current);
   const activateGamerscore = useCallback(() => onActivate("gamerscore"), [onActivate]);
+  const activateBadge = useCallback((targetId?: string) => onActivate(undefined, targetId), [onActivate]);
   const restoreGamerscore = useCallback((element: HTMLDivElement | null) => {
-    restoreDeckyXeniaLibraryBadgeFocus(appId, element, "gamerscore");
+    elements.current.gamerscore = element;
+    restoreNativeAchievementJumpReturn(element, Number(appId), "badge", "gamerscore");
   }, [appId]);
   const setElement = useCallback((element: HTMLDivElement | null) => {
+    elements.current.badge = element;
     setBadgeElement(element);
-    if (localProvider !== undefined) localBadgeNavigation[localProvider].restore(appId, element);
-  }, [appId, localProvider, setBadgeElement]);
+    restoreNativeAchievementJumpReturn(element, Number(appId), "badge", "badge");
+  }, [appId, setBadgeElement]);
 
   useEffect(() => {
     if (badgeLabel === undefined) {
@@ -1111,7 +1083,7 @@ function DeckyGamePageAchievementRouteBadgeEnabled({
       size={settings.gamePageAchievementBadgeSize}
       elementRef={setElement}
       marker="route"
-      onActivate={onActivate}
+      onActivate={activateBadge}
       presentation={presentation}
       routeUrl={readDeckyGamePageAchievementRouteState().currentRouteUrl}
       style={style}

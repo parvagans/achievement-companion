@@ -43,6 +43,7 @@ const numbers = {
   pl: new Intl.NumberFormat("pl"),
   ru: new Intl.NumberFormat("ru"),
 };
+const percentages = new Map<NativeSteamLocale, Intl.NumberFormat>();
 const plurals = {
   de: new Intl.PluralRules("de"),
   es: new Intl.PluralRules("es"),
@@ -52,6 +53,15 @@ const plurals = {
 
 export function formatNativeSteamNumber(value: number, locale = readNativeSteamLocale()): string {
   return numbers[locale].format(value);
+}
+
+export function formatNativeSteamPercent(fraction: number, locale = readNativeSteamLocale()): string {
+  let formatter = percentages.get(locale);
+  if (formatter === undefined) {
+    formatter = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 });
+    percentages.set(locale, formatter);
+  }
+  return formatter.format(fraction);
 }
 
 export function formatNativeSteamDate(

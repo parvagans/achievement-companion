@@ -1,9 +1,8 @@
 import { nativeSteamText as t } from "./native-localization";
-import { afterPatch, createModuleMapping, findModuleExport, Navigation, type Patch } from "@decky/ui";
+import { afterPatch, createModuleMapping, findModuleExport, type Patch } from "@decky/ui";
 import { cloneElement, isValidElement, useLayoutEffect, useRef, type ComponentType, type HTMLAttributes, type ReactNode, type RefAttributes } from "react";
 import { mapNativeChildren } from "./decky-native-achievement-actions";
-import { buildDeckyNativeSteamAchievementsRoute } from "./decky-game-page-achievement-route";
-import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
+import { openNativeSteamAchievements, restoreNativeAchievementJumpReturn } from "./decky-native-achievement-jump";
 import { openDeckyNativeOpticalDiscMatchDialog } from "./decky-native-optical-disc-dialog";
 import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
 
@@ -74,24 +73,17 @@ export function installNativeRaPlayBarAchievementAction(
   const NativeIcon = OverlayAchievements;
   const { MenuButton, MiniAchievements } = menuStyles;
   let dismissDiscMatch: (() => void) | undefined;
-  let activatedFrom: { readonly appId: number; readonly pathname: string } | undefined;
 
   function PlayBarAchievementButton({ appId, NativeButton }: {
     readonly appId: number;
     readonly NativeButton: ComponentType<NativeButtonProps & RefAttributes<HTMLDivElement>>;
   }) {
     const buttonRef = useRef<HTMLDivElement>(null);
-    useLayoutEffect(() => {
-      if (activatedFrom?.appId !== appId || activatedFrom.pathname !== globalThis.location?.pathname) return;
-      activatedFrom = undefined;
-      return requestDeckySteamGamepadFocusAfterMount(buttonRef.current, 6);
-    }, [appId]);
+    useLayoutEffect(() => restoreNativeAchievementJumpReturn(buttonRef.current, appId, "play-bar", "achievements"), [appId]);
 
     const openAchievements = (): void => {
       if (!isEligible(appId)) return;
-      const pathname = globalThis.location?.pathname;
-      activatedFrom = pathname === undefined ? undefined : { appId, pathname };
-      Navigation.Navigate(buildDeckyNativeSteamAchievementsRoute(appId));
+      openNativeSteamAchievements({ appId, surface: "play-bar", originKey: "achievements", origin: buttonRef.current });
     };
     return (
       <NativeButton ref={buttonRef} className={MenuButton} role="button" aria-label={t("achievements")} focusable

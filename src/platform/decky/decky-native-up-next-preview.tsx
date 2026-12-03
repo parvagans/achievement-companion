@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useNativeGamePageSurfaceVisible } from "./decky-native-game-page-visibility";
 import { DeckyNativeUpNextPreviewCard } from "./decky-native-up-next-preview-card";
 import type { GameDetailSnapshot } from "@core/domain";
@@ -15,12 +15,14 @@ import { getDeckyRetroAchievementsDataCoordinator, getDeckyRetroAchievementsGame
 import { createNativeUpNextPreviewSession, nativeUpNextPresentation, shouldShowNativeUpNextPreview, type NativeUpNextIdentity } from "./decky-native-up-next-preview-model";
 import { useNativeBadgeCompanionPlacement } from "./decky-native-badge-companion-placement";
 
-export function DeckyNativeUpNextPreview({ identity, appId, badge, focused, hovered }: {
+export function DeckyNativeUpNextPreview({ identity, appId, badge, focused, hovered, onTargetChange, onOpenTarget }: {
   readonly identity: NativeUpNextIdentity;
   readonly appId: string;
   readonly badge: HTMLElement;
   readonly focused: boolean;
   readonly hovered: boolean;
+  readonly onTargetChange: (id: string | undefined) => void;
+  readonly onOpenTarget?: ((id: string) => void) | undefined;
 }): JSX.Element | null {
   const settings = useDeckySettings();
   const configs = useDeckyProviderConfigs();
@@ -77,8 +79,15 @@ export function DeckyNativeUpNextPreview({ identity, appId, badge, focused, hove
     hiddenAchievementIds: preferences.hiddenAchievementIds, goal: preferences.retroAchievementsGoal, achievementMode: settings.retroAchievementsAchievementMode }).suggestions[0],
   [snapshot, preferences.pinnedAchievement, preferences.steamPinIds, preferences.hiddenAchievementIds, preferences.retroAchievementsGoal, settings.retroAchievementsAchievementMode]);
   const { cardRef, placement } = useNativeBadgeCompanionPlacement(badge, active && target !== undefined, target?.achievement, presentation);
+  const targetId = active && target !== undefined
+    ? (providerId === "retroachievements" ? "ra:" : "") + target.achievement.achievementId : undefined;
+  useLayoutEffect(() => {
+    onTargetChange(targetId);
+    return () => { onTargetChange(undefined); };
+  }, [targetId, onTargetChange]);
   if (!active || target === undefined) return null;
   return <DeckyNativeUpNextPreviewCard target={target} presentation={presentation} elementRef={(element) => { cardRef.current = element; }}
+    onClick={targetId === undefined || onOpenTarget === undefined ? undefined : () => onOpenTarget(targetId)}
     style={{ position: "absolute", left: placement?.left ?? 0, top: placement?.top ?? 0,
       visibility: placement === undefined ? "hidden" : "visible" }} />;
 }
