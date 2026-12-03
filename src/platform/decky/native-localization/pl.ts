@@ -198,6 +198,7 @@ export const polish = {
   shadps4Style: "Styl PS4",
   ps2Style: "Styl PS2",
   n64Style: "Styl N64",
+  nesStyle: "Styl NES",
   snesStyle: "Styl SNES",
   ps1Style: "Styl PS1",
   playStationTrophyCollection: "Kolekcja trofeów",

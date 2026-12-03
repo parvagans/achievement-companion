@@ -49,6 +49,7 @@ let setCss = "";
 let ps1Css = "";
 let ps2Css = "";
 let n64Css = "";
+let nesCss = "";
 let snesCss = "";
 let bladesCss = "";
 for (const locale of ["en", "pl", "de"] as const) {
@@ -102,6 +103,13 @@ for (const locale of ["en", "pl", "de"] as const) {
     "./assets/achievement-badge/nintendo-64.svg": asset("nintendo-64.svg"),
   });
   n64Css = n64.NATIVE_N64_HERO_STYLE;
+  const { exports: nes } = loadLocalComponent(`${source}/decky-native-nes-achievements.tsx`, {
+    "./native-localization": local,
+    "./decky-native-achievement-hero-sets": sets,
+    "./decky-native-ra-achievement-hero": raHero,
+    "./assets/achievement-badge/nintendo-entertainment-system.svg": asset("nintendo-entertainment-system.svg"),
+  });
+  nesCss = nes.NATIVE_NES_HERO_STYLE;
   const { exports: snes } = loadLocalComponent(`${source}/decky-native-snes-achievements.tsx`, {
     "./native-localization": local,
     "./decky-native-achievement-hero-sets": sets,
@@ -115,23 +123,25 @@ for (const locale of ["en", "pl", "de"] as const) {
       `data:image/png;base64,${readFileSync(resolve(source, "assets/achievement-badge/xbox-360-gamerscore-logo.png")).toString("base64")}`,
   });
   bladesCss = blades.NATIVE_XENIA_HERO_STYLE;
-  for (const platform of ["ps1", "ps2", "ps3", "ps4", "blades", "n64", "snes"]) for (const [index, input] of
+  for (const platform of ["ps1", "ps2", "ps3", "ps4", "blades", "n64", "nes", "snes"]) for (const [index, input] of
     (platform === "blades" ? bladesInputs : inputs).entries()) {
     const layout = resolveNativeAchievementHeroLayout(input.width, input.height);
     const xbox = platform === "blades";
-    const retro = platform === "ps1" || platform === "ps2" || platform === "n64" || platform === "snes";
+    const retro = ["ps1", "ps2", "n64", "nes", "snes"].includes(platform);
     const earned = (xbox ? [0, 3, 49] : [0, 25, 72])[index % 3]!;
     expandedSets = index === 3 && !xbox;
     firstHook = true;
     const title = xbox ? "Gears of War" : platform === "ps1" ? "Spyro the Dragon" : platform === "ps2" ? "Ghost Recon 2" : platform === "ps3" ? "The Last of Us"
-      : platform === "ps4" ? "Bloodborne" : platform === "snes" ? "Super Mario World" : "The Legend of Zelda: Ocarina of Time";
+      : platform === "ps4" ? "Bloodborne" : platform === "nes" ? "Super Mario Bros."
+        : platform === "snes" ? "Super Mario World" : "The Legend of Zelda: Ocarina of Time";
     const main = model(earned, xbox ? 49 : 72);
     const subsets = Array.from({ length: 10 }, (_, i) => ({
       id: i + 1, name: "Dodatkowy zestaw — ein langer Name für einen Zusatzinhalt", model: model(i % 3, 3),
       projection: { achievements: Array.from({ length: 3 }, (_, row) => ({ points: 2, isUnlocked: row < i % 3 })) },
     }));
     const component = xbox ? blades.XeniaBladesHeroContent : platform === "ps1" ? ps1.NativePs1HeroContent : platform === "ps2" ? ps2.NativePs2HeroContent
-      : platform === "n64" ? n64.NativeN64HeroContent : platform === "snes" ? snes.NativeSnesHeroContent : exports.PlayStationHeroContent;
+      : platform === "n64" ? n64.NativeN64HeroContent : platform === "nes" ? nes.NativeNesHeroContent
+        : platform === "snes" ? snes.NativeSnesHeroContent : exports.PlayStationHeroContent;
     const xboxProjection = { model: main, gamerscore: { earned: [0, 30, 1000][index % 3]!, total: 1000 } };
     const markup = renderToStaticMarkup(createElement(component, {
       platform, layout,
@@ -176,6 +186,7 @@ ${NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS}
 ${NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS}
 ${ps2Css}
 ${n64Css}
+${nesCss}
 ${snesCss}
 ${bladesCss}
 ${setCss}
@@ -242,6 +253,14 @@ for (const pane of document.querySelectorAll('[data-specimen]')) {
   if (id.startsWith('ps1/')) {
     check(getComputedStyle(hero, '::before').backgroundImage.startsWith('radial-gradient'), 'disc lid reflection renders');
     check(hero.querySelector('.ac-native-hero-wordmark img').alt === 'PlayStation', 'original logo identifies the platform');
+  }
+  if (id.startsWith('nes/')) {
+    const wordmark = hero.querySelector('.ac-native-hero-wordmark');
+    const art = hero.querySelector('.ac-native-hero-art');
+    check(wordmark.querySelector('img').alt === 'Nintendo Entertainment System', 'NES wordmark identifies the platform');
+    check(getComputedStyle(wordmark).backgroundColor === 'rgba(0, 0, 0, 0)'
+      && getComputedStyle(wordmark.closest('header')).backgroundImage === 'none', 'NES wordmark sits directly on the shell');
+    check(Math.abs(wordmark.getBoundingClientRect().left - art.getBoundingClientRect().left) < 1, 'NES wordmark aligns with the game art');
   }
   const sets = hero.querySelectorAll('[data-ac-trophy-set]');
   check(sets.length === (pane.dataset.setsExpanded === 'true' ? 4 : 0), 'bounded or collapsed sets');

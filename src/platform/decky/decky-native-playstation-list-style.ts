@@ -7,7 +7,7 @@ const emptyAttribute = "data-ac-playstation-empty-section";
 const setAttribute = "data-ac-playstation-achievement-set";
 const paneFor = (platform: string) => `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="${platform}"]`;
 const playStationPane = `:is(${["ps1", "ps2", "ps3", "ps4"].map(paneFor).join(",")})`;
-const setPane = `:is(${playStationPane}, ${paneFor("n64")}, ${paneFor("snes")})`;
+const setPane = `:is(${playStationPane}, ${paneFor("n64")}, ${paneFor("nes")}, ${paneFor("snes")})`;
 const overlay = `[${NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY}]`;
 const page = `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}]`;
 const themedOverlay = `${page}${overlay}`;
@@ -40,6 +40,17 @@ ${paneFor("n64")}, [data-ac-native-achievement-hero="n64"] {
   --ac-set-reflection: #babcc633;
   --ac-set-open-reflection: #568cdc;
   --ac-set-symbol: #d3def3;
+}
+${paneFor("nes")}, [data-ac-native-achievement-hero="nes"] {
+  --ac-hero-track: linear-gradient(#101012, #2d2b2e);
+  --ac-hero-fill: linear-gradient(180deg, #ffd8cf58, transparent 44%), linear-gradient(90deg, #a9212d, #e85050);
+  --ac-hero-fill-highlight: inset 0 1px #ffd5c1a8;
+  --ac-set-glass: linear-gradient(180deg, #444144, #2c2a2d 40%, #232124);
+  --ac-set-edge: #8e8685b0;
+  --ac-set-open-edge: #f1867d;
+  --ac-set-reflection: #f5e1d947;
+  --ac-set-open-reflection: #e85f56;
+  --ac-set-symbol: #f5eee8;
 }
 ${paneFor("snes")}, [data-ac-native-achievement-hero="snes"] {
   --ac-hero-track: linear-gradient(#1b1721, #32283d);
@@ -279,7 +290,7 @@ export function observeNativeConsoleAchievementList(pane: HTMLElement, platform:
 
     if (!dirty) return;
     dirty = false;
-    if (platform === "ps1" || platform === "ps2" || platform === "n64" || platform === "snes") {
+    if (platform === "ps1" || platform === "ps2" || platform === "n64" || platform === "nes" || platform === "snes") {
       const searches = pane.querySelectorAll('[style*="--min-width: 15%"] input');
       const toolbar = [...searches].map(input => input.closest('[style*="--min-width: 15%"]')?.parentElement)
         .find(candidate => candidate?.matches('[style*="--wrap: nowrap"]'));

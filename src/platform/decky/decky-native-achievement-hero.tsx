@@ -162,7 +162,7 @@ export function AttachedNativeAchievementHero({ platform, style, surface = "libr
     if (surface === "overlay" && overlayLayout === undefined) return;
     const pane = overlayLayout?.pane ?? findNativeConsoleAchievementPane(element);
     if (pane === undefined) return;
-    const requireVerifiedHost = overlayLayout !== undefined || platform === "ps1" || platform === "n64" || platform === "snes";
+    const requireVerifiedHost = overlayLayout !== undefined || platform === "ps1" || platform === "n64" || platform === "snes" || platform === "nes";
     let detach = requireVerifiedHost ? undefined : attachNativeConsoleAchievementPage(element, platform);
     const stopHost = observeNativeAchievementHeroHost(element, pane, next => {
       if (requireVerifiedHost) {

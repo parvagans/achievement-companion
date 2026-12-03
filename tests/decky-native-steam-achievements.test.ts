@@ -12,7 +12,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     import { createContext, createElement } from "react";
     import { renderToStaticMarkup } from "react-dom/server";
 
-    const logoUrls = new Map(["nintendo-64.svg", "playstation.svg", "ps2.svg", "ps3.svg", "ps4.svg", "super-nintendo.svg", "xbox-360-gamerscore-logo.png"].map(name => [
+    const logoUrls = new Map(["nintendo-64.svg", "nintendo-entertainment-system.svg", "playstation.svg", "ps2.svg", "ps3.svg", "ps4.svg", "super-nintendo.svg", "xbox-360-gamerscore-logo.png"].map(name => [
       pathToFileURL(resolve("src/platform/decky/assets/achievement-badge", name)).href, name,
     ]));
     registerHooks({ load(url, context, next) {
@@ -705,6 +705,14 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.doesNotMatch(renderOverlayAchievements(shortcutId, steamViewer, "full"), /data-ac-native-achievement-hero-anchor="ps1"/u);
     assert.doesNotMatch(renderOverlayAchievements(shortcutId, "76561198000000003"), /data-ac-native-achievement-hero-anchor="ps1"/u);
     lifetimeListener({ unAppID: shortcutId, bRunning: false });
+    consoleProjection.platformId = "7";
+    lifetimeListener({ unAppID: shortcutId, bRunning: true });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.match(renderOverlayAchievements(shortcutId, steamViewer), /data-ac-native-achievement-hero-anchor="nes"/u);
+    assert.doesNotMatch(renderOverlayAchievements(shortcutId, steamViewer, "full"), /data-ac-native-achievement-hero-anchor="nes"/u);
+    assert.doesNotMatch(renderOverlayAchievements(shortcutId, "76561198000000003"), /data-ac-native-achievement-hero-anchor="nes"/u);
+    lifetimeListener({ unAppID: shortcutId, bRunning: false });
+    assert.deepEqual(readNativeRows(), [], "exiting an NES game removes its overlay data");
     consoleProjection.platformId = originalPlatformId;
 
     let finishLaunch;

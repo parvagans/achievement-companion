@@ -75,6 +75,7 @@ import { NativePs2AchievementSummary, isNativePs2AchievementPlatform, renderPs2S
 import { NativeN64AchievementSummary, isNativeN64AchievementPlatform, renderN64StyleToggle } from "./decky-native-n64-achievements";
 import { NativeSnesAchievementSummary, isNativeSnesAchievementPlatform, renderSnesStyleToggle } from "./decky-native-snes-achievements";
 import { NativePs1AchievementSummary, isNativePs1AchievementPlatform, renderPs1StyleToggle } from "./decky-native-ps1-achievements";
+import { NativeNesAchievementSummary, isNativeNesAchievementPlatform, renderNesStyleToggle } from "./decky-native-nes-achievements";
 import { renderXeniaBladesToggle, XeniaAchievementsStyle } from "./providers/xenia/achievements-style";
 import { createNativeMyAchievementsEnhancer, installNativeQueryYourStuffSummary, installNativeYourStuffAchievementActions, observeNativeQueryAchievementActions, type NativeAchievementPinTarget, type NativeAchievementRow } from "./decky-native-achievement-actions";
 import { isAchievementCompleteForPin } from "./decky-game-overview-recommendations";
@@ -384,6 +385,7 @@ const nativeRaConsoleThemes = [
   { matches: isNativePs2AchievementPlatform, Summary: NativePs2AchievementSummary, render: renderPs2StyleToggle },
   { matches: isNativeN64AchievementPlatform, Summary: NativeN64AchievementSummary, render: renderN64StyleToggle },
   { matches: isNativeSnesAchievementPlatform, Summary: NativeSnesAchievementSummary, render: renderSnesStyleToggle },
+  { matches: isNativeNesAchievementPlatform, Summary: NativeNesAchievementSummary, render: renderNesStyleToggle },
 ];
 
 function findNativeRaConsoleTheme(projection: NativeRetroAchievementsProjection) {

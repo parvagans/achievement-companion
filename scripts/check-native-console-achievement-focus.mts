@@ -79,7 +79,7 @@ const unrelated = document.querySelector('#other-stock');
 const color = node => getComputedStyle(node).backgroundColor;
 const stockBackground = color(stockGroup);
 const transparent = 'rgba(0, 0, 0, 0)';
-for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'n64', 'snes']) {
+for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'n64', 'nes', 'snes']) {
   const hasSetStyle = theme !== 'blades';
   const markFocus = row => {
     for (const candidate of [earned,locked,hidden]) candidate.toggleAttribute('${NATIVE_CONSOLE_FOCUSED_ROW}', candidate===row);
@@ -118,6 +118,7 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'n64', 'snes']) {
   check((getComputedStyle(earned, '::before').maskImage !== 'none') === (theme === 'ps2'), theme + ': crystal mask isolation');
   check((getComputedStyle(earned, '::before').clipPath !== 'none') === (theme === 'n64'), theme + ': controller-color facets');
   check((getComputedStyle(earned, '::before').backgroundColor === 'rgb(255, 106, 112)') === (theme === 'snes'), theme + ': power light isolation');
+  check((getComputedStyle(earned, '::before').backgroundColor === 'rgb(255, 66, 69)') === (theme === 'nes'), theme + ': NES power light isolation');
   check(getComputedStyle(earned, '::before').backgroundImage.startsWith('repeating-linear-gradient') === (theme === 'ps1'), theme + ': memory-card contacts isolation');
   surfaces.add(paint(earned));
   check(paint(earned) !== 'none' && paint(locked) === 'none', theme + ': controller wins over DOM focus');
@@ -146,8 +147,8 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'n64', 'snes']) {
   check(paint(hidden) === 'none' && getComputedStyle(hidden).outlineStyle === 'solid', theme + ': native focus restored');
   hidden.classList.remove('gpfocus');
 }
-check(surfaces.size === 7, 'seven distinct painted surfaces');
-check(setSurfaces.size === 6 && setFills.size === 6 && !setFills.has('none'), 'distinct set glass and progress');
+check(surfaces.size === 8, 'eight distinct painted surfaces');
+check(setSurfaces.size === 7 && setFills.size === 7 && !setFills.has('none'), 'distinct set surfaces and progress');
 document.getElementById('result').textContent = JSON.stringify({ reduced, failures });
 </script>`);
 
@@ -163,5 +164,5 @@ for (const reduced of [false, true]) {
   const payload = result.stdout.match(/<pre id="result">(.*?)<\/pre>/s)?.[1];
   assert.ok(payload, "Chromium did not return the focus checks");
   assert.deepEqual(JSON.parse(payload), { reduced, failures: [] });
-  console.log(`Seven console focus styles passed with reduced motion ${reduced ? "on" : "off"}.`);
+  console.log(`Eight console focus styles passed with reduced motion ${reduced ? "on" : "off"}.`);
 }

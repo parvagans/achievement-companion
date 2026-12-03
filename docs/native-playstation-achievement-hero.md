@@ -2,7 +2,7 @@
 
 ## Route and host ownership
 
-The native My Achievements route injects the hero for verified RPCS3, shadPS4 and Xenia shortcuts and for verified RetroAchievements PS1, PS2, N64 and SNES shortcuts on the signed-in Steam account. Each platform has an independent value in the native console style preference store.
+The native My Achievements route injects the hero for verified RPCS3, shadPS4 and Xenia shortcuts and for verified RetroAchievements PS1, PS2, N64, NES/Famicom and SNES shortcuts on the signed-in Steam account. Each platform has an independent value in the native console style preference store.
 
 Steam owns the scrolling pane, original cover/title/summary grid, toolbar, set filter, virtualized achievement rows, focus tree and Back stack. The original implementation added a trophy banner ahead of those three native header cells, which repeated totals and progress. The hero host adapter identifies the adjacent native grid by its `capsule`, `title` and `header` slots and a real heading. It replaces that grid visually only when it has confirmed all three slots and their content is passive. The original React elements remain mounted. An unknown layout or interactive header keeps Steam’s original header available. Disabling the console style removes the hero and the adapter’s marker and observers.
 
@@ -16,13 +16,15 @@ The N64 variant uses verified RetroAchievements platform ID 2, falling back to t
 
 The SNES variant uses verified RetroAchievements platform ID 3, with exact recognized labels for older snapshots. The North American Super Nintendo wordmark sits on a warm-gray shell above the shared RetroAchievements progress and set controls. The focused row uses a violet bevel and a small red power light. [RetroAchievements SNES/Super Famicom catalog](https://retroachievements.org/system/3-snes-super-famicom/games)
 
+The NES variant uses verified RetroAchievements platform ID 7, with exact NES/Famicom labels for older snapshots. Its red Nintendo Entertainment System wordmark sits inside a two-tone front-loader shell. The dark cartridge recess frames red progress and the focused row uses a rectangular red perimeter with a power light. [RetroAchievements NES/Famicom catalog](https://retroachievements.org/system/7-nes-famicom/games)
+
 The PS4 hero drops a trailing `[shadPS4]` tag only when the remaining title matches the verified local title, ignoring casing, spacing and trademark marks for the comparison. The displayed title retains those marks. Uncategorized suffixes, ambiguous names and Steam metadata are preserved.
 
 The Xbox 360 variant uses the same verified library host, artwork and playtime regions, adaptive layout and progress component. Its completion bar uses achievement counts. The separate Gamerscore figure uses the earned and available points reported by Xenia. Xenia currently supplies one flat achievement list per title, so the hero shows its overall progress and score without set controls. Its existing global Blades style preference continues to apply to every eligible Xbox 360 title.
 
 ## Scoped list refinements
 
-The Gaming Mode overlay uses a separate compact achievement panel. The running shortcut’s verified projection supplies its PS1, PS2, PS3, PS4, Xbox 360, N64 or SNES hero there. Steam’s compact header has only the `capsule` and `title` slots, and the header region sits beside the scrollable list. The overlay adapter verifies this structure, scopes the theme to their shared parent and leaves Steam’s scrolling and controller navigation in place. The PlayStation trophy variants retain grade decoration, and Blades renders verified Gamerscore. The library style preference governs the overlay. Friend views, unverified games and other providers keep Steam’s panel.
+The Gaming Mode overlay uses a separate compact achievement panel. The running shortcut’s verified projection supplies its PS1, PS2, PS3, PS4, Xbox 360, N64, NES or SNES hero there. Steam’s compact header has only the `capsule` and `title` slots, and the header region sits beside the scrollable list. The overlay adapter verifies this structure, scopes the theme to their shared parent and leaves Steam’s scrolling and controller navigation in place. The PlayStation trophy variants retain grade decoration, and Blades renders verified Gamerscore. The library style preference governs the overlay. Friend views, unverified games and other providers keep Steam’s panel.
 
 The Deck renders the stock focus ring in a separate portal beneath `GamepadUI_Full_Root`. The theme marks the independently verified portal renderer and hides its ring only while a themed achievement row itself has active focus. Other native controls, including set controls, retain the Steam focus indicator. Each platform has its own glass treatment. The PS2 crystal layer uses a static vertical mask to keep dates and descriptions readable. Blades concentrates its curved reflections along the lower edge and uses a mounted-row observer to add score capsules only where Steam provides a verified row ID and matching description. It restores Steam’s original description when a row is recycled or the theme is disabled.
 
@@ -61,6 +63,7 @@ The glossy surfaces and focused row reflections use static CSS gradients and pla
 | Xbox 360 — Blades Liquid Glass | Frosted olive acrylic, swept metallic silver and curved internal reflections | Recessed olive-to-lime energy bar, a single lime-lit focus perimeter and static curved reflections |
 | N64 | Molded gray cartridge shell, recessed artwork, charcoal low-poly backdrop and controller-color accents | Recessed blue progress slot, blue focus bevel and yellow facets |
 | SNES | Warm-gray console shell, charcoal cartridge recess and muted violet controls | Recessed violet progress slot, lavender focus bevel and red power light |
+| NES | Two-tone front-loader shell, black cartridge slot and red wordmark | Red progress fill, squared red focus edge and rectangular power light |
 
 Keep decorations platform-specific. Apply overrides only to verified elements inside an enabled theme, and undo those overrides when the theme detaches. Reuse the structure, localization and interaction behavior when adding a console theme.
 

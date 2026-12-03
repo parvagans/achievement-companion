@@ -1,7 +1,7 @@
 export const NATIVE_CONSOLE_ACHIEVEMENT_PAGE = "data-ac-console-achievement-page";
 export const NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY = "data-ac-console-achievement-overlay";
 const frameMarker = "data-ac-console-achievement-frame";
-export type ConsoleAchievementStyle = "ps1" | "ps2" | "ps3" | "ps4" | "blades" | "n64" | "snes";
+export type ConsoleAchievementStyle = "ps1" | "ps2" | "ps3" | "ps4" | "blades" | "n64" | "nes" | "snes";
 const owners = new WeakMap<HTMLElement, HTMLElement>();
 
 export function findNativeConsoleAchievementPane(anchor: HTMLElement): HTMLElement | undefined {
@@ -138,5 +138,13 @@ ${theme("snes")} {
     radial-gradient(ellipse at 10% 0%, #53465e6b, transparent 54%),
     linear-gradient(174deg, transparent 66%, #cabcd016 66.15%, #0e0c1460 66.45%, transparent 68%),
     linear-gradient(156deg, #302a36, #211d28 52%, #16141b);
+}
+${theme("nes")} {
+  --ac-console-header-color: #222123;
+  --ac-console-backdrop-color: #19191b;
+  --ac-console-backdrop-image:
+    radial-gradient(ellipse at 87% 1%, #752f3338, transparent 53%),
+    linear-gradient(174deg, transparent 48%, #e6ddd028 48.15%, #0c0c0f5c 48.4% 56%, transparent 56.15%),
+    linear-gradient(155deg, #363537, #232225 52%, #171719);
 }
 `;

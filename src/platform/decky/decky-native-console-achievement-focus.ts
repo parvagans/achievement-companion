@@ -73,6 +73,25 @@ ${focusSelector(theme("n64"))}::before {
   background: linear-gradient(90deg, #da9d39, #f8d36e 63%, #b98636);
   clip-path: polygon(0 100%, 14% 14%, 28% 100%, 36% 100%, 50% 14%, 64% 100%, 72% 100%, 86% 14%, 100% 100%);
 }
+${theme("nes")} {
+  --ac-row-radius: 3px;
+  --ac-row-glass: #282729;
+  --ac-row-surface: linear-gradient(180deg, #4a4647, #383436 21%, #29272a 82%, #211f21);
+  --ac-row-edge:
+    inset 0 0 0 1px #ff8e86,
+    inset 0 5px 8px -7px #f7ded4,
+    inset 0 -3px #1a1819a6,
+    0 0 5px #ff625a5c;
+  --ac-row-reflection:
+    linear-gradient(102deg, #ecdfd715, transparent 48%),
+    repeating-linear-gradient(90deg, #09080a44 0 2px, #dbcec019 2px 3px, transparent 3px 6px) right 6px top / 36px 28% no-repeat;
+}
+${theme("nes")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #272628d6; }
+${focusSelector(theme("nes"))}::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  right: 12px; bottom: 7px; width: 7px; height: 4px; border-radius: 1px;
+  background: #ff4245; box-shadow: 0 0 4px #ff424580;
+}
 ${theme("snes")} {
   --ac-row-radius: 6px;
   --ac-row-glass: #32273f;
