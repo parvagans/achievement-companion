@@ -46,9 +46,9 @@ While the game is running, press **STEAM → Achievements** to open its list in 
 
 #### Optional console styles in My Achievements
 
-Open **My Achievements** on a matched console shortcut. Use **PS3 style**, **PS4 style**, or **Blades style** beside **Pin Achievements** to switch between the console theme and Steam’s standard appearance. Each console style starts on by default and the switch applies to all games for that console.
+Open **My Achievements** on a matched console shortcut. Use **PS2 style**, **PS3 style**, **PS4 style**, **Blades style**, or **N64 style** beside **Pin Achievements** to switch between the console theme and Steam’s standard appearance. Each console style starts on by default and the switch applies to all games for that console. While playing a supported shortcut, open **STEAM → Achievements** to use the same style in Steam’s overlay.
 
-PS3 and PS4 themes show counts for bronze, silver, gold, and platinum trophies, with separate progress for available trophy sets. The Xbox 360 Blades theme puts achievement progress and Gamerscore in the header. Steam’s search, filters, and footer controls remain available. **Show Global Stats** is hidden for these locally tracked games.
+Matched RetroAchievements games for PS2 and N64 show their achievement counts, mode, and available sets. The N64 header also shows RetroAchievements points when available. PS3 and PS4 themes show counts for bronze, silver, gold, and platinum trophies. The Xbox 360 Blades theme shows achievement progress and Gamerscore separately. All five headers adapt to the available space. Steam’s search, filters, and footer controls remain available. **Show Global Stats** is hidden in the library list for locally tracked PS3, PS4, and Xbox 360 games.
 
 <table>
   <tr><th>PS3 style · The Last of Us</th><th>PS4 style · Bloodborne</th><th>Blades style · Gears of War</th></tr>
@@ -222,7 +222,7 @@ Press **A** to open a resource in Steam's browser. Press **B** to close the dial
 
 ### Native game-page status badges
 
-Library game-page badges show progress, Steam Perfected, and RetroAchievements Beaten or Mastered. Supported local console shortcuts also show their PS3, PS4, or Xbox 360 logo and an In Progress, Complete, or Platinum status when applicable. For Steam and RetroAchievements, select the badge to open Achievement Companion’s game details. For local console shortcuts, it opens Steam’s native achievement list. Choose the colorful **Classic** or monochrome **Minimal** style, then select Small, Medium, or Large and one of six positions. Both styles support controller focus and activation alongside Steam's normal game-page navigation.
+Library game-page badges show progress, Steam Perfected, and RetroAchievements Beaten or Mastered. Supported local console shortcuts also show their PS3, PS4, or Xbox 360 logo and an In Progress, Complete, or Platinum status when applicable. Select a badge to open the game’s native **My Achievements** list. Choose the colorful **Classic** or monochrome **Minimal** style, then select Small, Medium, or Large and one of six positions. Both styles support controller focus and activation alongside Steam's normal game-page navigation.
 
 Classic has separate colors for each status: Perfected Purple, Mastered Gold, Beaten Blue, and In Progress Gray by default. Minimal uses a charcoal surface and monochrome artwork. Switching styles keeps your Classic color choices. New installations use Classic and Small; settings saved before badge sizes were introduced retain the original Large layout. Unmatched non-Steam games do not receive a badge.
 
@@ -238,7 +238,7 @@ Classic has separate colors for each status: Perfected Purple, Mastered Gold, Be
 
 #### Up Next preview
 
-Show your current Steam or matched RetroAchievements target beside the native badge. The preview follows the badge's position and width, uses a neutral Minimal-style surface with either badge style, and includes achievement artwork, a title, and a small thumbtack for a manual pin. Selecting the badge still opens the matching Achievement Companion game page.
+Show your current Steam or matched RetroAchievements target beside the native badge. The preview follows the badge's position and width, uses a neutral Minimal-style surface with either badge style, and includes achievement artwork, a title, and a small thumbtack for a manual pin. Select the target to jump to its row in Steam’s **My Achievements**. Press **B** to return to the game page. [Developer navigation convention](docs/native-steam-achievement-navigation.md)
 
 In **Badge appearance**, set **Up Next Preview** to **On Focus** (the default), **Always Show**, or **Hidden**. On Focus shows the preview while the badge has controller focus or mouse hover; Always Show keeps it with the native game page; Hidden leaves the badge available without a preview.
 
