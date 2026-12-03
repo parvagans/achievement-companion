@@ -60,6 +60,17 @@ test("translated catalogs cover all English messages and interpolation fields", 
   assert.equal(nativeSteamText("gameGuides", { title: "Test {count} & Co." }, "ru"), "Руководства для «Test {count} & Co.»");
 });
 
+test("the PlayStation Play bar, PS5 style, and account dialog use the active native locale", () => {
+  for (const locale of ["de", "es", "pl", "ru"] as const) {
+    for (const key of ["psnOnlineId", "psnTrophies", "psnGameTitle", "psnFindSets", "psnRefresh", "psnUnlink", "psnNoProgress", "ps5Style"] as const) {
+      assert.notEqual(nativeSteamText(key, undefined, locale), english[key], `${locale}:${key}`);
+    }
+    const linked = nativeSteamText("psnLinkedTitle", { title: "Grand Theft Auto VI" }, locale);
+    assert.match(linked, /Grand Theft Auto VI/u);
+    assert.doesNotMatch(linked, /\{title\}/u);
+  }
+});
+
 test("Polish numbers, dates, and plural rules handle typical Steam game counts", () => {
   assert.deepEqual(
     [1, 2, 5, 12, 22].map(count => nativeSteamPlayerCount(count, "pl")),

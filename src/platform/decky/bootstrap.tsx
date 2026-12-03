@@ -553,11 +553,13 @@ function PluginSettingsDisclosure({
   onToggle,
   label = "Plugin Settings",
   icon,
+  ariaLabel,
 }: {
   readonly expanded: boolean;
   readonly onToggle: () => void;
   readonly label?: string;
   readonly icon?: ReactNode;
+  readonly ariaLabel?: string;
 }): JSX.Element {
   const [focused, setFocused] = useState(false);
 
@@ -567,7 +569,7 @@ function PluginSettingsDisclosure({
       role="button"
       tabIndex={0}
       aria-expanded={expanded}
-      aria-label={`${label}, ${expanded ? "expanded" : "collapsed"}`}
+      aria-label={ariaLabel ?? `${label}, ${expanded ? "expanded" : "collapsed"}`}
       data-achievement-companion-plugin-settings-disclosure={label === "Plugin Settings" ? "true" : undefined}
       data-achievement-companion-updates-disclosure={label === "Updates" ? "true" : undefined}
       onActivate={onToggle}
@@ -2263,7 +2265,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                         style={getChooserProviderListStyle()}
                       >
                         <PsRayAccountDropdown native={false} renderDisclosure={(label, expanded, onToggle) =>
-                          <PluginSettingsDisclosure label={label} icon={<PsRayPlayStationSymbol />} expanded={expanded} onToggle={onToggle} />}
+                          <PluginSettingsDisclosure label={label} ariaLabel={label} icon={<PsRayPlayStationSymbol />} expanded={expanded} onToggle={onToggle} />}
                           cardStyle={{ ...getPluginSettingsContentCardStyle(), margin: 0 }} />
                         <ProviderLauncherCard
                           providerId="news"
