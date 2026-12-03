@@ -20,11 +20,19 @@ The NES variant uses verified RetroAchievements platform ID 7, with exact NES/Fa
 
 The PS4 hero drops a trailing `[shadPS4]` tag only when the remaining title matches the verified local title, ignoring casing, spacing and trademark marks for the comparison. The displayed title retains those marks. Uncategorized suffixes, ambiguous names and Steam metadata are preserved.
 
+PS5 Style applies to shortcuts linked through PSRay to a confirmed PS5 trophy set. An existing PS5-only link works automatically. For a shared set, the link must explicitly select PS5 before the style applies. The header uses polished graphite, a white PlayStation 5 wordmark and curved blue reflections. The focused row pairs a single ice-white edge with a brighter blue reflection along its lower edge. PSRay supplies trophies, groups and PSN global unlock rates. Steam retains its global statistics switch with the style enabled.
+
+The native library status badge uses the same verified PS5 trophy projection. It uses the existing badge settings independently of PS5 Style, shows progress across all linked trophy groups and opens Steam’s My Achievements.
+
+Quick Access stores the default public PSN Online ID per Steam user. The PlayStation Trophies action on the shortcut’s native Play bar opens a Steam dialog to search for and confirm a trophy set, refresh, or unlink. Existing links keep their own Online ID until explicitly replaced. Confirmed RetroAchievements matches and local emulator trophy sources keep their existing controls.
+
+Native My Achievements reuses verified data when Steam remounts the library view for the same shortcut. For RetroAchievements titles with a console theme, verified extra sets start loading on the game page. The background paints with the themed page and uses CSS gradients.
+
 The Xbox 360 variant uses the same verified library host, artwork and playtime regions, adaptive layout and progress component. Its completion bar uses achievement counts. The separate Gamerscore figure uses the earned and available points reported by Xenia. Xenia currently supplies one flat achievement list per title, so the hero shows its overall progress and score without set controls. Its existing global Blades style preference continues to apply to every eligible Xbox 360 title.
 
 ## Scoped list refinements
 
-The Gaming Mode overlay uses a separate compact achievement panel. The running shortcut’s verified projection supplies its PS1, PS2, PS3, PS4, Xbox 360, N64, NES or SNES hero there. Steam’s compact header has only the `capsule` and `title` slots, and the header region sits beside the scrollable list. The overlay adapter verifies this structure, scopes the theme to their shared parent and leaves Steam’s scrolling and controller navigation in place. The PlayStation trophy variants retain grade decoration, and Blades renders verified Gamerscore. The library style preference governs the overlay. Friend views, unverified games and other providers keep Steam’s panel.
+The Gaming Mode overlay uses a separate compact achievement panel. The running shortcut’s verified projection supplies its PS1, PS2, PS3, PS4, PS5, Xbox 360, N64, NES or SNES hero there. Steam’s compact header has only the `capsule` and `title` slots, and the header region sits beside the scrollable list. The overlay adapter verifies this structure, scopes the theme to their shared parent and leaves Steam’s scrolling and controller navigation in place. The PlayStation trophy variants retain grade decoration, and Blades renders verified Gamerscore. The library style preference governs the overlay. Friend views, unverified games and other providers keep Steam’s panel.
 
 The Deck renders the stock focus ring in a separate portal beneath `GamepadUI_Full_Root`. The theme marks the independently verified portal renderer and hides its ring only while a themed achievement row itself has active focus. Other native controls, including set controls, retain the Steam focus indicator. Each platform has its own glass treatment. The PS2 crystal layer uses a static vertical mask to keep dates and descriptions readable. Blades concentrates its curved reflections along the lower edge and uses a mounted-row observer to add score capsules only where Steam provides a verified row ID and matching description. It restores Steam’s original description when a row is recycled or the theme is disabled.
 
@@ -60,6 +68,7 @@ The glossy surfaces and focused row reflections use static CSS gradients and pla
 | PS2 — Midnight BIOS | Onyx glass, purple-indigo atmosphere, crystalline forms and blue orbs | Cyan-to-indigo progress, ice-blue crystalline focus |
 | PS3 — XMB Silk | Smoky midnight-blue glass, pearl-white reflections and fine silk waves | Silver-blue progress, restrained pearl-lit focus |
 | PS4 — Dynamic Sapphire | Sapphire-blue glass, angular reflections and illuminated blue panels | Electric-blue progress, crisp blue-white focus |
+| PS5 | Polished graphite, white wordmark and curved blue reflections | Ice-blue progress, graphite focus with a single white edge and concentrated blue light |
 | Xbox 360 — Blades Liquid Glass | Frosted olive acrylic, swept metallic silver and curved internal reflections | Recessed olive-to-lime energy bar, a single lime-lit focus perimeter and static curved reflections |
 | N64 | Molded gray cartridge shell, recessed artwork, charcoal low-poly backdrop and controller-color accents | Recessed blue progress slot, blue focus bevel and yellow facets |
 | SNES | Warm-gray console shell, charcoal cartridge recess and muted violet controls | Recessed violet progress slot, lavender focus bevel and red power light |

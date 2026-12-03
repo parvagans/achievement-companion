@@ -8,7 +8,7 @@ export type DeckyGamePageAchievementBadgeVariant =
   | "in-progress"
   | "loading";
 
-export type DeckyGamePageAchievementBadgeProvider = "steam" | "retroachievements" | "rpcs3" | "xenia" | "shadps4";
+export type DeckyGamePageAchievementBadgeProvider = "steam" | "retroachievements" | "rpcs3" | "xenia" | "shadps4" | "ps5";
 
 export interface DeckyGamePageAchievementBadgePresentation {
   readonly ariaLabel: string;

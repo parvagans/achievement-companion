@@ -14,7 +14,7 @@ import type { NativeSteamAchievement, NativeSteamAchievements } from "./decky-na
 
 const layoutMarker = "data-ac-native-achievement-layout";
 const compactPane = `[data-ac-console-achievement-page][${layoutMarker}="compact"]`;
-// These RetroAchievements toolbars retain global stats beside the theme, pin and set controls.
+// These themed toolbars retain global stats beside the theme, pin and set controls.
 const compactRaToolbar = `${compactPane} [${NATIVE_CONSOLE_SEARCH_TOOLBAR}]`;
 
 export const NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS = `
@@ -162,7 +162,8 @@ export function AttachedNativeAchievementHero({ platform, style, surface = "libr
     if (surface === "overlay" && overlayLayout === undefined) return;
     const pane = overlayLayout?.pane ?? findNativeConsoleAchievementPane(element);
     if (pane === undefined) return;
-    const requireVerifiedHost = overlayLayout !== undefined || platform === "ps1" || platform === "n64" || platform === "snes" || platform === "nes";
+    const requireVerifiedHost = overlayLayout !== undefined || platform === "ps1" || platform === "ps5"
+      || platform === "n64" || platform === "snes" || platform === "nes";
     let detach = requireVerifiedHost ? undefined : attachNativeConsoleAchievementPage(element, platform);
     const stopHost = observeNativeAchievementHeroHost(element, pane, next => {
       if (requireVerifiedHost) {

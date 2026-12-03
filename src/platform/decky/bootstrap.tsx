@@ -157,6 +157,7 @@ import { openDeckyWhatsNewModal } from "./decky-whats-new-modal";
 import { DeckyUpdateSettingsPanel } from "./decky-update-settings-panel";
 import { DeckyNativeProviderMenuButton, NATIVE_QAM_FIELD_INDENT } from "./decky-native-provider-menu-button";
 import { DeckyNativeProviderMenuPage } from "./decky-native-provider-menu-page";
+import { PsRayAccountDropdown } from "./providers/psray/shortcut-controls";
 import { openDeckyNativeProviderSettingsModal } from "./decky-native-provider-settings-modal";
 import { achievementCompanionThemeUsesDarkText } from "./decky-theme-palette";
 import { getDeckyGamePageAchievementBadgeColorPreview } from "./decky-game-page-achievement-badge-colors";
@@ -2198,6 +2199,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                   </PanelSectionRow>
                 </PanelSection>
 
+                <PsRayAccountDropdown />
                 {nativeProviderMenu ? <PanelSection>
                   <DeckyNativeProviderMenuButton label="Settings & Support" preferredFocus={visibleProviders.length === 0}
                     elementRef={element => {

@@ -1,6 +1,7 @@
 import { useSyncExternalStore, type ReactElement } from "react";
 import ps3LogoUrl from "./assets/achievement-badge/ps3.svg";
 import ps4LogoUrl from "./assets/achievement-badge/ps4.svg";
+import ps5LogoUrl from "./assets/achievement-badge/ps5.svg";
 import { NATIVE_ACHIEVEMENT_HERO_HOST_CSS, type NativeAchievementHeroSurface } from "./decky-native-achievement-hero-host";
 import { NativeAchievementHeroSets, NATIVE_ACHIEVEMENT_HERO_SET_CSS } from "./decky-native-achievement-hero-sets";
 import { AttachedNativeAchievementHero, NativeAchievementHero, NativeAchievementHeroLatest, NativeAchievementHeroPlaytime,
@@ -27,6 +28,8 @@ const styles = {
     label: "rpcs3Style", logoUrl: ps3LogoUrl, consoleName: "PlayStation 3", width: 630, height: 134 },
   ps4: { preference: createNativeConsoleStylePreference("ac-shadps4-native-achievement-style", "ps4"),
     label: "shadps4Style", logoUrl: ps4LogoUrl, consoleName: "PlayStation 4", width: 503, height: 105 },
+  ps5: { preference: createNativeConsoleStylePreference("ac-ps5-native-achievement-style", "ps5"),
+    label: "ps5Style", logoUrl: ps5LogoUrl, consoleName: "PlayStation 5", width: 512, height: 111 },
 } as const;
 type Platform = keyof typeof styles;
 
@@ -53,6 +56,10 @@ export function renderRpcs3StyleToggle(renderToggle: RenderNativeAchievementTogg
 
 export function renderShadPs4StyleToggle(renderToggle: RenderNativeAchievementToggle): ReactElement {
   return <PlayStationStyleToggle platform="ps4" renderToggle={renderToggle} />;
+}
+
+export function renderPs5StyleToggle(renderToggle: RenderNativeAchievementToggle): ReactElement {
+  return <PlayStationStyleToggle platform="ps5" renderToggle={renderToggle} />;
 }
 
 const grades = ["bronze", "silver", "gold", "platinum"] as const;

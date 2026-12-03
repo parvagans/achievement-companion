@@ -13,6 +13,7 @@ This file identifies third-party components relevant to Achievement Companion's 
 - The Super Nintendo Entertainment System wordmark identifies the platform in My Achievements. Super Nintendo Entertainment System and its wordmark are trademarks of Nintendo. [Super Nintendo wordmark SVG](https://commons.wikimedia.org/wiki/File:SNES_logo.svg).
 - The Nintendo Entertainment System wordmark identifies the NES/Famicom platform in My Achievements. Nintendo Entertainment System and its wordmark are trademarks of Nintendo. [Nintendo Entertainment System wordmark SVG](https://commons.wikimedia.org/wiki/File:NES_logo.svg).
 - The original multicolor PlayStation logo identifies the platform in My Achievements. The PlayStation logo is a trademark of Sony Interactive Entertainment. [Original PlayStation logo SVG](https://commons.wikimedia.org/wiki/File:Playstation_logo_colour.svg).
+- The PlayStation 5 wordmark identifies the platform in My Achievements. [PlayStation 5 wordmark SVG](https://commons.wikimedia.org/wiki/File:PlayStation_5_logo_and_wordmark.svg).
 - GitHub's Invertocat artwork comes from the official [GitHub Logo Brand Toolkit](https://brand.github.com/foundations/logo) and is used only for the project's GitHub action.
 - Ko-fi's symbol comes from the official [Ko-fi Brand Assets](https://more.ko-fi.com/brand-assets) and is used only for the project's support action.
 - Achievement Companion does not provide ROMs, BIOS files, game files, or copyrighted game content.

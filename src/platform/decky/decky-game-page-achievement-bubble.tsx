@@ -40,6 +40,7 @@ import {
 } from "./decky-game-page-achievement-summary";
 import { openNativeSteamAchievements, restoreNativeAchievementJumpReturn } from "./decky-native-achievement-jump";
 import { deckyDiagnosticLogger } from "./decky-diagnostic-logger";
+import { useDeckyPsRayPs5LibraryBadge } from "./providers/psray/library-badge";
 import {
   clearDeckyRpcs3LibraryBadgeFocus,
   useDeckyRpcs3LibraryBadge,
@@ -864,6 +865,7 @@ function useDeckyGamePageAchievementRouteBadgePlacement(): {
 const localBadgeNavigation = {
   rpcs3: { label: "RPCS3" },
   shadps4: { label: "shadPS4" },
+  ps5: { label: "PS5" },
   xenia: { label: "Xenia" },
 } as const;
 
@@ -958,9 +960,10 @@ function DeckyGamePageAchievementRouteBadgeEnabled({
   const rpcs3Badge = useDeckyRpcs3LibraryBadge(appId);
   const xeniaBadge = useDeckyXeniaLibraryBadge(appId);
   const shadPs4Badge = useDeckyShadPs4LibraryBadge(appId);
-  const localBadge = rpcs3Badge ?? xeniaBadge ?? shadPs4Badge;
+  const ps5Badge = useDeckyPsRayPs5LibraryBadge(appId);
+  const localBadge = rpcs3Badge ?? xeniaBadge ?? shadPs4Badge ?? ps5Badge;
   const localProvider = rpcs3Badge !== undefined ? "rpcs3"
-    : xeniaBadge !== undefined ? "xenia" : shadPs4Badge !== undefined ? "shadps4" : undefined;
+    : xeniaBadge !== undefined ? "xenia" : shadPs4Badge !== undefined ? "shadps4" : ps5Badge !== undefined ? "ps5" : undefined;
   const summary = useGamePageAchievementSummary(localProvider !== undefined ? undefined : appId);
   const badgeCompletionStatus = resolveDeckyGamePageAchievementBadgeCompletionStatus(summary);
   const locale = readNativeSteamLocale();
@@ -1013,6 +1016,7 @@ function DeckyGamePageAchievementRouteBadgeEnabled({
       platformLabel: presentation === undefined || presentation.variant === "loading" ? undefined
         : presentation.provider === "retroachievements" ? "RetroAchievements"
           : presentation.provider === "steam" || presentation.provider === undefined ? "Steam"
+            : presentation.provider === "ps5" ? localBadgeNavigation.ps5.label
             : t("localEmulator", { name: localBadgeNavigation[presentation.provider].label }),
       iconUrl,
       rendered: presentation !== undefined && iconUrl !== undefined,

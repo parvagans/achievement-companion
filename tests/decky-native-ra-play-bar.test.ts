@@ -12,8 +12,10 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
   const routes: string[] = [];
   const buttons: Record<string, unknown>[] = [];
   const discReads: string[] = [];
+  const psnMatches: number[] = [];
   let canMatchCurrentDisc: (() => boolean) | undefined;
   let dialogClosed = 0;
+  let psnDialogClosed = 0;
   let opticalShortcutCurrent = true;
   let eligible = true;
   let locale: NativeSteamLocale = "en";
@@ -68,6 +70,13 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
     },
     "./decky-steam-shortcut-metadata": { readDeckySteamShortcutViewer: () => viewer },
     "./decky-steam-gamepad-focus": { requestDeckySteamGamepadFocusAfterMount: () => undefined },
+    "./assets/achievement-badge/playstation.svg": "playstation.svg",
+    "./providers/psray/shortcut-controls": {
+      openPsRayTitleMatch(shortcut: { appId: number }, _readShortcut: unknown, onClose: () => void) {
+        psnMatches.push(shortcut.appId);
+        return () => { psnDialogClosed += 1; onClose(); };
+      },
+    },
   });
 
   const render = (appId: number, detailsAppId = appId, hasNative = false) =>
@@ -78,6 +87,7 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
     playBar,
     isEligible,
     (appId: number) => opticalShortcutCurrent && appId === 88,
+    (appId: number) => appId === 99 ? { appId, viewer, title: "PlayStation game" } : undefined,
   );
   assert.ok(patch);
   assert.match(render(77), /Play.*aria-label="Achievements".*Steam trophy.*Manage/u);
@@ -86,6 +96,14 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
   assert.match(render(88), /Play.*aria-label="Disc Match".*ac-optical-disc-icon.*Manage/u);
   assert.doesNotMatch(render(88), /Steam trophy/u);
   assert.doesNotMatch(render(88, 77), /Disc Match/u);
+  assert.match(render(99), /Play.*aria-label="PlayStation Trophies".*playstation.svg.*Manage/u);
+  assert.doesNotMatch(render(88), /PlayStation Trophies/u);
+  const psnButton = buttons.find(button => button["aria-label"] === "PlayStation Trophies");
+  const activatePsRay = psnButton?.["onActivate"] as () => void;
+  assert.equal(psnButton?.["onClick"], activatePsRay);
+  activatePsRay();
+  activatePsRay();
+  assert.deepEqual(psnMatches, [99]);
   const discButton = buttons.find((button) => button["aria-label"] === "Disc Match");
   assert.equal(discButton?.["focusable"], true);
   assert.equal(discButton?.["onOKActionDescription"], "Read Inserted Disc");
@@ -137,6 +155,7 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
   locale = "en";
   patch.unpatch();
   assert.equal(dialogClosed, 1, "unloading the integration dismisses an open disc dialog");
+  assert.equal(psnDialogClosed, 1, "unloading the integration dismisses the PlayStation title dialog");
   assert.doesNotMatch(render(88), /Disc Match/u);
   assert.doesNotMatch(render(77), /Steam trophy/u);
 });

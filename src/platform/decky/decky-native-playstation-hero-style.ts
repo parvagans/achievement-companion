@@ -22,6 +22,21 @@ export const NATIVE_PLAYSTATION_HERO_STYLE = `
     radial-gradient(ellipse 55% 130% at 84% -22%, #6bb9ff58, transparent 87%),
     linear-gradient(180deg, #a3d8ff15, transparent 66%, #07183e70);
 }
+[data-ac-native-achievement-hero="ps5"] {
+  --ac-hero-edge: #a7b9d5a6;
+  --ac-hero-radius: .55em;
+  --ac-hero-shadow: inset 0 1px #f4f7ffb8, inset 0 -1px #649dff9c, 0 4px 14px #0009;
+  --ac-hero-glass: linear-gradient(114deg, #282f3e 0%, #141821 42%, #11141d 65%, #172643);
+  --ac-hero-reflection:
+    radial-gradient(ellipse 62% 9% at 30% 0%, #f2f7ffc2, #c0d8ff43 58%, transparent),
+    radial-gradient(ellipse 65% 160% at 104% 194%, #3b78d966 65%, #639cff86 73%, #b1d6ffa3 74%, #477ad045 76%, transparent 83%),
+    radial-gradient(ellipse 64% 130% at 105% -83%, #cbdcff35 60%, #9abff75c 78%, transparent 82%),
+    radial-gradient(ellipse 48% 58% at 82% 119%, #4385ff72, transparent),
+    linear-gradient(158deg, #dce9ff24, transparent 33% 78%, #305db947);
+}
+[data-ac-native-achievement-hero="ps5"] .ac-native-hero-wordmark img { width: 5.85em; }
+[data-ac-native-achievement-hero="ps5"] .ac-native-hero-art { border-radius: .34em; }
+[data-ac-native-achievement-hero="ps5"] .ac-native-hero-latest { border-inline-start-color: #b6c8df45; }
 .ac-playstation-hero-grades {
   display: flex; flex-wrap: wrap; align-items: center; gap: .16em .78em;
   padding: 0; margin: 0; list-style: none;

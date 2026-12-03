@@ -77,6 +77,7 @@ for (const locale of ["en", "pl", "de"] as const) {
     "./decky-native-achievement-hero-sets": sets,
     "./assets/achievement-badge/ps3.svg": asset("ps3.svg"),
     "./assets/achievement-badge/ps4.svg": asset("ps4.svg"),
+    "./assets/achievement-badge/ps5.svg": asset("ps5.svg"),
   });
   const { exports: raHero } = loadLocalComponent(`${source}/decky-native-ra-achievement-hero.tsx`, {
     "./native-localization": local,
@@ -123,7 +124,7 @@ for (const locale of ["en", "pl", "de"] as const) {
       `data:image/png;base64,${readFileSync(resolve(source, "assets/achievement-badge/xbox-360-gamerscore-logo.png")).toString("base64")}`,
   });
   bladesCss = blades.NATIVE_XENIA_HERO_STYLE;
-  for (const platform of ["ps1", "ps2", "ps3", "ps4", "blades", "n64", "nes", "snes"]) for (const [index, input] of
+  for (const platform of ["ps1", "ps2", "ps3", "ps4", "ps5", "blades", "n64", "nes", "snes"]) for (const [index, input] of
     (platform === "blades" ? bladesInputs : inputs).entries()) {
     const layout = resolveNativeAchievementHeroLayout(input.width, input.height);
     const xbox = platform === "blades";
@@ -132,7 +133,7 @@ for (const locale of ["en", "pl", "de"] as const) {
     expandedSets = index === 3 && !xbox;
     firstHook = true;
     const title = xbox ? "Gears of War" : platform === "ps1" ? "Spyro the Dragon" : platform === "ps2" ? "Ghost Recon 2" : platform === "ps3" ? "The Last of Us"
-      : platform === "ps4" ? "Bloodborne" : platform === "nes" ? "Super Mario Bros."
+      : platform === "ps4" ? "Bloodborne" : platform === "ps5" ? "Astro Bot" : platform === "nes" ? "Super Mario Bros."
         : platform === "snes" ? "Super Mario World" : "The Legend of Zelda: Ocarina of Time";
     const main = model(earned, xbox ? 49 : 72);
     const subsets = Array.from({ length: 10 }, (_, i) => ({
@@ -261,6 +262,11 @@ for (const pane of document.querySelectorAll('[data-specimen]')) {
     check(getComputedStyle(wordmark).backgroundColor === 'rgba(0, 0, 0, 0)'
       && getComputedStyle(wordmark.closest('header')).backgroundImage === 'none', 'NES wordmark sits directly on the shell');
     check(Math.abs(wordmark.getBoundingClientRect().left - art.getBoundingClientRect().left) < 1, 'NES wordmark aligns with the game art');
+  }
+  if (id.startsWith('ps5/')) {
+    check(hero.querySelector('.ac-native-hero-wordmark img').alt === 'PlayStation 5', 'original PS5 logo identifies the platform');
+    check(hero.querySelectorAll('.ac-playstation-hero-grades img').length === 4, 'four PS5 trophy grades');
+    check(hero.querySelector('.ac-native-hero-set-trigger') !== null, 'PS5 uses the shared trophy set disclosure');
   }
   const sets = hero.querySelectorAll('[data-ac-trophy-set]');
   check(sets.length === (pane.dataset.setsExpanded === 'true' ? 4 : 0), 'bounded or collapsed sets');

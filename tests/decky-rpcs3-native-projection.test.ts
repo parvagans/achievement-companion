@@ -152,6 +152,8 @@ test("PS3 hero shows one overall trophy bar and starts with its sets collapsed",
   const { exports } = loadLocalComponent("src/platform/decky/decky-native-playstation-trophy-banner.tsx", {
     "./assets/achievement-badge/ps3.svg": "ps3.svg",
     "./assets/achievement-badge/ps4.svg": "ps4.svg",
+    "./assets/achievement-badge/ps5.svg": "ps5.svg",
+    "./assets/achievement-badge/ps5.svg": "ps5.svg",
     "./decky-native-console-style-preference": preference,
     "./decky-native-achievement-hero-sets": loadLocalComponent("src/platform/decky/decky-native-achievement-hero-sets.tsx").exports,
   });

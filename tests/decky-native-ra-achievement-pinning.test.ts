@@ -42,15 +42,17 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
     "./storage": {
       readDeckyStorageText: () => undefined,
       writeDeckyStorageTextPreservingExisting: (key: string, value: string) => {
-        assert.match(key, /^ac-(?:rpcs3|shadps4)-native-achievement-style$/u);
-        calls.push((key.includes("shadps4") ? "PS4 style:" : "PS3 style:") + value);
+        assert.match(key, /^ac-(?:rpcs3|shadps4|ps5)-native-achievement-style$/u);
+        calls.push((key.includes("shadps4") ? "PS4 style:" : key.includes("ps5") ? "PS5 style:" : "PS3 style:") + value);
         return true;
       },
     },
   });
-  const { renderRpcs3StyleToggle, renderShadPs4StyleToggle } = loadLocalComponent("src/platform/decky/decky-native-playstation-trophy-banner.tsx", {
+  const { renderRpcs3StyleToggle, renderShadPs4StyleToggle, renderPs5StyleToggle } = loadLocalComponent("src/platform/decky/decky-native-playstation-trophy-banner.tsx", {
     "./assets/achievement-badge/ps3.svg": "ps3.svg",
     "./assets/achievement-badge/ps4.svg": "ps4.svg",
+    "./assets/achievement-badge/ps5.svg": "ps5.svg",
+    "./assets/achievement-badge/ps5.svg": "ps5.svg",
     "./decky-native-console-style-preference": preference,
     "./decky-native-achievement-hero-sets": loadLocalComponent("src/platform/decky/decky-native-achievement-hero-sets.tsx").exports,
   }).exports;
@@ -148,6 +150,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
       { appliesTo: (appId: number) => appId === 8 || appId === 11, render: renderXeniaBladesToggle },
       { appliesTo: (appId: number) => appId === 12 || appId === 13, render: renderRpcs3StyleToggle },
       { appliesTo: (appId: number) => appId === 14 || appId === 15, render: renderShadPs4StyleToggle },
+      { appliesTo: (appId: number, viewer: string) => appId === 16 && viewer === "current", render: renderPs5StyleToggle, keepGlobalStats: true },
     ],
     readProjection: (appId: number, viewer: string) => appId === 7 && viewer === "current" ? projection : undefined,
     readSubsets: () => sets,
@@ -309,6 +312,20 @@ test("Xbox 360 titles share the saved Blades style through the native stats swit
   assert.equal(f.stylePreference(), "steam");
   f.render({ appId: 8 });
   assert.match(f.markup(), /role="switch" aria-checked="false"/u);
+});
+
+test("PS5 style sits alongside the original stats and pin controls", () => {
+  const f = fixture({ consoleStats: true });
+  f.render({ appId: 16 });
+  assert.match(f.markup(), /PS5 style/u);
+  assert.match(f.markup(), /#Achievements_Toolbar_ShowGlobalStats/u);
+  assert.match(f.markup(), /Pin Achievements/u);
+  assert.match(f.markup(), /placeholder="Search"/u);
+  f.changeToolbarToggle(false);
+  assert.deepEqual(f.calls, ["PS5 style:steam"]);
+  f.render({ appId: 16, viewer: "friend" });
+  assert.doesNotMatch(f.markup(), /PS5 style/u);
+  f.patch?.unpatch();
 });
 
 test("PlayStation styles default on and share the native switch within each console", () => {

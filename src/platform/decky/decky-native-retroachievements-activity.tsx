@@ -204,7 +204,7 @@ function ActivityDay({ dayKey, items, appId, actorName, actorAvatarUrl, styles }
 export function DeckyNativeRetroAchievementsActivity({
   items, appId, actorName, actorAvatarUrl, styles, source = "retroachievements",
 }: {
-  readonly source?: "retroachievements" | "xenia" | "rpcs3" | "shadps4";
+  readonly source?: "retroachievements" | "xenia" | "rpcs3" | "shadps4" | "psray";
   readonly items: readonly NativeRetroAchievementsActivityItem[];
   readonly appId: number;
   readonly actorName?: string | undefined;

@@ -168,6 +168,25 @@ ${theme("ps3")} {
     radial-gradient(ellipse 51% 9% at 36% 0%, #f0f6ffad, transparent);
 }
 
+${theme("ps5")} {
+  --ac-row-radius: 8px;
+  --ac-row-glass: #191c24;
+  --ac-row-surface:
+    radial-gradient(ellipse 41% 115% at 93% 183%, #4f96ff80 35%, #4b7edb5c 64%, #92bcff7a 69%, #3f6fca4d 72%, transparent 80%),
+    radial-gradient(ellipse 68% 80% at 7% -45%, #e0edff72, transparent 96%),
+    radial-gradient(ellipse 63% 65% at 74% 127%, #3873e85c, transparent 87%),
+    linear-gradient(178deg, #303949, #202734 31%, #151b26 77%, #1c2a43);
+  --ac-row-edge:
+    inset 0 0 0 1px #e8f4fff5,
+    inset 0 8px 13px -11px #f4f8ffe6,
+    inset 0 -8px 16px -10px #4189ffca,
+    0 0 8px #6c9fff63;
+  --ac-row-reflection:
+    radial-gradient(ellipse 44% 15% at 24% 0%, #f8fbffb3, #aacaff45 47%, transparent),
+    radial-gradient(ellipse 43% 136% at 94% 197%, transparent 63%, #88c4ff47 67%, #cfe7ff8f 69%, transparent 72%),
+    radial-gradient(ellipse 39% 20% at 81% 104%, #96ceff95, #4a8af944 56%, transparent);
+}
+${theme("ps5")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #15171e9e; }
 ${theme("ps4")} {
   --ac-row-radius: 5px;
   --ac-row-glass: #092653;
