@@ -1,7 +1,7 @@
 {
   "name": "steam-deck-achievement-companion",
   "private": true,
-  "version": "0.44.1",
+  "version": "0.45.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/parvagans/achievement-companion.git"
