@@ -7,6 +7,8 @@ import {
 import { setDeckyCompactCancelBridgesEnabled } from "./decky-full-screen-cancel-bridge";
 import { hasDeckyCompactOriginFullScreenSession } from "./decky-full-screen-session";
 import { hasActiveDeckyCompactPopup } from "./decky-compact-popup-state";
+import { DECKY_VIEWPORT_DIAGNOSTICS } from "./decky-viewport-diagnostics-build";
+import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
 
 /**
  * Keep only this lifecycle shell alive while QAM is hidden. Ordinary QAM closes
@@ -37,5 +39,8 @@ export function DeckyCompactSession({ children }: { readonly children: ReactNode
 
   // Native modal menus temporarily report QAM as not visible. Keep their
   // owning tree mounted so Steam can return focus to the original trigger.
-  return <>{isVisible || hasActiveDeckyCompactPopup() ? children : null}</>;
+  return <>
+    {isVisible || hasActiveDeckyCompactPopup() ? children : null}
+    {DECKY_VIEWPORT_DIAGNOSTICS && isVisible && <DeckyViewportReadout surface="quick-access" />}
+  </>;
 }

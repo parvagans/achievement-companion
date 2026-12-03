@@ -88,6 +88,8 @@ import { installNativeRaPlayBarAchievementAction, isNativeRaPlayBarRenderer } fr
 import { getDeckyOpticalDiscShortcutProvider, isDeckyOpticalDiscShortcut, subscribeDeckyOpticalDiscMatch, verifyDeckyPs2DiscLaunch } from "./decky-optical-disc-match";
 import { buildNativeRaAchievementSets, type NativeRaAchievementSet } from "./decky-native-ra-achievement-sets";
 import { installNativeRaOverlayGuides } from "./decky-native-ra-overlay-guides";
+import { DECKY_VIEWPORT_DIAGNOSTICS } from "./decky-viewport-diagnostics-build";
+import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
 
 interface SteamAppOverview {
   readonly appid?: number;
@@ -402,6 +404,7 @@ interface ActivePage {
 const unavailableAchievementsResponse = { error: 2 };
 const nativeAchievementSpacingStyleKey = "achievement-companion-native-achievement-spacing";
 const nativeGamePageBackBoundaryKey = "achievement-companion-native-game-page-back-boundary";
+const nativeViewportReadoutKey = "ac-viewport-native-game-page";
 const nativeAchievementSpacingCss = [
   // Steam's AllAchieved row needs medal clearance even if Activity CSS loads later.
   "._2YS0EBJmY2Rvs07zZ90UIJ { padding-inline-start: 46px !important; }",
@@ -1444,6 +1447,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         patches.push(afterPatch(detailsStore, "GetAppDetails", ([rawAppId], nativeDetails: unknown) => {
           const appId = toAppId(rawAppId);
           if (appId === undefined || typeof nativeDetails !== "object" || nativeDetails === null) return nativeDetails;
+          if (DECKY_VIEWPORT_DIAGNOSTICS) installNativeOverlayPinning();
           if (!runningAchievements.has(appId)) {
             restoreRunningAchievements(appId);
             if (!pendingRunningStarts.has(appId)) return nativeDetails;
@@ -1813,7 +1817,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
             const children = container?.props?.children;
             if (container?.props === undefined || !Array.isArray(children)) return ret;
             const withoutSpacing = children.filter((child) =>
-              ![nativeAchievementSpacingStyleKey, nativeGamePageBackBoundaryKey].includes(
+              ![nativeAchievementSpacingStyleKey, nativeGamePageBackBoundaryKey, nativeViewportReadoutKey].includes(
                 String((child as { key?: unknown } | null)?.key),
               ),
             );
@@ -1827,6 +1831,9 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
                 withoutSpacing.push(createElement(DeckyNativeGamePageBackBoundary, {
                   key: nativeGamePageBackBoundaryKey,
                 }));
+              }
+              if (DECKY_VIEWPORT_DIAGNOSTICS && isCurrentLibraryRootPage(appId)) {
+                withoutSpacing.push(createElement(DeckyViewportReadout, { key: nativeViewportReadoutKey, surface: "library-game" }));
               }
             }
             container.props.children = withoutSpacing;
@@ -1844,6 +1851,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   installLibraryTabsPatch();
   installYourStuffActions();
   installNativeRaPinning();
+  if (DECKY_VIEWPORT_DIAGNOSTICS) installNativeOverlayPinning();
   installActivityPatch();
   installCommunityPatch();
   scheduleGameInfoSync();

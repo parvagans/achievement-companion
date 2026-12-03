@@ -51,6 +51,7 @@ test("confirmation Cancel/B makes no writes; OK performs one reset even when act
   let calls = 0, closed = 0;
   let finish!: (value: boolean) => void;
   const { AppearanceResetConfirmation } = await components("decky-reset-appearance-button.tsx", ["AppearanceResetConfirmation"], {
+    DECKY_VIEWPORT_DIAGNOSTICS: false,
     createElement, ConfirmModal: "native-confirm", useState: () => [false, () => {}], useRef: (current: unknown) => ({ current }),
     resetDeckyAppearanceSettings: () => { calls++; return new Promise<boolean>((resolve) => { finish = resolve; }); },
   });
@@ -77,6 +78,7 @@ test("failed persistence leaves stored appearance intact and keeps confirmation 
   let closed = 0, handedOff = 0;
   const errors: unknown[] = [];
   const { AppearanceResetConfirmation } = await components("decky-reset-appearance-button.tsx", ["AppearanceResetConfirmation"], {
+    DECKY_VIEWPORT_DIAGNOSTICS: false,
     createElement, ConfirmModal: "native-confirm", useState: () => [false, (value: unknown) => errors.push(value)], useRef: (current: unknown) => ({ current }), resetDeckyAppearanceSettings: async () => false,
   });
   await AppearanceResetConfirmation({ closeModal: () => { closed++; }, onReset: () => { handedOff++; } }).props.onOK();
@@ -171,6 +173,7 @@ test("native appearance Reset hands off only after successful close and popup re
     "decky-reset-appearance-button.tsx",
     ["AppearanceResetConfirmation", "openAppearanceResetConfirmation"],
     {
+      DECKY_VIEWPORT_DIAGNOSTICS: false,
       createElement, ConfirmModal: "native-confirm",
       useState: () => [false, () => {}], useRef: (current: unknown) => ({ current }),
       resetDeckyAppearanceSettings: async () => { events.push("save"); return true; },

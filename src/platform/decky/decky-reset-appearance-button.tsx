@@ -4,6 +4,8 @@ import { NATIVE_QAM_FIELD_INDENT } from "./decky-native-provider-menu-button";
 import { resetDeckyAppearanceSettings } from "./decky-settings";
 import { beginDeckyCompactPopup } from "./decky-compact-popup-state";
 import { registerDeckyFullscreenPopupCancel } from "./decky-full-screen-popup-state";
+import { DECKY_VIEWPORT_DIAGNOSTICS } from "./decky-viewport-diagnostics-build";
+import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
 
 export function AppearanceResetConfirmation({ closeModal, onReset }: {
   readonly closeModal: () => void;
@@ -12,6 +14,7 @@ export function AppearanceResetConfirmation({ closeModal, onReset }: {
   const [error, setError] = useState(false);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const status = error ? <div role="alert">Unable to save appearance settings. Your previous settings are unchanged.</div> : null;
   return <ConfirmModal strTitle="Reset appearance settings?"
     strDescription="This will restore the theme and game-page badge settings to their defaults. Your accounts, pinned achievements, and game progress will not be affected."
     strOKButtonText="Reset to Defaults" strCancelButtonText="Cancel" bOKDisabled={saving} bCancelDisabled={saving}
@@ -28,7 +31,7 @@ export function AppearanceResetConfirmation({ closeModal, onReset }: {
         setError(true);
       }
     }}>
-    {error ? <div role="alert">Unable to save appearance settings. Your previous settings are unchanged.</div> : null}
+    {DECKY_VIEWPORT_DIAGNOSTICS ? <>{status}<DeckyViewportReadout surface="dialog" section="Reset Appearance" /></> : status}
   </ConfirmModal>;
 }
 

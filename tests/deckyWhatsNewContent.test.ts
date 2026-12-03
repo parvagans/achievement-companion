@@ -100,6 +100,7 @@ test("standard modal exposes its existing native Close action without adding ano
   let shown: any, focusClose: (() => boolean) | undefined, closes = 0, unregisters = 0;
   const targets: unknown[] = [];
   const { openDeckyStandardModal } = await components("decky-standard-modal.tsx", ["openDeckyStandardModal"], {
+    DECKY_VIEWPORT_DIAGNOSTICS: false,
     createElement, createRef, ConfirmModal: "native-confirm",
     takeDeckySteamGamepadFocus: (target: unknown) => { targets.push(target); return target !== undefined; },
     showModal: (element: unknown) => { shown = element; return { Close: () => { closes++; } }; },

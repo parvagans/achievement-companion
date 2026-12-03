@@ -8,6 +8,13 @@ const inlineIconSuffix = "?inline-brand-icon";
 
 export default deckyPlugin({
   plugins: [{
+    name: "viewport-diagnostics-test-build",
+    transform(_code, id) {
+      if (process.env.AC_BUILD_VIEWPORT_DIAGNOSTICS !== "1" ||
+        !id.replaceAll("\\", "/").endsWith("/decky-viewport-diagnostics-build.ts")) return null;
+      return "export const DECKY_VIEWPORT_DIAGNOSTICS = true;";
+    },
+  }, {
     name: "inline-brand-icons",
     resolveId(source, importer) {
       if (importer === undefined || !source.startsWith("./") || !source.endsWith(".svg")) return null;

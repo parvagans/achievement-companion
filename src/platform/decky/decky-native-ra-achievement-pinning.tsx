@@ -5,6 +5,8 @@ import { mapNativeChildren, wrapNativeRenderer, type NativeAchievementPinTarget,
 import { nativeRaPinSetter } from "./decky-native-achievement-navigation-node";
 import type { NativeRetroAchievementsProjection } from "./decky-native-retroachievements-projection";
 import type { NativeRaAchievementSet } from "./decky-native-ra-achievement-sets";
+import { DECKY_VIEWPORT_DIAGNOSTICS } from "./decky-viewport-diagnostics-build";
+import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
 
 const MY_ACHIEVEMENTS_PATH = "/library/app/:appid/achievements/my";
 const EMPTY_SETS: readonly NativeRaAchievementSet[] = [];
@@ -17,13 +19,15 @@ export type RenderNativeAchievementToggle = (
 type ReplaceGlobalStats = (renderToggle: RenderNativeAchievementToggle) => ReactElement;
 type RenderNativeHeader = (appId: number, viewer: string) => ReactElement | undefined;
 
-function appendNativeHeader(panel: Element, renderHeader?: RenderNativeHeader): Element {
+function appendNativeHeader(panel: Element, surface: "my-achievements" | "in-game-overlay", renderHeader?: RenderNativeHeader): Element {
   const { appid, targetsteamid, headerContent } = panel.props;
   const header = typeof appid === "number" && typeof targetsteamid === "string"
     ? renderHeader?.(appid, targetsteamid) : undefined;
-  return header === undefined ? panel : cloneElement(panel, {
+  const diagnostic = DECKY_VIEWPORT_DIAGNOSTICS && typeof appid === "number"
+    ? <DeckyViewportReadout surface={surface} /> : undefined;
+  return header === undefined && diagnostic === undefined ? panel : cloneElement(panel, {
     // Keep the hero directly beside the native header it measures.
-    headerContent: createElement(Fragment, null, headerContent as ReactNode, header),
+    headerContent: createElement(Fragment, null, diagnostic, headerContent as ReactNode, header),
   });
 }
 
@@ -186,7 +190,7 @@ export function installNativeRaAchievementPinning(
       const panel = provider.props["children"];
       if (!isValidElement<Record<string, unknown>>(panel)) return provider;
       const { appid, targetsteamid } = panel.props;
-      const withHeader = appendNativeHeader(panel, renderNativeHeader);
+      const withHeader = appendNativeHeader(panel, "my-achievements", renderNativeHeader);
       if (typeof appid === "number" && typeof targetsteamid === "string" && options.watchGlobalStatsReplacements?.(appid, targetsteamid)) {
         return cloneElement(provider, { children: <WatchedConsoleToolbar panel={withHeader} appId={appid} viewer={targetsteamid} /> });
       }
@@ -216,7 +220,7 @@ export function installNativeRaOverlayAchievementPinning(options: PinningOptions
   function wrapOverlayPanel(node: ReactNode, depth = 0): ReactNode {
     if (depth > 6 || !isValidElement<Record<string, unknown>>(node)) return node;
     if (node.props["asPanel"] === true && node.props["headerVariant"] === "compact") {
-      return wrapPinPanel(appendNativeHeader(node, renderNativeHeader));
+      return wrapPinPanel(appendNativeHeader(node, "in-game-overlay", renderNativeHeader));
     }
     const children = node.props["children"] as ReactNode;
     const wrapped = wrapOverlayPanel(children, depth + 1);

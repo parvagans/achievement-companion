@@ -5,6 +5,8 @@ import { registerDeckyFullscreenPopupCancel } from "./decky-full-screen-popup-st
 import { beginDeckyCompactPopup } from "./decky-compact-popup-state";
 import { takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
 import { preserveModalAncestorScrollWhileFocused } from "./decky-modal-close-scroll";
+import { DECKY_VIEWPORT_DIAGNOSTICS } from "./decky-viewport-diagnostics-build";
+import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
 
 /** The native dialog shell used by Achievement Companion's focused detail modals. */
 export function getDeckyStandardModalContentStyle(): CSSProperties {
@@ -85,6 +87,7 @@ export function openDeckyStandardModal({
     onClose?.();
   };
   try {
+    const content = renderContent(closeModal, focusCloseButton);
     const dialog = <ConfirmModal
       strTitle={renderTitle?.(closeModal) ?? title}
       strOKButtonText={<span ref={closeLabelRef}>{closeLabel}</span>}
@@ -93,7 +96,7 @@ export function openDeckyStandardModal({
       onOK={closeModal}
       onCancel={closeModal}
     >
-      {renderContent(closeModal, focusCloseButton)}
+      {DECKY_VIEWPORT_DIAGNOSTICS ? <>{content}<DeckyViewportReadout surface="dialog" /></> : content}
     </ConfirmModal>;
     modal = showModal(
       onBack === undefined ? dialog : <ConfirmModalWithBack {...dialog.props}

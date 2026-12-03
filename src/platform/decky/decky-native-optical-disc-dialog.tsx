@@ -1,6 +1,8 @@
 import { nativeSteamText as t } from "./native-localization";
 import { ConfirmModal, showModal } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
+import { DECKY_VIEWPORT_DIAGNOSTICS } from "./decky-viewport-diagnostics-build";
+import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
 import {
   clearDeckyOpticalDiscMatch,
   readDeckyOpticalDiscMatch,
@@ -93,6 +95,7 @@ function DiscMatchDialog({ appId, isCurrent, dismiss }: DiscDialogProps): JSX.El
       ) : null}
       {savedTitle !== undefined && <p>{savedPrefix}<strong>{savedTitle}</strong>{savedSuffix}</p>}
       {error !== undefined && <p role="alert">{error}</p>}
+      {DECKY_VIEWPORT_DIAGNOSTICS && <DeckyViewportReadout surface="dialog" section="Disc Match" />}
     </ConfirmModal>
   );
 }
