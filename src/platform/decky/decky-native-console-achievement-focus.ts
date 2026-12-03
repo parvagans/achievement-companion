@@ -90,6 +90,23 @@ ${focusSelector(theme("snes"))}::before {
   right: 9px; bottom: 7px; width: 5px; height: 5px; border-radius: 50%;
   background: #ff6a70; box-shadow: 0 0 4px #ff51588a;
 }
+${theme("ps1")} {
+  --ac-row-radius: 6px;
+  --ac-row-glass: #283b3c;
+  --ac-row-surface: linear-gradient(180deg, #5a7774, #405956 19%, #293e3d 88%);
+  --ac-row-edge:
+    inset 0 0 0 1px #bcded5,
+    inset 0 5px 8px -7px #e1fbf2,
+    inset 0 -3px #162b2a94,
+    0 0 7px #6ab29c66;
+  --ac-row-reflection: linear-gradient(106deg, #ddfff018, transparent 55%);
+}
+${theme("ps1")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #252e32d6; }
+${focusSelector(theme("ps1"))}::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  right: 9px; bottom: 7px; width: 20px; height: 4px; border-radius: 1px;
+  background: repeating-linear-gradient(90deg, #a4d5c1 0 4px, transparent 4px 7px);
+}
 ${theme("ps2")} {
   --ac-row-radius: 8px;
   --ac-row-glass: #10132c;

@@ -199,6 +199,7 @@ export const german = {
   ps2Style: "PS2-Stil",
   n64Style: "N64-Stil",
   snesStyle: "SNES-Stil",
+  ps1Style: "PS1-Stil",
   playStationTrophyCollection: "Trophäensammlung",
   nativeHeroPlaytime: "Spielzeit: {time}",
   nativeHeroRecentPlaytime: "Letzte zwei Wochen: {time}",

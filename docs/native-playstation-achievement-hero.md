@@ -2,11 +2,13 @@
 
 ## Route and host ownership
 
-The native My Achievements route injects the hero for verified RPCS3, shadPS4 and Xenia shortcuts and for verified RetroAchievements PS2, N64 and SNES shortcuts on the signed-in Steam account. Each platform has an independent value in the native console style preference store.
+The native My Achievements route injects the hero for verified RPCS3, shadPS4 and Xenia shortcuts and for verified RetroAchievements PS1, PS2, N64 and SNES shortcuts on the signed-in Steam account. Each platform has an independent value in the native console style preference store.
 
 Steam owns the scrolling pane, original cover/title/summary grid, toolbar, set filter, virtualized achievement rows, focus tree and Back stack. The original implementation added a trophy banner ahead of those three native header cells, which repeated totals and progress. The hero host adapter identifies the adjacent native grid by its `capsule`, `title` and `header` slots and a real heading. It replaces that grid visually only when it has confirmed all three slots and their content is passive. The original React elements remain mounted. An unknown layout or interactive header keeps Steam’s original header available. Disabling the console style removes the hero and the adapter’s marker and observers.
 
 Steam supplies the actual game title, current capsule, optional portrait capsule and playtime. The header uses the portrait artwork when expanded if Steam provides it and falls back to the native capsule. RPCS3 and shadPS4 supply trophy totals, earned grades, unlock times and each set’s underlying group ID. The overall percentage is earned trophy count divided by total trophy count. The current providers supply no independent weighted PlayStation progression. Latest dated trophy is shown in expanded mode when available. Group completion requires the full set and the earned platinum indicator is independent.
+
+The PS1 variant uses verified RetroAchievements platform ID 12, with exact recognized labels for older snapshots. Its light-gray shell frames the original multicolor PlayStation logo and an embossed disc-lid ring. The set headers and focused row use memory-card seams and green contacts. [RetroAchievements PlayStation catalog](https://retroachievements.org/system/12-playstation/games)
 
 The PS2 variant keeps the ice-blue wordmark, glossy crystal artwork and RetroAchievements mode label. It uses the verified game title and the achievement models already supplied to Steam for the base game and its sets. The overall bar uses their combined counts in the active Hardcore, Softcore or combined view. The optional set disclosure and latest achievement use RetroAchievements terminology. The Steam shortcut retains its title and identity.
 
@@ -20,7 +22,7 @@ The Xbox 360 variant uses the same verified library host, artwork and playtime r
 
 ## Scoped list refinements
 
-The Gaming Mode overlay uses a separate compact achievement panel. The running shortcut’s verified projection supplies its PS2, PS3, PS4, Xbox 360, N64 or SNES hero there. Steam’s compact header has only the `capsule` and `title` slots, and the header region sits beside the scrollable list. The overlay adapter verifies this structure, scopes the theme to their shared parent and leaves Steam’s scrolling and controller navigation in place. The PlayStation trophy variants retain grade decoration, and Blades renders verified Gamerscore. The library style preference governs the overlay. Friend views, unverified games and other providers keep Steam’s panel.
+The Gaming Mode overlay uses a separate compact achievement panel. The running shortcut’s verified projection supplies its PS1, PS2, PS3, PS4, Xbox 360, N64 or SNES hero there. Steam’s compact header has only the `capsule` and `title` slots, and the header region sits beside the scrollable list. The overlay adapter verifies this structure, scopes the theme to their shared parent and leaves Steam’s scrolling and controller navigation in place. The PlayStation trophy variants retain grade decoration, and Blades renders verified Gamerscore. The library style preference governs the overlay. Friend views, unverified games and other providers keep Steam’s panel.
 
 The Deck renders the stock focus ring in a separate portal beneath `GamepadUI_Full_Root`. The theme marks the independently verified portal renderer and hides its ring only while a themed achievement row itself has active focus. Other native controls, including set controls, retain the Steam focus indicator. Each platform has its own glass treatment. The PS2 crystal layer uses a static vertical mask to keep dates and descriptions readable. Blades concentrates its curved reflections along the lower edge and uses a mounted-row observer to add score capsules only where Steam provides a verified row ID and matching description. It restores Steam’s original description when a row is recycled or the theme is disabled.
 
@@ -52,6 +54,7 @@ The glossy surfaces and focused row reflections use static CSS gradients and pla
 
 | Theme | Material | Progress and focus |
 | --- | --- | --- |
+| PS1 | Cool-gray molded shell, embossed disc lid and memory-card seams | Green progress inset, muted teal focus bevel and illuminated contacts |
 | PS2 — Midnight BIOS | Onyx glass, purple-indigo atmosphere, crystalline forms and blue orbs | Cyan-to-indigo progress, ice-blue crystalline focus |
 | PS3 — XMB Silk | Smoky midnight-blue glass, pearl-white reflections and fine silk waves | Silver-blue progress, restrained pearl-lit focus |
 | PS4 — Dynamic Sapphire | Sapphire-blue glass, angular reflections and illuminated blue panels | Electric-blue progress, crisp blue-white focus |

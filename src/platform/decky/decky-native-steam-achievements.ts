@@ -74,6 +74,7 @@ import type { NativeAchievementHeroSteamDetails } from "./decky-native-achieveme
 import { NativePs2AchievementSummary, isNativePs2AchievementPlatform, renderPs2StyleToggle } from "./decky-native-ps2-achievements";
 import { NativeN64AchievementSummary, isNativeN64AchievementPlatform, renderN64StyleToggle } from "./decky-native-n64-achievements";
 import { NativeSnesAchievementSummary, isNativeSnesAchievementPlatform, renderSnesStyleToggle } from "./decky-native-snes-achievements";
+import { NativePs1AchievementSummary, isNativePs1AchievementPlatform, renderPs1StyleToggle } from "./decky-native-ps1-achievements";
 import { renderXeniaBladesToggle, XeniaAchievementsStyle } from "./providers/xenia/achievements-style";
 import { createNativeMyAchievementsEnhancer, installNativeQueryYourStuffSummary, installNativeYourStuffAchievementActions, observeNativeQueryAchievementActions, type NativeAchievementPinTarget, type NativeAchievementRow } from "./decky-native-achievement-actions";
 import { isAchievementCompleteForPin } from "./decky-game-overview-recommendations";
@@ -379,6 +380,7 @@ const localTrophyProviders = {
 
 const localTrophyProviderOrder = ["xenia", "shadps4", "rpcs3"] as const satisfies readonly (keyof typeof localTrophyProviders)[];
 const nativeRaConsoleThemes = [
+  { matches: isNativePs1AchievementPlatform, Summary: NativePs1AchievementSummary, render: renderPs1StyleToggle },
   { matches: isNativePs2AchievementPlatform, Summary: NativePs2AchievementSummary, render: renderPs2StyleToggle },
   { matches: isNativeN64AchievementPlatform, Summary: NativeN64AchievementSummary, render: renderN64StyleToggle },
   { matches: isNativeSnesAchievementPlatform, Summary: NativeSnesAchievementSummary, render: renderSnesStyleToggle },

@@ -1,7 +1,7 @@
 export const NATIVE_CONSOLE_ACHIEVEMENT_PAGE = "data-ac-console-achievement-page";
 export const NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY = "data-ac-console-achievement-overlay";
 const frameMarker = "data-ac-console-achievement-frame";
-export type ConsoleAchievementStyle = "ps2" | "ps3" | "ps4" | "blades" | "n64" | "snes";
+export type ConsoleAchievementStyle = "ps1" | "ps2" | "ps3" | "ps4" | "blades" | "n64" | "snes";
 const owners = new WeakMap<HTMLElement, HTMLElement>();
 
 export function findNativeConsoleAchievementPane(anchor: HTMLElement): HTMLElement | undefined {
@@ -76,6 +76,14 @@ ${themedPage}::after {
 }
 ${themedPage} > * > ${pane}:not(${overlay}) {
   background: none;
+}
+${theme("ps1")} {
+  --ac-console-header-color: #1c2327;
+  --ac-console-backdrop-color: #192125;
+  --ac-console-backdrop-image:
+    radial-gradient(ellipse at 86% 6%, #65767e4d, transparent 53%),
+    radial-gradient(circle at 81% -18%, transparent 58%, #87979d16 58.2%, #090f1455 58.6%, transparent 59%),
+    linear-gradient(160deg, #343f45, #222b30 49%, #151c20);
 }
 ${theme("ps2")} {
   --ac-console-header-color: #050509;

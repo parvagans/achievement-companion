@@ -46,6 +46,7 @@ const inputs = [
 const bladesInputs = [...inputs, { width: 520, height: 480, label: "Narrow native pane" }];
 const specimens: string[] = [];
 let setCss = "";
+let ps1Css = "";
 let ps2Css = "";
 let n64Css = "";
 let snesCss = "";
@@ -80,6 +81,13 @@ for (const locale of ["en", "pl", "de"] as const) {
     "./native-localization": local,
     "./decky-native-achievement-hero-sets": sets,
   });
+  const { exports: ps1 } = loadLocalComponent(`${source}/decky-native-ps1-achievements.tsx`, {
+    "./native-localization": local,
+    "./decky-native-achievement-hero-sets": sets,
+    "./decky-native-ra-achievement-hero": raHero,
+    "./assets/achievement-badge/playstation.svg": asset("playstation.svg"),
+  });
+  ps1Css = ps1.NATIVE_PS1_HERO_STYLE;
   const { exports: ps2 } = loadLocalComponent(`${source}/decky-native-ps2-achievements.tsx`, {
     "./native-localization": local,
     "./decky-native-achievement-hero-sets": sets,
@@ -107,22 +115,22 @@ for (const locale of ["en", "pl", "de"] as const) {
       `data:image/png;base64,${readFileSync(resolve(source, "assets/achievement-badge/xbox-360-gamerscore-logo.png")).toString("base64")}`,
   });
   bladesCss = blades.NATIVE_XENIA_HERO_STYLE;
-  for (const platform of ["ps2", "ps3", "ps4", "blades", "n64", "snes"]) for (const [index, input] of
+  for (const platform of ["ps1", "ps2", "ps3", "ps4", "blades", "n64", "snes"]) for (const [index, input] of
     (platform === "blades" ? bladesInputs : inputs).entries()) {
     const layout = resolveNativeAchievementHeroLayout(input.width, input.height);
     const xbox = platform === "blades";
-    const retro = platform === "ps2" || platform === "n64" || platform === "snes";
+    const retro = platform === "ps1" || platform === "ps2" || platform === "n64" || platform === "snes";
     const earned = (xbox ? [0, 3, 49] : [0, 25, 72])[index % 3]!;
     expandedSets = index === 3 && !xbox;
     firstHook = true;
-    const title = xbox ? "Gears of War" : platform === "ps2" ? "Ghost Recon 2" : platform === "ps3" ? "The Last of Us"
+    const title = xbox ? "Gears of War" : platform === "ps1" ? "Spyro the Dragon" : platform === "ps2" ? "Ghost Recon 2" : platform === "ps3" ? "The Last of Us"
       : platform === "ps4" ? "Bloodborne" : platform === "snes" ? "Super Mario World" : "The Legend of Zelda: Ocarina of Time";
     const main = model(earned, xbox ? 49 : 72);
     const subsets = Array.from({ length: 10 }, (_, i) => ({
       id: i + 1, name: "Dodatkowy zestaw — ein langer Name für einen Zusatzinhalt", model: model(i % 3, 3),
       projection: { achievements: Array.from({ length: 3 }, (_, row) => ({ points: 2, isUnlocked: row < i % 3 })) },
     }));
-    const component = xbox ? blades.XeniaBladesHeroContent : platform === "ps2" ? ps2.NativePs2HeroContent
+    const component = xbox ? blades.XeniaBladesHeroContent : platform === "ps1" ? ps1.NativePs1HeroContent : platform === "ps2" ? ps2.NativePs2HeroContent
       : platform === "n64" ? n64.NativeN64HeroContent : platform === "snes" ? snes.NativeSnesHeroContent : exports.PlayStationHeroContent;
     const xboxProjection = { model: main, gamerscore: { earned: [0, 30, 1000][index % 3]!, total: 1000 } };
     const markup = renderToStaticMarkup(createElement(component, {
@@ -163,6 +171,7 @@ ${NATIVE_ACHIEVEMENT_HERO_CSS}
 ${NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS}
 ${NATIVE_ACHIEVEMENT_HERO_HOST_CSS}
 ${NATIVE_PLAYSTATION_HERO_STYLE}
+${ps1Css}
 ${NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS}
 ${NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS}
 ${ps2Css}
@@ -230,6 +239,10 @@ for (const pane of document.querySelectorAll('[data-specimen]')) {
   }
   check(getComputedStyle(hero, '::before').pointerEvents === 'none', 'decorations do not take input');
   check(getComputedStyle(hero, '::before').animationName === 'none', 'static gloss');
+  if (id.startsWith('ps1/')) {
+    check(getComputedStyle(hero, '::before').backgroundImage.startsWith('radial-gradient'), 'disc lid reflection renders');
+    check(hero.querySelector('.ac-native-hero-wordmark img').alt === 'PlayStation', 'original logo identifies the platform');
+  }
   const sets = hero.querySelectorAll('[data-ac-trophy-set]');
   check(sets.length === (pane.dataset.setsExpanded === 'true' ? 4 : 0), 'bounded or collapsed sets');
   if (sets.length) {

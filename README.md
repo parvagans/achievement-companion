@@ -46,9 +46,9 @@ While the game is running, press **STEAM → Achievements** to open its list in 
 
 #### Optional console styles in My Achievements
 
-Open **My Achievements** on a matched console shortcut. Use **PS2 style**, **PS3 style**, **PS4 style**, **Blades style**, **N64 style**, or **SNES style** beside **Pin Achievements** to switch between the console theme and Steam’s standard appearance. Each console style starts on by default and the switch applies to all games for that console. While playing a supported shortcut, open **STEAM → Achievements** to use the same style in Steam’s overlay.
+Open **My Achievements** on a matched console shortcut. Use **PS1 style**, **PS2 style**, **PS3 style**, **PS4 style**, **Blades style**, **N64 style**, or **SNES style** beside **Pin Achievements** to switch between the console theme and Steam’s standard appearance. Each console style starts on by default and the switch applies to all games for that console. While playing a supported shortcut, open **STEAM → Achievements** to use the same style in Steam’s overlay.
 
-Matched RetroAchievements games for PS2, N64, and SNES show their achievement counts, mode, and available sets. The N64 header also shows RetroAchievements points when available. PS3 and PS4 themes show counts for bronze, silver, gold, and platinum trophies. The Xbox 360 Blades theme shows achievement progress and Gamerscore separately. The headers adapt to the available space. Steam’s search, filters, and footer controls remain available. **Show Global Stats** is hidden in the library list for locally tracked PS3, PS4, and Xbox 360 games.
+Matched RetroAchievements games for PS1, PS2, N64, and SNES show their achievement counts, mode, and available sets. The N64 header also shows RetroAchievements points when available. PS3 and PS4 themes show counts for bronze, silver, gold, and platinum trophies. The Xbox 360 Blades theme shows achievement progress and Gamerscore separately. The headers adapt to the available space. Steam’s search, filters, and footer controls remain available. **Show Global Stats** is hidden in the library list for locally tracked PS3, PS4, and Xbox 360 games.
 
 <table>
   <tr><th>PS3 style · The Last of Us</th><th>PS4 style · Bloodborne</th><th>Blades style · Gears of War</th></tr>

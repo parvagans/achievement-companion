@@ -6,7 +6,7 @@ import { formatNativeSteamPercent, readNativeSteamLocale, type NativeSteamLocale
 const emptyAttribute = "data-ac-playstation-empty-section";
 const setAttribute = "data-ac-playstation-achievement-set";
 const paneFor = (platform: string) => `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="${platform}"]`;
-const playStationPane = `:is(${["ps2", "ps3", "ps4"].map(paneFor).join(",")})`;
+const playStationPane = `:is(${["ps1", "ps2", "ps3", "ps4"].map(paneFor).join(",")})`;
 const setPane = `:is(${playStationPane}, ${paneFor("n64")}, ${paneFor("snes")})`;
 const overlay = `[${NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY}]`;
 const page = `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}]`;
@@ -51,6 +51,19 @@ ${paneFor("snes")}, [data-ac-native-achievement-hero="snes"] {
   --ac-set-reflection: #f0def64f;
   --ac-set-open-reflection: #ad8ee1;
   --ac-set-symbol: #ecddfb;
+}
+${paneFor("ps1")}, [data-ac-native-achievement-hero="ps1"] {
+  --ac-hero-track: linear-gradient(#1b272d, #34454a);
+  --ac-hero-fill: linear-gradient(180deg, #dae7e15e, transparent 50%), linear-gradient(90deg, #337e6d, #69b49c);
+  --ac-hero-fill-highlight: inset 0 1px #bcdfd0c2;
+  --ac-set-glass:
+    linear-gradient(180deg, #d0e7e31c 0 2%, #b1c8cc2b 4% 5%, transparent 5.5%),
+    linear-gradient(179deg, #4c5b61, #334247 41%, #2a383d);
+  --ac-set-edge: #84959bab;
+  --ac-set-open-edge: #aad2c7;
+  --ac-set-reflection: #c8dbda66;
+  --ac-set-open-reflection: #75b59f;
+  --ac-set-symbol: #c9e2dd;
 }
 ${paneFor("ps2")}, [data-ac-native-achievement-hero="ps2"] {
   --ac-hero-track: linear-gradient(#080a20, #141434);
@@ -266,7 +279,7 @@ export function observeNativeConsoleAchievementList(pane: HTMLElement, platform:
 
     if (!dirty) return;
     dirty = false;
-    if (platform === "ps2" || platform === "n64" || platform === "snes") {
+    if (platform === "ps1" || platform === "ps2" || platform === "n64" || platform === "snes") {
       const searches = pane.querySelectorAll('[style*="--min-width: 15%"] input');
       const toolbar = [...searches].map(input => input.closest('[style*="--min-width: 15%"]')?.parentElement)
         .find(candidate => candidate?.matches('[style*="--wrap: nowrap"]'));

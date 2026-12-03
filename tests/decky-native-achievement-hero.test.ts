@@ -153,7 +153,7 @@ test("only themed native group labels use the Steam bar fraction and restore the
       dataset: { index: "0" }, querySelector: () => header, toggleAttribute: () => undefined,
     }],
   } as unknown as HTMLElement;
-  for (const platform of ["steam", "blades", "ps2", "ps3", "ps4", "n64", "snes"] as const) {
+  for (const platform of ["steam", "blades", "ps1", "ps2", "ps3", "ps4", "n64", "snes"] as const) {
     const active = platform !== "steam" && platform !== "blades";
     const stop = observeNativeConsoleAchievementList(pane, platform);
     assert.equal(attributes.get("data-ac-playstation-achievement-set"), active ? "expanded" : undefined);
@@ -172,7 +172,7 @@ test("all console styles share Steam row focus and class changes skip virtual li
       toggleAttribute: (name: string, value: boolean) => value ? markers.add(name) : markers.delete(name),
     };
   }
-  for (const platform of ["ps2", "ps3", "ps4", "blades", "n64", "snes"] as const) {
+  for (const platform of ["ps1", "ps2", "ps3", "ps4", "blades", "n64", "snes"] as const) {
     const first = { ...node(), matches: () => true };
     const second = { ...node(), matches: () => true };
     const controller = { closest: () => first };
