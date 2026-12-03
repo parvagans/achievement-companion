@@ -46,6 +46,7 @@ from backend.rpcs3_trophies import load_rpcs3_shortcut_game_info, load_rpcs3_sho
 from backend.shadps4_trophies import load_shadps4_shortcut_game_info, load_shadps4_shortcut_trophies
 from backend.xenia_achievements import load_xenia_shortcut_achievements, load_xenia_shortcut_game_info
 from backend.steam_shortcuts import load_steam_account_shortcut, load_steam_shortcut_metadata as _load_steam_shortcut_metadata
+from backend.steam_hardware import SteamHardware, get_steam_hardware
 from backend.ra_hash import load_steam_shortcut_rom_hash as _load_steam_shortcut_rom_hash
 from backend.ra_hash import parse_pcsx2_optical_target
 from backend.storage import build_corrupt_backup_path as _build_corrupt_backup_path
@@ -276,6 +277,9 @@ def _request_json(
 
 
 class Plugin:
+  async def get_native_steam_hardware(self) -> SteamHardware:
+    return get_steam_hardware()
+
   async def _request_ra(self, *, path: str, query, auth_query, handled_http_statuses: set[int]) -> Any:
     scheduler = getattr(self, "_ra_requests", None)
     if scheduler is None:

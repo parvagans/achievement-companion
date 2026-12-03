@@ -16,6 +16,7 @@ PLUGIN_FRONTEND_ENTRY_RELATIVE_PATH = Path("dist/index.js")
 PLUGIN_BACKEND_ENTRY_RELATIVE_PATH = Path("main.py")
 INSTALL_DIAGNOSTIC_RELATIVE_PATH = Path("INSTALL_DIAGNOSTIC.txt")
 DETERMINISTIC_ZIP_TIMESTAMP = (1980, 1, 1, 0, 0, 0)
+LINUX_HELPER_SCRIPTS = frozenset({Path("bin/ac-rpcs3-iso"), Path("bin/ac-rpcs3-artwork"), Path("bin/ac-xenia")})
 PACKAGE_RELEASE_COMMAND = "pnpm package:release"
 EXPECTED_DECK_INSTALL_FOLDER = f"/home/deck/homebrew/plugins/{PLUGIN_ARCHIVE_ROOT}"
 REQUIRED_FRONTEND_MARKERS: tuple[str, ...] = (
@@ -44,6 +45,7 @@ REQUIRED_RELATIVE_PATHS: tuple[Path, ...] = (
   Path("py_modules/backend/provider_config.py"),
   Path("py_modules/backend/diagnostics.py"),
   Path("py_modules/backend/steam_shortcuts.py"),
+  Path("py_modules/backend/steam_hardware.py"),
   Path("py_modules/backend/emulator_storage.py"),
   Path("py_modules/backend/rpcs3_trophies.py"),
   Path("py_modules/backend/shadps4_trophies.py"),
@@ -129,7 +131,11 @@ def _copy_required_file(root_dir: Path, stage_dir: Path, relative_path: Path) ->
 
   destination_path = stage_dir / relative_path
   destination_path.parent.mkdir(parents=True, exist_ok=True)
-  shutil.copy2(source_path, destination_path)
+  if relative_path in LINUX_HELPER_SCRIPTS:
+    # Linux reads the shebang directly and treats a trailing carriage return as part of the command.
+    destination_path.write_bytes(source_path.read_bytes().replace(b"\r\n", b"\n"))
+  else:
+    shutil.copy2(source_path, destination_path)
 
 
 def get_dist_runtime_file_paths(root_dir: Path = ROOT_DIR) -> list[Path]:
@@ -345,7 +351,7 @@ def create_release_zip(
       archive_entry = zipfile.ZipInfo(archive_name, date_time=DETERMINISTIC_ZIP_TIMESTAMP)
       archive_entry.compress_type = zipfile.ZIP_DEFLATED
       archive_entry.create_system = 3
-      executable = file_path.relative_to(stage_dir) in {Path("bin/ac-rhash"), Path("bin/ac-rpcs3-iso"), Path("bin/ac-rpcs3-artwork"), Path("bin/ac-xenia")}
+      executable = file_path.relative_to(stage_dir) in LINUX_HELPER_SCRIPTS | {Path("bin/ac-rhash")}
       archive_entry.external_attr = (0o100755 if executable else 0o100644) << 16
       archive.writestr(archive_entry, file_path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
 

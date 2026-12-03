@@ -10,6 +10,7 @@ from pathlib import Path
 from package_release import (
   FORBIDDEN_FRONTEND_MARKERS,
   INSTALL_DIAGNOSTIC_RELATIVE_PATH,
+  LINUX_HELPER_SCRIPTS,
   PLUGIN_ARCHIVE_ROOT,
   REQUIRED_FRONTEND_MARKERS,
   ROOT_DIR,
@@ -28,6 +29,7 @@ EXPECTED_RELEASE_ARCHIVE_NAMES = {
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/http.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/diagnostics.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/steam_shortcuts.py",
+  f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/steam_hardware.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/emulator_storage.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/rpcs3_trophies.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/shadps4_trophies.py",
@@ -95,10 +97,15 @@ def get_expected_dist_archive_names(root_dir: Path = ROOT_DIR) -> set[str]:
 def verify_release_zip_payload(zip_path: Path) -> None:
   with zipfile.ZipFile(zip_path) as archive:
     names = set(archive.namelist())
-    for name in ("ac-rhash", "ac-rpcs3-iso", "ac-rpcs3-artwork", "ac-xenia"):
-      helper = archive.getinfo(f"{PLUGIN_ARCHIVE_ROOT}/bin/{name}")
+    for path in sorted(LINUX_HELPER_SCRIPTS | {Path("bin/ac-rhash")}):
+      helper = archive.getinfo(f"{PLUGIN_ARCHIVE_ROOT}/{path.as_posix()}")
       if helper.create_system != 3 or (helper.external_attr >> 16) & 0o111 != 0o111:
-        raise RuntimeError(f"Packaged {name} helper is missing Unix executable permissions.")
+        raise RuntimeError(f"Packaged {path.name} helper is missing Unix executable permissions.")
+      if path in LINUX_HELPER_SCRIPTS:
+        with archive.open(helper) as content:
+          shebang = content.readline()
+          if not shebang.startswith(b"#!") or not shebang.endswith(b"\n") or shebang.endswith(b"\r\n"):
+            raise RuntimeError(f"Packaged {path.name} helper must use Linux line endings.")
 
   expected_names = EXPECTED_RELEASE_ARCHIVE_NAMES | get_expected_dist_archive_names()
   missing_names = sorted(expected_names - names)
