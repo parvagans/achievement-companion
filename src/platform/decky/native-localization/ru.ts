@@ -232,6 +232,7 @@ export const russian = {
   durationDays: "{count} дн.",
   durationHours: "{count} ч",
   durationMinutes: "{count} мин",
+  xeniaAchievementUnlocked: "Достижение получено",
   psnOnlineId: "Сетевой идентификатор PSN",
   psnSignIn: "Войти в PlayStation",
   psnGetToken: "Получить токен PlayStation",

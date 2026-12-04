@@ -45,7 +45,7 @@ from backend.secrets import load_secret_api_key as _provider_load_secret_api_key
 from backend.secrets import save_secret_api_key as _provider_save_secret_api_key
 from backend.rpcs3_trophies import load_rpcs3_shortcut_game_info, load_rpcs3_shortcut_trophies
 from backend.shadps4_trophies import load_shadps4_shortcut_game_info, load_shadps4_shortcut_trophies
-from backend.xenia_achievements import load_xenia_shortcut_achievements, load_xenia_shortcut_game_info
+from backend.xenia_achievements import XeniaToastReader, load_xenia_shortcut_achievements, load_xenia_shortcut_game_info
 from backend.steam_shortcuts import load_steam_account_shortcut, load_steam_shortcut_metadata as _load_steam_shortcut_metadata
 from backend.steam_hardware import SteamHardware, get_steam_hardware
 from backend.ra_hash import load_steam_shortcut_rom_hash as _load_steam_shortcut_rom_hash
@@ -913,6 +913,19 @@ class Plugin:
 
   async def get_xenia_shortcut_achievements(self, payload: dict[str, Any]) -> dict[str, Any]:
     return await self._get_local_shortcut_data(payload, load_xenia_shortcut_achievements, provider="xenia")
+
+  async def get_xenia_achievement_toast_progress(self, payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+      return {"status": "unmatched"}
+    app_id, viewer, launch = (payload.get(key) for key in ("appid", "steamId64", "launch"))
+    if not all(isinstance(value, str) for value in (app_id, viewer, launch)):
+      return {"status": "unmatched"}
+    reader = getattr(self, "_xenia_toast_reader", None)
+    if reader is None:
+      reader = XeniaToastReader()
+      self._xenia_toast_reader = reader
+    home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
+    return await asyncio.to_thread(reader.read, app_id, viewer, launch, home=home)
 
   async def get_shadps4_shortcut_trophies(self, payload: dict[str, Any]) -> dict[str, Any]:
     def load(app_id: str, steam_id: str, *, home: Path) -> dict[str, Any]:

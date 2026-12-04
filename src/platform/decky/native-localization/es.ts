@@ -232,6 +232,7 @@ export const spanish = {
   durationDays: "{count} d",
   durationHours: "{count} h",
   durationMinutes: "{count} min",
+  xeniaAchievementUnlocked: "Logro desbloqueado",
   psnOnlineId: "ID online de PSN",
   psnSignIn: "Iniciar sesión en PlayStation",
   psnGetToken: "Obtener token de PlayStation",

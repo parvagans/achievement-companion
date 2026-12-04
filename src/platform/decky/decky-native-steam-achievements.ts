@@ -41,6 +41,7 @@ import {
   subscribeDeckyXeniaLibraryProjection,
 } from "./providers/xenia/library-projection";
 import { loadDeckyXeniaNativeProjection, xeniaNativeAchievementQueryAdapter, type DeckyXeniaNativeProjection } from "./providers/xenia/native-projection";
+import { startXeniaAchievementToasts } from "./providers/xenia/achievement-toast";
 import {
   isNativeSteamShortcutOverview,
   toNativeSteamAchievementProgressPercentage,
@@ -515,6 +516,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     accountRevision?: number;
   }
   const runningAchievements = new Map<number, RunningAchievements>();
+  const xeniaToasts = new Map<number, () => void>();
   const gameLifetimeStates = new Map<number, boolean>();
   const pendingRunningStarts = new Set<number>();
   let overlayDetailsPatched = false;
@@ -1345,7 +1347,12 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   }
 
   function startRunningAchievements(appId: number, shortcut?: RunningLocalShortcut, ps2Optical?: boolean): void {
-    if (!overlayDetailsPatched || !isShortcutAppId(runtime, appId) || runningAchievements.has(appId)) return;
+    if (!isShortcutAppId(runtime, appId)) return;
+    shortcut ??= runningLocalShortcut(appId);
+    if (shortcut?.provider === "xenia" && !xeniaToasts.has(appId)) {
+      xeniaToasts.set(appId, startXeniaAchievementToasts(appId, currentSteamViewer, gameLifetimeStates.get(appId) === true));
+    }
+    if (!overlayDetailsPatched || runningAchievements.has(appId)) return;
     const session: RunningAchievements = {
       queries: createSteamAchievementQueryProjection(),
       ps2Optical: shortcut === undefined && (ps2Optical ?? isPs2OpticalLaunch(appId)),
@@ -1353,7 +1360,6 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     runningAchievements.set(appId, session);
     if (libraryQueryAppId === appId) clearLibraryAchievementQueries();
     installNativeOverlayPinning();
-    shortcut ??= runningLocalShortcut(appId);
     if (shortcut !== undefined) {
       session.local ??= { ...shortcut };
       localAchievementQueries.clear();
@@ -2094,6 +2100,8 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     if (gameLifetimeStates.get(appId) === event.bRunning) return;
     gameLifetimeStates.set(appId, event.bRunning);
     if (!event.bRunning) {
+      xeniaToasts.get(appId)?.();
+      xeniaToasts.delete(appId);
       const session = runningAchievements.get(appId);
       if (session !== undefined) {
         runningAchievements.delete(appId);
@@ -2172,6 +2180,8 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     unsubscribePsn();
     unsubscribePsnAccount();
     unsubscribeRunningPresence();
+    for (const stop of xeniaToasts.values()) stop();
+    xeniaToasts.clear();
     for (const [appId, session] of runningAchievements) clearRunningProjection(appId, session);
     runningAchievements.clear();
     gameLifetimeHandle?.unregister();

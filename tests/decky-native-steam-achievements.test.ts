@@ -115,6 +115,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     const localEmulatorDiagnostics = [];
     let rpcs3Response;
     const xeniaRequests = [];
+    const xeniaToastRequests = [];
     let xeniaResponse;
     const ps4Requests = [];
     let ps4Response;
@@ -302,6 +303,10 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
         if (route === "get_xenia_shortcut_achievements") {
           xeniaRequests.push(payload);
           return xeniaResponse;
+        }
+        if (route === "get_xenia_achievement_toast_progress") {
+          xeniaToastRequests.push(payload);
+          return { status: "disabled" };
         }
         if (route !== "get_rpcs3_shortcut_trophies") return undefined;
         rpcs3Requests.push(payload);
@@ -979,6 +984,12 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.doesNotMatch(renderNativeMyAchievements(xeniaId, "76561198000000003"), /Gamerscore/u);
     assert.doesNotMatch(renderNativeMyAchievements(xeniaId, steamViewer, "/library/app/:appid/achievements/global"), /Gamerscore/u);
     assert.equal(personalStore.GetMyAchievements(xeniaId).data.achieved["xenia:4D53085B:0"].bAchieved, true);
+    lifetimeListener({ unAppID: xeniaId, bRunning: true });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(xeniaToastRequests.length, 1, "Xenia launches start a dedicated eligibility check");
+    assert.equal(xeniaToastRequests[0].appid, String(xeniaId));
+    assert.equal(xeniaToastRequests[0].steamId64, steamViewer);
+    lifetimeListener({ unAppID: xeniaId, bRunning: false });
     assert.doesNotMatch(renderToStaticMarkup(achievementSection.type({ details: xeniaDetails })), /Gamerscore/u);
     window.location.pathname = "/library/app/" + xeniaId;
     steamViewer = "76561198000000002";

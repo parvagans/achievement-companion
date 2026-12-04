@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -77,17 +78,16 @@ def _portable_root(launcher: Path, home: Path) -> Path:
   return root
 
 
-def _profile_config(root: Path, home: Path) -> tuple[Path, bytes, str | None]:
+def _profile_config(root: Path, home: Path) -> tuple[Path, bytes, dict]:
   config = _local_path(root / "xenia-canary.config.toml", home)
   if config != root / "xenia-canary.config.toml":
     raise ValueError("Unsupported Xenia configuration link.")
   before = _stable_read(config, _MAX_CONFIG_SIZE)
   document = tomllib.loads(before.decode("utf-8-sig"))
-  profile = _selected_profile(document)
   storage = document.get("Storage", {})
   if not isinstance(storage, dict) or storage.get("storage_root") or storage.get("content_root"):
     raise ValueError("Custom Xenia storage is unsupported.")
-  return config, before, profile
+  return config, before, document
 
 
 def _verified_launch(home: Path, launcher: Path, media: Path) -> tuple[Path, Path, Path]:
@@ -96,8 +96,12 @@ def _verified_launch(home: Path, launcher: Path, media: Path) -> tuple[Path, Pat
   return home, _portable_root(launcher, home), _local_path(media, home)
 
 
+def _profile_gpd_path(root: Path, profile: str, title_id: str) -> Path:
+  return root / "content" / profile / "FFFE07D1" / "00010000" / profile / f"{title_id}.gpd"
+
+
 def _profile_gpd(home: Path, root: Path, profile: str, title_id: str) -> bytes:
-  expected = root / "content" / profile / "FFFE07D1" / "00010000" / profile / f"{title_id}.gpd"
+  expected = _profile_gpd_path(root, profile, title_id)
   progress = _local_path(expected, home)
   if progress != expected:
     raise ValueError("Linked Xenia profile data is unsupported.")
@@ -106,7 +110,8 @@ def _profile_gpd(home: Path, root: Path, profile: str, title_id: str) -> bytes:
 
 def _read_achievements(home: Path, launcher: Path, media: Path) -> dict:
   home, root, media = _verified_launch(home, launcher, media)
-  config, before, profile = _profile_config(root, home)
+  config, before, document = _profile_config(root, home)
+  profile = _selected_profile(document)
   tool_dir = Path(__file__).resolve().parent
   media_reader = runpy.run_path(str(tool_dir / "ac-xenia-media.py"))
   identity = _stamp(media.stat())
@@ -139,6 +144,66 @@ def _read_achievements(home: Path, launcher: Path, media: Path) -> dict:
   return {"status": "ready", "titleId": title_id, **model}
 
 
+def _watch_stamp(path: Path) -> tuple | None:
+  try:
+    return _stamp(path.lstat())
+  except FileNotFoundError:
+    return None
+
+
+def _read_toast_progress(home: Path, launcher: Path, media: Path) -> dict:
+  home, root, media = _verified_launch(home, launcher, media)
+  media_stamp = _stamp(media.stat())
+  config_stamp = _watch_stamp(root / "xenia-canary.config.toml")
+  config, before, document = _profile_config(root, home)
+  profile = _selected_profile(document)
+  if profile is None:
+    return {"status": "unavailable"}
+  tool_dir = Path(__file__).resolve().parent
+  title_id = runpy.run_path(str(tool_dir / "ac-xenia-media.py"))["read_title_id"](media)
+  if not isinstance(title_id, str) or not re.fullmatch(r"[0-9A-F]{8}", title_id):
+    raise ValueError("Invalid Xenia title ID.")
+  override = root / "config" / f"{title_id}.config.toml"
+  override_stamp = _watch_stamp(override)
+  ui = document.get("UI", {})
+  if not isinstance(ui, dict):
+    raise ValueError("Invalid Xenia UI settings.")
+  setting = ui.get("show_achievement_notification")
+  if override_stamp is not None:
+    if _local_path(override, home) != override:
+      raise ValueError("Linked Xenia game configuration.")
+    game = tomllib.loads(_stable_read(override, _MAX_CONFIG_SIZE).decode("utf-8-sig"))
+    override_ui = game.get("UI", {})
+    if not isinstance(override_ui, dict):
+      raise ValueError("Invalid Xenia game UI settings.")
+    game_storage = game.get("Storage", {})
+    game_profiles = game.get("Profiles", {})
+    if (not isinstance(game_storage, dict) or game_storage.get("storage_root") or game_storage.get("content_root")
+        or not isinstance(game_profiles, dict)
+        or ("logged_profile_slot_0_xuid" in game_profiles and _selected_profile(game) != profile)):
+      return {"status": "disabled"}
+    setting = override_ui.get("show_achievement_notification", setting)
+  if setting is not False:
+    return {"status": "disabled"}
+  progress_path = _profile_gpd_path(root, profile, title_id)
+  progress_stamp = _watch_stamp(progress_path)
+  rows = []
+  if progress_stamp is not None:
+    data = _profile_gpd(home, root, profile, title_id)
+    parse = runpy.run_path(str(tool_dir / "ac-xenia-gpd.py"))["parse_gpd"]
+    rows = parse(data, expected_title_id=title_id, include_artwork=False)["achievements"]
+  watches = [(config, config_stamp), (override, override_stamp), (media, media_stamp), (progress_path, progress_stamp)]
+  if _stable_read(config, _MAX_CONFIG_SIZE) != before or any(_watch_stamp(path) != stamp for path, stamp in watches):
+    return {"status": "unavailable"}
+  return {
+    "status": "ready",
+    "source": hashlib.sha256(f"{progress_path}\n{media_stamp}".encode()).hexdigest(),
+    "achievements": [{key: value for key, value in row.items() if key != "description" and key != "hidden"} for row in rows],
+    # Internal to the backend reader. The Decky RPC returns only the public fields above.
+    "watch": [(str(path), stamp) for path, stamp in watches],
+  }
+
+
 def _read_game_info(home: Path, launcher: Path, media: Path) -> dict:
   home, root, media = _verified_launch(home, launcher, media)
   tool_dir = Path(__file__).resolve().parent
@@ -152,7 +217,8 @@ def _read_game_info(home: Path, launcher: Path, media: Path) -> dict:
   # The XEX identity and version are available before the emulator creates a
   # profile. The optional title name and icon come from the selected profile only.
   try:
-    config, before, profile = _profile_config(root, home)
+    config, before, document = _profile_config(root, home)
+    profile = _selected_profile(document)
     if profile is not None:
       parse_game_info = runpy.run_path(str(tool_dir / "ac-xenia-gpd.py"))["parse_gpd_game_info"]
       profile_metadata = parse_game_info(
@@ -172,6 +238,8 @@ def _read_game_info(home: Path, launcher: Path, media: Path) -> dict:
 def _main() -> int:
   if len(sys.argv) == 5 and sys.argv[4] == "--game-info":
     read = _read_game_info
+  elif len(sys.argv) == 5 and sys.argv[4] == "--toast-progress":
+    read = _read_toast_progress
   elif len(sys.argv) == 4:
     read = _read_achievements
   else:

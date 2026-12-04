@@ -6,6 +6,7 @@ import re
 import shlex
 import stat
 import subprocess
+import threading
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -85,7 +86,7 @@ def _shortcut_launch(shortcut: Mapping[str, Any]) -> tuple[Path, Path] | None:
   return launcher, media
 
 
-def _load_xenia_shortcut(app_id: str, steam_id64: str, *, home: Path, game_info: bool) -> dict[str, Any]:
+def _load_xenia_shortcut(app_id: str, steam_id64: str, *, home: Path, option: str = "") -> dict[str, Any]:
   if not re.fullmatch(r"[0-9]{10}", app_id) or not (1 << 31) <= int(app_id) < (1 << 32):
     return {"status": "unmatched"}
   if not re.fullmatch(r"[0-9]{17}", steam_id64):
@@ -107,8 +108,8 @@ def _load_xenia_shortcut(app_id: str, steam_id64: str, *, home: Path, game_info:
       return {"status": "unavailable"}
     sanitize_backend_runtime_environment()
     command = [str(interpreter), "-I", "-B", str(_HELPER), str(home), *map(str, launch)]
-    if game_info:
-      command.append("--game-info")
+    if option:
+      command.append(option)
     result = subprocess.run(
       command,
       stdin=subprocess.DEVNULL,
@@ -122,7 +123,7 @@ def _load_xenia_shortcut(app_id: str, steam_id64: str, *, home: Path, game_info:
     response = json.loads(result.stdout)
     if not isinstance(response, dict) or _find_shortcut(home, account_id, int(app_id)) != shortcut:
       return {"status": "unavailable"}
-    if game_info and response.get("status") == "ready":
+    if option == "--game-info" and response.get("status") == "ready":
       response["appId"] = int(app_id)
     return response
   except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
@@ -131,9 +132,57 @@ def _load_xenia_shortcut(app_id: str, steam_id64: str, *, home: Path, game_info:
 
 def load_xenia_shortcut_achievements(app_id: str, steam_id64: str, *, home: Path) -> dict[str, Any]:
   """Read the local progress for a verified shortcut of the requested Steam account."""
-  return _load_xenia_shortcut(app_id, steam_id64, home=home, game_info=False)
+  return _load_xenia_shortcut(app_id, steam_id64, home=home)
 
 
 def load_xenia_shortcut_game_info(app_id: str, steam_id64: str, *, home: Path) -> dict[str, Any]:
   """Read local game metadata for a verified shortcut of the requested Steam account."""
-  return _load_xenia_shortcut(app_id, steam_id64, home=home, game_info=True)
+  return _load_xenia_shortcut(app_id, steam_id64, home=home, option="--game-info")
+
+
+def _watch_stamp(path: Path) -> list[int] | None:
+  try:
+    return list(_file_stamp(path.lstat()))
+  except FileNotFoundError:
+    return None
+
+
+class XeniaToastReader:
+  """Stat-only checks until the verified profile or launch inputs change."""
+
+  def __init__(self) -> None:
+    self._lock = threading.Lock()
+    self._watch: dict[tuple[Path, str, str, str], list[tuple[Path, list[int] | None]]] = {}
+
+  def read(self, app_id: str, viewer: str, launch: str, *, home: Path) -> dict:
+    if (not re.fullmatch(r"[0-9]{10}", app_id) or not (1 << 31) <= int(app_id) < (1 << 32)
+        or not re.fullmatch(r"[0-9]{17}", viewer) or not re.fullmatch(r"[0-9]{13}:[0-9]{1,9}", launch)):
+      return {"status": "unmatched"}
+    account = int(viewer) - _STEAM_INDIVIDUAL_ID_BASE
+    if not 0 < account < (1 << 32):
+      return {"status": "unmatched"}
+    key = (home, app_id, viewer, launch)
+    with self._lock:
+      try:
+        watch = self._watch.get(key)
+        if watch is not None and all(_watch_stamp(path) == stamp for path, stamp in watch):
+          return {"status": "unchanged"}
+        shortcut_files = [
+          home.joinpath(*parts, str(account), "config", "shortcuts.vdf")
+          for parts in _STEAM_USERDATA_ROOT_CANDIDATES
+        ]
+        scoped_watch = [(path, _watch_stamp(path)) for path in shortcut_files]
+        result = _load_xenia_shortcut(app_id, viewer, home=home, option="--toast-progress")
+        raw_watch = result.pop("watch", None)
+        if result.get("status") != "ready":
+          return result
+        if not isinstance(raw_watch, list) or len(raw_watch) != 4:
+          return {"status": "unavailable"}
+        if any(_watch_stamp(path) != stamp for path, stamp in scoped_watch):
+          return {"status": "unavailable"}
+        if key not in self._watch and len(self._watch) >= 8:
+          self._watch.pop(next(iter(self._watch)))
+        self._watch[key] = scoped_watch + [(Path(path), stamp) for path, stamp in raw_watch]
+        return result
+      except (OSError, ValueError, TypeError):
+        return {"status": "unavailable"}

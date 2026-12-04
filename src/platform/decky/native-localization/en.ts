@@ -230,6 +230,7 @@ export const english = {
   durationDays: "{count}d",
   durationHours: "{count}h",
   durationMinutes: "{count}m",
+  xeniaAchievementUnlocked: "Achievement unlocked",
   psnOnlineId: "PSN Online ID",
   psnSignIn: "Sign in to PlayStation",
   psnGetToken: "Get PlayStation token",

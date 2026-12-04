@@ -232,6 +232,7 @@ export const german = {
   durationDays: "{count} T.",
   durationHours: "{count} Std.",
   durationMinutes: "{count} Min.",
+  xeniaAchievementUnlocked: "Erfolg freigeschaltet",
   psnOnlineId: "PSN-Online-ID",
   psnSignIn: "Bei PlayStation anmelden",
   psnGetToken: "PlayStation-Token abrufen",

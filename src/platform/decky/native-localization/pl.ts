@@ -232,6 +232,7 @@ export const polish = {
   durationDays: "{count} d.",
   durationHours: "{count} godz.",
   durationMinutes: "{count} min",
+  xeniaAchievementUnlocked: "Osiągnięcie odblokowane",
   psnOnlineId: "Identyfikator online PSN",
   psnSignIn: "Zaloguj się do PlayStation",
   psnGetToken: "Pobierz token PlayStation",

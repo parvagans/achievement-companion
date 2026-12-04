@@ -94,6 +94,46 @@ class XeniaBackendTests(unittest.TestCase):
       str(APP_ID), str(STEAM_ID_BASE + account), home=self.home,
     )
 
+  def _toast_read(self, reader: xenia_achievements.XeniaToastReader, launch: str = "1781234567000:1") -> dict:
+    return reader.read(str(APP_ID), str(STEAM_ID_BASE + ACCOUNT_A), launch, home=self.home)
+
+  def test_toast_watches_verified_progress_without_reading_artwork_or_reopening_unchanged_files(self) -> None:
+    config = self.config.read_text() + "\n[UI]\nshow_achievement_notification = false\n"
+    self.config.write_text(config)
+    reader = xenia_achievements.XeniaToastReader()
+    empty = self._toast_read(reader)
+    self.assertEqual(empty["status"], "ready")
+    self.assertEqual(empty["achievements"], [])
+    self.assertNotIn("watch", empty)
+    self.assertNotIn(PROFILE_A, str(empty))
+    with patch.object(xenia_achievements.subprocess, "run") as process:
+      self.assertEqual(self._toast_read(reader), {"status": "unchanged"})
+      process.assert_not_called()
+
+    self._write_gpd(PROFILE_A, TITLE_A, [
+      (1, 1, _achievement(1, flags=0x20008, image=1)), (2, 1, _png()),
+      (1, 2, _achievement(2, flags=0x8)),
+    ])
+    earned = self._toast_read(reader)
+    self.assertEqual(earned["source"], empty["source"])
+    self.assertEqual([row["unlocked"] for row in earned["achievements"]], [True, False])
+    self.assertNotIn("iconUrl", earned["achievements"][0])
+    self.assertEqual(self._toast_read(reader), {"status": "unchanged"})
+
+  def test_toast_requires_explicit_off_and_respects_the_title_override(self) -> None:
+    reader = xenia_achievements.XeniaToastReader()
+    self.assertEqual(self._toast_read(reader), {"status": "disabled"})
+    global_config = self.config.read_text() + "\n[UI]\nshow_achievement_notification = true\n"
+    self.config.write_text(global_config)
+    self.assertEqual(self._toast_read(reader), {"status": "disabled"})
+    game_config = self.root / "config" / f"{TITLE_A}.config.toml"
+    game_config.parent.mkdir()
+    game_config.write_text("[UI]\nshow_achievement_notification = false\n")
+    self.assertEqual(self._toast_read(reader)["status"], "ready")
+    self.config.write_text(global_config.replace("true", "false"))
+    game_config.write_text("[UI]\nshow_achievement_notification = true\n")
+    self.assertEqual(self._toast_read(reader), {"status": "disabled"})
+
   def test_game_info_before_profile_initialization_uses_verified_media(self) -> None:
     self.game_a.write_bytes(xex(int(TITLE_A, 16), version=0x10000304))
     self._select_profile("0000000000000000")
