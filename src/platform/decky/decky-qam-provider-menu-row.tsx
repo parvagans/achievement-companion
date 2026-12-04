@@ -1,7 +1,7 @@
 import { Focusable, gamepadDialogClasses } from "@decky/ui";
 import type { ReactNode, RefCallback } from "react";
 import { scrollDeckyFocusTargetIntoView } from "./decky-focus-scroll";
-import { achievementCompanionQamTheme as theme } from "./decky-qam-theme";
+import { achievementCompanionQamTheme as theme, qamPanelFocusRing } from "./decky-qam-theme";
 
 interface ProviderMenuRowProps {
   readonly label: string;
@@ -101,9 +101,9 @@ export function DeckyQamProviderMenuStyles(): JSX.Element {
     }
     [data-ac-qam-provider-settings] [data-ac-qam-provider-menu-row]:is(.gpfocus, :focus-visible) {
       background: ${theme.surface.focusedContentCard};
-      outline: 2px solid ${theme.color.textPrimary};
-      outline-offset: -2px;
-      box-shadow: inset 0 0 0 4px ${theme.color.background};
+      outline: ${qamPanelFocusRing.outline};
+      outline-offset: ${qamPanelFocusRing.outlineOffset}px;
+      box-shadow: ${qamPanelFocusRing.boxShadow};
     }
     [data-ac-qam-provider-settings] .ac-qam-menu-icon {
       display: grid;

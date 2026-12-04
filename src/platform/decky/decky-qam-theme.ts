@@ -233,6 +233,13 @@ export function getQamCompactFocusControlStyle(): CSSProperties {
   };
 }
 
+/** Inset ring for QAM controls that share the panel's text and surface roles. */
+export const qamPanelFocusRing = {
+  outline: `2px solid ${achievementCompanionQamTheme.color.textPrimary}`,
+  outlineOffset: -2,
+  boxShadow: `inset 0 0 0 4px ${achievementCompanionQamTheme.color.background}`,
+} satisfies CSSProperties;
+
 /** A focus glow for controls whose own background and semantic border must remain visible. */
 export function getQamCompactFocusRingStyle(focused: boolean): CSSProperties {
   return { boxShadow: focused ? achievementCompanionQamTheme.focus.compactShadow : "none" };

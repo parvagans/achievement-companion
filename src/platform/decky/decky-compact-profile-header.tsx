@@ -8,13 +8,14 @@ import { DeckyRetroAchievementsActiveGameDot } from "./decky-retroachievements-a
 import { scrollDeckyFocusTargetToTop } from "./decky-focus-scroll";
 import { DeckyNativeProviderMenuButton } from "./decky-native-provider-menu-button";
 import { useDeckyVisualFocusState } from "./decky-visual-focus-state";
-import { achievementCompanionQamTheme as theme, getQamCompactFocusControlStyle } from "./decky-qam-theme";
+import { achievementCompanionQamTheme as theme, getQamCompactFocusControlStyle, qamPanelFocusRing } from "./decky-qam-theme";
 
 interface DeckyCompactProfileHeaderProps {
   readonly identity: NormalizedProfile["identity"];
   readonly providerName: string;
   readonly refreshedAt: number | undefined;
   readonly currentGame?: boolean;
+  readonly quietSection?: boolean;
   readonly native?: boolean;
   readonly onActivate: () => void;
   readonly onCancel: () => void;
@@ -51,7 +52,8 @@ export function DeckyCompactProfileHeader(props: DeckyCompactProfileHeaderProps)
 }
 
 function ThemedCompactProfileHeader({
-  identity, providerName, refreshedAt, currentGame = false, onActivate, onCancel, targetProps, pinnedTargetProps, onOpenPinned,
+  identity, providerName, refreshedAt, currentGame = false, quietSection = false,
+  onActivate, onCancel, targetProps, pinnedTargetProps, onOpenPinned,
 }: DeckyCompactProfileHeaderProps): JSX.Element {
   const ref = useRef<HTMLDivElement | null>(null);
   const generation = useRef(0);
@@ -73,19 +75,24 @@ function ThemedCompactProfileHeader({
   };
   const blur = (): void => { generation.current += 1; setFocused(false); };
   const initials = identity.displayName.trim().split(/\s+/u).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("") || "AC";
+  const heading = currentGame ? "Current Game" : "Continue Playing";
   return <div data-ac-compact-profile-header style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", alignItems: "center", gap: 8, minWidth: 0, width: "100%" }}>
-    <div data-ac-compact-game-heading style={{ minWidth: 0, whiteSpace: "nowrap", color: theme.color.accent, fontSize: theme.type.compact.heading, fontWeight: 850, letterSpacing: "0.055em", lineHeight: 1.2 }}>
-      {currentGame ? <DeckyRetroAchievementsActiveGameDot /> : null}{currentGame ? "CURRENT GAME" : "CONTINUE PLAYING"}
+    <div data-ac-compact-game-heading style={{ minWidth: 0, overflowWrap: "anywhere", color: quietSection ? theme.color.textSecondary : theme.color.accent,
+      fontSize: theme.type.compact.heading, fontWeight: quietSection ? theme.type.weight.strong : 850,
+      letterSpacing: quietSection ? undefined : "0.055em", whiteSpace: quietSection ? undefined : "nowrap", lineHeight: 1.2 }}>
+      {currentGame ? <DeckyRetroAchievementsActiveGameDot /> : null}{quietSection ? heading : heading.toUpperCase()}
     </div>
     <Focusable flow-children="left-right" noFocusRing tabIndex={-1} style={{ display: "flex", gap: 4, width: 80, minWidth: 80, maxWidth: 80 }}>
-    <PinnedShortcut targetProps={pinnedTargetProps} onOpen={onOpenPinned} onCancel={onCancel} />
+    <PinnedShortcut targetProps={pinnedTargetProps} onOpen={onOpenPinned} onCancel={onCancel} quietSection={quietSection} />
     <Focusable noFocusRing role="button" tabIndex={0} aria-label={`Open ${providerName} profile full-screen for ${identity.displayName}`} onOKActionDescription="Open Profile"
       preferredFocus={targetProps.preferredFocus} ref={(node) => { ref.current = node; targetProps.elementRef?.(node); }}
       onActivate={activate} onClick={activate} onCancel={onCancel} onFocus={focus} onGamepadFocus={focus} onBlur={blur} onGamepadBlur={blur}
       style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", justifySelf: "end", gap: 6,
         width: 38, minWidth: 38, maxWidth: 38, height: 38, minHeight: 38, maxHeight: 38, flex: "0 0 auto", whiteSpace: "nowrap", lineHeight: 1.2, padding: 0, boxSizing: "border-box",
-        borderRadius: theme.radius.small, border: "1px solid transparent", background: "transparent",
-        color: theme.color.textPrimary, fontSize: theme.type.compact.metadata, fontWeight: 700, ...(focused ? getQamCompactFocusControlStyle() : {}) }}>
+        borderRadius: theme.radius.small, border: `1px solid ${quietSection ? theme.color.borderSubtle : "transparent"}`,
+        background: quietSection ? (focused ? theme.surface.focusedContentCard : theme.surface.card) : "transparent",
+        color: theme.color.textPrimary, fontSize: theme.type.compact.metadata, fontWeight: 700,
+        ...(focused ? (quietSection ? qamPanelFocusRing : getQamCompactFocusControlStyle()) : {}) }}>
       <span data-ac-compact-profile-avatar aria-hidden="true" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center",
         width: 24, minWidth: 24, maxWidth: 24, height: 24, minHeight: 24, maxHeight: 24, flex: "0 0 24px", boxSizing: "border-box",
         borderRadius: theme.radius.small, background: theme.surface.contentStat, color: theme.color.textPrimary, fontSize: theme.type.compact.caption, lineHeight: 1 }}>
@@ -99,7 +106,9 @@ function ThemedCompactProfileHeader({
   </div>;
 }
 
-function PinnedShortcut({ targetProps, onOpen, onCancel }: { targetProps: DeckyCompactUpNextFocusTargetProps; onOpen: (anchor: HTMLDivElement) => void; onCancel: () => void }): JSX.Element {
+function PinnedShortcut({ targetProps, onOpen, onCancel, quietSection }: {
+  targetProps: DeckyCompactUpNextFocusTargetProps; onOpen: (anchor: HTMLDivElement) => void; onCancel: () => void; quietSection: boolean;
+}): JSX.Element {
   const ref = useRef<HTMLDivElement | null>(null);
   const [focused, setFocused] = useState(false);
   useDeckyVisualFocusState(ref, setFocused);
@@ -107,7 +116,10 @@ function PinnedShortcut({ targetProps, onOpen, onCancel }: { targetProps: DeckyC
   return <Focusable noFocusRing role="button" tabIndex={0} aria-label="Pinned Achievements" onOKActionDescription="Pinned Achievements" preferredFocus={targetProps.preferredFocus}
     ref={(node) => { ref.current = node; targetProps.elementRef?.(node); }} onActivate={activate} onClick={activate} onCancel={onCancel}
     onGamepadFocus={() => { setFocused(true); if (ref.current) { scrollDeckyFocusTargetToTop(ref.current); targetProps.onFocused(ref.current); } }} onGamepadBlur={() => setFocused(false)}
-    style={{ width: 38, minWidth: 38, maxWidth: 38, height: 38, minHeight: 38, maxHeight: 38, flex: "0 0 38px", display: "grid", placeItems: "center", padding: 0, boxSizing: "border-box", border: "1px solid transparent", borderRadius: theme.radius.small, background: "transparent", color: theme.color.textPrimary, ...(focused ? getQamCompactFocusControlStyle() : {}) }}>
+    style={{ width: 38, minWidth: 38, maxWidth: 38, height: 38, minHeight: 38, maxHeight: 38, flex: "0 0 38px", display: "grid", placeItems: "center",
+      padding: 0, boxSizing: "border-box", border: `1px solid ${quietSection ? theme.color.borderSubtle : "transparent"}`, borderRadius: theme.radius.small,
+      background: quietSection ? (focused ? theme.surface.focusedContentCard : theme.surface.card) : "transparent",
+      color: theme.color.textPrimary, ...(focused ? (quietSection ? qamPanelFocusRing : getQamCompactFocusControlStyle()) : {}) }}>
     <span aria-hidden="true" style={{ display: "flex", width: 20, minWidth: 20, maxWidth: 20, height: 20, minHeight: 20, maxHeight: 20, flex: "0 0 20px" }}><DeckyUpNextPinIcon size={20} /></span>
   </Focusable>;
 }

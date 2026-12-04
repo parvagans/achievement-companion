@@ -68,8 +68,8 @@ test("RA points and completion passive focus matches Steam game information card
   assert.equal(raRecipes.compactProfile.focusableMetric(true).boxShadow, getQamPassiveCardFocusStyle(true).boxShadow);
   assert.notEqual(raRecipes.compactProfile.focusableMetric(true).boxShadow, steamTheme.focus.compactShadow);
   assert.equal(raRecipes.compactProfile.focusableMetric(false).boxShadow, "none");
+  assert.equal(raRecipes.compactProfile.completionCard.border, raRecipes.compactProfile.metric().border);
   for (const kind of ["beaten", "mastered"] as const) {
-    assert.equal(raRecipes.compactProfile.completionCard(kind).border, `2px solid ${raRecipes.gameAward[kind].border}`);
     assert.equal(raRecipes.gameIcon.frame(40, kind).border, `1px solid ${raRecipes.gameAward[kind].metalDark}`);
     assert.match(String(raRecipes.gameIcon.frame(40, kind).background), /linear-gradient/u);
   }

@@ -192,7 +192,7 @@ function CompactAction({
 function Section({ title, children }: { readonly title: string; readonly children: ReactNode }): JSX.Element {
   return (
     <section style={raRecipes.compactProfile.section}>
-      <div style={raRecipes.compactProfile.sectionTitle}>{title}</div>
+      <h2 style={raRecipes.compactProfile.sectionTitle}>{title}</h2>
       {children}
     </section>
   );
@@ -220,7 +220,7 @@ function OverviewMetric({
       {metric.detail !== undefined ? <span style={raRecipes.compactProfile.metricDetail}>{metric.detail}</span> : null}
     </div>
   );
-  if (!focusable) return <div style={raRecipes.compactProfile.metric(mode, wide)}>{content}</div>;
+  if (!focusable) return <div style={raRecipes.compactProfile.metric(wide)}>{content}</div>;
   const focus = (element: HTMLElement): void => {
     setFocused(true);
     element.scrollIntoView({ block: "center", inline: "nearest" });
@@ -240,7 +240,8 @@ function OverviewMetric({
       onFocus={(event) => focus(event.currentTarget)}
       onGamepadFocus={(event) => focus(event.currentTarget as HTMLElement)}
       onBlur={() => setFocused(false)}
-      style={{ ...raRecipes.compactProfile.metric(mode, wide), ...raRecipes.compactProfile.focusableMetric(focused) }}
+      onGamepadBlur={() => setFocused(false)}
+      style={{ ...raRecipes.compactProfile.metric(wide), ...raRecipes.compactProfile.focusableMetric(focused) }}
     >
       {content}
     </Focusable>
@@ -270,7 +271,7 @@ function CompletionCard({
       </div>
     </>
   );
-  if (kind === "mastered") return <div style={raRecipes.compactProfile.completionCard(kind)}>{content}</div>;
+  if (kind === "mastered") return <div style={raRecipes.compactProfile.completionCard}>{content}</div>;
   const focus = (element: HTMLElement): void => {
     setFocused(true);
     element.scrollIntoView({ block: "center", inline: "nearest" });
@@ -290,7 +291,8 @@ function CompletionCard({
       onFocus={(event) => focus(event.currentTarget)}
       onGamepadFocus={(event) => focus(event.currentTarget as HTMLElement)}
       onBlur={() => setFocused(false)}
-      style={{ ...raRecipes.compactProfile.completionCard(kind), ...raRecipes.compactProfile.focusableMetric(focused) }}
+      onGamepadBlur={() => setFocused(false)}
+      style={{ ...raRecipes.compactProfile.completionCard, ...raRecipes.compactProfile.focusableMetric(focused) }}
     >
       {content}
     </Focusable>
@@ -766,7 +768,7 @@ export function DeckyRetroAchievementsCompactProfile({
       ) : null}
 
       <section style={raRecipes.compactProfile.section}>
-        <DeckyCompactProfileHeader native={settings.theme === "ac-steam-decky"} identity={profile.identity} providerName="RetroAchievements" refreshedAt={refreshedAt}
+        <DeckyCompactProfileHeader native={settings.theme === "ac-steam-decky"} quietSection identity={profile.identity} providerName="RetroAchievements" refreshedAt={refreshedAt}
           currentGame={activeGame !== undefined} onActivate={onOpenProfile} onCancel={onCancel} targetProps={targetProps({ kind: "profile" })}
           pinnedTargetProps={targetProps({ kind: "pinned-shortcut" })}
           onOpenPinned={(anchor) => openDeckyPinnedAchievementsModal({ providerId: "retroachievements", onClose: () => { requestDeckySteamGamepadFocusAfterMount(anchor); } })} />
@@ -803,22 +805,24 @@ export function DeckyRetroAchievementsCompactProfile({
       </Section>
 
       <Section title="Game Completion">
-        <div style={raRecipes.compactProfile.completionGrid}>
-          <CompletionCard kind="beaten" label="Beaten" count={beaten} onCancel={onCancel} targetProps={targetProps({ kind: "beaten" })} />
-          <CompletionCard kind="mastered" label="Mastered" count={mastered} />
-        </div>
-        {completion !== undefined ? (
-          <div style={raRecipes.compactProfile.progressCard}>
-            <div style={raRecipes.compactProfile.progressHeader}>
-              <span style={raRecipes.compactProfile.progressLabel}>Achievement Completion</span>
-              <span style={raRecipes.compactProfile.progressValue}>{completion}%</span>
-            </div>
-            <DeckyCompletionProgressBar compact percent={completion} />
+        <div style={raRecipes.compactProfile.completionPanel}>
+          <div style={raRecipes.compactProfile.completionGrid}>
+            <CompletionCard kind="beaten" label="Beaten" count={beaten} onCancel={onCancel} targetProps={targetProps({ kind: "beaten" })} />
+            <CompletionCard kind="mastered" label="Mastered" count={mastered} />
           </div>
-        ) : null}
+          {completion !== undefined ? (
+            <div style={raRecipes.compactProfile.progressCard}>
+              <div style={raRecipes.compactProfile.progressHeader}>
+                <span style={raRecipes.compactProfile.progressLabel}>Achievement Completion</span>
+                <span style={raRecipes.compactProfile.progressValue}>{completion}%</span>
+              </div>
+              <DeckyCompletionProgressBar compact percent={completion} showCaption={false} />
+            </div>
+          ) : null}
+        </div>
       </Section>
 
-      <DeckyCompactCalendarDisclosure providerId="retroachievements" weeks={settings.retroAchievementsCompactActivityCalendarWeeks} selectedDay={selectedActivityDay}
+      <DeckyCompactCalendarDisclosure providerId="retroachievements" quietHeading weeks={settings.retroAchievementsCompactActivityCalendarWeeks} selectedDay={selectedActivityDay}
         onClear={() => { setSelectedActivityDay(undefined); setDeckyRetroAchievementsCompactActivityDay(undefined); }} onCancel={onCancel}
         targetProps={targetProps({ kind: "calendar-toggle" })} clearTargetProps={targetProps({ kind: "calendar-clear" })}>
         <ActivityCalendar
