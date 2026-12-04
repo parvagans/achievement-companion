@@ -13,18 +13,17 @@ interface DeckyNativeProviderMenuPageProps {
   readonly onBack: () => void;
   readonly onOpenPage: (page: "appearance" | "updates") => void;
   readonly onProviderSettings: (onClose: () => void) => void;
-  readonly onOpenWhatsNew: (onClose: () => void) => void;
+  readonly onOpenLatestRelease: () => void;
   readonly onOpenGitHub: () => void;
   readonly onOpenKoFi: () => void;
 }
 
 export function DeckyNativeProviderMenuPage({
   destination, appearance, onBack, onOpenPage, onProviderSettings,
-  onOpenWhatsNew, onOpenGitHub, onOpenKoFi,
+  onOpenLatestRelease, onOpenGitHub, onOpenKoFi,
 }: DeckyNativeProviderMenuPageProps): JSX.Element {
   const surface = useRef<HTMLDivElement>(null);
   const focusTarget = useRef<HTMLElement | null>(null);
-  const newsTarget = useRef<HTMLElement | null>(null);
   const settingsTarget = useRef<HTMLElement | null>(null);
   const setFocusTarget = (element: HTMLElement | null): void => { focusTarget.current = element; };
   const { page } = destination;
@@ -49,8 +48,7 @@ export function DeckyNativeProviderMenuPage({
             preferredFocus={returnFocus === "updates"} elementRef={returnFocus === "updates" ? setFocusTarget : undefined} />
         </PanelSection>
         <PanelSection title="About">
-          <DeckyNativeProviderMenuButton label="What's New" elementRef={element => { newsTarget.current = element; }}
-            onSelect={() => onOpenWhatsNew(() => requestDeckySteamGamepadFocusAfterMount(newsTarget.current))} />
+          <DeckyNativeProviderMenuButton label="What's New" link onSelect={onOpenLatestRelease} />
           <DeckyNativeProviderMenuButton label="Star on GitHub" link onSelect={onOpenGitHub} />
           <DeckyNativeProviderMenuButton label="Support on Ko-fi" link onSelect={onOpenKoFi} />
         </PanelSection>

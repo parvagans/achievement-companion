@@ -25,6 +25,16 @@ TITLE_B = "454109C9"
 
 
 class XeniaBackendTests(unittest.TestCase):
+  def test_local_chime_is_optional_and_bounded(self) -> None:
+    chime = self.home / "xbox-360-unlock.mp3"
+    self.assertIsNone(xenia_achievements.load_xenia_unlock_chime(self.home))
+    chime.write_bytes(b"not audio")
+    self.assertIsNone(xenia_achievements.load_xenia_unlock_chime(self.home))
+    chime.write_bytes(b"ID3" + b"\0" * (128 * 1024))
+    self.assertIsNone(xenia_achievements.load_xenia_unlock_chime(self.home))
+    chime.write_bytes(b"ID3\0")
+    self.assertEqual(xenia_achievements.load_xenia_unlock_chime(self.home), "data:audio/mpeg;base64,SUQzAA==")
+
   def setUp(self) -> None:
     directory = tempfile.TemporaryDirectory()
     self.addCleanup(directory.cleanup)

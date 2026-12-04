@@ -28,6 +28,8 @@ import {
   GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_OPTIONS,
   GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS,
   NATIVE_STEAM_LANGUAGE_OPTIONS,
+  EMULATOR_TOAST_MODES,
+  type EmulatorToastMode,
   type NativeSteamLanguage,
   type GamePageUpNextPreview,
   type AchievementCompanionSettings,
@@ -86,6 +88,7 @@ import { shouldRefreshDashboardOnEntry } from "./dashboard-refresh";
 import { useRetroAchievementsConnectionState } from "./providers/retroachievements/connection";
 import { useSteamConnectionState } from "./providers/steam/connection";
 import { readDeckySettings, saveDeckySettings, useDeckySettings } from "./decky-settings";
+import { nativeSteamText } from "./native-localization";
 import { DeckyAppearanceSettingsRow, DeckyAppearanceSettingsRowsStyle, renderAppearanceDropdownValue } from "./decky-appearance-settings-row";
 import { DeckyResetAppearanceButton } from "./decky-reset-appearance-button";
 import {
@@ -153,7 +156,6 @@ import {
   shouldRequestDeckyProviderInitialFocus,
 } from "./decky-provider-initial-focus";
 import { steamRecipes, steamTheme } from "./steam-theme";
-import { openDeckyWhatsNewModal } from "./decky-whats-new-modal";
 import { DeckyUpdateSettingsPanel } from "./decky-update-settings-panel";
 import { DeckyNativeProviderMenuButton, NATIVE_QAM_FIELD_INDENT } from "./decky-native-provider-menu-button";
 import { DeckyNativeProviderMenuPage } from "./decky-native-provider-menu-page";
@@ -173,6 +175,10 @@ type ProviderLauncherTone = "connected" | "setup" | "neutral";
 
 const ACHIEVEMENT_COMPANION_GITHUB_URL = "https://github.com/parvagans/achievement-companion";
 const ACHIEVEMENT_COMPANION_KOFI_URL = "https://ko-fi.com/parvagans";
+
+function openDeckyLatestRelease(): void {
+  DeckyNavigation.NavigateToExternalWeb(`${ACHIEVEMENT_COMPANION_GITHUB_URL}/releases/latest`);
+}
 
 const ACHIEVEMENT_COMPANION_THEME_DROPDOWN_OPTIONS = [
   { data: "ac-arcade", label: "Arcade" },
@@ -636,6 +642,39 @@ function NativeSteamLanguageDropdown({ value, native = false }: {
         const nativeSteamLanguage = NATIVE_STEAM_LANGUAGE_OPTIONS.find((option) => option === data);
         if (nativeSteamLanguage !== undefined && nativeSteamLanguage !== value) {
           void saveDeckySettings({ ...readDeckySettings(), nativeSteamLanguage });
+        }
+      }}
+    />
+  </DeckyAppearanceSettingsRow>;
+}
+
+function EmulatorToastDropdown({ value, native = false }: {
+  readonly value: EmulatorToastMode;
+  readonly native?: boolean;
+}): JSX.Element {
+  const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
+  const label = nativeSteamText("emulatorToastMode");
+  const labels = {
+    off: nativeSteamText("emulatorToastOff"),
+    ac: nativeSteamText("emulatorToastAc"),
+    steam: nativeSteamText("emulatorToastSteam"),
+  };
+  return <DeckyAppearanceSettingsRow native={native}>
+    <DropdownItem
+      {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
+      layout="inline"
+      bottomSeparator={native ? "standard" : "none"}
+      childrenContainerWidth="max"
+      label={label}
+      description={nativeSteamText("emulatorToastHelp")}
+      selectedOption={value}
+      menuLabel={label}
+      onMenuWillOpen={openGuardedMenu}
+      rgOptions={EMULATOR_TOAST_MODES.map(data => ({ data, label: labels[data] }))}
+      onChange={({ data }) => {
+        const emulatorToastMode = EMULATOR_TOAST_MODES.find(option => option === data);
+        if (emulatorToastMode !== undefined && emulatorToastMode !== value) {
+          void saveDeckySettings({ ...readDeckySettings(), emulatorToastMode });
         }
       }}
     />
@@ -2097,13 +2136,14 @@ function DeckyBootstrapStateBridge(): JSX.Element {
             <DeckyNativeProviderMenuPage destination={compactNavigation} onBack={returnFromCompactDestination}
               onOpenPage={page => setDeckyCompactNavigation({ kind: "provider-menu", page })}
               onProviderSettings={onClose => openDeckyNativeProviderSettingsModal({ onClose })}
-              onOpenWhatsNew={openDeckyWhatsNewModal}
+              onOpenLatestRelease={openDeckyLatestRelease}
               onOpenGitHub={() => DeckyNavigation.NavigateToExternalWeb(ACHIEVEMENT_COMPANION_GITHUB_URL)}
               onOpenKoFi={() => DeckyNavigation.NavigateToExternalWeb(ACHIEVEMENT_COMPANION_KOFI_URL)}
               appearance={<>
                 <PanelSection><ThemeDropdown selectedTheme={settings.theme} native onThemeSaved={returnToLegacyAppearance} /></PanelSection>
                 <PanelSection title="Game Page Badge"><GamePageBadgeSettingsFields settings={settings} native /></PanelSection>
                 <PanelSection><NativeSteamLanguageDropdown value={settings.nativeSteamLanguage} native /></PanelSection>
+                <PanelSection><EmulatorToastDropdown value={settings.emulatorToastMode} native /></PanelSection>
                 <PanelSection><DeckyResetAppearanceButton compact native onReset={() => returnToLegacyAppearance(readDeckySettings().theme)} /></PanelSection>
               </>}
             />
@@ -2253,6 +2293,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                       </PanelSectionRow>
                       {gamePageBadgeSettingsExpanded ? <GamePageBadgeSettingsFields settings={settings} /> : null}
                       <NativeSteamLanguageDropdown value={settings.nativeSteamLanguage} />
+                      <EmulatorToastDropdown value={settings.emulatorToastMode} />
                       <DeckyResetAppearanceButton compact />
                     </div>
                   </PanelSection>
@@ -2270,10 +2311,10 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                         <ProviderLauncherCard
                           providerId="news"
                           iconSrc={undefined}
-                          label="Whats New"
-                          ariaLabel="Open Whats New"
+                          label="What's New"
+                          ariaLabel="Open latest release on GitHub"
                           onFocused={() => setProviderListHasReceivedFocus(true)}
-                          onClick={() => openDeckyWhatsNewModal()}
+                          onClick={openDeckyLatestRelease}
                         />
                         <div data-ac-qam-updates="true" style={{ width: "100%", minWidth: 0 }}>
                           <PluginSettingsDisclosure

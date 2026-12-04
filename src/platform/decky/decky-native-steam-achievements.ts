@@ -42,6 +42,7 @@ import {
 } from "./providers/xenia/library-projection";
 import { loadDeckyXeniaNativeProjection, xeniaNativeAchievementQueryAdapter, type DeckyXeniaNativeProjection } from "./providers/xenia/native-projection";
 import { startXeniaAchievementToasts } from "./providers/xenia/achievement-toast";
+import { startRpcs3TrophyToasts } from "./providers/rpcs3/trophy-toast";
 import {
   isNativeSteamShortcutOverview,
   toNativeSteamAchievementProgressPercentage,
@@ -64,7 +65,7 @@ import { invalidateDeckyRetroAchievementsGameProgress, loadDeckyGameDetailState,
 import { getDeckyAccountRevision } from "./decky-account-revision";
 import { deckyDiagnosticLogger } from "./decky-diagnostic-logger";
 import { corroborateDeckyRaPresenceLaunch, deckyRaPresence, notifyDeckyRaPresenceLifecycle, stopDeckyRaPresence } from "./decky-retroachievements-presence";
-import { readDeckySettings } from "./decky-settings";
+import { readDeckySettings, subscribeDeckySettings } from "./decky-settings";
 import { DeckyNativeUpNext, NATIVE_UP_NEXT_TAB_ID, withNativeUpNextTab } from "./decky-native-up-next";
 import { cancelNativeAchievementJump, readNativeAchievementJumpReturn, registerNativeAchievementNavigation } from "./decky-native-achievement-jump";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
@@ -516,7 +517,8 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     accountRevision?: number;
   }
   const runningAchievements = new Map<number, RunningAchievements>();
-  const xeniaToasts = new Map<number, () => void>();
+  const emulatorToasts = new Map<number, { shortcut: RunningLocalShortcut; stop?: () => void }>();
+  let toastMode = readDeckySettings().emulatorToastMode;
   const gameLifetimeStates = new Map<number, boolean>();
   const pendingRunningStarts = new Set<number>();
   let overlayDetailsPatched = false;
@@ -1346,11 +1348,35 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     }
   }
 
+  function startEmulatorToasts(appId: number, shortcut: RunningLocalShortcut, allowFirstSnapshot: boolean) {
+    if (toastMode === "off") return undefined;
+    if (shortcut.provider === "xenia") {
+      return startXeniaAchievementToasts(appId, currentSteamViewer, allowFirstSnapshot, toastMode);
+    }
+    if (shortcut.provider === "rpcs3") {
+      return startRpcs3TrophyToasts(appId, currentSteamViewer, allowFirstSnapshot, toastMode, shortcut.opticalDisc);
+    }
+    return undefined;
+  }
+
+  const unsubscribeToastMode = subscribeDeckySettings(() => {
+    const nextMode = readDeckySettings().emulatorToastMode;
+    if (nextMode === toastMode) return;
+    toastMode = nextMode;
+    for (const [appId, entry] of emulatorToasts) {
+      entry.stop?.();
+      const stop = startEmulatorToasts(appId, entry.shortcut, false);
+      if (stop === undefined) delete entry.stop;
+      else entry.stop = stop;
+    }
+  });
+
   function startRunningAchievements(appId: number, shortcut?: RunningLocalShortcut, ps2Optical?: boolean): void {
     if (!isShortcutAppId(runtime, appId)) return;
     shortcut ??= runningLocalShortcut(appId);
-    if (shortcut?.provider === "xenia" && !xeniaToasts.has(appId)) {
-      xeniaToasts.set(appId, startXeniaAchievementToasts(appId, currentSteamViewer, gameLifetimeStates.get(appId) === true));
+    if ((shortcut?.provider === "xenia" || shortcut?.provider === "rpcs3") && !emulatorToasts.has(appId)) {
+      const stop = startEmulatorToasts(appId, shortcut, gameLifetimeStates.get(appId) === true);
+      emulatorToasts.set(appId, { shortcut, ...(stop === undefined ? {} : { stop }) });
     }
     if (!overlayDetailsPatched || runningAchievements.has(appId)) return;
     const session: RunningAchievements = {
@@ -2100,8 +2126,8 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     if (gameLifetimeStates.get(appId) === event.bRunning) return;
     gameLifetimeStates.set(appId, event.bRunning);
     if (!event.bRunning) {
-      xeniaToasts.get(appId)?.();
-      xeniaToasts.delete(appId);
+      emulatorToasts.get(appId)?.stop?.();
+      emulatorToasts.delete(appId);
       const session = runningAchievements.get(appId);
       if (session !== undefined) {
         runningAchievements.delete(appId);
@@ -2180,8 +2206,9 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     unsubscribePsn();
     unsubscribePsnAccount();
     unsubscribeRunningPresence();
-    for (const stop of xeniaToasts.values()) stop();
-    xeniaToasts.clear();
+    unsubscribeToastMode();
+    for (const entry of emulatorToasts.values()) entry.stop?.();
+    emulatorToasts.clear();
     for (const [appId, session] of runningAchievements) clearRunningProjection(appId, session);
     runningAchievements.clear();
     gameLifetimeHandle?.unregister();

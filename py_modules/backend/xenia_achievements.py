@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -35,6 +36,26 @@ class _XeniaLaunch:
 
 def _file_stamp(info: os.stat_result) -> tuple[int, int, int, int, int]:
   return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def load_xenia_unlock_chime(settings: Path) -> str | None:
+  """Load an optional personal chime from the plugin's settings directory."""
+  chime = settings / "xbox-360-unlock.mp3"
+  limit = 128 * 1024
+  flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+  try:
+    if chime.is_symlink():
+      return None
+    with os.fdopen(os.open(chime, flags), "rb") as stream:
+      info = os.fstat(stream.fileno())
+      if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or not 4 <= info.st_size <= limit:
+        return None
+      data = stream.read(limit + 1)
+  except OSError:
+    return None
+  if len(data) != info.st_size or not (data.startswith(b"ID3") or data[0] == 0xFF and data[1] & 0xE0 == 0xE0):
+    return None
+  return "data:audio/mpeg;base64," + base64.b64encode(data).decode("ascii")
 
 
 def _find_shortcut(home: Path, account_id: int, app_id: int) -> Mapping[str, Any] | None:

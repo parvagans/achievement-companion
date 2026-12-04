@@ -45,7 +45,7 @@ from backend.secrets import load_secret_api_key as _provider_load_secret_api_key
 from backend.secrets import save_secret_api_key as _provider_save_secret_api_key
 from backend.rpcs3_trophies import load_rpcs3_shortcut_game_info, load_rpcs3_shortcut_trophies
 from backend.shadps4_trophies import load_shadps4_shortcut_game_info, load_shadps4_shortcut_trophies
-from backend.xenia_achievements import XeniaToastReader, load_xenia_shortcut_achievements, load_xenia_shortcut_game_info
+from backend.xenia_achievements import XeniaToastReader, load_xenia_shortcut_achievements, load_xenia_shortcut_game_info, load_xenia_unlock_chime
 from backend.steam_shortcuts import load_steam_account_shortcut, load_steam_shortcut_metadata as _load_steam_shortcut_metadata
 from backend.steam_hardware import SteamHardware, get_steam_hardware
 from backend.ra_hash import load_steam_shortcut_rom_hash as _load_steam_shortcut_rom_hash
@@ -876,8 +876,19 @@ class Plugin:
       return {"ok": False, "failure": {"category": cause.category, **({"statusCode": cause.status_code} if cause.status_code is not None else {})}}
 
   async def get_rpcs3_shortcut_trophies(self, payload: dict[str, Any]) -> dict[str, Any]:
+    return await self._rpcs3_shortcut_trophies(payload)
+
+  async def get_rpcs3_achievement_toast_progress(self, payload: dict[str, Any]) -> dict[str, Any]:
+    revision = payload.get("revision") if isinstance(payload, dict) else None
+    if not isinstance(revision, str) or (revision and not re.fullmatch(r"[a-f0-9]{64}", revision)):
+      return {"status": "unavailable"}
+    return await self._rpcs3_shortcut_trophies(payload, toast_revision=revision)
+
+  async def _rpcs3_shortcut_trophies(
+    self, payload: dict[str, Any], *, toast_revision: str | None = None,
+  ) -> dict[str, Any]:
     use_disc = isinstance(payload, dict) and payload.get("useSavedDiscMatch") is True
-    verify_running_disc = use_disc and payload.get("verifyRunningDisc") is True
+    verify_running_disc = use_disc and (payload.get("verifyRunningDisc") is True or toast_revision == "")
 
     def load(app_id: str, steam_id: str, *, home: Path) -> dict[str, Any]:
       saved = None
@@ -899,6 +910,7 @@ class Plugin:
       failures: list[str] = []
       result = load_rpcs3_shortcut_trophies(
         app_id, steam_id, home=home, saved_disc_identity=saved, diagnose=failures.append,
+        toast_revision=toast_revision,
       )
       if failures and re.fullmatch(r"[0-9]{1,10}", app_id):
         _log("info", "RPCS3 shortcut trophy result", appId=app_id,
@@ -909,10 +921,15 @@ class Plugin:
         return {"status": "unavailable", "reason": "running-disc-unverified"}
       return result
 
-    return await self._get_local_shortcut_data(payload, load, provider="rpcs3")
+    return await self._get_local_shortcut_data(
+      payload, load, provider="rpcs3", resource="achievements" if toast_revision is None else "achievement-toast",
+    )
 
   async def get_xenia_shortcut_achievements(self, payload: dict[str, Any]) -> dict[str, Any]:
     return await self._get_local_shortcut_data(payload, load_xenia_shortcut_achievements, provider="xenia")
+
+  async def get_xenia_unlock_chime(self) -> str | None:
+    return await asyncio.to_thread(load_xenia_unlock_chime, SETTINGS_PATH)
 
   async def get_xenia_achievement_toast_progress(self, payload: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(payload, dict):

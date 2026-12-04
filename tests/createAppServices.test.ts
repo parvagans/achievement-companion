@@ -3593,7 +3593,7 @@ test("compact provider menu nests native theme and badge settings under a sessio
   assert.match(source, /data-achievement-companion-plugin-settings-card="true"/u);
   assert.match(
     source,
-    /data-ac-qam-news-support-stack="true"[\s\S]*style=\{getChooserProviderListStyle\(\)\}[\s\S]*label="Whats New"[\s\S]*<QamSupportActions theme=\{settings\.theme\} \/>[\s\S]*<\/div>/u,
+    /data-ac-qam-news-support-stack="true"[\s\S]*style=\{getChooserProviderListStyle\(\)\}[\s\S]*label="What's New"[\s\S]*onClick=\{openDeckyLatestRelease\}[\s\S]*<QamSupportActions theme=\{settings\.theme\} \/>[\s\S]*<\/div>/u,
   );
   assert.match(source, /function getChooserProviderListStyle\(\)[\s\S]*gap: 10/u);
   assert.match(source, /data-ac-qam-support-actions="true"[\s\S]*flow-children="left-right"/u);

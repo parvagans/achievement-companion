@@ -1,82 +1,26 @@
 import type { ToastNotification } from "@decky/api";
+import { useLayoutEffect, useRef } from "react";
+// Sphere from Xbox 360's launch-era artwork, sourced from Audiobrain's project archive.
+import xbox360Sphere from "../../assets/achievement-badge/xbox-360-toast-sphere.png";
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
-import { deckyDiagnosticLogger } from "../../decky-diagnostic-logger";
 import { formatNativeSteamNumber, nativeSteamText as t } from "../../native-localization";
 
-const pollMs = 1_250;
-const unavailablePollMs = 3_000;
-const recentMs = 15_000;
-const durationMs = 4_200;
-const betweenToastsMs = 200;
-let sequence = 0;
+import type { EmulatorToastMode } from "@core/settings";
+import {
+  emulatorToastDurationMs as durationMs, emulatorToastGapMs as betweenToastsMs,
+  isUInt32, placeEmulatorToast, silentSteamToastType, startEmulatorAchievementToasts,
+  trackEmulatorUnlocks, type EmulatorUnlock,
+} from "../emulator-achievement-toast";
 
-interface XeniaUnlock {
+interface XeniaUnlock extends EmulatorUnlock {
   readonly id: number;
-  readonly title: string;
   readonly gamerscore: number;
-  readonly unlocked: boolean;
-  readonly unlockedAt?: number;
 }
 
-interface XeniaUnlockSnapshot {
-  readonly source: string;
-  readonly achievements: readonly XeniaUnlock[];
-}
+export const trackXeniaUnlocks = trackEmulatorUnlocks<XeniaUnlock>;
 
-function isUInt32(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 0xffff_ffff;
-}
-
-function isUnlock(row: unknown): row is XeniaUnlock {
-  if (typeof row !== "object" || row === null) return false;
-  const value = row as Partial<XeniaUnlock>;
-  return isUInt32(value.id) && isUInt32(value.gamerscore) && typeof value.unlocked === "boolean"
-    && typeof value.title === "string" && value.title.length <= 512
-    && (value.unlockedAt === undefined || isUInt32(value.unlockedAt));
-}
-
-function readSnapshot(result: unknown): XeniaUnlockSnapshot | undefined {
-  if (typeof result !== "object" || result === null) return undefined;
-  const { source, achievements } = result as Partial<XeniaUnlockSnapshot>;
-  if (typeof source !== "string" || !/^[0-9a-f]{64}$/u.test(source) || !Array.isArray(achievements)
-    || !achievements.every(isUnlock) || new Set(achievements.map(row => row.id)).size !== achievements.length) return undefined;
-  return { source, achievements };
-}
-
-export function trackXeniaUnlocks(startedAt: number, allowFirstSnapshot: boolean) {
-  const seen = new Set<number>();
-  const locked = new Set<number>();
-  let source: string | undefined;
-  let lastSample = startedAt;
-  return {
-    unchanged(now: number) { if (source !== undefined) lastSample = now; },
-    observe(snapshot: XeniaUnlockSnapshot, now: number): readonly XeniaUnlock[] {
-      const first = source === undefined;
-      const changed = !first && snapshot.source !== source;
-      if (changed) {
-        seen.clear();
-        locked.clear();
-      }
-      source = snapshot.source;
-      const canNotify = first ? allowFirstSnapshot : !changed;
-      const newUnlocks: XeniaUnlock[] = [];
-      for (const row of snapshot.achievements) {
-        if (!row.unlocked) {
-          locked.add(row.id);
-          continue;
-        }
-        if (seen.has(row.id)) continue;
-        seen.add(row.id);
-        const time = row.unlockedAt === undefined || row.unlockedAt === 0 ? undefined : row.unlockedAt * 1_000;
-        const fresh = time === undefined ? locked.has(row.id) && now - lastSample <= recentMs
-          : time >= Math.floor(startedAt / 1_000) * 1_000 && now - time <= recentMs && time <= now + 1_000
-            && (!first || time >= startedAt);
-        if (canNotify && fresh && row.title.trim() !== "") newUnlocks.push(row);
-      }
-      lastSample = now;
-      return newUnlocks.sort((a, b) => (a.unlockedAt ?? 0) - (b.unlockedAt ?? 0));
-    },
-  };
+function isUnlock(row: EmulatorUnlock): row is XeniaUnlock {
+  return isUInt32(row.id) && isUInt32((row as Partial<XeniaUnlock>).gamerscore);
 }
 
 const popup = ".DeckyGamepadUIPopupToast.ac-xenia-unlock-toast";
@@ -86,14 +30,17 @@ const toastCss = `
     pointer-events: none;
     box-sizing: border-box;
     position: relative;
+    inset-inline-start: -10px;
     display: grid;
-    grid-template-columns: 58px minmax(0, 1fr);
+    grid-template-columns: 52px minmax(0, 1fr);
     align-items: center;
     column-gap: 6px;
-    inline-size: min(394px, calc(100vw - 24px));
+    inline-size: max-content;
+    max-inline-size: min(412px, calc(100vw - 8px), 100%);
     min-block-size: 64px;
-    padding: 8px 18px 8px 8px;
-    border: 1px solid #9fa8a1;
+    padding: 8px 18px 8px 7px;
+    margin-inline: auto;
+    border: 2px solid #9fa8a1;
     border-radius: 999px;
     color: #f1f3ef;
     background:
@@ -104,11 +51,12 @@ const toastCss = `
   }
   ${popup} .ac-xenia-unlock-copy {
     min-width: 0;
+    padding-inline: 0;
     color: #f1f3ef;
     animation: ac-xenia-unlock-copy ${durationMs}ms ease-out both;
   }
-  ${popup} .ac-xenia-unlock-score { color: #cbf27a; }
-  ${popup} .ac-xenia-unlock-heading { color: #fcfdf9; font-weight: 650; }
+  ${popup} .ac-xenia-unlock-score { color: #dceaba; font-weight: 550; }
+  ${popup} .ac-xenia-unlock-heading { color: #fcfdf9; font-weight: 550; }
   ${popup} .ac-xenia-unlock-message {
     display: block;
     overflow: hidden;
@@ -117,27 +65,32 @@ const toastCss = `
   }
   .ac-xenia-unlock-mark {
     box-sizing: border-box;
-    display: grid;
-    place-items: center;
-    width: 38px;
-    height: 38px;
+    display: block;
+    position: relative;
+    width: 44px;
+    height: 44px;
     margin: auto;
-    border: 2px solid #9cc748;
     border-radius: 50%;
+    overflow: hidden;
     background:
-      radial-gradient(ellipse at 38% 14%, #fbfff6 1%, transparent 63%),
-      linear-gradient(154deg, #dce5d2 12%, #b4bdb2 46%, #737f75 85%);
-    color: #24401a;
-    font-size: 12px;
-    font-weight: 800;
-    box-shadow: inset 0 1px 0 #fafcf4, 0 0 0 1px #2c4420, 0 0 8px #c2ef666e;
+      conic-gradient(from -88deg, #82bd2a 0deg 84deg, #252b25 84deg 95deg, #858b85 95deg 173deg,
+        #252b25 173deg 184deg, #858b85 184deg 263deg, #252b25 263deg 275deg,
+        #858b85 275deg 349deg, #252b25 349deg 360deg);
+    box-shadow: 0 0 0 1px #202722, 0 0 6px #bdda5450;
+  }
+  .ac-xenia-unlock-mark::before {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border-radius: 50%;
+    background: url("${xbox360Sphere}") center / contain no-repeat;
   }
   ${popup} .ac-xenia-unlock-mark {
     position: absolute;
     inset-block-start: 50%;
-    inset-inline-start: 37px;
-    width: 43px;
-    height: 43px;
+    inset-inline-start: 34px;
+    width: 45px;
+    height: 45px;
     transform: translate(-50%, -50%);
     animation: ac-xenia-unlock-orb ${durationMs}ms cubic-bezier(.36, 0, .24, 1) both;
   }
@@ -153,9 +106,7 @@ const toastCss = `
   }
   @keyframes ac-xenia-unlock-orb {
     0%, 12%, 94%, 100% { inset-inline-start: 50%; }
-    24%, 79% { inset-inline-start: 37px; }
-    0%, 12%, 94%, 100% { border-color: #c6f575; }
-    24%, 79% { border-color: #9cc748; }
+    24%, 79% { inset-inline-start: 34px; }
   }
   @keyframes ac-xenia-unlock-copy {
     0%, 20%, 87%, 100% { opacity: 0; }
@@ -166,120 +117,67 @@ const toastCss = `
   }
 `;
 
-async function showXeniaAchievementToast(unlock: XeniaUnlock, isCurrent: () => boolean): Promise<ToastNotification | undefined> {
+function XeniaToastHeading({ playChime }: { readonly playChime: () => void }) {
+  const heading = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (!heading.current?.closest(popup)) return;
+    const restore = placeEmulatorToast(`
+      left: 50% !important;
+      right: auto !important;
+      bottom: 28px !important;
+      translate: -50% 0;
+      width: min(420px, calc(100vw - 24px)) !important;
+      height: 76px !important;
+      margin: 0 !important;
+    `);
+    playChime();
+    return restore;
+  }, [playChime]);
+  return <span ref={heading} className="ac-xenia-unlock-heading"><style>{toastCss}</style>{t("xeniaAchievementUnlocked")}</span>;
+}
+
+async function showXeniaAchievementToast(unlock: XeniaUnlock, isCurrent: () => boolean, mode: Exclude<EmulatorToastMode, "off">): Promise<ToastNotification | undefined> {
   const { toaster } = await import("@decky/api");
+  if (mode === "steam") {
+    return isCurrent() ? toaster.toast({
+      title: t("xeniaAchievementUnlocked"),
+      body: formatNativeSteamNumber(unlock.gamerscore) + "G · " + unlock.title,
+      duration: durationMs, showToast: true, playSound: true,
+    }) : undefined;
+  }
+  const sound = await callDeckyBackendMethod<string | null>("get_xenia_unlock_chime").catch(() => null);
   if (!isCurrent()) return undefined;
+  const hasLocalChime = typeof sound === "string" && /^data:audio\/mpeg;base64,[A-Za-z0-9+/]+={0,2}$/u.test(sound);
+  let played = false;
+  const playChime = () => {
+    if (!hasLocalChime || played || !isCurrent()) return;
+    played = true;
+    void new Audio(sound).play().catch(() => undefined);
+  };
   return toaster.toast({
-    title: <span className="ac-xenia-unlock-heading"><style>{toastCss}</style>{t("xeniaAchievementUnlocked")}</span>,
-    body: <span className="ac-xenia-unlock-message"><strong className="ac-xenia-unlock-score">{formatNativeSteamNumber(unlock.gamerscore)} G</strong> · {unlock.title}</span>,
-    logo: <span className="ac-xenia-unlock-mark" aria-hidden="true">AC</span>,
+    title: <XeniaToastHeading playChime={playChime} />,
+    body: <span className="ac-xenia-unlock-message"><strong className="ac-xenia-unlock-score">{formatNativeSteamNumber(unlock.gamerscore)}G</strong> · {unlock.title}</span>,
+    logo: <span className="ac-xenia-unlock-mark" aria-hidden="true" />,
     className: "ac-xenia-unlock-toast",
     contentClassName: "ac-xenia-unlock-copy",
     duration: durationMs,
     expiration: durationMs + betweenToastsMs,
     showToast: true,
-    playSound: true,
+    playSound: !hasLocalChime,
+    ...(hasLocalChime ? { sound: 0, eType: silentSteamToastType } : {}),
     showNewIndicator: false,
   });
 }
 
 export function startXeniaAchievementToasts(
   appId: number, currentViewer: () => string | undefined, allowFirstSnapshot: boolean,
+  mode: Exclude<EmulatorToastMode, "off"> = "ac",
 ): () => void {
-  const startedAt = Date.now();
-  const launch = `${startedAt}:${++sequence}`;
-  let disposed = false;
-  let viewer: string | undefined;
-  let tracker = trackXeniaUnlocks(startedAt, allowFirstSnapshot);
-  let source: string | undefined;
-  let queueRevision = 0;
-  let pollTimer: ReturnType<typeof setTimeout> | undefined;
-  let nextToast: ReturnType<typeof setTimeout> | undefined;
-  let notification: ToastNotification | undefined;
-  let showing = false;
-  let queue: XeniaUnlock[] = [];
-
-  function clearQueue() {
-    queueRevision++;
-    queue = [];
-    clearTimeout(nextToast);
-    notification?.dismiss();
-    notification = undefined;
-    showing = false;
-  }
-
-  function showNext() {
-    if (disposed || showing || viewer !== currentViewer()) return;
-    const unlock = queue.shift();
-    if (unlock === undefined) return;
-    showing = true;
-    const owner = viewer;
-    const revision = queueRevision;
-    const isCurrent = () => !disposed && revision === queueRevision && viewer === owner && currentViewer() === owner;
-    void showXeniaAchievementToast(unlock, isCurrent).then(shown => {
-      if (isCurrent()) notification = shown;
-      else shown?.dismiss();
-    }).catch(() => undefined);
-    nextToast = setTimeout(() => {
-      notification = undefined;
-      showing = false;
-      showNext();
-    }, durationMs + betweenToastsMs);
-  }
-
-  async function poll() {
-    if (disposed) return;
-    const owner = currentViewer();
-    if (owner !== viewer) {
-      if (viewer !== undefined) tracker = trackXeniaUnlocks(Date.now(), false);
-      viewer = owner;
-      source = undefined;
-      clearQueue();
-    }
-    let delay = unavailablePollMs;
-    if (owner !== undefined) {
-      try {
-        const result = await callDeckyBackendMethod<{ status?: string } | undefined>("get_xenia_achievement_toast_progress", {
-          appid: String(appId), steamId64: owner, launch,
-        });
-        if (disposed) return;
-        if (currentViewer() === owner) {
-          if (result?.status === "disabled" || result?.status === "unmatched") {
-            clearQueue();
-            return;
-          }
-          if (result?.status === "unchanged") {
-            tracker.unchanged(Date.now());
-            delay = pollMs;
-          } else if (result?.status === "ready") {
-            const snapshot = readSnapshot(result);
-            if (snapshot !== undefined) {
-              if (source !== undefined && source !== snapshot.source) clearQueue();
-              source = snapshot.source;
-              const unlocks = tracker.observe(snapshot, Date.now());
-              queue.push(...unlocks);
-              if (unlocks.length > 0) {
-                void deckyDiagnosticLogger.record({
-                  event: "resource_refresh_completed", providerId: "xenia", resource: "achievement-toast",
-                  entryPoint: "steam-overlay", appId: String(appId), source: "live",
-                });
-              }
-              showNext();
-              delay = pollMs;
-            }
-          }
-        }
-      } catch {
-        // A save may still be in flight, or Decky may be reconnecting.
-      }
-    }
-    if (!disposed) pollTimer = setTimeout(() => void poll(), delay);
-  }
-
-  void poll();
-  return () => {
-    disposed = true;
-    clearTimeout(pollTimer);
-    clearQueue();
-  };
+  return startEmulatorAchievementToasts({
+    appId, currentViewer, allowFirstSnapshot, providerId: "xenia", readRow: isUnlock,
+    load: (viewer, launch) => callDeckyBackendMethod("get_xenia_achievement_toast_progress", {
+      appid: String(appId), steamId64: viewer, launch,
+    }),
+    show: (unlock, isCurrent) => showXeniaAchievementToast(unlock, isCurrent, mode),
+  });
 }

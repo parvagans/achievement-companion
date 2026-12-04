@@ -9,7 +9,10 @@ import shlex
 import stat
 import struct
 import subprocess
+import time
 from binascii import crc32
+from functools import lru_cache
+from hashlib import sha256
 from itertools import islice
 from pathlib import Path
 from typing import Any, Callable, Mapping, NamedTuple
@@ -516,9 +519,11 @@ def _game_directory(game_path: Path) -> Path | None:
 
 def _game_trophy_sets(
   game_path: Path, expected_serial: str | None, home: Path, config_root: Path,
-) -> tuple[tuple[str, ...], str] | None:
+  *, iso_stamp: tuple[int, int, int, int] | None = None,
+) -> tuple[tuple[str, ...], str, str] | None:
   if game_path.suffix.lower() == ".iso" and game_path.is_file():
-    identity = _iso_metadata(game_path, home, config_root)
+    identity = (_toast_iso_metadata(game_path, home, config_root, iso_stamp)
+                if iso_stamp is not None else _iso_metadata(game_path, home, config_root))
     sfo, set_ids = identity["sfo"], identity["sets"]
   else:
     game_dir = _game_directory(game_path)
@@ -537,7 +542,81 @@ def _game_trophy_sets(
   if fields is None or (expected_serial is not None and expected_serial != fields["TITLE_ID"]):
     return None
   sets = _validated_trophy_set_ids(set_ids)
-  return (sets, fields.get("TITLE", "")[:256]) if sets else None
+  return (sets, fields.get("TITLE", "")[:256], fields["TITLE_ID"]) if sets else None
+
+
+@lru_cache(maxsize=8)
+def _toast_iso_metadata(game_path: Path, home: Path, config_root: Path,
+                        stamp: tuple[int, int, int, int]) -> dict[str, Any]:
+  # Opening and probing an ISO on every progress sample is too costly.
+  return _iso_metadata(game_path, home, config_root)
+
+
+def _popup_setting(path: Path, home: Path, previous: bool) -> bool:
+  try:
+    config = _read_file(_user_path(path, home), _MAX_CONFIG_BYTES).decode("utf-8-sig")
+  except FileNotFoundError:
+    return previous
+  # RPCS3's emitted YAML nests this setting under Miscellaneous. Only accept
+  # its plain mapping and boolean scalars. Ambiguous values keep RPCS3 in charge.
+  inside_misc = False
+  found_misc = False
+  value = None
+  for line in config.splitlines():
+    if not line.strip() or line.lstrip().startswith("#"):
+      continue
+    if not line[0].isspace():
+      inside_misc = False
+      if re.match(r"""^['"]?Miscellaneous['"]?\s*:""", line):
+        if found_misc or not re.fullmatch(r"""['"]?Miscellaneous['"]?\s*:\s*(?:\{\}\s*)?(?:#.*)?""", line):
+          raise ValueError("Unsupported RPCS3 Miscellaneous config.")
+        found_misc = inside_misc = True
+      continue
+    if inside_misc and re.match(r"""^\s*['"]?Show trophy popups['"]?\s*:""", line):
+      match = re.fullmatch(r"""\s*['"]?Show trophy popups['"]?\s*:\s*(true|false)\s*(?:#.*)?""", line)
+      if match is None or value is not None:
+        raise ValueError("Unsupported RPCS3 trophy popup setting.")
+      value = match[1] == "true"
+    elif inside_misc and re.match(r"^\s*<<\s*:", line):
+      raise ValueError("Unsupported RPCS3 Miscellaneous config.")
+  return previous if value is None else value
+
+
+def _toast_revision(
+  config_root: Path, home: Path, hdd0: Path, serial: str, game_path: Path | None,
+  user_dir: Path, directories: list[Path], fingerprint: object,
+) -> tuple[str, str] | None:
+  custom = [config_root / "custom_configs" / f"config_{serial}.yml"]
+  # RPCS3 can prioritize a config alongside the boot path. If multiple boot
+  # paths are possible, require all plausible adjacent overrides to agree.
+  adjacent = {hdd0 / "game" / serial}
+  if game_path is not None:
+    adjacent.add(game_path)
+    game_dir = _game_directory(game_path)
+    if game_dir is not None:
+      adjacent.update((game_dir, game_dir / "USRDIR/EBOOT.BIN"))
+  global_config = config_root / "config.yml"
+  global_enabled = _popup_setting(global_config, home, True)
+  enabled = _popup_setting(custom[0], home, global_enabled)
+  for path in sorted(adjacent):
+    sidecar = path.with_name(path.name + ".yml")
+    if sidecar.exists():
+      custom.append(sidecar)
+      if _popup_setting(sidecar, home, global_enabled):
+        return None
+  if enabled:
+    return None
+  source = sha256(repr((config_root, user_dir, serial, directories, fingerprint)).encode()).hexdigest()
+  files = [global_config, *custom]
+  for directory in directories:
+    files.extend(directory / name for name in ("TROPCONF.SFM", "TROPUSR.DAT"))
+  stamps = []
+  for path in files:
+    try:
+      stamps.append((path, _stamp(_user_path(path, home).stat())))
+    except FileNotFoundError:
+      stamps.append((path, None))
+  return source, sha256(repr((source, stamps)).encode()).hexdigest()
 
 
 def _read_trophy_xml_with_system_python(xml: str, set_id: str) -> tuple[str, dict[int, dict[str, Any]]]:
@@ -764,6 +843,7 @@ def _read_trophy_file(trophy_dir: Path, filename: str, diagnostic: str) -> bytes
 
 def _read_profile_trophy_set(
   trophy_dir: Path, set_id: str, home: Path, trophy_budget: int, icon_budget: int,
+  *, toast: bool = False,
 ) -> dict[str, Any]:
   config = _read_trophy_file(trophy_dir, "TROPCONF.SFM", "trophy-config")
   try:
@@ -785,7 +865,12 @@ def _read_profile_trophy_set(
       "verifiedTotal": len(unlocks),
       "total": len(metadata),
     }}
-  visible_ids = [trophy_id for trophy_id, row in metadata.items() if not row["hidden"] or unlocks[trophy_id][0]]
+  if toast:
+    cutoff = time.time() - 20
+    visible_ids = [trophy_id for trophy_id, (unlocked, unlocked_at) in unlocks.items()
+                   if unlocked and (unlocked_at is None or unlocked_at >= cutoff)]
+  else:
+    visible_ids = [trophy_id for trophy_id, row in metadata.items() if not row["hidden"] or unlocks[trophy_id][0]]
   icons = _trophy_icons(trophy_dir, home, visible_ids, icon_budget)
   for trophy_id, row in metadata.items():
     unlocked, unlocked_at = unlocks[trophy_id]
@@ -805,6 +890,7 @@ def _read_profile_trophy_set(
 def load_rpcs3_shortcut_trophies(
   app_id: str, steam_id64: str, *, home: Path | None = None,
   saved_disc_identity: Mapping[str, Any] | None = None, diagnose: Callable[[str], None] | None = None,
+  toast_revision: str | None = None,
 ) -> dict[str, Any]:
   """Read the selected local RPCS3 profile's verified trophy sets for a shortcut."""
   if not re.fullmatch(r"[0-9]{10}", app_id) or not (1 << 31) <= int(app_id) < (1 << 32):
@@ -838,19 +924,21 @@ def load_rpcs3_shortcut_trophies(
       identity = normalize_disc_identity(saved_disc_identity)
       if identity is None:
         return {"status": "unavailable"}
-      match = (tuple(identity["setIds"]) if "setIds" in identity else (identity["setId"],), identity["title"])
+      match = (tuple(identity["setIds"]) if "setIds" in identity else (identity["setId"],),
+               identity["title"], identity["serial"])
     else:
       stage = "game-media"
       media = _game_media(target, hdd0, resolved_home, config_root)
       game_path, expected_serial = media
       iso_stamp = _stamp(game_path.stat()) if game_path.suffix.lower() == ".iso" and game_path.is_file() else None
       stage = "game-trophy-set"
-      match = _game_trophy_sets(game_path, expected_serial, resolved_home, config_root)
+      match = _game_trophy_sets(game_path, expected_serial, resolved_home, config_root,
+                               iso_stamp=iso_stamp if toast_revision is not None else None)
     if match is None:
       if diagnose is not None:
         diagnose(stage)
       return {"status": "unmatched"}
-    set_ids, game_title = match
+    set_ids, game_title, serial = match
     stage = "emulator-profile"
     user = _selected_user(config_root, hdd0, user_override)
     user_home = _resolved_in(hdd0 / "home", hdd0)
@@ -865,6 +953,15 @@ def load_rpcs3_shortcut_trophies(
         diagnose(stage)
       reason = "needs-initialization" if len(set_ids) == 1 else "needs-collection-initialization"
       return {"status": "unavailable", "reason": reason}
+    if toast_revision is not None:
+      stage = "trophy-popup-config"
+      revisions = _toast_revision(config_root, resolved_home, hdd0, serial, media[0] if media else None,
+                                  user_dir, directories, (target, iso_stamp))
+      if revisions is None:
+        return {"status": "disabled"}
+      if revisions[1] == toast_revision:
+        return {"status": "unchanged"}
+      stage = "local-trophy-data"
     remaining = _MAX_TROPHIES
     icon_budget = _MAX_TOTAL_ICON_BYTES // len(set_ids)
     sets = []
@@ -872,7 +969,8 @@ def load_rpcs3_shortcut_trophies(
     complete_earned = 0
     incomplete = {"verifiedEarned": 0, "verifiedTotal": 0, "total": 0}
     for set_id, directory in zip(set_ids, directories, strict=True):
-      trophy_set = _read_profile_trophy_set(directory, set_id, resolved_home, remaining, icon_budget)
+      trophy_set = _read_profile_trophy_set(directory, set_id, resolved_home, remaining, icon_budget,
+                                           toast=toast_revision is not None)
       partial = trophy_set.get("incomplete")
       if partial is not None:
         for field in incomplete:
@@ -903,6 +1001,16 @@ def load_rpcs3_shortcut_trophies(
       incomplete["verifiedTotal"] += complete_count
       incomplete["total"] += complete_count
       return {"status": "unavailable", "reason": "trophy-progress-incomplete", "progress": incomplete}
+    if toast_revision is not None:
+      source, revision = revisions
+      if _toast_revision(config_root, resolved_home, hdd0, serial, media[0] if media else None,
+                         user_dir, directories, (target, iso_stamp)) != revisions:
+        return {"status": "unavailable"}
+      return {"status": "ready", "source": source, "revision": revision, "achievements": [
+        {"id": f'{group["setId"]}:{row["id"]}', "title": row["title"], "grade": row["grade"],
+         "unlocked": row["unlocked"], **{key: row[key] for key in ("unlockedAt", "iconUrl") if key in row}}
+        for group in sets for row in group["trophies"]
+      ]}
     if len(sets) == 1:
       return {"status": "ready", **sets[0]}
     return {"status": "ready", "title": game_title or sets[0]["title"], "sets": sets}

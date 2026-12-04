@@ -12,7 +12,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     import { createContext, createElement } from "react";
     import { renderToStaticMarkup } from "react-dom/server";
 
-    const logoUrls = new Map(["nintendo-64.svg", "nintendo-entertainment-system.svg", "playstation.svg", "ps2.svg", "ps3.svg", "ps4.svg", "ps5.svg", "super-nintendo.svg", "xbox-360-gamerscore-logo.png"].map(name => [
+    const logoUrls = new Map(["nintendo-64.svg", "nintendo-entertainment-system.svg", "playstation.svg", "ps2.svg", "ps3.svg", "ps4.svg", "ps5.svg", "super-nintendo.svg", "xbox-360-gamerscore-logo.png", "xbox-360-toast-sphere.png"].map(name => [
       pathToFileURL(resolve("src/platform/decky/assets/achievement-badge", name)).href, name,
     ]));
     registerHooks({ load(url, context, next) {
@@ -986,9 +986,23 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.equal(personalStore.GetMyAchievements(xeniaId).data.achieved["xenia:4D53085B:0"].bAchieved, true);
     lifetimeListener({ unAppID: xeniaId, bRunning: true });
     await new Promise(resolve => setImmediate(resolve));
-    assert.equal(xeniaToastRequests.length, 1, "Xenia launches start a dedicated eligibility check");
+    assert.equal(xeniaToastRequests.length, 0, "Off leaves unlock notifications to Xenia");
+    const { readDeckySettings, saveDeckySettings } = await import("./src/platform/decky/decky-settings.ts");
+    const toastStorage = new Map();
+    globalThis.localStorage = {
+      getItem: key => toastStorage.get(key) ?? null,
+      setItem: (key, value) => toastStorage.set(key, value),
+    };
+    assert.equal(await saveDeckySettings({ ...readDeckySettings(), emulatorToastMode: "ac" }), true);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(xeniaToastRequests.length, 1, "AC toast checks eligibility on a running shortcut");
     assert.equal(xeniaToastRequests[0].appid, String(xeniaId));
     assert.equal(xeniaToastRequests[0].steamId64, steamViewer);
+    assert.equal(await saveDeckySettings({ ...readDeckySettings(), emulatorToastMode: "steam" }), true);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(xeniaToastRequests.length, 2, "Steam toast uses the same eligibility check");
+    await saveDeckySettings({ ...readDeckySettings(), emulatorToastMode: "off" });
+    delete globalThis.localStorage;
     lifetimeListener({ unAppID: xeniaId, bRunning: false });
     assert.doesNotMatch(renderToStaticMarkup(achievementSection.type({ details: xeniaDetails })), /Gamerscore/u);
     window.location.pathname = "/library/app/" + xeniaId;

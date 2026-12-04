@@ -73,11 +73,17 @@ Use a verified EmuDeck or shadPS4 shortcut to an installed PS4 game. Achievement
 
 #### Local Xbox 360 achievements with Xenia Canary
 
-Set `show_achievement_notification = false` under `[UI]` in Xenia Canary’s configuration, then relaunch the game to use Achievement Companion’s Blades-inspired unlock toast. A command-line value takes precedence over a game override, and a game override takes precedence over the main config. New unlocks appear with their Gamerscore using Steam’s notification sound and settings.
-
 Use an EmuDeck or direct Xenia Canary shortcut to an Xbox 360 disc ISO, a direct XEX executable, an STFS package such as Xbox Live Arcade, a Games on Demand package, or a ZArchive. For a direct shortcut, Achievement Companion follows Steam’s **Target**, **Start In**, and **Launch Options**. It supports portable installs, the default native Linux data directory, and explicit local `--storage_root`, `--config`, and `--content_root` paths. A standalone Windows executable under Wine or Proton needs portable mode or an explicit storage root so Achievement Companion can identify its profile.
 
 After you launch the game once with a Xenia Canary profile, Steam shows earned and available Gamerscore in **Your Stuff** and **My Achievements**. A compact Gamerscore card on matched shortcuts opens Steam’s native **My Achievements**. Achievement Companion reads each icon from the selected profile first and fills missing artwork from the verified game’s embedded resources. Visible locked artwork appears in grayscale.
+
+#### In-game emulator achievement toasts
+
+Open **Plugin Settings → Emulator achievement toasts** in Quick Access. **Off** is the default and leaves popups to the emulator. **AC toast** shows the Xbox 360 Blades capsule or a PS3-inspired top-right trophy popup with artwork, grade, and a short chime. **Steam toast** uses Steam’s regular notification presentation.
+
+Both toast modes require you to disable the emulator’s own popups and relaunch the game. Turn off **Show trophy popups** in RPCS3. For Xenia Canary, set `show_achievement_notification = false` under `[UI]`. A Xenia command-line value takes precedence over a game override, and a game override takes precedence over the main config.
+
+For the Blades capsule, you can save a short MP3 as `xbox-360-unlock.mp3` in Achievement Companion’s Decky settings folder. [Xbox Wire’s personal-use Xbox 360 chime](https://news.xbox.com/en-us/2011/10/07/download-the-achievement-unlocked-sound/)
 
 <table>
   <tr>

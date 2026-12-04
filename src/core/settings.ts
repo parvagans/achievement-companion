@@ -31,6 +31,8 @@ export type GamePageUpNextPreview = (typeof GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS)[n
 
 export const NATIVE_STEAM_LANGUAGE_OPTIONS = ["auto", "en", "de", "es", "pl", "ru"] as const;
 export type NativeSteamLanguage = (typeof NATIVE_STEAM_LANGUAGE_OPTIONS)[number];
+export const EMULATOR_TOAST_MODES = ["off", "ac", "steam"] as const;
+export type EmulatorToastMode = (typeof EMULATOR_TOAST_MODES)[number];
 export const ACHIEVEMENT_COMPANION_THEME_OPTIONS = [
   "ac-arcade", "ac-aurora", "ac-blue", "ac-carbon", "ac-dune", "ac-ember", "ac-galaxy", "ac-grove",
   "ac-halloween", "ac-neon", "ac-onyx", "ac-paper", "ac-pocket-lcd", "ac-ra-classic", "ac-rosewood",
@@ -90,6 +92,7 @@ export const DEFAULT_GAME_PAGE_ACHIEVEMENT_BADGE_COLORS: GamePageAchievementBadg
 export interface AchievementCompanionSettings {
   readonly theme: AchievementCompanionTheme;
   readonly nativeSteamLanguage: NativeSteamLanguage;
+  readonly emulatorToastMode: EmulatorToastMode;
   readonly recentAchievementsCount: AchievementCompanionCount;
   readonly recentlyPlayedCount: AchievementCompanionCount;
   readonly showCompletionProgressSubsets: boolean;
@@ -120,6 +123,7 @@ export interface AchievementCompanionSettings {
 export const DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS: AchievementCompanionSettings = {
   theme: "ac-blue",
   nativeSteamLanguage: "auto",
+  emulatorToastMode: "off",
   recentAchievementsCount: 5,
   recentlyPlayedCount: 5,
   showCompletionProgressSubsets: true,
@@ -287,6 +291,8 @@ export function normalizeAchievementCompanionSettings(
     theme: normalizeTheme(value["theme"]),
     nativeSteamLanguage: NATIVE_STEAM_LANGUAGE_OPTIONS.find((option) => option === value["nativeSteamLanguage"])
       ?? DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.nativeSteamLanguage,
+    emulatorToastMode: EMULATOR_TOAST_MODES.find((option) => option === value["emulatorToastMode"])
+      ?? DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.emulatorToastMode,
     recentAchievementsCount: normalizeCount(
       value["recentAchievementsCount"],
       DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.recentAchievementsCount,

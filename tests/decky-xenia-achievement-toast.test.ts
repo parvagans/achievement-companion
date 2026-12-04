@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { registerHooks } from "node:module";
 import test from "node:test";
-import { trackXeniaUnlocks } from "../src/platform/decky/providers/xenia/achievement-toast";
+
+const logoUrl = new URL("../src/platform/decky/assets/achievement-badge/xbox-360-toast-sphere.png", import.meta.url).href;
+const logoHook = registerHooks({ load(url, context, next) {
+  return url === logoUrl ? { format: "module", source: 'export default "xbox-logo.png"', shortCircuit: true } : next(url, context);
+} });
+const { trackXeniaUnlocks } = await import("../src/platform/decky/providers/xenia/achievement-toast");
+logoHook.deregister();
 
 const start = 1_780_000_000_000;
 const source = "a".repeat(64);
@@ -45,11 +52,16 @@ test("the Decky notifier queues fresh unlocks and dismisses its active toast on 
   const script = `
     import assert from "node:assert/strict";
     import { mock } from "node:test";
+    import { registerHooks } from "node:module";
     import { renderToStaticMarkup } from "react-dom/server";
     import { setDeckyBackendCallImplementationForTests } from "./src/platform/decky/decky-backend-bridge.ts";
 
     const calls = [];
     let dismissed = 0;
+    registerHooks({ load(url, context, next) {
+      return url.endsWith("/xbox-360-toast-sphere.png")
+        ? { format: "module", source: 'export default "xbox-logo.png"', shortCircuit: true } : next(url, context);
+    } });
     mock.module("@decky/api", { exports: { toaster: { toast(data) {
       calls.push(data);
       return { data, dismiss() { dismissed++; } };
@@ -61,7 +73,8 @@ test("the Decky notifier queues fresh unlocks and dismisses its active toast on 
     const two = { id: 2, title: "Second achievement", gamerscore: 25, unlocked: false };
     let rows = [one, two];
     setDeckyBackendCallImplementationForTests(async route => route === "get_xenia_achievement_toast_progress"
-      ? { status: "ready", source: "a".repeat(64), achievements: rows } : true);
+      ? { status: "ready", source: "a".repeat(64), achievements: rows }
+      : route === "get_xenia_unlock_chime" ? "data:audio/mpeg;base64,SUQz" : true);
     const nextTask = () => new Promise(resolve => setImmediate(resolve));
     const stop = startXeniaAchievementToasts(2580000000, () => "76561198000000000", true);
     try {
@@ -77,19 +90,56 @@ test("the Decky notifier queues fresh unlocks and dismisses its active toast on 
       assert.match(markup, /@keyframes ac-xenia-unlock-capsule/);
       assert.match(markup, /@keyframes ac-xenia-unlock-orb/);
       assert.match(markup, /prefers-reduced-motion: reduce/);
-      assert.match(renderToStaticMarkup(calls[0].body), /10 G.*Complete Act 1/);
+      assert.match(renderToStaticMarkup(calls[0].body), /10G.*Complete Act 1/);
+      assert.equal(calls[0].playSound, false);
+      assert.equal(calls[0].sound, 0);
+      assert.equal(calls[0].eType, 14);
+      assert.doesNotMatch(renderToStaticMarkup(calls[0].logo), />AC</);
       assert.equal(calls[0].onClick, undefined);
       assert.equal(calls[0].className, "ac-xenia-unlock-toast");
       mock.timers.tick(4400);
       await nextTask();
       assert.equal(calls.length, 2);
-      assert.match(renderToStaticMarkup(calls[1].body), /25 G.*Second achievement/);
+      assert.match(renderToStaticMarkup(calls[1].body), /25G.*Second achievement/);
       stop();
       assert.equal(dismissed, 1);
       mock.timers.tick(20000);
       await nextTask();
       assert.equal(calls.length, 2);
     } finally { stop(); mock.timers.reset(); }
+
+    const { startRpcs3TrophyToasts } = await import("./src/platform/decky/providers/rpcs3/trophy-toast.tsx");
+    const secret = { id: "NPWR01234_00:1", title: "Hidden Trophy", unlocked: false, grade: "silver" };
+    const iconUrl = "data:image/png;base64,AAAA";
+    for (const mode of ["ac", "steam"]) {
+      mock.timers.enable({ apis: ["setTimeout", "Date"], now });
+      calls.length = 0;
+      const revisions = [];
+      let achievements = [secret];
+      setDeckyBackendCallImplementationForTests(async (route, payload) => {
+        if (route !== "get_rpcs3_achievement_toast_progress") return undefined;
+        revisions.push(payload.revision);
+        return { status: "ready", source: "a".repeat(64), revision: "b".repeat(64), achievements };
+      });
+      const stop = startRpcs3TrophyToasts(2580000001, () => "76561198000000000", false, mode, false);
+      try {
+        await nextTask();
+        assert.equal(calls.length, 0);
+        achievements = [{ ...secret, title: "A Real Trophy", unlocked: true, unlockedAt: now / 1000 + 1, iconUrl }];
+        mock.timers.tick(1250);
+        await nextTask();
+        assert.deepEqual(revisions, ["", "b".repeat(64)]);
+        assert.equal(calls.length, 1);
+        const [toast] = calls;
+        assert.match(renderToStaticMarkup(toast.title), /You have earned a trophy/);
+        assert.match(renderToStaticMarkup(toast.body), /A Real Trophy/);
+        assert.match(renderToStaticMarkup(toast.logo), /data:image/);
+        assert.equal(toast.playSound, mode === "steam");
+        assert.equal(toast.className, mode === "ac" ? "ac-rpcs3-trophy-toast" : undefined);
+        assert.equal(toast.onClick, undefined);
+        if (mode === "ac") assert.match(renderToStaticMarkup(toast.body), /alt="Silver"/);
+      } finally { stop(); mock.timers.reset(); }
+    }
   `;
   const result = spawnSync(process.execPath, ["--experimental-test-module-mocks", "--import", "tsx", "--input-type=module"], {
     cwd: process.cwd(), input: script, encoding: "utf8", timeout: 15_000,
