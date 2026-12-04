@@ -89,6 +89,7 @@ export const russian = {
   qamUpdateUnsupported: "Автоустановка недоступна в этой сборке или версии Decky Loader.",
   qamUpdateConfirm: "Подтвердите обновление в Decky Loader. После установки плагин перезапустится.",
   qamUpdateInstalled: "Обновление установлено. Decky перезапустит плагин.",
+  qamProviders: "Провайдеры",
   qamProvider: "Сервис",
   qamChooseProvider: "Выбрать сервис",
   qamBackAccount: "Назад к аккаунту",

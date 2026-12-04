@@ -160,6 +160,7 @@ import { steamRecipes, steamTheme } from "./steam-theme";
 import { DeckyUpdateSettingsPanel } from "./decky-update-settings-panel";
 import { DeckyNativeProviderMenuButton, NATIVE_QAM_FIELD_INDENT } from "./decky-native-provider-menu-button";
 import { DeckyNativeProviderMenuPage } from "./decky-native-provider-menu-page";
+import { DeckyQamProviderMenuRow, DeckyQamProviderMenuStyles } from "./decky-qam-provider-menu-row";
 import { PsnAccountDropdown, PsnPlayStationSymbol } from "./providers/playstation/shortcut-controls";
 import { openDeckyNativeProviderSettingsModal } from "./decky-native-provider-settings-modal";
 import { achievementCompanionThemeUsesDarkText } from "./decky-theme-palette";
@@ -171,8 +172,6 @@ interface SteamLibraryScanActionState {
   readonly status: "idle" | "scanning" | "success" | "error";
   readonly message?: string;
 }
-
-type ProviderLauncherTone = "connected" | "setup" | "neutral";
 
 const ACHIEVEMENT_COMPANION_GITHUB_URL = "https://github.com/parvagans/achievement-companion";
 const ACHIEVEMENT_COMPANION_KOFI_URL = "https://ko-fi.com/parvagans";
@@ -290,17 +289,6 @@ function getChooserActionRowStyle(): CSSProperties {
   };
 }
 
-function getChooserProviderListStyle(): CSSProperties {
-  return {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "stretch",
-    gap: 10,
-    width: "100%",
-    minWidth: 0,
-  };
-}
-
 function getProviderMenuDividerStyle(): CSSProperties {
   return {
     width: "calc(100% - 24px)",
@@ -314,29 +302,13 @@ function getProviderMenuDividerStyle(): CSSProperties {
 function getPluginSettingsContentCardStyle(): CSSProperties {
   return {
     ...steamRecipes.card("compact"),
-    // Bridge the native PanelSection gap and overlap the disclosure's lower edge by one pixel.
-    margin: `-${steamTheme.space.xl + 1}px 0 ${steamTheme.space.md}px`,
-    borderTop: 0,
-    borderColor: steamTheme.decorative.chooserBorder,
-    borderTopLeftRadius: 0,
-    borderTopRightRadius: 0,
+    margin: 0,
     overflow: "hidden",
     boxSizing: "border-box",
   };
 }
 
 
-
-function getChooserProviderLauncherTone(
-  providerId: ProviderId | "settings" | "news",
-  connected: boolean,
-): ProviderLauncherTone {
-  if (providerId === "settings" || providerId === "news") {
-    return "neutral";
-  }
-
-  return connected ? "connected" : "setup";
-}
 
 function getChooserPillGroupStyle(): CSSProperties {
   return {
@@ -348,181 +320,6 @@ function getChooserPillGroupStyle(): CSSProperties {
     maxWidth: "100%",
     marginInline: "auto",
     gap: "8px 10px",
-  };
-}
-
-function getChooserProviderCardStyle(
-  tone: ProviderLauncherTone,
-  isFocused: boolean,
-): CSSProperties {
-  return {
-    display: "flex",
-    alignItems: "center",
-    gap: 10,
-    width: "100%",
-    minWidth: 0,
-    minHeight: 62,
-    padding: "9px 12px",
-    borderRadius: 12,
-    border: `1px solid ${
-      isFocused
-        ? tone === "setup"
-          ? "rgba(245, 189, 82, 0.72)"
-          : steamTheme.decorative.chooserFocusBorder
-        : steamTheme.decorative.chooserBorder
-    }`,
-    background: isFocused ? steamTheme.surface.focusedContentCard : steamTheme.surface.contentCard,
-    boxShadow: isFocused
-      ? tone === "setup"
-        ? "0 0 0 1px rgba(245, 189, 82, 0.5), 0 0 14px rgba(245, 189, 82, 0.28)"
-        : steamTheme.decorative.chooserFocusShadow
-      : "none",
-    boxSizing: "border-box",
-    cursor: "pointer",
-    color: steamTheme.color.textPrimary,
-    transition:
-      "background 120ms ease, border-color 120ms ease, box-shadow 120ms ease, color 120ms ease, transform 120ms ease",
-  };
-}
-
-function getChooserProviderCardSettingsIconStyle(): CSSProperties {
-  return {
-    width: 40,
-    height: 40,
-    flexShrink: 0,
-    display: "grid",
-    placeItems: "center",
-    borderRadius: 10,
-    background: steamTheme.surface.contentStat,
-    color: steamTheme.color.textSecondary,
-    fontSize: 24,
-    lineHeight: 1,
-  };
-}
-
-function getChooserProviderCardBodyStyle(): CSSProperties {
-  return {
-    display: "flex",
-    flexDirection: "column",
-    justifyContent: "center",
-    gap: 3,
-    minWidth: 0,
-    flex: 1,
-    padding: 0,
-  };
-}
-
-function getChooserProviderCardDetailsStyle(): CSSProperties {
-  return {
-    display: "flex",
-    alignItems: "center",
-    gap: 6,
-    minWidth: 0,
-  };
-}
-
-function getChooserProviderCardIconFrameStyle(tone: ProviderLauncherTone): CSSProperties {
-  const accentColor =
-    tone === "connected"
-      ? steamTheme.color.borderSubtle
-      : tone === "setup"
-        ? "rgba(214, 158, 46, 0.24)"
-        : steamTheme.color.borderSubtle;
-
-  return {
-    width: 40,
-    height: 40,
-    flexShrink: 0,
-    overflow: "hidden",
-    borderRadius: 10,
-    border: `1px solid ${accentColor}`,
-    background: steamTheme.surface.contentStat,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-  };
-}
-
-function getChooserProviderCardIconStyle(): CSSProperties {
-  return {
-    display: "block",
-    width: "100%",
-    height: "100%",
-    objectFit: "cover",
-  };
-}
-
-function getChooserProviderCardTitleStyle(): CSSProperties {
-  return {
-    minWidth: 0,
-    overflow: "visible",
-    overflowWrap: "anywhere",
-    wordBreak: "break-word",
-    textOverflow: "clip",
-    whiteSpace: "normal",
-    fontSize: "0.82em",
-    fontWeight: 750,
-    lineHeight: 1.2,
-  };
-}
-
-function getChooserProviderCardStatusStyle(tone: ProviderLauncherTone): CSSProperties {
-  const isConfigured = tone === "connected";
-
-  return {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 6,
-    color: isConfigured ? "rgba(194, 239, 210, 0.94)" : "rgba(255, 225, 159, 0.96)",
-    fontSize: steamTheme.type.compact.metadata,
-    fontWeight: 600,
-    lineHeight: 1.15,
-    whiteSpace: "nowrap",
-  };
-}
-
-function getChooserProviderCardStatusDotStyle(tone: ProviderLauncherTone): CSSProperties {
-  return {
-    width: 8,
-    height: 8,
-    flexShrink: 0,
-    borderRadius: 999,
-    background: tone === "connected" ? "#4FD17A" : "#F5C542",
-    boxShadow: tone === "connected" ? "0 0 7px rgba(79, 209, 122, 0.68)" : "0 0 7px rgba(245, 197, 66, 0.54)",
-  };
-}
-
-function getChooserProviderCardChevronStyle(tone: ProviderLauncherTone): CSSProperties {
-  return {
-    display: "grid",
-    placeItems: "center",
-    width: 28,
-    height: 28,
-    flexShrink: 0,
-    color: tone === "setup" ? "rgba(245, 197, 66, 0.92)" : steamTheme.decorative.chooserChevron,
-  };
-}
-
-function ChooserProviderCardChevronGlyph(): JSX.Element {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="m9 5 7 7-7 7" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function getPluginSettingsDisclosureStyle(
-  focused: boolean,
-  expanded: boolean,
-): CSSProperties {
-  const cardStyle = getChooserProviderCardStyle("connected", focused);
-  return {
-    ...cardStyle,
-    marginBottom: 0,
-    // Set both states explicitly so React restores the lower edge after collapse.
-    borderBottomWidth: expanded ? 0 : 1,
-    borderBottomLeftRadius: expanded ? 0 : cardStyle.borderRadius,
-    borderBottomRightRadius: expanded ? 0 : cardStyle.borderRadius,
   };
 }
 
@@ -541,49 +338,20 @@ function PluginSettingsDisclosure({
   readonly icon?: ReactNode;
   readonly ariaLabel?: string;
 }): JSX.Element {
-  const [focused, setFocused] = useState(false);
+  return <DeckyQamProviderMenuRow label={label} ariaLabel={ariaLabel ?? t(expanded ? "qamDisclosureExpanded" : "qamDisclosureCollapsed", { label })}
+    marker={kind === "plugin" ? "settings" : kind === "updates" ? "updates" : undefined}
+    expanded={expanded} onSelect={onToggle} icon={icon ?? (
+    kind === "updates" ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" />
+    </svg> : <QamSettingsMenuIcon />
+  )} />;
+}
 
-  return (
-    <Focusable
-      noFocusRing
-      role="button"
-      tabIndex={0}
-      aria-expanded={expanded}
-      aria-label={ariaLabel ?? t(expanded ? "qamDisclosureExpanded" : "qamDisclosureCollapsed", { label })}
-      data-achievement-companion-plugin-settings-disclosure={kind === "plugin" ? "true" : undefined}
-      data-achievement-companion-updates-disclosure={kind === "updates" ? "true" : undefined}
-      onActivate={onToggle}
-      onClick={onToggle}
-      onFocus={(event) => {
-        setFocused(true);
-        scrollDeckyFocusTargetIntoView(event.currentTarget);
-      }}
-      onGamepadFocus={(event) => {
-        setFocused(true);
-        scrollDeckyFocusTargetIntoView(event.currentTarget);
-      }}
-      onBlur={() => setFocused(false)}
-      onGamepadBlur={() => setFocused(false)}
-      style={getPluginSettingsDisclosureStyle(focused, expanded)}
-    >
-      <span aria-hidden="true" style={getChooserProviderCardSettingsIconStyle()}>
-        {icon ?? (kind === "updates" ? <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" /></svg> : "\u2699")}
-      </span>
-      <span style={getChooserProviderCardBodyStyle()}>
-        <span style={getChooserProviderCardTitleStyle()}>{label}</span>
-      </span>
-      <span
-        aria-hidden="true"
-        style={{
-          ...getChooserProviderCardChevronStyle("connected"),
-          transform: expanded ? "rotate(-90deg)" : "rotate(90deg)",
-          transition: "transform 120ms ease",
-        }}
-      >
-        <ChooserProviderCardChevronGlyph />
-      </span>
-    </Focusable>
-  );
+function QamSettingsMenuIcon(): JSX.Element {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M10 3h4l.6 2.4 2 .9 2.2-1.2 2 3.5-1.7 1.8v2.3l1.7 1.8-2 3.5-2.2-1.2-2 .9L14 21h-4l-.6-2.4-2-.9-2.2 1.2-2-3.5 1.7-1.8v-2.3L3.2 9.5l2-3.5 2.2 1.2 2-.9Z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>;
 }
 
 const nativeSteamLanguageLabels: Record<Exclude<NativeSteamLanguage, "auto">, string> = {
@@ -878,68 +646,26 @@ function ProviderLauncherCard({
   readonly native?: boolean;
   readonly elementRef?: RefCallback<HTMLElement>;
 }): JSX.Element {
-  const [isFocused, setIsFocused] = useState(false);
   if (native) return <DeckyNativeProviderMenuButton
     label={label} ariaLabel={ariaLabel} description={statusLabel} iconSrc={iconSrc}
     preferredFocus={preferredFocus} elementRef={elementRef} onFocused={onFocused} onSelect={onClick}
   />;
-  const tone = getChooserProviderLauncherTone(providerId, connected === true);
-
-  return (
-    <Focusable
-      noFocusRing
-      role="button"
-      aria-label={ariaLabel}
-      tabIndex={0}
-      preferredFocus={preferredFocus}
-      ref={elementRef}
-      onActivate={onClick}
-      onClick={onClick}
-      onFocus={(event) => {
-        setIsFocused(true);
-        onFocused?.();
-        scrollFocusedLauncherElementIntoView(event);
-      }}
-      onGamepadFocus={(event) => {
-        setIsFocused(true);
-        onFocused?.();
-        scrollFocusedLauncherGamepadElementIntoView(event);
-      }}
-      onBlur={() => {
-        setIsFocused(false);
-      }}
-      onGamepadBlur={() => {
-        setIsFocused(false);
-      }}
-      style={getChooserProviderCardStyle(tone, isFocused)}
-    >
-      {iconSrc !== undefined ? (
-        <span aria-hidden="true" style={getChooserProviderCardIconFrameStyle(tone)}>
-          <img alt="" loading="lazy" src={iconSrc} style={getChooserProviderCardIconStyle()} />
-        </span>
-      ) : (
-        <span aria-hidden="true" style={getChooserProviderCardSettingsIconStyle()}>
-          {providerId === "news" ? (
-            <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="4" width="18" height="16" rx="2" />
-              <rect x="6" y="7" width="6" height="5" rx="0.5" />
-              <path d="M15 8h3M15 11h3M6 15h12M6 18h12" />
-            </svg>
-          ) : "\u2699"}
-        </span>
-      )}
-      <span style={getChooserProviderCardBodyStyle()}>
-        <span style={getChooserProviderCardTitleStyle()}>{label}</span>
-        {statusLabel !== undefined ? (
-          <span style={getChooserProviderCardDetailsStyle()}>
-            <span aria-hidden="true" style={getChooserProviderCardStatusDotStyle(tone)} />
-            <span style={getChooserProviderCardStatusStyle(tone)}>{statusLabel}</span>
-          </span>
-        ) : null}
-      </span>
-      <span aria-hidden="true" style={getChooserProviderCardChevronStyle(tone)}><ChooserProviderCardChevronGlyph /></span>
-    </Focusable>
-  );
+  return <DeckyQamProviderMenuRow
+    label={label}
+    ariaLabel={ariaLabel}
+    preferredFocus={preferredFocus}
+    elementRef={elementRef}
+    onFocused={onFocused}
+    onSelect={onClick}
+    status={statusLabel === undefined ? undefined : { label: statusLabel, configured: connected === true }}
+    icon={iconSrc !== undefined ? <img alt="" src={iconSrc} /> : providerId === "news" ? (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <rect x="6" y="7" width="6" height="6" rx=".5" />
+        <path d="M15 8h3m-3 4h3M6 17h12" />
+      </svg>
+    ) : <QamSettingsMenuIcon />}
+  />;
 }
 
 function QamSupportAction({
@@ -1024,9 +750,6 @@ function QamSupportActions({ theme }: { readonly theme: AchievementCompanionThem
         role="separator"
         style={getProviderMenuDividerStyle()}
       />
-      <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.compact.metadata, fontWeight: steamTheme.type.weight.medium, lineHeight: 1.2, textAlign: "center" }}>
-        {t("qamEnjoying")}
-      </div>
       <Focusable
         data-ac-qam-support-actions="true"
         flow-children="left-right"
@@ -2111,7 +1834,8 @@ function DeckyBootstrapStateBridge(): JSX.Element {
             />
           ) : selectedProviderId === undefined ? (
             <TopAlignedScrollViewport scrollKey="providers">
-              <>
+              <div data-ac-qam-provider-settings={!nativeProviderMenu ? "true" : undefined}>
+                {!nativeProviderMenu ? <DeckyQamProviderMenuStyles /> : null}
                 <PanelSection>
                   <PanelSectionRow>
                     <Focusable
@@ -2120,8 +1844,9 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                         ? { navEntryPreferPosition: NavEntryPositionPreferences.PREFERRED_CHILD }
                         : {})}
                       preferredFocus
-                      style={nativeProviderMenu ? undefined : getChooserProviderListStyle()}
+                      data-ac-qam-provider-menu-group={!nativeProviderMenu ? "true" : undefined}
                     >
+                      {!nativeProviderMenu && visibleProviders.length > 0 ? <h2 className="ac-qam-menu-heading">{t("qamProviders")}</h2> : null}
                       {visibleProviders.map((provider, index) => (
                         <ProviderLauncherCard
                           key={provider.id}
@@ -2165,6 +1890,13 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                         />
                       ))}
                       {nativeProviderMenu ? null : <>
+                        {visibleProviders.length > 0 ? <div
+                          aria-orientation="horizontal"
+                          data-achievement-companion-provider-menu-divider="true"
+                          role="separator"
+                          style={getProviderMenuDividerStyle()}
+                        /> : null}
+                        <h2 className="ac-qam-menu-heading">{t("qamSettings")}</h2>
                         <ProviderLauncherCard
                           providerId="settings"
                           iconSrc={undefined}
@@ -2180,12 +1912,6 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                             });
                           }}
                         />
-                        <div
-                          aria-orientation="horizontal"
-                          data-achievement-companion-provider-menu-divider="true"
-                          role="separator"
-                          style={getProviderMenuDividerStyle()}
-                        />
                         <PluginSettingsDisclosure
                           expanded={pluginSettingsExpanded}
                           onToggle={() => {
@@ -2196,6 +1922,41 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                             });
                           }}
                         />
+                        {pluginSettingsExpanded ? (
+                        <div data-achievement-companion-plugin-settings-card="true" style={getPluginSettingsContentCardStyle()}>
+                          <DeckyAppearanceSettingsRowsStyle />
+                          <PanelSectionRow>
+                            <Field
+                              ref={legacyThemeSettingsEntry}
+                              label={t("qamThemeSettings")}
+                              focusable
+                              highlightOnFocus
+                              onActivate={toggleThemeSettings}
+                            >{themeSettingsExpanded ? "▴" : "▾"}</Field>
+                          </PanelSectionRow>
+                          {themeSettingsExpanded ? <>
+                            <ThemeDropdown selectedTheme={settings.theme} />
+                            <DeckyResetAppearanceButton compact />
+                          </> : null}
+                          <PanelSectionRow>
+                            <Field
+                              label={t("qamBadgeSettings")}
+                              focusable
+                              highlightOnFocus
+                              onActivate={() => {
+                                setGamePageBadgeSettingsExpanded((expanded) => {
+                                  const nextExpanded = !expanded;
+                                  writeDeckyGamePageBadgeSettingsExpanded(nextExpanded);
+                                  return nextExpanded;
+                                });
+                              }}
+                            >{gamePageBadgeSettingsExpanded ? "▴" : "▾"}</Field>
+                          </PanelSectionRow>
+                          {gamePageBadgeSettingsExpanded ? <GamePageBadgeSettingsFields settings={settings} /> : null}
+                          <DeckyEmulatorToastSettingsDisclosure settings={settings} />
+                          <NativeSteamLanguageSettings value={settings.nativeSteamLanguage} />
+                        </div>
+                        ) : null}
                       </>}
                     </Focusable>
                   </PanelSectionRow>
@@ -2213,53 +1974,16 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                   />
                 </PanelSection> : null}
 
-                {!nativeProviderMenu && pluginSettingsExpanded ? (
-                  <PanelSection>
-                    <div data-achievement-companion-plugin-settings-card="true" style={getPluginSettingsContentCardStyle()}>
-                      <DeckyAppearanceSettingsRowsStyle />
-                      <PanelSectionRow>
-                        <Field
-                          ref={legacyThemeSettingsEntry}
-                          label={t("qamThemeSettings")}
-                          focusable
-                          highlightOnFocus
-                          onActivate={toggleThemeSettings}
-                        >{themeSettingsExpanded ? "▴" : "▾"}</Field>
-                      </PanelSectionRow>
-                      {themeSettingsExpanded ? <>
-                        <ThemeDropdown selectedTheme={settings.theme} />
-                        <DeckyResetAppearanceButton compact />
-                      </> : null}
-                      <PanelSectionRow>
-                        <Field
-                          label={t("qamBadgeSettings")}
-                          focusable
-                          highlightOnFocus
-                          onActivate={() => {
-                            setGamePageBadgeSettingsExpanded((expanded) => {
-                              const nextExpanded = !expanded;
-                              writeDeckyGamePageBadgeSettingsExpanded(nextExpanded);
-                              return nextExpanded;
-                            });
-                          }}
-                        >{gamePageBadgeSettingsExpanded ? "▴" : "▾"}</Field>
-                      </PanelSectionRow>
-                      {gamePageBadgeSettingsExpanded ? <GamePageBadgeSettingsFields settings={settings} /> : null}
-                      <DeckyEmulatorToastSettingsDisclosure settings={settings} />
-                      <NativeSteamLanguageSettings value={settings.nativeSteamLanguage} />
-                    </div>
-                  </PanelSection>
-                ) : null}
-                {nativeProviderMenu ? null : <div style={{ marginTop: -steamTheme.space.md }}>
-                  <PanelSection>
+                {nativeProviderMenu ? null : <PanelSection>
                     <PanelSectionRow>
                       <div
                         data-ac-qam-news-support-stack="true"
-                        style={getChooserProviderListStyle()}
+                        data-ac-qam-provider-menu-group="true"
                       >
                         <PsnAccountDropdown native={false} renderDisclosure={(label, expanded, onToggle) =>
                           <PluginSettingsDisclosure kind="account" label={label} ariaLabel={label} icon={<PsnPlayStationSymbol />} expanded={expanded} onToggle={onToggle} />}
                           cardStyle={{ ...getPluginSettingsContentCardStyle(), margin: 0 }} />
+                        <h2 className="ac-qam-menu-heading">{t("qamAbout")}</h2>
                         <ProviderLauncherCard
                           providerId="news"
                           iconSrc={undefined}
@@ -2268,7 +1992,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                           onFocused={() => setProviderListHasReceivedFocus(true)}
                           onClick={openDeckyLatestRelease}
                         />
-                        <div data-ac-qam-updates="true" style={{ width: "100%", minWidth: 0 }}>
+                        <div data-ac-qam-updates="true" data-ac-qam-provider-menu-group="true">
                           <PluginSettingsDisclosure
                             kind="updates"
                             expanded={updatesExpanded}
@@ -2277,16 +2001,15 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                               return !expanded;
                             })}
                           />
-                          {updatesExpanded ? <div style={{ ...getPluginSettingsContentCardStyle(), margin: 0 }}>
+                          {updatesExpanded ? <div style={getPluginSettingsContentCardStyle()}>
                             <DeckyUpdateSettingsPanel compact />
                           </div> : null}
                         </div>
                         <QamSupportActions theme={settings.theme} />
                       </div>
                     </PanelSectionRow>
-                  </PanelSection>
-                </div>}
-              </>
+                  </PanelSection>}
+              </div>
             </TopAlignedScrollViewport>
           ) : (
             <TopAlignedScrollViewport

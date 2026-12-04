@@ -89,6 +89,7 @@ export const polish = {
   qamUpdateUnsupported: "Automatyczna instalacja jest niedostępna w tej kompilacji lub wersji Decky Loader.",
   qamUpdateConfirm: "Potwierdź aktualizację w Decky Loader. Wtyczka uruchomi się ponownie po instalacji.",
   qamUpdateInstalled: "Zainstalowano aktualizację. Decky uruchomi wtyczkę ponownie.",
+  qamProviders: "Dostawcy",
   qamProvider: "Dostawca",
   qamChooseProvider: "Wybierz dostawcę",
   qamBackAccount: "Wróć do konta",

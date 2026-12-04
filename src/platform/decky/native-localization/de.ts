@@ -89,6 +89,7 @@ export const german = {
   qamUpdateUnsupported: "Die automatische Installation ist in dieser Version oder mit diesem Decky Loader nicht verfügbar.",
   qamUpdateConfirm: "Bestätige das Update in Decky Loader. Das Plugin wird danach neu geladen.",
   qamUpdateInstalled: "Update installiert. Decky lädt das Plugin neu.",
+  qamProviders: "Anbieter",
   qamProvider: "Anbieter",
   qamChooseProvider: "Anbieter auswählen",
   qamBackAccount: "Zurück zum Konto",
