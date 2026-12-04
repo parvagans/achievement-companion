@@ -82,45 +82,87 @@ export function trackXeniaUnlocks(startedAt: number, allowFirstSnapshot: boolean
 const popup = ".DeckyGamepadUIPopupToast.ac-xenia-unlock-toast";
 const toastCss = `
   ${popup} {
+    --ac-xenia-orb-radius: 27px;
     pointer-events: none;
     box-sizing: border-box;
-    border: 1px solid #87977a;
-    border-radius: 17px;
-    color: #f0f3ed;
+    position: relative;
+    display: grid;
+    grid-template-columns: 58px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 6px;
+    inline-size: min(394px, calc(100vw - 24px));
+    min-block-size: 64px;
+    padding: 8px 18px 8px 8px;
+    border: 1px solid #9fa8a1;
+    border-radius: 999px;
+    color: #f1f3ef;
     background:
-      radial-gradient(150% 100% at 0% 0%, #58704978 0%, transparent 58%),
-      linear-gradient(176deg, #a4af9d 0, #637164 1px, #343f37 20%, #212a26 70%, #17221c);
-    box-shadow: inset 0 1px 0 #f1f5e475, inset 0 -2px 0 #9ab85158, 0 5px 16px #0e180d70;
-    animation: ac-xenia-unlock-reveal ${durationMs}ms ease-in-out both;
+      radial-gradient(100% 125% at 3% 112%, #91ba381f 0%, transparent 66%),
+      linear-gradient(180deg, #79807d 0%, #575e5b 19%, #373d3a 49%, #282e2b 61%, #202622 100%);
+    box-shadow: inset 0 1px 0 #f1f6eaae, inset 0 -1px 0 #a6c85c66;
+    animation: ac-xenia-unlock-capsule ${durationMs}ms cubic-bezier(.36, 0, .24, 1) both;
   }
   ${popup} .ac-xenia-unlock-copy {
     min-width: 0;
-    color: #f0f3ed;
+    color: #f1f3ef;
+    animation: ac-xenia-unlock-copy ${durationMs}ms ease-out both;
   }
-  ${popup} .ac-xenia-unlock-score { color: #cee98f; }
-  ${popup} .ac-xenia-unlock-heading { color: #f0f3ed; font-weight: 650; }
+  ${popup} .ac-xenia-unlock-score { color: #cbf27a; }
+  ${popup} .ac-xenia-unlock-heading { color: #fcfdf9; font-weight: 650; }
+  ${popup} .ac-xenia-unlock-message {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .ac-xenia-unlock-mark {
     box-sizing: border-box;
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
+    width: 38px;
+    height: 38px;
     margin: auto;
-    border: 1px solid #b9d490;
+    border: 2px solid #9cc748;
     border-radius: 50%;
-    background: radial-gradient(circle at 35% 20%, #b8d38c, #536d45 45%, #273329 75%);
-    color: #fbfff1;
-    font-size: 11px;
+    background:
+      radial-gradient(ellipse at 38% 14%, #fbfff6 1%, transparent 63%),
+      linear-gradient(154deg, #dce5d2 12%, #b4bdb2 46%, #737f75 85%);
+    color: #24401a;
+    font-size: 12px;
     font-weight: 800;
-    box-shadow: inset 0 1px 1px #e3eed597;
+    box-shadow: inset 0 1px 0 #fafcf4, 0 0 0 1px #2c4420, 0 0 8px #c2ef666e;
   }
-  @keyframes ac-xenia-unlock-reveal {
-    0% { opacity: 0; transform: translateY(14px); }
-    9%, 91% { opacity: 1; transform: translateY(0); }
-    100% { opacity: 0; transform: translateY(14px); }
+  ${popup} .ac-xenia-unlock-mark {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 37px;
+    width: 43px;
+    height: 43px;
+    transform: translate(-50%, -50%);
+    animation: ac-xenia-unlock-orb ${durationMs}ms cubic-bezier(.36, 0, .24, 1) both;
+  }
+  ${popup}:dir(rtl) .ac-xenia-unlock-mark { transform: translate(50%, -50%); }
+  @keyframes ac-xenia-unlock-capsule {
+    0%, 10%, 12%, 94%, 100% {
+      clip-path: inset(calc(50% - var(--ac-xenia-orb-radius)) calc(50% - var(--ac-xenia-orb-radius)) round 999px);
+    }
+    0% { opacity: 0; transform: translateY(9px) scale(.93); }
+    10%, 12%, 94% { opacity: 1; transform: none; }
+    24%, 79% { opacity: 1; clip-path: inset(0 round 999px); }
+    100% { opacity: 0; transform: translateY(7px) scale(.95); }
+  }
+  @keyframes ac-xenia-unlock-orb {
+    0%, 12%, 94%, 100% { inset-inline-start: 50%; }
+    24%, 79% { inset-inline-start: 37px; }
+    0%, 12%, 94%, 100% { border-color: #c6f575; }
+    24%, 79% { border-color: #9cc748; }
+  }
+  @keyframes ac-xenia-unlock-copy {
+    0%, 20%, 87%, 100% { opacity: 0; }
+    28%, 77% { opacity: 1; }
   }
   @media (prefers-reduced-motion: reduce) {
-    ${popup} { animation: none; }
+    ${popup}, ${popup} .ac-xenia-unlock-copy, ${popup} .ac-xenia-unlock-mark { animation: none; }
   }
 `;
 
@@ -129,7 +171,7 @@ async function showXeniaAchievementToast(unlock: XeniaUnlock, isCurrent: () => b
   if (!isCurrent()) return undefined;
   return toaster.toast({
     title: <span className="ac-xenia-unlock-heading"><style>{toastCss}</style>{t("xeniaAchievementUnlocked")}</span>,
-    body: <span><strong className="ac-xenia-unlock-score">{formatNativeSteamNumber(unlock.gamerscore)} G</strong> · {unlock.title}</span>,
+    body: <span className="ac-xenia-unlock-message"><strong className="ac-xenia-unlock-score">{formatNativeSteamNumber(unlock.gamerscore)} G</strong> · {unlock.title}</span>,
     logo: <span className="ac-xenia-unlock-mark" aria-hidden="true">AC</span>,
     className: "ac-xenia-unlock-toast",
     contentClassName: "ac-xenia-unlock-copy",

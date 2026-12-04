@@ -72,7 +72,11 @@ test("the Decky notifier queues fresh unlocks and dismisses its active toast on 
       await nextTask();
       await nextTask();
       assert.equal(calls.length, 1);
-      assert.match(renderToStaticMarkup(calls[0].title), /Achievement unlocked/);
+      const markup = renderToStaticMarkup(calls[0].title);
+      assert.match(markup, /Achievement unlocked/);
+      assert.match(markup, /@keyframes ac-xenia-unlock-capsule/);
+      assert.match(markup, /@keyframes ac-xenia-unlock-orb/);
+      assert.match(markup, /prefers-reduced-motion: reduce/);
       assert.match(renderToStaticMarkup(calls[0].body), /10 G.*Complete Act 1/);
       assert.equal(calls[0].onClick, undefined);
       assert.equal(calls[0].className, "ac-xenia-unlock-toast");
