@@ -38,6 +38,7 @@ REQUIRED_RELATIVE_PATHS: tuple[Path, ...] = (
   Path("main.py"),
   Path("py_modules/backend/__init__.py"),
   Path("py_modules/backend/http.py"),
+  Path("py_modules/backend/playstation.py"),
   Path("py_modules/backend/tls.py"),
   Path("py_modules/backend/redaction.py"),
   Path("py_modules/backend/secrets.py"),

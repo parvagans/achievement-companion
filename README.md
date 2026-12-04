@@ -482,7 +482,9 @@ After first-time installation, automatic update checks run when the previous che
 
 ## Privacy
 
-Provider requests go directly to the services used by enabled features: RetroAchievements, Steam, GitHub Releases for update checks, and SteamHunters. Achievement Companion does not require a separate project server. API keys are handled by Decky's backend rather than browser storage, and logs redact secret-like values. Validated RetroAchievements responses, achievement history, and synchronization checkpoints are stored locally; account resources are isolated by credential scope, and cache identities do not contain API keys.
+Provider requests go directly to RetroAchievements, Steam, PlayStation Network, SteamHunters, or GitHub Releases, depending on which features you enable. Achievement Companion does not require a separate project server. Decky handles API keys in the backend, and logs redact secret-like values. Validated RetroAchievements responses, achievement history, and synchronization checkpoints are stored locally. Account resources are isolated by credential scope, and cache identities omit API keys.
+
+PlayStation sign-in exchanges your NPSSO token in Decky’s backend. The backend keeps the session credentials in the local secret store. Linked trophy snapshots are kept separately so Steam can display saved progress offline.
 
 RPCS3, shadPS4, and Xenia trophy progress is read from local emulator profiles. Disc Match saves a verified game identity for the Steam account and shortcut that saved it.
 

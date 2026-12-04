@@ -62,7 +62,8 @@ test("translated catalogs cover all English messages and interpolation fields", 
 
 test("the PlayStation Play bar, PS5 style, and account dialog use the active native locale", () => {
   for (const locale of ["de", "es", "pl", "ru"] as const) {
-    for (const key of ["psnOnlineId", "psnTrophies", "psnGameTitle", "psnFindSets", "psnRefresh", "psnUnlink", "psnNoProgress", "ps5Style"] as const) {
+    for (const key of ["psnOnlineId", "psnTrophies", "psnGameTitle", "psnFindSets", "psnRefresh", "psnRefreshHelp",
+      "psnSignIn", "psnGetToken", "psnSessionExpired", "psnTokenHelp", "psnUnlink", "psnNoProgress", "ps5Style"] as const) {
       assert.notEqual(nativeSteamText(key, undefined, locale), english[key], `${locale}:${key}`);
     }
     const linked = nativeSteamText("psnLinkedTitle", { title: "Grand Theft Auto VI" }, locale);

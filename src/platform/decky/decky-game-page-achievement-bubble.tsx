@@ -40,7 +40,7 @@ import {
 } from "./decky-game-page-achievement-summary";
 import { openNativeSteamAchievements, restoreNativeAchievementJumpReturn } from "./decky-native-achievement-jump";
 import { deckyDiagnosticLogger } from "./decky-diagnostic-logger";
-import { useDeckyPsRayPs5LibraryBadge } from "./providers/psray/library-badge";
+import { useDeckyPsnPs5LibraryBadge } from "./providers/playstation/library-badge";
 import {
   clearDeckyRpcs3LibraryBadgeFocus,
   useDeckyRpcs3LibraryBadge,
@@ -960,7 +960,7 @@ function DeckyGamePageAchievementRouteBadgeEnabled({
   const rpcs3Badge = useDeckyRpcs3LibraryBadge(appId);
   const xeniaBadge = useDeckyXeniaLibraryBadge(appId);
   const shadPs4Badge = useDeckyShadPs4LibraryBadge(appId);
-  const ps5Badge = useDeckyPsRayPs5LibraryBadge(appId);
+  const ps5Badge = useDeckyPsnPs5LibraryBadge(appId);
   const localBadge = rpcs3Badge ?? xeniaBadge ?? shadPs4Badge ?? ps5Badge;
   const localProvider = rpcs3Badge !== undefined ? "rpcs3"
     : xeniaBadge !== undefined ? "xenia" : shadPs4Badge !== undefined ? "shadps4" : ps5Badge !== undefined ? "ps5" : undefined;

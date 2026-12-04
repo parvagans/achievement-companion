@@ -24,6 +24,7 @@ from backend.ra_scheduler import RaScheduler
 from backend.ra_state import RaStateStore
 from backend.ra_coordinator import RaCoordinator, account_scope, resource_identity
 from backend.ra_history import RaHistorySynchronizer
+from backend.playstation import PlayStationNetwork
 from backend.tls import get_backend_http_ssl_context as _backend_get_backend_http_ssl_context
 from backend.tls import get_backend_http_ssl_context_source as _backend_get_backend_http_ssl_context_source
 from backend.tls import sanitize_backend_runtime_environment as _sanitize_backend_runtime_environment
@@ -279,6 +280,13 @@ def _request_json(
 class Plugin:
   async def get_native_steam_hardware(self) -> SteamHardware:
     return get_steam_hardware()
+
+  async def playstation_network(self, payload: dict[str, Any]) -> dict[str, Any]:
+    service = getattr(self, "_playstation_network", None)
+    if service is None:
+      service = PlayStationNetwork(SETTINGS_PATH, _log)
+      self._playstation_network = service
+    return await asyncio.to_thread(service.handle, payload)
 
   async def _request_ra(self, *, path: str, query, auth_query, handled_http_statuses: set[int]) -> Any:
     scheduler = getattr(self, "_ra_requests", None)

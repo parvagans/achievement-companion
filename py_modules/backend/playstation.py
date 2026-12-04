@@ -1,0 +1,334 @@
+"""Read-only PlayStation Network sessions and trophy data for Decky.
+
+The unofficial OAuth and trophy endpoints follow the psn-api documentation.
+Only the backend sees the session credentials after initial token entry.
+"""
+from __future__ import annotations
+
+import json
+import re
+import threading
+import time
+import unicodedata
+from pathlib import Path
+from typing import Any
+from urllib.error import HTTPError, URLError
+from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.request import HTTPSHandler, HTTPRedirectHandler, Request, build_opener
+
+from backend.secrets import clear_secret_api_key, load_secret_api_key, save_secret_api_key
+from backend.tls import get_backend_http_ssl_context
+
+
+_AUTH = "https://ca.account.sony.com/api/authz/v3/oauth"
+_TROPHY = "https://m.np.playstation.com/api/trophy/v1"
+_ACCOUNT = "https://dms.api.playstation.com/api/v1/devices/accounts/me"
+_PROFILE = "https://m.np.playstation.com/api/userProfile/v1/internal/users"
+_CLIENT_ID = "09515159-7237-4370-9b40-3806e67c0891"
+_CLIENT_AUTH = "Basic MDk1MTUxNTktNzIzNy00MzcwLTliNDAtMzgwNmU2N2MwODkxOnVjUGprYTV0bnRCMktxc1A="
+_REDIRECT = "com.scee.psxandroid.scecompcall://redirect"
+_SCOPE = "psn:mobile.v2.core psn:clientapp"
+_LANGUAGES = {"en": "en-US", "de": "de-DE", "es": "es-ES", "pl": "pl-PL", "ru": "ru-RU"}
+_NPWR = re.compile(r"NPWR\d{5,8}_\d{2}")
+_STEAM_ID = re.compile(r"[1-9]\d{16}")
+_PSN_ID = re.compile(r"\d{1,20}")
+_ONLINE_ID = re.compile(r"[A-Za-z0-9_-]{1,32}")
+_NPSSO = re.compile(r"[A-Za-z0-9_-]{64}")
+_SERVICES = {"trophy", "trophy2"}
+_PAGE_SIZE = 100
+
+
+class PlayStationError(Exception):
+  def __init__(self, status: str):
+    super().__init__(status)
+    self.status = status
+
+
+class _NoRedirect(HTTPRedirectHandler):
+  def redirect_request(self, *args, **kwargs):
+    return None
+
+
+def _request(url: str, *, headers: dict | None = None, form: dict | None = None,
+             authorization_code: bool = False) -> dict:
+  fields = {"Accept": "application/json", **(headers or {})}
+  if form is not None:
+    fields["Content-Type"] = "application/x-www-form-urlencoded"
+  request = Request(url, headers=fields, data=urlencode(form).encode() if form is not None else None)
+  opener = build_opener(_NoRedirect(), HTTPSHandler(context=get_backend_http_ssl_context()))
+  try:
+    with opener.open(request, timeout=10) as response:
+      if authorization_code:
+        raise PlayStationError("invalid-token")
+      body = response.read(4 * 1024 * 1024 + 1)
+      if len(body) > 4 * 1024 * 1024:
+        raise PlayStationError("invalid-response")
+      data = json.loads(body)
+  except HTTPError as error:
+    with error:
+      if authorization_code and error.code in (302, 303):
+        location = urlsplit(error.headers.get("Location", ""))
+        if (location.scheme, location.netloc, location.path) in {
+          ("com.scee.psxandroid.scecompcall", "redirect", ""),
+          ("com.scee.psxandroid.scecompcall", "redirect", "/"),
+        }:
+          code = parse_qs(location.query).get("code", [""])[0]
+          if code:
+            return {"code": code}
+        raise PlayStationError("invalid-token") from None
+      status = {401: "unauthorized", 403: "forbidden", 404: "not-found", 429: "rate-limited"}.get(error.code)
+      if form is not None and error.code == 400:
+        status = "unauthorized"
+      if authorization_code and error.code in (400, 401, 403):
+        status = "invalid-token"
+      raise PlayStationError(status or "unavailable") from None
+  except (URLError, OSError, ValueError):
+    raise PlayStationError("unavailable") from None
+  if not isinstance(data, dict):
+    raise PlayStationError("invalid-response")
+  return data
+
+
+def _items(payload: dict, key: str) -> list[dict]:
+  rows = payload.get(key)
+  if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+    raise PlayStationError("invalid-response")
+  return rows
+
+
+def _next_offset(payload: dict, offset: int, count: int) -> int | None:
+  next_offset = payload.get("nextOffset")
+  total = payload.get("totalItemCount")
+  if next_offset is None and type(total) is int and offset + count < total:
+    next_offset = offset + count
+  if next_offset is not None and (type(next_offset) is not int or next_offset != offset + count or count == 0):
+    raise PlayStationError("invalid-response")
+  return next_offset
+
+
+def _token_fields(reply: dict, previous: dict | None = None) -> dict:
+  now = time.time()
+  access, access_seconds = reply.get("access_token"), reply.get("expires_in")
+  if not isinstance(access, str) or not access or type(access_seconds) is not int or access_seconds <= 0:
+    raise PlayStationError("invalid-response")
+  refresh, refresh_seconds = reply.get("refresh_token"), reply.get("refresh_token_expires_in")
+  old = previous or {}
+  refresh = refresh or old.get("refresh")
+  expiry = now + refresh_seconds if type(refresh_seconds) is int and refresh_seconds > 0 else old.get("refreshUntil")
+  if not isinstance(refresh, str) or not refresh or not isinstance(expiry, (int, float)):
+    raise PlayStationError("invalid-response")
+  return {"access": access, "accessUntil": now + access_seconds, "refresh": refresh, "refreshUntil": expiry}
+
+
+def _title(row: dict) -> dict:
+  npwr, service, title = row.get("npCommunicationId"), row.get("npServiceName"), row.get("trophyTitleName")
+  if (not isinstance(npwr, str) or not _NPWR.fullmatch(npwr) or not isinstance(service, str)
+      or service not in _SERVICES or not isinstance(title, str) or not title.strip()):
+    raise PlayStationError("invalid-response")
+  raw_platforms = row.get("trophyTitlePlatform")
+  platforms = [item.strip().upper() for item in raw_platforms.split(",") if item.strip()] if isinstance(raw_platforms, str) else []
+  return {"npwr": npwr, "service": service, "title": title, "platforms": platforms}
+
+
+def _search_text(value: str) -> str:
+  normalized = unicodedata.normalize("NFKD", value.casefold())
+  return "".join(char for char in normalized if char.isalnum())
+
+
+class PlayStationNetwork:
+  def __init__(self, settings: Path, log, request=_request):
+    self._path = settings / "playstation-sessions.json"
+    self._log = log
+    self._http = request
+    self._lock = threading.Lock()
+    self._sessions: dict[str, dict] = {}
+    self._titles: dict[tuple[str, str], tuple[float, list[dict]]] = {}
+    self._metadata: dict[tuple[str, str, str, str], dict] = {}
+
+  def _read_session(self, viewer: str) -> dict:
+    if viewer not in self._sessions:
+      saved = load_secret_api_key(self._path, viewer, settings_dir_text=str(self._path.parent))
+      self._sessions[viewer] = json.loads(saved) if saved else {}
+    return self._sessions[viewer]
+
+  def _save_session(self, viewer: str, session: dict) -> None:
+    save_secret_api_key(self._path, viewer, json.dumps(session), settings_dir_text=str(self._path.parent))
+    self._sessions[viewer] = session
+
+  def _token_request(self, form: dict) -> dict:
+    return self._http(f"{_AUTH}/token", headers={"Authorization": _CLIENT_AUTH}, form=form)
+
+  def _read(self, url: str, access: str, lang: str, **params) -> dict:
+    query = "?" + urlencode(params) if params else ""
+    return self._http(url + query, headers={"Authorization": f"Bearer {access}", "Accept-Language": lang})
+
+  def _connect(self, viewer: str, raw: Any) -> dict:
+    if not isinstance(raw, str) or not _NPSSO.fullmatch(raw.strip()):
+      raise PlayStationError("invalid-token")
+    query = urlencode({"access_type": "offline", "client_id": _CLIENT_ID, "redirect_uri": _REDIRECT,
+                       "response_type": "code", "scope": _SCOPE})
+    with self._lock:
+      code = self._http(f"{_AUTH}/authorize?{query}", headers={"Cookie": f"npsso={raw.strip()}"},
+                        authorization_code=True).get("code")
+      if not isinstance(code, str) or not code:
+        raise PlayStationError("invalid-token")
+      try:
+        session = _token_fields(self._token_request({"code": code, "redirect_uri": _REDIRECT,
+                                "grant_type": "authorization_code", "token_format": "jwt"}))
+      except PlayStationError as error:
+        if error.status == "unauthorized":
+          raise PlayStationError("invalid-token") from None
+        raise
+      account = self._read(_ACCOUNT, session["access"], "en-US").get("accountId")
+      if not isinstance(account, str) or not _PSN_ID.fullmatch(account):
+        raise PlayStationError("invalid-response")
+      online_id = self._read(f"{_PROFILE}/{account}/profiles", session["access"], "en-US").get("onlineId")
+      if not isinstance(online_id, str) or not _ONLINE_ID.fullmatch(online_id):
+        raise PlayStationError("invalid-response")
+      session.update(accountId=account, onlineId=online_id)
+      self._save_session(viewer, session)
+      return self._public_session(session)
+
+  @staticmethod
+  def _public_session(session: dict) -> dict:
+    if not session:
+      return {"status": "disconnected"}
+    return {"status": "ok" if session.get("refreshUntil", 0) > time.time() else "reconnect",
+            "account": {"id": session["accountId"], "onlineId": session["onlineId"]}}
+
+  def _access(self, viewer: str, account: str, rejected: str | None = None) -> str:
+    with self._lock:
+      session = self._read_session(viewer)
+      if not session or session.get("accountId") != account:
+        raise PlayStationError("disconnected")
+      access = session.get("access")
+      if isinstance(access, str) and access != rejected and session.get("accessUntil", 0) > time.time() + 30:
+        return access
+      if session.get("refreshUntil", 0) <= time.time():
+        raise PlayStationError("reconnect")
+      try:
+        tokens = _token_fields(self._token_request({"refresh_token": session["refresh"], "grant_type": "refresh_token",
+                               "token_format": "jwt", "scope": _SCOPE}), session)
+      except PlayStationError as error:
+        if error.status == "unauthorized":
+          self._save_session(viewer, {**session, "access": "", "refresh": "", "accessUntil": 0, "refreshUntil": 0})
+          raise PlayStationError("reconnect") from None
+        raise
+      self._save_session(viewer, {**session, **tokens})
+      return tokens["access"]
+
+  def _api(self, viewer: str, account: str, lang: str):
+    def request(path: str, **params) -> dict:
+      access = self._access(viewer, account)
+      try:
+        return self._read(_TROPHY + path, access, lang, **params)
+      except PlayStationError as error:
+        if error.status != "unauthorized":
+          raise
+      return self._read(_TROPHY + path, self._access(viewer, account, rejected=access), lang, **params)
+    return request
+
+  def _search(self, viewer: str, account: str, lang: str, query: str, npwr: str | None) -> list:
+    request = self._api(viewer, account, lang)
+    key = (account, lang)
+    now = time.monotonic()
+    cached = self._titles.get(key)
+    titles: list[dict] = []
+    if cached and cached[0] > now:
+      titles = cached[1]
+    else:
+      offset = 0
+      while True:
+        page = request("/users/me/trophyTitles", limit=_PAGE_SIZE, offset=offset)
+        rows = _items(page, "trophyTitles")
+        for row in rows:
+          # A new service or malformed unrelated entry must not hide valid games.
+          try:
+            titles.append(_title(row))
+          except PlayStationError:
+            continue
+        next_offset = _next_offset(page, offset, len(rows))
+        if next_offset is None:
+          break
+        offset = next_offset
+      if len(self._titles) >= 16:
+        self._titles.clear()
+      self._titles[key] = (time.monotonic() + 120, titles)
+    name = _search_text(query)
+    matches = [title for title in titles if (npwr and title["npwr"] == npwr)
+               or (name and name in _search_text(title["title"]))]
+    return sorted(matches, key=lambda title: (title["npwr"] != npwr, _search_text(title["title"]) != name))[:20]
+
+  def _trophies(self, viewer: str, account: str, lang: str, npwr: str, service: str) -> dict:
+    request = self._api(viewer, account, lang)
+    route = f"/npCommunicationIds/{npwr}/trophyGroups"
+
+    def collect(path: str) -> tuple[dict, list[dict]]:
+      first = request(path, npServiceName=service)
+      rows = list(_items(first, "trophies"))
+      page, offset, count = first, 0, len(rows)
+      while (next_offset := _next_offset(page, offset, count)) is not None:
+        offset = next_offset
+        page = request(path, npServiceName=service, offset=offset)
+        batch = _items(page, "trophies")
+        rows.extend(batch)
+        count = len(batch)
+      return first, rows
+
+    personal, earned = collect(f"/users/me{route}/all/trophies")
+    version = personal.get("trophySetVersion")
+    metadata_key = (npwr, service, lang, str(version))
+    metadata = self._metadata.get(metadata_key) if isinstance(version, str) else None
+    if metadata is None:
+      definitions, trophies = collect(f"{route}/all/trophies")
+      if version and definitions.get("trophySetVersion") not in (None, version):
+        raise PlayStationError("invalid-response")
+      groups = _items(request(route, npServiceName=service), "trophyGroups") if definitions.get("hasTrophyGroups") else []
+      metadata = {"trophies": trophies, "groups": groups}
+      if len(self._metadata) >= 32:
+        self._metadata.clear()
+      if isinstance(version, str):
+        self._metadata[metadata_key] = metadata
+    if len(earned) != len(metadata["trophies"]):
+      self._metadata.pop(metadata_key, None)
+      raise PlayStationError("invalid-response")
+    return {**metadata, "earned": earned}
+
+  def handle(self, payload: Any) -> dict:
+    if not isinstance(payload, dict):
+      return {"status": "invalid-request"}
+    action, viewer = payload.get("action"), payload.get("viewer")
+    if action not in ("connect", "disconnect", "status", "search", "trophies") or not isinstance(viewer, str) or not _STEAM_ID.fullmatch(viewer):
+      return {"status": "invalid-request"}
+    try:
+      if action == "connect":
+        return self._connect(viewer, payload.get("npssoToken"))
+      if action == "disconnect":
+        with self._lock:
+          clear_secret_api_key(self._path, viewer)
+          self._sessions.pop(viewer, None)
+        return {"status": "disconnected"}
+      if action == "status":
+        with self._lock:
+          return self._public_session(self._read_session(viewer))
+      account, language = payload.get("account"), payload.get("language")
+      with self._lock:
+        if not isinstance(account, str) or self._read_session(viewer).get("accountId") != account:
+          return {"status": "disconnected"}
+      lang = _LANGUAGES.get(language, "en-US") if isinstance(language, str) else "en-US"
+      npwr = payload.get("npwr")
+      if npwr is not None and (not isinstance(npwr, str) or not _NPWR.fullmatch(npwr)):
+        return {"status": "invalid-request"}
+      if action == "search" and isinstance(payload.get("query"), str):
+        return {"status": "ok", "titles": self._search(viewer, account, lang, payload["query"][:120], npwr)}
+      service = payload.get("service")
+      if action == "trophies" and npwr and isinstance(service, str) and service in _SERVICES:
+        return {"status": "ok", "data": self._trophies(viewer, account, lang, npwr, service)}
+      return {"status": "invalid-request"}
+    except (OSError, ValueError, KeyError, TypeError) as error:
+      self._log("warn", "PlayStation request failed", operation=action, outcome="unavailable", errorType=type(error).__name__)
+      return {"status": "unavailable"}
+    except PlayStationError as error:
+      outcome = {"unauthorized": "reconnect", "not-found": "no-progress"}.get(error.status, error.status)
+      self._log("warn", "PlayStation request failed", operation=action, outcome=outcome)
+      return {"status": outcome}

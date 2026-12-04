@@ -283,8 +283,10 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     const ps2DiscHash = "0123456789abcdef0123456789abcdef";
     const discLaunchRequests = [];
     let discLaunchResponse;
+    let psnBackend;
     mock.module("@decky/api", {
       exports: { routerHook, async call(route, payload) {
+        if (route === "playstation_network") return psnBackend?.(payload);
         if (route === "record_diagnostic_event" && payload.resource === "local-emulator-achievements") {
           localEmulatorDiagnostics.push(payload);
           return true;
@@ -418,7 +420,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     } } });
 
     const { ensureDeckyNativeSteamAchievementsRegistered, registerDeckyNativeGamePageBackBoundary,
-      readPsRayShortcutContext } = await import("./src/platform/decky/decky-native-steam-achievements.ts");
+      readPsnShortcutContext } = await import("./src/platform/decky/decky-native-steam-achievements.ts");
     const { publishDeckyRaNativeAchievementInvalidation } = await import("./src/platform/decky/decky-ra-native-achievement-invalidation.ts");
 
     const dialog = {};
@@ -1160,7 +1162,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     appDetails.set(cloudId, cloudDetails);
     window.location.pathname = "/library/app/" + cloudId;
     const cloudViewer = steamViewer;
-    assert.deepEqual(readPsRayShortcutContext(), { appId: cloudId, viewer: cloudViewer, title: cloud.display_name });
+    assert.deepEqual(readPsnShortcutContext(), { appId: cloudId, viewer: cloudViewer, title: cloud.display_name });
     const priorStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
     const savedBindings = new Map();
     Object.defineProperty(globalThis, "localStorage", {
@@ -1170,42 +1172,46 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
         removeItem: key => savedBindings.delete(key),
       },
     });
-    const restoreFetch = globalThis.fetch;
-    const cloudTitle = { setId: 321, npwr: "NPWR00321_00", title: "Cloud Game", platforms: ["PS5"] };
-    const { savePsRayBinding, removePsRayBinding } = await import("./src/platform/decky/providers/psray/library.ts");
+    const cloudTitle = { service: "trophy2", npwr: "NPWR00321_00", title: "Cloud Game", platforms: ["PS5"] };
+    const { connectPsnAccount, savePsnBinding, reloadPsnProgress, removePsnBinding } = await import("./src/platform/decky/providers/playstation/library.ts");
     const cleanupCloud = ensureDeckyNativeSteamAchievementsRegistered();
+    const now = Date.now;
     try {
       let cloudFetchCount = 0;
-      let cloudEarned = [2502];
-      globalThis.fetch = async (url, options) => {
-        assert.equal(url, "https://api.psray.net/trophies/321?psnid=PublicPlayer");
-        assert.equal(options.credentials, "omit");
+      let cloudEarned = true;
+      let cloudOffline = false;
+      psnBackend = payload => {
+        assert.equal(payload.viewer, cloudViewer);
+        if (payload.action === "connect") return { status: "ok", account: { id: "12345", onlineId: "Player1" } };
+        assert.equal(payload.action, "trophies");
+        assert.equal(payload.account, "12345");
+        assert.equal(payload.npwr, cloudTitle.npwr);
         cloudFetchCount += 1;
-        return { ok: true, async json() { return { data: {
-          trophy_set: { id: 321, np_communication_id: cloudTitle.npwr, name: cloudTitle.title },
-          groups: [{ psn_group_id: "default", trophies: [
-            { id: 2502, name: "First trophy", detail: "Trophy text", type: "bronze", is_hidden: false,
-              icon_url: "https://image.api.playstation.com/example.png", psn_earned_rate: "52.4" },
-          ] }],
-          viewer_progress: { psnid: "PublicPlayer", earned_trophies: cloudEarned, earned_trophies_at: { 2502: "2026-03-30T12:00:00Z" } },
-        } }; } };
+        if (cloudOffline) throw new Error("offline after wake");
+        return { status: "ok", data: {
+          trophies: [{ trophyId: 0, trophyName: "First trophy", trophyDetail: "Trophy text", trophyType: "bronze",
+            trophyHidden: false, trophyGroupId: "default", trophyIconUrl: "https://image.api.playstation.com/example.png" }],
+          groups: [],
+          earned: [{ trophyId: 0, earned: cloudEarned, earnedDateTime: "2026-03-30T12:00:00Z", trophyEarnedRate: "52.4" }],
+        } };
       };
-      const currentShortcut = readPsRayShortcutContext();
-      const linked = await savePsRayBinding(currentShortcut, cloudTitle, "PublicPlayer", () => true);
+      assert.equal(await connectPsnAccount(cloudViewer, "x".repeat(64)), "ok");
+      const currentShortcut = readPsnShortcutContext();
+      const linked = await savePsnBinding(currentShortcut, cloudTitle, () => true);
       assert.equal(linked.model.nAchieved, 1);
       const cloudPage = new LibraryPage();
       cloudPage.GetSections(cloud, cloudDetails);
       await new Promise(resolve => setImmediate(resolve));
       assert.equal(detailsStore.GetAchievements(cloudId).nAchieved, 1);
       assert.equal(cloudPage.GetSections(cloud, cloudDetails).has("achievements"), true);
-      assert.equal(queryClient.getQueryData(["achievements", cloudId, "schema"]).groups[0].achievements[0].api_name, "psray:2502");
+      assert.equal(queryClient.getQueryData(["achievements", cloudId, "schema"]).groups[0].achievements[0].api_name, "psn:0");
       const verifiedCloudSchema = queryClient.getQueryData(["achievements", cloudId, "schema"]);
       window.location.pathname += "/achievements/my/individual";
       const remountedCloudPage = new LibraryPage();
       assert.equal(remountedCloudPage.GetSections(cloud, cloudDetails).has("achievements"), true,
         "navigation into My Achievements reuses verified progress even if Steam remounts the library host");
       assert.equal(queryClient.getQueryData(["achievements", cloudId, "schema"]), verifiedCloudSchema);
-      assert.equal(personalStore.GetMyAchievements(cloudId).data.achieved["psray:2502"].bAchieved, true);
+      assert.equal(personalStore.GetMyAchievements(cloudId).data.achieved["psn:0"].bAchieved, true);
       assert.match(renderNativeMyAchievements(cloudId, cloudViewer), /data-ac-native-achievement-hero-anchor="ps5"/u);
       assert.doesNotMatch(renderNativeMyAchievements(cloudId, "76561198000000004"), /data-ac-native-achievement-hero-anchor="ps5"/u);
       assert.equal(detailsStore.GetAchievements(620), "original-details-620");
@@ -1218,36 +1224,43 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       const cloudProgress = ["achievements", cloudId, "user_achievements", cloudViewer];
       assert.equal(detailsStore.GetAppDetails(cloudId).achievements.nTotal, 1, "the running shortcut exposes Steam's overlay achievement action");
       assert.equal(cloudDetails.achievements.nTotal, 0, "projected progress never mutates Steam's shortcut metadata");
-      assert.equal(queryClient.getQueryData(cloudSchema).groups[0].achievements[0].api_name, "psray:2502");
-      assert.equal(queryClient.getQueryData(cloudProgress).achievements[2502].unlocked, true);
+      assert.equal(queryClient.getQueryData(cloudSchema).groups[0].achievements[0].api_name, "psn:0");
+      assert.equal(queryClient.getQueryData(cloudProgress).achievements[1].unlocked, true);
       assert.match(renderOverlayAchievements(cloudId, cloudViewer), /data-ac-native-achievement-hero-anchor="ps5"/u);
       assert.doesNotMatch(renderOverlayAchievements(cloudId, "76561198000000004"), /data-ac-native-achievement-hero-anchor="ps5"/u);
       savedBindings.set("ac-ps5-native-achievement-style", "steam");
       assert.doesNotMatch(renderOverlayAchievements(cloudId, cloudViewer), /data-ac-native-achievement-hero-anchor="ps5"/u);
-      assert.equal(queryClient.getQueryData(cloudProgress).achievements[2502].unlocked, true, "turning off the style keeps trophies");
+      assert.equal(queryClient.getQueryData(cloudProgress).achievements[1].unlocked, true, "turning off the style keeps trophies");
       savedBindings.delete("ac-ps5-native-achievement-style");
-      assert.equal(queryClient.getQueryData(["achievements", cloudId, "globalpercentages"]).percentages[2502], 52.4);
+      assert.equal(queryClient.getQueryData(["achievements", cloudId, "globalpercentages"]).percentages[1], 52.4);
       assert.equal(cloudFetchCount, 1, "opening the overlay reuses the fresh trophy response");
       assert.equal(projectionLoads.length, cloudRaRequestCount, "a linked cloud shortcut bypasses RetroAchievements launch matching");
 
-      // Leaving the game clears the projection. A subsequent relaunch and manual refresh republish it.
+      // Leaving clears Steam's projection, and a later offline launch restores the saved progress.
       lifetimeListener({ unAppID: cloudId, bRunning: false });
       await new Promise(resolve => setImmediate(resolve));
       assert.equal(detailsStore.GetAppDetails(cloudId), cloudDetails);
       assert.equal(queryClient.getQueryData(cloudSchema), undefined);
+      Date.now = () => now() + 16 * 60_000;
+      cloudOffline = true;
       lifetimeListener({ unAppID: cloudId, bRunning: true });
+      assert.equal(detailsStore.GetAppDetails(cloudId).achievements.nAchieved, 1, "saved progress is available before the network response");
       await new Promise(resolve => setImmediate(resolve));
-      cloudEarned = [];
-      await savePsRayBinding(currentShortcut, cloudTitle, "PublicPlayer", () => true);
+      assert.equal(queryClient.getQueryData(cloudProgress).achievements[1].unlocked, true, "an offline refresh keeps the saved list in the overlay");
+      cloudOffline = false;
+      cloudEarned = false;
+      Date.now = () => now() + 16 * 60_000 + 5_000;
+      await reloadPsnProgress(cloudId, cloudViewer, () => true);
       await new Promise(resolve => setImmediate(resolve));
-      assert.equal(queryClient.getQueryData(cloudProgress).achievements[2502].unlocked, false, "refresh replaces the running projection");
-      assert.equal(removePsRayBinding(currentShortcut), true);
+      assert.equal(queryClient.getQueryData(cloudProgress).achievements[1].unlocked, false, "refresh replaces the running projection");
+      assert.equal(removePsnBinding(currentShortcut), true);
       await new Promise(resolve => setImmediate(resolve));
       assert.equal(detailsStore.GetAppDetails(cloudId), cloudDetails);
       assert.equal(queryClient.getQueryData(cloudSchema), undefined, "unlinking during play removes the overlay trophy list");
     } finally {
+      Date.now = now;
       cleanupCloud();
-      globalThis.fetch = restoreFetch;
+      psnBackend = undefined;
       if (priorStorage) Object.defineProperty(globalThis, "localStorage", priorStorage);
       else delete globalThis.localStorage;
     }

@@ -27,6 +27,7 @@ EXPECTED_RELEASE_ARCHIVE_NAMES = {
   f"{PLUGIN_ARCHIVE_ROOT}/THIRD_PARTY_NOTICES.md",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/__init__.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/http.py",
+  f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/playstation.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/diagnostics.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/steam_shortcuts.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/steam_hardware.py",

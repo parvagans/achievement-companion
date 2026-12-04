@@ -6,8 +6,8 @@ import { openNativeSteamAchievements, restoreNativeAchievementJumpReturn } from 
 import { openDeckyNativeOpticalDiscMatchDialog } from "./decky-native-optical-disc-dialog";
 import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
-import { openPsRayTitleMatch, PsRayPlayStationSymbol } from "./providers/psray/shortcut-controls";
-import type { PsRayShortcut } from "./providers/psray/library";
+import { openPsnTitleMatch, PsnPlayStationSymbol } from "./providers/playstation/shortcut-controls";
+import type { PsnShortcut } from "./providers/playstation/library";
 
 interface PlayBarProps {
   readonly overview?: { readonly appid?: number };
@@ -65,7 +65,7 @@ export function installNativeRaPlayBarAchievementAction(
   playBar: unknown,
   isEligible: (appId: number) => boolean,
   canMatchDisc?: (appId: number) => boolean,
-  readPsRayMatch?: (appId: number) => PsRayShortcut | undefined,
+  readPsnMatch?: (appId: number) => PsnShortcut | undefined,
 ): Patch | undefined {
   if (!isNativeRaPlayBarRenderer(playBar)) return undefined;
   const rowStyles = createModuleMapping(isGamepadPlayBarStyles).values().next().value;
@@ -73,12 +73,12 @@ export function installNativeRaPlayBarAchievementAction(
   const OverlayAchievements = findModuleExport((value, name) => name === "OverlayAchievements"
     && typeof value === "function") as ComponentType | undefined;
   if (!isGamepadPlayBarStyles(rowStyles) || !isNativeMenuStyles(menuStyles)
-    || (OverlayAchievements === undefined && canMatchDisc === undefined && readPsRayMatch === undefined)) return undefined;
+    || (OverlayAchievements === undefined && canMatchDisc === undefined && readPsnMatch === undefined)) return undefined;
 
   const NativeIcon = OverlayAchievements;
   const { MenuButton, MiniAchievements } = menuStyles;
   let dismissDiscMatch: (() => void) | undefined;
-  let dismissPsRayMatch: (() => void) | undefined;
+  let dismissPsnMatch: (() => void) | undefined;
 
   function PlayBarAchievementButton({ appId, NativeButton }: {
     readonly appId: number;
@@ -135,21 +135,21 @@ export function installNativeRaPlayBarAchievementAction(
     );
   }
 
-  function PlayBarPsRayMatchButton({ appId, NativeButton }: {
+  function PlayBarPsnMatchButton({ appId, NativeButton }: {
     readonly appId: number;
     readonly NativeButton: ComponentType<NativeButtonProps & RefAttributes<HTMLDivElement>>;
   }) {
     const button = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => {
       restoreNativeAchievementJumpReturn(button.current, appId, "play-bar", "psn");
-      return () => dismissPsRayMatch?.();
+      return () => dismissPsnMatch?.();
     }, [appId]);
     const open = () => {
-      const shortcut = readPsRayMatch?.(appId);
-      if (shortcut === undefined || dismissPsRayMatch !== undefined) return;
+      const shortcut = readPsnMatch?.(appId);
+      if (shortcut === undefined || dismissPsnMatch !== undefined) return;
       try {
-        dismissPsRayMatch = openPsRayTitleMatch(shortcut, () => readPsRayMatch?.(appId), () => {
-          dismissPsRayMatch = undefined;
+        dismissPsnMatch = openPsnTitleMatch(shortcut, () => readPsnMatch?.(appId), () => {
+          dismissPsnMatch = undefined;
           requestDeckySteamGamepadFocusAfterMount(button.current);
         }, button.current?.ownerDocument.defaultView ?? undefined);
       } catch (error) {
@@ -161,7 +161,7 @@ export function installNativeRaPlayBarAchievementAction(
       <style>{`
         [data-ac-native-psn-match]:is(.gpfocus,:focus-visible) [data-ac-psn-symbol] { color: #17212c; }
       `}</style>
-      <PsRayPlayStationSymbol size={21} />
+      <PsnPlayStationSymbol size={21} />
     </NativeButton>;
   }
 
@@ -171,8 +171,8 @@ export function installNativeRaPlayBarAchievementAction(
       || !isValidElement(rendered) || typeof rendered.type === "string" || typeof rendered.type === "symbol") return rendered;
     const showAchievements = NativeIcon !== undefined && isEligible(appId);
     const showDiscMatch = canMatchDisc?.(appId) === true;
-    const showPsRayMatch = readPsRayMatch?.(appId) !== undefined;
-    if (!showAchievements && !showDiscMatch && !showPsRayMatch) return rendered;
+    const showPsnMatch = readPsnMatch?.(appId) !== undefined;
+    if (!showAchievements && !showDiscMatch && !showPsnMatch) return rendered;
     const NativeButton = rendered.type as ComponentType<NativeButtonProps & RefAttributes<HTMLDivElement>>;
 
     return mapNativeChildren(rendered, (node) => {
@@ -182,7 +182,7 @@ export function installNativeRaPlayBarAchievementAction(
       const children = Array.isArray(nativeChildren) ? nativeChildren : [nativeChildren];
       let alreadyHasAchievements = false;
       let alreadyHasDiscMatch = false;
-      let alreadyHasPsRayMatch = false;
+      let alreadyHasPsnMatch = false;
       mapNativeChildren(children, (child) => {
         const nativeClass = child.props["className"];
         if (String(child.key).endsWith(SLOT_KEY)
@@ -190,7 +190,7 @@ export function installNativeRaPlayBarAchievementAction(
           alreadyHasAchievements = true;
         }
         if (String(child.key).endsWith(DISC_MATCH_SLOT_KEY)) alreadyHasDiscMatch = true;
-        if (String(child.key).endsWith(PSN_MATCH_SLOT_KEY)) alreadyHasPsRayMatch = true;
+        if (String(child.key).endsWith(PSN_MATCH_SLOT_KEY)) alreadyHasPsnMatch = true;
         return child;
       });
       const injected: ReactNode[] = [];
@@ -200,8 +200,8 @@ export function installNativeRaPlayBarAchievementAction(
       if (showDiscMatch && !alreadyHasDiscMatch) {
         injected.push(<PlayBarDiscMatchButton key={DISC_MATCH_SLOT_KEY} appId={appId} NativeButton={NativeButton} />);
       }
-      if (showPsRayMatch && !alreadyHasPsRayMatch) {
-        injected.push(<PlayBarPsRayMatchButton key={PSN_MATCH_SLOT_KEY} appId={appId} NativeButton={NativeButton} />);
+      if (showPsnMatch && !alreadyHasPsnMatch) {
+        injected.push(<PlayBarPsnMatchButton key={PSN_MATCH_SLOT_KEY} appId={appId} NativeButton={NativeButton} />);
       }
       if (injected.length === 0) return node;
 
@@ -215,7 +215,7 @@ export function installNativeRaPlayBarAchievementAction(
   patch.unpatch = () => {
     try {
       dismissDiscMatch?.();
-      dismissPsRayMatch?.();
+      dismissPsnMatch?.();
     } finally {
       unpatch();
     }

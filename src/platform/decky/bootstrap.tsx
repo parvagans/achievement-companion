@@ -157,7 +157,7 @@ import { openDeckyWhatsNewModal } from "./decky-whats-new-modal";
 import { DeckyUpdateSettingsPanel } from "./decky-update-settings-panel";
 import { DeckyNativeProviderMenuButton, NATIVE_QAM_FIELD_INDENT } from "./decky-native-provider-menu-button";
 import { DeckyNativeProviderMenuPage } from "./decky-native-provider-menu-page";
-import { PsRayAccountDropdown, PsRayPlayStationSymbol } from "./providers/psray/shortcut-controls";
+import { PsnAccountDropdown, PsnPlayStationSymbol } from "./providers/playstation/shortcut-controls";
 import { openDeckyNativeProviderSettingsModal } from "./decky-native-provider-settings-modal";
 import { achievementCompanionThemeUsesDarkText } from "./decky-theme-palette";
 import { getDeckyGamePageAchievementBadgeColorPreview } from "./decky-game-page-achievement-badge-colors";
@@ -2204,8 +2204,8 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                 </PanelSection>
 
                 {nativeProviderMenu ? <PanelSection>
-                  <PsRayAccountDropdown native renderDisclosure={(label, expanded, onToggle) =>
-                    <DeckyNativeProviderMenuButton label={label} icon={<PsRayPlayStationSymbol />} expanded={expanded} onSelect={onToggle} />} />
+                  <PsnAccountDropdown native renderDisclosure={(label, expanded, onToggle) =>
+                    <DeckyNativeProviderMenuButton label={label} icon={<PsnPlayStationSymbol />} expanded={expanded} onSelect={onToggle} />} />
                   <DeckyNativeProviderMenuButton label="Settings & Support" preferredFocus={visibleProviders.length === 0}
                     elementRef={element => {
                       nativeSettingsEntry.current = element;
@@ -2264,8 +2264,8 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                         data-ac-qam-news-support-stack="true"
                         style={getChooserProviderListStyle()}
                       >
-                        <PsRayAccountDropdown native={false} renderDisclosure={(label, expanded, onToggle) =>
-                          <PluginSettingsDisclosure label={label} ariaLabel={label} icon={<PsRayPlayStationSymbol />} expanded={expanded} onToggle={onToggle} />}
+                        <PsnAccountDropdown native={false} renderDisclosure={(label, expanded, onToggle) =>
+                          <PluginSettingsDisclosure label={label} ariaLabel={label} icon={<PsnPlayStationSymbol />} expanded={expanded} onToggle={onToggle} />}
                           cardStyle={{ ...getPluginSettingsContentCardStyle(), margin: 0 }} />
                         <ProviderLauncherCard
                           providerId="news"

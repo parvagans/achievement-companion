@@ -1,10 +1,10 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import type { DeckyGamePageAchievementBadgePresentation } from "../../decky-game-page-achievement-badge-presentation";
 import { formatNativeSteamNumber, nativeSteamText as t, readNativeSteamLocale, type NativeSteamLocale } from "../../native-localization";
-import { readPsRayLibrary, subscribePsRayLibrary, type PsRayProjection } from "./library";
+import { readPsnLibrary, subscribePsnLibrary, type PsnProjection } from "./library";
 
-export function resolvePsRayPs5LibraryBadge(
-  projection: PsRayProjection | undefined,
+export function resolvePsnPs5LibraryBadge(
+  projection: PsnProjection | undefined,
   locale: NativeSteamLocale,
 ): DeckyGamePageAchievementBadgePresentation | undefined {
   if (projection?.isPs5 !== true) return undefined;
@@ -25,12 +25,12 @@ export function resolvePsRayPs5LibraryBadge(
   };
 }
 
-export function useDeckyPsRayPs5LibraryBadge(appId: string) {
-  const read = useCallback(() => readPsRayLibrary(Number(appId)), [appId]);
-  const projection = useSyncExternalStore(subscribePsRayLibrary, read, () => undefined);
+export function useDeckyPsnPs5LibraryBadge(appId: string) {
+  const read = useCallback(() => readPsnLibrary(Number(appId)), [appId]);
+  const projection = useSyncExternalStore(subscribePsnLibrary, read, () => undefined);
   const locale = readNativeSteamLocale();
   return useMemo(() => {
-    const presentation = resolvePsRayPs5LibraryBadge(projection, locale);
+    const presentation = resolvePsnPs5LibraryBadge(projection, locale);
     return presentation === undefined ? undefined : { presentation, ready: true, notice: undefined };
   }, [projection, locale]);
 }
