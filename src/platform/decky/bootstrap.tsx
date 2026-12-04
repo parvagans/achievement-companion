@@ -161,6 +161,7 @@ import { DeckyUpdateSettingsPanel } from "./decky-update-settings-panel";
 import { DeckyNativeProviderMenuButton, NATIVE_QAM_FIELD_INDENT } from "./decky-native-provider-menu-button";
 import { DeckyNativeProviderMenuPage } from "./decky-native-provider-menu-page";
 import { DeckyQamProviderMenuRow, DeckyQamProviderMenuStyles } from "./decky-qam-provider-menu-row";
+import { useDeckyResponsiveSurface } from "./decky-responsive-surface";
 import { PsnAccountDropdown, PsnPlayStationSymbol } from "./providers/playstation/shortcut-controls";
 import { openDeckyNativeProviderSettingsModal } from "./decky-native-provider-settings-modal";
 import { achievementCompanionThemeUsesDarkText } from "./decky-theme-palette";
@@ -1533,6 +1534,7 @@ function GamePageBadgeSettingsFields({ settings, native = false }: {
 }
 
 function DeckyBootstrapStateBridge(): JSX.Element {
+  const providerMenuLayoutRef = useDeckyResponsiveSurface<HTMLDivElement>("qam");
   const providerConfigs = useDeckyProviderConfigs();
   const settings = useDeckySettings();
   const nativeProviderMenu = settings.theme === "ac-steam-decky";
@@ -1834,7 +1836,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
             />
           ) : selectedProviderId === undefined ? (
             <TopAlignedScrollViewport scrollKey="providers">
-              <div data-ac-qam-provider-settings={!nativeProviderMenu ? "true" : undefined}>
+              <div ref={providerMenuLayoutRef} data-ac-qam-provider-settings={!nativeProviderMenu ? "true" : undefined}>
                 {!nativeProviderMenu ? <DeckyQamProviderMenuStyles /> : null}
                 <PanelSection>
                   <PanelSectionRow>

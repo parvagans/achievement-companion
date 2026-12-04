@@ -7,6 +7,7 @@ import { TopAlignedScrollViewport } from "./decky-scroll-viewport";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
 import { DeckyUpdateSettingsPanel } from "./decky-update-settings-panel";
 import { nativeSteamText as t } from "./native-localization";
+import { useDeckyResponsiveSurface } from "./decky-responsive-surface";
 
 interface DeckyNativeProviderMenuPageProps {
   readonly destination: DeckyNativeProviderMenuDestination;
@@ -23,7 +24,8 @@ export function DeckyNativeProviderMenuPage({
   destination, appearance, onBack, onOpenPage, onProviderSettings,
   onOpenLatestRelease, onOpenGitHub, onOpenKoFi,
 }: DeckyNativeProviderMenuPageProps): JSX.Element {
-  const surface = useRef<HTMLDivElement>(null);
+  const surface = useRef<HTMLDivElement | null>(null);
+  const layoutRef = useDeckyResponsiveSurface("qam", surface);
   const focusTarget = useRef<HTMLElement | null>(null);
   const settingsTarget = useRef<HTMLElement | null>(null);
   const setFocusTarget = (element: HTMLElement | null): void => { focusTarget.current = element; };
@@ -34,7 +36,7 @@ export function DeckyNativeProviderMenuPage({
   useLayoutEffect(() => requestDeckySteamGamepadFocusAfterMount(focusTarget.current), [page, returnFocus]);
 
   return <TopAlignedScrollViewport scrollKey={`provider-menu-${page}`}>
-    <Focusable ref={surface} tabIndex={-1} flow-children="vertical" onCancel={onBack} data-ac-native-provider-menu-page={page}>
+    <Focusable ref={layoutRef} tabIndex={-1} flow-children="vertical" onCancel={onBack} data-ac-native-provider-menu-page={page}>
       {page === "hub" ? <>
         <PanelSection title={t("qamSettings")}>
           <DeckyNativeProviderMenuButton label={t("qamProviderSettings")} preferredFocus={returnFocus === undefined}

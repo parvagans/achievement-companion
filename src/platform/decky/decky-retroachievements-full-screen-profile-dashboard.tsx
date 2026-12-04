@@ -16,6 +16,7 @@ import { raRecipes, raTheme } from "./ra-theme";
 import { achievementCompanionQamTheme as qamTheme } from "./decky-qam-theme";
 import { formatFullscreenLastSync, formatProfileMemberSince } from "./decky-stat-helpers";
 import { DeckyRetroAchievementsRankTrendIndicator } from "./decky-ra-rank-trend-indicator";
+import { useDeckyResponsiveSurface } from "./decky-responsive-surface";
 
 type Model = ReturnType<typeof import("./decky-retroachievements-full-screen-profile-data").buildRetroAchievementsFullScreenProfileModel>;
 
@@ -46,8 +47,10 @@ function gridStyle(): CSSProperties {
     gridTemplateRows: "minmax(86px, auto) minmax(0, 1fr)",
     gridTemplateAreas: '"profile profile profile profile profile profile" "dashboard dashboard dashboard dashboard dashboard dashboard"',
     alignItems: "stretch",
-    gap: qamTheme.space.sm,
+    gap: `var(--ac-ra-dashboard-gap, ${qamTheme.space.sm}px)`,
     width: "100%",
+    maxWidth: "var(--ac-ra-dashboard-max-width, 100%)",
+    marginInline: "auto",
     minWidth: 0,
     minHeight: 0,
   };
@@ -60,7 +63,7 @@ function rightColumnStyle(hasSystems: boolean): CSSProperties {
     gridTemplateColumns: hasSystems ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)",
     gridTemplateRows: "minmax(100px, auto) minmax(0, 1fr)",
     gridTemplateAreas: hasSystems ? '"progress progress" "systems completions"' : '"progress" "completions"',
-    gap: qamTheme.space.sm,
+    gap: `var(--ac-ra-dashboard-gap, ${qamTheme.space.sm}px)`,
     minWidth: 0,
     minHeight: 0,
     height: "100%",
@@ -79,7 +82,7 @@ function panelStyle(area: "profile" | "systems" | "progress" | "completions"): C
     minWidth: 0,
     minHeight: 0,
     height: "100%",
-    padding: qamTheme.space.md,
+    padding: `var(--ac-ra-dashboard-panel-padding, ${qamTheme.space.md}px)`,
     boxSizing: "border-box",
     overflow: "hidden",
   };
@@ -270,7 +273,7 @@ function ProfileFact({ iconUrl, tone = "blue", children }: { readonly iconUrl: s
 
 const dashboardNumberStyle = {
   color: raTheme.color.textPrimary,
-  fontSize: 22,
+  fontSize: "var(--ac-ra-dashboard-number-size, 22px)",
   lineHeight: 1.1,
   fontWeight: raTheme.type.weight.strong,
   fontVariantNumeric: "tabular-nums",
@@ -541,7 +544,8 @@ export function DeckyRetroAchievementsFullScreenProfileDashboard({
   readonly onOpenSystem: (system: { readonly systemId: string; readonly title: string }) => void;
   readonly refreshedAt: number | undefined;
 }): JSX.Element {
-  const rootRef = useRef<HTMLElement>(null);
+  const rootRef = useRef<HTMLElement | null>(null);
+  const responsiveRef = useDeckyResponsiveSurface("full-screen", rootRef);
   const avatarLinkRef = useRef<HTMLDivElement>(null);
   const systemsRailRef = useRef<HTMLDivElement>(null);
   const leftSystemsArrowRef = useRef<HTMLSpanElement>(null);
@@ -635,7 +639,7 @@ export function DeckyRetroAchievementsFullScreenProfileDashboard({
   );
   const handleSystemFocused = (_index: number, target: HTMLElement): void => scrollSystemCardIntoView(target);
   return (
-    <main ref={rootRef} data-ac-ra-theme="fullscreen" data-ra-full-screen-profile-dashboard style={pageStyle()}>
+    <main ref={responsiveRef} data-ac-ra-theme="fullscreen" data-ra-full-screen-profile-dashboard style={pageStyle()}>
       <DeckyFocusStyles />
       <Focusable flow-children="left-right" noFocusRing tabIndex={-1} data-ra-dashboard-grid style={gridStyle()}>
         <header data-ra-dashboard-identity style={panelStyle("profile")}>

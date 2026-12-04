@@ -70,7 +70,7 @@ export function DeckyQamProviderMenuStyles(): JSX.Element {
       flex-direction: column;
       min-width: 0;
       width: 100%;
-      gap: ${theme.space.sm}px;
+      gap: var(--ac-qam-layout-gap, ${theme.space.sm}px);
     }
     [data-ac-qam-provider-settings] .ac-qam-menu-heading {
       margin: 0;
@@ -84,7 +84,7 @@ export function DeckyQamProviderMenuStyles(): JSX.Element {
       gap: ${theme.space.sm}px;
       width: 100%;
       min-width: 0;
-      min-height: 44px;
+      min-height: var(--ac-qam-menu-action-height, 44px);
       padding: ${theme.space.xs}px ${theme.space.md}px;
       box-sizing: border-box;
       border: 1px solid ${theme.color.borderSubtle};
@@ -95,7 +95,7 @@ export function DeckyQamProviderMenuStyles(): JSX.Element {
       cursor: pointer;
     }
     [data-ac-qam-provider-settings] [data-ac-qam-provider-menu-row="provider"] {
-      min-height: 60px;
+      min-height: var(--ac-qam-menu-provider-height, 60px);
       border-radius: ${theme.radius.large}px;
       background: ${theme.surface.contentCard};
     }

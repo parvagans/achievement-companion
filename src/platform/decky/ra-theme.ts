@@ -457,11 +457,11 @@ export const raRecipes = {
   },
   compactProfile: {
     root: {
-      display: "flex", flexDirection: "column", gap: qamTheme.space.md, width: "100%", minWidth: 0,
-      padding: "0 16px 4px", boxSizing: "border-box", color: raTheme.color.textPrimary,
+      display: "flex", flexDirection: "column", gap: `var(--ac-qam-profile-section-gap, ${qamTheme.space.md}px)`, width: "100%", minWidth: 0,
+      padding: "0 var(--ac-qam-profile-inset, 16px) 4px", boxSizing: "border-box", color: raTheme.color.textPrimary,
       fontFamily: qamTheme.type.fontFamily,
     } satisfies CSSProperties,
-    section: { display: "flex", flexDirection: "column", gap: qamTheme.space.sm, minWidth: 0 } satisfies CSSProperties,
+    section: { display: "flex", flexDirection: "column", gap: `var(--ac-qam-layout-gap, ${qamTheme.space.sm}px)`, minWidth: 0 } satisfies CSSProperties,
     sectionTitle: {
       margin: 0, color: raTheme.color.textSecondary, fontSize: raTheme.type.compact.heading,
       fontWeight: raTheme.type.weight.strong, lineHeight: 1.25,
@@ -527,7 +527,7 @@ export const raRecipes = {
     },
     metric(wide = false): CSSProperties {
       return {
-        minHeight: 56, minWidth: 0, padding: `${qamTheme.space.sm}px ${qamTheme.space.md}px`,
+        minHeight: "var(--ac-qam-profile-metric-height, 56px)", minWidth: 0, padding: `${qamTheme.space.sm}px ${qamTheme.space.md}px`,
         display: "flex", alignItems: "center",
         gridColumn: wide ? "1 / -1" : undefined,
         border: `1px solid ${raTheme.color.borderSubtle}`,
@@ -812,17 +812,25 @@ export function getRaFocusStylesCss(): string {
   [data-ra-full-screen-profile-dashboard] [data-ra-profile-completion-kind] {
     border-inline-start-color: var(--ac-ra-profile-award-color) !important;
   }
-  @media (max-width: 700px) {
-    [data-ra-full-screen-profile-dashboard] [data-ra-dashboard-identity] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    [data-ra-full-screen-profile-dashboard] [data-ra-dashboard-headline-stats] { grid-column: 1 / -1; }
-    [data-ra-full-screen-profile-dashboard] [data-ra-dashboard-progress-content] { grid-template-columns: minmax(0, 1fr) !important; }
+  [data-ra-full-screen-profile-dashboard][data-ac-responsive-narrow] [data-ra-dashboard-identity] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  @media (max-width: 700px), (max-height: 480px) {
-    [data-ra-full-screen-profile-dashboard] [data-ra-dashboard-grid] {
-      grid-template-rows: auto minmax(340px, auto) !important;
-      overflow-y: auto !important;
-    }
-    [data-ra-full-screen-profile-dashboard] [data-ra-dashboard-panels] { grid-template-rows: auto minmax(208px, 1fr) !important; }
+  [data-ra-full-screen-profile-dashboard][data-ac-responsive-narrow] [data-ra-dashboard-headline-stats] { grid-column: 1 / -1; }
+  [data-ra-full-screen-profile-dashboard][data-ac-responsive-narrow] [data-ra-dashboard-progress-content] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  [data-ra-full-screen-profile-dashboard][data-ac-responsive-layout="compact"] [data-ra-dashboard-grid] {
+    grid-template-rows: auto minmax(340px, auto) !important;
+    overflow-y: auto !important;
+  }
+  [data-ra-full-screen-profile-dashboard][data-ac-responsive-layout="compact"] [data-ra-dashboard-panels] {
+    grid-template-rows: auto minmax(208px, 1fr) !important;
+  }
+  [data-ra-full-screen-profile-dashboard][data-ac-responsive-layout="expanded"] {
+    --ac-ra-dashboard-gap: 12px;
+    --ac-ra-dashboard-panel-padding: 16px;
+    --ac-ra-dashboard-number-size: 26px;
+    --ac-ra-dashboard-max-width: 1360px;
   }
   [data-ac-ra-theme] .achievement-companion-achievement-filter-option.achievement-companion-achievement-filter-option--selected {
     border-color: ${raTheme.selection.border}; background: ${raTheme.surface.selectedContentCard};

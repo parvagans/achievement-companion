@@ -5,6 +5,7 @@ import { readDeckyViewportDiagnostic } from "../src/platform/decky/decky-viewpor
 
 class FixtureElement {
   constructor(readonly clientWidth: number, readonly clientHeight: number) {}
+  querySelector() { return null; }
 }
 
 function fixture(windowWidth: number, windowHeight: number, scale: number) {
@@ -14,7 +15,7 @@ function fixture(windowWidth: number, windowHeight: number, scale: number) {
   } };
   const pane = Object.assign(new FixtureElement(1196, 614), {
     parentElement: document.body, overflowY: "auto",
-    querySelector: () => ({ getAttribute: () => "expanded" }),
+    querySelector: (selector: string) => selector === "[data-ac-native-achievement-hero]" ? { getAttribute: () => "expanded" } : null,
   });
   const anchor = (parentElement: unknown, themed = false) => ({
     ownerDocument: document, parentElement, closest: () => themed ? pane : null,
@@ -42,4 +43,13 @@ test("an in-game overlay measures the sibling scroll pane, and other surfaces re
   const fullScreen = readDeckyViewportDiagnostic(anchor(content), "full-screen");
   assert.equal(fullScreen?.area, content);
   assert.equal(fullScreen?.text, "Viewport 854 × 534 CSS px · Scale 1.5×\nContent 600 × 450");
+});
+
+test("the readout reports the fitted QAM pane and its normalized hardware", () => {
+  const { anchor, pane } = fixture(854, 454, 1.5);
+  const attrs = new Map([["data-ac-responsive-layout", "regular"], ["data-ac-responsive-hardware", "steam-deck-oled"]]);
+  const content = Object.assign(new FixtureElement(300, 880), { getAttribute: (key: string) => attrs.get(key) });
+  const parent = Object.assign(new FixtureElement(300, 880), { parentElement: pane, querySelector: () => content });
+  assert.equal(readDeckyViewportDiagnostic(anchor(parent), "quick-access")?.text,
+    "Viewport 854 × 454 CSS px · Scale 1.5×\nPane 300 × 614 · Layout regular · Hardware steam-deck-oled");
 });

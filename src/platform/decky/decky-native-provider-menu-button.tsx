@@ -11,7 +11,7 @@ const buttonLayout: CSSProperties = {
   justifyContent: "flex-start",
   gap: 10,
   width: "100%",
-  minHeight: 40,
+  minHeight: "var(--ac-qam-menu-action-height, 40px)",
   boxSizing: "border-box",
   marginBlock: 4,
   textAlign: "start",

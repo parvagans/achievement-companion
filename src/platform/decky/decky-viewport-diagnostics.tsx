@@ -28,14 +28,21 @@ export function readDeckyViewportDiagnostic(anchor: HTMLElement, surface: DeckyV
   const themedPane = surface === "my-achievements"
     ? anchor.closest<HTMLElement>(`[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}]`) ?? undefined : undefined;
   const measuredPane = overlay?.pane ?? themedPane ?? findScrollablePane(anchor, owner);
-  const area = measuredPane ?? anchor.parentElement;
-  const layout = (overlay?.scope ?? themedPane)?.querySelector("[data-ac-native-achievement-hero]")
+  const responsiveSurface = surface === "quick-access" ? "qam" : surface === "full-screen" ? "full-screen" : undefined;
+  const responsive = responsiveSurface === undefined ? null
+    : anchor.parentElement.querySelector<HTMLElement>(`[data-ac-responsive-surface="${responsiveSurface}"][data-ac-responsive-layout]`);
+  const fullScreenContent = surface === "full-screen" ? responsive : null;
+  const area = fullScreenContent ?? measuredPane ?? anchor.parentElement;
+  const layout = responsive?.getAttribute("data-ac-responsive-layout")
+    ?? (overlay?.scope ?? themedPane)?.querySelector("[data-ac-native-achievement-hero]")
     ?.getAttribute("data-layout") ?? (surface === "quick-access" || overlay !== undefined ? "compact" : undefined);
+  const hardware = responsive?.getAttribute("data-ac-responsive-hardware");
   const dimensions = `Viewport ${owner.innerWidth} × ${owner.innerHeight} CSS px · Scale ${Number(owner.devicePixelRatio.toFixed(3))}×`;
-  const areaLabel = measuredPane === undefined ? "Content" : "Pane";
+  const areaLabel = fullScreenContent !== null || measuredPane === undefined ? "Content" : "Pane";
+  const width = surface === "quick-access" && responsive !== null ? responsive.clientWidth : area.clientWidth;
   return {
     area,
-    text: `${dimensions}\n${areaLabel} ${area.clientWidth} × ${area.clientHeight}${layout ? ` · Layout ${layout}` : ""}`,
+    text: `${dimensions}\n${areaLabel} ${width} × ${area.clientHeight}${layout ? ` · Layout ${layout}` : ""}${hardware ? ` · Hardware ${hardware}` : ""}`,
   };
 }
 
@@ -95,7 +102,7 @@ function mountReadout(anchor: HTMLElement, surface: DeckyViewportSurface, sectio
     if (output.textContent !== text) output.textContent = text;
   }
   changes.observe(parent, { childList: true, subtree: true, attributes: true,
-    attributeFilter: ["data-layout", NATIVE_CONSOLE_ACHIEVEMENT_PAGE] });
+    attributeFilter: ["data-layout", "data-ac-responsive-layout", "data-ac-responsive-hardware", NATIVE_CONSOLE_ACHIEVEMENT_PAGE] });
   owner.addEventListener("resize", schedule);
   owner.visualViewport?.addEventListener("resize", schedule);
   update();

@@ -67,6 +67,7 @@ import {
   prependRetroAchievementsActiveGame,
 } from "./decky-retroachievements-current-game";
 import chevronRightIconUrl from "./assets/chevron-right.svg";
+import { useDeckyResponsiveSurface } from "./decky-responsive-surface";
 
 export interface DeckyRetroAchievementsCompactProfileProps {
   readonly snapshot: DashboardSnapshot;
@@ -588,6 +589,7 @@ export function DeckyRetroAchievementsCompactProfile({
   onUpdateCredentials,
   onCancel,
 }: DeckyRetroAchievementsCompactProfileProps): JSX.Element {
+  const responsiveRef = useDeckyResponsiveSurface<HTMLDivElement>("qam");
   const isQuickAccessVisible = useQuickAccessVisible();
   const liveState = useDeckyRetroAchievementsPresence({ status: "success", data: originalSnapshot, isStale: false, isRefreshing: false }, isQuickAccessVisible, "qam-entry");
   const snapshot = liveState.data ?? originalSnapshot;
@@ -752,6 +754,7 @@ export function DeckyRetroAchievementsCompactProfile({
   }, [isQuickAccessVisible, restorationRequest]);
   return (
     <Focusable
+      ref={responsiveRef}
       data-ac-ra-theme="compact"
       data-achievement-companion-ra-compact-profile="true"
       navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD}
