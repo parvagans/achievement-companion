@@ -268,9 +268,9 @@ export function DeckyCompactGameOverviewUpNext({
       : { title: "No eligible recommendations", detail: "Browse achievements to choose your next goal." };
 
   return <section aria-label="Your Progress and Up Next" data-ac-compact-game-overview-up-next={providerId} style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-    <div style={{ color: theme.color.textSecondary, fontSize: 10, fontWeight: 800, letterSpacing: "0.065em", textTransform: "uppercase" }}>Your Progress</div>
+    <div data-ac-game-overview-progress-heading style={{ color: theme.color.textSecondary, fontSize: 10, fontWeight: 800, letterSpacing: "0.065em", textTransform: "uppercase" }}>Your Progress</div>
     <div style={{ width: "100%", minWidth: 0, padding: 10, display: "flex", flexDirection: "column", gap: 7, boxSizing: "border-box", borderRadius: theme.radius.large, border: `1px solid ${theme.color.borderSubtle}`, background: theme.surface.contentCard }}>
-      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, minWidth: 0, color: theme.color.textSecondary, fontSize: 10, fontWeight: 700 }}>
+      <div data-ac-game-overview-progress-count style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, minWidth: 0, color: theme.color.textSecondary, fontSize: 10, fontWeight: 700 }}>
         <strong style={{ minWidth: 0, color: theme.color.textPrimary, fontSize: 11 }}>{summary.unlockedCount.toLocaleString()} / {summary.totalCount?.toLocaleString() ?? "—"} achievements</strong>
         {completionPercent !== undefined ? <span style={{ flexShrink: 0 }}>{completionPercent}%</span> : null}
       </div>
