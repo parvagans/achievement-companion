@@ -595,7 +595,9 @@ test("RA full-screen Profile keeps identity compact and uses saved-mode progress
   const source = await readFile(new URL("../src/platform/decky/decky-retroachievements-full-screen-profile-dashboard.tsx", import.meta.url), "utf8");
   assert.match(source, /"profile profile profile profile profile profile"/u);
   assert.match(source, /"progress progress" "systems completions"/u);
-  assert.match(source, /width: 70, height: 70/u);
+  assert.match(source, /width: 64, height: 64/u);
+  assert.match(source, /<header data-ra-dashboard-identity[\s\S]*<h1[\s\S]*<dl[\s\S]*<ProfileStat/u);
+  assert.match(source, /data-ra-profile-completion-kind=\{kind\}/u);
   assert.match(source, /data-ra-profile-avatar-link="true"/u);
   assert.doesNotMatch(source, /label="View RA profile"/u);
   assert.doesNotMatch(source, /Saved mode:/u);

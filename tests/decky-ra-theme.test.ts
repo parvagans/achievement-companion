@@ -45,7 +45,10 @@ test("RA Beaten stays silver on Game and Profile surfaces independent of AC them
   const fullProfile = readFileSync("src/platform/decky/decky-retroachievements-full-screen-profile-dashboard.tsx", "utf8");
   assert.match(compactGame, /compactGame\.status\(awardKind, "game"\)/u);
   assert.match(compactGame, /compactGame\.statusEmblem\(awardKind, "game"\)/u);
-  assert.match(fullProfile, /compactGame\.status\(kind\)/u);
+  assert.match(fullProfile, /data-ra-profile-completion-kind=\{kind\}/u);
+  assert.ok(getRaFocusStylesCss().includes(
+    `[data-ra-profile-completion-kind="beaten"] { --ac-ra-profile-award-color: ${raTheme.color.beaten}; }`,
+  ));
   assert.match(fullProfile, /compactGame\.statusEmblem\(kind\)/u);
 });
 
