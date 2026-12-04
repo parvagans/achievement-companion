@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read local metadata and achievements for one verified EmuDeck Xenia shortcut."""
+"""Read local metadata and achievements for one verified Xenia shortcut."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ import stat
 import sys
 import tomllib
 from pathlib import Path
+from typing import NamedTuple
 
 
 # Isolated system Python does not include the plugin directory on its module search path.
@@ -23,6 +24,15 @@ is_local_emulator_storage = runpy.run_path(str(
 _MAX_CONFIG_SIZE = 256 * 1024
 _MAX_GPD_SIZE = 16 * 1024 * 1024
 _PROFILE_ID = re.compile(r"[0-9A-Fa-f]{16}\Z")
+_XENIA_EXES = {"xenia-canary", "xenia_canary", "xenia-canary.exe", "xenia_canary.exe"}
+
+
+class _Launch(NamedTuple):
+  home: Path
+  root: Path
+  media: Path
+  config: Path
+  watches: tuple[Path, ...]
 
 
 def _stamp(value: os.stat_result) -> tuple[int, int, int, int, int]:
@@ -55,11 +65,11 @@ def _stable_read(path: Path, maximum: int) -> bytes:
   return data
 
 
-def _selected_profile(document: dict) -> str | None:
+def _selected_profile(document: dict, options: dict | None = None) -> str | None:
   profile = document.get("Profiles", {})
   if not isinstance(profile, dict):
     raise ValueError("Invalid Xenia profile settings.")
-  value = profile.get("logged_profile_slot_0_xuid", "")
+  value = (options or {}).get("logged_profile_slot_0_xuid", profile.get("logged_profile_slot_0_xuid", ""))
   if not isinstance(value, str):
     raise ValueError("Invalid primary profile ID.")
   if value in ("", "0000000000000000"):
@@ -78,40 +88,93 @@ def _portable_root(launcher: Path, home: Path) -> Path:
   return root
 
 
-def _profile_config(root: Path, home: Path) -> tuple[Path, bytes, dict]:
-  config = _local_path(root / "xenia-canary.config.toml", home)
-  if config != root / "xenia-canary.config.toml":
+def _profile_config(config: Path, home: Path) -> tuple[bytes, dict]:
+  if _local_path(config, home) != config:
     raise ValueError("Unsupported Xenia configuration link.")
   before = _stable_read(config, _MAX_CONFIG_SIZE)
   document = tomllib.loads(before.decode("utf-8-sig"))
-  storage = document.get("Storage", {})
-  if not isinstance(storage, dict) or storage.get("storage_root") or storage.get("content_root"):
-    raise ValueError("Custom Xenia storage is unsupported.")
-  return config, before, document
+  return before, document
 
 
-def _verified_launch(home: Path, launcher: Path, media: Path) -> tuple[Path, Path, Path]:
+def _storage_path(value: str, relative_to: Path, home: Path) -> Path:
+  if not isinstance(value, str) or not value:
+    raise ValueError("Invalid Xenia storage location.")
+  if value[:2].lower() == "z:":
+    value = value[2:].replace("\\", "/")
+    if not Path(value).is_absolute():
+      raise ValueError("Ambiguous Wine storage path.")
+  elif re.match(r"[a-zA-Z]:", value) and not Path(value).is_absolute():
+    raise ValueError("Unresolved Wine drive.")
+  expected = Path(os.path.abspath(relative_to / value))
+  path = expected.resolve()
+  if path != expected or not is_local_emulator_storage(path, home):
+    raise ValueError("Xenia storage leaves the player's local storage.")
+  return path
+
+
+def _verified_launch(home: Path, launcher: Path, media: Path, options: dict) -> _Launch:
   home = home.resolve(strict=True)
+  name = launcher.name.casefold()
   launcher = _local_path(launcher, home)
-  return home, _portable_root(launcher, home), _local_path(media, home)
+  watches = [launcher]
+  if launcher.parts[-4:] == ("Emulation", "tools", "launchers", "xenia.sh"):
+    root = _portable_root(launcher, home)
+  elif name in _XENIA_EXES and launcher.is_file():
+    marker = launcher.parent / "portable.txt"
+    watches.append(marker)
+    if options.get("storage_root"):
+      root = _storage_path(options["storage_root"], launcher.parent, home)
+    elif options.get("portable") is True or marker.is_file():
+      root = launcher.parent
+    elif not name.endswith(".exe"):
+      root = _storage_path(".local/share/Xenia", home, home)
+    else:
+      raise ValueError("The Wine or Proton Documents folder is not identified by this shortcut.")
+  else:
+    raise ValueError("Unsupported Xenia launch target.")
+  config = root / "xenia-canary.config.toml"
+  if options.get("config"):
+    explicit = _storage_path(options["config"], root, home)
+    watches.append(explicit)
+    if explicit.exists():
+      config = explicit
+  return _Launch(home, root, _local_path(media, home), config, tuple(watches))
 
 
-def _profile_gpd_path(root: Path, profile: str, title_id: str) -> Path:
-  return root / "content" / profile / "FFFE07D1" / "00010000" / profile / f"{title_id}.gpd"
+def _content_directory(launch: _Launch, document: dict, options: dict) -> Path:
+  storage = document.get("Storage", {})
+  if not isinstance(storage, dict):
+    raise ValueError("Invalid Xenia storage settings.")
+  storage_value = options.get("storage_root", storage.get("storage_root", ""))
+  storage_root = launch.root
+  if storage_value != "":
+    working_dir = options.get("working_dir")
+    if working_dir is None and (not isinstance(storage_value, str)
+        or (not Path(storage_value).is_absolute() and storage_value[:2].lower() != "z:")):
+      raise ValueError("A relative storage root requires a verified working directory.")
+    storage_root = _storage_path(storage_value, Path(working_dir) if working_dir else launch.root, launch.home)
+  content_value = options.get("content_root", storage.get("content_root", "")) or "content"
+  return _storage_path(content_value, storage_root, launch.home)
 
 
-def _profile_gpd(home: Path, root: Path, profile: str, title_id: str) -> bytes:
-  expected = _profile_gpd_path(root, profile, title_id)
+def _profile_gpd_path(content: Path, profile: str, title_id: str) -> Path:
+  return content / profile / "FFFE07D1" / "00010000" / profile / f"{title_id}.gpd"
+
+
+def _profile_gpd(home: Path, content: Path, profile: str, title_id: str) -> bytes:
+  expected = _profile_gpd_path(content, profile, title_id)
   progress = _local_path(expected, home)
   if progress != expected:
     raise ValueError("Linked Xenia profile data is unsupported.")
   return _stable_read(progress, _MAX_GPD_SIZE)
 
 
-def _read_achievements(home: Path, launcher: Path, media: Path) -> dict:
-  home, root, media = _verified_launch(home, launcher, media)
-  config, before, document = _profile_config(root, home)
-  profile = _selected_profile(document)
+def _read_achievements(home: Path, launcher: Path, media: Path, options: dict) -> dict:
+  launch = _verified_launch(home, launcher, media, options)
+  home, media, config = launch.home, launch.media, launch.config
+  before, document = _profile_config(config, home)
+  content = _content_directory(launch, document, options)
+  profile = _selected_profile(document, options)
   tool_dir = Path(__file__).resolve().parent
   media_reader = runpy.run_path(str(tool_dir / "ac-xenia-media.py"))
   identity = _stamp(media.stat())
@@ -121,7 +184,7 @@ def _read_achievements(home: Path, launcher: Path, media: Path) -> dict:
   if profile is None:
     return {"status": "unavailable", "reason": "needs-profile"}
   try:
-    data = _profile_gpd(home, root, profile, title_id)
+    data = _profile_gpd(home, content, profile, title_id)
   except FileNotFoundError:
     return {"status": "unavailable", "reason": "needs-initialization"}
   gpd_reader = runpy.run_path(str(tool_dir / "ac-xenia-gpd.py"))
@@ -151,12 +214,15 @@ def _watch_stamp(path: Path) -> tuple | None:
     return None
 
 
-def _read_toast_progress(home: Path, launcher: Path, media: Path) -> dict:
-  home, root, media = _verified_launch(home, launcher, media)
+def _read_toast_progress(home: Path, launcher: Path, media: Path, options: dict) -> dict:
+  launch = _verified_launch(home, launcher, media, options)
+  home, root, media, config = launch.home, launch.root, launch.media, launch.config
   media_stamp = _stamp(media.stat())
-  config_stamp = _watch_stamp(root / "xenia-canary.config.toml")
-  config, before, document = _profile_config(root, home)
-  profile = _selected_profile(document)
+  config_stamp = _watch_stamp(config)
+  launch_watches = [(path, _watch_stamp(path)) for path in launch.watches if path != config]
+  before, document = _profile_config(config, home)
+  content = _content_directory(launch, document, options)
+  profile = _selected_profile(document, options)
   if profile is None:
     return {"status": "unavailable"}
   tool_dir = Path(__file__).resolve().parent
@@ -180,19 +246,20 @@ def _read_toast_progress(home: Path, launcher: Path, media: Path) -> dict:
     game_profiles = game.get("Profiles", {})
     if (not isinstance(game_storage, dict) or game_storage.get("storage_root") or game_storage.get("content_root")
         or not isinstance(game_profiles, dict)
-        or ("logged_profile_slot_0_xuid" in game_profiles and _selected_profile(game) != profile)):
+        or ("logged_profile_slot_0_xuid" in game_profiles and _selected_profile(game, options) != profile)):
       return {"status": "disabled"}
     setting = override_ui.get("show_achievement_notification", setting)
+  setting = options.get("show_achievement_notification", setting)
   if setting is not False:
     return {"status": "disabled"}
-  progress_path = _profile_gpd_path(root, profile, title_id)
+  progress_path = _profile_gpd_path(content, profile, title_id)
   progress_stamp = _watch_stamp(progress_path)
   rows = []
   if progress_stamp is not None:
-    data = _profile_gpd(home, root, profile, title_id)
+    data = _profile_gpd(home, content, profile, title_id)
     parse = runpy.run_path(str(tool_dir / "ac-xenia-gpd.py"))["parse_gpd"]
     rows = parse(data, expected_title_id=title_id, include_artwork=False)["achievements"]
-  watches = [(config, config_stamp), (override, override_stamp), (media, media_stamp), (progress_path, progress_stamp)]
+  watches = launch_watches + [(config, config_stamp), (override, override_stamp), (media, media_stamp), (progress_path, progress_stamp)]
   if _stable_read(config, _MAX_CONFIG_SIZE) != before or any(_watch_stamp(path) != stamp for path, stamp in watches):
     return {"status": "unavailable"}
   return {
@@ -204,8 +271,9 @@ def _read_toast_progress(home: Path, launcher: Path, media: Path) -> dict:
   }
 
 
-def _read_game_info(home: Path, launcher: Path, media: Path) -> dict:
-  home, root, media = _verified_launch(home, launcher, media)
+def _read_game_info(home: Path, launcher: Path, media: Path, options: dict) -> dict:
+  launch = _verified_launch(home, launcher, media, options)
+  home, media, config = launch.home, launch.media, launch.config
   tool_dir = Path(__file__).resolve().parent
   read_media_info = runpy.run_path(str(tool_dir / "ac-xenia-media.py"))["read_media_info"]
   identity = _stamp(media.stat())
@@ -217,12 +285,13 @@ def _read_game_info(home: Path, launcher: Path, media: Path) -> dict:
   # The XEX identity and version are available before the emulator creates a
   # profile. The optional title name and icon come from the selected profile only.
   try:
-    config, before, document = _profile_config(root, home)
-    profile = _selected_profile(document)
+    before, document = _profile_config(config, home)
+    profile = _selected_profile(document, options)
+    content = _content_directory(launch, document, options)
     if profile is not None:
       parse_game_info = runpy.run_path(str(tool_dir / "ac-xenia-gpd.py"))["parse_gpd_game_info"]
       profile_metadata = parse_game_info(
-        _profile_gpd(home, root, profile, title_id),
+        _profile_gpd(home, content, profile, title_id),
         expected_title_id=title_id,
       )
       if _stable_read(config, _MAX_CONFIG_SIZE) == before:
@@ -236,16 +305,22 @@ def _read_game_info(home: Path, launcher: Path, media: Path) -> dict:
 
 
 def _main() -> int:
-  if len(sys.argv) == 5 and sys.argv[4] == "--game-info":
+  args = sys.argv[4:]
+  if args[:1] == ["--game-info"]:
     read = _read_game_info
-  elif len(sys.argv) == 5 and sys.argv[4] == "--toast-progress":
+    args = args[1:]
+  elif args[:1] == ["--toast-progress"]:
     read = _read_toast_progress
-  elif len(sys.argv) == 4:
-    read = _read_achievements
+    args = args[1:]
   else:
+    read = _read_achievements
+  if len(sys.argv) < 4 or (args and (len(args) != 2 or args[0] != "--launch-options")):
     return 2
   try:
-    result = read(*map(Path, sys.argv[1:4]))
+    options = json.loads(args[1]) if args else {}
+    if not isinstance(options, dict):
+      raise ValueError("Invalid Xenia launch options.")
+    result = read(*map(Path, sys.argv[1:4]), options)
   except (OSError, ValueError, RuntimeError):
     # Keep paths and local profile identifiers out of the response.
     result = {"status": "unavailable"}

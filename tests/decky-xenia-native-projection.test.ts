@@ -139,6 +139,13 @@ test("the Xenia badge opens the matching native list only while its verified lib
   assert.equal(isDeckyXeniaShortcutCandidate({ strShortcutExe: "/usr/bin/bash", strShortcutLaunchOptions: `${script} game.iso` }), true);
   assert.equal(isDeckyXeniaShortcutCandidate({ strShortcutExe: "/usr/bin/bash", strShortcutLaunchOptions: `-c ${script}` }), false);
   assert.equal(isDeckyXeniaShortcutCandidate({ strShortcutExe: "/home/deck/apps/xenia-custom.sh" }), false);
+  const portable = '"/home/deck/Apps/Another Xenia/xenia_canary.exe"';
+  assert.equal(isDeckyXeniaShortcutCandidate({ strShortcutExe: portable }), true);
+  assert.equal(isDeckyXeniaShortcutCandidate({ strShortcutExe: "/home/deck/Apps/xenia-canary" }), true);
+  assert.equal(isDeckyXeniaShortcutCandidate({ strShortcutExe: "/usr/bin/wine64", strShortcutLaunchOptions: `${portable} game.iso` }), true);
+  assert.equal(isDeckyXeniaShortcutCandidate({ strShortcutExe: "/home/deck/Proton/proton", strShortcutLaunchOptions: `run ${portable} game.iso` }), true);
+  assert.equal(isDeckyXeniaShortcutCandidate({ strShortcutExe: "/usr/bin/wine64", strShortcutLaunchOptions: '"/home/deck/other.exe" game.iso' }), false);
+  assert.equal(isDeckyXeniaShortcutCandidate({ strShortcutExe: "/usr/bin/bash", strShortcutLaunchOptions: `-c ${portable}` }), false);
 
   let settleOld: (value: unknown) => void = () => assert.fail("old request did not start");
   let response: unknown = new Promise((resolve) => { settleOld = resolve; });

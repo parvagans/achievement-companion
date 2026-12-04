@@ -7,6 +7,7 @@ import shlex
 import stat
 import subprocess
 import threading
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -19,6 +20,17 @@ _SYSTEM_PYTHON = Path("/usr/bin/python3")
 _HELPER = Path(__file__).resolve().parents[2] / "bin/ac-xenia"
 _MAX_SHORTCUT_BYTES = 8 * 1024 * 1024
 _MAX_RESPONSE_BYTES = 8 * 1024 * 1024
+_XENIA_EXES = {"xenia-canary", "xenia_canary", "xenia-canary.exe", "xenia_canary.exe"}
+_WINE_COMMANDS = {"wine", "wine64", "wine-staging"}
+_PATH_OPTIONS = {"config", "storage_root", "content_root", "target"}
+_BOOL_OPTIONS = {"portable", "show_achievement_notification"}
+
+
+@dataclass(frozen=True)
+class _XeniaLaunch:
+  launcher: Path
+  media: Path
+  options: dict[str, Any]
 
 
 def _file_stamp(info: os.stat_result) -> tuple[int, int, int, int, int]:
@@ -64,26 +76,106 @@ def _find_shortcut(home: Path, account_id: int, app_id: int) -> Mapping[str, Any
   return found
 
 
-def _shortcut_launch(shortcut: Mapping[str, Any]) -> tuple[Path, Path] | None:
+def _launch_path(value: str, working_dir: Path | None = None) -> Path | None:
+  if value[:2].lower() == "z:":
+    path = Path(value[2:].replace("\\", "/"))
+    return path if path.is_absolute() else None
+  if not value:
+    return None
+  path = Path(value)
+  if path.is_absolute():
+    return path
+  return working_dir / path if working_dir is not None and not re.match(r"[a-zA-Z]:", value) else None
+
+
+def _direct_options(args: list[str], working_dir: Path | None) -> tuple[Path, dict[str, Any]] | None:
+  options: dict[str, Any] = {}
+  positional = []
+  index = 0
+  while index < len(args):
+    arg = args[index]
+    index += 1
+    if not arg.startswith("--"):
+      if arg.startswith("-") or arg == "%command%":
+        return None
+      positional.append(arg)
+      continue
+    name, separator, value = arg[2:].partition("=")
+    if not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]*", name) or name == "launch_module":
+      return None
+    if name not in _PATH_OPTIONS and name not in _BOOL_OPTIONS and name != "logged_profile_slot_0_xuid":
+      continue
+    if name in options:
+      return None
+    if not separator:
+      if name in _BOOL_OPTIONS and (index == len(args) or args[index].casefold() not in ("true", "false", "0", "1")):
+        value = "true"
+      elif index < len(args) and not args[index].startswith("--"):
+        value = args[index]
+        index += 1
+      else:
+        return None
+    if name in _BOOL_OPTIONS:
+      if value.casefold() not in ("true", "false", "0", "1"):
+        return None
+      options[name] = value.casefold() in ("true", "1")
+    elif (name == "logged_profile_slot_0_xuid" or (name in _PATH_OPTIONS - {"target"} and value == "")
+          or (name == "content_root" and not re.match(r"[a-zA-Z]:", value))):
+      options[name] = value
+    else:
+      path = _launch_path(value, working_dir)
+      if path is None:
+        return None
+      options[name] = str(path)
+  target = options.pop("target", None)
+  if len(positional) + int(target is not None) != 1:
+    return None
+  media = _launch_path(target or positional[0], working_dir)
+  return (media, options) if media is not None else None
+
+
+def _shortcut_launch(shortcut: Mapping[str, Any]) -> _XeniaLaunch | None:
   executable = shortcut.get("exe") or shortcut.get("Exe")
   launch_options = shortcut.get("LaunchOptions") or shortcut.get("launchoptions") or ""
   if not isinstance(executable, str) or not isinstance(launch_options, str) or len(executable) + len(launch_options) > 8192:
     return None
-  command = shlex.split(executable) + shlex.split(launch_options)
+  target = shlex.split(executable)
+  args = shlex.split(launch_options)
+  command = target + args
   if command[:1] in (["/usr/bin/bash"], ["/bin/bash"]):
+    if len(command) != 3:
+      return None
     command = command[1:]
-  if len(command) != 2:
+  if not command:
     return None
   launcher = Path(command[0])
-  if not launcher.is_absolute() or launcher.parts[-4:] != ("Emulation", "tools", "launchers", "xenia.sh"):
+  if launcher.parts[-4:] == ("Emulation", "tools", "launchers", "xenia.sh") and launcher.is_absolute():
+    if len(command) != 2:
+      return None
+    media = _launch_path(command[1])
+    return _XeniaLaunch(launcher, media, {}) if media is not None else None
+  if target[:1] in (["/usr/bin/bash"], ["/bin/bash"]):
     return None
-  media_arg = command[1]
-  if media_arg[:2].lower() == "z:":
-    media_arg = media_arg[2:].replace("\\", "/")
-  media = Path(media_arg)
-  if not media.is_absolute():
+  if launcher.name.casefold() in _WINE_COMMANDS:
+    command = command[1:]
+  elif launcher.name.casefold() == "proton" and command[1:2] in (["run"], ["waitforexitandrun"]):
+    command = command[2:]
+  elif args[:1] == ["%command%"]:
+    command = target + args[1:]
+  if not command:
     return None
-  return launcher, media
+  launcher = _launch_path(command[0])
+  if launcher is None or launcher.name.casefold() not in _XENIA_EXES:
+    return None
+  raw_working_dir = shortcut.get("StartDir") or shortcut.get("startdir") or ""
+  working_dir = _launch_path(raw_working_dir.strip().strip('"')) if isinstance(raw_working_dir, str) else None
+  parsed = _direct_options(command[1:], working_dir)
+  if parsed is None:
+    return None
+  media, options = parsed
+  if working_dir is not None:
+    options["working_dir"] = str(working_dir)
+  return _XeniaLaunch(launcher, media, options)
 
 
 def _load_xenia_shortcut(app_id: str, steam_id64: str, *, home: Path, option: str = "") -> dict[str, Any]:
@@ -107,9 +199,11 @@ def _load_xenia_shortcut(app_id: str, steam_id64: str, *, home: Path, option: st
     if _HELPER.resolve(strict=True) != _HELPER or not _HELPER.is_file():
       return {"status": "unavailable"}
     sanitize_backend_runtime_environment()
-    command = [str(interpreter), "-I", "-B", str(_HELPER), str(home), *map(str, launch)]
+    command = [str(interpreter), "-I", "-B", str(_HELPER), str(home), str(launch.launcher), str(launch.media)]
     if option:
       command.append(option)
+    if launch.options:
+      command.extend(("--launch-options", json.dumps(launch.options)))
     result = subprocess.run(
       command,
       stdin=subprocess.DEVNULL,
@@ -176,7 +270,7 @@ class XeniaToastReader:
         raw_watch = result.pop("watch", None)
         if result.get("status") != "ready":
           return result
-        if not isinstance(raw_watch, list) or len(raw_watch) != 4:
+        if not isinstance(raw_watch, list) or not 4 <= len(raw_watch) <= 8:
           return {"status": "unavailable"}
         if any(_watch_stamp(path) != stamp for path, stamp in scoped_watch):
           return {"status": "unavailable"}

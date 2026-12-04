@@ -38,6 +38,11 @@ function isEmuDeckXeniaLauncher(path: string): boolean {
   return path.startsWith("/") && path.endsWith("/Emulation/tools/launchers/xenia.sh");
 }
 
+function isDirectXeniaExecutable(path: string): boolean {
+  const resolved = /^z:[/\\]/iu.test(path) ? path.slice(2).replaceAll("\\", "/") : path;
+  return /^\/(?:[^/]+\/)*xenia[-_]canary(?:\.exe)?$/iu.test(resolved);
+}
+
 /** Only the backend can establish the shortcut's game identity and the local profile owner. */
 export function isDeckyXeniaShortcutCandidate(details: {
   readonly strShortcutExe?: string;
@@ -45,10 +50,13 @@ export function isDeckyXeniaShortcutCandidate(details: {
 }): boolean {
   const launcher = firstToken(details.strShortcutExe ?? "");
   if (launcher === undefined) return false;
-  if (isEmuDeckXeniaLauncher(launcher.value)) return true;
-  if (launcher.value !== "/usr/bin/bash" && launcher.value !== "/bin/bash") return false;
-  const script = firstToken(`${launcher.remaining} ${details.strShortcutLaunchOptions ?? ""}`)?.value;
-  return script !== undefined && isEmuDeckXeniaLauncher(script);
+  if (isEmuDeckXeniaLauncher(launcher.value) || isDirectXeniaExecutable(launcher.value)) return true;
+  const next = firstToken(`${launcher.remaining} ${details.strShortcutLaunchOptions ?? ""}`);
+  if (next === undefined) return false;
+  if (launcher.value === "/usr/bin/bash" || launcher.value === "/bin/bash") return isEmuDeckXeniaLauncher(next.value);
+  if (/(?:^|\/)wine(?:64|-staging)?$/iu.test(launcher.value)) return isDirectXeniaExecutable(next.value);
+  if (!/(?:^|\/)proton$/iu.test(launcher.value) || !["run", "waitforexitandrun"].includes(next.value)) return false;
+  return isDirectXeniaExecutable(firstToken(next.remaining)?.value ?? "");
 }
 
 export function readDeckyXeniaLibrarySnapshot(appId: number): LibrarySnapshot | undefined {

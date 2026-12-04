@@ -62,19 +62,22 @@ class XeniaBackendTests(unittest.TestCase):
   def _shortcut(
     self, account: int, game: Path, *, launcher: Path | None = None, extra_options: str = "",
   ) -> None:
+    self._write_shortcut(account, f'"{(launcher or self.launcher).as_posix()}"', f'"Z:{game.as_posix()}"{extra_options}', self.root)
+
+  def _write_shortcut(self, account: int, target: str, args: str, start_dir: Path) -> None:
     path = self.home / ".local/share/Steam/userdata" / str(account) / "config/shortcuts.vdf"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(_build_shortcuts_vdf_with_command_fields(
       app_id=APP_ID,
       app_name="Shortcut's human-readable name",
-      exe=f'"{(launcher or self.launcher).as_posix()}"',
-      launch_options=f'"Z:{game.as_posix()}"{extra_options}',
-      start_dir=self.root.as_posix(),
+      exe=target,
+      launch_options=args,
+      start_dir=start_dir.as_posix(),
       tag="Xenia",
     ))
 
-  def _write_gpd(self, profile: str, title: str, rows: list[tuple[int, int, bytes]]) -> None:
-    path = self.root / "content" / profile / "FFFE07D1" / "00010000" / profile / f"{title}.gpd"
+  def _write_gpd(self, profile: str, title: str, rows: list[tuple[int, int, bytes]], *, content: Path | None = None) -> None:
+    path = (content or self.root / "content") / profile / "FFFE07D1" / "00010000" / profile / f"{title}.gpd"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(_container(rows))
 
@@ -132,6 +135,78 @@ class XeniaBackendTests(unittest.TestCase):
     self.assertEqual(self._toast_read(reader)["status"], "ready")
     self.config.write_text(global_config.replace("true", "false"))
     game_config.write_text("[UI]\nshow_achievement_notification = true\n")
+    self.assertEqual(self._toast_read(reader), {"status": "disabled"})
+
+  def test_direct_portable_launch_uses_its_own_config_with_existing_emu_deck_install(self) -> None:
+    install = self.home / "Local Apps" / "Xenia Canary"
+    install.mkdir(parents=True)
+    executable = install / "xenia_canary.exe"
+    executable.touch()
+    (install / "portable.txt").touch()
+    self.config.write_text(self.config.read_text() + "\n[UI]\nshow_achievement_notification = true\n")
+    (install / "xenia-canary.config.toml").write_text(
+      f'[Profiles]\nlogged_profile_slot_0_xuid = "{PROFILE_B}"\n[UI]\nshow_achievement_notification = false\n',
+    )
+    self._write_gpd(PROFILE_A, TITLE_A, [(1, 1, _achievement(1, flags=0x20008))])
+    self._write_gpd(PROFILE_B, TITLE_A, [(1, 2, _achievement(2, flags=0x20008))], content=install / "content")
+    self._write_shortcut(ACCOUNT_A, f'"{executable.as_posix()}"', f'"Z:{self.game_a.as_posix()}"', self.root)
+    self.assertEqual(self._read()["achievements"][0]["id"], 2)
+    reader = xenia_achievements.XeniaToastReader()
+    self.assertEqual(self._toast_read(reader)["achievements"][0]["id"], 2)
+    self.assertEqual(self._toast_read(reader), {"status": "unchanged"})
+    self.assertEqual(self._read_game_info()["titleId"], TITLE_A)
+
+  def test_direct_native_launch_uses_user_data_root_and_relative_media_from_start_in(self) -> None:
+    executable = self.root / "xenia-canary"
+    executable.touch()
+    (self.root / "portable.txt").unlink()
+    user_root = self.home / ".local/share/Xenia"
+    user_root.mkdir(parents=True)
+    (user_root / "xenia-canary.config.toml").write_text(
+      f'[Profiles]\nlogged_profile_slot_0_xuid = "{PROFILE_A}"\n[UI]\nshow_achievement_notification = false\n',
+    )
+    self._write_gpd(PROFILE_A, TITLE_A, [(1, 5, _achievement(5, flags=0x20008))], content=user_root / "content")
+    self._write_shortcut(ACCOUNT_A, f'"{executable.as_posix()}"', f'"{self.game_a.name}" --fullscreen', self.root)
+    self.assertEqual(self._toast_read(xenia_achievements.XeniaToastReader())["achievements"][0]["id"], 5)
+
+  def test_global_storage_redirect_keeps_the_override_in_the_initial_config_root(self) -> None:
+    moved = self.home / "Saved Xenia profiles"
+    self.config.write_text(self.config.read_text() + (
+      f'\n[Storage]\nstorage_root = "{moved.as_posix()}"\ncontent_root = "library"\n'
+      '[UI]\nshow_achievement_notification = false\n'
+    ))
+    self._write_gpd(PROFILE_A, TITLE_A, [(1, 7, _achievement(7, flags=0x20008))], content=moved / "library")
+    self.assertEqual(self._read()["achievements"][0]["id"], 7)
+    reader = xenia_achievements.XeniaToastReader()
+    self.assertEqual(self._toast_read(reader)["achievements"][0]["id"], 7)
+    override = self.root / "config" / f"{TITLE_A}.config.toml"
+    override.parent.mkdir()
+    override.write_text("[UI]\nshow_achievement_notification = true\n")
+    self.assertEqual(self._toast_read(reader), {"status": "disabled"})
+
+  def test_direct_launcher_resolves_flags_and_checks_game_overrides_at_the_startup_root(self) -> None:
+    executable = self.root / "xenia_canary.exe"
+    initial = self.home / "Xenia state"
+    initial.mkdir()
+    settings = self.home / "Xenia settings"
+    settings.mkdir()
+    config = settings / "custom profile.toml"
+    config.write_text(
+      f'[Profiles]\nlogged_profile_slot_0_xuid = "{PROFILE_A}"\n[UI]\nshow_achievement_notification = false\n',
+    )
+    game_config = initial / "config" / f"{TITLE_A}.config.toml"
+    game_config.parent.mkdir()
+    game_config.write_text("[UI]\nshow_achievement_notification = true\n")
+    self._write_gpd(PROFILE_A, TITLE_A, [(1, 4, _achievement(4, flags=0x20008))], content=initial / "custom content")
+    args = (f'"{executable.as_posix()}" --config "{config.name}" --storage_root "{initial.as_posix()}" '
+            f'--content_root="custom content" --target="Z:{self.game_a.as_posix()}"')
+    self._write_shortcut(ACCOUNT_A, "/usr/bin/wine64", args, settings)
+    reader = xenia_achievements.XeniaToastReader()
+    self.assertEqual(self._read()["achievements"][0]["id"], 4)
+    self.assertEqual(self._toast_read(reader), {"status": "disabled"})
+    self._write_shortcut(ACCOUNT_A, "/usr/bin/wine64", args + " --show_achievement_notification=false", settings)
+    self.assertEqual(self._toast_read(reader)["achievements"][0]["id"], 4)
+    self._write_shortcut(ACCOUNT_A, "/usr/bin/wine64", args + " --show_achievement_notification=true", settings)
     self.assertEqual(self._toast_read(reader), {"status": "disabled"})
 
   def test_game_info_before_profile_initialization_uses_verified_media(self) -> None:
