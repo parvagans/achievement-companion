@@ -81,9 +81,15 @@ After you launch the game once with a Xenia Canary profile, Steam shows earned a
 
 Open **Plugin Settings → Emulator achievement toasts** in Quick Access. **Off** is the default and leaves popups to the emulator. **AC toast** shows the Xbox 360 Blades capsule or a PS3-inspired top-right trophy popup with artwork, grade, and a short chime. **Steam toast** uses Steam’s regular notification presentation.
 
+With **AC toast** selected, choose Xbox 360 or PS3 under **Console**. Each console saves its own size, position, and sound. Keep the console defaults, use the built-in chime, choose an MP3, WAV, or Ogg clip up to 1 MB from your device, or mute the toast.
+
+Select **Preview toast** to try the selected console’s settings without launching a game. **Steam toast** mode also has a preview that uses Steam’s standard popup and sound.
+
 Both toast modes require you to disable the emulator’s own popups and relaunch the game. Turn off **Show trophy popups** in RPCS3. For Xenia Canary, set `show_achievement_notification = false` under `[UI]`. A Xenia command-line value takes precedence over a game override, and a game override takes precedence over the main config.
 
 For the Blades capsule, you can save a short MP3 as `xbox-360-unlock.mp3` in Achievement Companion’s Decky settings folder. [Xbox Wire’s personal-use Xbox 360 chime](https://news.xbox.com/en-us/2011/10/07/download-the-achievement-unlocked-sound/)
+
+For PS3’s **Console default**, place your own PS3 trophy MP3 named `ps3-trophy-sound-effect.mp3` in the same folder. The built-in chime plays when that file is absent.
 
 <table>
   <tr>

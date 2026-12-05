@@ -44,6 +44,7 @@ from backend.secrets import clear_secret_api_key as _provider_clear_secret_api_k
 from backend.secrets import load_secret_api_key as _provider_load_secret_api_key
 from backend.secrets import save_secret_api_key as _provider_save_secret_api_key
 from backend.rpcs3_trophies import load_rpcs3_shortcut_game_info, load_rpcs3_shortcut_trophies
+from backend.emulator_toast_sound import import_emulator_toast_sound, load_emulator_toast_sound, load_rpcs3_unlock_chime
 from backend.shadps4_trophies import load_shadps4_shortcut_game_info, load_shadps4_shortcut_trophies
 from backend.xenia_achievements import XeniaToastReader, load_xenia_shortcut_achievements, load_xenia_shortcut_game_info, load_xenia_unlock_chime
 from backend.steam_shortcuts import load_steam_account_shortcut, load_steam_shortcut_metadata as _load_steam_shortcut_metadata
@@ -930,6 +931,16 @@ class Plugin:
 
   async def get_xenia_unlock_chime(self) -> str | None:
     return await asyncio.to_thread(load_xenia_unlock_chime, SETTINGS_PATH)
+
+  async def set_emulator_toast_sound(self, path: str, console: str | None = None) -> str | None:
+    home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
+    return await asyncio.to_thread(import_emulator_toast_sound, path, home=home, settings=SETTINGS_PATH, console=console)
+
+  async def get_emulator_toast_sound(self, console: str | None = None) -> str | None:
+    return await asyncio.to_thread(load_emulator_toast_sound, SETTINGS_PATH, console)
+
+  async def get_rpcs3_unlock_chime(self) -> str | None:
+    return await asyncio.to_thread(load_rpcs3_unlock_chime, SETTINGS_PATH)
 
   async def get_xenia_achievement_toast_progress(self, payload: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(payload, dict):

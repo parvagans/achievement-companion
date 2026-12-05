@@ -1,16 +1,20 @@
 import type { ToastNotification } from "@decky/api";
-import { useLayoutEffect, useRef } from "react";
 // Sphere from Xbox 360's launch-era artwork, sourced from Audiobrain's project archive.
 import xbox360Sphere from "../../assets/achievement-badge/xbox-360-toast-sphere.png";
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
+import { readDeckySettings } from "../../decky-settings";
 import { formatNativeSteamNumber, nativeSteamText as t } from "../../native-localization";
 
 import type { EmulatorToastMode } from "@core/settings";
 import {
   emulatorToastDurationMs as durationMs, emulatorToastGapMs as betweenToastsMs,
-  isUInt32, placeEmulatorToast, silentSteamToastType, startEmulatorAchievementToasts,
+  isUInt32, startEmulatorAchievementToasts,
   trackEmulatorUnlocks, type EmulatorUnlock,
 } from "../emulator-achievement-toast";
+import {
+  createEmulatorToastPlayback, EmulatorToastHeading, emulatorToastSoundOptions,
+  getEmulatorToastLayout, resolveEmulatorToastSound,
+} from "../emulator-toast-presentation";
 
 interface XeniaUnlock extends EmulatorUnlock {
   readonly id: number;
@@ -117,45 +121,27 @@ const toastCss = `
   }
 `;
 
-function XeniaToastHeading({ playChime }: { readonly playChime: () => void }) {
-  const heading = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    if (!heading.current?.closest(popup)) return;
-    const restore = placeEmulatorToast(`
-      left: 50% !important;
-      right: auto !important;
-      bottom: 28px !important;
-      translate: -50% 0;
-      width: min(420px, calc(100vw - 24px)) !important;
-      height: 76px !important;
-      margin: 0 !important;
-    `);
-    playChime();
-    return restore;
-  }, [playChime]);
-  return <span ref={heading} className="ac-xenia-unlock-heading"><style>{toastCss}</style>{t("xeniaAchievementUnlocked")}</span>;
-}
-
-async function showXeniaAchievementToast(unlock: XeniaUnlock, isCurrent: () => boolean, mode: Exclude<EmulatorToastMode, "off">): Promise<ToastNotification | undefined> {
+async function showXeniaAchievementToast(
+  unlock: Pick<XeniaUnlock, "title" | "gamerscore">,
+  isCurrent: () => boolean,
+  mode: Exclude<EmulatorToastMode, "off">,
+  heading = t("xeniaAchievementUnlocked"),
+): Promise<ToastNotification | undefined> {
   const { toaster } = await import("@decky/api");
   if (mode === "steam") {
     return isCurrent() ? toaster.toast({
-      title: t("xeniaAchievementUnlocked"),
+      title: heading,
       body: formatNativeSteamNumber(unlock.gamerscore) + "G · " + unlock.title,
       duration: durationMs, showToast: true, playSound: true,
     }) : undefined;
   }
-  const sound = await callDeckyBackendMethod<string | null>("get_xenia_unlock_chime").catch(() => null);
+  const settings = readDeckySettings().emulatorToastByConsole.xenia;
+  const sound = await resolveEmulatorToastSound("xenia", settings.sound);
   if (!isCurrent()) return undefined;
-  const hasLocalChime = typeof sound === "string" && /^data:audio\/mpeg;base64,[A-Za-z0-9+/]+={0,2}$/u.test(sound);
-  let played = false;
-  const playChime = () => {
-    if (!hasLocalChime || played || !isCurrent()) return;
-    played = true;
-    void new Audio(sound).play().catch(() => undefined);
-  };
   return toaster.toast({
-    title: <XeniaToastHeading playChime={playChime} />,
+    title: <EmulatorToastHeading title={heading} className="ac-xenia-unlock-heading"
+      popup={popup} css={toastCss} layout={getEmulatorToastLayout("xenia", settings)}
+      play={createEmulatorToastPlayback(sound, isCurrent)} />,
     body: <span className="ac-xenia-unlock-message"><strong className="ac-xenia-unlock-score">{formatNativeSteamNumber(unlock.gamerscore)}G</strong> · {unlock.title}</span>,
     logo: <span className="ac-xenia-unlock-mark" aria-hidden="true" />,
     className: "ac-xenia-unlock-toast",
@@ -163,10 +149,14 @@ async function showXeniaAchievementToast(unlock: XeniaUnlock, isCurrent: () => b
     duration: durationMs,
     expiration: durationMs + betweenToastsMs,
     showToast: true,
-    playSound: !hasLocalChime,
-    ...(hasLocalChime ? { sound: 0, eType: silentSteamToastType } : {}),
+    ...emulatorToastSoundOptions(sound),
     showNewIndicator: false,
   });
+}
+
+export function previewXeniaAchievementToast(): Promise<ToastNotification | undefined> {
+  return showXeniaAchievementToast({ title: t("emulatorToastSampleAchievement"), gamerscore: 20 },
+    () => true, "ac", t("emulatorToastPreviewHeading"));
 }
 
 export function startXeniaAchievementToasts(

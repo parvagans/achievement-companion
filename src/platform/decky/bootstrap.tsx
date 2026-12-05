@@ -28,8 +28,6 @@ import {
   GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_OPTIONS,
   GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS,
   NATIVE_STEAM_LANGUAGE_OPTIONS,
-  EMULATOR_TOAST_MODES,
-  type EmulatorToastMode,
   type NativeSteamLanguage,
   type GamePageUpNextPreview,
   type AchievementCompanionSettings,
@@ -88,7 +86,7 @@ import { shouldRefreshDashboardOnEntry } from "./dashboard-refresh";
 import { useRetroAchievementsConnectionState } from "./providers/retroachievements/connection";
 import { useSteamConnectionState } from "./providers/steam/connection";
 import { readDeckySettings, saveDeckySettings, useDeckySettings } from "./decky-settings";
-import { nativeSteamText } from "./native-localization";
+import { DeckyEmulatorToastSettings } from "./decky-emulator-toast-settings";
 import { DeckyAppearanceSettingsRow, DeckyAppearanceSettingsRowsStyle, renderAppearanceDropdownValue } from "./decky-appearance-settings-row";
 import { DeckyResetAppearanceButton } from "./decky-reset-appearance-button";
 import {
@@ -642,39 +640,6 @@ function NativeSteamLanguageDropdown({ value, native = false }: {
         const nativeSteamLanguage = NATIVE_STEAM_LANGUAGE_OPTIONS.find((option) => option === data);
         if (nativeSteamLanguage !== undefined && nativeSteamLanguage !== value) {
           void saveDeckySettings({ ...readDeckySettings(), nativeSteamLanguage });
-        }
-      }}
-    />
-  </DeckyAppearanceSettingsRow>;
-}
-
-function EmulatorToastDropdown({ value, native = false }: {
-  readonly value: EmulatorToastMode;
-  readonly native?: boolean;
-}): JSX.Element {
-  const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
-  const label = nativeSteamText("emulatorToastMode");
-  const labels = {
-    off: nativeSteamText("emulatorToastOff"),
-    ac: nativeSteamText("emulatorToastAc"),
-    steam: nativeSteamText("emulatorToastSteam"),
-  };
-  return <DeckyAppearanceSettingsRow native={native}>
-    <DropdownItem
-      {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
-      layout="inline"
-      bottomSeparator={native ? "standard" : "none"}
-      childrenContainerWidth="max"
-      label={label}
-      description={nativeSteamText("emulatorToastHelp")}
-      selectedOption={value}
-      menuLabel={label}
-      onMenuWillOpen={openGuardedMenu}
-      rgOptions={EMULATOR_TOAST_MODES.map(data => ({ data, label: labels[data] }))}
-      onChange={({ data }) => {
-        const emulatorToastMode = EMULATOR_TOAST_MODES.find(option => option === data);
-        if (emulatorToastMode !== undefined && emulatorToastMode !== value) {
-          void saveDeckySettings({ ...readDeckySettings(), emulatorToastMode });
         }
       }}
     />
@@ -2143,7 +2108,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                 <PanelSection><ThemeDropdown selectedTheme={settings.theme} native onThemeSaved={returnToLegacyAppearance} /></PanelSection>
                 <PanelSection title="Game Page Badge"><GamePageBadgeSettingsFields settings={settings} native /></PanelSection>
                 <PanelSection><NativeSteamLanguageDropdown value={settings.nativeSteamLanguage} native /></PanelSection>
-                <PanelSection><EmulatorToastDropdown value={settings.emulatorToastMode} native /></PanelSection>
+                <PanelSection><DeckyEmulatorToastSettings settings={settings} native /></PanelSection>
                 <PanelSection><DeckyResetAppearanceButton compact native onReset={() => returnToLegacyAppearance(readDeckySettings().theme)} /></PanelSection>
               </>}
             />
@@ -2293,7 +2258,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                       </PanelSectionRow>
                       {gamePageBadgeSettingsExpanded ? <GamePageBadgeSettingsFields settings={settings} /> : null}
                       <NativeSteamLanguageDropdown value={settings.nativeSteamLanguage} />
-                      <EmulatorToastDropdown value={settings.emulatorToastMode} />
+                      <DeckyEmulatorToastSettings settings={settings} />
                       <DeckyResetAppearanceButton compact />
                     </div>
                   </PanelSection>

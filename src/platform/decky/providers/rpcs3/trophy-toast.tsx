@@ -1,13 +1,17 @@
 import type { EmulatorToastMode } from "@core/settings";
-import { useLayoutEffect, useRef } from "react";
+import { readDeckySettings } from "../../decky-settings";
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
 import type { NativeTrophyGrade } from "../../decky-native-steam-achievement-types";
 import { nativeTrophyGradeIcon } from "../../decky-native-trophy-grade-icon";
 import { nativeSteamText as t } from "../../native-localization";
 import {
   emulatorToastDurationMs as duration, emulatorToastGapMs,
-  placeEmulatorToast, silentSteamToastType, startEmulatorAchievementToasts, type EmulatorUnlock,
+  startEmulatorAchievementToasts, type EmulatorUnlock,
 } from "../emulator-achievement-toast";
+import {
+  createEmulatorToastPlayback, EmulatorToastHeading, emulatorToastSoundOptions,
+  getEmulatorToastLayout, resolveEmulatorToastSound,
+} from "../emulator-toast-presentation";
 
 interface TrophyUnlock extends EmulatorUnlock {
   readonly id: string;
@@ -71,54 +75,12 @@ const toastCss = `
   @media (prefers-reduced-motion: reduce) { ${popup} { animation: none; } }
 `;
 
-function playTrophyChime(isCurrent: () => boolean): void {
-  if (typeof AudioContext !== "function") return;
-  try {
-    const audio = new AudioContext();
-    void audio.resume().then(() => {
-      if (!isCurrent()) return audio.close();
-      const start = audio.currentTime;
-      const notes = [[880, 0], [1318.51, 0.075]] as const;
-      for (const [frequency, offset] of notes) {
-        const note = audio.createOscillator();
-        const volume = audio.createGain();
-        const time = start + offset;
-        note.frequency.value = frequency;
-        volume.gain.setValueAtTime(0.001, time);
-        volume.gain.exponentialRampToValueAtTime(0.12, time + 0.012);
-        volume.gain.exponentialRampToValueAtTime(0.001, time + 0.22);
-        note.connect(volume).connect(audio.destination);
-        note.start(time);
-        note.stop(time + 0.23);
-        if (offset > 0) note.onended = () => { void audio.close().catch(() => undefined); };
-      }
-    }).catch(() => { void audio.close().catch(() => undefined); });
-  } catch {
-    // Audio may be unavailable in the notification window.
-  }
-}
-
-function TrophyToastHeading({ playChime }: { readonly playChime: () => void }) {
-  const heading = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    if (!heading.current?.closest(popup)) return;
-    const restore = placeEmulatorToast(`
-      left: auto !important;
-      right: 16px !important;
-      top: 16px !important;
-      bottom: auto !important;
-      width: min(328px, calc(100vw - 32px)) !important;
-      height: 76px !important;
-      margin: 0 !important;
-      translate: none;
-    `);
-    playChime();
-    return restore;
-  }, [playChime]);
-  return <span ref={heading}><style>{toastCss}</style>{t("rpcs3TrophyUnlocked")}</span>;
-}
-
-async function showTrophy(unlock: TrophyUnlock, isCurrent: () => boolean, mode: "ac" | "steam") {
+async function showTrophy(
+  unlock: Pick<TrophyUnlock, "title" | "grade" | "iconUrl">,
+  isCurrent: () => boolean,
+  mode: "ac" | "steam",
+  heading = t("rpcs3TrophyUnlocked"),
+) {
   const { toaster } = await import("@decky/api");
   if (!isCurrent()) return undefined;
   const grade = unlock.grade === "unknown" ? undefined : nativeTrophyGradeIcon(unlock.grade);
@@ -126,18 +88,16 @@ async function showTrophy(unlock: TrophyUnlock, isCurrent: () => boolean, mode: 
   const logo = art === undefined ? undefined : <img className="ac-rpcs3-trophy-art" src={art} alt="" />;
   const common = { duration, showToast: true, ...(logo === undefined ? {} : { logo }) };
   if (mode === "steam") {
-    return toaster.toast({ ...common, title: t("rpcs3TrophyUnlocked"), body: unlock.title,
+    return toaster.toast({ ...common, title: heading, body: unlock.title,
       ...(grade === undefined ? {} : { subtext: grade.alt }), playSound: true });
   }
-  let played = false;
-  const playChime = () => {
-    if (played || !isCurrent()) return;
-    played = true;
-    playTrophyChime(isCurrent);
-  };
+  const settings = readDeckySettings().emulatorToastByConsole.rpcs3;
+  const sound = await resolveEmulatorToastSound("rpcs3", settings.sound);
+  if (!isCurrent()) return undefined;
   return toaster.toast({
     ...common,
-    title: <TrophyToastHeading playChime={playChime} />,
+    title: <EmulatorToastHeading title={heading} popup={popup} css={toastCss}
+      layout={getEmulatorToastLayout("rpcs3", settings)} play={createEmulatorToastPlayback(sound, isCurrent)} />,
     body: <span className="ac-rpcs3-trophy-name">
       {grade === undefined ? null : <img className="ac-rpcs3-trophy-grade" {...grade} />}
       <span>{unlock.title}</span>
@@ -145,8 +105,13 @@ async function showTrophy(unlock: TrophyUnlock, isCurrent: () => boolean, mode: 
     className: "ac-rpcs3-trophy-toast",
     contentClassName: "ac-rpcs3-trophy-copy",
     expiration: duration + emulatorToastGapMs,
-    playSound: false, sound: 0, eType: silentSteamToastType, showNewIndicator: false,
+    ...emulatorToastSoundOptions(sound), showNewIndicator: false,
   });
+}
+
+export function previewRpcs3TrophyToast() {
+  return showTrophy({ title: t("emulatorToastSampleTrophy"), grade: "silver" },
+    () => true, "ac", t("emulatorToastPreviewHeading"));
 }
 
 export function startRpcs3TrophyToasts(

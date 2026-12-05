@@ -140,6 +140,46 @@ test("the Decky notifier queues fresh unlocks and dismisses its active toast on 
         if (mode === "ac") assert.match(renderToStaticMarkup(toast.body), /alt="Silver"/);
       } finally { stop(); mock.timers.reset(); }
     }
+
+    const { readDeckySettings, saveDeckySettings } = await import("./src/platform/decky/decky-settings.ts");
+    const store = new Map();
+    Object.defineProperty(globalThis, "localStorage", {
+      value: { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) },
+    });
+    const preferences = { ...readDeckySettings(), emulatorToastMode: "ac", emulatorToastByConsole: {
+      xenia: { size: "large", position: "bottom-center", sound: "silent" },
+      rpcs3: { size: "small", position: "top-right", sound: "chime" },
+    } };
+    assert.equal(await saveDeckySettings(preferences), true);
+    setDeckyBackendCallImplementationForTests(async route => assert.fail("Unexpected preview backend call: " + route));
+    const { previewRpcs3TrophyToast } = await import("./src/platform/decky/providers/rpcs3/trophy-toast.tsx");
+    const { previewXeniaAchievementToast } = await import("./src/platform/decky/providers/xenia/achievement-toast.tsx");
+    calls.length = 0;
+    await previewXeniaAchievementToast();
+    await previewRpcs3TrophyToast();
+    assert.deepEqual(readDeckySettings(), preferences);
+    assert.deepEqual(calls.map(toast => toast.className), ["ac-xenia-unlock-toast", "ac-rpcs3-trophy-toast"]);
+    for (const toast of calls) {
+      assert.match(renderToStaticMarkup(toast.title), /Toast preview/);
+      assert.equal(toast.playSound, false);
+      assert.equal(toast.showNewIndicator, false);
+      assert.equal(toast.onClick, undefined);
+    }
+    assert.equal(calls[0].title.props.layout.scale, 1.18);
+    assert.match(calls[0].title.props.layout.rules, /left: 50%/);
+    assert.match(calls[0].title.props.layout.rules, /bottom: 28px/);
+    assert.equal(calls[1].title.props.layout.scale, .82);
+    assert.match(calls[1].title.props.layout.rules, /right: 16px/);
+    assert.match(calls[1].title.props.layout.rules, /top: 16px/);
+    assert.match(renderToStaticMarkup(calls[0].body), /20G.*Sample achievement/);
+    assert.match(renderToStaticMarkup(calls[1].body), /Silver.*Sample trophy/);
+    const { previewSteamAchievementToast } = await import("./src/platform/decky/providers/emulator-toast-presentation.tsx");
+    await previewSteamAchievementToast();
+    assert.deepEqual(readDeckySettings(), preferences);
+    assert.equal(calls[2].title, "Toast preview");
+    assert.equal(calls[2].body, "Sample achievement");
+    assert.equal(calls[2].className, undefined);
+    assert.equal(calls[2].playSound, true);
   `;
   const result = spawnSync(process.execPath, ["--experimental-test-module-mocks", "--import", "tsx", "--input-type=module"], {
     cwd: process.cwd(), input: script, encoding: "utf8", timeout: 15_000,
