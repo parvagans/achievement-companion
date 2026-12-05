@@ -26,7 +26,7 @@ const data = {
 function setup() {
   const storage = new Map<string, string>();
   const exchange: { backend: (payload: Record<string, unknown>) => unknown } = {
-    backend: payload => payload.action === "connect" ? { status: "ok", account } : { status: "ok", data },
+    backend: payload => payload.action === "finish-sign-in" ? { status: "ok", account } : { status: "ok", data },
   };
   const diagnostics: unknown[] = [];
   function load() {
@@ -69,10 +69,163 @@ test("PSN projects ID zero, DLC, timestamps, rarity, and concealed trophies", ()
   assert.equal(psn.projectPsnTrophies(data, { ...title, platforms: ["PS5", "PC"], selectedPlatform: "PS5" }).isPs5, true);
 });
 
+test("PSN sign-in accepts Sony’s callback only for the active attempt", () => {
+  const { readPsnAuthorizationCallback } = loadLocalComponent("src/platform/decky/providers/playstation/browser-sign-in.tsx", {
+    "@decky/api": { routerHook: {} },
+    "../../decky-full-screen-terminal-back": {},
+    "./library": {},
+  }).exports;
+  const callback = "com.scee.psxandroid.scecompcall://redirect";
+  assert.equal(readPsnAuthorizationCallback(`${callback}?code=one-time&state=current`, "current"), "one-time");
+  assert.equal(readPsnAuthorizationCallback(`${callback}?code=one-time&state=stale`, "current"), null);
+  assert.equal(readPsnAuthorizationCallback(`${callback}?code=one-time&state=current&state=forged`, "current"), null);
+  assert.equal(readPsnAuthorizationCallback(`${callback}?error=access_denied&state=current`, "current"), null);
+  assert.equal(readPsnAuthorizationCallback("https://redirect/?code=one-time&state=current", "current"), undefined);
+  assert.equal(readPsnAuthorizationCallback(`${callback}/elsewhere?code=one-time&state=current`, "current"), undefined);
+});
+
+test("PSN account linking accepts only Sony's authorization page and sends the one-time callback to Decky", async () => {
+  const { psn, exchange, storage } = setup();
+  const state = "a".repeat(32);
+  const code = "one-time";
+  exchange.backend = () => ({ status: "ok", authorizationUrl: `https://example.com/api/authz/v3/oauth/authorize?state=${state}`, state });
+  assert.equal(await psn.beginPsnBrowserSignIn(viewer), undefined);
+  const authorizationUrl = `https://ca.account.sony.com/api/authz/v3/oauth/authorize?state=${state}`;
+  exchange.backend = payload => payload.action === "begin-sign-in" ? { status: "ok", authorizationUrl, state } : {
+    status: payload.state === state && payload.authorizationCode === code ? "ok" : "invalid-authorization",
+    account,
+  };
+  assert.deepEqual(await psn.beginPsnBrowserSignIn(viewer), { authorizationUrl, state });
+  assert.equal(await psn.finishPsnBrowserSignIn(viewer, state, code), "ok");
+  assert.deepEqual(psn.readPsnAccount(viewer), account);
+  assert.equal(Array.from(storage.values()).some(value => value.includes(code)), false);
+});
+
+test("PSN full-screen sign-in exchanges the callback once and returns to Quick Access on close or Back", async (t) => {
+  const events = new Map<string, (...args: any[]) => void>();
+  const exchanges: unknown[][] = [];
+  const cancellations: unknown[][] = [];
+  const navigation: string[] = [];
+  const browserBounds: number[][] = [];
+  let bounds = { x: 21, y: 48, width: 812, height: 428 };
+  let destroyCount = 0;
+  let route: (() => any) | undefined;
+  let onCancel: (() => void) | undefined;
+  let cleanups: (() => void)[] = [];
+  const cleanup = () => {
+    const pending = cleanups;
+    cleanups = [];
+    for (const dispose of pending.reverse()) dispose();
+  };
+  const oldSteamClient = Object.getOwnPropertyDescriptor(globalThis, "SteamClient");
+  const oldResizeObserver = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");
+  const browserView = {
+    Create: (options: { parentPopupBrowserID?: number }) => {
+      assert.equal(options.parentPopupBrowserID, 27);
+      return {
+        SetBounds(...value: number[]) { browserBounds.push(value); },
+        SetFocus() {}, SetVisible() {}, SetBlockedProtocols() {}, EnableSteamInput() {}, LoadURL() {}, SetWindowStackingOrder() {},
+      on: (event: string, handler: (...args: any[]) => void) => events.set(event, handler),
+      off: (event: string) => events.delete(event),
+      };
+    },
+    Destroy: () => { destroyCount++; },
+  };
+  Object.defineProperty(globalThis, "SteamClient", { configurable: true, value: {
+    Browser: { GetBrowserID: () => assert.fail("SharedJSContext cannot supply the route browser ID") },
+    BrowserView: browserView,
+  } });
+  Object.defineProperty(globalThis, "ResizeObserver", {
+    configurable: true, value: class { observe() {} disconnect() {} },
+  });
+  t.after(() => {
+    if (oldSteamClient) Object.defineProperty(globalThis, "SteamClient", oldSteamClient);
+    else Reflect.deleteProperty(globalThis, "SteamClient");
+    if (oldResizeObserver) Object.defineProperty(globalThis, "ResizeObserver", oldResizeObserver);
+    else Reflect.deleteProperty(globalThis, "ResizeObserver");
+  });
+  const { signInToPlayStation, registerDeckyPsnSignInRoute } = loadLocalComponent("src/platform/decky/providers/playstation/browser-sign-in.tsx", {
+    "@decky/api": { routerHook: {
+      addRoute: (path: string, component: () => any) => {
+        assert.equal(path, "/achievement-companion/playstation/sign-in");
+        route = component;
+      },
+      removeRoute: () => { route = undefined; },
+    } },
+    "@decky/ui": { Focusable: "div", DialogButton: "button", QuickAccessTab: { Decky: 999 }, Navigation: {
+      Navigate: () => {
+        navigation.push("open-full-screen");
+        const element = route!();
+        onCancel = element.props.onCancel;
+        const browser = element.props.children.at(-1);
+        browser.type(browser.props);
+      },
+      NavigateBack: () => { navigation.push("back"); cleanup(); },
+      CloseSideMenus: () => { navigation.push("hide-qam"); },
+      OpenQuickAccessMenu: (tab: number) => { assert.equal(tab, 999); navigation.push("reopen-qam"); },
+    } },
+    "../../decky-full-screen-terminal-back": { DeckyFullScreenTerminalBackBridge: () => null },
+    "../../decky-full-screen-terminal-return": { DECKY_COMPACT_ORIGIN_QAM_REOPEN_DELAY_MS: 0 },
+    react: {
+      useEffect: (mount: () => (() => void) | undefined) => {
+        const dispose = mount();
+        if (dispose) cleanups.push(dispose);
+      },
+      useState: (initial: boolean | (() => unknown)) => [typeof initial === "function" ? initial() : initial, () => undefined],
+      useRef: () => ({ current: {
+        getBoundingClientRect: () => bounds,
+        ownerDocument: { defaultView: { SteamClient: { Browser: { GetBrowserID: async () => 27 } }, addEventListener() {}, removeEventListener() {} } },
+      } }),
+    },
+    "./library": {
+      beginPsnBrowserSignIn: async () => ({ authorizationUrl: "https://ca.account.sony.com", state: "current" }),
+      finishPsnBrowserSignIn: async (...args: unknown[]) => { exchanges.push(args); return "ok"; },
+      cancelPsnBrowserSignIn: async (...args: unknown[]) => { cancellations.push(args); },
+    },
+  }).exports;
+
+  const unregister = registerDeckyPsnSignInRoute();
+  t.after(unregister);
+  const connected = signInToPlayStation(viewer, () => true, () => navigation.push("restore-focus"));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(browserBounds.at(-1), [21, 48, 812, 428]);
+  // The host can still be scaling during the initial route transition.
+  bounds = { x: 0, y: 40, width: 854, height: 450 };
+  events.get("finished-request")?.("https://my.account.sony.com/");
+  assert.deepEqual(browserBounds.at(-1), [0, 40, 854, 450]);
+  const callback = "com.scee.psxandroid.scecompcall://redirect?code=one-time&state=current";
+  const repeated = events.get("start-request");
+  assert.ok(repeated);
+  events.get("blocked-request")?.(callback);
+  repeated(callback);
+  assert.equal(await connected, "ok");
+  assert.deepEqual(exchanges, [[viewer, "current", "one-time"]]);
+  assert.equal(events.size, 0);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(navigation.splice(0), ["open-full-screen", "hide-qam", "back", "reopen-qam", "restore-focus"]);
+
+  const cancelled = signInToPlayStation(viewer, () => true);
+  await new Promise(resolve => setImmediate(resolve));
+  onCancel?.();
+  assert.equal(await cancelled, "cancelled");
+  assert.deepEqual(cancellations, [[viewer, "current"]]);
+  assert.equal(destroyCount, 2);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(navigation.splice(0), ["open-full-screen", "hide-qam", "back", "reopen-qam"]);
+
+  const nativeBack = signInToPlayStation(viewer, () => true);
+  await new Promise(resolve => setImmediate(resolve));
+  cleanup();
+  assert.equal(await nativeBack, "cancelled");
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(navigation, ["open-full-screen", "hide-qam", "reopen-qam"]);
+  assert.equal(destroyCount, 3);
+});
+
 test("PSN keeps cached progress across restart, expiry and offline startup", async () => {
   const { psn, load, exchange, storage, diagnostics } = setup();
-  const token = "z".repeat(64);
-  assert.equal(await psn.connectPsnAccount(viewer, token), "ok");
+  const code = "one-use-authorization-code";
+  assert.equal(await psn.finishPsnBrowserSignIn(viewer, "state", code), "ok");
   assert.equal((await psn.savePsnBinding(shortcut, title, () => true)).model.nAchieved, 1);
   assert.equal(psn.readSavedPsnProgress(shortcut.appId, anotherViewer), undefined);
   exchange.backend = () => ({ status: "reconnect" });
@@ -80,11 +233,11 @@ test("PSN keeps cached progress across restart, expiry and offline startup", asy
   assert.equal(restarted.readSavedPsnProgress(shortcut.appId, viewer).model.nAchieved, 1);
   assert.equal((await restarted.loadPsnRunningProjection(shortcut.appId, viewer)).model.nAchieved, 1);
   assert.equal(restarted.psnNeedsReconnect(viewer), true);
-  assert.equal(Array.from(storage.values()).some(value => value.includes(token)), false);
-  assert.equal(JSON.stringify(diagnostics).includes(token), false);
+  assert.equal(Array.from(storage.values()).some(value => value.includes(code)), false);
+  assert.equal(JSON.stringify(diagnostics).includes(code), false);
 
-  exchange.backend = payload => payload.action === "connect" ? { status: "ok", account } : { status: "unavailable" };
-  assert.equal(await restarted.connectPsnAccount(viewer, token), "ok");
+  exchange.backend = payload => payload.action === "finish-sign-in" ? { status: "ok", account } : { status: "unavailable" };
+  assert.equal(await restarted.finishPsnBrowserSignIn(viewer, "state", code), "ok");
   assert.equal(restarted.psnNeedsReconnect(viewer), false);
   assert.equal((await restarted.loadPsnRunningProjection(shortcut.appId, viewer)).model.nAchieved, 1);
   restarted.retryPsnOnReconnect();
@@ -100,13 +253,13 @@ test("PSN keeps cached progress across restart, expiry and offline startup", asy
 
 test("switching PSN accounts or unlinking discards in-flight responses from a previous scope", async () => {
   const { psn, exchange } = setup();
-  assert.equal(await psn.connectPsnAccount(viewer, "x".repeat(64)), "ok");
+  assert.equal(await psn.finishPsnBrowserSignIn(viewer, "first", "old-code"), "ok");
   let finish: (value: unknown) => void = () => undefined;
-  exchange.backend = payload => payload.action === "connect"
+  exchange.backend = payload => payload.action === "finish-sign-in"
     ? { status: "ok", account: { id: "4567", onlineId: "Player2" } }
     : new Promise(resolve => { finish = resolve; });
   const pending = psn.savePsnBinding(shortcut, title, () => true);
-  assert.equal(await psn.connectPsnAccount(viewer, "y".repeat(64)), "ok");
+  assert.equal(await psn.finishPsnBrowserSignIn(viewer, "second", "new-code"), "ok");
   finish({ status: "ok", data });
   assert.equal(await pending, "save-failed");
   assert.equal(psn.readPsnBinding(shortcut.appId, viewer), undefined);

@@ -12,7 +12,7 @@ from backend.playstation import PlayStationError, PlayStationNetwork
 
 class PlayStationTests(unittest.TestCase):
   viewer = "76561198000000001"
-  token = "n" * 64
+  code = "ephemeral-code"
 
   def setUp(self):
     directory = tempfile.TemporaryDirectory()
@@ -30,14 +30,10 @@ class PlayStationTests(unittest.TestCase):
   def log(self, *args, **kwargs):
     self.logs.append((args, kwargs))
 
-  def request(self, url, *, headers=None, form=None, authorization_code=False):
+  def request(self, url, *, headers=None, form=None):
     path = urlsplit(url).path
     query = parse_qs(urlsplit(url).query)
     self.calls.append((path, query))
-    if path.endswith("/authorize"):
-      self.assertEqual(headers["Cookie"], f"npsso={self.token}")
-      self.assertTrue(authorization_code)
-      return {"code": "ephemeral-code"}
     if path.endswith("/token"):
       self.assertTrue(headers["Authorization"].startswith("Basic "))
       if form["grant_type"] == "refresh_token":
@@ -46,7 +42,7 @@ class PlayStationTests(unittest.TestCase):
           raise PlayStationError("unauthorized")
         # Sony can renew the access token without returning a replacement refresh token.
         return {"access_token": "new-access", "expires_in": 3600}
-      self.assertEqual(form["code"], "ephemeral-code")
+      self.assertEqual(form["code"], self.code)
       return {"access_token": "secret-access", "expires_in": 3600,
               "refresh_token": "secret-refresh", "refresh_token_expires_in": 5_184_000}
     if path.endswith("/devices/accounts/me"):
@@ -73,11 +69,15 @@ class PlayStationTests(unittest.TestCase):
   def call(self, action, **kwargs):
     return self.api.handle({"action": action, "viewer": self.viewer, **kwargs})
 
+  def connect(self):
+    session = self.call("begin-sign-in")
+    return self.call("finish-sign-in", state=session["state"], authorizationCode=self.code)
+
   def test_connection_verifies_account_and_renews_after_restart(self):
-    connected = self.call("connect", npssoToken=self.token)
+    connected = self.connect()
     self.assertEqual(connected, {"status": "ok", "account": {"id": "12345", "onlineId": "Player"}})
     stored = (self.settings / "playstation-sessions.json").read_text()
-    for secret in (self.token, "secret-refresh", "secret-access"):
+    for secret in (self.code, "secret-refresh", "secret-access"):
       self.assertNotIn(secret, stored)
       self.assertNotIn(secret, str(connected))
     self.time += 3600
@@ -90,7 +90,7 @@ class PlayStationTests(unittest.TestCase):
     self.assertEqual(self.call("status"), {"status": "disconnected"})
 
   def test_revoked_session_requests_reconnect_without_logging_credentials(self):
-    self.call("connect", npssoToken=self.token)
+    self.connect()
     self.time += 3600
     self.fail_refresh = True
     self.assertEqual(self.call("search", account="12345", query="game"), {"status": "reconnect"})
@@ -99,7 +99,7 @@ class PlayStationTests(unittest.TestCase):
     self.assertEqual(self.call("search", account="other", query="game"), {"status": "disconnected"})
 
   def test_all_trophies_paginate_and_metadata_is_reused(self):
-    self.call("connect", npssoToken=self.token)
+    self.connect()
     payload = {"account": "12345", "npwr": "NPWR00001_00", "service": "trophy", "language": "pl"}
     result = self.call("trophies", **payload)
     self.assertEqual(result["status"], "ok")
@@ -110,6 +110,34 @@ class PlayStationTests(unittest.TestCase):
     self.assertEqual(self.call("trophies", **payload), result)
     self.assertEqual(len(self.calls) - start, 2)
     self.assertTrue(all("/users/me/" in path for path, _ in self.calls[start:]))
+
+  def test_browser_sign_in_requires_live_single_use_state_for_the_same_steam_user(self):
+    session = self.call("begin-sign-in")
+    authorization_url = urlsplit(session["authorizationUrl"])
+    self.assertEqual(authorization_url.hostname, "ca.account.sony.com")
+    params = parse_qs(authorization_url.query)
+    self.assertEqual(params["state"], [session["state"]])
+    self.assertEqual(params["response_type"], ["code"])
+    self.assertEqual(params["redirect_uri"], ["com.scee.psxandroid.scecompcall://redirect"])
+    fields = {"state": session["state"], "authorizationCode": self.code}
+    self.assertEqual(self.call("finish-sign-in", **{**fields, "state": "forged"}), {"status": "invalid-authorization"})
+    self.assertEqual(self.api.handle({"action": "finish-sign-in", "viewer": "76561198000000002", **fields}),
+                     {"status": "invalid-authorization"})
+    self.assertEqual(self.calls, [])
+    self.assertEqual(self.call("finish-sign-in", **fields)["status"], "ok")
+    self.assertEqual(self.call("finish-sign-in", **fields), {"status": "invalid-authorization"})
+    self.assertNotIn(self.code, str(self.logs))
+
+  def test_cancelled_and_expired_browser_sign_in_attempts_cannot_connect(self):
+    session = self.call("begin-sign-in")
+    self.call("cancel-sign-in", state=session["state"])
+    self.assertEqual(self.call("finish-sign-in", state=session["state"], authorizationCode=self.code),
+                     {"status": "invalid-authorization"})
+    with patch("backend.playstation.time.monotonic", side_effect=[100, 701]):
+      session = self.call("begin-sign-in")
+      self.assertEqual(self.call("finish-sign-in", state=session["state"], authorizationCode=self.code),
+                       {"status": "invalid-authorization"})
+    self.assertEqual(self.calls, [])
 
 
 if __name__ == "__main__":

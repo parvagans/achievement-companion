@@ -1,14 +1,15 @@
-import { ButtonItem, Navigation, PanelSection, PanelSectionRow, ScrollPanel, TextField } from "@decky/ui";
-import { useEffect, useState, type CSSProperties, type ReactElement } from "react";
+import { ButtonItem, PanelSection, PanelSectionRow, ScrollPanel, TextField } from "@decky/ui";
+import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import { DeckyCompactPillActionItem } from "../../decky-compact-pill-action-item";
 import { openNativeSteamAchievements } from "../../decky-native-achievement-jump";
 import { openDeckyStandardModal } from "../../decky-standard-modal";
-import { achievementCompanionQamTheme as qamTheme } from "../../decky-qam-theme";
+import { requestDeckySteamGamepadFocusAfterMount } from "../../decky-steam-gamepad-focus";
 import playStationLogo from "../../assets/achievement-badge/playstation.svg";
 import { readDeckySteamShortcutViewer } from "../../decky-steam-shortcut-metadata";
 import { formatNativeSteamNumber, nativeSteamText as t, type NativeSteamMessage } from "../../native-localization";
+import { signInToPlayStation } from "./browser-sign-in";
 import {
-  connectPsnAccount, disconnectPsnAccount, loadPsnAccountStatus, psnNeedsReconnect, readPsnAccount,
+  disconnectPsnAccount, loadPsnAccountStatus, psnNeedsReconnect, readPsnAccount,
   readPsnBinding, readPreviousPsnTitle, reloadPsnProgress, removePsnBinding, savePsnBinding, searchPsnTitles,
   subscribePsnAccount, type PsnShortcut, type PsnTitle,
 } from "./library";
@@ -38,24 +39,13 @@ export function PsnAccountDropdown(props: PsnAccountDropdownProps): ReactElement
   return viewer === undefined ? null : <PsnAccountField key={viewer} viewer={viewer} {...props} />;
 }
 
-export function parsePsnToken(input: string): string | undefined {
-  let token: unknown = input.trim();
-  if (input.trimStart().startsWith("{")) {
-    try { token = JSON.parse(input)?.npsso; }
-    catch { return undefined; }
-  }
-  return typeof token === "string" && /^[A-Za-z0-9_-]{64}$/u.test(token) ? token : undefined;
-}
-
 function PsnAccountField({ viewer, native, renderDisclosure, cardStyle }: PsnAccountDropdownProps & { readonly viewer: string }): ReactElement {
+  const field = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [account, setAccount] = useState(() => readPsnAccount(viewer));
   const [expired, setExpired] = useState(() => psnNeedsReconnect(viewer));
-  const [showSetup, setShowSetup] = useState(false);
-  const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<NativeSteamMessage>();
-  const token = parsePsnToken(input);
 
   useEffect(() => subscribePsnAccount(changedViewer => {
     if (changedViewer !== viewer) return;
@@ -68,14 +58,14 @@ function PsnAccountField({ viewer, native, renderDisclosure, cardStyle }: PsnAcc
   }, [expanded, viewer]);
 
   async function connect() {
-    if (!token || busy || readDeckySteamShortcutViewer() !== viewer) return;
+    if (busy || readDeckySteamShortcutViewer() !== viewer) return;
     setBusy(true);
-    setInput("");
     setMessage(undefined);
     try {
-      const result = await connectPsnAccount(viewer, token);
-      setMessage(result === "ok" ? "psnConnected" : result === "invalid-token" ? "psnTokenRejected" : "psnConnectFailed");
-      if (result === "ok") setShowSetup(false);
+      const result = await signInToPlayStation(viewer, () => readDeckySteamShortcutViewer() === viewer, () => {
+        requestDeckySteamGamepadFocusAfterMount(field.current?.querySelector<HTMLElement>("[aria-expanded]"));
+      });
+      if (result !== "cancelled") setMessage(result === "ok" ? "psnConnected" : "psnConnectFailed");
     } finally { setBusy(false); }
   }
 
@@ -89,43 +79,18 @@ function PsnAccountField({ viewer, native, renderDisclosure, cardStyle }: PsnAcc
     } finally { setBusy(false); }
   }
 
-  return <div style={{ width: "100%", minWidth: 0 }}>
-    {renderDisclosure(t("psnTrophies"), expanded, () => {
-      if (expanded) setInput("");
-      setExpanded(value => !value);
-    })}
+  return <div ref={field} style={{ width: "100%", minWidth: 0 }}>
+    {renderDisclosure(t("psnTrophies"), expanded, () => setExpanded(value => !value))}
     {expanded && <div style={cardStyle} data-ac-qam-psn-account={native ? "steam" : "themed"}>
-      {!native && <style>{`
-        [data-ac-qam-psn-account="themed"] input {
-          background: ${qamTheme.surface.compactRow};
-          border-radius: ${qamTheme.radius.small}px;
-          color: ${qamTheme.color.textPrimary};
-          box-shadow: inset 0 0 0 1px ${qamTheme.color.borderSubtle};
-        }
-        [data-ac-qam-psn-account="themed"] input:is(.gpfocus,:focus-visible) {
-          box-shadow: inset 0 0 0 1px ${qamTheme.focus.compactBorder};
-        }
-      `}</style>}
       {account && <PanelSectionRow>
         <div>{t("psnOnlineId")} · {account.onlineId}</div>
       </PanelSectionRow>}
       {expired && <PanelSectionRow><div role="status">{t("psnSessionExpired")}</div></PanelSectionRow>}
-      {account === undefined || expired || showSetup ? <>
-        <PanelSectionRow><ButtonItem layout="below" disabled={busy}
-          onClick={() => Navigation.NavigateToExternalWeb("https://www.playstation.com/")}>{t("psnSignIn")}</ButtonItem></PanelSectionRow>
-        <PanelSectionRow><ButtonItem layout="below" disabled={busy}
-          onClick={() => Navigation.NavigateToExternalWeb("https://ca.account.sony.com/api/v1/ssocookie")}>{t("psnGetToken")}</ButtonItem></PanelSectionRow>
-        <PanelSectionRow>
-          <TextField label={t("psnToken")} description={t("psnTokenHelp")} value={input} bIsPassword disabled={busy}
-            onChange={event => { setInput(event.currentTarget.value); setMessage(undefined); }} />
-        </PanelSectionRow>
-        <PanelSectionRow>
-          {native ? <ButtonItem layout="below" disabled={busy || token === undefined} onClick={() => void connect()}>{t("psnConnect")}</ButtonItem>
-            : <DeckyCompactPillActionItem label={t("psnConnect")} emphasis="primary" stretch disabled={busy || token === undefined} onClick={() => void connect()} />}
-        </PanelSectionRow>
-      </> : <PanelSectionRow><ButtonItem layout="below" disabled={busy} onClick={() => { setShowSetup(true); setMessage(undefined); }}>
-        {t("psnReconnect")}
-      </ButtonItem></PanelSectionRow>}
+      <PanelSectionRow>
+        {native
+          ? <ButtonItem layout="below" disabled={busy} onClick={() => void connect()}>{t(account ? "psnReconnect" : "psnSignIn")}</ButtonItem>
+          : <DeckyCompactPillActionItem label={t(account ? "psnReconnect" : "psnSignIn")} emphasis={account && !expired ? "default" : "primary"} stretch disabled={busy} onClick={() => void connect()} />}
+      </PanelSectionRow>
       {account && <PanelSectionRow><ButtonItem layout="below" disabled={busy} description={t("psnDisconnectHelp")}
         onClick={() => void disconnect()}>{t("psnDisconnect")}</ButtonItem></PanelSectionRow>}
       {(busy || message) && <PanelSectionRow><div role="status">{t(busy ? "psnChecking" : message!)}</div></PanelSectionRow>}

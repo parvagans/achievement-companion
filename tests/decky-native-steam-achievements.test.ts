@@ -1198,7 +1198,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       },
     });
     const cloudTitle = { service: "trophy2", npwr: "NPWR00321_00", title: "Cloud Game", platforms: ["PS5"] };
-    const { connectPsnAccount, savePsnBinding, reloadPsnProgress, removePsnBinding } = await import("./src/platform/decky/providers/playstation/library.ts");
+    const { finishPsnBrowserSignIn, savePsnBinding, reloadPsnProgress, removePsnBinding } = await import("./src/platform/decky/providers/playstation/library.ts");
     const cleanupCloud = ensureDeckyNativeSteamAchievementsRegistered();
     const now = Date.now;
     try {
@@ -1207,7 +1207,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       let cloudOffline = false;
       psnBackend = payload => {
         assert.equal(payload.viewer, cloudViewer);
-        if (payload.action === "connect") return { status: "ok", account: { id: "12345", onlineId: "Player1" } };
+        if (payload.action === "finish-sign-in") return { status: "ok", account: { id: "12345", onlineId: "Player1" } };
         assert.equal(payload.action, "trophies");
         assert.equal(payload.account, "12345");
         assert.equal(payload.npwr, cloudTitle.npwr);
@@ -1220,7 +1220,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
           earned: [{ trophyId: 0, earned: cloudEarned, earnedDateTime: "2026-03-30T12:00:00Z", trophyEarnedRate: "52.4" }],
         } };
       };
-      assert.equal(await connectPsnAccount(cloudViewer, "x".repeat(64)), "ok");
+      assert.equal(await finishPsnBrowserSignIn(cloudViewer, "state", "one-time-code"), "ok");
       const currentShortcut = readPsnShortcutContext();
       const linked = await savePsnBinding(currentShortcut, cloudTitle, () => true);
       assert.equal(linked.model.nAchieved, 1);

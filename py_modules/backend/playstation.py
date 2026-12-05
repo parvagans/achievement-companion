@@ -1,19 +1,20 @@
 """Read-only PlayStation Network sessions and trophy data for Decky.
 
 The unofficial OAuth and trophy endpoints follow the psn-api documentation.
-Only the backend sees the session credentials after initial token entry.
+Only the backend sees the session credentials after exchanging the browser authorization code.
 """
 from __future__ import annotations
 
 import json
 import re
+import secrets
 import threading
 import time
 import unicodedata
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import urlencode
 from urllib.request import HTTPSHandler, HTTPRedirectHandler, Request, build_opener
 
 from backend.secrets import clear_secret_api_key, load_secret_api_key, save_secret_api_key
@@ -33,7 +34,8 @@ _NPWR = re.compile(r"NPWR\d{5,8}_\d{2}")
 _STEAM_ID = re.compile(r"[1-9]\d{16}")
 _PSN_ID = re.compile(r"\d{1,20}")
 _ONLINE_ID = re.compile(r"[A-Za-z0-9_-]{1,32}")
-_NPSSO = re.compile(r"[A-Za-z0-9_-]{64}")
+_AUTH_CODE = re.compile(r"[A-Za-z0-9._~-]{1,512}")
+_LOGIN_LIFETIME = 600
 _SERVICES = {"trophy", "trophy2"}
 _PAGE_SIZE = 100
 
@@ -49,8 +51,7 @@ class _NoRedirect(HTTPRedirectHandler):
     return None
 
 
-def _request(url: str, *, headers: dict | None = None, form: dict | None = None,
-             authorization_code: bool = False) -> dict:
+def _request(url: str, *, headers: dict | None = None, form: dict | None = None) -> dict:
   fields = {"Accept": "application/json", **(headers or {})}
   if form is not None:
     fields["Content-Type"] = "application/x-www-form-urlencoded"
@@ -58,29 +59,15 @@ def _request(url: str, *, headers: dict | None = None, form: dict | None = None,
   opener = build_opener(_NoRedirect(), HTTPSHandler(context=get_backend_http_ssl_context()))
   try:
     with opener.open(request, timeout=10) as response:
-      if authorization_code:
-        raise PlayStationError("invalid-token")
       body = response.read(4 * 1024 * 1024 + 1)
       if len(body) > 4 * 1024 * 1024:
         raise PlayStationError("invalid-response")
       data = json.loads(body)
   except HTTPError as error:
     with error:
-      if authorization_code and error.code in (302, 303):
-        location = urlsplit(error.headers.get("Location", ""))
-        if (location.scheme, location.netloc, location.path) in {
-          ("com.scee.psxandroid.scecompcall", "redirect", ""),
-          ("com.scee.psxandroid.scecompcall", "redirect", "/"),
-        }:
-          code = parse_qs(location.query).get("code", [""])[0]
-          if code:
-            return {"code": code}
-        raise PlayStationError("invalid-token") from None
       status = {401: "unauthorized", 403: "forbidden", 404: "not-found", 429: "rate-limited"}.get(error.code)
       if form is not None and error.code == 400:
         status = "unauthorized"
-      if authorization_code and error.code in (400, 401, 403):
-        status = "invalid-token"
       raise PlayStationError(status or "unavailable") from None
   except (URLError, OSError, ValueError):
     raise PlayStationError("unavailable") from None
@@ -144,6 +131,7 @@ class PlayStationNetwork:
     self._sessions: dict[str, dict] = {}
     self._titles: dict[tuple[str, str], tuple[float, list[dict]]] = {}
     self._metadata: dict[tuple[str, str, str, str], dict] = {}
+    self._browser_login: tuple[str, str, float] | None = None
 
   def _read_session(self, viewer: str) -> dict:
     if viewer not in self._sessions:
@@ -162,22 +150,28 @@ class PlayStationNetwork:
     query = "?" + urlencode(params) if params else ""
     return self._http(url + query, headers={"Authorization": f"Bearer {access}", "Accept-Language": lang})
 
-  def _connect(self, viewer: str, raw: Any) -> dict:
-    if not isinstance(raw, str) or not _NPSSO.fullmatch(raw.strip()):
-      raise PlayStationError("invalid-token")
-    query = urlencode({"access_type": "offline", "client_id": _CLIENT_ID, "redirect_uri": _REDIRECT,
-                       "response_type": "code", "scope": _SCOPE})
+  def _begin_browser_login(self, viewer: str) -> dict:
+    state = secrets.token_urlsafe(24)
     with self._lock:
-      code = self._http(f"{_AUTH}/authorize?{query}", headers={"Cookie": f"npsso={raw.strip()}"},
-                        authorization_code=True).get("code")
-      if not isinstance(code, str) or not code:
-        raise PlayStationError("invalid-token")
+      self._browser_login = (viewer, state, time.monotonic() + _LOGIN_LIFETIME)
+    query = urlencode({"access_type": "offline", "client_id": _CLIENT_ID, "redirect_uri": _REDIRECT,
+                       "response_type": "code", "scope": _SCOPE, "state": state})
+    return {"status": "ok", "authorizationUrl": f"{_AUTH}/authorize?{query}", "state": state}
+
+  def _finish_browser_login(self, viewer: str, state: Any, code: Any) -> dict:
+    if not isinstance(state, str) or not isinstance(code, str) or not _AUTH_CODE.fullmatch(code):
+      raise PlayStationError("invalid-authorization")
+    with self._lock:
+      pending = self._browser_login
+      if pending is None or pending[:2] != (viewer, state) or pending[2] <= time.monotonic():
+        raise PlayStationError("invalid-authorization")
+      self._browser_login = None
       try:
         session = _token_fields(self._token_request({"code": code, "redirect_uri": _REDIRECT,
                                 "grant_type": "authorization_code", "token_format": "jwt"}))
       except PlayStationError as error:
         if error.status == "unauthorized":
-          raise PlayStationError("invalid-token") from None
+          raise PlayStationError("invalid-authorization") from None
         raise
       account = self._read(_ACCOUNT, session["access"], "en-US").get("accountId")
       if not isinstance(account, str) or not _PSN_ID.fullmatch(account):
@@ -298,13 +292,22 @@ class PlayStationNetwork:
     if not isinstance(payload, dict):
       return {"status": "invalid-request"}
     action, viewer = payload.get("action"), payload.get("viewer")
-    if action not in ("connect", "disconnect", "status", "search", "trophies") or not isinstance(viewer, str) or not _STEAM_ID.fullmatch(viewer):
+    if action not in ("begin-sign-in", "finish-sign-in", "cancel-sign-in", "disconnect", "status", "search", "trophies") or not isinstance(viewer, str) or not _STEAM_ID.fullmatch(viewer):
       return {"status": "invalid-request"}
     try:
-      if action == "connect":
-        return self._connect(viewer, payload.get("npssoToken"))
+      if action == "begin-sign-in":
+        return self._begin_browser_login(viewer)
+      if action == "finish-sign-in":
+        return self._finish_browser_login(viewer, payload.get("state"), payload.get("authorizationCode"))
+      if action == "cancel-sign-in":
+        with self._lock:
+          if self._browser_login is not None and self._browser_login[:2] == (viewer, payload.get("state")):
+            self._browser_login = None
+        return {"status": "ok"}
       if action == "disconnect":
         with self._lock:
+          if self._browser_login is not None and self._browser_login[0] == viewer:
+            self._browser_login = None
           clear_secret_api_key(self._path, viewer)
           self._sessions.pop(viewer, None)
         return {"status": "disconnected"}

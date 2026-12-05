@@ -45,10 +45,12 @@ export interface PsnProjection {
   readonly querySubsets: readonly NativeSteamAchievementSet[];
 }
 
-export type PsnStatus = "ok" | "disconnected" | "reconnect" | "invalid-token" | "no-progress" | "rate-limited" | "unavailable";
+export type PsnStatus = "ok" | "disconnected" | "reconnect" | "invalid-authorization" | "no-progress" | "rate-limited" | "unavailable";
 interface BackendResult {
   readonly status: PsnStatus;
   readonly account?: PsnAccount;
+  readonly authorizationUrl?: string;
+  readonly state?: string;
   readonly titles?: readonly PsnTitle[];
   readonly data?: unknown;
 }
@@ -65,7 +67,7 @@ async function request(action: string, viewer: string, fields: Record<string, un
   return { status: "unavailable" };
 }
 
-const psnStatuses = new Set<PsnStatus>(["ok", "disconnected", "reconnect", "invalid-token", "no-progress", "rate-limited", "unavailable"]);
+const psnStatuses = new Set<PsnStatus>(["ok", "disconnected", "reconnect", "invalid-authorization", "no-progress", "rate-limited", "unavailable"]);
 
 function record(input: unknown): Record<string, unknown> | undefined {
   return typeof input === "object" && input !== null && !Array.isArray(input) ? input as Record<string, unknown> : undefined;
@@ -118,8 +120,33 @@ export function subscribePsnAccount(listener: (viewer: string, identityChanged: 
   return () => { accountListeners.delete(listener); };
 }
 
-export async function connectPsnAccount(viewer: string, npssoToken: string): Promise<PsnStatus> {
-  const result = await request("connect", viewer, { npssoToken });
+export interface PsnBrowserSession {
+  readonly authorizationUrl: string;
+  readonly state: string;
+}
+
+export async function beginPsnBrowserSignIn(viewer: string): Promise<PsnBrowserSession | undefined> {
+  const result = await request("begin-sign-in", viewer);
+  if (result.status !== "ok" || typeof result.authorizationUrl !== "string"
+      || typeof result.state !== "string" || !/^[A-Za-z0-9_-]{32}$/u.test(result.state)) return undefined;
+  try {
+    const url = new URL(result.authorizationUrl);
+    if (url.origin === "https://ca.account.sony.com" && url.pathname === "/api/authz/v3/oauth/authorize"
+        && url.searchParams.get("state") === result.state) {
+      return { authorizationUrl: url.href, state: result.state };
+    }
+  } catch {
+    // A malformed URL cannot start a login.
+  }
+  return undefined;
+}
+
+export async function cancelPsnBrowserSignIn(viewer: string, state: string): Promise<void> {
+  await request("cancel-sign-in", viewer, { state });
+}
+
+export async function finishPsnBrowserSignIn(viewer: string, state: string, authorizationCode: string): Promise<PsnStatus> {
+  const result = await request("finish-sign-in", viewer, { state, authorizationCode });
   if (result.status !== "ok") return result.status;
   if (!isAccount(result.account)) return "unavailable";
   updateAccount(viewer, result.account, false, true);
@@ -355,7 +382,7 @@ function readRemote(appId: number, viewer: string, binding: PsnBinding, entryPoi
     if (remote.get(key)?.request === pending.request) reportAccountResult(viewer, account, result.status);
     const projection = result.status === "ok" ? projectPsnTrophies(result.data, binding) : undefined;
     const outcome: RemoteResult = projection !== undefined ? { projection, data: result.data }
-      : result.status === "ok" || result.status === "invalid-token" ? "unavailable" : result.status;
+      : result.status === "ok" || result.status === "invalid-authorization" ? "unavailable" : result.status;
     void deckyDiagnosticLogger.record({
       event: typeof outcome === "object" ? "resource_refresh_completed" : "resource_refresh_failed",
       providerId: "psn", resource: "playstation-trophies", entryPoint, appId: String(appId), gameId: binding.npwr,
