@@ -104,7 +104,8 @@ test("native appearance dropdowns and toggles retain their primitives, guard and
   const [bootstrap, shared] = await Promise.all(["bootstrap.tsx", "decky-shared-appearance-settings.tsx"].map((file) => readFile(new URL(`../src/platform/decky/${file}`, import.meta.url), "utf8")));
   assert.match(bootstrap, /label="Theme Settings"[\s\S]*label="Game Badge Settings"/);
   assert.match(bootstrap, /<DeckyAppearanceSettingsRow native=\{native\}><ToggleField/);
-  assert.match(bootstrap, /<DeckyResetAppearanceButton compact \/>[\s\S]*<\/div>\s*<\/PanelSection>/);
+  assert.match(bootstrap, /\{themeSettingsExpanded \? <>\s*<ThemeDropdown[^>]*\/>\s*<DeckyResetAppearanceButton compact \/>\s*<\/> : null\}/);
+  assert.match(bootstrap, /\{themeSettingsExpanded \? <>\s*<ThemeDropdown[^>]* native[^>]*\/>\s*<DeckyResetAppearanceButton compact native /);
   assert.doesNotMatch(bootstrap, /width: 124px|<select/);
   assert.match(shared, /<DeckySettingsDropdown appearance/);
   let guardCalls = 0;

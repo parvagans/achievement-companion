@@ -1911,6 +1911,11 @@ function DeckyBootstrapStateBridge(): JSX.Element {
   const [themeSettingsExpanded, setThemeSettingsExpanded] = useState(
     readDeckyThemeSettingsExpanded,
   );
+  const toggleThemeSettings = (): void => {
+    const expanded = !readDeckyThemeSettingsExpanded();
+    writeDeckyThemeSettingsExpanded(expanded);
+    setThemeSettingsExpanded(expanded);
+  };
   const [gamePageBadgeSettingsExpanded, setGamePageBadgeSettingsExpanded] = useState(
     readDeckyGamePageBadgeSettingsExpanded,
   );
@@ -2105,11 +2110,16 @@ function DeckyBootstrapStateBridge(): JSX.Element {
               onOpenGitHub={() => DeckyNavigation.NavigateToExternalWeb(ACHIEVEMENT_COMPANION_GITHUB_URL)}
               onOpenKoFi={() => DeckyNavigation.NavigateToExternalWeb(ACHIEVEMENT_COMPANION_KOFI_URL)}
               appearance={<>
-                <PanelSection><ThemeDropdown selectedTheme={settings.theme} native onThemeSaved={returnToLegacyAppearance} /></PanelSection>
+                <PanelSection>
+                  <DeckyNativeProviderMenuButton label="Theme Settings" expanded={themeSettingsExpanded} onSelect={toggleThemeSettings} />
+                  {themeSettingsExpanded ? <>
+                    <ThemeDropdown selectedTheme={settings.theme} native onThemeSaved={returnToLegacyAppearance} />
+                    <DeckyResetAppearanceButton compact native onReset={() => returnToLegacyAppearance(readDeckySettings().theme)} />
+                  </> : null}
+                </PanelSection>
                 <PanelSection title="Game Page Badge"><GamePageBadgeSettingsFields settings={settings} native /></PanelSection>
                 <PanelSection><NativeSteamLanguageDropdown value={settings.nativeSteamLanguage} native /></PanelSection>
                 <PanelSection><DeckyEmulatorToastSettings settings={settings} native /></PanelSection>
-                <PanelSection><DeckyResetAppearanceButton compact native onReset={() => returnToLegacyAppearance(readDeckySettings().theme)} /></PanelSection>
               </>}
             />
           ) : selectedProviderId === undefined ? (
@@ -2230,18 +2240,13 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                           label="Theme Settings"
                           focusable
                           highlightOnFocus
-                          onActivate={() => {
-                            setThemeSettingsExpanded((expanded) => {
-                              const nextExpanded = !expanded;
-                              writeDeckyThemeSettingsExpanded(nextExpanded);
-                              return nextExpanded;
-                            });
-                          }}
+                          onActivate={toggleThemeSettings}
                         >{themeSettingsExpanded ? "▴" : "▾"}</Field>
                       </PanelSectionRow>
-                      {themeSettingsExpanded ? (
+                      {themeSettingsExpanded ? <>
                         <ThemeDropdown selectedTheme={settings.theme} />
-                      ) : null}
+                        <DeckyResetAppearanceButton compact />
+                      </> : null}
                       <PanelSectionRow>
                         <Field
                           label="Game Badge Settings"
@@ -2259,7 +2264,6 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                       {gamePageBadgeSettingsExpanded ? <GamePageBadgeSettingsFields settings={settings} /> : null}
                       <NativeSteamLanguageDropdown value={settings.nativeSteamLanguage} />
                       <DeckyEmulatorToastSettings settings={settings} />
-                      <DeckyResetAppearanceButton compact />
                     </div>
                   </PanelSection>
                 ) : null}
