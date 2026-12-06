@@ -115,7 +115,7 @@ For PS2, sign in to the same RetroAchievements account in AC and PCSX2, keep PCS
 
 For the Blades capsule, you can save a short MP3 as `xbox-360-unlock.mp3` in Achievement Companion’s Decky settings folder. [Xbox Wire’s personal-use Xbox 360 chime](https://news.xbox.com/en-us/2011/10/07/download-the-achievement-unlocked-sound/)
 
-For the PS3 and PS4 **Console default**, place your own PlayStation trophy MP3 named `ps3-trophy-sound-effect.mp3` in the same folder. Both styles use that chime. The built-in chime plays when that file is absent.
+For PS3 and PS4 **Console default**, place your own trophy MP3 in the same folder. PS3 uses `ps3-trophy-sound-effect.mp3`. PS4 uses `ps4-trophy-sound-effect.mp3` and falls back to the PS3 file for the shared PlayStation trophy chime. The built-in chime plays when no valid file is available.
 
 <table>
   <tr>

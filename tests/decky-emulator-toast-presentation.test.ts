@@ -129,9 +129,11 @@ test("custom audio plays alone and missing clips follow each console fallback", 
   let custom: string | undefined = clip;
   let legacy: string | undefined = xenia;
   let ps3Default: string | undefined;
+  const ps4Default = "data:audio/mpeg;base64,SUQzBQ==";
   setDeckyBackendCallImplementationForTests(async (route, ...args) => {
     requests.push([route, ...args]);
     if (route === "get_emulator_toast_sound") return custom;
+    if (route === "get_shadps4_unlock_chime") return ps4Default;
     return route === "get_rpcs3_unlock_chime" ? ps3Default : legacy;
   });
   try {
@@ -153,7 +155,7 @@ test("custom audio plays alone and missing clips follow each console fallback", 
     assert.equal(await resolveEmulatorToastSound("rpcs3", "custom"), "chime");
     ps3Default = "data:audio/mpeg;base64,SUQzBA==";
     assert.deepEqual(await resolveEmulatorToastSound("rpcs3", "default"), { audio: ps3Default });
-    assert.deepEqual(await resolveEmulatorToastSound("shadps4", "default"), { audio: ps3Default });
+    assert.deepEqual(await resolveEmulatorToastSound("shadps4", "default"), { audio: ps4Default });
     assert.equal(await resolveEmulatorToastSound("pcsx2", "default"), "chime");
     assert.deepEqual(await resolveEmulatorToastSound("xenia", "custom"), { audio: xenia });
     legacy = undefined;

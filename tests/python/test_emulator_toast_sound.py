@@ -9,7 +9,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "py_modules"))
 
-from backend.emulator_toast_sound import import_emulator_toast_sound, load_emulator_toast_sound, load_rpcs3_unlock_chime
+from backend.emulator_toast_sound import (
+  import_emulator_toast_sound, load_emulator_toast_sound, load_rpcs3_unlock_chime, load_shadps4_unlock_chime,
+)
 
 
 class EmulatorToastSoundTests(unittest.TestCase):
@@ -89,4 +91,16 @@ class EmulatorToastSoundTests(unittest.TestCase):
     path.write_bytes(b"not audio")
     self.assertIsNone(load_rpcs3_unlock_chime(self.settings))
     path.write_bytes(b"ID3\x04")
+    self.assertEqual(load_rpcs3_unlock_chime(self.settings), "data:audio/mpeg;base64,SUQzBA==")
+
+  def test_ps4_console_default_prefers_its_own_clip_and_can_use_the_shared_chime(self):
+    ps3 = self.settings / "ps3-trophy-sound-effect.mp3"
+    ps4 = self.settings / "ps4-trophy-sound-effect.mp3"
+    self.assertIsNone(load_shadps4_unlock_chime(self.settings))
+    ps3.write_bytes(b"ID3\x04")
+    self.assertEqual(load_shadps4_unlock_chime(self.settings), "data:audio/mpeg;base64,SUQzBA==")
+    ps4.write_bytes(b"not audio")
+    self.assertEqual(load_shadps4_unlock_chime(self.settings), "data:audio/mpeg;base64,SUQzBA==")
+    ps4.write_bytes(b"ID3\x05")
+    self.assertEqual(load_shadps4_unlock_chime(self.settings), "data:audio/mpeg;base64,SUQzBQ==")
     self.assertEqual(load_rpcs3_unlock_chime(self.settings), "data:audio/mpeg;base64,SUQzBA==")

@@ -55,7 +55,7 @@ export async function resolveEmulatorToastSound(
   }
   if (platform === "xenia") return await loadClip("get_xenia_unlock_chime") ?? "steam";
   if (platform === "pcsx2") return "chime";
-  return await loadClip("get_rpcs3_unlock_chime") ?? "chime";
+  return await loadClip(platform === "shadps4" ? "get_shadps4_unlock_chime" : "get_rpcs3_unlock_chime") ?? "chime";
 }
 
 export function emulatorToastSoundOptions(sound: ToastSound) {

@@ -14,6 +14,7 @@ _MAX_AUDIO_BYTES = 1024 * 1024
 _MAX_STORE_BYTES = 4 * ((_MAX_AUDIO_BYTES + 2) // 3) + 128
 _STORE_NAME = "emulator-toast-sound.json"
 _PS3_DEFAULT_SOUND = "ps3-trophy-sound-effect.mp3"
+_PS4_DEFAULT_SOUND = "ps4-trophy-sound-effect.mp3"
 _CONSOLE_STORES = {
   "xenia": "emulator-toast-sound-xenia.json",
   "rpcs3": "emulator-toast-sound-rpcs3.json",
@@ -110,11 +111,19 @@ def load_emulator_toast_sound(settings: Path, console: object = None) -> str | N
     return None
 
 
-def load_rpcs3_unlock_chime(settings: Path) -> str | None:
+def _load_trophy_chime(settings: Path, filename: str) -> str | None:
   try:
-    data = _read_regular_file(settings.resolve(strict=True) / _PS3_DEFAULT_SOUND, _MAX_AUDIO_BYTES)
+    data = _read_regular_file(settings.resolve(strict=True) / filename, _MAX_AUDIO_BYTES)
     if _audio_type(".mp3", data) == "audio/mpeg":
       return "data:audio/mpeg;base64," + base64.b64encode(data).decode("ascii")
   except (OSError, ValueError, RuntimeError):
     pass
   return None
+
+
+def load_rpcs3_unlock_chime(settings: Path) -> str | None:
+  return _load_trophy_chime(settings, _PS3_DEFAULT_SOUND)
+
+
+def load_shadps4_unlock_chime(settings: Path) -> str | None:
+  return _load_trophy_chime(settings, _PS4_DEFAULT_SOUND) or load_rpcs3_unlock_chime(settings)

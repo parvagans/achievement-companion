@@ -44,7 +44,9 @@ from backend.secrets import clear_secret_api_key as _provider_clear_secret_api_k
 from backend.secrets import load_secret_api_key as _provider_load_secret_api_key
 from backend.secrets import save_secret_api_key as _provider_save_secret_api_key
 from backend.rpcs3_trophies import load_rpcs3_shortcut_game_info, load_rpcs3_shortcut_trophies
-from backend.emulator_toast_sound import import_emulator_toast_sound, load_emulator_toast_sound, load_rpcs3_unlock_chime
+from backend.emulator_toast_sound import (
+  import_emulator_toast_sound, load_emulator_toast_sound, load_rpcs3_unlock_chime, load_shadps4_unlock_chime,
+)
 from backend.emulator_toast_config import EmulatorToastConfig
 from backend.pcsx2_toasts import Pcsx2ToastReader, resolve_pcsx2_shortcut_config
 from backend.shadps4_trophies import load_shadps4_shortcut_game_info, load_shadps4_shortcut_trophies
@@ -944,6 +946,9 @@ class Plugin:
 
   async def get_rpcs3_unlock_chime(self) -> str | None:
     return await asyncio.to_thread(load_rpcs3_unlock_chime, SETTINGS_PATH)
+
+  async def get_shadps4_unlock_chime(self) -> str | None:
+    return await asyncio.to_thread(load_shadps4_unlock_chime, SETTINGS_PATH)
 
   @staticmethod
   def _pcsx2_retroachievements_username() -> str:
