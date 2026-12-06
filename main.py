@@ -968,7 +968,9 @@ class Plugin:
       if provider == "rpcs3":
         return load_rpcs3_shortcut_trophies(app_id, steam_id, home=home, configure_popup=disable)
       if provider == "shadps4":
-        return load_shadps4_shortcut_trophies(app_id, steam_id, home=home, configure_popup=disable)
+        return load_shadps4_shortcut_trophies(
+          app_id, steam_id, home=home, configure_popup=disable, allow_shared_popup_mute=allow_ps4,
+        )
       config = load_xenia_shortcut_popup_config(app_id, steam_id, home=home)
       path = config.get("path")
       if config.get("status") == "needs-edit" and isinstance(path, str):

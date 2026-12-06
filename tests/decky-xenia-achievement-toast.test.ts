@@ -200,12 +200,21 @@ test("the Decky notifier queues fresh unlocks and dismisses its active toast on 
     assert.equal(calls[3].playSound, false);
     assert.match(calls[3].title.props.layout.rules, /left: -20px/);
     assert.match(calls[3].title.props.layout.rules, /top: 16px/);
+    assert.equal(await saveDeckySettings({ ...preferences, emulatorToastByConsole: {
+      ...preferences.emulatorToastByConsole,
+      shadps4: { ...preferences.emulatorToastByConsole.shadps4, sound: "custom" },
+    } }), true);
     for (const mode of ["ac", "steam"]) {
       mock.timers.enable({ apis: ["setTimeout", "Date"], now });
       calls.length = 0;
       const revisions = [];
+      const soundRequests = [];
       let achievements = [{ id: "NPWR01234_00:1", title: "Hidden Trophy", unlocked: false, grade: "silver" }];
       setDeckyBackendCallImplementationForTests(async (route, payload) => {
+        if (route === "get_emulator_toast_sound") {
+          soundRequests.push(payload);
+          return "data:audio/wav;base64,UklGRg==";
+        }
         assert.equal(route, "get_shadps4_achievement_toast_progress");
         revisions.push(payload.revision);
         return { status: "ready", source: "a".repeat(64), revision: "b".repeat(64), achievements };
@@ -218,6 +227,7 @@ test("the Decky notifier queues fresh unlocks and dismisses its active toast on 
         mock.timers.tick(1250);
         await nextTask();
         assert.deepEqual(revisions, ["", "b".repeat(64)]);
+        assert.deepEqual(soundRequests, mode === "ac" ? ["shadps4"] : []);
         assert.equal(calls.length, 1);
         const [toast] = calls;
         assert.match(renderToStaticMarkup(mode === "ac" ? toast.title : toast.body), /A Real PS4 Trophy/);

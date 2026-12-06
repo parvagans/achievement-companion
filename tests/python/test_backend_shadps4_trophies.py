@@ -209,6 +209,29 @@ class ShadPs4ShortcutTests(unittest.TestCase):
     self.assertEqual(result, {"status": "consent-required"})
     self.assertEqual(edits, [(config, "shadps4-notifications")])
 
+  def test_toast_setup_mutes_a_nightly_using_legacy_per_game_settings(self) -> None:
+    from test_backend_runtime import load_main_module
+
+    self.shortcut()
+    custom = self.root / "custom_configs/CUSA00123.json"
+    custom.parent.mkdir()
+    # A previous emulator/AC has already muted the trophy-only switch.
+    before = {"General": {"trophy_popup_disabled": True, "console_language": 1}}
+    custom.write_text(json.dumps(before), encoding="utf-8")
+    module = load_main_module(self.home / "decky-test-settings")
+    payload = {"appid": str(_APP_ID), "steamId64": str(_STEAM_BASE + 1234), "provider": "shadps4"}
+    with patch.object(module.decky, "DECKY_USER_HOME", str(self.home), create=True):
+      plugin = module.Plugin()
+      self.assertEqual(asyncio.run(plugin.prepare_emulator_toast_config(payload)), {"status": "ready"})
+      self.assertEqual(json.loads(custom.read_text(encoding="utf-8")), before)
+      payload["allowShadPs4Notifications"] = True
+      self.assertEqual(asyncio.run(plugin.prepare_emulator_toast_config(payload)), {"status": "ready"})
+      self.assertEqual(json.loads(custom.read_text(encoding="utf-8")), {
+        "General": {**before["General"], "notification_popup_disabled": True},
+      })
+      self.assertTrue(asyncio.run(plugin.restore_emulator_toast_config()))
+      self.assertEqual(json.loads(custom.read_text(encoding="utf-8")), before)
+
   def test_uses_the_steam_rom_manager_desktop_target_and_current_trophy_profile(self) -> None:
     desktop = self.emudeck / "roms/ps4/shortcuts/category/An arbitrary Steam label.desktop"
     desktop.parent.mkdir(parents=True)

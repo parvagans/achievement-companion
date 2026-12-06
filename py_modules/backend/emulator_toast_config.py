@@ -18,11 +18,14 @@ from .storage import write_json_file
 _MAX_CONFIG_BYTES = 2 * 1024 * 1024
 _MAX_EDITS = 128
 _JSON_KEYS = {"shadps4": "trophy_popup_disabled", "shadps4-notifications": "notification_popup_disabled"}
+_SHADPS4_COMPAT = "shadps4-compat"
+_SHARED_PS4_KINDS = ("shadps4-notifications", _SHADPS4_COMPAT)
 _PCSX2_KEYS = ("notifications", "unlocksound")
 _CONFIG_NAMES = {
   "rpcs3": re.compile(r"(?:config(?:_[A-Z]{4}\d{5})?|[^/]+)\.yml"),
   "shadps4": re.compile(r"(?:config|CUSA\d{5})\.json"),
   "shadps4-notifications": re.compile(r"(?:config|CUSA\d{5})\.json"),
+  _SHADPS4_COMPAT: re.compile(r"(?:config|CUSA\d{5})\.json"),
   "xenia": re.compile(r"[^/]+\.toml", re.I),
   "pcsx2": re.compile(r"PCSX2\.ini"),
 }
@@ -212,25 +215,48 @@ class EmulatorToastConfig:
     with self._lock:
       data, info = _read_config(path, home, kind)
       try:
-        prior, changed = _pcsx2_settings(data, dict.fromkeys(_PCSX2_KEYS, False)) if kind == "pcsx2" else _setting(data, kind, disabled)
+        if kind == "pcsx2":
+          prior, changed = _pcsx2_settings(data, dict.fromkeys(_PCSX2_KEYS, False))
+        elif kind == _SHADPS4_COMPAT:
+          legacy, changed = _setting(data, "shadps4", True)
+          shared, changed = _setting(changed, "shadps4-notifications", True)
+          prior = {"shadps4": legacy, "shadps4-notifications": shared}
+        else:
+          prior, changed = _setting(data, kind, disabled)
       except configparser.Error as cause:
         raise ValueError("Unsupported PCSX2 configuration.") from cause
       if changed == data:
         return "ready"
-      if kind == "shadps4-notifications" and not allow_ps4_notifications:
+      if kind in _SHARED_PS4_KINDS and not allow_ps4_notifications:
         return "consent-required"
       records = self._read()
       key = str(path)
-      if len(records) >= _MAX_EDITS and key not in records:
+      existing = records.get(key)
+      if len(records) >= _MAX_EDITS and existing is None:
         return "unavailable"
-      if key in records:
-        return "changed-by-user"
+      if existing is not None:
+        if kind != _SHADPS4_COMPAT or not isinstance(existing, dict) or legacy is not True:
+          return "changed-by-user"
+        if existing.get("kind") == "shadps4":
+          # Keep the original value when an older AC build already muted trophies.
+          original = existing.get("prior")
+          if original is not None and type(original) is not bool:
+            raise ValueError("Invalid shadPS4 popup settings backup.")
+          prior["shadps4"] = original
+        elif existing.get("kind") == _SHADPS4_COMPAT and shared is None:
+          # Older emulator builds drop the new key when they save their config.
+          prior = existing.get("prior")
+        else:
+          return "changed-by-user"
       records[key] = {"kind": kind, "prior": prior}
       write_json_file(self.path, records)
       try:
         _update_config(path, changed, info)
       except (OSError, ValueError):
-        del records[key]
+        if existing is None:
+          del records[key]
+        else:
+          records[key] = existing
         write_json_file(self.path, records)
         raise
       return "ready"
@@ -246,7 +272,7 @@ class EmulatorToastConfig:
           prior = record["prior"]
           if not isinstance(kind, str):
             raise ValueError("Invalid emulator toast settings backup.")
-          if ps4_notifications_only and kind != "shadps4-notifications":
+          if ps4_notifications_only and kind not in _SHARED_PS4_KINDS:
             pending[filename] = record
             continue
           path = Path(filename)
@@ -257,6 +283,16 @@ class EmulatorToastConfig:
             ):
               raise ValueError("Invalid PCSX2 popup settings backup.")
             _, changed = _pcsx2_settings(data, prior, restore=True)
+          elif kind == _SHADPS4_COMPAT:
+            if not isinstance(prior, dict) or set(prior) != set(_JSON_KEYS) or any(
+              value is not None and type(value) is not bool for value in prior.values()
+            ):
+              raise ValueError("Invalid shadPS4 popup settings backup.")
+            changed = data
+            for setting in (("shadps4-notifications",) if ps4_notifications_only else _JSON_KEYS):
+              observed, updated = _setting(changed, setting, prior[setting])
+              if observed is True:
+                changed = updated
           else:
             if prior is not None and type(prior) is not bool:
               raise ValueError("Invalid emulator toast settings backup.")
@@ -265,6 +301,8 @@ class EmulatorToastConfig:
               continue
           if data != changed:
             _update_config(path, changed, info)
+          if ps4_notifications_only and kind == _SHADPS4_COMPAT and prior["shadps4"] is not True:
+            pending[filename] = {"kind": "shadps4", "prior": prior["shadps4"]}
         except FileNotFoundError:
           continue
         except (OSError, ValueError, TypeError, KeyError, configparser.Error):
@@ -272,5 +310,5 @@ class EmulatorToastConfig:
       if records != pending:
         write_json_file(self.path, pending)
       return not pending or (ps4_notifications_only and not any(
-        isinstance(record, dict) and record.get("kind") == "shadps4-notifications" for record in pending.values()
+        isinstance(record, dict) and record.get("kind") in _SHARED_PS4_KINDS for record in pending.values()
       ))

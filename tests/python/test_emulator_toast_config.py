@@ -59,6 +59,27 @@ class EmulatorToastConfigTests(unittest.TestCase):
     self.assertTrue(self.config.restore(home=self.home))
     self.assertEqual(json.loads(custom_path.read_text()), {"General": {"trophy_popup_disabled": False}})
 
+  def test_shadps4_legacy_mute_can_be_upgraded_then_restored_independently(self) -> None:
+    path = self.home / "config.json"
+    path.write_text('{"General":{"trophy_popup_disabled":false}}')
+    self.assertEqual(self.disable(path.name, "shadps4"), "ready")
+    self.assertEqual(self.disable(path.name, "shadps4-compat"), "consent-required")
+    self.assertEqual(self.disable(path.name, "shadps4-compat", allow=True), "ready")
+    self.assertEqual(json.loads(path.read_text()), {
+      "General": {"trophy_popup_disabled": True, "notification_popup_disabled": True},
+    })
+    # A stable emulator can rewrite the legacy JSON and omit the nightly key.
+    path.write_text('{"General":{"trophy_popup_disabled":true,"console_language":1}}')
+    self.assertEqual(self.disable(path.name, "shadps4-compat", allow=True), "ready")
+    self.assertTrue(self.config.restore(home=self.home, ps4_notifications_only=True))
+    self.assertEqual(json.loads(path.read_text()), {
+      "General": {"trophy_popup_disabled": True, "console_language": 1},
+    })
+    self.assertTrue(self.config.restore(home=self.home))
+    self.assertEqual(json.loads(path.read_text()), {
+      "General": {"trophy_popup_disabled": False, "console_language": 1},
+    })
+
   def test_ambiguous_config_is_left_intact(self) -> None:
     path = self.home / "config.yml"
     before = b"Miscellaneous:\n  Show trophy popups: true\n  Show trophy popups: false\n"
