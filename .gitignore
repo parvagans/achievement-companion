@@ -19,8 +19,6 @@ docs/
 !docs/
 docs/*
 !docs/native-steam-localization-plan.md
-!docs/native-steam-achievement-navigation.md
-!docs/native-playstation-achievement-hero.md
 !docs/retroachievements-data-reliability.md
 !docs/qam-design-b.md
 !docs/release-notes/

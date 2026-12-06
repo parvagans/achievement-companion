@@ -280,7 +280,7 @@ Classic has separate colors for each status: Perfected Purple, Mastered Gold, Be
 
 #### Up Next preview
 
-Show your current Steam or matched RetroAchievements target beside the native badge. The preview follows the badge's position and width, uses a neutral Minimal-style surface with either badge style, and includes achievement artwork, a title, and a small thumbtack for a manual pin. Select the target to jump to its row in Steam’s **My Achievements**. Press **B** to return to the game page. [Developer navigation convention](docs/native-steam-achievement-navigation.md)
+Show your current Steam or matched RetroAchievements target beside the native badge. The preview follows the badge's position and width, uses a neutral Minimal-style surface with either badge style, and includes achievement artwork, a title, and a small thumbtack for a manual pin. Select the target to jump to its row in Steam’s **My Achievements**. Press **B** to return to the game page.
 
 In **Badge appearance**, set **Up Next Preview** to **On Focus** (the default), **Always Show**, or **Hidden**. On Focus shows the preview while the badge has controller focus or mouse hover; Always Show keeps it with the native game page; Hidden leaves the badge available without a preview.
 
