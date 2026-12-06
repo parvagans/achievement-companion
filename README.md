@@ -32,7 +32,7 @@
 
 ## Native Steam integration
 
-Achievement Companion’s additions to native Steam follow Steam’s display language in German, Polish, Spanish, and Russian. English is the fallback. You can choose a different language for these additions under **Quick Access → Achievement Companion → Plugin Settings → Native Steam language**.
+Achievement Companion’s additions to native Steam follow Steam’s display language in German, Polish, Spanish, and Russian. English is the fallback. To choose another language, expand **Language** under **Plugin Settings** in Quick Access. With the Steam/Decky theme, open **Settings & Support → Appearance** first.
 
 [Local console trophies and achievements](#local-console-trophies-and-achievements) · [Optional console styles](#optional-console-styles-in-my-achievements) · [Match a physical disc](#match-a-physical-disc) · [RetroAchievements](#retroachievements-inside-steam) · [Game-page badges](#native-game-page-status-badges)
 
@@ -79,17 +79,21 @@ After you launch the game once with a Xenia Canary profile, Steam shows earned a
 
 #### In-game emulator achievement toasts
 
-Open **Plugin Settings → Emulator achievement toasts** in Quick Access. **Off** is the default and leaves popups to the emulator. **AC toast** shows the Xbox 360 Blades capsule or a PS3-inspired top-right trophy popup with artwork, grade, and a short chime. **Steam toast** uses Steam’s regular notification presentation.
+Expand **Emulator Toast Settings** under **Plugin Settings** in Quick Access. With the Steam/Decky theme, open **Settings & Support → Appearance** first. **Off** is the default and leaves popups to the emulator. **AC toast** offers a PS2 crystal-glass popup, the Xbox 360 Blades capsule, and PS3- and PS4-inspired trophy popups. **Steam toast** uses Steam’s regular notification presentation.
 
-With **AC toast** selected, choose Xbox 360 or PS3 under **Console**. Each console saves its own size, position, and sound. Keep the console defaults, use the built-in chime, choose an MP3, WAV, or Ogg clip up to 1 MB from your device, or mute the toast.
+With **AC toast** selected, choose PS2, Xbox 360, PS3, or PS4 under **Console**. Each console saves its own size, position, and sound. Pick **Use another console** to change the popup style for that console. Keep the console defaults, use the built-in chime, choose an MP3, WAV, or Ogg clip up to 1 MB from your device, or mute the toast.
 
 Select **Preview toast** to try the selected console’s settings without launching a game. **Steam toast** mode also has a preview that uses Steam’s standard popup and sound.
 
-Both toast modes require you to disable the emulator’s own popups and relaunch the game. Turn off **Show trophy popups** in RPCS3. For Xenia Canary, set `show_achievement_notification = false` under `[UI]`. A Xenia command-line value takes precedence over a game override, and a game override takes precedence over the main config.
+**AC toast** turns off native trophy or achievement popups when it can verify the shortcut and its active configuration before launch. After you leave AC toast mode, it restores the prior popup settings once running emulator games have closed. If the shortcut or configuration needs manual setup, turn off **Show trophy popups** in RPCS3 or set `show_achievement_notification = false` under `[UI]` in Xenia Canary. A Xenia command-line value takes precedence over a game override, and a game override takes precedence over the main config. **Steam toast** uses manual setup.
+
+Newer shadPS4 builds use a shared notification switch. In **AC toast → Console → PS4**, enable **Mute shadPS4 popups** to let AC turn off that switch. Alternatively, disable native popups in shadPS4 and relaunch the game. [shadPS4 settings](https://github.com/shadps4-emu/shadPS4/wiki/II.-Setting-up-shadPS4-%5BUsers%5D/74bb4de22bcd2a8e027d41b8e224b6e82400f065)
+
+For PS2, sign in to the same RetroAchievements account in AC and PCSX2, keep PCSX2 file logging enabled, and launch the game from its Steam shortcut. AC reads new unlocks from PCSX2’s log and uses its built-in chime by default. For **Steam toast** or manual setup, turn off **Notifications** and **Achievement Unlock Sound** in PCSX2 before launching the game. PCSX2 versions with only a master achievement sound setting require turning that off manually. Portable profiles, physical discs, and conflicting per-game overrides are outside automatic takeover.
 
 For the Blades capsule, you can save a short MP3 as `xbox-360-unlock.mp3` in Achievement Companion’s Decky settings folder. [Xbox Wire’s personal-use Xbox 360 chime](https://news.xbox.com/en-us/2011/10/07/download-the-achievement-unlocked-sound/)
 
-For PS3’s **Console default**, place your own PS3 trophy MP3 named `ps3-trophy-sound-effect.mp3` in the same folder. The built-in chime plays when that file is absent.
+For the PS3 and PS4 **Console default**, place your own PlayStation trophy MP3 named `ps3-trophy-sound-effect.mp3` in the same folder. Both styles use that chime. The built-in chime plays when that file is absent.
 
 <table>
   <tr>
