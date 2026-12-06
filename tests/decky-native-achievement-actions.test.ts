@@ -12,6 +12,7 @@ const style = { position: "absolute", top: 96 };
 function fixture() {
   const controls: Record<string, any>[] = [];
   const toggles: unknown[][] = [];
+  const destinations: unknown[] = [];
   let pinned = false;
   let accountId = "first";
   const resolveTarget = (appId: number, row: typeof locked) => appId === 1 && row === locked ? {
@@ -51,8 +52,12 @@ function fixture() {
         togglePinnedAchievement: (id: string, mode: string) => { toggles.push([provider, gameId, id, mode]); pinned = !pinned; },
       }),
     },
+    "./decky-native-achievement-jump": {
+      openNativeSteamAchievements: (destination: unknown) => destinations.push(destination),
+      restoreNativeAchievementJumpReturn: () => undefined,
+    },
   });
-  return { ...harness.exports, controls, toggles, activate, resolveTarget, Control, section, switchAccount: () => { accountId = "second"; } };
+  return { ...harness.exports, controls, toggles, destinations, activate, resolveTarget, Control, section, switchAccount: () => { accountId = "second"; } };
 }
 
 function pressY(control: Record<string, any>, is_repeat = false): void {
@@ -89,12 +94,17 @@ test("My Achievements grays only locked artwork and adds Y without changing nati
   assert.equal(f.toggles.length, 1);
 });
 
-test("Your Stuff adds Y to the existing locked tile without changing Select or earned tiles", () => {
+test("Your Stuff keeps locked tile pinning and routes both locked and earned tiles to their exact native row", () => {
   const f = fixture();
   const [patch] = f.installNativeYourStuffAchievementActions(f.resolveTarget);
   assert.ok(patch);
   renderToStaticMarkup((f.section.type as (props: unknown) => ReactElement)({ details: { unAppID: 1 } }));
-  assert.equal(f.controls[0]?.onActivate, f.activate);
+  f.controls[0]?.onActivate();
+  f.controls[1]?.onClick();
+  assert.deepEqual(f.destinations, [
+    { appId: 1, targetId: "ra:12", origin: null, surface: "your-stuff", originKey: "ra:12" },
+    { appId: 1, targetId: "ra:13", origin: null, surface: "your-stuff", originKey: "ra:13" },
+  ]);
   assert.equal(f.controls[0]?.onOptionsActionDescription, "Pin");
   assert.equal(f.controls[1]?.onOptionsButton, undefined);
   pressY(f.controls[0]!);

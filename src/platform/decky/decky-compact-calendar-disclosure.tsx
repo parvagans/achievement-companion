@@ -8,10 +8,11 @@ import { scrollDeckyFocusTargetIntoView } from "./decky-focus-scroll";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
 import { useDeckyVisualFocusState } from "./decky-visual-focus-state";
 
-export function DeckyCompactCalendarDisclosure({ providerId, weeks, selectedDay, onClear, onCancel, targetProps, clearTargetProps, children }: {
+export function DeckyCompactCalendarDisclosure({ providerId, weeks, selectedDay, onClear, onCancel, targetProps, clearTargetProps, quietHeading = false, children }: {
   readonly providerId: string; readonly weeks: number; readonly selectedDay: number | undefined;
   readonly onClear: () => void; readonly onCancel: () => void;
   readonly targetProps: DeckyCompactUpNextFocusTargetProps; readonly clearTargetProps: DeckyCompactUpNextFocusTargetProps;
+  readonly quietHeading?: boolean;
   readonly children: ReactNode;
 }): JSX.Element {
   const [expanded, setExpanded] = useCompactCalendarExpanded(providerId);
@@ -38,7 +39,10 @@ export function DeckyCompactCalendarDisclosure({ providerId, weeks, selectedDay,
       ref={(node) => { ref.current = node; targetProps.elementRef?.(node); }}
       onGamepadFocus={() => { setFocused(true); if (ref.current) { scrollDeckyFocusTargetIntoView(ref.current); targetProps.onFocused(ref.current); } }} onGamepadBlur={() => setFocused(false)}
       style={{ minHeight: 38, display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", alignItems: "center", gap: 6, padding: "0 4px", borderRadius: theme.radius.small, border: "1px solid transparent", color: theme.color.accent, boxSizing: "border-box", ...(focused ? getQamCompactFocusControlStyle() : {}) }}>
-      <span style={{ fontSize: theme.type.compact.heading, fontWeight: 850, whiteSpace: "nowrap" }}>ACTIVITY CALENDAR</span>
+      <span style={{ fontSize: theme.type.compact.heading, fontWeight: quietHeading ? theme.type.weight.strong : 850,
+        color: quietHeading ? theme.color.textSecondary : undefined, overflowWrap: "anywhere", whiteSpace: quietHeading ? undefined : "nowrap" }}>
+        {quietHeading ? "Activity Calendar" : "ACTIVITY CALENDAR"}
+      </span>
       <span style={{ fontSize: theme.type.compact.caption, color: theme.color.textSecondary, whiteSpace: "nowrap" }}>{selectedDay === undefined ? `Last ${weeks} weeks` : `Filtered: ${formatCompactActivityDate(selectedDay)}`} <span aria-hidden="true">{expanded ? "▴" : "▾"}</span></span>
     </Focusable>
     {selectedDay !== undefined ? <Focusable noFocusRing role="button" tabIndex={0} aria-label="Clear calendar date filter" onOKActionDescription="Clear date" preferredFocus={clearTargetProps.preferredFocus}

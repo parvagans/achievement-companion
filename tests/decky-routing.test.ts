@@ -51,6 +51,10 @@ import {
   writeDeckyThemeSettingsExpanded,
   readDeckyGamePageBadgeSettingsExpanded,
   writeDeckyGamePageBadgeSettingsExpanded,
+  readDeckyEmulatorToastSettingsExpanded,
+  writeDeckyEmulatorToastSettingsExpanded,
+  readDeckyLanguageSettingsExpanded,
+  writeDeckyLanguageSettingsExpanded,
   readDeckyUpdatesExpanded,
   writeDeckyUpdatesExpanded,
 } from "../src/platform/decky/decky-provider-menu-session-state";
@@ -350,6 +354,8 @@ test("closing QAM ends compact session state while a compact-origin full-screen 
   writeDeckyUpdatesExpanded(true);
   writeDeckyThemeSettingsExpanded(true);
   writeDeckyGamePageBadgeSettingsExpanded(true);
+  writeDeckyEmulatorToastSettingsExpanded(true);
+  writeDeckyLanguageSettingsExpanded(true);
   writeDeckyCompactAchievementPageState("steam", "2321470", {
     filter: "locked",
     modeFilter: "all",
@@ -371,6 +377,8 @@ test("closing QAM ends compact session state while a compact-origin full-screen 
   assert.equal(readDeckyUpdatesExpanded(), false);
   assert.equal(readDeckyThemeSettingsExpanded(), false);
   assert.equal(readDeckyGamePageBadgeSettingsExpanded(), false);
+  assert.equal(readDeckyEmulatorToastSettingsExpanded(), false);
+  assert.equal(readDeckyLanguageSettingsExpanded(), false);
   assert.equal(readDeckyCompactAchievementPageState("steam", "2321470", 12).scrollTop, 0);
   lifecycle.setVisible(true);
   lifecycle.end();
@@ -384,6 +392,8 @@ test("closing QAM ends compact session state while a compact-origin full-screen 
   writeDeckyUpdatesExpanded(true);
   writeDeckyThemeSettingsExpanded(true);
   writeDeckyGamePageBadgeSettingsExpanded(true);
+  writeDeckyEmulatorToastSettingsExpanded(true);
+  writeDeckyLanguageSettingsExpanded(true);
   writeDeckyCompactAchievementPageState("steam", "2321470", {
     filter: "locked",
     modeFilter: "all",
@@ -407,6 +417,8 @@ test("closing QAM ends compact session state while a compact-origin full-screen 
   assert.equal(readDeckyUpdatesExpanded(), true);
   assert.equal(readDeckyThemeSettingsExpanded(), true);
   assert.equal(readDeckyGamePageBadgeSettingsExpanded(), true);
+  assert.equal(readDeckyEmulatorToastSettingsExpanded(), true);
+  assert.equal(readDeckyLanguageSettingsExpanded(), true);
   assert.equal(readDeckyCompactAchievementPageState("steam", "2321470", 12).scrollTop, 734);
   preservedLifecycle.setVisible(true);
   preservedLifecycle.end();
@@ -417,6 +429,8 @@ test("closing QAM ends compact session state while a compact-origin full-screen 
   assert.equal(readDeckyUpdatesExpanded(), false);
   assert.equal(readDeckyThemeSettingsExpanded(), false);
   assert.equal(readDeckyGamePageBadgeSettingsExpanded(), false);
+  assert.equal(readDeckyEmulatorToastSettingsExpanded(), false);
+  assert.equal(readDeckyLanguageSettingsExpanded(), false);
   assert.equal(readDeckyCompactAchievementPageState("steam", "2321470", 12).scrollTop, 0);
 });
 

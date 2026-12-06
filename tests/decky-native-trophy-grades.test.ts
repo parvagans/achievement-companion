@@ -21,26 +21,27 @@ test("the four trophy grades have distinct cup icons with accessible text", () =
 test("native trophy icons follow recycled rows and leave the native description intact", (context) => {
   let scheduleMutation: () => void = () => undefined;
   let frame: FrameRequestCallback | undefined;
-  const observers = globalThis.MutationObserver;
-  globalThis.MutationObserver = class {
+  let observedRoot: unknown;
+  const Observer = class {
     constructor(schedule: () => void) { scheduleMutation = schedule; }
-    observe() {}
+    observe(root: unknown) { observedRoot = root; }
     disconnect() {}
-  } as unknown as typeof MutationObserver;
-  context.after(() => { globalThis.MutationObserver = observers; });
+  };
 
   const row: NativeSteamAchievement = {
     strID: "rpcs3:NPWR01234_00:4", strName: "Trophy title", strDescription: "Srebro · Zachowaj cały opis.",
     strImage: "game-art", trophyGrade: "silver", bAchieved: false, bHidden: false, rtUnlocked: 0,
     flMinProgress: 0, flCurrentProgress: 0, flMaxProgress: 1,
   };
-  const recycled = { ...row, strID: "shadps4:NPWR12345_00:5", trophyGrade: "gold" as const };
+  const recycled = { ...row, strID: "psn:5", trophyGrade: "gold" as const, psnProgress: .39,
+    flCurrentProgress: 39, flMaxProgress: 100 };
   const hidden = { ...recycled, strID: "shadps4:NPWR12345_00:6", bHidden: true };
   const model: NativeSteamAchievements = {
     nAchieved: 0, nTotal: 3, vecHighlight: [], vecAchievedHidden: [], vecUnachieved: [row, recycled, hidden],
   };
   const description = {
     textContent: row.strDescription,
+    childNodes: [{ nodeType: 3, textContent: row.strDescription }],
     children: [] as HTMLImageElement[],
     isConnected: true,
     matches: () => true,
@@ -50,31 +51,56 @@ test("native trophy icons follow recycled rows and leave the native description 
     },
     __reactFiber$test: { memoizedProps: { achievement: { api_name: recycled.strID } } },
   };
+  const cardAttributes = new Map<string, string>();
   const card = {
     querySelectorAll: () => [description],
+    children: [] as HTMLImageElement[],
+    isConnected: true,
+    setAttribute: (name: string, value: string) => cardAttributes.set(name, value),
+    removeAttribute: (name: string) => cardAttributes.delete(name),
+    append(element: HTMLImageElement) {
+      this.children.push(element);
+      Object.defineProperty(element, "parentElement", { value: this, configurable: true });
+    },
     __reactFiber$test: { memoizedProps: { achievement: { api_name: row.strID } } },
   };
+  const overlayList = {
+    querySelectorAll: (selector: string) => selector.includes("tableindex") ? [card] : [description],
+  };
+  const styles: unknown[] = [];
   const document = {
     body: {},
+    head: { append: (style: unknown) => styles.push(style) },
     defaultView: {
+      MutationObserver: Observer,
       requestAnimationFrame: (callback: FrameRequestCallback) => { frame = callback; return 1; },
       cancelAnimationFrame: () => { frame = undefined; },
     },
-    querySelectorAll: (selector: string) => selector.includes("tableindex") ? [card] : [description],
-    createElement() {
+    createElement(tagName: string) {
       const dataset: Record<string, string> = {};
+      const attributes = new Map<string, string>();
       return {
-        dataset, style: {}, hasAttribute: (name: string) => name === "data-ac-trophy-grade" && dataset["acTrophyGrade"] !== undefined,
+        tagName, dataset, style: {}, content: [] as HTMLElement[],
+        setAttribute: (name: string, value: string) => attributes.set(name, value),
+        getAttribute: (name: string) => attributes.get(name),
+        hasAttribute: (name: string) => attributes.has(name) || name === "data-ac-trophy-grade" && dataset["acTrophyGrade"] !== undefined,
+        append(...nodes: HTMLElement[]) { this.content.push(...nodes); },
         remove() {
           description.children = description.children.filter(child => child !== this as unknown as HTMLImageElement);
+          card.children = card.children.filter(child => child !== this as unknown as HTMLImageElement);
+          const index = styles.indexOf(this);
+          if (index >= 0) styles.splice(index, 1);
           Object.defineProperty(this, "parentElement", { value: null, configurable: true });
         },
       };
     },
   };
-  let surface: { model: NativeSteamAchievements; isList: boolean } | undefined = { model, isList: true };
-  const dispose = observeNativeTrophyGrades(document as unknown as Document, () => surface);
+  let surface: { model: NativeSteamAchievements; isList: boolean; isPs5?: boolean } | undefined = { model, isList: true };
+  let updateModel: (() => void) | undefined;
+  const dispose = observeNativeTrophyGrades(document as unknown as Document, () => surface, overlayList as unknown as HTMLElement,
+    (update: () => void) => { updateModel = update; return () => { updateModel = undefined; }; });
   context.after(dispose);
+  assert.equal(observedRoot, overlayList);
 
   function redraw(): void {
     scheduleMutation();
@@ -86,13 +112,40 @@ test("native trophy icons follow recycled rows and leave the native description 
   redraw();
   assert.equal(description.children.length, 1);
   assert.equal(description.textContent, row.strDescription);
+  card.__reactFiber$test.memoizedProps.achievement.api_name = recycled.strID;
+  redraw();
+  const readProgress = (): (HTMLImageElement & { content: HTMLElement[] }) | undefined =>
+    card.children.find(child => child.hasAttribute("data-ac-psn-trophy-progress")) as
+      (HTMLImageElement & { content: HTMLElement[] }) | undefined;
+  assert.equal(readProgress()?.content[1]?.textContent, "39%");
+  assert.equal(readProgress()?.content[2]?.textContent, "39 / 100");
+  assert.equal(cardAttributes.get("data-ac-psn-trophy-progress-row"), "partial");
+  assert.equal(styles.length, 1);
+  surface = { model: { ...model, vecUnachieved: [{ ...recycled, flCurrentProgress: 45, psnProgress: .45 }, hidden] }, isList: true };
+  updateModel?.();
+  frame?.(0);
+  assert.equal(readProgress()?.content[1]?.textContent, "45%");
+  assert.equal(readProgress()?.content[2]?.textContent, "45 / 100");
+  assert.equal(description.children.length, 1);
+  assert.equal(card.children.length, 1);
+  surface = { model: { ...model, vecHighlight: [{ ...recycled, bAchieved: true }], vecUnachieved: [hidden] },
+    isList: true, isPs5: true };
+  redraw();
+  assert.equal(cardAttributes.get("data-ac-psn-trophy-progress-row"), "earned");
+  assert.equal((readProgress()?.content[0] as HTMLProgressElement | undefined)?.value, 1);
+  assert.equal(readProgress()?.getAttribute("aria-hidden"), "true");
+  assert.equal(readProgress()?.content.length, 1);
   card.__reactFiber$test.memoizedProps.achievement.api_name = hidden.strID;
   redraw();
   assert.equal(description.children.length, 0);
+  assert.equal(readProgress(), undefined);
+  assert.equal(cardAttributes.size, 0);
+  assert.equal(styles.length, 0);
 
   surface = { model, isList: false };
   redraw();
   assert.equal(description.children[0]?.dataset["acTrophyGrade"], "gold");
+  assert.equal(readProgress(), undefined);
   surface = undefined;
   redraw();
   assert.equal(description.children.length, 0);

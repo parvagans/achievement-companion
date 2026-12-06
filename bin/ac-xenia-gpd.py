@@ -219,6 +219,7 @@ def _attach_achievement_icons(
 def parse_gpd(
     data: bytes, *, expected_title_id: str,
     read_missing_icons: Callable[[set[int]], dict[int, memoryview]] | None = None,
+    include_artwork: bool = True,
 ) -> dict:
   """Read a verified title's GPD; the caller matches the outer GPD filename."""
   title_id, entries = _title_entries(data, expected_title_id)
@@ -251,9 +252,10 @@ def parse_gpd(
       timestamp = (filetime - _UNIX_EPOCH_FILETIME) // _TICKS_PER_SECOND
       if timestamp <= _MAX_UNLOCKED_AT:
         row["unlockedAt"] = timestamp
-    if not secret and image_id != _TITLE_METADATA_ID:
+    if include_artwork and not secret and image_id != _TITLE_METADATA_ID:
       artwork_targets.append((row, image_id))
     achievements.append(row)
 
-  _attach_achievement_icons(artwork_targets, entries, read_missing_icons)
+  if artwork_targets:
+    _attach_achievement_icons(artwork_targets, entries, read_missing_icons)
   return {"title": title, "achievements": achievements}

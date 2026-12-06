@@ -6,6 +6,7 @@ export interface NativeSteamAchievement {
   readonly strName: string;
   readonly strDescription: string;
   readonly trophyGrade?: NativeTrophyGrade;
+  readonly psnProgress?: number;
   readonly xeniaScore?: { readonly gamerscore: number; readonly description: string };
   readonly strImage: string;
   readonly bAchieved: boolean;

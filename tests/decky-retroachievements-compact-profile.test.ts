@@ -319,13 +319,11 @@ test("RA QAM loading, focus scrolling, and calendar controls follow Steam compac
   assert.match(profileSource, /wide=\{isSingleModeOverview && metric\.mode !== undefined\}/u);
   assert.match(profileSource, /<DeckyGameStatusIcon kind=\{kind\} size=\{25\}/u);
   assert.doesNotMatch(profileSource, /formatRetroAchievementsCompletionIndicatorLabel/u);
-  assert.equal(raRecipes.compactProfile.metric("hardcore", true).gridColumn, "1 / -1");
-  assert.equal(raRecipes.compactProfile.metric("softcore", true).gridColumn, "1 / -1");
-  assert.equal(raRecipes.compactProfile.metric("shared").gridColumn, undefined);
-  assert.equal(raRecipes.compactProfile.metric("hardcore").display, "flex");
-  assert.equal(raRecipes.compactProfile.metric("hardcore").border, raRecipes.compactProfile.metric("shared").border);
-  assert.equal(raRecipes.compactProfile.metricText.flexDirection, "column");
-  assert.equal(raRecipes.compactProfile.completionCard("beaten").display, "flex");
+  assert.equal(raRecipes.compactProfile.metric(true).gridColumn, "1 / -1");
+  assert.equal(raRecipes.compactProfile.metric().gridColumn, undefined);
+  assert.equal(raRecipes.compactProfile.metric(true).border, raRecipes.compactProfile.metric().border);
+  assert.equal(raRecipes.compactProfile.metricValue.fontVariantNumeric, "tabular-nums");
+  assert.equal(raRecipes.compactProfile.completionCard.display, "flex");
   assert.equal(raRecipes.gameIcon.frame(40, "mastered").borderRadius, raRecipes.compactProfile.rowArtwork.borderRadius);
   assert.equal(raRecipes.compactProfile.rowArtwork.width, raTheme.density.compact.artwork);
   assert.match(recentAchievementRowSource, /badgeImageUrl !== undefined[\s\S]*size=\{40\}/u);
@@ -419,7 +417,7 @@ test("compact primary actions use the standard compact focus ring", () => {
   assert.equal(focused.boxShadow, shared.boxShadow);
 });
 
-test("generic RA text and cards use shared foundations without changing local Profile geometry", () => {
+test("generic RA text and cards use shared foundations, with one compact Profile completion panel", () => {
   for (const density of ["compact", "fullscreen"] as const) {
     for (const role of ["hero", "heading", "title", "body", "metadata", "caption"] as const) {
       assert.deepEqual(raRecipes.text(density, role), steamRecipes.text(density, role));
@@ -427,7 +425,9 @@ test("generic RA text and cards use shared foundations without changing local Pr
     assert.equal(raRecipes.card(density).borderRadius, steamRecipes.card(density).borderRadius);
     assert.equal(raRecipes.raisedCard(density).borderRadius, steamRecipes.metricTile(density).borderRadius);
   }
-  assert.equal(raRecipes.compactProfile.progressCard.borderRadius, raTheme.radius.medium);
+  assert.equal(raRecipes.compactProfile.completionPanel.borderRadius, raTheme.radius.large);
+  assert.equal(raRecipes.compactProfile.completionCard.borderRadius, raTheme.radius.medium);
+  assert.equal("border" in raRecipes.compactProfile.progressCard, false);
   assert.equal(raRecipes.artwork("compact").borderRadius, raTheme.radius.medium);
 });
 

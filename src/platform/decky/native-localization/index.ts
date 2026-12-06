@@ -1,4 +1,4 @@
-import type { NativeSteamLanguage } from "@core/settings";
+import type { NativeSteamLanguage, RecentActivityInterval } from "@core/settings";
 import { readDeckySettings } from "../decky-settings";
 import { german } from "./de";
 import { english } from "./en";
@@ -43,6 +43,7 @@ const numbers = {
   pl: new Intl.NumberFormat("pl"),
   ru: new Intl.NumberFormat("ru"),
 };
+const percentages = new Map<NativeSteamLocale, Intl.NumberFormat>();
 const plurals = {
   de: new Intl.PluralRules("de"),
   es: new Intl.PluralRules("es"),
@@ -52,6 +53,32 @@ const plurals = {
 
 export function formatNativeSteamNumber(value: number, locale = readNativeSteamLocale()): string {
   return numbers[locale].format(value);
+}
+
+const recentActivityPeriods = {
+  "7d": [7, "day"],
+  "14d": [14, "day"],
+  "30d": [30, "day"],
+  "12w": [12, "week"],
+  "12m": [12, "month"],
+} as const satisfies Record<RecentActivityInterval, readonly [number, string]>;
+
+export function formatQamDuration(value: number, unit: "day" | "week" | "month"): string {
+  return new Intl.NumberFormat(readNativeSteamLocale(), { style: "unit", unit, unitDisplay: "long" }).format(value);
+}
+
+export function formatQamRecentActivityInterval(interval: RecentActivityInterval): string {
+  const [value, unit] = recentActivityPeriods[interval];
+  return formatQamDuration(value, unit);
+}
+
+export function formatNativeSteamPercent(fraction: number, locale = readNativeSteamLocale()): string {
+  let formatter = percentages.get(locale);
+  if (formatter === undefined) {
+    formatter = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 });
+    percentages.set(locale, formatter);
+  }
+  return formatter.format(fraction);
 }
 
 export function formatNativeSteamDate(

@@ -1,5 +1,7 @@
 import { routerHook } from "@decky/api";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
+import { DECKY_VIEWPORT_DIAGNOSTICS } from "./decky-viewport-diagnostics-build";
+import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
 import type { NavigationPort, NavigationTarget } from "@core/platform";
 import {
   Navigation as DeckyNavigation,
@@ -933,22 +935,29 @@ function DeckyFullScreenProviderSettingsRoute(): JSX.Element {
   );
 }
 
+function withFullScreenViewportDiagnostics(Route: ComponentType, section: string): ComponentType {
+  if (!DECKY_VIEWPORT_DIAGNOSTICS) return Route;
+  return function ViewportDiagnosticRoute() {
+    return <><Route /><DeckyViewportReadout surface="full-screen" section={section} /></>;
+  };
+}
+
 const fullScreenRouteRegistration = createDeckyRouteRegistration(routerHook, [
-  { path: DECKY_FULL_SCREEN_ROUTE_PATTERNS.profile, component: DeckyFullScreenProfileRoute },
-  { path: DECKY_FULL_SCREEN_ROUTE_PATTERNS.game, component: DeckyFullScreenGameRoute },
-  { path: DECKY_FULL_SCREEN_ROUTE_PATTERNS.achievement, component: DeckyFullScreenAchievementRoute },
+  { path: DECKY_FULL_SCREEN_ROUTE_PATTERNS.profile, component: withFullScreenViewportDiagnostics(DeckyFullScreenProfileRoute, "Profile") },
+  { path: DECKY_FULL_SCREEN_ROUTE_PATTERNS.game, component: withFullScreenViewportDiagnostics(DeckyFullScreenGameRoute, "Game") },
+  { path: DECKY_FULL_SCREEN_ROUTE_PATTERNS.achievement, component: withFullScreenViewportDiagnostics(DeckyFullScreenAchievementRoute, "Achievement") },
   {
     path: DECKY_FULL_SCREEN_ROUTE_PATTERNS.achievementHistory,
-    component: DeckyFullScreenAchievementHistoryRoute,
+    component: withFullScreenViewportDiagnostics(DeckyFullScreenAchievementHistoryRoute, "Achievement History"),
   },
   {
     path: DECKY_FULL_SCREEN_ROUTE_PATTERNS.completionProgress,
-    component: DeckyFullScreenCompletionProgressRoute,
+    component: withFullScreenViewportDiagnostics(DeckyFullScreenCompletionProgressRoute, "Completion"),
   },
-  { path: DECKY_FULL_SCREEN_ROUTE_PATTERNS.settings, component: DeckyFullScreenSettingsRoute },
+  { path: DECKY_FULL_SCREEN_ROUTE_PATTERNS.settings, component: withFullScreenViewportDiagnostics(DeckyFullScreenSettingsRoute, "Settings") },
   {
     path: DECKY_FULL_SCREEN_ROUTE_PATTERNS.providerSettings,
-    component: DeckyFullScreenProviderSettingsRoute,
+    component: withFullScreenViewportDiagnostics(DeckyFullScreenProviderSettingsRoute, "Provider Settings"),
   },
 ]);
 

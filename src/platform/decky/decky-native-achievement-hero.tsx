@@ -1,0 +1,257 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { observeNativeAchievementHeroHost, readNativeOverlayAchievementLayout, type NativeAchievementHeroHost,
+  type NativeAchievementHeroSurface } from "./decky-native-achievement-hero-host";
+import { observeNativeAchievementHeroLayout, type NativeAchievementHeroLayout } from "./decky-native-achievement-hero-layout";
+import { attachNativeConsoleAchievementPage, findNativeConsoleAchievementPane, type ConsoleAchievementStyle } from "./decky-native-console-achievement-backdrop";
+import { NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS } from "./decky-native-console-achievement-focus";
+import { NATIVE_CONSOLE_SEARCH_TOOLBAR } from "./decky-native-console-achievement-markers";
+import { NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS, observeNativeConsoleAchievementList } from "./decky-native-playstation-list-style";
+import { loadDeckySteamHardware, type DeckySteamHardware } from "./decky-steam-hardware";
+import { formatNativeSteamDate, nativeSteamText as t, readNativeSteamLocale } from "./native-localization";
+import { useDeckySettings } from "./decky-settings";
+import { observeNativeTrophyGrades } from "./decky-native-trophy-grades";
+import type { NativeSteamAchievement, NativeSteamAchievements } from "./decky-native-steam-achievement-types";
+
+const layoutMarker = "data-ac-native-achievement-layout";
+const compactPane = `[data-ac-console-achievement-page][${layoutMarker}="compact"]`;
+// These themed toolbars retain global stats beside the theme, pin and set controls.
+const compactRaToolbar = `${compactPane} [${NATIVE_CONSOLE_SEARCH_TOOLBAR}]`;
+
+export const NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS = `
+${compactPane} { row-gap: 6px; }
+${compactPane} > :last-child { row-gap: 12px; }
+${compactRaToolbar} { column-gap: 6px; row-gap: 4px; flex-wrap: wrap; }
+${compactRaToolbar} > [style*="--min-width: 15%"] {
+  flex: 1 1 6em; min-width: min(100%, 6em); max-width: 13em;
+}
+`;
+
+export const NATIVE_ACHIEVEMENT_HERO_CSS = `
+[data-ac-native-achievement-hero] {
+  position: relative; isolation: isolate; overflow: hidden;
+  margin-block: .28em .12em; padding: .5em .9em .56em;
+  border: 1px solid var(--ac-hero-edge); border-radius: var(--ac-hero-radius, .65em);
+  box-shadow: var(--ac-hero-shadow); background: var(--ac-hero-glass); color: #f0f7ff;
+}
+/* The library slot already has Steam's toolbar gutter. The overlay supplies a separate header slot. */
+[data-ac-console-achievement-overlay] [data-ac-native-achievement-hero] { margin-inline: 1em; }
+[data-ac-native-achievement-hero]::before {
+  content: ""; z-index: -1; position: absolute; inset: 0;
+  pointer-events: none; background: var(--ac-hero-reflection);
+}
+.ac-native-hero-brand, .ac-native-hero-identity, .ac-native-hero-metadata, .ac-native-hero-progress {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .28em .65em;
+}
+.ac-native-hero-brand { justify-content: space-between; padding-bottom: .35em; border-bottom: 1px solid #cce5ff32; }
+.ac-native-hero-identity { flex: 1 1 auto; flex-wrap: nowrap; min-width: 0; font-size: .88em; font-weight: 650; }
+.ac-native-hero-wordmark { display: flex; align-items: center; flex: none; inline-size: 6.35em; min-height: 1.15em; }
+.ac-native-hero-wordmark img { display: block; width: 4.9em; max-width: 100%; height: auto; filter: invert(1); }
+.ac-native-hero-count { font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ac-native-hero-body {
+  display: flex; align-items: center; gap: .7em; min-width: 0; margin-block-start: .42em;
+}
+.ac-native-hero-art {
+  display: block; flex: none; width: 3.5em; height: 3.5em; object-fit: cover; border-radius: .28em;
+  box-shadow: 0 0 0 1px #e1f3ff53, 0 3px 12px #020916a6;
+}
+.ac-native-hero-main { min-width: 0; flex: 1; }
+.ac-native-hero-title { margin: 0; font-size: 1.2em; line-height: 1.17; overflow-wrap: anywhere; }
+.ac-native-hero-metadata { color: #c4d5eb; font-size: .86em; line-height: 1.34; margin-block-start: .25em; }
+.ac-native-hero-progress { flex-wrap: nowrap; margin-block-start: .32em; }
+.ac-native-hero-progress progress, .ac-native-hero-set progress {
+  appearance: none; display: block; height: .42em; border: 0; border-radius: .25em; overflow: hidden;
+  background: var(--ac-hero-track, #050d20a6); box-shadow: inset 0 1px 2px #0008, 0 1px #cce5ff26;
+}
+.ac-native-hero-progress progress { flex: 1; min-width: 1em; }
+.ac-native-hero-progress progress::-webkit-progress-bar, .ac-native-hero-set progress::-webkit-progress-bar { background: transparent; }
+.ac-native-hero-progress progress::-webkit-progress-value, .ac-native-hero-set progress::-webkit-progress-value {
+  background: var(--ac-hero-fill); box-shadow: var(--ac-hero-fill-highlight);
+}
+.ac-native-hero-progress span { flex: none; font-size: .88em; font-variant-numeric: tabular-nums; }
+.ac-native-hero-metrics { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .28em .8em; margin-top: .25em; }
+.ac-native-hero-latest { overflow-wrap: anywhere; min-width: 0; }
+.ac-native-hero-latest-label { display: block; color: #c9d9ee; font-size: .8em; }
+.ac-native-hero-latest time { color: #c9d9ee; font-size: .83em; }
+.ac-native-hero-latest img { width: 2.15em; height: 2.15em; border-radius: .2em; object-fit: contain; }
+.ac-native-hero-latest-content { display: flex; align-items: center; gap: .45em; margin-top: .22em; }
+[data-ac-native-achievement-hero][data-layout="expanded"] { padding: .78em 1.08em .85em; }
+[data-layout="expanded"] > .ac-native-hero-brand .ac-native-hero-identity { font-size: .97em; }
+[data-layout="expanded"] > .ac-native-hero-body { gap: .95em; margin-block-start: .7em; }
+[data-layout="expanded"] > .ac-native-hero-body .ac-native-hero-title { font-size: 1.49em; }
+[data-layout="expanded"] > .ac-native-hero-body .ac-native-hero-art { width: 5.3em; height: 5.3em; }
+[data-layout="expanded"] > .ac-native-hero-body .ac-native-hero-art[data-portrait] { width: 4.2em; height: 6.05em; }
+[data-layout="expanded"] > .ac-native-hero-body .ac-native-hero-latest {
+  width: min(28%, 17em); padding-inline-start: .9em; border-inline-start: 1px solid #b1dbff47;
+}
+`;
+
+interface NativeAchievementHeroProps {
+  readonly platform: ConsoleAchievementStyle;
+  readonly layout: NativeAchievementHeroLayout;
+  readonly hardware?: DeckySteamHardware | undefined;
+  readonly title: string;
+  readonly artwork?: string | undefined;
+  readonly artworkIsPortrait: boolean;
+  readonly portraitArtwork?: string | undefined;
+  readonly label: string;
+  readonly logo: ReactElement;
+  readonly progress: { readonly earned: number; readonly total: number; readonly label: string; readonly percent: string };
+  readonly metadata?: ReactNode;
+  readonly metrics: ReactNode;
+  readonly latest?: ReactNode;
+  readonly decoration?: ReactNode;
+  readonly children?: ReactNode;
+}
+
+export function NativeAchievementHero({
+  platform, layout, hardware, title, artwork, artworkIsPortrait, portraitArtwork, label, logo,
+  progress, metadata, metrics, latest, decoration, children,
+}: NativeAchievementHeroProps): ReactElement {
+  const [unavailableArtwork, setUnavailableArtwork] = useState<string>();
+  const portrait = layout === "expanded" && portraitArtwork !== unavailableArtwork ? portraitArtwork : undefined;
+  const image = portrait ?? artwork;
+  return <section data-ac-native-achievement-hero={platform} data-ac-playstation-style={platform.startsWith("ps") ? platform : undefined}
+    data-layout={layout} data-ac-hardware={hardware?.kind} aria-label={label}>
+    {decoration}
+    <header className="ac-native-hero-brand">
+      <div className="ac-native-hero-identity"><span className="ac-native-hero-wordmark">{logo}</span><strong>{label}</strong></div>
+      <strong className="ac-native-hero-count">{progress.label}</strong>
+    </header>
+    <div className="ac-native-hero-body">
+      {image && <img className="ac-native-hero-art" src={image} alt=""
+        data-portrait={portrait !== undefined || artworkIsPortrait ? "" : undefined}
+        onError={portrait === undefined ? undefined : () => setUnavailableArtwork(portrait)} />}
+      <div className="ac-native-hero-main">
+        <h1 className="ac-native-hero-title">{title}</h1>
+        {metadata && <div className="ac-native-hero-metadata">{metadata}</div>}
+        <div className="ac-native-hero-progress">
+          <progress aria-label={progress.label} value={progress.earned} max={progress.total} />
+          <span>{progress.percent}</span>
+        </div>
+        <div className="ac-native-hero-metrics">{metrics}{children}</div>
+      </div>
+      {layout === "expanded" ? latest : null}
+    </div>
+  </section>;
+}
+
+export interface NativeAchievementHeroView {
+  readonly host: NativeAchievementHeroHost;
+  readonly layout: NativeAchievementHeroLayout;
+  readonly hardware?: DeckySteamHardware | undefined;
+}
+
+export function AttachedNativeAchievementHero({ platform, style, surface = "library", overlayTrophies, render }: {
+  readonly platform: ConsoleAchievementStyle;
+  readonly style: string;
+  readonly surface?: NativeAchievementHeroSurface | undefined;
+  readonly overlayTrophies?: NativeSteamAchievements | undefined;
+  readonly render: (view: NativeAchievementHeroView) => ReactElement | null;
+}): ReactElement {
+  const anchor = useRef<HTMLDivElement>(null);
+  const [host, setHost] = useState<NativeAchievementHeroHost>();
+  const [layout, setLayout] = useState<NativeAchievementHeroLayout>("compact");
+  const [hardware, setHardware] = useState<DeckySteamHardware>();
+  const { nativeSteamLanguage } = useDeckySettings();
+  const trophyModel = useRef(overlayTrophies);
+  trophyModel.current = overlayTrophies;
+  useLayoutEffect(() => {
+    const element = anchor.current;
+    if (element === null) return;
+    const overlayLayout = surface === "overlay" ? readNativeOverlayAchievementLayout(element) : undefined;
+    if (surface === "overlay" && overlayLayout === undefined) return;
+    const pane = overlayLayout?.pane ?? findNativeConsoleAchievementPane(element);
+    if (pane === undefined) return;
+    const requireVerifiedHost = overlayLayout !== undefined || platform === "ps1" || platform === "ps5"
+      || platform === "n64" || platform === "snes" || platform === "nes";
+    let detach = requireVerifiedHost ? undefined : attachNativeConsoleAchievementPage(element, platform);
+    const stopHost = observeNativeAchievementHeroHost(element, pane, next => {
+      if (requireVerifiedHost) {
+        if (next !== undefined) detach ??= attachNativeConsoleAchievementPage(element, platform, overlayLayout?.scope);
+        else {
+          detach?.();
+          detach = undefined;
+        }
+      }
+      setHost(next);
+    }, surface);
+    const layoutScope = overlayLayout?.scope ?? pane;
+    const applyLayout = (next: NativeAchievementHeroLayout) => {
+      layoutScope.setAttribute(layoutMarker, next);
+      setLayout(next);
+    };
+    const stopLayout = overlayLayout === undefined ? observeNativeAchievementHeroLayout(pane, applyLayout) : undefined;
+    if (overlayLayout !== undefined) applyLayout("compact");
+    return () => {
+      stopHost();
+      stopLayout?.();
+      layoutScope.removeAttribute(layoutMarker);
+      detach?.();
+    };
+  }, [platform, surface]);
+  useEffect(() => {
+    let active = true;
+    void loadDeckySteamHardware().then(result => { if (active) setHardware(result); });
+    return () => { active = false; };
+  }, []);
+  const pane = host?.pane;
+  useLayoutEffect(() => pane === undefined ? undefined : observeNativeConsoleAchievementList(pane, platform),
+    [pane, platform, nativeSteamLanguage]);
+  const decorateOverlayTrophies = surface === "overlay" && overlayTrophies !== undefined;
+  useLayoutEffect(() => pane === undefined || !decorateOverlayTrophies ? undefined
+    : observeNativeTrophyGrades(pane.ownerDocument, () => trophyModel.current === undefined
+      ? undefined : { model: trophyModel.current, isList: true }, pane), [pane, decorateOverlayTrophies]);
+
+  const content = host === undefined ? null : render({ host, layout: surface === "overlay" ? "compact" : layout, hardware });
+  return <div ref={anchor} data-ac-native-achievement-hero-anchor={platform} data-ac-native-achievement-hero-visible={content === null ? undefined : ""}>
+    <style>{style}{NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS}{NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS}{NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS}</style>
+    {content}
+  </div>;
+}
+
+export interface NativeAchievementHeroSteamDetails {
+  readonly totalMinutes?: number | undefined;
+  readonly recentMinutes?: number | undefined;
+  readonly portraitArtwork?: string | undefined;
+}
+
+function formatPlaytime(minutes: number, locale: ReturnType<typeof readNativeSteamLocale>): string {
+  const hours = minutes >= 60;
+  return new Intl.NumberFormat(locale, { style: "unit", unit: hours ? "hour" : "minute",
+    unitDisplay: "short", maximumFractionDigits: hours ? 1 : 0 }).format(hours ? minutes / 60 : minutes);
+}
+
+export function NativeAchievementHeroPlaytime({ totalMinutes, recentMinutes }: NativeAchievementHeroSteamDetails): ReactElement | null {
+  if (totalMinutes === undefined) return null;
+  const locale = readNativeSteamLocale();
+  return <>
+    <span>{t("nativeHeroPlaytime", { time: formatPlaytime(totalMinutes, locale) }, locale)}</span>
+    {recentMinutes !== undefined && <span>{t("nativeHeroRecentPlaytime", { time: formatPlaytime(recentMinutes, locale) }, locale)}</span>}
+  </>;
+}
+
+export function latestNativeHeroUnlock(models: readonly NativeSteamAchievements[]): NativeSteamAchievement | undefined {
+  let latest: NativeSteamAchievement | undefined;
+  for (const model of models) {
+    for (const row of [...model.vecHighlight, ...model.vecAchievedHidden]) {
+      if (row.bAchieved && row.strName && row.rtUnlocked > (latest?.rtUnlocked ?? 0) && row.rtUnlocked <= 8.64e12) latest = row;
+    }
+  }
+  return latest;
+}
+
+export function NativeAchievementHeroLatest({ row, label }: {
+  readonly row: NativeSteamAchievement;
+  readonly label: string;
+}): ReactElement {
+  const date = new Date(row.rtUnlocked * 1000);
+  return <aside className="ac-native-hero-latest">
+    <span className="ac-native-hero-latest-label">{label}</span>
+    <div className="ac-native-hero-latest-content">
+      {row.strImage && <img src={row.strImage} alt="" />}
+      <div><strong>{row.strName}</strong><br />
+        <time dateTime={date.toISOString()}>{formatNativeSteamDate(date, { dateStyle: "medium" })}</time>
+      </div>
+    </div>
+  </aside>;
+}

@@ -5,6 +5,8 @@ import { mapNativeChildren, wrapNativeRenderer, type NativeAchievementPinTarget,
 import { nativeRaPinSetter } from "./decky-native-achievement-navigation-node";
 import type { NativeRetroAchievementsProjection } from "./decky-native-retroachievements-projection";
 import type { NativeRaAchievementSet } from "./decky-native-ra-achievement-sets";
+import { DECKY_VIEWPORT_DIAGNOSTICS } from "./decky-viewport-diagnostics-build";
+import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
 
 const MY_ACHIEVEMENTS_PATH = "/library/app/:appid/achievements/my";
 const EMPTY_SETS: readonly NativeRaAchievementSet[] = [];
@@ -15,14 +17,29 @@ export type RenderNativeAchievementToggle = (
 ) => ReactElement;
 
 type ReplaceGlobalStats = (renderToggle: RenderNativeAchievementToggle) => ReactElement;
+type RenderNativeHeader = (appId: number, viewer: string) => ReactElement | undefined;
+
+function appendNativeHeader(panel: Element, surface: "my-achievements" | "in-game-overlay", renderHeader?: RenderNativeHeader): Element {
+  const { appid, targetsteamid, headerContent } = panel.props;
+  const header = typeof appid === "number" && typeof targetsteamid === "string"
+    ? renderHeader?.(appid, targetsteamid) : undefined;
+  const diagnostic = DECKY_VIEWPORT_DIAGNOSTICS && typeof appid === "number"
+    ? <DeckyViewportReadout surface={surface} /> : undefined;
+  return header === undefined && diagnostic === undefined ? panel : cloneElement(panel, {
+    // Keep the hero directly beside the native header it measures.
+    headerContent: createElement(Fragment, null, diagnostic, headerContent as ReactNode, header),
+  });
+}
 
 interface PinningOptions {
   isShortcut(appId: number): boolean;
   readAccountRevision(): number;
   hideGlobalStats?(appId: number, viewer: string): boolean;
+  watchGlobalStatsReplacements?(appId: number, viewer: string): boolean;
   globalStatsReplacements?: readonly {
     appliesTo(appId: number, viewer: string): boolean;
     render: ReplaceGlobalStats;
+    keepGlobalStats?: boolean;
   }[];
   readProjection(appId: number, viewer: string): NativeRetroAchievementsProjection | undefined;
   readSubsets?(base: NativeRetroAchievementsProjection): readonly NativeRaAchievementSet[] | undefined;
@@ -92,7 +109,7 @@ function createNativeRaPinPanel(options: PinningOptions) {
 }
 
 /** Replace or remove the stats group, preserving the rest of Steam's toolbar. */
-function updateGlobalStatsSlot(rendered: ReactNode, replace?: ReplaceGlobalStats): ReactNode {
+function updateGlobalStatsSlot(rendered: ReactNode, replace?: ReplaceGlobalStats, keepGlobalStats = false): ReactNode {
   if (!isValidElement<Record<string, unknown>>(rendered)) return rendered;
   const children = rendered.props["children"];
   if (!Array.isArray(children) || children.length < 2) return rendered;
@@ -112,12 +129,16 @@ function updateGlobalStatsSlot(rendered: ReactNode, replace?: ReplaceGlobalStats
     cloneElement(label, { children: text }),
     cloneElement(toggle, { value, onChange }),
   ] }));
-  const updatedLeft = replacement === undefined ? leftRest : [cloneElement(replacement, { key: stats.key }), ...leftRest];
+  const updatedLeft = [
+    ...(keepGlobalStats ? [stats] : []),
+    ...(replacement === undefined ? [] : [cloneElement(replacement, { key: keepGlobalStats ? "ac-console-style" : stats.key })]),
+    ...leftRest,
+  ];
   return cloneElement(rendered, { children: [cloneElement(left, { children: updatedLeft }), ...rest] });
 }
 
-function createConsolePanelWrapper(replace?: ReplaceGlobalStats) {
-  const wrapToolbar = wrapNativeRenderer(rendered => updateGlobalStatsSlot(rendered, replace));
+function createConsolePanelWrapper(replace?: ReplaceGlobalStats, keepGlobalStats?: boolean) {
+  const wrapToolbar = wrapNativeRenderer(rendered => updateGlobalStatsSlot(rendered, replace, keepGlobalStats));
   return wrapNativeRenderer(rendered => mapNativeChildren(rendered, node => {
     if (typeof node.props["setTypeFilter"] !== "function" || typeof node.type !== "function") return node;
     const source = String(node.type);
@@ -128,20 +149,34 @@ function createConsolePanelWrapper(replace?: ReplaceGlobalStats) {
 
 export function installNativeRaAchievementPinning(
   options: PinningOptions,
-  renderNativeHeader?: (appId: number, viewer: string) => ReactElement | undefined,
+  renderNativeHeader?: RenderNativeHeader,
 ): Patch | undefined {
   const route = findModuleExport(isReactRouterRoute);
   if (!isReactRouterRoute(route)) return undefined;
   const wrapPinPanel = createNativeRaPinPanel(options);
   const wrapConsolePanel = createConsolePanelWrapper();
-  const replacements = options.globalStatsReplacements?.map(({ appliesTo, render }) => ({
-    appliesTo, wrapPanel: createConsolePanelWrapper(render),
+  const replacements = options.globalStatsReplacements?.map(({ appliesTo, render, keepGlobalStats }) => ({
+    appliesTo, keepGlobalStats, wrapPanel: createConsolePanelWrapper(render, keepGlobalStats),
   }));
 
+  const replacementFor = (appId: number, viewer: string) => {
+    const hide = options.hideGlobalStats?.(appId, viewer);
+    return replacements?.find(option => (hide || option.keepGlobalStats) && option.appliesTo(appId, viewer));
+  };
+
   function wrapConsoleToolbar(panel: Element, appId: number, viewer: string): ReactNode {
-    if (!options.hideGlobalStats?.(appId, viewer)) return panel;
-    const replacement = replacements?.find(option => option.appliesTo(appId, viewer));
-    return (replacement?.wrapPanel ?? wrapConsolePanel)(panel);
+    const replacement = replacementFor(appId, viewer);
+    if (replacement !== undefined) return replacement.wrapPanel(panel);
+    return options.hideGlobalStats?.(appId, viewer) ? wrapConsolePanel(panel) : panel;
+  }
+
+  function WatchedConsoleToolbar({ panel, appId, viewer }: {
+    readonly panel: Element; readonly appId: number; readonly viewer: string;
+  }): ReactElement {
+    const read = () => replacementFor(appId, viewer);
+    const replacement = useSyncExternalStore(options.subscribe, read, read);
+    const toolbar = replacement?.wrapPanel(panel) ?? panel;
+    return wrapPinPanel(isValidElement<Record<string, unknown>>(toolbar) ? toolbar : panel);
   }
 
   return afterPatch(route.prototype, "render", function (this: { props?: { path?: unknown } }, _args, consumer: unknown) {
@@ -154,12 +189,11 @@ export function installNativeRaAchievementPinning(
       if (!isValidElement<Record<string, unknown>>(provider)) return provider;
       const panel = provider.props["children"];
       if (!isValidElement<Record<string, unknown>>(panel)) return provider;
-      const { appid, targetsteamid, headerContent } = panel.props;
-      const header = typeof appid === "number" && typeof targetsteamid === "string"
-        ? renderNativeHeader?.(appid, targetsteamid) : undefined;
-      const withHeader = header === undefined ? panel : cloneElement(panel, {
-        headerContent: createElement(Fragment, null, headerContent as ReactNode, header),
-      });
+      const { appid, targetsteamid } = panel.props;
+      const withHeader = appendNativeHeader(panel, "my-achievements", renderNativeHeader);
+      if (typeof appid === "number" && typeof targetsteamid === "string" && options.watchGlobalStatsReplacements?.(appid, targetsteamid)) {
+        return cloneElement(provider, { children: <WatchedConsoleToolbar panel={withHeader} appId={appid} viewer={targetsteamid} /> });
+      }
       const consolePanel = typeof appid === "number" && typeof targetsteamid === "string"
         ? wrapConsoleToolbar(withHeader, appid, targetsteamid) : withHeader;
       const wrapped = wrapPinPanel(isValidElement<Record<string, unknown>>(consolePanel) ? consolePanel : withHeader);
@@ -178,14 +212,16 @@ function isSteamOverlayPage(value: unknown): value is { render: (...args: unknow
 }
 
 /** Steam's in-game page passes the compact achievement panel through its native layout. */
-export function installNativeRaOverlayAchievementPinning(options: PinningOptions): Patch | undefined {
+export function installNativeRaOverlayAchievementPinning(options: PinningOptions, renderNativeHeader?: RenderNativeHeader): Patch | undefined {
   const layout = findModuleExport(isSteamOverlayPage);
   if (!isSteamOverlayPage(layout)) return undefined;
   const wrapPinPanel = createNativeRaPinPanel(options);
 
   function wrapOverlayPanel(node: ReactNode, depth = 0): ReactNode {
     if (depth > 6 || !isValidElement<Record<string, unknown>>(node)) return node;
-    if (node.props["asPanel"] === true && node.props["headerVariant"] === "compact") return wrapPinPanel(node);
+    if (node.props["asPanel"] === true && node.props["headerVariant"] === "compact") {
+      return wrapPinPanel(appendNativeHeader(node, "in-game-overlay", renderNativeHeader));
+    }
     const children = node.props["children"] as ReactNode;
     const wrapped = wrapOverlayPanel(children, depth + 1);
     return children === wrapped ? node : cloneElement(node, { children: wrapped });

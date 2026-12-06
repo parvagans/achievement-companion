@@ -1,13 +1,50 @@
-import { gamepadDialogClasses } from "@decky/ui";
-import type { ReactNode } from "react";
+import { Field, gamepadDialogClasses, PanelSectionRow } from "@decky/ui";
+import { useId, useState, type ReactNode } from "react";
 import { getCompactAppearanceValueLabel, getNativeAppearanceSettingsRowsCss } from "./decky-appearance-settings-layout";
+import { DeckyNativeProviderMenuButton } from "./decky-native-provider-menu-button";
+import { steamTheme } from "./steam-theme";
 
 /** Informational layout owner only; the existing native Field and its controls own focus. */
-export function DeckyAppearanceSettingsRow({ children, native = false }: {
+export function DeckyAppearanceSettingsRow({ children, native = false, hint }: {
   readonly children: ReactNode;
   readonly native?: boolean;
+  readonly hint?: string;
 }): JSX.Element {
-  return <div data-ac-appearance-row={native ? undefined : true} data-ac-game-page-badge-dropdown={native ? undefined : "true"}>{children}</div>;
+  const hintId = useId();
+  return <div data-ac-appearance-row={native ? undefined : true} data-ac-game-page-badge-dropdown={native ? undefined : "true"}
+    {...(hint === undefined ? {} : { role: "group", "aria-describedby": hintId })}>
+    {children}
+    {hint === undefined ? null : <div id={hintId} data-ac-appearance-hint style={{
+      paddingInline: native ? 10 : 0, marginBlock: "2px 6px", fontSize: steamTheme.type.compact.metadata,
+      lineHeight: 1.35, color: native ? "inherit" : steamTheme.color.textSecondary,
+      opacity: native ? 0.8 : 1, overflowWrap: "anywhere",
+    }}>{hint}</div>}
+  </div>;
+}
+
+export function DeckyAppearanceSettingsDisclosure({ children, label, native, readExpanded, writeExpanded }: {
+  readonly children: ReactNode;
+  readonly label: string;
+  readonly native: boolean;
+  readonly readExpanded: () => boolean;
+  readonly writeExpanded: (expanded: boolean) => void;
+}): JSX.Element {
+  const [expanded, setExpanded] = useState(readExpanded);
+  const toggle = () => {
+    const next = !readExpanded();
+    writeExpanded(next);
+    setExpanded(next);
+  };
+  return <>
+    {native
+      ? <DeckyNativeProviderMenuButton label={label} expanded={expanded} onSelect={toggle} />
+      : <PanelSectionRow>
+        <Field label={label} {...{ "aria-expanded": expanded }} focusable highlightOnFocus onActivate={toggle}>
+          <span aria-hidden="true">{expanded ? "▴" : "▾"}</span>
+        </Field>
+      </PanelSectionRow>}
+    {expanded ? children : null}
+  </>;
 }
 
 export function DeckyAppearanceSettingsRowsStyle(): JSX.Element {

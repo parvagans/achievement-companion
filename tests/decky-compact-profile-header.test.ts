@@ -30,6 +30,18 @@ test("missing avatar keeps the fixed frame and useful fallback", () => {
   assert.match(html, /flex:0 0 24px/u);
 });
 
+test("the RA panel header uses the inset focus ring with both existing shortcuts", () => {
+  const { html, control, pinnedControl } = renderCompactProfileHeader({
+    provider: "RetroAchievements", quietSection: true, focused: true,
+  });
+  assert.match(html, />Continue Playing<\//u);
+  assert.match(html, /aria-label="Pinned Achievements"/u);
+  assert.equal(control.style.outlineOffset, -2);
+  assert.equal(pinnedControl.style.outlineOffset, -2);
+  assert.equal(control.style.width, 38);
+  assert.doesNotMatch(html, />Account name/u);
+});
+
 test("shortcut retains activation, Back, focus checkpoint and preferred entry contracts", () => {
   const events: unknown[] = [];
   const rendered = renderCompactProfileHeader({ onActivate: () => events.push("open"), onCancel: () => events.push("back"), onActivated: (node) => events.push(node), onFocused: (node) => events.push(node) });

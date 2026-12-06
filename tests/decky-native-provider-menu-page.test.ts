@@ -4,6 +4,7 @@ import { createElement, forwardRef, useRef, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { getDeckyCompactParentDestination } from "../src/platform/decky/decky-compact-navigation";
 import { loadLocalComponent } from "./helpers/render-decky-component";
+import { components } from "./helpers/decky-component-declarations";
 
 type Destination =
   | { readonly kind: "provider-menu"; readonly page: "hub"; readonly returnFocus?: "appearance" | "updates" }
@@ -15,6 +16,7 @@ interface Action {
   readonly elementRef?: (node: HTMLDivElement | null) => void;
   readonly preferredFocus?: boolean;
   readonly expanded?: boolean;
+  readonly link?: boolean;
 }
 
 function renderProviderMenu(destination: Destination) {
@@ -23,7 +25,6 @@ function renderProviderMenu(destination: Destination) {
   const updates: Array<{ readonly compact?: boolean; readonly native?: boolean }> = [];
   const focusRequests: Array<HTMLElement | null> = [];
   const cancelActions: Array<() => void> = [];
-  let closeWhatsNew: (() => void) | undefined;
   let closeProviderSettings: (() => void) | undefined;
   const PanelSection = ({ title, children }: { readonly title?: string; readonly children?: ReactNode }) =>
     createElement("section", null, title === undefined ? null : createElement("h2", null, title), children);
@@ -63,19 +64,16 @@ function renderProviderMenu(destination: Destination) {
       calls.push("provider-settings");
       closeProviderSettings = onClose;
     },
-    onOpenWhatsNew: (onClose: () => void) => {
-      calls.push("whats-new");
-      closeWhatsNew = onClose;
-    },
+    onOpenLatestRelease: () => calls.push("latest-release"),
     onOpenGitHub: () => calls.push("github"),
     onOpenKoFi: () => calls.push("kofi"),
   }));
 
-  return { markup, actions, calls, updates, focusRequests, cancelActions, closeProviderSettings: () => closeProviderSettings?.(), closeWhatsNew: () => closeWhatsNew?.() };
+  return { markup, actions, calls, updates, focusRequests, cancelActions, closeProviderSettings: () => closeProviderSettings?.() };
 }
 
 test("Steam/Decky settings hub keeps every action reachable without inline disclosures", () => {
-  const { markup, actions, calls, updates, focusRequests, closeProviderSettings, closeWhatsNew } = renderProviderMenu({ kind: "provider-menu", page: "hub" });
+  const { markup, actions, calls, updates, focusRequests, closeProviderSettings } = renderProviderMenu({ kind: "provider-menu", page: "hub" });
   assert.deepEqual(actions.map(({ label }) => label), [
     "Provider Settings",
     "Appearance",
@@ -91,13 +89,41 @@ test("Steam/Decky settings hub keeps every action reachable without inline discl
   assert.deepEqual(updates, []);
   const settingsRow = {} as HTMLDivElement;
   actions.find(({ label }) => label === "Provider Settings")?.elementRef?.(settingsRow);
-  const newsRow = {} as HTMLDivElement;
-  actions.find(({ label }) => label === "What\'s New")?.elementRef?.(newsRow);
+  assert.equal(actions.find(({ label }) => label === "What's New")?.link, true);
   for (const action of actions) action.onSelect();
-  assert.deepEqual(calls, ["provider-settings", "open:appearance", "open:updates", "whats-new", "github", "kofi", "back"]);
+  assert.deepEqual(calls, ["provider-settings", "open:appearance", "open:updates", "latest-release", "github", "kofi", "back"]);
   closeProviderSettings();
-  closeWhatsNew();
-  assert.deepEqual(focusRequests, [settingsRow, newsRow]);
+  assert.deepEqual(focusRequests, [settingsRow]);
+});
+
+test("the native settings hub uses the active language without changing destinations", (t) => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: { navigator: { language: "pl-PL" } },
+  });
+  t.after(() => {
+    if (previous === undefined) Reflect.deleteProperty(globalThis, "window");
+    else Object.defineProperty(globalThis, "window", previous);
+  });
+
+  const { markup, actions, calls } = renderProviderMenu({ kind: "provider-menu", page: "hub", returnFocus: "appearance" });
+  assert.match(markup, /<h2>Ustawienia<\/h2>.*<h2>Informacje<\/h2>/u);
+  assert.equal(actions[0]?.label, "Ustawienia dostawców");
+  const focused = actions.find(({ preferredFocus }) => preferredFocus);
+  assert.equal(focused?.label, "Wygląd");
+  focused?.onSelect();
+  assert.deepEqual(calls, ["open:appearance"]);
+});
+
+test("What's New opens the repository's latest GitHub release", async () => {
+  const links: string[] = [];
+  const { openDeckyLatestRelease } = await components("bootstrap.tsx", ["openDeckyLatestRelease"], {
+    ACHIEVEMENT_COMPANION_GITHUB_URL: "https://github.com/parvagans/achievement-companion",
+    DeckyNavigation: { NavigateToExternalWeb: (url: string) => links.push(url) },
+  });
+  openDeckyLatestRelease();
+  assert.deepEqual(links, ["https://github.com/parvagans/achievement-companion/releases/latest"]);
 });
 
 test("Appearance and Updates each render only their own native controls", () => {

@@ -9,6 +9,7 @@ import {
   getQamFocusStylesCss,
   getQamPassiveCardFocusStyle,
   qamActivityCalendarColors,
+  qamPanelFocusRing,
 } from "./decky-qam-theme";
 import { getDeckyCompactPrimaryActionStyle } from "./decky-compact-primary-action-style";
 
@@ -313,8 +314,10 @@ export const raRecipes = {
     },
   },
   compactGame: {
-    root: { display: "flex", flexDirection: "column", gap: 8, width: "100%", minWidth: 0, padding: "0 16px 4px", boxSizing: "border-box", color: raTheme.color.textPrimary, fontFamily: qamTheme.type.fontFamily } satisfies CSSProperties,
-    identity: { display: "grid", gridTemplateColumns: "92px minmax(0, 1fr)", alignItems: "center", gap: 11, width: "100%", minWidth: 0, minHeight: 92, boxSizing: "border-box" } satisfies CSSProperties,
+    root: { display: "flex", flexDirection: "column", gap: `var(--ac-qam-layout-gap, ${qamTheme.space.sm}px)`, width: "100%", minWidth: 0,
+      padding: "0 var(--ac-qam-profile-inset, 16px) 4px", boxSizing: "border-box", color: raTheme.color.textPrimary, fontFamily: qamTheme.type.fontFamily } satisfies CSSProperties,
+    identity: { display: "grid", gridTemplateColumns: "var(--ac-ra-qam-cover-size, 80px) minmax(0, 1fr)", alignItems: "center",
+      gap: qamTheme.space.md, width: "100%", minWidth: 0, boxSizing: "border-box" } satisfies CSSProperties,
     identityText: { display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "center", gap: 7, minWidth: 0 } satisfies CSSProperties,
     title: { minWidth: 0, color: raTheme.color.textPrimary, fontSize: 16, fontWeight: 850, lineHeight: 1.16, textAlign: "left", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflowWrap: "anywhere" } satisfies CSSProperties,
     provider: { display: "flex", alignItems: "center", justifyContent: "flex-start", gap: 7, maxWidth: "100%", minWidth: 0, color: raTheme.color.textSecondary, fontSize: raTheme.type.compact.body, fontWeight: 750, lineHeight: 1 } satisfies CSSProperties,
@@ -322,16 +325,19 @@ export const raRecipes = {
     actionLabel: { display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", minWidth: 0, color: raTheme.color.textPrimary, fontSize: raTheme.type.compact.body, fontWeight: 800, lineHeight: 1.15 } satisfies CSSProperties,
     actionIcon: { width: 17, height: 17, filter: raTheme.iconFilter.primary } satisfies CSSProperties,
     section(focused: boolean): CSSProperties { return { ...raRecipes.card("compact"), display: "flex", flexDirection: "column", gap: 6, width: "100%", minWidth: 0, padding: "9px 10px", ...getQamPassiveCardFocusStyle(focused), boxSizing: "border-box" }; },
-    sectionLabel: { color: raTheme.color.accent, fontSize: raTheme.type.compact.metadata, fontWeight: 850, letterSpacing: "0.055em", lineHeight: 1.1, textTransform: "uppercase" } satisfies CSSProperties,
+    sectionLabel: { margin: 0, color: raTheme.color.textSecondary, fontSize: raTheme.type.compact.heading, fontWeight: raTheme.type.weight.strong, lineHeight: 1.25 } satisfies CSSProperties,
     progress: { display: "flex", alignItems: "center", gap: 6, color: raTheme.color.textPrimary, fontSize: 12, fontWeight: 800, lineHeight: 1.1 } satisfies CSSProperties,
     metricGrid: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 6, width: "100%" } satisfies CSSProperties,
     metric(): CSSProperties { return { ...raRecipes.metric("compact"), display: "grid", gridTemplateColumns: "26px minmax(0, 1fr)", alignItems: "center", gap: 6, minWidth: 0, minHeight: 48, padding: "7px 8px", boxSizing: "border-box" }; },
-    statMetric(): CSSProperties { return { ...raRecipes.metric("compact"), display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, minWidth: 0, minHeight: 48, padding: "6px 4px", boxSizing: "border-box", textAlign: "center" }; },
-    statGrid: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 5, width: "100%" } satisfies CSSProperties,
-    metricText: { display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, minWidth: 0, textAlign: "center" } satisfies CSSProperties,
-    metricLabel: { color: raTheme.color.textSecondary, fontSize: raTheme.type.compact.caption, fontWeight: 800, letterSpacing: "0.04em", lineHeight: 1.1, textTransform: "uppercase" } satisfies CSSProperties,
-    metricValue: { minWidth: 0, overflow: "hidden", color: raTheme.color.textPrimary, fontSize: 12, fontWeight: 800, lineHeight: 1.15, textOverflow: "ellipsis", whiteSpace: "nowrap" } satisfies CSSProperties,
-    metricSecondary: { color: raTheme.color.textMuted, fontSize: raTheme.type.compact.caption, lineHeight: 1.12 } satisfies CSSProperties,
+    statMetric(): CSSProperties { return { ...raRecipes.metric("compact"), display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "center", minWidth: 0,
+      minHeight: "var(--ac-qam-profile-metric-height, 56px)", padding: qamTheme.space.sm, boxSizing: "border-box" }; },
+    statGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 80px), 1fr))",
+      gap: `var(--ac-qam-layout-gap, ${qamTheme.space.sm}px)`, width: "100%" } satisfies CSSProperties,
+    metricText: { display: "flex", flexDirection: "column", justifyContent: "center", gap: 3, minWidth: 0 } satisfies CSSProperties,
+    metricLabel: { color: raTheme.color.textSecondary, fontSize: raTheme.type.compact.metadata, fontWeight: raTheme.type.weight.medium, lineHeight: 1.2, overflowWrap: "anywhere" } satisfies CSSProperties,
+    metricValue: { color: raTheme.color.textPrimary, fontSize: 16, fontWeight: raTheme.type.weight.strong, lineHeight: 1.15,
+      fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" } satisfies CSSProperties,
+    metricSecondary: { color: raTheme.color.textSecondary, fontSize: raTheme.type.compact.metadata, lineHeight: 1.15 } satisfies CSSProperties,
     mode(mode: "hardcore" | "softcore"): CSSProperties { return { display: "grid", gridTemplateColumns: "22px minmax(0, 1fr)", alignItems: "center", gap: 6, minWidth: 0, minHeight: 48, padding: "7px 8px", border: `1px solid ${raTheme.color.borderSubtle}`, borderLeft: `3px solid ${mode === "hardcore" ? raTheme.color.hardcore : raTheme.color.softcore}`, borderRadius: raTheme.radius.small, background: raTheme.surface.contentStat, boxSizing: "border-box" }; },
     modeText: { display: "flex", flexDirection: "column", gap: 2, minWidth: 0 } satisfies CSSProperties,
     modeLabel: { fontSize: raTheme.type.compact.caption, fontWeight: 800, lineHeight: 1, textTransform: "uppercase" } satisfies CSSProperties,
@@ -456,14 +462,14 @@ export const raRecipes = {
   },
   compactProfile: {
     root: {
-      display: "flex", flexDirection: "column", gap: qamTheme.compactProfileSpacing.section, width: "100%", minWidth: 0,
-      padding: "0 16px 4px", boxSizing: "border-box", color: raTheme.color.textPrimary,
+      display: "flex", flexDirection: "column", gap: `var(--ac-qam-profile-section-gap, ${qamTheme.space.md}px)`, width: "100%", minWidth: 0,
+      padding: "0 var(--ac-qam-profile-inset, 16px) 4px", boxSizing: "border-box", color: raTheme.color.textPrimary,
       fontFamily: qamTheme.type.fontFamily,
     } satisfies CSSProperties,
-    section: { display: "flex", flexDirection: "column", gap: qamTheme.compactProfileSpacing.content, minWidth: 0 } satisfies CSSProperties,
+    section: { display: "flex", flexDirection: "column", gap: `var(--ac-qam-layout-gap, ${qamTheme.space.sm}px)`, minWidth: 0 } satisfies CSSProperties,
     sectionTitle: {
-      color: raTheme.color.accent, fontSize: raTheme.type.compact.heading, fontWeight: 850,
-      letterSpacing: "0.055em", lineHeight: 1, textTransform: "uppercase",
+      margin: 0, color: raTheme.color.textSecondary, fontSize: raTheme.type.compact.heading,
+      fontWeight: raTheme.type.weight.strong, lineHeight: 1.25,
     } satisfies CSSProperties,
     profileCard: {
       display: "flex", flexDirection: "column", gap: qamTheme.compactProfileSpacing.content, padding: qamTheme.compactProfileSpacing.cardPadding,
@@ -524,46 +530,50 @@ export const raRecipes = {
     metricGrid(count: number): CSSProperties {
       return { display: "grid", gridTemplateColumns: `repeat(${Math.min(2, Math.max(1, count))}, minmax(0, 1fr))`, gap: qamTheme.compactProfileSpacing.item, minWidth: 0 };
     },
-    metric(_mode: "hardcore" | "softcore" | "shared", wide = false): CSSProperties {
+    metric(wide = false): CSSProperties {
       return {
-        minHeight: 49, minWidth: 0, padding: "8px 8px", display: "flex", alignItems: "center", gap: raTheme.space.md,
+        minHeight: "var(--ac-qam-profile-metric-height, 56px)", minWidth: 0, padding: `${qamTheme.space.sm}px ${qamTheme.space.md}px`,
+        display: "flex", alignItems: "center",
         gridColumn: wide ? "1 / -1" : undefined,
         border: `1px solid ${raTheme.color.borderSubtle}`,
         borderRadius: raTheme.radius.medium,
         background: raTheme.surface.contentStat, boxSizing: "border-box",
       };
     },
-    metricText: { display: "flex", flexDirection: "column", justifyContent: "center", gap: 2, minWidth: 0 } satisfies CSSProperties,
+    metricText: { display: "grid", gap: qamTheme.space.xs, minWidth: 0, flex: 1 } satisfies CSSProperties,
     focusableMetric(focused: boolean): CSSProperties {
-      return {
-        outline: "none",
-        ...getQamPassiveCardFocusStyle(focused),
-      };
+      return { outline: "none", ...getQamPassiveCardFocusStyle(focused) };
     },
     metricLabel(mode: "hardcore" | "softcore" | "shared"): CSSProperties {
       return {
-        color: mode === "hardcore" ? raTheme.color.hardcore : mode === "softcore" ? raTheme.color.softcore : raTheme.color.accent,
-        fontSize: raTheme.type.compact.caption, fontWeight: 800, lineHeight: 1.12, letterSpacing: "0.035em", overflowWrap: "anywhere",
+        color: mode === "hardcore" ? raTheme.color.hardcore : mode === "softcore" ? raTheme.color.softcore : raTheme.color.textSecondary,
+        fontSize: raTheme.type.compact.body, fontWeight: raTheme.type.weight.medium, lineHeight: 1.2, overflowWrap: "anywhere",
       };
     },
-    metricValue: { color: raTheme.color.textPrimary, fontSize: 12, fontWeight: 800, lineHeight: 1.1 } satisfies CSSProperties,
-    metricDetail: { color: raTheme.color.textSecondary, fontSize: 9, lineHeight: 1.1 } satisfies CSSProperties,
+    metricValue: {
+      color: raTheme.color.textPrimary, fontSize: 20, fontWeight: raTheme.type.weight.strong,
+      fontVariantNumeric: "tabular-nums", lineHeight: 1.05, overflowWrap: "anywhere",
+    } satisfies CSSProperties,
+    metricDetail: { color: raTheme.color.textSecondary, fontSize: raTheme.type.compact.metadata, lineHeight: 1.25 } satisfies CSSProperties,
+    completionPanel: {
+      ...getQamCompactProfileListCardStyle(),
+      gap: qamTheme.space.sm,
+      borderRadius: raTheme.radius.large,
+    } satisfies CSSProperties,
     completionGrid: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: qamTheme.compactProfileSpacing.item, minWidth: 0 } satisfies CSSProperties,
-    completionCard(kind: "beaten" | "mastered"): CSSProperties {
-      const color = kind === "beaten" ? raTheme.color.beaten : raTheme.color.mastered;
-      const border = raRecipes.gameAward[kind].border;
-      return {
-        display: "flex", alignItems: "center", gap: 8, minWidth: 0, minHeight: 54, padding: "8px 8px",
-        border: `2px solid ${border}`, borderRadius: raTheme.radius.medium,
-        background: raTheme.surface.contentStat, color, boxSizing: "border-box",
-      };
-    },
+    completionCard: {
+      display: "flex", alignItems: "center", gap: qamTheme.space.sm, minWidth: 0, minHeight: 52, padding: qamTheme.space.sm,
+      border: `1px solid ${raTheme.color.borderSubtle}`, borderRadius: raTheme.radius.medium,
+      background: raTheme.surface.contentStat, boxSizing: "border-box",
+    } satisfies CSSProperties,
     completionText: { display: "flex", flexDirection: "column", gap: 4, minWidth: 0 } satisfies CSSProperties,
     completionLabel(kind: "beaten" | "mastered"): CSSProperties {
-      return { color: kind === "beaten" ? raTheme.color.beaten : raTheme.color.mastered, fontSize: raTheme.type.compact.caption, fontWeight: 850, letterSpacing: "0.05em", lineHeight: 1.3, textTransform: "uppercase" };
+      return { color: kind === "beaten" ? raTheme.color.textSecondary : raTheme.color.mastered, fontSize: raTheme.type.compact.metadata,
+        fontWeight: raTheme.type.weight.medium, lineHeight: 1.2, overflowWrap: "anywhere" };
     },
-    completionValue: { color: raTheme.color.textPrimary, fontSize: 12, fontWeight: 800, lineHeight: 1.1 } satisfies CSSProperties,
-    progressCard: { display: "flex", flexDirection: "column", gap: qamTheme.compactProfileSpacing.content, padding: qamTheme.compactProfileSpacing.cardPadding, border: `1px solid ${raTheme.color.borderSubtle}`, borderRadius: raTheme.radius.medium, background: raTheme.surface.contentCard } satisfies CSSProperties,
+    completionValue: { color: raTheme.color.textPrimary, fontSize: 18, fontWeight: raTheme.type.weight.strong,
+      fontVariantNumeric: "tabular-nums", lineHeight: 1.05, overflowWrap: "anywhere" } satisfies CSSProperties,
+    progressCard: { display: "flex", flexDirection: "column", gap: qamTheme.space.xs, padding: `${qamTheme.space.xs}px 0 0` } satisfies CSSProperties,
     progressHeader: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } satisfies CSSProperties,
     progressLabel: { color: raTheme.color.textSecondary, fontSize: raTheme.type.compact.metadata, fontWeight: 650 } satisfies CSSProperties,
     progressValue: { color: raTheme.color.textPrimary, fontSize: raTheme.type.compact.metadata, fontWeight: 850 } satisfies CSSProperties,
@@ -682,7 +692,34 @@ export function getRaFocusStylesCss(): string {
   const bottomRightDelay = `${-(RA_GAME_ICON_PRESTIGE_MOTION.circuitSeconds * 0.75)}s`;
   const bottomLeftDelay = `${-(RA_GAME_ICON_PRESTIGE_MOTION.circuitSeconds * 0.5)}s`;
   const topLeftDelay = `${-(RA_GAME_ICON_PRESTIGE_MOTION.circuitSeconds * 0.25)}s`;
+  const profileControls = "[data-ra-full-screen-profile-dashboard] :is([data-ra-profile-system], [data-ra-profile-avatar-link], [data-ra-profile-recent-completion-row], [data-ra-profile-mode-chip])";
   return `${getQamFocusStylesCss("data-ac-ra-theme")}
+  [data-ac-ra-compact-game][data-ac-responsive-layout="compact"] {
+    --ac-ra-qam-cover-size: 68px;
+    --ac-game-actions-width: 84px;
+  }
+  [data-ac-ra-compact-game][data-ac-responsive-layout="expanded"] { --ac-ra-qam-cover-size: 96px; }
+  [data-ac-ra-compact-game] [data-ac-game-overview-progress-heading] {
+    font-size: ${raTheme.type.compact.heading}px !important;
+    font-weight: ${raTheme.type.weight.strong} !important;
+    letter-spacing: normal !important;
+    text-transform: none !important;
+  }
+  [data-ac-ra-compact-game] [data-ac-game-overview-progress-count],
+  [data-ac-ra-compact-game] [data-ac-game-overview-progress-count] strong {
+    font-size: ${raTheme.type.compact.body}px !important;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  [data-ac-ra-compact-game] [data-ac-game-overview-actions] > .Panel.Focusable {
+    min-height: var(--ac-qam-menu-action-height, 44px) !important;
+  }
+  [data-ac-ra-compact-game] :is([data-ac-game-overview-actions] > .Panel.Focusable, [data-ac-game-overview-suggestion]):is(.gpfocus, :focus-visible) {
+    outline: ${qamPanelFocusRing.outline} !important;
+    outline-offset: ${qamPanelFocusRing.outlineOffset}px;
+    box-shadow: ${qamPanelFocusRing.boxShadow} !important;
+    border-color: ${raTheme.color.borderSubtle} !important;
+  }
   @keyframes ac-ra-game-icon-tail { from { stroke-dashoffset: 122; } to { stroke-dashoffset: 22; } }
   @keyframes ac-ra-game-icon-body { from { stroke-dashoffset: 114; } to { stroke-dashoffset: 14; } }
   @keyframes ac-ra-game-icon-front { from { stroke-dashoffset: 106; } to { stroke-dashoffset: 6; } }
@@ -754,7 +791,7 @@ export function getRaFocusStylesCss(): string {
       display: none;
     }
   }
-  [data-ac-ra-theme="fullscreen"] .Panel.Focusable.gpfocus:not(.achievement-companion-fullscreen-chip):not([data-achievement-companion-focus-target="ra-community-summary"]) {
+  [data-ac-ra-theme="fullscreen"] .Panel.Focusable.gpfocus:not(.achievement-companion-fullscreen-chip):not([data-achievement-companion-focus-target="ra-community-summary"]):not([data-achievement-companion-focus-target="ra-systems-coming-soon"]):not(:where(${profileControls})) {
     border-color: ${raTheme.focus.border} !important;
     background: ${raTheme.surface.focusedContentCard} !important;
     box-shadow: ${raTheme.focus.shadow} !important;
@@ -783,14 +820,48 @@ export function getRaFocusStylesCss(): string {
     background: ${raTheme.surface.focusedSelectedContentCard} !important;
     box-shadow: ${raTheme.focus.shadow}, ${qamTheme.selection.compactUnderline} !important;
   }
-  [data-ac-ra-theme="fullscreen"] .achievement-companion-ra-profile-system--focused {
-    border-color: ${raTheme.focus.border} !important;
-    background: ${raTheme.surface.focusedContentStat} !important;
-    box-shadow: ${raTheme.focus.shadow} !important;
+  [data-ra-full-screen-profile-dashboard] [data-ra-dashboard-identity] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1.15fr);
+    align-items: center;
+    column-gap: ${qamTheme.space.lg}px;
   }
-  [data-ac-ra-theme="fullscreen"] .achievement-companion-ra-profile-avatar--focused {
-    border-color: ${raTheme.focus.border} !important;
-    box-shadow: ${raTheme.focus.shadow} !important;
+  ${profileControls}.Panel.Focusable:is(.gpfocus, :focus-visible) {
+    outline: ${qamPanelFocusRing.outline} !important;
+    outline-offset: ${qamPanelFocusRing.outlineOffset}px;
+    border-color: ${raTheme.color.borderSubtle} !important;
+    border-inline-start-color: var(--ac-ra-profile-award-color, ${raTheme.color.borderSubtle}) !important;
+    background: ${raTheme.surface.focusedContentStat} !important;
+    box-shadow: ${qamPanelFocusRing.boxShadow} !important;
+  }
+  [data-ra-full-screen-profile-dashboard] .Panel.Focusable[data-ra-profile-mode-chip][aria-pressed="true"]:is(.gpfocus, :focus-visible) {
+    background: ${raTheme.surface.focusedSelectedContentCard} !important;
+    box-shadow: ${qamTheme.selection.compactUnderline}, ${qamPanelFocusRing.boxShadow} !important;
+  }
+  [data-ra-full-screen-profile-dashboard] [data-ra-profile-completion-kind="beaten"] { --ac-ra-profile-award-color: ${raTheme.color.beaten}; }
+  [data-ra-full-screen-profile-dashboard] [data-ra-profile-completion-kind="mastered"] { --ac-ra-profile-award-color: ${raTheme.color.mastered}; }
+  [data-ra-full-screen-profile-dashboard] [data-ra-profile-completion-kind="completed"] { --ac-ra-profile-award-color: ${raTheme.color.softcore}; }
+  [data-ra-full-screen-profile-dashboard] [data-ra-profile-completion-kind] {
+    border-inline-start-color: var(--ac-ra-profile-award-color) !important;
+  }
+  [data-ra-full-screen-profile-dashboard][data-ac-responsive-narrow] [data-ra-dashboard-identity] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  [data-ra-full-screen-profile-dashboard][data-ac-responsive-narrow] [data-ra-dashboard-headline-stats] { grid-column: 1 / -1; }
+  [data-ra-full-screen-profile-dashboard][data-ac-responsive-narrow] [data-ra-dashboard-progress-content] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  [data-ra-full-screen-profile-dashboard][data-ac-responsive-layout="compact"] [data-ra-dashboard-grid] {
+    grid-template-rows: auto minmax(340px, auto) !important;
+    overflow-y: auto !important;
+  }
+  [data-ra-full-screen-profile-dashboard][data-ac-responsive-layout="compact"] [data-ra-dashboard-panels] {
+    grid-template-rows: auto minmax(208px, 1fr) !important;
+  }
+  [data-ra-full-screen-profile-dashboard][data-ac-responsive-layout="expanded"] {
+    --ac-ra-dashboard-gap: 12px;
+    --ac-ra-dashboard-panel-padding: 16px;
+    --ac-ra-dashboard-number-size: 26px;
+    --ac-ra-dashboard-max-width: 1360px;
   }
   [data-ac-ra-theme] .achievement-companion-achievement-filter-option.achievement-companion-achievement-filter-option--selected {
     border-color: ${raTheme.selection.border}; background: ${raTheme.surface.selectedContentCard};

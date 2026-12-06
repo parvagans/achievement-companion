@@ -48,6 +48,7 @@ test("Classic console badges use their own logos and renders completion check on
     "./assets/info.svg": "info.svg",
     "./assets/achievement-badge/ps3.svg": "ps3.svg",
     "./assets/achievement-badge/ps4.svg": "ps4.svg",
+    "./assets/achievement-badge/ps5.svg": "ps5.svg",
     "./assets/achievement-badge/xbox-360.svg": "xbox-360.svg",
     "./decky-game-status-icon": { DeckyGameStatusIcon: () => null },
     "./providers/retroachievements/icon": { RETROACHIEVEMENTS_PROVIDER_ICON_SRC: "ra.png" },
@@ -59,6 +60,7 @@ test("Classic console badges use their own logos and renders completion check on
   }));
   assert.match(render(4), /src="ps3.svg"/u);
   assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("shadps4", "perfected"), "ps4.svg");
+  assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("ps5", "in-progress"), "ps5.svg");
   assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("xenia", "in-progress"), "xbox-360.svg");
   assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("xenia", "loading"), "info.svg");
   assert.match(render(4), /IN PROGRESS.*4 \/ 5/u);

@@ -1,0 +1,323 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { createElement, useState } from "react";
+import * as React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ts from "typescript";
+import { loadLocalComponent } from "../tests/helpers/render-decky-component";
+import * as localization from "../src/platform/decky/native-localization";
+import { resolveNativeAchievementHeroLayout } from "../src/platform/decky/decky-native-achievement-hero-layout";
+import { NATIVE_ACHIEVEMENT_HERO_CSS, NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS } from "../src/platform/decky/decky-native-achievement-hero";
+import { NATIVE_ACHIEVEMENT_HERO_HOST_CSS } from "../src/platform/decky/decky-native-achievement-hero-host";
+import { NATIVE_PLAYSTATION_HERO_STYLE } from "../src/platform/decky/decky-native-playstation-hero-style";
+import { NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS } from "../src/platform/decky/decky-native-playstation-list-style";
+import { NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS } from "../src/platform/decky/decky-native-console-achievement-backdrop";
+import type { NativeSteamAchievement, NativeSteamAchievements } from "../src/platform/decky/decky-native-steam-achievement-types";
+
+const source = "src/platform/decky";
+const output = resolve(".tmp/native-playstation-hero");
+mkdirSync(output, { recursive: true });
+
+const art = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450"><rect width="100%" height="100%" fill="#355986"/></svg>')}`;
+const asset = (file: string) => `data:image/svg+xml,${encodeURIComponent(readFileSync(resolve(source, "assets/achievement-badge", file), "utf8"))}`;
+function model(earned: number, total: number): NativeSteamAchievements {
+  const row: NativeSteamAchievement = {
+    strID: "fixture:1", strName: "A dated trophy for the expanded layout", strDescription: "Fixture", strImage: art,
+    trophyGrade: "bronze", bAchieved: true, bHidden: false, rtUnlocked: 1764535843,
+    flMinProgress: 0, flCurrentProgress: 0, flMaxProgress: 0,
+  };
+  return { nAchieved: earned, nTotal: total,
+    vecHighlight: Array.from({ length: earned }, (_, index) => ({ ...row, strID: `fixture:${index}` })),
+    vecAchievedHidden: [], vecUnachieved: [] };
+}
+
+const inputs = [
+  { width: 854, height: 454, label: "1280×800 at 150%" },
+  { width: 1280, height: 658, label: "1920×1080 at 150%" },
+  { width: 960, height: 478, label: "1920×1080 at 200%" },
+  { width: 1706, height: 898, label: "2560×1440 at 150%" },
+  { width: 1920, height: 1018, label: "3840×2160 at 200%" },
+  { width: 1800, height: 620, label: "Ultrawide constrained height" },
+  { width: 1500, height: 764, label: "Measured Steam Machine pane" },
+];
+const bladesInputs = [...inputs, { width: 520, height: 480, label: "Narrow native pane" }];
+const specimens: string[] = [];
+let setCss = "";
+let ps1Css = "";
+let ps2Css = "";
+let n64Css = "";
+let nesCss = "";
+let snesCss = "";
+let bladesCss = "";
+for (const locale of ["en", "pl", "de"] as const) {
+  const local = {
+    ...localization,
+    readNativeSteamLocale: () => locale,
+    formatNativeSteamPercent: (value: number) => localization.formatNativeSteamPercent(value, locale),
+    formatNativeSteamNumber: (value: number) => localization.formatNativeSteamNumber(value, locale),
+    nativeSteamText: (key: localization.NativeSteamMessage, values?: Record<string, string | number>) =>
+      localization.nativeSteamText(key, values, locale),
+  };
+  let expandedSets = false;
+  let firstHook = true;
+  const sets = loadLocalComponent(`${source}/decky-native-achievement-hero-sets.tsx`, {
+    "./native-localization": local,
+    react: { ...React, useState: (initial: unknown) => {
+      const substitute = firstHook && expandedSets;
+      firstHook = false;
+      return useState(substitute || initial);
+    } },
+  }).exports;
+  setCss = sets.NATIVE_ACHIEVEMENT_HERO_SET_CSS;
+  const { exports } = loadLocalComponent(`${source}/decky-native-playstation-trophy-banner.tsx`, {
+    "./native-localization": local,
+    "./decky-native-achievement-hero-sets": sets,
+    "./assets/achievement-badge/ps3.svg": asset("ps3.svg"),
+    "./assets/achievement-badge/ps4.svg": asset("ps4.svg"),
+    "./assets/achievement-badge/ps5.svg": asset("ps5.svg"),
+  });
+  const { exports: raHero } = loadLocalComponent(`${source}/decky-native-ra-achievement-hero.tsx`, {
+    "./native-localization": local,
+    "./decky-native-achievement-hero-sets": sets,
+  });
+  const { exports: ps1 } = loadLocalComponent(`${source}/decky-native-ps1-achievements.tsx`, {
+    "./native-localization": local,
+    "./decky-native-achievement-hero-sets": sets,
+    "./decky-native-ra-achievement-hero": raHero,
+    "./assets/achievement-badge/playstation.svg": asset("playstation.svg"),
+  });
+  ps1Css = ps1.NATIVE_PS1_HERO_STYLE;
+  const { exports: ps2 } = loadLocalComponent(`${source}/decky-native-ps2-achievements.tsx`, {
+    "./native-localization": local,
+    "./decky-native-achievement-hero-sets": sets,
+    "./decky-native-ra-achievement-hero": raHero,
+    "./assets/achievement-badge/ps2.svg": asset("ps2.svg"),
+  });
+  ps2Css = ps2.NATIVE_PS2_HERO_STYLE;
+  const { exports: n64 } = loadLocalComponent(`${source}/decky-native-n64-achievements.tsx`, {
+    "./native-localization": local,
+    "./decky-native-achievement-hero-sets": sets,
+    "./decky-native-ra-achievement-hero": raHero,
+    "./assets/achievement-badge/nintendo-64.svg": asset("nintendo-64.svg"),
+  });
+  n64Css = n64.NATIVE_N64_HERO_STYLE;
+  const { exports: nes } = loadLocalComponent(`${source}/decky-native-nes-achievements.tsx`, {
+    "./native-localization": local,
+    "./decky-native-achievement-hero-sets": sets,
+    "./decky-native-ra-achievement-hero": raHero,
+    "./assets/achievement-badge/nintendo-entertainment-system.svg": asset("nintendo-entertainment-system.svg"),
+  });
+  nesCss = nes.NATIVE_NES_HERO_STYLE;
+  const { exports: snes } = loadLocalComponent(`${source}/decky-native-snes-achievements.tsx`, {
+    "./native-localization": local,
+    "./decky-native-achievement-hero-sets": sets,
+    "./decky-native-ra-achievement-hero": raHero,
+    "./assets/achievement-badge/super-nintendo.svg": asset("super-nintendo.svg"),
+  });
+  snesCss = snes.NATIVE_SNES_HERO_STYLE;
+  const { exports: blades } = loadLocalComponent(`${source}/providers/xenia/achievements-style.tsx`, {
+    "../../native-localization": local,
+    "../../assets/achievement-badge/xbox-360-gamerscore-logo.png":
+      `data:image/png;base64,${readFileSync(resolve(source, "assets/achievement-badge/xbox-360-gamerscore-logo.png")).toString("base64")}`,
+  });
+  bladesCss = blades.NATIVE_XENIA_HERO_STYLE;
+  for (const platform of ["ps1", "ps2", "ps3", "ps4", "ps5", "blades", "n64", "nes", "snes"]) for (const [index, input] of
+    (platform === "blades" ? bladesInputs : inputs).entries()) {
+    const layout = resolveNativeAchievementHeroLayout(input.width, input.height);
+    const xbox = platform === "blades";
+    const retro = ["ps1", "ps2", "n64", "nes", "snes"].includes(platform);
+    const earned = (xbox ? [0, 3, 49] : [0, 25, 72])[index % 3]!;
+    expandedSets = index === 3 && !xbox;
+    firstHook = true;
+    const title = xbox ? "Gears of War" : platform === "ps1" ? "Spyro the Dragon" : platform === "ps2" ? "Ghost Recon 2" : platform === "ps3" ? "The Last of Us"
+      : platform === "ps4" ? "Bloodborne" : platform === "ps5" ? "Astro Bot" : platform === "nes" ? "Super Mario Bros."
+        : platform === "snes" ? "Super Mario World" : "The Legend of Zelda: Ocarina of Time";
+    const main = model(earned, xbox ? 49 : 72);
+    const subsets = Array.from({ length: 10 }, (_, i) => ({
+      id: i + 1, name: "Dodatkowy zestaw — ein langer Name für einen Zusatzinhalt", model: model(i % 3, 3),
+      projection: { achievements: Array.from({ length: 3 }, (_, row) => ({ points: 2, isUnlocked: row < i % 3 })) },
+    }));
+    const component = xbox ? blades.XeniaBladesHeroContent : platform === "ps1" ? ps1.NativePs1HeroContent : platform === "ps2" ? ps2.NativePs2HeroContent
+      : platform === "n64" ? n64.NativeN64HeroContent : platform === "nes" ? nes.NativeNesHeroContent
+        : platform === "snes" ? snes.NativeSnesHeroContent : exports.PlayStationHeroContent;
+    const xboxProjection = { model: main, gamerscore: { earned: [0, 30, 1000][index % 3]!, total: 1000 } };
+    const markup = renderToStaticMarkup(createElement(component, {
+      platform, layout,
+      host: { title: index === 2 ? `${title} — ${"Długie zlokalizowane wydanie kompletne der Spielesammlung ".repeat(3)}` : title,
+        artwork: art, portrait: true, pane: {} },
+      steamDetails: { totalMinutes: 122, recentMinutes: 31, portraitArtwork: art },
+      projection: xbox ? xboxProjection : retro
+        ? { mode: "hardcore", achievements: Array.from({ length: 72 }, (_, row) => ({ points: 5, isUnlocked: row < earned })) }
+        : { model: main, queryBase: model(Math.floor(earned / 2), 36), querySubsets: subsets },
+      readProjection: () => xboxProjection,
+      model: main, subsets,
+    }));
+    const overallEarned = retro ? earned + subsets.reduce((count, set) => count + set.model.nAchieved, 0) : earned;
+    specimens.push(`<article data-specimen="${platform}/${locale}/${input.label}" data-layout-expected="${layout}"
+      data-count="${overallEarned}" data-sets-expanded="${expandedSets}" style="width:${input.width}px;height:${input.height}px">
+      <div data-ac-native-achievement-hero-anchor data-ac-native-achievement-hero-visible>${markup}</div>
+      <div class="native-header"><div style="--grid-area:capsule"><img src="${art}"></div>
+        <div style="--grid-area:title"><h1>${title}</h1></div><div style="--grid-area:header">Stock summary</div></div>
+      <nav><button>Steam style toggle</button><button>Pin Achievements</button><button>All sets</button><input aria-label="Search"></nav>
+      <div class="native-group">Base Game</div>
+      ${Array.from({ length: 20 }, (_, i) => `<div class="native-row" tabindex="0">Achievement ${i + 1}</div>`).join("")}
+    </article>`);
+  }
+}
+
+const browserSource = (file: string) => ts.transpileModule(readFileSync(resolve(source, file), "utf8"), {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+}).outputText.replace(/^export /gmu, "");
+const html = `<!doctype html><meta charset="utf-8"><style>
+body { background:#091529; color:white; font:16px/1.2 Arial,sans-serif; }
+article { overflow:auto; background:#0b1c36; margin:0 0 2em; }
+.native-header img { width:42px; } nav { margin: 18px 16px; display:flex; gap:8px; }
+[data-specimen] > :is([data-ac-native-achievement-hero-anchor], .native-header) { margin-inline: 16px; }
+.native-group { margin: 0 1em .3em; padding: 8px; background:#224575; }
+.native-row { height:73px; padding:6px; margin-inline:1em; background:#132b45; box-sizing:border-box; }
+${NATIVE_ACHIEVEMENT_HERO_CSS}
+${NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS}
+${NATIVE_ACHIEVEMENT_HERO_HOST_CSS}
+${NATIVE_PLAYSTATION_HERO_STYLE}
+${ps1Css}
+${NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS}
+${NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS}
+${ps2Css}
+${n64Css}
+${nesCss}
+${snesCss}
+${bladesCss}
+${setCss}
+</style>${specimens.join("\n")}
+<div id="Main"><div id="overlay-frame" style="--gamepad-page-content-max-width: 90vw"><div><div id="overlay-scope">
+  <div><div>
+    <div data-ac-native-achievement-hero-anchor data-ac-native-achievement-hero-visible><section data-ac-native-achievement-hero="ps2" data-layout="compact"></section></div>
+    <div><div style="--grid-area:capsule"></div><div style="--grid-area:title"><h1>Native compact title</h1></div></div>
+  </div></div>
+  <div id="overlay-list" style="overflow-y:auto;max-height:30px"><div style="height:100px">Native rows</div></div>
+</div></div></div></div><pre id="result"></pre><script>
+${browserSource("decky-native-achievement-hero-host.ts")}
+${browserSource("decky-native-achievement-hero-layout.ts")}
+${browserSource("decky-native-console-achievement-backdrop.ts")}
+const failures = [], heights = [];
+for (const pane of document.querySelectorAll('[data-specimen]')) {
+  const id = pane.dataset.specimen;
+  const check = (ok, detail) => { if (!ok) failures.push(id + ' ' + detail); };
+  const anchor = pane.firstElementChild, stock = anchor.nextElementSibling;
+  const disconnectHost = observeNativeAchievementHeroHost(anchor, pane, () => {});
+  check(getComputedStyle(stock).display === 'none', 'stock header suppressed');
+  check(pane.querySelectorAll('h1:not(.ac-native-hero-title)').length === 1, 'keeps the original Steam node mounted');
+  let modes = [];
+  const stop = observeNativeAchievementHeroLayout(pane, mode => modes.push(mode));
+  check(modes.join() === pane.dataset.layoutExpected, 'uses expected measured layout');
+  check(pane.scrollWidth <= pane.clientWidth + 1, 'no horizontal overflow');
+  const hero = anchor.querySelector('section');
+  const heroBounds = hero.getBoundingClientRect();
+  const toolbarBounds = pane.querySelector('nav').getBoundingClientRect();
+  check(heroBounds.left === toolbarBounds.left && heroBounds.right === toolbarBounds.right,
+    'hero edges match the inherited native toolbar gutter');
+  const identity = hero.querySelector('.ac-native-hero-identity > strong');
+  if(pane.dataset.specimen.includes('1280×800')) {
+    const text = document.createRange();
+    text.selectNodeContents(identity);
+    check(text.getClientRects().length === 1, 'standard heading stays on one line');
+  }
+  const bar = hero.querySelector('.ac-native-hero-progress progress');
+  check(hero.querySelectorAll('.ac-native-hero-progress progress').length === 1 && bar.value === +pane.dataset.count,
+    'one accurate overall bar');
+  const locale = id.split('/')[1];
+  const percent = value => new Intl.NumberFormat(locale, { style:'percent', maximumFractionDigits:1 }).format(value);
+  check(bar.nextElementSibling.textContent === percent(bar.position), 'localized hero percent');
+  if (id.startsWith('blades/')) {
+    const score = hero.querySelector('.ac-xenia-score-unit');
+    const number = score.firstElementChild, symbol = number.nextElementSibling;
+    const center = el => (el.getBoundingClientRect().top + el.getBoundingClientRect().bottom) / 2;
+    check(number.textContent === '/ ' + new Intl.NumberFormat(locale).format(1000), 'localized score kept separate from achievement total');
+    check(bar.max === 49, 'provider achievement total');
+    check(Math.abs(center(number) - center(symbol)) <= 1, 'G symbol vertically centered on total');
+    if (id.includes('Narrow native pane')) {
+      check(getComputedStyle(hero.querySelector('.ac-native-hero-main')).display === 'block', 'score wraps to its own line in a narrow pane');
+    }
+    check(getComputedStyle(hero.querySelector('[data-ac-xenia-blade-metal]')).pointerEvents === 'none', 'silver does not take input');
+    check(!hero.querySelector('[data-ac-hero-set-summary]'), 'flat provider list does not invent sets');
+  }
+  const before = pane.querySelectorAll('.native-row')[1].getBoundingClientRect().bottom;
+  if(pane.dataset.specimen.includes('1280×800')) {
+    heights.push(Math.round(hero.getBoundingClientRect().height));
+    check(before <= pane.getBoundingClientRect().bottom, 'at least two rows visible at the intended scale');
+  }
+  check(getComputedStyle(hero, '::before').pointerEvents === 'none', 'decorations do not take input');
+  check(getComputedStyle(hero, '::before').animationName === 'none', 'static gloss');
+  if (id.startsWith('ps1/')) {
+    check(getComputedStyle(hero, '::before').backgroundImage.startsWith('radial-gradient'), 'disc lid reflection renders');
+    check(hero.querySelector('.ac-native-hero-wordmark img').alt === 'PlayStation', 'original logo identifies the platform');
+  }
+  if (id.startsWith('nes/')) {
+    const wordmark = hero.querySelector('.ac-native-hero-wordmark');
+    const art = hero.querySelector('.ac-native-hero-art');
+    check(wordmark.querySelector('img').alt === 'Nintendo Entertainment System', 'NES wordmark identifies the platform');
+    check(getComputedStyle(wordmark).backgroundColor === 'rgba(0, 0, 0, 0)'
+      && getComputedStyle(wordmark.closest('header')).backgroundImage === 'none', 'NES wordmark sits directly on the shell');
+    check(Math.abs(wordmark.getBoundingClientRect().left - art.getBoundingClientRect().left) < 1, 'NES wordmark aligns with the game art');
+  }
+  if (id.startsWith('ps5/')) {
+    check(hero.querySelector('.ac-native-hero-wordmark img').alt === 'PlayStation 5', 'original PS5 logo identifies the platform');
+    check(hero.querySelectorAll('.ac-playstation-hero-grades img').length === 4, 'four PS5 trophy grades');
+    check(hero.querySelector('.ac-native-hero-set-trigger') !== null, 'PS5 uses the shared trophy set disclosure');
+  }
+  const sets = hero.querySelectorAll('[data-ac-trophy-set]');
+  check(sets.length === (pane.dataset.setsExpanded === 'true' ? 4 : 0), 'bounded or collapsed sets');
+  if (sets.length) {
+    check(new Set([...sets].map(s => s.getAttribute('aria-label'))).size === sets.length, 'duplicate set names are distinct');
+    for (const set of sets) {
+      const progress = set.querySelector('progress');
+      check(set.textContent.includes(percent(progress.position)) && set.getAttribute('aria-label').includes(percent(progress.position)),
+        'set percentage visible and announced');
+    }
+  }
+  const row = pane.querySelector('.native-row');
+  row.focus({preventScroll:true});
+  pane.scrollTop = 90;
+  pane.style.width = '1250px'; pane.style.height = '660px';
+  window.dispatchEvent(new Event('resize'));
+  check(modes.at(-1) === 'expanded' && modes.length === new Set(modes).size, 'one update per layout change');
+  check(document.activeElement === row && pane.scrollTop === 90, 'resize preserves focus and an in-range scroll position');
+  stop();
+  disconnectHost();
+  check(getComputedStyle(stock).display !== 'none', 'stock header restored on cleanup');
+}
+const anchor = document.querySelector('#overlay-scope [data-ac-native-achievement-hero-anchor]');
+const overlayLayout = readNativeOverlayAchievementLayout(anchor);
+if (overlayLayout?.scope.id !== 'overlay-scope' || overlayLayout?.pane.id !== 'overlay-list') failures.push('overlay resolves the sibling scroll pane');
+const stopOverlay = attachNativeConsoleAchievementPage(anchor, 'ps2', overlayLayout?.scope);
+const stopHost = observeNativeAchievementHeroHost(anchor, overlayLayout.pane, () => {}, 'overlay');
+if (getComputedStyle(anchor.nextElementSibling).display !== 'none') failures.push('compact overlay header is replaced');
+if (parseFloat(getComputedStyle(anchor.firstElementChild).marginInlineStart) <= 0) failures.push('compact overlay retains its own hero gutter');
+if (getComputedStyle(overlayLayout.scope).backgroundImage === 'none') failures.push('overlay paints the shared shell');
+if (getComputedStyle(document.querySelector('#overlay-frame'), '::after').content !== 'none') failures.push('overlay frame retains native backdrop');
+stopHost();
+stopOverlay();
+if (getComputedStyle(anchor.nextElementSibling).display === 'none' || overlayLayout.scope.hasAttribute(NATIVE_CONSOLE_ACHIEVEMENT_PAGE)) {
+  failures.push('overlay restores its header and theme scope on cleanup');
+}
+document.querySelector('#result').textContent = JSON.stringify({ failures, heights });
+</script>`;
+const fixture = resolve(output, "matrix.html");
+writeFileSync(fixture, html);
+const browser = process.env["AC_LAYOUT_BROWSER"] ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
+for (const reduced of [false, true]) {
+  const result = spawnSync(browser, ["--headless", "--disable-gpu", "--no-first-run",
+    `--user-data-dir=${output}/profile-${reduced}`, ...(reduced ? ["--force-prefers-reduced-motion"] : []),
+    "--dump-dom", "--window-size=1280,800", pathToFileURL(fixture).href],
+  { encoding: "utf8", timeout: 45000, maxBuffer: 8 * 1024 * 1024 });
+  if (result.error) throw result.error;
+  assert.equal(result.status, 0, result.stderr);
+  const payload = result.stdout.match(/<pre id="result">(.*?)<\/pre>/su)?.[1];
+  assert.ok(payload, "Chromium did not return the hero layout results");
+  const { failures, heights } = JSON.parse(payload);
+  assert.deepEqual(failures, []);
+  console.log(`${specimens.length} console layout fixtures passed, reduced motion ${reduced ? "on" : "off"}. Handheld hero heights: ${heights.join(", ")} CSS px.`);
+}

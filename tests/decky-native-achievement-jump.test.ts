@@ -20,6 +20,55 @@ test("native achievement jump uses Steam's exact grouped row keys with headers a
   assert.equal(getNativeAchievementVirtualIndex(keys.length, read, "1"), undefined);
   assert.equal(getNativeAchievementVirtualIndex(keys.length, read, "0"), undefined);
 });
+
+test("a hero set action stays on the current page and reveals the exact virtualized native group", () => {
+  const scheduled = new Map<number, () => void>();
+  let nextFrame = 0;
+  const frame = () => {
+    const [key, fn] = scheduled.entries().next().value ?? [];
+    if (key !== undefined) scheduled.delete(key);
+    fn?.();
+  };
+  let collapsed = true;
+  let mounted = false;
+  const action: string[] = [];
+  const { exports } = loadLocalComponent("src/platform/decky/decky-native-achievement-jump.ts");
+  const dispose = exports.registerNativeAchievementNavigation({
+    navigate: () => assert.fail("set selection must not navigate"),
+    focus: () => { action.push("native focus"); },
+  });
+  const header = {
+    scrollIntoView: () => { action.push("scroll into view"); },
+    get __reactFiber$test() { return { memoizedProps: {
+      group: { id: 2 }, collapsed, setCollapsed: (value: boolean) => { collapsed = value; action.push("expand"); },
+    } }; },
+  };
+  const virtual = {
+    options: { count: 4, getItemKey: (index: number) => ["h0", "h1", "r1:9", "h2"][index] },
+    scrollToIndex: (index: number) => { action.push(`virtual ${index}`); mounted = true; },
+  };
+  const item = { __reactFiber$test: { memoizedProps: { virtualizer: virtual } }, querySelectorAll: () => mounted ? [header] : [] };
+  const pane = { isConnected: true, querySelectorAll: () => [item], ownerDocument: { defaultView: {
+    requestAnimationFrame: (fn: () => void) => { scheduled.set(++nextFrame, fn); return nextFrame; },
+    cancelAnimationFrame: (id: number) => scheduled.delete(id),
+  } } };
+  try {
+    exports.focusNativeAchievementSet(pane, 2, () => assert.fail("known group"));
+    frame();
+    frame();
+    assert.equal(collapsed, false);
+    assert.deepEqual(action, ["virtual 3", "expand", "scroll into view", "native focus"]);
+    let unavailable = false;
+    const cancel = exports.focusNativeAchievementSet(pane, 99, () => { unavailable = true; });
+    frame();
+    cancel();
+    assert.equal(scheduled.size, 0);
+    assert.equal(unavailable, false);
+    exports.focusNativeAchievementSet(pane, 99, () => { unavailable = true; });
+    for (let i = 0; i < 12; i++) frame();
+    assert.equal(unavailable, true);
+  } finally { dispose(); }
+});
 test("the native jump scrolls to the offscreen row and restores only the originating Up Next card", () => {
   const previousLocation = Object.getOwnPropertyDescriptor(globalThis, "location");
   const location = { pathname: "/routes/library/app/7/tab/Activity" };
@@ -27,10 +76,10 @@ test("the native jump scrolls to the offscreen row and restores only the origina
   const scheduled: (() => void)[] = [];
   const focused: unknown[] = [];
   const scrolled: number[] = [];
-  const { exports } = loadLocalComponent("src/platform/decky/decky-native-achievement-jump.ts", {
-    "./decky-steam-gamepad-focus": {
-      requestDeckySteamGamepadFocusAfterMount: (element: unknown) => { focused.push(element); return () => {}; },
-    },
+  const { exports } = loadLocalComponent("src/platform/decky/decky-native-achievement-jump.ts");
+  const release = exports.registerNativeAchievementNavigation({
+    navigate: () => undefined, readSchema: () => undefined,
+    focus: (element: unknown) => { focused.push(element); return () => {}; },
   });
   const virtualizer = {
     options: { count: 5, getItemKey: (index: number) => ["h0", "r0:1", "h32", "s32:locked", "r32:12"][index] },
@@ -83,8 +132,89 @@ test("the native jump scrolls to the offscreen row and restores only the origina
     location.pathname = "/routes/library/app/7/tab/Activity";
     assert.equal(exports.readNativeAchievementJumpReturn(7, "activity"), "trophy");
   } finally {
-    exports.cancelNativeAchievementJump();
+    release();
     if (previousLocation === undefined) Reflect.deleteProperty(globalThis, "location");
     else Object.defineProperty(globalThis, "location", previousLocation);
+  }
+});
+
+test("one native navigation reveals the requested trophy set, restores filters and returns focus", () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "location");
+  const source = "/routes/library/app/7/tab/YourStuff";
+  const path = { pathname: source };
+  Object.defineProperty(globalThis, "location", { configurable: true, value: path });
+  const requests: string[] = [];
+  const focus: unknown[] = [];
+  const scroll: number[] = [];
+  const callbacks: (() => void)[] = [];
+  const listeners = new Set<() => void>();
+  const { exports } = loadLocalComponent("src/platform/decky/decky-native-achievement-jump.ts");
+  const initialFilter = { status: "unlocked" };
+  let filter: Record<string, unknown> = initialFilter;
+  let search = "unrelated title";
+  let collapsed = true;
+  const targetId = "shadps4:NPWR01234_00:5";
+  const virtual = {
+    options: { count: 4, getItemKey: (index: number) => ["h0", "h44", "s44:locked", collapsed ? "f44" : "r44:1006"][index] },
+    scrollToIndex: (index: number) => { scroll.push(index); },
+  };
+  const group = {
+    get __reactFiber$test() { return { memoizedProps: { group: { id: 44 }, collapsed, setCollapsed: (value: boolean) => { collapsed = value; } } }; },
+  };
+  const item = { __reactFiber$test: { memoizedProps: { virtualizer: virtual } }, querySelectorAll: () => [group] };
+  const toolbar = { get __reactFiber$test() {
+    return { memoizedProps: { typeFilter: filter, setTypeFilter: (value: typeof filter) => { filter = value; } },
+      return: { memoizedProps: { value: { appid: 7, filter: search, setFilter: (value: string) => { search = value; } } } } };
+  } };
+  const target = { __reactFiber$test: { memoizedProps: { achievement: { api_name: targetId } } },
+    hasAttribute: () => true, querySelector: () => null, scrollIntoView: () => {} };
+  let targetMounted = false;
+  let schemaLoaded = false;
+  const document = {
+    defaultView: {
+      setTimeout: (callback: () => void) => callbacks.push(callback), clearTimeout: () => {},
+      addEventListener: (_name: string, callback: () => void) => listeners.add(callback),
+      removeEventListener: (_name: string, callback: () => void) => listeners.delete(callback),
+    },
+    querySelectorAll: (selector: string) => selector === "[data-index]" ? [item]
+      : selector.startsWith("input") ? [toolbar] : targetMounted ? [target] : [],
+  };
+  const origin = { ownerDocument: document, isConnected: true };
+  const release = exports.registerNativeAchievementNavigation({
+    navigate: (route: string) => requests.push(route),
+    focus: (node: unknown) => { focus.push(node); },
+    readSchema: (appId: number, id: string) => schemaLoaded && appId === 7 && id === targetId
+      ? { key: 1006, group: 44, name: "DLC trophy", description: "", hidden: false } : undefined,
+  });
+  try {
+    const destination = { appId: 7, targetId, origin, surface: "your-stuff", originKey: targetId };
+    const route = exports.openNativeSteamAchievements(destination);
+    exports.openNativeSteamAchievements(destination);
+    assert.deepEqual(requests, ["/library/app/7/achievements/my/individual"]);
+    path.pathname = "/routes" + route;
+    callbacks.shift()?.();
+    assert.equal(search, "unrelated title", "A cold query must wait for verified metadata");
+    schemaLoaded = true;
+    callbacks.shift()?.();
+    assert.equal(collapsed, false);
+    assert.equal(search, "");
+    assert.deepEqual(filter, {});
+    callbacks.shift()?.();
+    assert.deepEqual(scroll, [3]);
+    targetMounted = true;
+    callbacks.shift()?.();
+    assert.deepEqual(focus, [target]);
+    path.pathname = source;
+    for (const handle of [...listeners]) handle();
+    assert.deepEqual(focus, [target, origin]);
+    assert.equal(search, "unrelated title");
+    assert.equal(filter, initialFilter);
+    assert.equal(listeners.size, 0);
+    assert.equal(exports.openNativeSteamAchievements({ appId: -7, targetId }), undefined);
+  } finally {
+    release();
+    exports.cancelNativeAchievementJump();
+    if (previous === undefined) Reflect.deleteProperty(globalThis, "location");
+    else Object.defineProperty(globalThis, "location", previous);
   }
 });

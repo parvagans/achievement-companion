@@ -3346,77 +3346,17 @@ test("provider setup, credential fields, and current compact profile routes stay
     readFileSync("src/platform/decky/decky-full-screen-action-controls.tsx", "utf8"),
     /markDeckyFullscreenReturnRequested|onCancel=\{handleClick\}/u,
   );
-  assert.match(
-    compactBootstrapSource,
-    /function ProviderLauncherCard\(/u,
-  );
-  assert.match(
-    compactBootstrapSource,
-    /function getChooserProviderCardStatusDotStyle\(/u,
-  );
-  assert.match(
-    compactBootstrapSource,
-    /onActivate=\{onClick\}/u,
-  );
+  const providerMenuRow = readFileSync("src/platform/decky/decky-qam-provider-menu-row.tsx", "utf8");
+  assert.match(compactBootstrapSource, /function ProviderLauncherCard\([\s\S]*<DeckyQamProviderMenuRow[\s\S]*onSelect=\{onClick\}/u);
+  assert.match(compactBootstrapSource, /statusLabel=\{t\(provider\.connected \? "qamConfigured" : "qamSetUp"\)\}/u);
+  assert.match(providerMenuRow, /role="button"[\s\S]*onActivate=\{onSelect\}[\s\S]*onClick=\{onSelect\}/u);
+  assert.match(providerMenuRow, /\.ac-qam-menu-copy\s*\{[^}]*overflow-wrap: anywhere/u);
+  assert.match(providerMenuRow, /className="ac-qam-menu-status" data-configured=\{status\.configured\}/u);
+  assert.match(providerMenuRow, /data-configured="true"[^\n]*theme\.color\.success/u);
+  assert.match(providerMenuRow, /:is\(\.gpfocus, :focus-visible\)/u);
   assert.match(
     readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
-    /role="button"/u,
-  );
-  assert.match(
-    readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
-    /function getChooserProviderLauncherTone\(/u,
-  );
-  assert.match(
-    readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
-    /getChooserProviderLauncherTone\(providerId, connected === true\)/u,
-  );
-  assert.match(
-    readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
-    /getChooserProviderCardTitleStyle\(\)/u,
-  );
-  assert.match(
-    readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
-    /overflowWrap: "anywhere"/u,
-  );
-  assert.match(
-    readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
-    /wordBreak: "break-word"/u,
-  );
-  assert.match(
-    readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
-    /whiteSpace: "normal"/u,
-  );
-  assert.doesNotMatch(
-    readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
-    /textOverflow: "ellipsis"/u,
-  );
-  assert.match(
-    readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
-    /statusLabel=\{provider\.connected \? "Configured" : "Set up"\}/u,
-  );
-  assert.match(
-    readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
-    /getChooserProviderCardStatusStyle\(tone\)/u,
-  );
-  assert.match(
-    readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
-    /getChooserProviderCardStatusDotStyle\(tone\)/u,
-  );
-  assert.match(
-    readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
-    /getChooserProviderCardChevronStyle\(tone\)/u,
-  );
-  assert.match(
-    readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
-    /minHeight: 62/u,
-  );
-  assert.match(
-    readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
-    /background: tone === "connected" \? "#4FD17A" : "#F5C542"/u,
-  );
-  assert.match(
-    readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
-    /ariaLabel=\{\s*provider\.connected\s*\? `\$\{provider\.label\} provider, configured`/u,
+    /ariaLabel=\{t\(provider\.connected \? "qamProviderConfigured" : "qamProviderNeedsSetup", \{ provider: provider\.label \}\)\}/u,
   );
   assert.doesNotMatch(
     readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
@@ -3424,7 +3364,7 @@ test("provider setup, credential fields, and current compact profile routes stay
   );
   assert.match(
     readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
-    /label="Provider Settings"/u,
+    /label=\{t\("qamProviderSettings"\)\}/u,
   );
   assert.match(
     readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
@@ -3562,14 +3502,14 @@ test("compact provider menu nests native theme and badge settings under a sessio
   assert.match(source, /<PluginSettingsDisclosure[\s\S]*expanded=\{pluginSettingsExpanded\}/u);
   assert.match(
     source,
-    /label="Provider Settings"[\s\S]*data-achievement-companion-provider-menu-divider="true"[\s\S]*<PluginSettingsDisclosure[\s\S]*<\/Focusable>[\s\S]*<\/PanelSectionRow>/u,
+    /data-achievement-companion-provider-menu-divider="true"[\s\S]*label=\{t\("qamProviderSettings"\)\}[\s\S]*<PluginSettingsDisclosure[\s\S]*<\/Focusable>[\s\S]*<\/PanelSectionRow>/u,
   );
   assert.match(source, /function getProviderMenuDividerStyle\(\)[\s\S]*margin: "5px 12px"[\s\S]*steamTheme\.color\.borderSubtle/u);
-  assert.match(source, /aria-expanded=\{expanded\}/u);
-  assert.match(source, /label = "Plugin Settings"/u);
-  assert.match(source, /aria-label=\{`\$\{label\}, \$\{expanded \? "expanded" : "collapsed"\}`\}/u);
-  assert.match(source, /transform: expanded \? "rotate\(-90deg\)" : "rotate\(90deg\)"/u);
-  assert.match(source, /<Field[\s\S]*label="Theme Settings"[\s\S]*<Field[\s\S]*label="Game Badge Settings"/u);
+  const providerMenuRow = readFileSync("src/platform/decky/decky-qam-provider-menu-row.tsx", "utf8");
+  assert.match(providerMenuRow, /aria-expanded=\{expanded\}/u);
+  assert.match(source, /label = t\(kind === "updates" \? "qamUpdates" : "qamPluginSettings"\)/u);
+  assert.match(source, /ariaLabel=\{ariaLabel \?\? t\(expanded \? "qamDisclosureExpanded" : "qamDisclosureCollapsed", \{ label \}\)\}/u);
+  assert.match(source, /<Field[\s\S]*label=\{t\("qamThemeSettings"\)\}[\s\S]*<Field[\s\S]*label=\{t\("qamBadgeSettings"\)\}/u);
   const themeDropdownSource = source.slice(source.indexOf("function ThemeDropdown"), source.indexOf("function getGamePageBadgeLabelStyle"));
   assert.doesNotMatch(themeDropdownSource, /description=/u);
   assert.match(themeDropdownSource, /childrenContainerWidth="max"/u);
@@ -3588,17 +3528,16 @@ test("compact provider menu nests native theme and badge settings under a sessio
   assert.match(source, /\/\/ \{ data: "ac-pocket-lcd", label: "Pocket LCD" \}/u);
   assert.match(source, /\/\/ \{ data: "ac-steam-decky", label: "Steam\/Decky" \}/u);
   assert.match(source, /function getPluginSettingsContentCardStyle\(\)[\s\S]*steamRecipes\.card\("compact"\)/u);
-  assert.match(source, /function getPluginSettingsDisclosureStyle\([\s\S]*expanded: boolean[\s\S]*borderBottomWidth: expanded \? 0 : 1[\s\S]*borderBottomLeftRadius: expanded \? 0 : cardStyle\.borderRadius[\s\S]*borderBottomRightRadius: expanded \? 0 : cardStyle\.borderRadius/u);
-  assert.match(source, /getPluginSettingsDisclosureStyle\(focused, expanded\)/u);
   assert.match(source, /data-achievement-companion-plugin-settings-card="true"/u);
+  assert.match(providerMenuRow, /data-achievement-companion-plugin-settings-disclosure=\{marker === "settings"/u);
+  assert.match(source, /<DeckyEmulatorToastSettingsDisclosure settings=\{settings\}/u);
+  assert.match(source, /<NativeSteamLanguageSettings value=\{settings\.nativeSteamLanguage\}/u);
   assert.match(
     source,
-    /data-ac-qam-news-support-stack="true"[\s\S]*style=\{getChooserProviderListStyle\(\)\}[\s\S]*label="Whats New"[\s\S]*<QamSupportActions theme=\{settings\.theme\} \/>[\s\S]*<\/div>/u,
+    /data-ac-qam-news-support-stack="true"[\s\S]*data-ac-qam-provider-menu-group="true"[\s\S]*label=\{t\("qamWhatsNew"\)\}[\s\S]*onClick=\{openDeckyLatestRelease\}[\s\S]*<QamSupportActions theme=\{settings\.theme\} \/>[\s\S]*<\/div>/u,
   );
-  assert.match(source, /function getChooserProviderListStyle\(\)[\s\S]*gap: 10/u);
   assert.match(source, /data-ac-qam-support-actions="true"[\s\S]*flow-children="left-right"/u);
-  assert.match(source, /data-ac-qam-support-divider="true"[\s\S]*style=\{getProviderMenuDividerStyle\(\)\}[\s\S]*Enjoying Achievement Companion\?/u);
-  assert.match(source, /label="Star on GitHub"[\s\S]*label="Support on Ko-fi"/u);
+  assert.match(source, /label=\{t\("qamStarGitHub"\)\}[\s\S]*label=\{t\("qamSupportKoFi"\)\}/u);
   assert.match(source, /https:\/\/github\.com\/parvagans\/achievement-companion/u);
   assert.match(source, /https:\/\/ko-fi\.com\/parvagans/u);
   assert.match(source, /DeckyNavigation\.NavigateToExternalWeb\(url\)/u);
@@ -3607,21 +3546,21 @@ test("compact provider menu nests native theme and badge settings under a sessio
     /function getGamePageBadgeLabelStyle\(disabled = false\)[\s\S]*steamTheme\.color\.textPrimary/u,
   );
   assert.match(source, /pluginSettingsExpanded \? \([\s\S]*gamePageBadgeSettingsExpanded \? <GamePageBadgeSettingsFields settings=\{settings\}/u);
-  assert.match(source, /function GamePageBadgeSettingsFields[\s\S]*Show game page badge/u);
+  assert.match(source, /function GamePageBadgeSettingsFields[\s\S]*qamShowGameBadge/u);
   assert.match(
     source,
-    /Show game page badge[\s\S]*<GamePageBadgeStyleDropdown[\s\S]*<GamePageBadgeSizeDropdown[\s\S]*<GamePageBadgePositionDropdown/u,
+    /qamShowGameBadge[\s\S]*<GamePageBadgeStyleDropdown[\s\S]*<GamePageBadgeSizeDropdown[\s\S]*<GamePageBadgePositionDropdown/u,
   );
-  assert.match(source, /GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_DROPDOWN_OPTIONS/u);
+  assert.match(source, /GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_LABELS/u);
   assert.match(source, /selectedStyle=\{settings\.gamePageAchievementBadgeStyle\}/u);
-  assert.match(source, /GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_DROPDOWN_OPTIONS/u);
+  assert.match(source, /GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_LABELS/u);
   assert.match(source, /selectedSize=\{settings\.gamePageAchievementBadgeSize\}/u);
   assert.match(source, /<GamePageBadgeSizeDropdown[\s\S]*disabled=\{!settings\.showGamePageAchievementBadge\}/u);
-  assert.match(source, /GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_DROPDOWN_OPTIONS/u);
-  assert.match(source, /label="Perfected color"/u);
-  assert.match(source, /label="Mastered color"/u);
-  assert.match(source, /label="Beaten color"/u);
-  assert.match(source, /label="In Progress color"/u);
+  assert.match(source, /GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_LABELS/u);
+  assert.match(source, /label=\{t\("qamPerfectedColor"\)\}/u);
+  assert.match(source, /label=\{t\("qamMasteredColor"\)\}/u);
+  assert.match(source, /label=\{t\("qamBeatenColor"\)\}/u);
+  assert.match(source, /label=\{t\("qamProgressColor"\)\}/u);
   assert.match(source, /saveGamePageAchievementBadgeColor/u);
   assert.match(source, /settings\.gamePageAchievementBadgeStyle === "classic" \? \(<>/u);
 });
@@ -12148,7 +12087,8 @@ test("steam game page achievement badge uses the route-patched header path witho
   assert.match(bubbleSource, /iconUrl !== undefined/u);
   assert.match(bubbleSource, /useDeckyGamePageAchievementBadgeActivation/u);
   assert.match(bubbleSource, /resolveDeckyGamePageAchievementBadgeNavigationTarget/u);
-  assert.match(bubbleSource, /openDeckyFullScreenGameFromLibraryGamePage/u);
+  assert.match(bubbleSource, /openNativeSteamAchievements/u);
+  assert.doesNotMatch(bubbleSource, /openDeckyFullScreenGameFromLibraryGamePage/u);
   assert.match(bubbleSource, /routerHook\.addPatch\(DECKY_GAME_PAGE_ACHIEVEMENT_ROUTE_PATTERN/u);
   assert.match(bubbleSource, /routerHook\.removePatch\(DECKY_GAME_PAGE_ACHIEVEMENT_ROUTE_PATTERN/u);
   assert.match(bubbleSource, /Game-page achievement badge activated/u);
@@ -12202,7 +12142,7 @@ test("steam game page achievement badge uses the route-patched header path witho
   assert.match(bubbleSource, /noFocusRing/u);
   assert.match(bubbleSource, /tabIndex=\{0\}/u);
   assert.match(resolveDeckyGamePageAchievementBadgePresentation({ status: "ready", appId: "7", provider: "steam", earned: 3, total: 5 })?.ariaLabel ?? "", /Open Achievement Companion details for app 7/u);
-  assert.match(bubbleSource, /onActivate\?\.\(\)/u);
+  assert.match(bubbleSource, /onActivate\?\.\(previewTarget\.current\)/u);
   assert.match(bubbleSource, /event\.key === "Enter" \|\| event\.key === " "/u);
   assert.match(bubbleSource, /markAchievementCompanionGamePageBadgeActivated/u);
   assert.match(bubbleSource, /reportAchievementCompanionGamePageBadgeNavigationError/u);

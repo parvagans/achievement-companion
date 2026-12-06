@@ -35,6 +35,22 @@ export const DECKY_FOOTER_SCROLL_MARGIN_BOTTOM_PX = 104;
 
 export function getDeckyFocusStylesCss(): string {
   return `
+[data-ac-responsive-surface="qam"][data-ac-responsive-layout="compact"] {
+  --ac-qam-layout-gap: 6px;
+  --ac-qam-menu-action-height: 40px;
+  --ac-qam-menu-provider-height: 54px;
+  --ac-qam-profile-inset: 12px;
+  --ac-qam-profile-section-gap: 8px;
+  --ac-qam-profile-metric-height: 52px;
+}
+[data-ac-responsive-surface="qam"][data-ac-responsive-layout="expanded"] {
+  --ac-qam-layout-gap: 12px;
+  --ac-qam-menu-action-height: 48px;
+  --ac-qam-menu-provider-height: 64px;
+  --ac-qam-profile-inset: 20px;
+  --ac-qam-profile-section-gap: 16px;
+  --ac-qam-profile-metric-height: 60px;
+}
 [data-ac-steam-theme="fullscreen"] .Panel.Focusable[tabindex] {
   scroll-margin-top: ${DECKY_HEADER_SCROLL_MARGIN_TOP_PX}px;
   scroll-margin-bottom: ${DECKY_FOOTER_SCROLL_MARGIN_BOTTOM_PX}px;

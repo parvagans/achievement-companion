@@ -1,0 +1,159 @@
+export const NATIVE_CONSOLE_ACHIEVEMENT_PAGE = "data-ac-console-achievement-page";
+export const NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY = "data-ac-console-achievement-overlay";
+const frameMarker = "data-ac-console-achievement-frame";
+export type ConsoleAchievementStyle = "ps1" | "ps2" | "ps3" | "ps4" | "ps5" | "blades" | "n64" | "nes" | "snes";
+const owners = new WeakMap<HTMLElement, HTMLElement>();
+
+export function findNativeConsoleAchievementPane(anchor: HTMLElement): HTMLElement | undefined {
+  const { body, defaultView } = anchor.ownerDocument;
+  if (defaultView === null || !anchor.isConnected) return undefined;
+  for (let pane = anchor.parentElement; pane !== null && pane !== body; pane = pane.parentElement) {
+    const { overflowY } = defaultView.getComputedStyle(pane);
+    if (overflowY === "auto" || overflowY === "scroll") return pane;
+  }
+  return undefined;
+}
+
+export function attachNativeConsoleAchievementPage(anchor: HTMLElement, platform: ConsoleAchievementStyle, overlayScope?: HTMLElement): (() => void) | undefined {
+  const { defaultView } = anchor.ownerDocument;
+  if (defaultView === null || !anchor.isConnected) return;
+  const attach = (scope: HTMLElement) => {
+    const candidate = scope.parentElement?.parentElement;
+    const frame = overlayScope === undefined && candidate?.matches('#Main [style*="--gamepad-page-content-max-width:"]')
+      ? candidate : undefined;
+    owners.set(scope, anchor);
+    scope.setAttribute(NATIVE_CONSOLE_ACHIEVEMENT_PAGE, platform);
+    if (frame !== undefined) {
+      owners.set(frame, anchor);
+      frame.setAttribute(frameMarker, platform);
+    }
+    if (overlayScope !== undefined) scope.setAttribute(NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY, "");
+    else scope.removeAttribute(NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY);
+    return () => {
+      if (frame !== undefined && owners.get(frame) === anchor) {
+        owners.delete(frame);
+        frame.removeAttribute(frameMarker);
+      }
+      if (owners.get(scope) !== anchor) return;
+      owners.delete(scope);
+      scope.removeAttribute(NATIVE_CONSOLE_ACHIEVEMENT_PAGE);
+      scope.removeAttribute(NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY);
+    };
+  };
+  if (overlayScope !== undefined) return overlayScope.contains(anchor) ? attach(overlayScope) : undefined;
+  const pane = findNativeConsoleAchievementPane(anchor);
+  return pane === undefined ? undefined : attach(pane);
+}
+
+const pane = `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}]`;
+const overlay = `[${NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY}]`;
+const themedPage = `[${frameMarker}]`;
+const theme = (console: ConsoleAchievementStyle) =>
+  `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="${console}"], [${frameMarker}="${console}"]`;
+
+// Steam places its hero art behind a z-index: 1 wrapper containing the scroll pane.
+// Paint between those layers, including behind the top bar, and leave scrolling to Steam.
+export const NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS = `
+${pane}, ${themedPage}::after {
+  background-color: var(--ac-console-backdrop-color);
+  background-image: var(--ac-console-backdrop-image);
+  background-repeat: no-repeat;
+}
+${themedPage} {
+  padding-block-start: var(--basicui-header-height, revert-layer);
+}
+${themedPage}::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to bottom,
+      var(--ac-console-header-color) var(--basicui-header-height, 40px),
+      transparent calc(var(--basicui-header-height, 40px) + 32px)),
+    var(--ac-console-backdrop-image);
+}
+${themedPage} > * > ${pane}:not(${overlay}) {
+  background: none;
+}
+${theme("ps1")} {
+  --ac-console-header-color: #1c2327;
+  --ac-console-backdrop-color: #192125;
+  --ac-console-backdrop-image:
+    radial-gradient(ellipse at 86% 6%, #65767e4d, transparent 53%),
+    radial-gradient(circle at 81% -18%, transparent 58%, #87979d16 58.2%, #090f1455 58.6%, transparent 59%),
+    linear-gradient(160deg, #343f45, #222b30 49%, #151c20);
+}
+${theme("ps2")} {
+  --ac-console-header-color: #050509;
+  --ac-console-backdrop-color: #050509;
+  --ac-console-backdrop-image:
+    radial-gradient(ellipse at 82% 10%, #252b6570, transparent 56%),
+    radial-gradient(ellipse at 4% 28%, #10132c, transparent 62%),
+    linear-gradient(#0b0c1a, #050509 83%);
+}
+${theme("ps3")} {
+  --ac-console-header-color: #060e20;
+  --ac-console-backdrop-color: #060e20;
+  --ac-console-backdrop-image:
+    radial-gradient(ellipse 122% 103% at -6% -30%, transparent 88%, #2f4d7528 92%, #6a90be4d 95%, #b4cfe760 96%, transparent 97%),
+    radial-gradient(ellipse 132% 113% at -3% -18%, transparent 86%, #122a5950 92%, #75aeff42 96%, transparent 98%),
+    radial-gradient(ellipse 113% 82% at 89% 157%, transparent 89%, #245aaf34 91%, #5796eb66 96%, transparent 98%),
+    radial-gradient(ellipse at 91% 18%, #294b6d6b, transparent 62%),
+    linear-gradient(145deg, #040b19, #12253e 57%, #080f24);
+}
+${theme("ps4")} {
+  --ac-console-header-color: #081837;
+  --ac-console-backdrop-color: #082259;
+  --ac-console-backdrop-image:
+    radial-gradient(ellipse 109% 139% at 9% -51%, transparent 91%, #1a69fb30 94%, #439dff7a 99%, transparent 100%),
+    radial-gradient(ellipse 111% 145% at 24% -44%, transparent 89%, #1964da2c 91%, #2f80ef70 99%, transparent 100%),
+    radial-gradient(ellipse 107% 74% at 92% 151%, transparent 86%, #0857cb33 91%, #409eff85 97%, transparent 99%),
+    radial-gradient(ellipse at 99% 8%, #175dc9a3, transparent 63%),
+    linear-gradient(143deg, #081837, #0b2f74 58%, #0a2b7a);
+}
+${theme("blades")} {
+  --ac-console-header-color: #101a14;
+  --ac-console-backdrop-color: #101a14;
+  --ac-console-backdrop-image:
+    radial-gradient(ellipse 115% 95% at 9% -38%, transparent 86%, #a6b39716 91%, #d7dbc328 92%, #59674b14 94%, transparent 98%),
+    radial-gradient(ellipse 116% 105% at 98% -27%, transparent 83%, #425a3126 88%, #9db17d24 90%, transparent 94%),
+    radial-gradient(ellipse at 88% 7%, #4c613b54, transparent 60%),
+    linear-gradient(161deg, #233529, #18261c 53%, #101a14 93%);
+}
+${theme("ps5")} {
+  --ac-console-header-color: #08090d;
+  --ac-console-backdrop-color: #0a0b0f;
+  --ac-console-backdrop-image:
+    radial-gradient(ellipse 86% 85% at 123% -46%, transparent 77%, #84b5ff21 80%, #285cc642 83%, transparent 92%),
+    radial-gradient(ellipse 57% 51% at 86% 6%, #2a519174, transparent),
+    radial-gradient(ellipse 67% 26% at 21% 2%, #55678331, transparent),
+    linear-gradient(168deg, #181d29, #0d0f17 47%, #08090d 91%);
+}
+${theme("n64")} {
+  --ac-console-header-color: #1b1b22;
+  --ac-console-backdrop-color: #18191f;
+  --ac-console-backdrop-image:
+    linear-gradient(126deg, transparent 73%, #55658028 73.1% 83%, #33374631 83.1% 90%, transparent 90.15%),
+    linear-gradient(147deg, #908c7015 0 15%, transparent 15.15% 92%, #57607826 92.15%),
+    radial-gradient(ellipse at 86% 9%, #3b3c49, transparent 61%),
+    linear-gradient(155deg, #2c2d36, #1a1b22 60%, #15161b);
+}
+${theme("snes")} {
+  --ac-console-header-color: #1d1a22;
+  --ac-console-backdrop-color: #19171e;
+  --ac-console-backdrop-image:
+    radial-gradient(ellipse at 10% 0%, #53465e6b, transparent 54%),
+    linear-gradient(174deg, transparent 66%, #cabcd016 66.15%, #0e0c1460 66.45%, transparent 68%),
+    linear-gradient(156deg, #302a36, #211d28 52%, #16141b);
+}
+${theme("nes")} {
+  --ac-console-header-color: #222123;
+  --ac-console-backdrop-color: #19191b;
+  --ac-console-backdrop-image:
+    radial-gradient(ellipse at 87% 1%, #752f3338, transparent 53%),
+    linear-gradient(174deg, transparent 48%, #e6ddd028 48.15%, #0c0c0f5c 48.4% 56%, transparent 56.15%),
+    linear-gradient(155deg, #363537, #232225 52%, #171719);
+}
+`;

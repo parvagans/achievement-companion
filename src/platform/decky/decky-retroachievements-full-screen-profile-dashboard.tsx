@@ -16,6 +16,7 @@ import { raRecipes, raTheme } from "./ra-theme";
 import { achievementCompanionQamTheme as qamTheme } from "./decky-qam-theme";
 import { formatFullscreenLastSync, formatProfileMemberSince } from "./decky-stat-helpers";
 import { DeckyRetroAchievementsRankTrendIndicator } from "./decky-ra-rank-trend-indicator";
+import { useDeckyResponsiveSurface } from "./decky-responsive-surface";
 
 type Model = ReturnType<typeof import("./decky-retroachievements-full-screen-profile-data").buildRetroAchievementsFullScreenProfileModel>;
 
@@ -46,8 +47,10 @@ function gridStyle(): CSSProperties {
     gridTemplateRows: "minmax(86px, auto) minmax(0, 1fr)",
     gridTemplateAreas: '"profile profile profile profile profile profile" "dashboard dashboard dashboard dashboard dashboard dashboard"',
     alignItems: "stretch",
-    gap: 6,
+    gap: `var(--ac-ra-dashboard-gap, ${qamTheme.space.sm}px)`,
     width: "100%",
+    maxWidth: "var(--ac-ra-dashboard-max-width, 100%)",
+    marginInline: "auto",
     minWidth: 0,
     minHeight: 0,
   };
@@ -60,7 +63,7 @@ function rightColumnStyle(hasSystems: boolean): CSSProperties {
     gridTemplateColumns: hasSystems ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)",
     gridTemplateRows: "minmax(100px, auto) minmax(0, 1fr)",
     gridTemplateAreas: hasSystems ? '"progress progress" "systems completions"' : '"progress" "completions"',
-    gap: 6,
+    gap: `var(--ac-ra-dashboard-gap, ${qamTheme.space.sm}px)`,
     minWidth: 0,
     minHeight: 0,
     height: "100%",
@@ -68,36 +71,18 @@ function rightColumnStyle(hasSystems: boolean): CSSProperties {
   };
 }
 
-function panelStyle(area: string): CSSProperties {
+function panelStyle(area: "profile" | "systems" | "progress" | "completions"): CSSProperties {
   return {
     ...raRecipes.card("fullscreen", true),
     background: raTheme.surface.contentCard,
     gridArea: area,
-    display: "flex",
+    display: area === "profile" ? "grid" : "flex",
     flexDirection: "column",
-    ...(area === "profile" ? { flexDirection: "row" as const, alignItems: "center" } : {}),
-    gap: 6,
+    gap: qamTheme.space.sm,
     minWidth: 0,
     minHeight: 0,
     height: "100%",
-    padding: area === "profile" ? 10 : 12,
-    boxSizing: "border-box",
-    overflow: "hidden",
-  };
-}
-
-function systemsPanelStyle(): CSSProperties {
-  return {
-    ...raRecipes.card("fullscreen", true),
-    background: raTheme.surface.contentCard,
-    gridArea: "systems",
-    display: "flex",
-    flexDirection: "column",
-    gap: 8,
-    minWidth: 0,
-    minHeight: 0,
-    height: "100%",
-    padding: 12,
+    padding: `var(--ac-ra-dashboard-panel-padding, ${qamTheme.space.md}px)`,
     boxSizing: "border-box",
     overflow: "hidden",
   };
@@ -152,7 +137,7 @@ function systemsRailArrowStyle(visible: boolean): CSSProperties {
   };
 }
 
-function systemCardStyle(focused: boolean): CSSProperties {
+function systemCardStyle(): CSSProperties {
   return {
     display: "grid",
     gridTemplateColumns: "46px minmax(0, 1fr) auto",
@@ -165,9 +150,7 @@ function systemCardStyle(focused: boolean): CSSProperties {
     padding: "6px 10px",
     border: `1px solid ${raTheme.color.borderSubtle}`,
     borderRadius: raTheme.radius.medium,
-    background: focused ? raTheme.surface.focusedContentStat : raTheme.surface.contentStat,
-    borderColor: focused ? raTheme.focus.compactBorder : raTheme.color.borderSubtle,
-    boxShadow: focused ? raTheme.focus.compactShadow : "none",
+    background: raTheme.surface.contentStat,
     outline: "none",
     boxSizing: "border-box",
   };
@@ -234,8 +217,6 @@ function SystemCard({
       noFocusRing
       role="button"
       tabIndex={0}
-      focusClassName="achievement-companion-ra-profile-system--focused"
-      focusWithinClassName="achievement-companion-ra-profile-system--focused"
       aria-label={`${system.title}, ${system.unlockedAchievements.toLocaleString()} unlocked achievements`}
       data-ra-profile-system={system.systemId}
       onActivate={() => onOpenSystem(system)}
@@ -243,7 +224,7 @@ function SystemCard({
       onFocus={(event) => focusCard(event.currentTarget)}
       onGamepadFocus={(event) => focusCard(event.currentTarget)}
       onGamepadDirection={handleBoundaryDirection}
-      style={systemCardStyle(false)}
+      style={systemCardStyle()}
     >
       <div style={{ width: 42, height: 38, display: "grid", placeItems: "center", minWidth: 0, minHeight: 0 }}>
         {system.iconUrl !== undefined
@@ -252,9 +233,9 @@ function SystemCard({
       </div>
       <div style={{ minWidth: 0, overflow: "hidden" }}>
         <div style={{ color: raTheme.color.textPrimary, fontSize: 13, fontWeight: 750, lineHeight: 1.1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{system.title}</div>
-        <div style={{ color: raTheme.color.textMuted, fontSize: 11, lineHeight: 1.1 }}>{system.unlockedAchievements.toLocaleString()} unlocked achievements</div>
+        <div style={{ color: raTheme.color.textSecondary, fontSize: raTheme.type.fullscreen.metadata, lineHeight: 1.15 }}>{system.unlockedAchievements.toLocaleString()} unlocked achievements</div>
       </div>
-      <span aria-hidden="true" style={{ color: raTheme.color.accent, fontSize: 18 }}>›</span>
+      <span aria-hidden="true" style={{ color: raTheme.color.textSecondary, fontSize: 18 }}>›</span>
     </Focusable>
   );
 }
@@ -262,12 +243,13 @@ function SystemCard({
 function profileFactStyle(): CSSProperties {
   return {
     display: "grid",
-    gridTemplateColumns: "22px minmax(0, 1fr)",
+    gridTemplateColumns: "16px minmax(0, 1fr)",
     alignItems: "center",
     gap: 8,
     color: raTheme.color.textSecondary,
-    fontSize: "0.77em",
+    fontSize: raTheme.type.fullscreen.metadata,
     lineHeight: 1.2,
+    overflowWrap: "anywhere",
   };
 }
 
@@ -289,11 +271,22 @@ function ProfileFact({ iconUrl, tone = "blue", children }: { readonly iconUrl: s
   );
 }
 
+const dashboardNumberStyle = {
+  color: raTheme.color.textPrimary,
+  fontSize: "var(--ac-ra-dashboard-number-size, 22px)",
+  lineHeight: 1.1,
+  fontWeight: raTheme.type.weight.strong,
+  fontVariantNumeric: "tabular-nums",
+  overflowWrap: "anywhere",
+} satisfies CSSProperties;
+
 function ProfileStat({ label, value }: { readonly label: string; readonly value: string }): JSX.Element {
   return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, color: raTheme.color.textSecondary, fontSize: "0.77em", lineHeight: 1.2, whiteSpace: "nowrap" }}>
-      <span>{label}</span>
-      <span style={{ color: raTheme.color.textPrimary, fontWeight: 750, textAlign: "right" }}>{value}</span>
+    <div style={{ display: "grid", alignContent: "center", gap: qamTheme.space.xs, minWidth: 0,
+      padding: qamTheme.space.sm, border: `1px solid ${raTheme.color.borderSubtle}`,
+      borderRadius: raTheme.radius.medium, background: raTheme.surface.contentStat }}>
+      <dt style={{ color: raTheme.color.textSecondary, fontSize: raTheme.type.fullscreen.metadata, lineHeight: 1.2 }}>{label}</dt>
+      <dd style={{ ...dashboardNumberStyle, margin: 0 }}>{value}</dd>
     </div>
   );
 }
@@ -311,36 +304,13 @@ function ProfileAwardIcon({ kind }: { readonly kind: "beaten" | "mastered" }): J
 
 type AchievementMode = "hardcore" | "softcore" | "both";
 
-function dashboardPanelStyle(): CSSProperties {
-  return {
-    ...raRecipes.card("fullscreen", true),
-    gridArea: "progress",
-    display: "flex",
-    flexDirection: "column",
-    gap: 7,
-    minWidth: 0,
-    minHeight: 0,
-    height: "100%",
-    padding: 11,
-    background: raTheme.surface.contentCard,
-    overflow: "hidden",
-    boxSizing: "border-box",
-  };
-}
-
-function dashboardHeadingStyle(): CSSProperties {
-  return {
-    ...raRecipes.text("fullscreen", "title"),
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 8,
-    minWidth: 0,
-    fontWeight: 850,
-    letterSpacing: "0.07em",
-    lineHeight: 1.1,
-    textTransform: "uppercase",
-    whiteSpace: "nowrap",
-  };
+function DashboardHeading({ title, iconUrl }: { readonly title: string; readonly iconUrl: string }): JSX.Element {
+  return <h2 style={{ ...raRecipes.text("fullscreen", "title"), display: "flex", alignItems: "center",
+    gap: qamTheme.space.sm, margin: 0, minWidth: 0, color: raTheme.color.textSecondary,
+    fontWeight: raTheme.type.weight.strong, lineHeight: 1.25, overflowWrap: "anywhere" }}>
+    <img alt="" src={iconUrl} style={{ width: 18, height: 18, flexShrink: 0, filter: raTheme.iconFilter.primary }} />
+    <span>{title}</span>
+  </h2>;
 }
 
 function ModeIcon({ mode }: { readonly mode: AchievementMode }): JSX.Element {
@@ -443,12 +413,9 @@ function AchievementProgressPanel({
       ? `${progress.unlockedCount.toLocaleString()} achievements unlocked`
       : `${progress.unlockedCount.toLocaleString()} / ${progress.totalCount.toLocaleString()} achievements unlocked`;
   return (
-    <section data-ra-profile-achievement-progress style={dashboardPanelStyle()}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, minWidth: 0 }}>
-        <div style={dashboardHeadingStyle()}>
-          <img alt="" src={barChartIconUrl} style={{ width: 21, height: 21, filter: raTheme.iconFilter.primary }} />
-          <span>Achievement Progress</span>
-        </div>
+    <section data-ra-profile-achievement-progress style={panelStyle("progress")}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: qamTheme.space.sm, minWidth: 0 }}>
+        <DashboardHeading title="Achievement Progress" iconUrl={barChartIconUrl} />
         {allowModeSelection ? (
           <Focusable flow-children="left-right" noFocusRing tabIndex={-1} aria-label="Achievement mode" style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
             <ModeChip mode="hardcore" selected={mode === "hardcore"} onSelect={onSelectMode} onMoveUp={onMoveUp} onMoveDown={onMoveDown} onMoveHorizontal={onMoveHorizontal} />
@@ -457,47 +424,26 @@ function AchievementProgressPanel({
           </Focusable>
         ) : null}
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: 14, alignItems: "center", flex: "1 1 auto", minWidth: 0, minHeight: 0 }}>
+      <div data-ra-dashboard-progress-content style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: qamTheme.space.md, alignItems: "center", flex: "1 1 auto", minWidth: 0, minHeight: 0 }}>
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 8, minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, minWidth: 0 }}>
-            <span style={{ color: raTheme.color.textPrimary, fontSize: 14, fontWeight: 600, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{summary}</span>
-            {progress?.completionPercent !== undefined ? <strong style={{ color: raTheme.color.textPrimary, fontSize: 20, lineHeight: 1, whiteSpace: "nowrap" }}>{progress.completionPercent}%</strong> : null}
+            <span style={{ color: raTheme.color.textPrimary, fontSize: raTheme.type.fullscreen.body, fontWeight: raTheme.type.weight.medium, lineHeight: 1.25, overflowWrap: "anywhere" }}>{summary}</span>
+            {progress?.completionPercent !== undefined ? <strong style={{ ...dashboardNumberStyle, whiteSpace: "nowrap" }}>{progress.completionPercent}%</strong> : null}
           </div>
           {progress !== undefined && progress.completionPercent !== undefined ? (
             <DeckyCompletionProgressBar percent={progress.completionPercent} showCaption={false} />
           ) : null}
         </div>
         {progress !== undefined && progress.remainingCount !== undefined ? (
-          <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", minWidth: 140, maxWidth: 160, height: "100%", paddingLeft: 16, borderLeft: `1px solid ${raTheme.color.borderSubtle}`, boxSizing: "border-box" }}>
-            <strong style={{ color: raTheme.color.textPrimary, fontSize: 22, lineHeight: 1.05 }}>{progress.remainingCount.toLocaleString()}</strong>
-            <span style={{ color: raTheme.color.textSecondary, fontSize: 12, lineHeight: 1.2 }}>achievements<br />remaining</span>
+          <div style={{ display: "grid", alignContent: "center", gap: 2, minWidth: 0, padding: "6px 12px",
+            border: `1px solid ${raTheme.color.borderSubtle}`, borderRadius: raTheme.radius.medium, background: raTheme.surface.contentStat }}>
+            <strong style={dashboardNumberStyle}>{progress.remainingCount.toLocaleString()}</strong>
+            <span style={{ color: raTheme.color.textSecondary, fontSize: raTheme.type.fullscreen.metadata, lineHeight: 1.2 }}>Achievements remaining</span>
           </div>
         ) : null}
       </div>
     </section>
   );
-}
-
-function recentPanelStyle(): CSSProperties {
-  return {
-    ...dashboardPanelStyle(),
-    gridArea: "completions",
-    display: "grid",
-    gridTemplateRows: "auto minmax(0, 1fr)",
-    gap: 4,
-    padding: 9,
-  };
-}
-
-function recentPanelHeaderStyle(): CSSProperties {
-  return {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-    minWidth: 0,
-    minHeight: 22,
-  };
 }
 
 function RecentCompletionRow({
@@ -523,9 +469,6 @@ function RecentCompletionRow({
     ? "Award date unavailable"
     : `${dateKind === "unlock" ? "Last unlock · " : ""}${new Date(awardedAt).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}`;
   const statusLabel = kind === "mastered" ? "Mastered" : kind === "completed" ? "Completed" : "Beaten";
-  const statusStyle: CSSProperties = kind === "completed"
-    ? { ...raRecipes.card("compact", true), position: "relative", isolation: "isolate", border: `2px solid ${raTheme.color.softcore}`, background: raTheme.surface.contentCard }
-    : raRecipes.compactGame.status(kind);
   const onOpen = (): void => onOpenCompletionProgress(kind);
   return (
     <Focusable
@@ -540,21 +483,23 @@ function RecentCompletionRow({
         if (event.detail.button === GamepadButton.DIR_DOWN) onMoveVertical(event, index, 1);
         if (event.detail.button === GamepadButton.DIR_LEFT) onMoveLeft(event, index);
       }}
-      style={{ display: "block", alignSelf: "stretch", height: "100%", minWidth: 0, minHeight: 0, border: 0, borderRadius: raTheme.radius.medium, background: "transparent", boxSizing: "border-box" }}
+      style={{ display: "grid", gridTemplateColumns: "44px minmax(0, 1fr) 12px", alignItems: "center", gap: qamTheme.space.md,
+        minHeight: 0, minWidth: 0, padding: "6px 12px", border: `1px solid ${raTheme.color.borderSubtle}`,
+        borderInlineStartWidth: 3, borderRadius: raTheme.radius.medium,
+        background: raTheme.surface.contentStat, boxSizing: "border-box" }}
       data-ra-profile-recent-completion-row={game.gameId}
+      data-ra-profile-completion-kind={kind}
     >
-      <div style={{ ...statusStyle, display: "grid", gridTemplateColumns: "54px minmax(0, 1fr) 18px", alignItems: "center", gap: 9, minHeight: 0, height: "100%", padding: "9px 12px", borderRadius: raTheme.radius.small }}>
-        {kind !== "completed" ? <span aria-hidden="true" style={{ ...raRecipes.compactGame.statusWatermark, top: "50%", right: 26, transform: "translateY(-50%)", opacity: 0.07 }}><DeckyGameStatusIcon kind={kind} size={94} color={statusColor} /></span> : null}
-        {kind === "completed"
-          ? <span style={{ position: "relative", zIndex: 1, display: "grid", placeItems: "center", width: 44, height: 44, border: `2px solid ${raTheme.color.softcore}`, borderRadius: "50%", background: raTheme.surface.softcore, boxSizing: "border-box" }}><img alt="" src={gamepadIconUrl} style={{ width: 28, height: 28, filter: raTheme.iconFilter.softcore }} /></span>
-          : <ProfileAwardIcon kind={kind} />}
-        <span style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", justifyContent: "center", gap: 4, minWidth: 0 }}>
-          <strong style={{ color: statusColor, fontSize: 14, lineHeight: 1.1 }}>{statusLabel}</strong>
-          <span style={{ color: raTheme.color.textPrimary, fontSize: 13, fontWeight: 700, lineHeight: 1.15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{game.title}</span>
-          <span style={{ color: raTheme.color.textSecondary, fontSize: 11, lineHeight: 1.15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{date}</span>
-        </span>
-        <span aria-hidden="true" style={{ position: "relative", zIndex: 1, color: statusColor, fontSize: 22, lineHeight: 1, justifySelf: "end" }}>›</span>
-      </div>
+      {kind === "completed"
+        ? <span style={{ display: "grid", placeItems: "center", width: 44, height: 44, borderRadius: raTheme.radius.small, background: raTheme.surface.softcore }}><img alt="" src={gamepadIconUrl} style={{ width: 26, height: 26, filter: raTheme.iconFilter.softcore }} /></span>
+        : <ProfileAwardIcon kind={kind} />}
+      <span style={{ display: "grid", gap: 3, minWidth: 0 }}>
+        <span style={{ color: statusColor, fontSize: raTheme.type.fullscreen.metadata, fontWeight: raTheme.type.weight.strong, lineHeight: 1.2 }}>{statusLabel}</span>
+        <strong title={game.title} style={{ color: raTheme.color.textPrimary, fontSize: raTheme.type.fullscreen.body,
+          lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{game.title}</strong>
+        <span style={{ color: raTheme.color.textSecondary, fontSize: raTheme.type.fullscreen.metadata, lineHeight: 1.2, overflowWrap: "anywhere" }}>{date}</span>
+      </span>
+      <span aria-hidden="true" style={{ color: raTheme.color.textSecondary, fontSize: 18, lineHeight: 1, justifySelf: "end" }}>›</span>
     </Focusable>
   );
 }
@@ -571,14 +516,9 @@ function RecentCompletionsPanel({
   readonly onMoveLeft: (event: GamepadEvent, index: number) => boolean;
 }): JSX.Element {
   return (
-    <section data-ra-profile-recent-completions style={recentPanelStyle()}>
-      <div style={recentPanelHeaderStyle()}>
-        <div style={dashboardHeadingStyle()}>
-          <img alt="" src={trophyIconUrl} style={{ width: 20, height: 20, filter: raTheme.iconFilter.primary }} />
-          <span>Recent Completions</span>
-        </div>
-      </div>
-      <Focusable flow-children="vertical" noFocusRing tabIndex={-1} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gridTemplateRows: "repeat(2, minmax(0, 1fr))", gap: 6, minHeight: 0, minWidth: 0 }}>
+    <section data-ra-profile-recent-completions style={panelStyle("completions")}>
+      <DashboardHeading title="Recent Completions" iconUrl={trophyIconUrl} />
+      <Focusable flow-children="vertical" noFocusRing tabIndex={-1} style={{ display: "grid", flex: "1 1 auto", gridTemplateRows: "repeat(2, minmax(min-content, 1fr))", gap: qamTheme.space.sm, minHeight: 0, minWidth: 0 }}>
         {model.recentCompletions.length > 0
             ? model.recentCompletions.map((completion, index) => (
               <RecentCompletionRow key={completion.game.gameId} completion={completion} index={index} onOpenCompletionProgress={onOpenCompletionProgress} onMoveVertical={onMoveVertical} onMoveLeft={onMoveLeft} />
@@ -604,7 +544,8 @@ export function DeckyRetroAchievementsFullScreenProfileDashboard({
   readonly onOpenSystem: (system: { readonly systemId: string; readonly title: string }) => void;
   readonly refreshedAt: number | undefined;
 }): JSX.Element {
-  const rootRef = useRef<HTMLElement>(null);
+  const rootRef = useRef<HTMLElement | null>(null);
+  const responsiveRef = useDeckyResponsiveSurface("full-screen", rootRef);
   const avatarLinkRef = useRef<HTMLDivElement>(null);
   const systemsRailRef = useRef<HTMLDivElement>(null);
   const leftSystemsArrowRef = useRef<HTMLSpanElement>(null);
@@ -698,18 +639,16 @@ export function DeckyRetroAchievementsFullScreenProfileDashboard({
   );
   const handleSystemFocused = (_index: number, target: HTMLElement): void => scrollSystemCardIntoView(target);
   return (
-    <main ref={rootRef} data-ac-ra-theme="fullscreen" data-ra-full-screen-profile-dashboard style={pageStyle()}>
+    <main ref={responsiveRef} data-ac-ra-theme="fullscreen" data-ra-full-screen-profile-dashboard style={pageStyle()}>
       <DeckyFocusStyles />
-      <Focusable flow-children="left-right" noFocusRing tabIndex={-1} style={gridStyle()}>
-        <section style={panelStyle("profile")}>
-          <div style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 190, flex: "0 0 auto", maxWidth: "32%" }}>
+      <Focusable flow-children="left-right" noFocusRing tabIndex={-1} data-ra-dashboard-grid style={gridStyle()}>
+        <header data-ra-dashboard-identity style={panelStyle("profile")}>
+          <div style={{ display: "flex", alignItems: "center", gap: qamTheme.space.md, minWidth: 0 }}>
             <Focusable
               ref={avatarLinkRef}
               noFocusRing
               role="button"
               tabIndex={0}
-              focusClassName="achievement-companion-ra-profile-avatar--focused"
-              focusWithinClassName="achievement-companion-ra-profile-avatar--focused"
               data-ra-profile-avatar-link="true"
               aria-label={`View ${model.profile.identity.displayName} on RetroAchievements`}
               title="View RetroAchievements profile"
@@ -720,45 +659,45 @@ export function DeckyRetroAchievementsFullScreenProfileDashboard({
                   if (!focusFirstSystem(event)) focusFirstCompletion(event);
                 }
               }}
-              style={{ width: 70, height: 70, flex: "0 0 70px", display: "flex", alignItems: "center", justifyContent: "center", border: `3px solid ${raTheme.color.accent}`, borderRadius: 14, overflow: "hidden", background: qamTheme.decorative.avatarBackground, boxShadow: qamTheme.decorative.avatarGlow, boxSizing: "border-box", cursor: "pointer" }}
+              style={{ width: 64, height: 64, flex: "0 0 64px", display: "grid", placeItems: "center",
+                border: `1px solid ${raTheme.color.borderSubtle}`, borderRadius: raTheme.radius.medium, overflow: "hidden",
+                background: raTheme.surface.contentStat, boxSizing: "border-box", cursor: "pointer" }}
             >
               {avatarUrl !== undefined
-                ? <img alt="" src={avatarUrl} style={{ width: 66, height: 66, objectFit: "cover" }} />
+                ? <img alt="" src={avatarUrl} style={{ width: "100%", height: "100%", minHeight: 0, objectFit: "cover" }} />
                 : <span style={{ color: raTheme.color.textPrimary, fontSize: "1.5em", fontWeight: 850 }}>{model.profile.identity.displayName.slice(0, 2).toUpperCase()}</span>}
             </Focusable>
             <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
-              <div style={{ fontSize: "clamp(1.05rem, 1.55vw, 1.35rem)", fontWeight: 850, lineHeight: 1.08, overflowWrap: "anywhere", whiteSpace: "normal" }}>{model.profile.identity.displayName}</div>
-              <div style={{ display: "inline-flex", alignItems: "center", gap: 6, color: raTheme.color.accent, fontSize: "0.82em", fontWeight: 700 }}><span aria-hidden="true" style={{ width: 9, height: 9, flexShrink: 0, borderRadius: 999, backgroundColor: "#20e889", boxShadow: "0 0 10px rgba(32, 232, 137, 0.46)" }} />RA account</div>
+              <h1 style={{ margin: 0, fontSize: "clamp(20px, 2.8vw, 28px)", fontWeight: raTheme.type.weight.strong,
+                lineHeight: 1.1, overflowWrap: "anywhere" }}>{model.profile.identity.displayName}</h1>
+              <span style={{ color: raTheme.color.textSecondary, fontSize: raTheme.type.fullscreen.metadata, overflowWrap: "anywhere" }}>RetroAchievements</span>
             </div>
           </div>
-          <div style={{ display: "flex", flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: "4px 16px", flex: "1 1 auto", minWidth: 0 }}>
+          <div style={{ display: "grid", gap: qamTheme.space.xs, minWidth: 0 }}>
             {memberSince !== undefined ? <ProfileFact iconUrl={calendarIconUrl}>{`Member since ${memberSince}`}</ProfileFact> : null}
             {selectedRank !== undefined ? <ProfileFact iconUrl={trophyIconUrl} tone="gold"><DeckyRetroAchievementsRankTrendIndicator accountId={model.profile.identity.accountId} kind={selectedRank.kind} />{`${selectedRank.label} ${selectedRank.value}`}</ProfileFact> : null}
             {model.currentGame !== undefined || model.recentGames[0] !== undefined ? <span data-ra-profile-presence role="status">
               <ProfileFact iconUrl={gamepadIconUrl}>{model.currentGame !== undefined ? <DeckyRetroAchievementsActiveGameDot /> : null}{`${model.currentGame !== undefined ? "Current Game" : "Continue Playing"} · ${(model.currentGame ?? model.recentGames[0]?.game)?.title}`}</ProfileFact>
             </span> : null}
           </div>
-          <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 5, flex: "0 0 auto", minWidth: 0 }}>
-            <ProfileStat label={model.initialAchievementMode === "softcore" ? "Softcore Points" : "Points Earned"} value={(model.initialAchievementMode === "softcore" ? model.profileStats.softcorePoints : model.profileStats.hardcorePoints) ?? "-"} />
-            <ProfileStat label="RetroPoints" value={model.profileStats.raPoints ?? "-"} />
-            {refreshTime !== undefined ? <div style={{ color: raTheme.color.textMuted, fontSize: raTheme.type.fullscreen.caption, whiteSpace: "nowrap", textAlign: "right" }}>{refreshTime}</div> : null}
+          <div data-ra-dashboard-headline-stats style={{ display: "grid", gap: qamTheme.space.xs, minWidth: 0 }}>
+            <dl style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: qamTheme.space.sm, margin: 0 }}>
+              <ProfileStat label={model.initialAchievementMode === "softcore" ? "Softcore Points" : "Hardcore Points"} value={(model.initialAchievementMode === "softcore" ? model.profileStats.softcorePoints : model.profileStats.hardcorePoints) ?? "—"} />
+              <ProfileStat label="RetroPoints" value={model.profileStats.raPoints ?? "—"} />
+            </dl>
+            {refreshTime !== undefined ? <div style={{ color: raTheme.color.textSecondary, fontSize: raTheme.type.fullscreen.caption, overflowWrap: "anywhere", textAlign: "right" }}>{refreshTime}</div> : null}
           </div>
-        </section>
-        <Focusable flow-children="vertical" noFocusRing tabIndex={-1} style={rightColumnStyle(model.systems.length > 0 || model.systemsUnavailable)}>
+        </header>
+        <Focusable flow-children="vertical" noFocusRing tabIndex={-1} data-ra-dashboard-panels style={rightColumnStyle(model.systems.length > 0 || model.systemsUnavailable)}>
           {model.systems.length > 0 ? (
           <Focusable
             flow-children="vertical"
             noFocusRing
             tabIndex={-1}
-            style={systemsPanelStyle()}
+            style={panelStyle("systems")}
             data-ra-profile-systems
           >
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minWidth: 0 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                <img alt="" src={gamepadIconUrl} style={{ width: 24, height: 24, filter: raTheme.iconFilter.primary }} />
-                <div style={{ color: raTheme.color.textPrimary, fontSize: 17, fontWeight: 850, letterSpacing: "0.08em", lineHeight: 1.1 }}>SYSTEMS</div>
-              </div>
-            </div>
+            <DashboardHeading title="Systems" iconUrl={gamepadIconUrl} />
             <div style={systemsRailViewportStyle()}>
               <span ref={leftSystemsArrowRef} aria-hidden="true" data-ra-profile-system-arrow="left" style={systemsRailArrowStyle(false)}>←</span>
               <Focusable
@@ -788,8 +727,8 @@ export function DeckyRetroAchievementsFullScreenProfileDashboard({
             </div>
           </Focusable>
           ) : model.systemsUnavailable ? (
-            <section data-ra-profile-systems style={systemsPanelStyle()}>
-              <div style={{ color: raTheme.color.textPrimary, fontSize: 17, fontWeight: 850, letterSpacing: "0.08em" }}>SYSTEMS</div>
+            <section data-ra-profile-systems style={panelStyle("systems")}>
+              <DashboardHeading title="Systems" iconUrl={gamepadIconUrl} />
               <div style={{ color: raTheme.color.textSecondary, fontSize: 13 }}>System progress unavailable for the selected mode</div>
             </section>
           ) : null}

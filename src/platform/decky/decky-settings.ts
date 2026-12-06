@@ -30,7 +30,7 @@ function notifyDeckySettingsChanged(): void {
   }
 }
 
-function subscribeDeckySettings(listener: () => void): () => void {
+export function subscribeDeckySettings(listener: () => void): () => void {
   deckySettingsListeners.add(listener);
   return () => {
     deckySettingsListeners.delete(listener);

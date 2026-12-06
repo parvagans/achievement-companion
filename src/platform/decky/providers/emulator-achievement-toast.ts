@@ -1,0 +1,233 @@
+import type { ToastNotification } from "@decky/api";
+import type { EmulatorToastConsole } from "@core/settings";
+import { deckyDiagnosticLogger } from "../decky-diagnostic-logger";
+import type { NativeTrophyGrade } from "../decky-native-steam-achievement-types";
+
+const pollMs = 1_250;
+const unavailablePollMs = 3_000;
+const recentMs = 15_000;
+export const emulatorToastDurationMs = 4_200;
+export const emulatorToastGapMs = 200;
+// Steam looks up the native sound by notification type when rendering the popup.
+export const silentSteamToastType = 14; // Screenshot
+let sequence = 0;
+let placementSequence = 0;
+
+export interface EmulatorUnlock {
+  readonly id: number | string;
+  readonly title: string;
+  readonly unlocked: boolean;
+  readonly unlockedAt?: number;
+}
+
+export interface EmulatorTrophyUnlock extends EmulatorUnlock {
+  readonly id: string;
+  readonly grade: NativeTrophyGrade | "unknown";
+  readonly iconUrl?: string;
+}
+
+export function isEmulatorTrophyUnlock(row: EmulatorUnlock): row is EmulatorTrophyUnlock {
+  const { grade, iconUrl } = row as Partial<EmulatorTrophyUnlock>;
+  return typeof row.id === "string" && /^NPWR[0-9]{5}_[0-9]{2}:[0-9]{1,3}$/u.test(row.id)
+    && (grade === "bronze" || grade === "silver" || grade === "gold" || grade === "platinum" || grade === "unknown")
+    && (iconUrl === undefined || (typeof iconUrl === "string" && iconUrl.length <= 132_000
+      && /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/u.test(iconUrl)));
+}
+
+interface EmulatorUnlockSnapshot<T> {
+  readonly source: string;
+  readonly achievements: readonly T[];
+  readonly revision?: string;
+}
+
+export function isUInt32(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 0xffff_ffff;
+}
+
+function readSnapshot<T extends EmulatorUnlock>(
+  result: unknown, readRow: (row: EmulatorUnlock) => row is T,
+): EmulatorUnlockSnapshot<T> | undefined {
+  if (typeof result !== "object" || result === null) return undefined;
+  const { source, achievements, revision } = result as Partial<EmulatorUnlockSnapshot<EmulatorUnlock>>;
+  if (typeof source !== "string" || !/^[0-9a-f]{64}$/u.test(source) || !Array.isArray(achievements)
+    || (revision !== undefined && (typeof revision !== "string" || !/^[0-9a-f]{64}$/u.test(revision)))
+    || !achievements.every(row => row !== null && typeof row === "object"
+      && typeof row.unlocked === "boolean" && typeof row.title === "string" && row.title.length <= 512
+      && (row.unlockedAt === undefined || isUInt32(row.unlockedAt)) && readRow(row))
+    || new Set(achievements.map(row => row.id)).size !== achievements.length) return undefined;
+  return { source, achievements, ...(revision !== undefined ? { revision } : {}) };
+}
+
+export function trackEmulatorUnlocks<T extends EmulatorUnlock>(startedAt: number, allowFirstSnapshot: boolean) {
+  const seen = new Set<EmulatorUnlock["id"]>();
+  const locked = new Set<EmulatorUnlock["id"]>();
+  let source: string | undefined;
+  let lastSample = startedAt;
+  return {
+    unchanged(now: number) { if (source !== undefined) lastSample = now; },
+    observe(snapshot: EmulatorUnlockSnapshot<T>, now: number): readonly T[] {
+      const first = source === undefined;
+      const changed = !first && snapshot.source !== source;
+      if (changed) {
+        seen.clear();
+        locked.clear();
+      }
+      source = snapshot.source;
+      const canNotify = first ? allowFirstSnapshot : !changed;
+      const newUnlocks: T[] = [];
+      for (const row of snapshot.achievements) {
+        if (!row.unlocked) {
+          locked.add(row.id);
+          continue;
+        }
+        if (seen.has(row.id)) continue;
+        seen.add(row.id);
+        const time = row.unlockedAt === undefined || row.unlockedAt === 0 ? undefined : row.unlockedAt * 1_000;
+        const fresh = time === undefined ? locked.has(row.id) && now - lastSample <= recentMs
+          : time >= Math.floor(startedAt / 1_000) * 1_000 && now - time <= recentMs && time <= now + 1_000
+            && (!first || time >= startedAt);
+        if (canNotify && fresh && row.title.trim() !== "") newUnlocks.push(row);
+      }
+      lastSample = now;
+      return newUnlocks.sort((a, b) => (a.unlockedAt ?? 0) - (b.unlockedAt ?? 0));
+    },
+  };
+}
+
+export function placeEmulatorToast(rules: string): (() => void) | undefined {
+  const runtime = globalThis as {
+    DFL?: { findModule?: (match: (value: { GamepadToastPlaceholder?: unknown } | undefined) => boolean)
+      => { GamepadToastPlaceholder?: unknown } | undefined };
+    SteamUIStore?: { m_WindowStore?: { GamepadUIMainWindowInstance?: { BrowserWindow?: Window } } };
+  };
+  const mainDocument = runtime.SteamUIStore?.m_WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow?.document;
+  if (!mainDocument?.head) return undefined;
+  const toastClasses = runtime.DFL?.findModule?.(value => typeof value?.GamepadToastPlaceholder === "string");
+  if (typeof toastClasses?.GamepadToastPlaceholder !== "string") return undefined;
+  const candidates = mainDocument.getElementsByClassName(toastClasses.GamepadToastPlaceholder);
+  if (candidates.length !== 1) return undefined;
+  const anchor = candidates[0]!;
+  const owner = String(++placementSequence);
+  const marker = "data-ac-emulator-toast-anchor";
+  const style = mainDocument.createElement("style");
+  style.textContent = `
+    [${marker}="${owner}"] {
+      ${rules}
+    }`;
+  anchor.setAttribute(marker, owner);
+  mainDocument.head.append(style);
+  return () => {
+    if (anchor.getAttribute(marker) === owner) anchor.removeAttribute(marker);
+    style.remove();
+  };
+}
+
+export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
+  appId, currentViewer, allowFirstSnapshot, providerId, load, readRow, show,
+}: {
+  readonly appId: number;
+  readonly currentViewer: () => string | undefined;
+  readonly allowFirstSnapshot: boolean;
+  readonly providerId: EmulatorToastConsole;
+  readonly load: (viewer: string, launch: string, revision: string | undefined) => Promise<unknown>;
+  readonly readRow: (row: EmulatorUnlock) => row is T;
+  readonly show: (unlock: T, isCurrent: () => boolean) => Promise<ToastNotification | undefined>;
+}): () => void {
+  const startedAt = Date.now();
+  const launch = `${startedAt}:${++sequence}`;
+  let disposed = false;
+  let viewer: string | undefined;
+  let tracker = trackEmulatorUnlocks<T>(startedAt, allowFirstSnapshot);
+  let source: string | undefined;
+  let snapshotRevision: string | undefined;
+  let queueRevision = 0;
+  let pollTimer: ReturnType<typeof setTimeout> | undefined;
+  let nextToast: ReturnType<typeof setTimeout> | undefined;
+  let notification: ToastNotification | undefined;
+  let showing = false;
+  let queue: T[] = [];
+
+  function clearQueue() {
+    queueRevision++;
+    queue = [];
+    clearTimeout(nextToast);
+    notification?.dismiss();
+    notification = undefined;
+    showing = false;
+  }
+
+  function showNext() {
+    if (disposed || showing || viewer !== currentViewer()) return;
+    const unlock = queue.shift();
+    if (unlock === undefined) return;
+    showing = true;
+    const owner = viewer;
+    const revision = queueRevision;
+    const isCurrent = () => !disposed && revision === queueRevision && viewer === owner && currentViewer() === owner;
+    void show(unlock, isCurrent).then(shown => {
+      if (isCurrent()) notification = shown;
+      else shown?.dismiss();
+    }).catch(() => undefined);
+    nextToast = setTimeout(() => {
+      notification = undefined;
+      showing = false;
+      showNext();
+    }, emulatorToastDurationMs + emulatorToastGapMs);
+  }
+
+  async function poll() {
+    if (disposed) return;
+    const owner = currentViewer();
+    if (owner !== viewer) {
+      if (viewer !== undefined) tracker = trackEmulatorUnlocks<T>(Date.now(), false);
+      viewer = owner;
+      source = undefined;
+      snapshotRevision = undefined;
+      clearQueue();
+    }
+    let delay = unavailablePollMs;
+    if (owner !== undefined) {
+      try {
+        const result = await load(owner, launch, snapshotRevision) as { status?: string } | undefined;
+        if (disposed) return;
+        if (currentViewer() === owner) {
+          if (result?.status === "disabled" || result?.status === "unmatched") {
+            clearQueue();
+            return;
+          }
+          if (result?.status === "unchanged") {
+            tracker.unchanged(Date.now());
+            delay = pollMs;
+          } else if (result?.status === "ready") {
+            const snapshot = readSnapshot(result, readRow);
+            if (snapshot !== undefined) {
+              if (source !== undefined && source !== snapshot.source) clearQueue();
+              source = snapshot.source;
+              snapshotRevision = snapshot.revision;
+              const unlocks = tracker.observe(snapshot, Date.now());
+              queue.push(...unlocks);
+              if (unlocks.length > 0) {
+                void deckyDiagnosticLogger.record({
+                  event: "resource_refresh_completed", providerId, resource: "achievement-toast",
+                  entryPoint: "steam-overlay", appId: String(appId), source: "live",
+                });
+              }
+              showNext();
+              delay = pollMs;
+            }
+          }
+        }
+      } catch {
+        // A save may still be in flight, or Decky may be reconnecting.
+      }
+    }
+    if (!disposed) pollTimer = setTimeout(() => void poll(), delay);
+  }
+
+  void poll();
+  return () => {
+    disposed = true;
+    clearTimeout(pollTimer);
+    clearQueue();
+  };
+}

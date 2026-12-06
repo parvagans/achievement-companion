@@ -400,12 +400,12 @@ test("full-screen provider settings keep every control in one navigable pane", a
     assert.match(source, /handleDeckySettingsDirection\(pageRef\.current, event\)/u);
   }
   assert.match(raSource, /<SettingsGroup title="ACCOUNT"[\s\S]*<\/SettingsGroup>\s*\{advancedSettings\}\s*<\/div><\/DeckySettingsSection>/u);
-  assert.match(raSource, /const advancedSettings = <>[\s\S]*<SettingsGroup [^>]*title="PROFILE"[\s\S]*<SettingsGroup [^>]*title="ACTIVITY"[\s\S]*<SettingsGroup [^>]*title="DATA & SYNC"/u);
+  assert.match(raSource, /const advancedSettings = <>[\s\S]*<SettingsGroup [^>]*title=\{copy\("qamProfile"\)\}[\s\S]*<SettingsGroup [^>]*title=\{copy\("qamActivity"\)\}[\s\S]*<SettingsGroup [^>]*title=\{copy\("qamDataSync"\)\}/u);
   assert.match(raSource, /retroAchievementsRankDisplay[\s\S]*retroAchievementsAchievementMode[\s\S]*retroAchievementsFullscreenActivityCalendarWeeks[\s\S]*retroAchievementsCompactActivityCalendarWeeks/u);
-  assert.match(raSource, /title=\{subsetIndexOperation[^\n]*Recheck subset links on next game open[^\n]*rebuildSubsetIndex\(\)[\s\S]*\{signOutAction\}/u);
+  assert.match(raSource, /title=\{subsetIndexOperation[^\n]*qamSubsetRecheck[^\n]*rebuildSubsetIndex\(\)[\s\S]*\{signOutAction\}/u);
   assert.match(steamSource, /aria-label="Steam account settings"[\s\S]*<\/section>\s*\{advancedSettings\}\s*<\/div><\/SteamSettingsContent>/u);
-  assert.match(steamSource, /const advancedSettings = <>[\s\S]*label="SteamHunters settings"[\s\S]*label="Steam activity settings"[\s\S]*label="Steam data and sync"/u);
-  assert.match(steamSource, /steamFullscreenActivityCalendarWeeks[\s\S]*steamCompactActivityCalendarWeeks[\s\S]*Clear Cached Data[\s\S]*\{resetAction\}/u);
+  assert.match(steamSource, /const advancedSettings = <>[\s\S]*label=\{copy\("qamSteamHuntersSettings"\)\}[\s\S]*label=\{copy\("qamActivitySettings"\)\}[\s\S]*label=\{copy\("qamSteamDataSync"\)\}/u);
+  assert.match(steamSource, /steamFullscreenActivityCalendarWeeks[\s\S]*steamCompactActivityCalendarWeeks[\s\S]*qamClearCache[\s\S]*\{resetAction\}/u);
   assert.match(generalSource, /DeckySharedAppearanceSettings[\s\S]*DeckyUpdateSettingsPanel[\s\S]*AboutLink title="Changelog"/u);
   assert.match(appearanceSource, /gamePageAchievementBadgeStyle[\s\S]*gamePageAchievementBadgeSize[\s\S]*gamePageAchievementBadgePosition[\s\S]*gamePageAchievementBadgeColors/u);
   assert.match(appearanceSource, /gamePageAchievementBadgeStyle === "classic"/u);
@@ -595,7 +595,9 @@ test("RA full-screen Profile keeps identity compact and uses saved-mode progress
   const source = await readFile(new URL("../src/platform/decky/decky-retroachievements-full-screen-profile-dashboard.tsx", import.meta.url), "utf8");
   assert.match(source, /"profile profile profile profile profile profile"/u);
   assert.match(source, /"progress progress" "systems completions"/u);
-  assert.match(source, /width: 70, height: 70/u);
+  assert.match(source, /width: 64, height: 64/u);
+  assert.match(source, /<header data-ra-dashboard-identity[\s\S]*<h1[\s\S]*<dl[\s\S]*<ProfileStat/u);
+  assert.match(source, /data-ra-profile-completion-kind=\{kind\}/u);
   assert.match(source, /data-ra-profile-avatar-link="true"/u);
   assert.doesNotMatch(source, /label="View RA profile"/u);
   assert.doesNotMatch(source, /Saved mode:/u);

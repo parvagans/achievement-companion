@@ -27,6 +27,9 @@ docs/release-notes/*
 !docs/screenshots/
 docs/screenshots/*
 !docs/screenshots/SCREENSHOT_PLAN.md
+!docs/screenshots/0.45.0/
+docs/screenshots/0.45.0/*
+!docs/screenshots/0.45.0/*.png
 !docs/screenshots/readme/
 docs/screenshots/readme/*
 !docs/screenshots/readme/.gitkeep

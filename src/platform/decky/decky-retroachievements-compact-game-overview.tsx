@@ -2,7 +2,6 @@ import type { GameDetailSnapshot } from "@core/domain";
 import type { RetroAchievementsAchievementMode } from "@core/settings";
 import { Focusable, type FocusableProps } from "@decky/ui";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { getCompletionPercent } from "./decky-completion-progress-bar";
 import { DeckyRetroAchievementsGameIcon } from "./decky-retroachievements-game-icon";
 import { DeckyGameStatusIcon } from "./decky-game-status-icon";
 import { formatRetroAchievementsBeatenAtText, formatRetroAchievementsMasteredAtText } from "./decky-achievement-detail-helpers";
@@ -18,16 +17,12 @@ import { openDeckyOverviewDetails } from "./decky-full-screen-game-overview-cont
 import { buildDeckyRetroAchievementsGameInfoRows, formatDeckyOverviewDateTime } from "./decky-overview-format";
 import { buildDeckyRetroAchievementsProgressSummaryData } from "./decky-retroachievements-progress-summary-data";
 import { DeckyResponsiveGameTitle } from "./decky-responsive-game-title";
+import { useDeckyResponsiveSurface } from "./decky-responsive-surface";
 import clockIconUrl from "./assets/clock.svg";
-import starIconUrl from "./assets/star.svg";
 import trophyIconUrl from "./assets/trophy-filled.svg";
 
 function formatCount(value: number | undefined): string {
   return value === undefined ? "—" : value.toLocaleString();
-}
-
-function formatPercent(value: number | undefined): string {
-  return value === undefined ? "—" : `${Math.round(value)}%`;
 }
 
 function GameTitle({ title }: { readonly title: string }): JSX.Element {
@@ -48,6 +43,7 @@ function PassiveSection({ label, children }: { readonly label: string; readonly 
       onFocus={(event) => { setFocused(true); scrollDeckyFocusTargetIntoView(event.currentTarget); }}
       onGamepadFocus={focus}
       onBlur={() => setFocused(false)}
+      onGamepadBlur={() => setFocused(false)}
       role="group"
       style={raRecipes.compactGame.section(focused)}
     >
@@ -91,12 +87,12 @@ export function DeckyRetroAchievementsCompactGameOverview({
   readonly onViewAchievements: ((achievementId?: string) => void) | undefined;
   readonly onOpenAchievementDetail: (achievementId: string, onClose?: () => void) => void;
 }): JSX.Element {
-  const rootRef = useRef<HTMLElement>(null);
+  const rootRef = useRef<HTMLElement | null>(null);
+  const responsiveRef = useDeckyResponsiveSurface("qam", rootRef);
   const game = snapshot.game;
   const presentation = buildRetroAchievementsCompactGamePresentation(snapshot, achievementMode);
   const collapseModeProgress = shouldCollapseRetroAchievementsModeProgress(presentation.summary, presentation.modes);
   const progressSummary = buildDeckyRetroAchievementsProgressSummaryData({ summary: presentation.summary, achievements: snapshot.achievements, achievementMode });
-  const completionPercent = getCompletionPercent(presentation.summary);
   const community = game.communityStats;
   const status = presentation.completionStatus;
   const awardKind = status?.startsWith("mastered") === true ? "mastered" : "beaten";
@@ -132,9 +128,10 @@ export function DeckyRetroAchievementsCompactGameOverview({
   useLayoutEffect(() => registerCompactGameDetailCancelCallback(rootRef.current, onBack), [onBack]);
 
   return (
-    <section data-ac-ra-theme="compact" data-ac-ra-compact-game="true" ref={rootRef} style={raRecipes.compactGame.root}>
+    <section data-ac-ra-theme="compact" data-ac-ra-compact-game="true" ref={responsiveRef} style={raRecipes.compactGame.root}>
       <div style={raRecipes.compactGame.identity}>
-        <DeckyRetroAchievementsGameIcon game={game} src={game.coverImageUrl} fit="contain" size={92} />
+        <DeckyRetroAchievementsGameIcon game={game} src={game.coverImageUrl} fit="contain" size={92}
+          style={{ width: "var(--ac-ra-qam-cover-size, 80px)", height: "var(--ac-ra-qam-cover-size, 80px)" }} />
         <div style={raRecipes.compactGame.identityText}>
           <GameTitle title={game.title} />
           <div style={raRecipes.compactGame.provider}>
@@ -158,12 +155,9 @@ export function DeckyRetroAchievementsCompactGameOverview({
       } />
 
       {status !== undefined ? <PassiveSection label="Completion Status">
-        <div style={raRecipes.compactGame.status(awardKind, "game")}>
-          <span style={raRecipes.compactGame.statusWatermark}>
-            <DeckyGameStatusIcon kind={awardKind} size={112} color={awardKind === "mastered" ? raRecipes.gameAward.mastered.color : raTheme.color.beatenFlagWhite} accentColor={awardKind === "mastered" ? raTheme.color.hardcore : raTheme.color.beatenFlagBlack} />
-          </span>
-          <span style={raRecipes.compactGame.statusEmblem(awardKind, "game")}>
-            <DeckyGameStatusIcon kind={awardKind} size={48} color={awardKind === "mastered" ? raRecipes.gameAward.mastered.color : raTheme.color.beatenFlagWhite} accentColor={awardKind === "mastered" ? raTheme.color.hardcore : raTheme.color.beatenFlagBlack} glow={awardKind === "mastered" ? "rgba(242, 216, 127, 0.42)" : "rgba(255, 255, 255, 0.3)"} />
+        <div style={{ ...raRecipes.compactGame.status(awardKind, "game"), gridTemplateColumns: "44px minmax(0, 1fr)", minHeight: 64 }}>
+          <span style={{ ...raRecipes.compactGame.statusEmblem(awardKind, "game"), width: 44, height: 44, flexBasis: 44 }}>
+            <DeckyGameStatusIcon kind={awardKind} size={34} color={awardKind === "mastered" ? raRecipes.gameAward.mastered.color : raTheme.color.beatenFlagWhite} accentColor={awardKind === "mastered" ? raTheme.color.hardcore : raTheme.color.beatenFlagBlack} />
           </span>
           <span style={raRecipes.compactGame.statusContent}>
             <span style={raRecipes.compactGame.statusEyebrow}>Completion Status</span>
@@ -174,16 +168,15 @@ export function DeckyRetroAchievementsCompactGameOverview({
       </PassiveSection> : null}
 
       <PassiveSection label="My RetroAchievements Stats">
-        <div style={raRecipes.compactGame.sectionLabel}>My RetroAchievements Stats</div>
+        <h2 style={raRecipes.compactGame.sectionLabel}>My RetroAchievements Stats</h2>
         <div style={raRecipes.compactGame.statGrid}>
           <Metric stat label="Points" value={formatCount(presentation.points)} tone={achievementMode === "both" ? "primary" : achievementMode} />
           <Metric stat label="RetroPoints" value={formatCount(presentation.retroPoints)} />
-          <Metric stat icon={starIconUrl} label="Unlock %" value={formatPercent(completionPercent)} />
         </div>
       </PassiveSection>
 
       {medians.length > 0 ? <PassiveSection label="Community Times">
-        <div style={raRecipes.compactGame.sectionLabel}>Community Times</div>
+        <h2 style={raRecipes.compactGame.sectionLabel}>Community Times</h2>
         <div style={raRecipes.compactGame.metricGrid}>{medians.map((entry) => <Metric key={entry.key} icon={entry.icon} label={entry.label} value={entry.value} {...(entry.secondary === undefined ? {} : { secondary: entry.secondary })} tone={entry.tone} />)}</div>
       </PassiveSection> : null}
 

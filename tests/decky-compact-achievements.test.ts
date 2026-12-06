@@ -52,10 +52,12 @@ test("QAM game titles follow their provider artwork geometry", () => {
   const steamGameSource = readFileSync("src/platform/decky/decky-steam-compact-game-overview.tsx", "utf8");
   const retroGameSource = readFileSync("src/platform/decky/decky-retroachievements-compact-game-overview.tsx", "utf8");
   assert.match(steamGameSource, /function getTitleStyle[\s\S]*?textAlign: "center"/u);
-  assert.equal(raRecipes.compactGame.identity.gridTemplateColumns, "92px minmax(0, 1fr)");
+  assert.equal(raRecipes.compactGame.identity.gridTemplateColumns, "var(--ac-ra-qam-cover-size, 80px) minmax(0, 1fr)");
   assert.equal(raRecipes.compactGame.title.textAlign, "left");
   assert.equal(raRecipes.compactGame.title.WebkitLineClamp, 2);
   assert.match(retroGameSource, /<DeckyRetroAchievementsGameIcon[\s\S]*?size=\{92\}/u);
+  assert.match(retroGameSource, /useDeckyResponsiveSurface\("qam", rootRef\)/u);
+  assert.doesNotMatch(retroGameSource, /label="Unlock %"/u);
   assert.ok(retroGameSource.indexOf("<DeckyCompactGameOverviewUpNext") < retroGameSource.indexOf("<PassiveSection label=\"Completion Status\""));
   assert.ok(retroGameSource.indexOf("<PassiveSection label=\"My RetroAchievements Stats\"") < retroGameSource.indexOf("<PassiveSection label=\"Community Times\""));
 });

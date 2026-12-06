@@ -291,8 +291,11 @@ class ShadPs4TrophyDataTests(unittest.TestCase):
     icons = self.trophy_root / _SET_ID / "Icons"
     good_png = _png()
     self.write(icons / "TROP001.PNG", good_png[:-1])
+    # Run the compaction reader in this process so it uses the fixture's budget.
+    # A Linux subprocess would reload the module with the production budget.
     with patch.object(shadps4, "_MAX_ICON_BYTES_TOTAL", len(good_png)):
-      rows = {row["id"]: row for row in self.read()[0]["trophies"]}
+      sets = shadps4._read_trophy_sets(self.trophy_root, self.current_user, (_SET_ID,), None, compact_artwork=True)
+    rows = {row["id"]: row for row in sets[0]["trophies"]}
     self.assertNotIn("iconUrl", rows[0])
     self.assertNotIn("iconUrl", rows[1])
     self.assertNotIn("iconUrl", rows[2])

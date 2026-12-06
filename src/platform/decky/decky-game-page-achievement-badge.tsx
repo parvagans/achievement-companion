@@ -1,5 +1,5 @@
 import { Focusable, GamepadButton, type GamepadEvent } from "@decky/ui";
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import type {
   GamePageAchievementBadgeColors,
   GamePageAchievementBadgeSize,
@@ -33,7 +33,7 @@ export interface DeckyGamePageAchievementBadgeProps {
   readonly style: CSSProperties;
   readonly routeUrl: string | undefined;
   readonly elementRef?: ((element: HTMLDivElement | null) => void) | undefined;
-  readonly onActivate?: (() => void) | undefined;
+  readonly onActivate?: ((targetId?: string) => void) | undefined;
   readonly upNextIdentity?: NativeUpNextIdentity | undefined;
   readonly xeniaGamerscore?: {
     readonly score: DeckyXeniaNativeProjection["gamerscore"];
@@ -91,6 +91,8 @@ export function DeckyGamePageAchievementBadge({
   const [focused, setFocused] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [badge, setBadge] = useState<HTMLDivElement | null>(null);
+  const previewTarget = useRef<string>();
+  const setPreviewTarget = useCallback((id: string | undefined) => { previewTarget.current = id; }, []);
   const setElement = useCallback((element: HTMLDivElement | null) => { setBadge(element); elementRef?.(element); }, [elementRef]);
 
   useEffect(() => {
@@ -102,7 +104,7 @@ export function DeckyGamePageAchievementBadge({
     console.debug("[Achievement Companion] Game-page achievement badge activated", {
       appId,
     });
-    onActivate?.();
+    onActivate?.(previewTarget.current);
   }, [appId, onActivate]);
 
   return (<>
@@ -146,7 +148,7 @@ export function DeckyGamePageAchievementBadge({
           size={size}
         />
       )}
-      {badge !== null && upNextIdentity !== undefined && appId !== undefined ? <DeckyNativeUpNextPreview key={`${appId}:${upNextIdentity.providerId}:${upNextIdentity.gameId}`} identity={upNextIdentity} appId={appId} badge={badge} focused={focused} hovered={hovered} /> : null}
+      {badge !== null && upNextIdentity !== undefined && appId !== undefined ? <DeckyNativeUpNextPreview key={`${appId}:${upNextIdentity.providerId}:${upNextIdentity.gameId}`} identity={upNextIdentity} appId={appId} badge={badge} focused={focused} hovered={hovered} onTargetChange={setPreviewTarget} onOpenTarget={onActivate} /> : null}
     </Focusable>
     {badge !== null && appId !== undefined && xeniaGamerscore !== undefined
       ? <DeckyXeniaGamerscoreCard appId={appId} badge={badge} score={xeniaGamerscore.score}

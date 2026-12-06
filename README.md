@@ -28,13 +28,23 @@
   <a href="#screenshots">Plugin screenshots</a>
 </p>
 
-**See your achievements on Steam’s own game pages.** Achievement Companion brings RetroAchievements and local console progress into Steam’s library on Steam Deck and compatible SteamOS devices through Decky Loader. Quick Access and full-screen views help you browse your Steam and RetroAchievements collections and pick your next unlock.
+**See your achievements on Steam’s own game pages.** Achievement Companion brings RetroAchievements, PlayStation Network trophies, and local console progress into Steam’s library on Steam Deck, Steam Machine, and compatible SteamOS devices through Decky Loader. Quick Access and full-screen views help you browse your Steam and RetroAchievements collections and pick your next unlock.
 
 ## Native Steam integration
 
-Achievement Companion’s additions to native Steam follow Steam’s display language in German, Polish, Spanish, and Russian. English is the fallback. You can choose a different language for these additions under **Quick Access → Achievement Companion → Plugin Settings → Native Steam language**.
+Achievement Companion’s additions to native Steam follow Steam’s display language in German, Polish, Spanish, and Russian. English is the fallback. To choose another language, expand **Language** under **Plugin Settings** in Quick Access. With the Steam/Decky theme, open **Settings & Support → Appearance** first.
 
-[Local console trophies and achievements](#local-console-trophies-and-achievements) · [Optional console styles](#optional-console-styles-in-my-achievements) · [Match a physical disc](#match-a-physical-disc) · [RetroAchievements](#retroachievements-inside-steam) · [Game-page badges](#native-game-page-status-badges)
+[PlayStation Network trophies](#playstation-network-trophies) · [Local console trophies and achievements](#local-console-trophies-and-achievements) · [Optional console styles](#optional-console-styles-in-my-achievements) · [Match a physical disc](#match-a-physical-disc) · [RetroAchievements](#retroachievements-inside-steam) · [Game-page badges](#native-game-page-status-badges)
+
+### PlayStation Network trophies
+
+1. In Quick Access, open **PlayStation Trophies → Sign in to PlayStation**. Complete Sony’s sign-in in the Steam browser, then return to Quick Access.
+2. On the non-Steam game’s library page, select the PlayStation logo beside **Play**. Search your trophy history and confirm the matching title and platform.
+3. Open **My Achievements** from the game page or **STEAM → Achievements** while the shortcut is running. Steam shows trophy art, grades, unlock dates, sets, and available progress.
+
+The last saved trophy list stays available after sleep or restart. Achievement Companion checks for newly synced trophies while the list is open. Use **Refresh trophies** in the PlayStation dialog to check on demand. **Disconnect PlayStation account** in Quick Access removes the saved session and trophy links for your Steam profile.
+
+Confirmed PS5 titles offer **PS5 style** in **My Achievements** and show a PS5 logo and trophy counts on Classic and Minimal game-page badges. When PlayStation Network supplies progress for a locked trophy, PS5 style shows a bottom-edge bar and percentage. Steam’s default view shows progress on the right, with larger counts and bars on wider displays.
 
 ### Local console trophies and achievements
 
@@ -46,9 +56,19 @@ While the game is running, press **STEAM → Achievements** to open its list in 
 
 #### Optional console styles in My Achievements
 
-Open **My Achievements** on a matched console shortcut. Use **PS3 style**, **PS4 style**, or **Blades style** beside **Pin Achievements** to switch between the console theme and Steam’s standard appearance. Each console style starts on by default and the switch applies to all games for that console.
+Open **My Achievements** on a matched console shortcut. Use **PS1 style**, **PS2 style**, **PS3 style**, **PS4 style**, **PS5 style**, **Blades style**, **N64 style**, **NES style**, or **SNES style** beside **Pin Achievements** to switch between the console theme and Steam’s standard appearance. Each console style starts on by default and the switch applies to all games for that console. While playing a supported shortcut, open **STEAM → Achievements** to use the same style in Steam’s overlay.
 
-PS3 and PS4 themes show counts for bronze, silver, gold, and platinum trophies, with separate progress for available trophy sets. The Xbox 360 Blades theme puts achievement progress and Gamerscore in the header. Steam’s search, filters, and footer controls remain available. **Show Global Stats** is hidden for these locally tracked games.
+Matched RetroAchievements games for PS1, PS2, N64, NES/Famicom, and SNES show their achievement counts, mode, and available sets. The N64 header also shows RetroAchievements points when available. PS3 and PS4 themes show counts for bronze, silver, gold, and platinum trophies. The Xbox 360 Blades theme shows achievement progress and Gamerscore separately. The headers adapt to the available space. Steam’s search, filters, and footer controls remain available. **Show Global Stats** is hidden in the library list for locally tracked PS3, PS4, and Xbox 360 games.
+
+<table>
+  <tr><th>PS5 style · Grand Theft Auto VI</th><th>PS2 style · Grand Theft Auto: San Andreas</th></tr>
+  <tr>
+    <td><img src="docs/screenshots/0.45.0/ps5-gta-vi.png" alt="PS5 Trophy Collection hero and focused trophy in Steam My Achievements" width="100%"></td>
+    <td><img src="docs/screenshots/0.45.0/ps2-san-andreas.png" alt="PS2 style showing RetroAchievements mode, achievement sets, and a focused achievement" width="100%"></td>
+  </tr>
+</table>
+
+More console styles · [PS1 – Spyro the Dragon](docs/screenshots/0.45.0/ps1-spyro.png) · [N64 – Ocarina of Time](docs/screenshots/0.45.0/n64-ocarina-of-time.png) · [SNES – Super Mario World](docs/screenshots/0.45.0/snes-super-mario-world.png) · [NES – Tetris](docs/screenshots/0.45.0/nes-tetris.png)
 
 <table>
   <tr><th>PS3 style · The Last of Us</th><th>PS4 style · Bloodborne</th><th>Blades style · Gears of War</th></tr>
@@ -73,7 +93,29 @@ Use a verified EmuDeck or shadPS4 shortcut to an installed PS4 game. Achievement
 
 #### Local Xbox 360 achievements with Xenia Canary
 
-Use an EmuDeck shortcut to an Xbox 360 disc ISO, a direct XEX executable, an STFS package such as Xbox Live Arcade, a Games on Demand package, or a ZArchive. After you launch the game once with a Xenia Canary profile, Steam shows the earned and available Gamerscore in **Your Stuff** and **My Achievements** alongside achievement progress. The score reflects the achievements registered in the local Xenia profile. A compact Gamerscore card appears on matched shortcuts when the game-page badge is enabled and there’s room beside it. Select it to open Steam’s native **My Achievements**. Achievement Companion reads each icon from the profile first and fills missing artwork from the verified game’s embedded resources. Visible locked artwork appears in grayscale. The integration uses EmuDeck’s portable Xenia profile storage.
+Use an EmuDeck or direct Xenia Canary shortcut to an Xbox 360 disc ISO, a direct XEX executable, an STFS package such as Xbox Live Arcade, a Games on Demand package, or a ZArchive. For a direct shortcut, Achievement Companion follows Steam’s **Target**, **Start In**, and **Launch Options**. It supports portable installs, the default native Linux data directory, and explicit local `--storage_root`, `--config`, and `--content_root` paths. A standalone Windows executable under Wine or Proton needs portable mode or an explicit storage root so Achievement Companion can identify its profile.
+
+After you launch the game once with a Xenia Canary profile, Steam shows earned and available Gamerscore in **Your Stuff** and **My Achievements**. A compact Gamerscore card on matched shortcuts opens Steam’s native **My Achievements**. Achievement Companion reads each icon from the selected profile first and fills missing artwork from the verified game’s embedded resources. Visible locked artwork appears in grayscale.
+
+#### In-game emulator achievement toasts
+
+Expand **Emulator Toast Settings** under **Plugin Settings** in Quick Access. With the Steam/Decky theme, open **Settings & Support → Appearance** first. **Off** is the default and leaves popups to the emulator. **AC toast** offers a PS2 crystal-glass popup, the Xbox 360 Blades capsule, and PS3- and PS4-inspired trophy popups. **Steam toast** uses Steam’s regular notification presentation.
+
+With **AC toast** selected, choose PS2, Xbox 360, PS3, or PS4 under **Console**. Each console saves its own size, position, and sound. Pick **Use another console** to change the popup style for that console. Keep the console defaults, use the built-in chime, choose an MP3, WAV, or Ogg clip up to 1 MB from your device, or mute the toast.
+
+Select **Preview toast** to try the selected console’s settings without launching a game. **Steam toast** mode also has a preview that uses Steam’s standard popup and sound.
+
+In-game examples on Steam Deck · [PS2](docs/screenshots/0.45.0/ps2-ghost-recon-2-toast.png) · [PS3](docs/screenshots/0.45.0/ps3-the-last-of-us-toast.png) · [PS4](docs/screenshots/0.45.0/ps4-bloodborne-toast.png) · [Xbox 360](docs/screenshots/0.45.0/xbox-360-mw2-toast.png)
+
+**AC toast** turns off native trophy or achievement popups when it can verify the shortcut and its active configuration before launch. After you leave AC toast mode, it restores the prior popup settings once running emulator games have closed. If the shortcut or configuration needs manual setup, turn off **Show trophy popups** in RPCS3 or set `show_achievement_notification = false` under `[UI]` in Xenia Canary. A Xenia command-line value takes precedence over a game override, and a game override takes precedence over the main config. **Steam toast** uses manual setup.
+
+Newer shadPS4 builds use a shared notification switch. In **AC toast → Console → PS4**, enable **Mute shadPS4 popups** to let AC turn off that switch. Alternatively, disable native popups in shadPS4 and relaunch the game. [shadPS4 settings](https://github.com/shadps4-emu/shadPS4/wiki/II.-Setting-up-shadPS4-%5BUsers%5D/74bb4de22bcd2a8e027d41b8e224b6e82400f065)
+
+For PS2, sign in to the same RetroAchievements account in AC and PCSX2, keep PCSX2 file logging enabled, and launch the game from its Steam shortcut. AC reads new unlocks from PCSX2’s log and uses its built-in chime by default. For **Steam toast** or manual setup, turn off **Notifications** and **Achievement Unlock Sound** in PCSX2 before launching the game. PCSX2 versions with only a master achievement sound setting require turning that off manually. Portable profiles, physical discs, and conflicting per-game overrides are outside automatic takeover.
+
+For the Blades capsule, you can save a short MP3 as `xbox-360-unlock.mp3` in Achievement Companion’s Decky settings folder. [Xbox Wire’s personal-use Xbox 360 chime](https://news.xbox.com/en-us/2011/10/07/download-the-achievement-unlocked-sound/)
+
+For the PS3 and PS4 **Console default**, place your own PlayStation trophy MP3 named `ps3-trophy-sound-effect.mp3` in the same folder. Both styles use that chime. The built-in chime plays when that file is absent.
 
 <table>
   <tr>
@@ -222,7 +264,7 @@ Press **A** to open a resource in Steam's browser. Press **B** to close the dial
 
 ### Native game-page status badges
 
-Library game-page badges show progress, Steam Perfected, and RetroAchievements Beaten or Mastered. Supported local console shortcuts also show their PS3, PS4, or Xbox 360 logo and an In Progress, Complete, or Platinum status when applicable. For Steam and RetroAchievements, select the badge to open Achievement Companion’s game details. For local console shortcuts, it opens Steam’s native achievement list. Choose the colorful **Classic** or monochrome **Minimal** style, then select Small, Medium, or Large and one of six positions. Both styles support controller focus and activation alongside Steam's normal game-page navigation.
+Library game-page badges show progress, Steam Perfected, and RetroAchievements Beaten or Mastered. Supported local console shortcuts also show their PS3, PS4, or Xbox 360 logo and an In Progress, Complete, or Platinum status when applicable. Select a badge to open the game’s native **My Achievements** list. Choose the colorful **Classic** or monochrome **Minimal** style, then select Small, Medium, or Large and one of six positions. Both styles support controller focus and activation alongside Steam's normal game-page navigation.
 
 Classic has separate colors for each status: Perfected Purple, Mastered Gold, Beaten Blue, and In Progress Gray by default. Minimal uses a charcoal surface and monochrome artwork. Switching styles keeps your Classic color choices. New installations use Classic and Small; settings saved before badge sizes were introduced retain the original Large layout. Unmatched non-Steam games do not receive a badge.
 
@@ -238,7 +280,7 @@ Classic has separate colors for each status: Perfected Purple, Mastered Gold, Be
 
 #### Up Next preview
 
-Show your current Steam or matched RetroAchievements target beside the native badge. The preview follows the badge's position and width, uses a neutral Minimal-style surface with either badge style, and includes achievement artwork, a title, and a small thumbtack for a manual pin. Selecting the badge still opens the matching Achievement Companion game page.
+Show your current Steam or matched RetroAchievements target beside the native badge. The preview follows the badge's position and width, uses a neutral Minimal-style surface with either badge style, and includes achievement artwork, a title, and a small thumbtack for a manual pin. Select the target to jump to its row in Steam’s **My Achievements**. Press **B** to return to the game page.
 
 In **Badge appearance**, set **Up Next Preview** to **On Focus** (the default), **Always Show**, or **Hidden**. On Focus shows the preview while the badge has controller focus or mouse hover; Always Show keeps it with the native game page; Hidden leaves the badge available without a preview.
 
@@ -258,10 +300,10 @@ The separate **Achievement Description** setting uses the same three options and
 ## Start here
 
 1. [Install Achievement Companion](#installation) through Decky Extended Plugins or from the latest GitHub release.
-2. Open it in Game Mode and connect RetroAchievements, Steam, or both. Each provider you enable needs its own API key; see [Requirements](#requirements).
+2. Open it in Game Mode and connect RetroAchievements, Steam, or both. These providers use separate API keys. See [Requirements](#requirements).
 3. Check **Current Game** or **Continue Playing** in Quick Access for your next goal, or open a full-screen game page to explore your progress.
 
-For [local console progress](#local-console-trophies-and-achievements), open a supported emulator shortcut directly from your Steam library.
+For [local console progress](#local-console-trophies-and-achievements), open a supported emulator shortcut directly from your Steam library. To link trophies from your PlayStation account, follow [PlayStation Network setup](#playstation-network-trophies).
 
 Achievement Companion is an independent community project, not affiliated with or endorsed by Valve, RetroAchievements, or Decky Loader. See [Third-Party Notices](THIRD_PARTY_NOTICES.md) for licenses and trademark information.
 
@@ -283,6 +325,7 @@ RetroAchievements and Steam keep their own progression rules. Choosing a RetroAc
 - A Steam Deck, Steam Machine, or compatible SteamOS device running Game Mode, with [Decky Loader](https://decky.xyz/) installed.
 - **For RetroAchievements features:** a RetroAchievements account and Web API key.
 - **For Steam features:** a Steam Web API key. Achievement Companion detects the signed-in account when possible; SteamID64 is available as a fallback.
+- **For PlayStation Network trophies:** a PlayStation account with trophy history and a non-Steam shortcut for the game you want to link.
 
 ## Installation
 
@@ -309,6 +352,8 @@ For RetroAchievements, enter your username and the Web API key from **Settings �
 </p>
 
 The game comes first, with compact shortcuts beside the heading: the **header thumbtack** opens Pinned Achievements, and your **avatar** opens your full-screen profile. Both shortcuts remain available when there is no game to recommend.
+
+The provider menu, RetroAchievements profile, and game overview adapt to the space Steam makes available. **What's New** opens the latest release on GitHub.
 
 ### Up Next
 
@@ -482,7 +527,9 @@ After first-time installation, automatic update checks run when the previous che
 
 ## Privacy
 
-Provider requests go directly to the services used by enabled features: RetroAchievements, Steam, GitHub Releases for update checks, and SteamHunters. Achievement Companion does not require a separate project server. API keys are handled by Decky's backend rather than browser storage, and logs redact secret-like values. Validated RetroAchievements responses, achievement history, and synchronization checkpoints are stored locally; account resources are isolated by credential scope, and cache identities do not contain API keys.
+Provider requests go directly to RetroAchievements, Steam, PlayStation Network, SteamHunters, or GitHub Releases, depending on which features you enable. Achievement Companion does not require a separate project server. Decky handles API keys in the backend, and logs redact secret-like values. Validated RetroAchievements responses, achievement history, and synchronization checkpoints are stored locally. Account resources are isolated by credential scope, and cache identities omit API keys.
+
+PlayStation sign-in happens in Sony’s page in the Steam browser. Decky’s backend exchanges Sony’s one-time authorization code and keeps the session credentials in the local secret store. Linked trophy snapshots are kept separately so Steam can display saved progress offline.
 
 RPCS3, shadPS4, and Xenia trophy progress is read from local emulator profiles. Disc Match saves a verified game identity for the Steam account and shortcut that saved it.
 
@@ -515,7 +562,7 @@ For private questions or matters that do not belong in the public issue tracker,
 
 ## Contributors
 
-Thanks for continuing to test console achievements and share feedback and feature ideas through the 0.44.0 release. [@fajerblade](https://github.com/fajerblade)
+Thanks for testing console achievements and PlayStation trophies on Steam Machine and sharing screenshots, bug reports, and design feedback for 0.44.0 and 0.45.0. [@fajerblade](https://github.com/fajerblade)
 
 ## Credits and acknowledgements
 
@@ -528,6 +575,7 @@ Achievement Companion builds on and integrates with the work of these projects a
 - RPCS3, shadPS4, and Xenia Canary create the local trophy and achievement records that Achievement Companion reads. [RPCS3](https://github.com/RPCS3/rpcs3) · [shadPS4](https://github.com/shadps4-emu/shadPS4) · [Xenia Canary](https://github.com/xenia-canary/xenia-canary)
 - EmuDeck provides supported launcher shortcuts and the portable Xenia profile layout. [EmuDeck](https://www.emudeck.com/)
 - [Steam](https://store.steampowered.com/) and the [Steam Web API](https://steamcommunity.com/dev) provide Steam identity, library, playtime, and achievement data.
+- PlayStation Network provides trophy history, artwork, and available progress for shortcuts linked to a PlayStation account.
 - [SteamHunters](https://steamhunters.com/) provides optional community and personal completion insights.
 - [Decky Extended Plugins](https://decky-extended-plugins.beallio.com/) provides a community distribution channel for Achievement Companion.
 - GitHub and Ko-fi support actions use their official brand assets; the Steam provider uses an icon from [Streamline](https://streamlinehq.com/).

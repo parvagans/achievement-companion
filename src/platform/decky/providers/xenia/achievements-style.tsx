@@ -1,149 +1,121 @@
-import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactElement } from "react";
-import { createPortal } from "react-dom";
+import { useId, useLayoutEffect, useRef, useSyncExternalStore, type ReactElement } from "react";
+import {
+  AttachedNativeAchievementHero, NATIVE_ACHIEVEMENT_HERO_CSS, NativeAchievementHero, NativeAchievementHeroPlaytime,
+  type NativeAchievementHeroSteamDetails, type NativeAchievementHeroView,
+} from "../../decky-native-achievement-hero";
+import { NATIVE_ACHIEVEMENT_HERO_HOST_CSS, type NativeAchievementHeroSurface } from "../../decky-native-achievement-hero-host";
+import { NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS } from "../../decky-native-console-achievement-backdrop";
+import { NATIVE_CONSOLE_FOCUSED_ROW } from "../../decky-native-console-achievement-markers";
+import { createNativeConsoleStylePreference } from "../../decky-native-console-style-preference";
 import type { RenderNativeAchievementToggle } from "../../decky-native-ra-achievement-pinning";
-import { readDeckyStorageText, writeDeckyStorageTextPreservingExisting } from "../../storage";
 import { nativeAchievementId } from "../../decky-native-achievement-jump";
-import { formatNativeSteamNumber, nativeSteamText, readNativeSteamLocale } from "../../native-localization";
+import { formatNativeSteamNumber, formatNativeSteamPercent, nativeSteamText as t, readNativeSteamLocale } from "../../native-localization";
 import type { DeckyXeniaNativeProjection } from "./native-projection";
+import type { NativeSteamAchievement } from "../../decky-native-steam-achievement-types";
 import xbox360GamerscoreLogoUrl from "../../assets/achievement-badge/xbox-360-gamerscore-logo.png";
 
-const STORAGE_KEY = "ac-xenia-native-achievement-style";
-const styleListeners = new Set<() => void>();
-let bladesEnabled: boolean | undefined;
-
-function readBladesEnabled(): boolean {
-  return bladesEnabled ?? (readDeckyStorageText(STORAGE_KEY) !== "steam");
-}
-
-function subscribeToStyle(listener: () => void): () => void {
-  styleListeners.add(listener);
-  return () => { styleListeners.delete(listener); };
-}
-
-function setBladesEnabled(enabled: boolean): void {
-  if (readBladesEnabled() === enabled) return;
-  bladesEnabled = enabled;
-  writeDeckyStorageTextPreservingExisting(STORAGE_KEY, enabled ? "blades" : "steam");
-  styleListeners.forEach(listener => listener());
-}
+const preference = createNativeConsoleStylePreference("ac-xenia-native-achievement-style", "blades");
 
 function XeniaBladesToggle({ renderToggle }: { renderToggle: RenderNativeAchievementToggle }): ReactElement {
-  const enabled = useSyncExternalStore(subscribeToStyle, readBladesEnabled, readBladesEnabled);
-  return renderToggle(nativeSteamText("xeniaBladesStyle"), enabled, setBladesEnabled);
+  const enabled = useSyncExternalStore(preference.subscribe, preference.read, preference.read);
+  return renderToggle(t("xeniaBladesStyle"), enabled, preference.set);
 }
 
 export function renderXeniaBladesToggle(renderToggle: RenderNativeAchievementToggle): ReactElement {
   return <XeniaBladesToggle renderToggle={renderToggle} />;
 }
 
-const ROW_SELECTOR = "[data-tableindex], div[style*='position: absolute']";
-const INTERACTIVE_SELECTOR = "button,a[href],input,select,[role='button'],[role='switch'],[tabindex]:not([tabindex='-1'])";
-const HEADER_ATTRIBUTE = "data-ac-xenia-blade-native-header";
-const TITLE_ATTRIBUTE = "data-ac-xenia-blade-title";
-const PROGRESS_ATTRIBUTE = "data-ac-xenia-blade-native-progress";
-const STYLE = `
-[data-ac-xenia-blade-page] {
-  background-color: #222820;
-  background-image:
-    radial-gradient(ellipse at 87% 2%, #485437 0%, #303829 37%, transparent 76%),
-    linear-gradient(160deg, #343d2d, #272e25 55%, #1c211d);
+const pane = '[data-ac-console-achievement-page="blades"]';
+const hero = '[data-ac-native-achievement-hero="blades"]';
+const row = ':is([data-tableindex][tabindex], [data-ac-xenia-blade-row])';
+
+export const NATIVE_XENIA_HERO_STYLE = `
+${hero} {
+  container: ac-blades-hero / inline-size;
+  --ac-hero-edge: #ced7bd8e;
+  --ac-hero-radius: .62em;
+  --ac-hero-shadow: inset 0 1px #eff4deab, inset 0 0 0 1px #cdd9b318,
+    inset 0 -12px 24px -24px #c9ff5690, 0 5px 16px #0710097d;
+  --ac-hero-glass:
+    radial-gradient(ellipse at 93% 0%, #8eaa4f62, transparent 57%),
+    radial-gradient(ellipse at 34% 117%, #4f663655, transparent 64%),
+    linear-gradient(160deg, #465b3c, #233529 44%, #18291e 76%, #273b27);
+  --ac-hero-reflection:
+    radial-gradient(ellipse 66% 8% at 51% 0%, #f4f7ecb0, #dce5ca3c 59%, transparent),
+    radial-gradient(ellipse 100% 185% at -9% -132%, transparent 90%, #e4e9d936 92%, #adbe8e24 94%, transparent 97%),
+    linear-gradient(178deg, #e1efc72b, transparent 48%, #111b152a 53%, transparent 88%);
+  --ac-hero-track: linear-gradient(#101a14, #26392b 65%, #31412e);
+  --ac-hero-fill:
+    linear-gradient(90deg, transparent calc(100% - 1.5px), #f0ffc3bb 100%),
+    linear-gradient(180deg, #f8ffcf8f, transparent 52%),
+    linear-gradient(90deg, #6f9c2d, #accd55 66%, #caed76);
+  --ac-hero-fill-highlight: inset 0 1px #eff5c8ae;
+  color: #f1f5ec;
 }
-[data-ac-xenia-blade-brand] {
-  display: flex; align-items: center;
-  padding: .36em 1.65em; min-height: 2em;
-  background: linear-gradient(#2c322a, #171c19);
-  border-bottom: 2px solid #a8c94f;
+${hero} .ac-native-hero-wordmark { inline-size: 7.35em; }
+${hero} .ac-native-hero-wordmark img { width: 7.2em; filter: none; }
+${hero} .ac-native-hero-brand { border-color: #e4e9d94c; }
+${hero} .ac-native-hero-main {
+  display: grid; grid-template-columns: minmax(0, 1fr) max-content; column-gap: .85em;
 }
-[data-ac-xenia-blade-brand] img { display: block; width: 7.7em; max-width: 100%; height: auto; }
-[data-ac-xenia-blade-native-header]:has(> [data-ac-xenia-blade-overview]) {
-  position: relative; isolation: isolate; overflow: hidden;
-  display: grid; align-items: center;
-  grid-template-columns: max-content minmax(0, 1fr) minmax(11em, .7fr);
-  grid-template-areas: "capsule title score" ". metrics score";
-  margin: 0 0 .4em; padding: .92em 1.65em 1.7em;
-  gap: .18em .8em; min-height: 6.85em;
-  border-bottom: 1px solid #8a8b7b;
-  border-radius: 0 0 10% 3% / 0 0 9% 4%;
-  background: linear-gradient(110deg, #5d7339, #607c36 54%, #304220);
+${hero} .ac-native-hero-main > :not(.ac-native-hero-metrics) { grid-column: 1; }
+${hero} .ac-native-hero-metadata { color: #c1ceb9; }
+${hero} .ac-native-hero-progress progress { box-shadow: inset 0 1px 2px #0009, 0 0 0 1px #d5ddbc55; }
+${hero} .ac-native-hero-metrics {
+  grid-column: 2; grid-row: 1 / span 3; align-self: center; margin: 0;
 }
-[data-ac-xenia-blade-metal] {
+${hero} [data-ac-xenia-blade-metal] {
   position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1;
-  pointer-events: none;
+  pointer-events: none; opacity: .76;
+  mask-image: linear-gradient(90deg, transparent 37%, #0005 67%, #000 95%);
 }
-[data-ac-xenia-blade-native-header]:has(> [data-ac-xenia-blade-overview]) > [data-ac-xenia-blade-title] {
-  grid-area: title; min-width: 0; margin: 0;
-  color: #242821; --color-text-body-title: #171a15; --color-text-body: #34372d;
+${hero}[data-layout="expanded"] [data-ac-xenia-blade-metal] { opacity: .9; }
+${hero} [data-ac-xenia-blade-score] {
+  min-width: 9.5em; padding: .38em .7em; text-align: end;
+  border: 1px solid #c8d7b048; border-radius: .55em;
+  background: linear-gradient(150deg, #31452cef, #101c13f7 73%);
+  box-shadow: inset 0 1px #ebf5d735, inset 0 -5px 14px -12px #b9ed62a8;
+  color: #f1f5ec; font-variant-numeric: tabular-nums;
 }
-[data-ac-xenia-blade-native-header]:has(> [data-ac-xenia-blade-overview]) [data-ac-xenia-blade-title] :is(h1,[role="heading"]) {
-  color: #171a15; overflow-wrap: anywhere;
+${hero} .ac-xenia-score-figure {
+  display: flex; align-items: baseline; justify-content: flex-end; gap: .26em; white-space: nowrap;
 }
-[data-ac-xenia-blade-native-header]:has(> [data-ac-xenia-blade-overview]) [data-ac-xenia-blade-native-progress] { display: none; }
-[data-ac-xenia-blade-overview] { display: contents; }
-[data-ac-xenia-blade-score] {
-  grid-area: score; align-self: start;
-  min-width: 0; color: #fbf9ed; text-align: end;
-  font-variant-numeric: tabular-nums; white-space: normal; text-shadow: 0 1px 2px #182112;
+${hero} .ac-xenia-score-figure strong {
+  color: #d3f27d; font-size: 1.6em; line-height: 1.08; text-shadow: 0 1px 3px #0f2013;
 }
-[data-ac-xenia-blade-score] strong { color: #d3f26d; font-size: 1.8em; line-height: 1.05; }
-[data-ac-xenia-blade-score] .ac-xenia-score-figure {
-  display: flex; align-items: baseline; justify-content: flex-end; gap: .28em;
+${hero}[data-layout="expanded"] .ac-xenia-score-figure strong { font-size: 1.85em; }
+${hero} .ac-xenia-score-unit { display: inline-flex; align-items: center; gap: .28em; }
+${hero} .ac-xenia-score-symbol { display: block; flex: none; width: 1.05em; height: 1.05em; }
+${hero} .ac-xenia-score-label { display: block; margin-top: .13em; color: #c3cfba; font-size: .79em; }
+${pane} [data-index] > [style*="--background: var(--color-greyneutral-4)"] { background-color: transparent; }
+${pane} :where(${row}) {
+  background-color: #1c2921b8; box-shadow: inset 0 -1px #b2c5ad24;
 }
-[data-ac-xenia-blade-score] .ac-xenia-score-unit {
-  display: inline-flex; align-items: center; gap: .3em; line-height: 1; white-space: nowrap;
+${pane} :where([data-ac-xenia-blade-row="locked"]) { background-color: #17231cac; }
+${pane} [data-ac-xenia-score-badge] {
+  display: inline-block; color: #def1a3;
+  background: linear-gradient(#455637, #263522 52%, #21301e);
+  border: 1px solid #aec3806a; border-radius: 1em;
+  box-shadow: inset 0 1px #deefb137;
+  font-weight: 650; font-variant-numeric: tabular-nums;
+  padding-inline: .5em; margin-inline-end: .6em; white-space: nowrap;
 }
-[data-ac-xenia-blade-score] .ac-xenia-score-symbol {
-  display: block; flex: none; width: 1.05em; height: 1.05em;
+${pane} [${NATIVE_CONSOLE_FOCUSED_ROW}] [data-ac-xenia-score-badge] {
+  border-color: #c2db88a8; box-shadow: inset 0 1px #e6f4be69;
 }
-[data-ac-xenia-blade-score] .ac-xenia-score-label { display: block; margin-top: .2em; font-size: .9em; }
-[data-ac-xenia-blade-metrics] { grid-area: metrics; color: #2d3027; min-width: 0; }
-[data-ac-xenia-blade-metrics] .ac-xenia-progress-label {
-  display: flex; align-items: baseline; flex-wrap: wrap; gap: .15em .58em;
-  margin: 0 0 .3em; font-size: .92em; font-variant-numeric: tabular-nums;
+@container ac-blades-hero (max-width: 520px) {
+  ${hero} .ac-native-hero-main { display: block; }
+  ${hero} .ac-native-hero-metrics { margin-top: .38em; }
+  ${hero} [data-ac-xenia-blade-score] { min-width: 0; }
 }
-[data-ac-xenia-blade-metrics] .ac-xenia-progress-label > :first-child::first-letter { text-transform: uppercase; }
-[data-ac-xenia-blade-metrics] progress {
-  appearance: none; display: block; width: min(100%, 28em); height: .42em;
-  overflow: hidden; border-radius: 1em; background: #343a30;
-  box-shadow: 0 0 0 1px #e1e3cc;
-}
-[data-ac-xenia-blade-metrics] progress::-webkit-progress-bar { background: #343a30; }
-[data-ac-xenia-blade-metrics] progress::-webkit-progress-value { background: linear-gradient(#d7f56c, #aaca43); }
-[data-ac-xenia-blade-fallback] {
-  display: flex; justify-content: flex-end; padding: .55em 1.65em; background: #303b29;
-}
-[data-ac-xenia-blade-row] {
-  border-radius: .55em; background-color: #2c352a55;
-  box-shadow: inset 0 -1px #cbd9bf2d;
-  transition: background-color 100ms ease-out;
-}
-[data-ac-xenia-blade-row="locked"] { background-color: #242b2266; }
-[data-ac-xenia-blade-row]:is(.gpfocus,:has(.gpfocus)), .gpfocus > [data-ac-xenia-blade-row] {
-  --color-text-body-title: #1a2511; --color-text-body: #23321a;
-  background-color: #b7d83e;
-  background-image: linear-gradient(110deg, #c8ef62, #b8db47 62%, #a8ce37);
-  box-shadow: inset 0 0 0 1px #ebfaaf, inset 0 -3px 4px #76962a2c;
-  color: #1d2813;
-}
-[data-ac-xenia-blade-row]:is(.gpfocus,:has(.gpfocus)) :where(div,span,p,h2,h3,time):not([data-ac-xenia-score-badge]),
-.gpfocus > [data-ac-xenia-blade-row] :where(div,span,p,h2,h3,time):not([data-ac-xenia-score-badge]) { color: #1d2813; }
-[data-ac-xenia-score-badge] {
-  display: inline-block; color: #e1f3a5; background: #24311e;
-  border: 1px solid #a5bb5e36; border-radius: 1em;
-  font-weight: 650; padding-inline: .5em; margin-inline-end: .6em; white-space: nowrap;
-}
-[data-ac-xenia-blade-row="locked"] [data-ac-xenia-score-badge] { color: #e1efad; background: #293421; }
-@media (max-width: 640px) {
-  [data-ac-xenia-blade-native-header]:has(> [data-ac-xenia-blade-overview]) { column-gap: .6em; padding-inline: 1em; }
-}
-@media (max-width: 430px) {
-  [data-ac-xenia-blade-native-header]:has(> [data-ac-xenia-blade-overview]) {
-    grid-template-columns: max-content minmax(0, 1fr) auto;
-    grid-template-areas: "capsule title score" "metrics metrics metrics";
-  }
-  [data-ac-xenia-blade-score] strong { font-size: 1.35em; }
-}
-@media (prefers-reduced-motion: reduce) { [data-ac-xenia-blade-row] { transition: none; } }
 `;
+
+const style = [
+  NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS,
+  NATIVE_ACHIEVEMENT_HERO_HOST_CSS,
+  NATIVE_ACHIEVEMENT_HERO_CSS,
+  NATIVE_XENIA_HERO_STYLE,
+].join("\n");
 
 interface DecoratedRow {
   readonly id: string;
@@ -162,79 +134,20 @@ function readDescriptionNode(card: HTMLElement, description: string): Text | und
   return undefined;
 }
 
+/** Match Xenia row identities on Steam's mounted list and keep the original text for cleanup. */
 export function observeXeniaBladesRows(
-  anchor: HTMLElement,
+  pane: HTMLElement,
   readProjection: () => DeckyXeniaNativeProjection | undefined,
-  onHeaderChange?: (host: Element | null) => void,
 ): () => void {
-  const document = anchor.ownerDocument;
-  const owner = document.defaultView;
-  if (owner === null || document.body === null) return () => undefined;
+  const document = pane.ownerDocument;
+  const view = document.defaultView;
+  if (view === null) return () => undefined;
+  const owner = view;
   const decorated = new Map<HTMLElement, DecoratedRow>();
+  const locale = readNativeSteamLocale(owner);
+  let previousModel: DeckyXeniaNativeProjection["model"] | undefined;
+  const rows = new Map<string, NativeSteamAchievement>();
   let frame: number | undefined;
-  let disposed = false;
-  let nativePage: HTMLElement | undefined;
-  let nativeHeader: Element | undefined;
-  let nativeTitle: Element | undefined;
-  let nativeCaption: Element | undefined;
-  let nativeSummary: Element | undefined;
-
-  function setMarker(previous: Element | undefined, next: Element | undefined, marker: string): void {
-    if (previous === next) return;
-    previous?.removeAttribute(marker);
-    next?.setAttribute(marker, "");
-  }
-
-  const syncPanels = (model: DeckyXeniaNativeProjection["model"] | undefined): void => {
-    let nextPage: HTMLElement | undefined;
-    if (model !== undefined && anchor.isConnected) {
-      // The injected slot is inside Steam's own scroll surface. Leave its geometry and scroll owner intact.
-      let element = anchor.parentElement;
-      for (let depth = 0; element !== null && element !== document.body && depth < 8; depth++, element = element.parentElement) {
-        const { overflowY } = owner.getComputedStyle(element);
-        if (overflowY === "auto" || overflowY === "scroll") {
-          nextPage = element;
-          break;
-        }
-      }
-    }
-    const sibling = nextPage === undefined ? undefined : anchor.nextElementSibling;
-    const heading = sibling?.querySelector("h1,[role='heading']");
-    const slots = sibling === undefined || sibling === null ? [] : [...sibling.children]
-      .filter(child => !child.hasAttribute("data-ac-xenia-blade-overview"));
-    const gridArea = (child: Element) => (child as HTMLElement).style?.getPropertyValue("--grid-area").trim();
-    const title = heading == null ? undefined : slots.find(child => child.contains(heading));
-    // Steam gives the art, title and summary separate grid cells. Only restyle a recognized header.
-    const nativeSummarySlot = slots.find(child => gridArea(child) === "header");
-    const firstSummary = nativeSummarySlot ?? title?.nextElementSibling;
-    const summary = firstSummary != null && slots.includes(firstSummary) && !firstSummary.querySelector(INTERACTIVE_SELECTOR)
-      && !firstSummary.matches(INTERACTIVE_SELECTOR)
-      && (nativeSummarySlot === firstSummary || slots.length === 2 || firstSummary.querySelector("progress,[role='progressbar']"))
-      ? firstSummary : undefined;
-    const canStyle = title !== undefined && slots.every(child => child === title || child === summary || gridArea(child) === "capsule");
-    const nextHeader = canStyle ? sibling ?? undefined : undefined;
-    const nextTitle = canStyle ? title : undefined;
-    const nextSummary = canStyle ? summary : undefined;
-    const count = model === undefined ? "" : `${formatNativeSteamNumber(model.nAchieved)}/${formatNativeSteamNumber(model.nTotal)}`
-      .replace(/\s/gu, "");
-    const nextCaption = heading?.parentElement == null || nextHeader === undefined ? undefined
-      : [...heading.parentElement.children].find(child => child !== heading && !child.matches(INTERACTIVE_SELECTOR)
-        && !child.querySelector(INTERACTIVE_SELECTOR) && child.textContent?.replace(/\s/gu, "").endsWith(count));
-
-    setMarker(nativePage, nextPage, "data-ac-xenia-blade-page");
-    setMarker(nativeHeader, nextHeader, HEADER_ATTRIBUTE);
-    setMarker(nativeTitle, nextTitle, TITLE_ATTRIBUTE);
-    setMarker(nativeCaption, nextCaption, PROGRESS_ATTRIBUTE);
-    setMarker(nativeSummary, nextSummary, PROGRESS_ATTRIBUTE);
-    nativePage = nextPage;
-    nativeTitle = nextTitle;
-    nativeCaption = nextCaption;
-    nativeSummary = nextSummary;
-    if (nativeHeader !== nextHeader) {
-      nativeHeader = nextHeader;
-      onHeaderChange?.(nextHeader ?? null);
-    }
-  };
 
   function clear(card: HTMLElement, row: DecoratedRow): void {
     row.badge.remove();
@@ -245,23 +158,29 @@ export function observeXeniaBladesRows(
 
   function sync(): void {
     frame = undefined;
-    if (disposed) return;
     const model = readProjection()?.model;
-    syncPanels(model);
-    const rows = new Map([...(model?.vecHighlight ?? []), ...(model?.vecAchievedHidden ?? []), ...(model?.vecUnachieved ?? [])]
-      .map(row => [row.strID, row]));
+    if (model !== previousModel) {
+      previousModel = model;
+      rows.clear();
+      for (const row of [...(model?.vecHighlight ?? []), ...(model?.vecAchievedHidden ?? []), ...(model?.vecUnachieved ?? [])]) {
+        rows.set(row.strID, row);
+      }
+    }
     const retained = new Set<HTMLElement>();
     if (rows.size > 0) {
-      for (const card of document.querySelectorAll<HTMLElement>(ROW_SELECTOR)) {
-        if (nativePage === undefined || !nativePage.contains(card)) continue;
+      for (const card of pane.querySelectorAll<HTMLElement>("[data-tableindex], div[style*='position: absolute']")) {
         const id = nativeAchievementId(card);
         const row = id === undefined ? undefined : rows.get(id);
         const details = row?.xeniaScore;
+        if (row === undefined || details === undefined || (row.bHidden && !row.bAchieved)) continue;
+        const points = `${formatNativeSteamNumber(details.gamerscore, locale)} G`;
+        const state = row.bAchieved ? "earned" : "locked";
         const existing = decorated.get(card);
-        if (row === undefined || details === undefined || !row.strID.startsWith("xenia:") || (row.bHidden && !row.bAchieved)) continue;
         if (existing?.id === row.strID && existing.original === row.strDescription
           && existing.text.data === existing.description && existing.badge.parentNode === existing.text.parentNode
           && card.contains(existing.badge)) {
+          if (existing.badge.textContent !== points) existing.badge.textContent = points;
+          if (card.dataset["acXeniaBladeRow"] !== state) card.dataset["acXeniaBladeRow"] = state;
           retained.add(card);
           continue;
         }
@@ -270,99 +189,75 @@ export function observeXeniaBladesRows(
         if (text?.parentNode == null) continue;
         const badge = document.createElement("span");
         badge.dataset["acXeniaScoreBadge"] = "";
-        badge.textContent = `${formatNativeSteamNumber(details.gamerscore)} G`;
+        badge.textContent = points;
         text.parentNode.insertBefore(badge, text);
         text.data = details.description;
-        card.dataset["acXeniaBladeRow"] = row.bAchieved ? "earned" : "locked";
+        card.dataset["acXeniaBladeRow"] = state;
         decorated.set(card, { id: row.strID, original: row.strDescription, description: details.description, text, badge });
         retained.add(card);
       }
     }
-    decorated.forEach((row, card) => { if (!retained.has(card) || !card.isConnected) clear(card, row); });
+    decorated.forEach((value, card) => {
+      if (!retained.has(card) || !card.isConnected) clear(card, value);
+    });
   }
 
-  const schedule = (): void => {
-    if (!disposed && frame === undefined) frame = owner.requestAnimationFrame(sync);
-  };
-  const observer = new MutationObserver(schedule);
-  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+  const schedule = () => { frame ??= owner.requestAnimationFrame(sync); };
+  const Observer = (owner as Window & typeof globalThis).MutationObserver;
+  const observer = new Observer(schedule);
+  observer.observe(pane, { childList: true, subtree: true, characterData: true });
   schedule();
   return () => {
-    disposed = true;
     observer.disconnect();
     if (frame !== undefined) owner.cancelAnimationFrame(frame);
-    syncPanels(undefined);
-    decorated.forEach((row, card) => clear(card, row));
+    decorated.forEach((value, card) => clear(card, value));
   };
 }
 
 function BladesMetalwork(): ReactElement {
   const id = useId();
-  const metal = `${id}-metal`;
-  const grain = `${id}-grain`;
-  const green = `${id}-green`;
-  const face = "M-3 9 C151 -8 303 5 451 31 C570 52 706 91 839 107 C984 125 1108 126 1203 111"
-    + " L1203 132 C1122 151 993 152 848 143 C657 139 497 129 321 128 C190 128 84 132 -3 131 Z";
-  return (
-    <svg data-ac-xenia-blade-metal="" viewBox="0 0 1200 145" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id={metal} x1="2%" y1="0%" x2="32%" y2="100%">
-          <stop offset="0" stopColor="#ece7d9" />
-          <stop offset=".36" stopColor="#d8d1c4" />
-          <stop offset=".76" stopColor="#9b988e" />
-          <stop offset="1" stopColor="#bcb8ac" />
-        </linearGradient>
-        <radialGradient id={green} cx="46%" cy="42%" r="72%">
-          <stop offset="0" stopColor="#4e672e" />
-          <stop offset="1" stopColor="#24391f" />
-        </radialGradient>
-        <pattern id={grain} width="109" height="5" patternUnits="userSpaceOnUse">
-          <path d="M0 .6h43m3 0h63 M0 3h23m2 0h71m3 0h10" stroke="#fffdf5" strokeWidth=".32" opacity=".17" />
-          <path d="M0 1.6h81m3 0h25 M0 4h62m2 0h45" stroke="#424137" strokeWidth=".31" opacity=".12" />
-        </pattern>
-      </defs>
-      <path d="M738 88 C807 17 917 -9 1203 -2 L1203 145 H-3 V126Z" fill={`url(#${green})`} />
-      <path d="M732 89 C811 17 911 -5 1203 -3" fill="none" stroke="#8f947f" strokeWidth="8" />
-      <path d="M732 87 C811 15 911 -7 1203 -5" fill="none" stroke="#f1eddd" strokeWidth="2.3" />
-      <path d={face} fill={`url(#${metal})`} stroke="#858478" strokeWidth="1.7" />
-      <path d={face} fill={`url(#${grain})`} />
-      <path d="M-3 10 C151 -7 303 6 451 32 C570 53 706 92 839 108 C984 126 1108 127 1203 112"
-        fill="none" stroke="#fbf7ea" strokeWidth="1.6" opacity=".88" />
-      <path d="M-3 127 C84 128 190 124 321 124 C497 125 657 135 848 139 C993 148 1122 147 1203 128"
-        fill="none" stroke="#f1e9da" strokeWidth="1.2" opacity=".74" />
-    </svg>
-  );
+  const silver = `${id}-silver`;
+  const acrylic = `${id}-acrylic`;
+  const face = "M-3 72 C217 159 433 161 658 113 C884 65 1026 46 1203 62 L1203 105"
+    + " C1031 82 891 102 671 146 C441 191 221 177 -3 111 Z";
+  return <svg data-ac-xenia-blade-metal="" viewBox="0 0 1200 170" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id={silver} x1="0%" y1="0%" x2="17%" y2="100%">
+        <stop offset="0" stopColor="#e4e9d9" /><stop offset=".39" stopColor="#f4f7ec" />
+        <stop offset=".56" stopColor="#bfc5b9" /><stop offset=".74" stopColor="#59675a" />
+        <stop offset=".88" stopColor="#929f8a" /><stop offset="1" stopColor="#ccd7bc" />
+      </linearGradient>
+      <linearGradient id={acrylic} x1="45%" y1="0%" x2="50%" y2="100%">
+        <stop offset="0" stopColor="#b8d978" stopOpacity=".4" />
+        <stop offset=".54" stopColor="#435b37" stopOpacity=".8" />
+        <stop offset="1" stopColor="#1c2b21" stopOpacity=".3" />
+      </linearGradient>
+    </defs>
+    <path d="M518 169 C748 41 977 -39 1203 6 V63 C999 53 790 95 584 170 Z" fill={`url(#${acrylic})`} />
+    <path d="M518 169 C748 41 977 -39 1203 6" fill="none" stroke="#d5ddbd" strokeOpacity=".44" strokeWidth="1.6" />
+    <path d={face} fill={`url(#${silver})`} />
+    <path d="M-3 73 C217 159 433 161 658 113 C884 65 1026 46 1203 62" fill="none" stroke="#f4f7ec" strokeOpacity=".85" strokeWidth="2" />
+    <path d="M-3 113 C221 181 441 194 671 149 C890 104 1031 86 1203 108" fill="none" stroke="#bcde83" strokeOpacity=".61" strokeWidth="1.3" />
+  </svg>;
 }
 
-export function XeniaAchievementsStyle({ projection, readProjection, standardSummary }: {
+export function XeniaBladesHeroContent({ host, layout, hardware, projection, readProjection, steamDetails }: NativeAchievementHeroView & {
   readonly projection: DeckyXeniaNativeProjection;
   readonly readProjection: () => DeckyXeniaNativeProjection | undefined;
-  readonly standardSummary: ReactElement;
+  readonly steamDetails?: NativeAchievementHeroSteamDetails | undefined;
 }): ReactElement {
-  const enabled = useSyncExternalStore(subscribeToStyle, readBladesEnabled, readBladesEnabled);
-  const anchor = useRef<HTMLDivElement>(null);
-  const [nativeHeader, setNativeHeader] = useState<Element | null>(null);
-  const readCurrentProjection = useRef(readProjection);
-  readCurrentProjection.current = readProjection;
-  useLayoutEffect(() => {
-    const element = anchor.current;
-    if (!enabled || element === null) return;
-    return observeXeniaBladesRows(element, () => readCurrentProjection.current(), setNativeHeader);
-  }, [enabled]);
-
-  if (!enabled) return <div ref={anchor} data-ac-xenia-achievements-style="steam" style={{ marginBlock: ".5em" }}>{standardSummary}</div>;
-
+  const locale = readNativeSteamLocale();
+  const currentProjection = useRef(readProjection);
+  currentProjection.current = readProjection;
+  useLayoutEffect(() => observeXeniaBladesRows(host.pane, () => currentProjection.current()), [host.pane, locale]);
   const { earned, total } = projection.gamerscore;
   const { nAchieved, nTotal } = projection.model;
-  const status = nativeSteamText(nTotal > 0 && nAchieved === nTotal ? "badgePerfected" : "inProgress");
-  const count = nativeSteamText("xeniaBladesUnlockedCount", { earned: nAchieved, total: nTotal });
-  const percentage = nTotal > 0 ? new Intl.NumberFormat(readNativeSteamLocale(), { style: "percent" }).format(nAchieved / nTotal) : undefined;
-  const earnedScore = <strong>{formatNativeSteamNumber(earned)}</strong>;
+  const count = t("achievementProgress", { earned: nAchieved, total: nTotal }, locale);
   const score = <div data-ac-xenia-blade-score="">
     <span className="ac-xenia-score-figure">
-      {total > 0 && earnedScore}
+      <strong>{formatNativeSteamNumber(earned, locale)}</strong>
       <span className="ac-xenia-score-unit">
-        {total > 0 ? <span>/ {formatNativeSteamNumber(total)}</span> : earnedScore}
+        <span>/ {formatNativeSteamNumber(total, locale)}</span>
         <svg className="ac-xenia-score-symbol" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
           <circle cx="10" cy="10" r="10" fill="#e7e8d9" />
           <path d="M13.25 6.85C12.42 6.02 11.35 5.6 10.1 5.6C7.62 5.6 5.75 7.45 5.75 10C5.75 12.63 7.6 14.4 10.13 14.4C11.65 14.4 13.01 13.83 14.25 12.68V10.1H10.72"
@@ -370,26 +265,27 @@ export function XeniaAchievementsStyle({ projection, readProjection, standardSum
         </svg>
       </span>
     </span>
-    <span className="ac-xenia-score-label">Gamerscore</span>
+    <span className="ac-xenia-score-label">{t("xeniaGamerscore", undefined, locale)}</span>
   </div>;
+  return <NativeAchievementHero platform="blades" layout={layout} hardware={hardware} title={host.title} label={t("achievements", undefined, locale)}
+    artwork={host.artwork} artworkIsPortrait={host.portrait} portraitArtwork={steamDetails?.portraitArtwork}
+    logo={<img src={xbox360GamerscoreLogoUrl} alt="Xbox 360™" width={344} height={76} />}
+    progress={{ earned: nAchieved, total: nTotal, label: count, percent: formatNativeSteamPercent(nTotal > 0 ? nAchieved / nTotal : 0, locale) }}
+    decoration={<BladesMetalwork />} metrics={score}
+    metadata={steamDetails?.totalMinutes !== undefined && <NativeAchievementHeroPlaytime {...steamDetails} />} />;
+}
 
-  return (
-    <div ref={anchor} data-ac-xenia-achievements-style="blades">
-      <div data-ac-xenia-blade-brand=""><img src={xbox360GamerscoreLogoUrl} alt="Xbox 360™" width={344} height={76} /></div>
-      <style>{STYLE}</style>
-      {nativeHeader === null ? <div data-ac-xenia-blade-fallback="">{score}</div> : createPortal(
-        <div data-ac-xenia-blade-overview="">
-          <BladesMetalwork />
-          {score}
-          <div data-ac-xenia-blade-metrics="">
-            <div className="ac-xenia-progress-label">
-              <span>{status}</span><span aria-hidden="true">|</span><span>{count}</span>
-              {percentage !== undefined && <><span aria-hidden="true">|</span><span>{percentage}</span></>}
-            </div>
-            {nTotal > 0 && <progress aria-label={count} max={nTotal} value={nAchieved} />}
-          </div>
-        </div>, nativeHeader,
-      )}
-    </div>
-  );
+export function XeniaAchievementsStyle({ projection, readProjection, standardSummary, steamDetails, surface }: {
+  readonly projection?: DeckyXeniaNativeProjection | undefined;
+  readonly readProjection: () => DeckyXeniaNativeProjection | undefined;
+  readonly standardSummary?: ReactElement | undefined;
+  readonly steamDetails?: NativeAchievementHeroSteamDetails;
+  readonly surface?: NativeAchievementHeroSurface;
+}): ReactElement | null {
+  const enabled = useSyncExternalStore(preference.subscribe, preference.read, preference.read);
+  if (!enabled) return standardSummary === undefined ? null
+    : <div data-ac-xenia-achievements-style="steam" style={{ marginBlock: ".5em" }}>{standardSummary}</div>;
+  return <AttachedNativeAchievementHero platform="blades" style={style} surface={surface}
+    render={view => projection === undefined ? null
+      : <XeniaBladesHeroContent {...view} projection={projection} readProjection={readProjection} steamDetails={steamDetails} />} />;
 }

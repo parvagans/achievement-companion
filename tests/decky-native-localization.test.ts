@@ -6,7 +6,7 @@ import {
 } from "../src/core/settings";
 import { createDeckySettingsStore, readDeckySettings, saveDeckySettings } from "../src/platform/decky/decky-settings";
 import {
-  formatNativeSteamDate, formatNativeSteamNumber, nativeSteamPlayerCount,
+  formatNativeSteamDate, formatNativeSteamNumber, formatQamDuration, formatQamRecentActivityInterval, nativeSteamPlayerCount,
   nativeSteamPlural, nativeSteamText, readNativeSteamLocale,
 } from "../src/platform/decky/native-localization";
 import { english } from "../src/platform/decky/native-localization/en";
@@ -58,6 +58,18 @@ test("translated catalogs cover all English messages and interpolation fields", 
   assert.equal(nativeSteamText("gameGuides", { title: "Test {count} & Co." }, "de"), "Guides zu „Test {count} & Co.“");
   assert.equal(nativeSteamText("gameGuides", { title: "Test {count} & Co." }, "es"), "Guías de «Test {count} & Co.»");
   assert.equal(nativeSteamText("gameGuides", { title: "Test {count} & Co." }, "ru"), "Руководства для «Test {count} & Co.»");
+});
+
+test("the PlayStation Play bar, PS5 style, and account dialog use the active native locale", () => {
+  for (const locale of ["de", "es", "pl", "ru"] as const) {
+    for (const key of ["psnOnlineId", "psnTrophies", "psnGameTitle", "psnFindSets", "psnRefresh", "psnRefreshHelp",
+      "psnSignIn", "psnSessionExpired", "psnConnectFailed", "psnUnlink", "psnNoProgress", "ps5Style"] as const) {
+      assert.notEqual(nativeSteamText(key, undefined, locale), english[key], `${locale}:${key}`);
+    }
+    const linked = nativeSteamText("psnLinkedTitle", { title: "Grand Theft Auto VI" }, locale);
+    assert.match(linked, /Grand Theft Auto VI/u);
+    assert.doesNotMatch(linked, /\{title\}/u);
+  }
 });
 
 test("Polish numbers, dates, and plural rules handle typical Steam game counts", () => {
@@ -159,11 +171,20 @@ test("native Steam language preference persists and overrides the host on an exi
   assert.equal(resolveDeckyGamePageAchievementBadgePresentation(summary)?.countLabel, "2 / 8");
   assert.equal(nativeSteamText("guides"), german.guides);
   assert.equal(formatNativeSteamNumber(1234.5), "1.234,5");
+  assert.equal(nativeSteamText("qamProviderSettings"), "Anbieter-Einstellungen");
+  assert.equal(formatQamRecentActivityInterval("7d"), "7 Tage");
+
+  assert.equal(await saveDeckySettings({ ...readDeckySettings(), nativeSteamLanguage: "pl" }), true);
+  assert.equal(nativeSteamText("qamBadgeSize"), "Rozmiar odznaki");
+  assert.equal(nativeSteamText("qamCheckUpdates"), "Sprawdź aktualizacje");
+  assert.equal(formatQamDuration(4, "week"), "4 tygodnie");
+  assert.equal(formatQamDuration(12, "week"), "12 tygodni");
 
   assert.equal(await saveDeckySettings({ ...readDeckySettings(), nativeSteamLanguage: "en" }), true);
   assert.equal(readNativeSteamLocale(host("pl-PL")), "en");
   assert.equal(await saveDeckySettings({ ...readDeckySettings(), nativeSteamLanguage: "auto" }), true);
   assert.equal(readNativeSteamLocale(host("pl-PL")), "pl");
   assert.equal(readNativeSteamLocale(), "en");
+  assert.equal(nativeSteamText("qamCheckUpdates"), "Check for Updates");
   assert.equal(parseAchievementCompanionSettings('{"nativeSteamLanguage":"invalid"}').nativeSteamLanguage, "auto");
 });

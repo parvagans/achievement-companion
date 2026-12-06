@@ -230,6 +230,45 @@ class Rpcs3TrophyTests(unittest.TestCase):
   def load(self, steam_id=_STEAM_USER, app_id=_APP_ID):
     return load_rpcs3_shortcut_trophies(str(app_id), steam_id, home=self.home)
 
+  def test_toast_setup_targets_the_verified_per_game_config(self):
+    general = self.config / "config.yml"
+    general.write_text("Miscellaneous:\n  Show trophy popups: false\n", encoding="utf-8")
+    custom = self.config / "custom_configs" / f"config_{_SERIAL}.yml"
+    custom.parent.mkdir()
+    custom.write_text("Miscellaneous:\n  Show trophy popups: true\n", encoding="utf-8")
+    edits = []
+    result = load_rpcs3_shortcut_trophies(str(_APP_ID), _STEAM_USER, home=self.home,
+                                         configure_popup=lambda path, kind: edits.append((path, kind)) or "ready")
+    self.assertEqual(result, {"status": "ready"})
+    self.assertEqual(edits, [(custom, "rpcs3")])
+
+  def test_toast_requires_popups_disabled_and_watches_progress_revisions(self):
+    def toast(revision=""):
+      return load_rpcs3_shortcut_trophies(str(_APP_ID), _STEAM_USER, home=self.home, toast_revision=revision)
+
+    self.assertEqual(toast(), {"status": "disabled"})
+    (self.config / "config.yml").write_text("Miscellaneous:\n  Show trophy popups: false\n", encoding="utf-8")
+    first = toast()
+    self.assertEqual(first["status"], "ready")
+    self.assertEqual(first["achievements"][1], {
+      "id": f"{_SET}:1", "title": "Hidden Trophy", "grade": "gold", "unlocked": False,
+    })
+    self.assertNotIn("iconUrl", first["achievements"][0])
+    self.assertEqual(toast(first["revision"]), {"status": "unchanged"})
+    (self.trophies / "TROPUSR.DAT").write_bytes(_progress((True, True, True), timestamp=_UNLOCKED_AT + 20))
+    with patch.object(rpcs3_trophies.time, "time", return_value=_UNLOCKED_AT + 21):
+      changed = toast(first["revision"])
+    self.assertEqual(changed["source"], first["source"])
+    self.assertNotEqual(changed["revision"], first["revision"])
+    self.assertEqual(changed["achievements"][1]["title"], "Secret trophy")
+    self.assertTrue(changed["achievements"][1]["iconUrl"].startswith("data:image/png;base64,"))
+
+    custom = self.config / "custom_configs" / f"config_{_SERIAL}.yml"
+    custom.parent.mkdir()
+    custom.write_text("Miscellaneous:\n  Show trophy popups: true\n", encoding="utf-8")
+    self.assertEqual(toast(changed["revision"]), {"status": "disabled"})
+    custom.write_text("Miscellaneous:\n  Show trophy popups: *popup\n", encoding="utf-8")
+    self.assertEqual(toast(), {"status": "unavailable"})
 
   def load_iso(self, steam_id=_STEAM_USER):
     with patch.object(rpcs3_trophies, "_SYSTEM_PYTHON", Path(sys.executable)):

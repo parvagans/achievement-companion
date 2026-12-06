@@ -64,7 +64,8 @@ export function DeckyCompactGameOverviewActions({
   ];
   const label: ReactNode = <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>Actions <span aria-hidden="true">▾</span></span>;
 
-  return <Focusable flow-children="left-right" noFocusRing tabIndex={-1} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(104px, auto)", gap: 7, width: "100%", minWidth: 0 }}>
+  return <Focusable flow-children="left-right" noFocusRing tabIndex={-1} data-ac-game-overview-actions
+    style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(var(--ac-game-actions-width, 104px), auto)", gap: 7, width: "100%", minWidth: 0 }}>
     <DeckySteamCompactAction
       ariaLabel="View game achievements"
       elementRef={(node) => { achievementsRef.current = node; }}

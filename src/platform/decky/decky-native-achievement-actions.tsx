@@ -1,10 +1,11 @@
 import { nativeSteamText as t } from "./native-localization";
 import { afterPatch, createModuleMapping, GamepadButton, type GamepadEvent, type Patch } from "@decky/ui";
-import { cloneElement, createElement, Fragment, isValidElement, type ReactElement, type ReactNode } from "react";
+import { cloneElement, createElement, Fragment, isValidElement, useCallback, useLayoutEffect, useRef, type ReactElement, type ReactNode, type Ref } from "react";
 import type { RetroAchievementsAchievementMode } from "@core/settings";
 import { pinAchievement, readPinnedAchievement, subscribeToPinnedAchievementChanges, unpinAchievement, useDeckyGameOverviewPreferences } from "./decky-game-overview-preferences";
 import { createUpNextPinToggleAction } from "./decky-up-next-pin-action";
 import { nativeRaPinSetter, readNativeRowNavigationNode } from "./decky-native-achievement-navigation-node";
+import { openNativeSteamAchievements, restoreNativeAchievementJumpReturn } from "./decky-native-achievement-jump";
 
 export interface NativeAchievementRow {
   readonly strID: string;
@@ -121,21 +122,48 @@ function NativeMyAchievementRow({ control, row, appId, resolveTarget, style }: {
   return withPinControl(cloneElement(control, { style, "data-ac-native-locked-achievement": true }), resolveTarget, appId, row);
 }
 
+function NativeYourStuffAchievement({ control, appId, id, row, resolveTarget }: {
+  readonly control: NativeElement; readonly appId: number; readonly id: string;
+  readonly row: unknown; readonly resolveTarget: ResolvePinTarget;
+}): ReactElement {
+  const origin = useRef<HTMLElement | null>(null);
+  const nativeRef = (control as NativeElement & { ref?: Ref<HTMLElement> }).ref;
+  const ref = useCallback((element: HTMLElement | null) => {
+    origin.current = element;
+    if (typeof nativeRef === "function") nativeRef(element);
+    else if (nativeRef != null) (nativeRef as { current: HTMLElement | null }).current = element;
+  }, [nativeRef]);
+  useLayoutEffect(() => restoreNativeAchievementJumpReturn(origin.current, appId, "your-stuff", id), [appId, id]);
+  const open = (event?: { preventDefault?(): void; stopPropagation?(): void }): void => {
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
+    openNativeSteamAchievements({ appId, targetId: id, origin: origin.current, surface: "your-stuff", originKey: id });
+  };
+  const tile = cloneElement(control, { ref, onActivate: open, onClick: open });
+  return lockedAchievement(row) ? withPinControl(tile, resolveTarget, appId, row) : tile;
+}
+
+function createNativeYourStuffCarouselWrapper(resolveTarget: ResolvePinTarget) {
+  const wrapTile = wrapNativeRenderer((rendered, props) => {
+    const appId = props["appid"];
+    const row = props["achievement"];
+    const identity = row as { strID?: unknown; api_name?: unknown } | undefined;
+    const id = identity?.strID ?? identity?.api_name;
+    return typeof appId === "number" && typeof id === "string" && id.length > 0
+      && isValidElement<Record<string, unknown>>(rendered)
+      && (rendered.props["focusable"] === true || typeof rendered.props["onClick"] === "function")
+      ? <NativeYourStuffAchievement appId={appId} control={rendered} id={id} row={row} resolveTarget={resolveTarget} /> : rendered;
+  });
+  return wrapNativeRenderer((rendered) => mapNativeChildren(rendered, (node) =>
+    typeof node.props["onFocus"] === "function" && typeof node.props["detailed"] === "boolean" && node.props["achievement"] != null
+      ? wrapTile(node) : node));
+}
+
 export function installNativeYourStuffAchievementActions(
   resolveTarget: ResolvePinTarget,
   renderSummary?: (appId: number) => ReactElement | null | undefined,
 ): Patch[] {
-  const wrapTile = wrapNativeRenderer((rendered, props) => {
-    const appId = props["appid"];
-    const row = props["achievement"];
-    return typeof appId === "number" && lockedAchievement(row)
-      && isValidElement<Record<string, unknown>>(rendered) && rendered.props["focusable"] === true
-      ? withPinControl(rendered, resolveTarget, appId, row) : rendered;
-  });
-  const wrapCarousel = wrapNativeRenderer((rendered) => mapNativeChildren(rendered, (node) =>
-    typeof node.props["onFocus"] === "function" && typeof node.props["detailed"] === "boolean" && lockedAchievement(node.props["achievement"])
-      ? wrapTile(node) : node));
-
+  const wrapCarousel = createNativeYourStuffCarouselWrapper(resolveTarget);
   // The native achievement section, hover tile and remainder action share this module.
   const modules = createModuleMapping((module: unknown) => typeof module === "object" && module !== null
     && Object.values(module).some((value) => typeof value === "function" && String(value).includes(".RemainderContainer") && String(value).includes("nRemaining")));
@@ -173,21 +201,24 @@ export function installNativeYourStuffAchievementActions(
 export function installNativeQueryYourStuffSummary(
   section: unknown,
   renderSummary: (appId: number) => ReactElement | undefined,
+  resolveTarget: ResolvePinTarget,
 ): Patch | undefined {
   if (typeof section !== "object" || section === null) return undefined;
   const renderer = Object.getOwnPropertyDescriptor(section, "type");
   if (renderer?.writable !== true || typeof renderer.value !== "function") return undefined;
+  const wrapCarousel = createNativeYourStuffCarouselWrapper(resolveTarget);
   return afterPatch(section as { type: SteamRenderer }, "type", ([props], rendered) => {
     const highlight = props?.["highlight"];
     if (!isValidElement<{ appid?: unknown; summary?: { achievable?: unknown } }>(highlight)) return rendered;
     const { appid, summary } = highlight.props;
     if (typeof appid !== "number" || summary?.achievable === undefined) return rendered;
     let caption = renderSummary(appid);
-    if (caption === undefined) return rendered;
     return mapNativeChildren(rendered, (node) => {
-      if (caption === undefined || node.props["appid"] !== appid
+      if (node.props["appid"] !== appid
         || !Array.isArray(node.props["achievements"]) || typeof node.props["onRequestPriority"] !== "function") return node;
-      const firstRail = createElement(Fragment, node.key === null ? null : { key: node.key }, caption, node);
+      const carousel = wrapCarousel(node);
+      if (caption === undefined) return carousel;
+      const firstRail = createElement(Fragment, node.key === null ? null : { key: node.key }, caption, carousel);
       caption = undefined;
       return firstRail;
     });

@@ -13,17 +13,19 @@ export type NativeUpNextPresentation = keyof typeof NATIVE_UP_NEXT_PREVIEW_LAYOU
 const clamp = (lines: number): CSSProperties => ({ display: "-webkit-box", WebkitLineClamp: lines, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" });
 
 /** Page-local, noninteractive presentation; sizes track Steam's logical viewport rather than fullscreen cards. */
-export function DeckyNativeUpNextPreviewCard({ target, presentation, elementRef, style }: {
+export function DeckyNativeUpNextPreviewCard({ target, presentation, elementRef, style, onClick }: {
   readonly target: GameOverviewSuggestion;
   readonly presentation: NativeUpNextPresentation;
   readonly elementRef?: ((element: HTMLDivElement | null) => void) | undefined;
   readonly style?: CSSProperties;
+  readonly onClick?: (() => void) | undefined;
 }): JSX.Element {
   const layout = NATIVE_UP_NEXT_PREVIEW_LAYOUT[presentation];
   const { achievement } = target;
   return <div ref={elementRef} data-ac-native-up-next-preview={target.pinned ? "pinned" : "automatic"} data-ac-up-next-presentation={presentation}
     role="note" aria-label={t(target.pinned ? "pinnedPreviewAction" : "previewAction", { name: achievement.title })}
-    style={{ width: "100%", padding: layout.padding, boxSizing: "border-box", pointerEvents: "none", userSelect: "none",
+    onClick={onClick === undefined ? undefined : (event) => { event.stopPropagation(); onClick(); }}
+    style={{ width: "100%", padding: layout.padding, boxSizing: "border-box", pointerEvents: onClick === undefined ? "none" : "auto", cursor: onClick === undefined ? undefined : "pointer", userSelect: "none",
       borderRadius: surface.radius, border: `1px solid ${surface.border}`, background: surface.background, color: surface.color, fontFamily: surface.fontFamily, ...style }}>
     <div style={{ display: "grid", gridTemplateColumns: `${layout.icon}px minmax(0,1fr)`, alignItems: "center", gap: 7 }}>
       {achievement.badgeImageUrl ? <DeckyAchievementArtwork src={achievement.badgeImageUrl} size={layout.icon} />

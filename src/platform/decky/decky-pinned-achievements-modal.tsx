@@ -25,6 +25,7 @@ import { readDeckySettings } from "./decky-settings";
 import { DeckyPinnedAchievementCard, pinnedCompletionModeLabel } from "./decky-pinned-achievement-card";
 import { achievementCompanionQamTheme as theme, getQamCompactFocusControlStyle } from "./decky-qam-theme";
 import { useDeckyVisualFocusState } from "./decky-visual-focus-state";
+import { openNativeSteamAchievements, type NativeAchievementDestination } from "./decky-native-achievement-jump";
 
 const resolveMetadata = createPinnedMetadataResolver({
   read: (pin) => readDeckyCompactGameState(pin.providerId, pin.gameId)
@@ -67,9 +68,11 @@ const nativeTabStyle: CSSProperties = {
   flex: "1 1 0", minHeight: 38, display: "grid", placeItems: "center", padding: "0 8px", textAlign: "center",
 };
 
-export function PinnedAchievementsContent({ initialProvider, focusGameId, focusCloseButton, onDetails, native = false, locale = "en" }: {
+export function PinnedAchievementsContent({ initialProvider, focusGameId, focusCloseButton, onDetails, resolveNativeTarget, onOpenNative, native = false, locale = "en" }: {
   initialProvider: string; focusGameId?: string; focusCloseButton: () => boolean;
   onDetails: (pin: SavedPinnedAchievement, snapshot: GameDetailSnapshot) => void;
+  resolveNativeTarget?: ((pin: SavedPinnedAchievement) => NativeAchievementDestination | undefined) | undefined;
+  onOpenNative?: ((pin: SavedPinnedAchievement) => void) | undefined;
   native?: boolean;
   locale?: NativeSteamLocale;
 }): JSX.Element {
@@ -184,6 +187,7 @@ export function PinnedAchievementsContent({ initialProvider, focusGameId, focusC
         const state = metadata[key(pin)];
         const snapshot = state?.data;
         const achievement = snapshot?.achievements.find((item) => item.achievementId === pin.achievementId);
+        const hasNativeTarget = resolveNativeTarget?.(pin) !== undefined;
         const scroll = (): void => { const node = controls.current.get(entryKey(pin)); if (node && viewport.current) {
           const view = viewport.current.getBoundingClientRect(), article = node.closest("article")!.getBoundingClientRect();
           const box = article.height <= view.height ? article : node.getBoundingClientRect();
@@ -198,7 +202,8 @@ export function PinnedAchievementsContent({ initialProvider, focusGameId, focusC
               else if (focusCloseButton()) { event.preventDefault(); event.stopPropagation(); }
             }
           }} style={{ display: "flex", gap: 8 }}>
-            {achievement && snapshot ? <>
+            {hasNativeTarget ? <Action label={translate("viewAchievements")} activate={() => onOpenNative?.(pin)}
+              elementRef={(node) => { if (node) controls.current.set(entryKey(pin), node); }} onFocused={scroll} /> : achievement && snapshot ? <>
               <Action label={translate("details")} activate={() => onDetails(pin, snapshot)} elementRef={(node) => { if (node) controls.current.set(entryKey(pin), node); }} onFocused={scroll} />
             </> : null}
             <Action label={translate("unpin")} activate={() => {
@@ -219,7 +224,7 @@ export function PinnedAchievementsContent({ initialProvider, focusGameId, focusC
                 }
               });
             }}
-              {...(!achievement ? { elementRef: (node: HTMLDivElement | null) => { if (node) controls.current.set(entryKey(pin), node); } } : {})} onFocused={scroll} />
+              {...(!achievement && !hasNativeTarget ? { elementRef: (node: HTMLDivElement | null) => { if (node) controls.current.set(entryKey(pin), node); } } : {})} onFocused={scroll} />
           </Focusable>
         } />;
       })}
@@ -305,13 +310,25 @@ function NativePinnedAchievementDetails({ model, completionMode, locale }: {
   </div>;
 }
 
-export function openDeckyNativePinnedAchievementsModal(args: OpenArgs & { readonly locale?: NativeSteamLocale }): void {
+export function openDeckyNativePinnedAchievementsModal(args: OpenArgs & {
+  readonly locale?: NativeSteamLocale;
+  readonly resolveNativeTarget?: (pin: SavedPinnedAchievement) => NativeAchievementDestination | undefined;
+}): void {
   const locale = args.locale ?? readNativeSteamLocale();
   const closeLabel = t("close", undefined, locale);
   let handoff = false;
   openDeckyStandardModal({ title: t("pinnedAchievements", undefined, locale), closeLabel, viewportSafe: true, stabilizeCloseFocus: true,
     renderContent: (closeModal, focusCloseButton) => <PinnedAchievementsContent native locale={locale} initialProvider={args.providerId}
       {...(args.focusGameId ? { focusGameId: args.focusGameId } : {})} focusCloseButton={focusCloseButton}
+      resolveNativeTarget={args.resolveNativeTarget}
+      onOpenNative={(pin) => {
+        if (handoff || !currentAccount(pin)) return;
+        const destination = args.resolveNativeTarget?.(pin);
+        if (destination === undefined) return;
+        handoff = true;
+        closeModal();
+        openNativeSteamAchievements(destination);
+      }}
       onDetails={(pin, snapshot) => {
         if (handoff || !currentAccount(pin)) return;
         const model = buildDeckyAchievementModalModel(snapshot, pin.achievementId, pin.completionMode, t("descriptionUnavailable", undefined, locale));

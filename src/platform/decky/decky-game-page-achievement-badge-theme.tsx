@@ -8,6 +8,7 @@ import steamIconUrl from "./assets/steam.svg";
 import infoIconUrl from "./assets/info.svg";
 import ps3IconUrl from "./assets/achievement-badge/ps3.svg";
 import ps4IconUrl from "./assets/achievement-badge/ps4.svg";
+import ps5IconUrl from "./assets/achievement-badge/ps5.svg";
 import xbox360IconUrl from "./assets/achievement-badge/xbox-360.svg";
 import { DeckyGameStatusIcon } from "./decky-game-status-icon";
 import { badgeStatusTextSlotStyle, DeckyGamePageBadgeStatusText } from "./decky-game-page-achievement-badge-status-text";
@@ -55,6 +56,7 @@ export function resolveDeckyGamePageAchievementBadgeProviderIconUrl(
   if (variant === "loading" || provider === undefined) return infoIconUrl;
   if (provider === "rpcs3") return ps3IconUrl;
   if (provider === "shadps4") return ps4IconUrl;
+  if (provider === "ps5") return ps5IconUrl;
   if (provider === "xenia") return xbox360IconUrl;
   return provider === "steam" ? steamIconUrl : RETROACHIEVEMENTS_PROVIDER_ICON_SRC;
 }
@@ -265,7 +267,7 @@ export function DeckyGamePageAchievementBadgeVisual({
   const dimensions = GAME_PAGE_BADGE_DIMENSIONS[size];
   const { provider, variant, statusLabel } = presentation;
   const providerIconUrl = resolveDeckyGamePageAchievementBadgeProviderIconUrl(provider, variant);
-  const isConsole = provider === "rpcs3" || provider === "shadps4" || provider === "xenia";
+  const isConsole = provider === "rpcs3" || provider === "shadps4" || provider === "xenia" || provider === "ps5";
   const statusScale = variant === "loading" && statusLabel.length >= 12 ? .62
     : isConsole && statusLabel.length >= 9 ? .8 : undefined;
 
