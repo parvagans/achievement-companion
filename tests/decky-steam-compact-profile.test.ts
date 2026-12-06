@@ -232,7 +232,9 @@ test("provider and Steam use explicit native entry scopes without changing Retro
 
   assert.doesNotMatch(retroProfileEntrySource, /navEntryPreferPosition|preferredFocus/u);
 
-  assert.match(providerLauncherSource, /onActivate=\{onClick\}/u);
+  assert.match(providerLauncherSource, /<DeckyQamProviderMenuRow[\s\S]*onSelect=\{onClick\}/u);
+  const providerMenuRow = readFileSync("src/platform/decky/decky-qam-provider-menu-row.tsx", "utf8");
+  assert.match(providerMenuRow, /<Focusable[\s\S]*onActivate=\{onSelect\}/u);
   assert.match(steamActionSource, /onCancel=\{onCancel\}/u);
   assert.match(retroProfileEntrySource, /onCancel=\{\(\) => \{/u);
 });
