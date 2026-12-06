@@ -120,6 +120,95 @@ class ShadPs4ShortcutTests(unittest.TestCase):
   def load(self, account_id: int = 1234) -> dict:
     return shadps4.load_shadps4_shortcut_trophies(str(_APP_ID), str(_STEAM_BASE + account_id), home=self.home)
 
+  def test_toasts_check_popup_settings_then_read_only_new_progress(self) -> None:
+    self.shortcut()
+    def toast(revision=""):
+      return shadps4.load_shadps4_shortcut_trophies(
+        str(_APP_ID), str(_STEAM_BASE + 1234), home=self.home, toast_revision=revision,
+      )
+
+    self.assertEqual(toast(), {"status": "disabled"})
+    config = self.root / "config.json"
+    config.write_text(json.dumps({"General": {"trophy_popup_disabled": True}}), encoding="utf-8")
+    first = toast()
+    self.assertEqual(first["status"], "ready")
+    self.assertEqual(len(first["achievements"]), 2)
+    self.assertEqual(first["achievements"][1]["title"], "Hidden Trophy")
+    with patch.object(shadps4, "read_shadps4_trophy_sets", side_effect=AssertionError("unchanged progress was reread")):
+      self.assertEqual(toast(first["revision"]), {"status": "unchanged"})
+    progress = self.root / "home/1000/trophy" / f"{_FIRST_SET}.xml"
+    progress.write_text(progress.read_text(encoding="utf-8").replace(
+      'ttype="G"', 'ttype="G" unlockstate="true" timestamp="1730000001"',
+    ), encoding="utf-8")
+    updated = toast(first["revision"])
+    self.assertEqual(updated["status"], "ready")
+    self.assertEqual(updated["source"], first["source"])
+    self.assertNotEqual(updated["revision"], first["revision"])
+    self.assertEqual(updated["achievements"][1]["title"], "Secret")
+    self.assertEqual(updated["achievements"][1]["unlockedAt"], 1730000001)
+
+  def test_toast_gate_respects_per_game_and_core_launch_overrides(self) -> None:
+    core = self.home / "shadps4"
+    core.write_bytes(b"fixture")
+    config = self.root / "config.json"
+    config.write_text(json.dumps({"General": {"trophy_popup_disabled": True}}), encoding="utf-8")
+    custom = self.root / "custom_configs/CUSA00123.json"
+    custom.parent.mkdir()
+    custom.write_text(json.dumps({"General": {"trophy_popup_disabled": False}}), encoding="utf-8")
+
+    def read(flags):
+      self.shortcut(exe=f'"{core}"', options=f'{flags} -g "{self.game}"')
+      return shadps4.load_shadps4_shortcut_trophies(
+        str(_APP_ID), str(_STEAM_BASE + 1234), home=self.home, toast_revision="",
+      )["status"]
+
+    self.assertEqual(read(""), "disabled")
+    self.assertEqual(read("--config-global"), "ready")
+    self.assertEqual(read("--config-clean --config-global"), "ready")
+    self.assertEqual(read("--config-clean"), "disabled")
+    config.write_text("{}", encoding="utf-8")
+    custom.write_text(json.dumps({"General": {"trophy_popup_disabled": True}}), encoding="utf-8")
+    self.assertEqual(read(""), "ready")
+    self.assertEqual(read("--config-global"), "disabled")
+
+  def test_toast_gate_uses_current_notification_setting_and_ignores_stale_trophy_keys(self) -> None:
+    self.shortcut()
+    config = self.root / "config.json"
+    custom = self.root / "custom_configs/CUSA00123.json"
+    custom.parent.mkdir()
+
+    def write(path, **general):
+      path.write_text(json.dumps({"General": general}), encoding="utf-8")
+
+    def toast():
+      return shadps4.load_shadps4_shortcut_trophies(
+        str(_APP_ID), str(_STEAM_BASE + 1234), home=self.home, toast_revision="",
+      )["status"]
+
+    write(config, notification_popup_disabled=False, trophy_popup_disabled=True)
+    write(custom, trophy_popup_disabled=True)
+    self.assertEqual(toast(), "disabled")
+    write(custom, notification_popup_disabled=True)
+    self.assertEqual(toast(), "ready")
+    write(config, notification_popup_disabled=True)
+    write(custom, notification_popup_disabled=False)
+    self.assertEqual(toast(), "disabled")
+    write(config, notification_side="right", trophy_popup_disabled=True)
+    write(custom)
+    self.assertEqual(toast(), "disabled")
+
+  def test_toast_setup_identifies_the_shared_switch_before_editing(self) -> None:
+    self.shortcut()
+    config = self.root / "config.json"
+    config.write_text(json.dumps({"General": {"notification_popup_disabled": False}}), encoding="utf-8")
+    edits = []
+    result = shadps4.load_shadps4_shortcut_trophies(
+      str(_APP_ID), str(_STEAM_BASE + 1234), home=self.home,
+      configure_popup=lambda path, kind: edits.append((path, kind)) or "consent-required",
+    )
+    self.assertEqual(result, {"status": "consent-required"})
+    self.assertEqual(edits, [(config, "shadps4-notifications")])
+
   def test_uses_the_steam_rom_manager_desktop_target_and_current_trophy_profile(self) -> None:
     desktop = self.emudeck / "roms/ps4/shortcuts/category/An arbitrary Steam label.desktop"
     desktop.parent.mkdir(parents=True)

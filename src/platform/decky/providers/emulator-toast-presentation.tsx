@@ -5,26 +5,32 @@ import { nativeSteamText } from "../native-localization";
 import { emulatorToastDurationMs, emulatorToastGapMs, placeEmulatorToast, silentSteamToastType } from "./emulator-achievement-toast";
 
 const layouts = {
-  xenia: { width: 420, position: "bottom-center" },
-  rpcs3: { width: 328, position: "top-right" },
+  xenia: { width: 420, position: "bottom-center", leftInset: "16px", rightInset: "16px" },
+  // The left-aligned Steam notification window adds 20 CSS px before the card.
+  rpcs3: { width: 328, position: "top-right", leftInset: "calc(5vw - 20px)", rightInset: "5vw" },
+  shadps4: { width: 350, position: "top-left", leftInset: "-20px", rightInset: "0px" },
+  pcsx2: { width: 360, position: "top-right", leftInset: "8px", rightInset: "16px" },
 } as const;
 const sizeScales = { small: .82, medium: 1, large: 1.18 } as const;
 
-export function getEmulatorToastLayout(platform: EmulatorToastConsole, settings: Pick<EmulatorToastPreferences, "position" | "size">) {
-  const { width, position: defaultPosition } = layouts[platform];
-  const position = settings.position === "default" ? defaultPosition : settings.position;
+export function getEmulatorToastLayout(
+  platform: EmulatorToastConsole, settings: Pick<EmulatorToastPreferences, "position" | "size">, source = platform,
+) {
+  const { width, leftInset, rightInset } = layouts[platform];
+  const position = settings.position === "default" ? layouts[source].position : settings.position;
   const scale = sizeScales[settings.size];
   const [vertical, horizontal] = position.split("-");
   const center = horizontal === "center";
+  const margin = center ? "24px" : platform === "rpcs3" ? "max(32px, 5vw)" : "32px";
   return {
     scale,
     rules: `
-      left: ${center ? "50%" : horizontal === "left" ? "16px" : "auto"} !important;
-      right: ${horizontal === "right" ? "16px" : "auto"} !important;
+      left: ${center ? "50%" : horizontal === "left" ? leftInset : "auto"} !important;
+      right: ${horizontal === "right" ? rightInset : "auto"} !important;
       top: ${vertical === "top" ? "16px" : "auto"} !important;
       bottom: ${vertical === "bottom" ? "28px" : "auto"} !important;
       translate: ${center ? "-50% 0" : "none"};
-      width: min(${Math.round(width * scale)}px, calc(100vw - ${center ? 24 : 32}px)) !important;
+      width: min(${Math.round(width * scale)}px, calc(100vw - ${margin})) !important;
       height: ${Math.round(76 * scale)}px !important;
       margin: 0 !important;
     `,
@@ -47,8 +53,9 @@ export async function resolveEmulatorToastSound(
     const clip = await loadClip("get_emulator_toast_sound", platform);
     if (clip) return clip;
   }
-  if (platform === "rpcs3") return await loadClip("get_rpcs3_unlock_chime") ?? "chime";
-  return await loadClip("get_xenia_unlock_chime") ?? "steam";
+  if (platform === "xenia") return await loadClip("get_xenia_unlock_chime") ?? "steam";
+  if (platform === "pcsx2") return "chime";
+  return await loadClip("get_rpcs3_unlock_chime") ?? "chime";
 }
 
 export function emulatorToastSoundOptions(sound: ToastSound) {

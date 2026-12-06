@@ -63,10 +63,11 @@ export const EMULATOR_TOAST_POSITIONS = ["default", ...GAME_PAGE_ACHIEVEMENT_BAD
 export type EmulatorToastPosition = (typeof EMULATOR_TOAST_POSITIONS)[number];
 export const EMULATOR_TOAST_SIZES = ["small", "medium", "large"] as const;
 export type EmulatorToastSize = (typeof EMULATOR_TOAST_SIZES)[number];
-export const EMULATOR_TOAST_CONSOLES = ["xenia", "rpcs3"] as const;
+export const EMULATOR_TOAST_CONSOLES = ["xenia", "rpcs3", "shadps4", "pcsx2"] as const;
 export type EmulatorToastConsole = (typeof EMULATOR_TOAST_CONSOLES)[number];
 
 export interface EmulatorToastPreferences {
+  readonly style?: EmulatorToastConsole | undefined;
   readonly sound: EmulatorToastSound;
   readonly position: EmulatorToastPosition;
   readonly size: EmulatorToastSize;
@@ -110,6 +111,7 @@ export interface AchievementCompanionSettings {
   readonly theme: AchievementCompanionTheme;
   readonly nativeSteamLanguage: NativeSteamLanguage;
   readonly emulatorToastMode: EmulatorToastMode;
+  readonly allowShadPs4NotificationMute: boolean;
   readonly emulatorToastByConsole: Readonly<Record<EmulatorToastConsole, EmulatorToastPreferences>>;
   readonly recentAchievementsCount: AchievementCompanionCount;
   readonly recentlyPlayedCount: AchievementCompanionCount;
@@ -142,7 +144,11 @@ export const DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS: AchievementCompanionSetting
   theme: "ac-blue",
   nativeSteamLanguage: "auto",
   emulatorToastMode: "off",
-  emulatorToastByConsole: { xenia: defaultEmulatorToastPreferences, rpcs3: defaultEmulatorToastPreferences },
+  allowShadPs4NotificationMute: false,
+  emulatorToastByConsole: {
+    xenia: defaultEmulatorToastPreferences, rpcs3: defaultEmulatorToastPreferences, shadps4: defaultEmulatorToastPreferences,
+    pcsx2: defaultEmulatorToastPreferences,
+  },
   recentAchievementsCount: 5,
   recentlyPlayedCount: 5,
   showCompletionProgressSubsets: true,
@@ -299,10 +305,12 @@ function normalizeGamePageAchievementBadgeColors(value: unknown): GamePageAchiev
 function normalizeEmulatorToastPreferences(value: unknown): EmulatorToastPreferences {
   if (!isRecord(value)) return defaultEmulatorToastPreferences;
   const soundName = normalizeOptionalString(value["customSoundName"]);
+  const style = EMULATOR_TOAST_CONSOLES.find(option => option === value["style"]);
   return {
     sound: EMULATOR_TOAST_SOUNDS.find(option => option === value["sound"]) ?? defaultEmulatorToastPreferences.sound,
     position: EMULATOR_TOAST_POSITIONS.find(option => option === value["position"]) ?? defaultEmulatorToastPreferences.position,
     size: EMULATOR_TOAST_SIZES.find(option => option === value["size"]) ?? defaultEmulatorToastPreferences.size,
+    ...(style === undefined ? {} : { style }),
     ...(soundName === undefined ? {} : { customSoundName: soundName.slice(0, 255) }),
   };
 }
@@ -330,10 +338,13 @@ export function normalizeAchievementCompanionSettings(
       ?? DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.nativeSteamLanguage,
     emulatorToastMode: EMULATOR_TOAST_MODES.find((option) => option === value["emulatorToastMode"])
       ?? DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.emulatorToastMode,
+    allowShadPs4NotificationMute: value["allowShadPs4NotificationMute"] === true,
     emulatorToastByConsole: isRecord(consoleToasts) ? {
       xenia: normalizeEmulatorToastPreferences(consoleToasts["xenia"]),
       rpcs3: normalizeEmulatorToastPreferences(consoleToasts["rpcs3"]),
-    } : { xenia: legacyToast, rpcs3: legacyToast },
+      shadps4: normalizeEmulatorToastPreferences(consoleToasts["shadps4"]),
+      pcsx2: normalizeEmulatorToastPreferences(consoleToasts["pcsx2"]),
+    } : { xenia: legacyToast, rpcs3: legacyToast, shadps4: defaultEmulatorToastPreferences, pcsx2: defaultEmulatorToastPreferences },
     recentAchievementsCount: normalizeCount(
       value["recentAchievementsCount"],
       DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.recentAchievementsCount,

@@ -19,7 +19,8 @@ import {
 } from "./credentials-help";
 import { detectDeckyCurrentSteamId64 } from "./identity";
 import { getSteamApiLanguageLabel, isSteamApiLanguageCode, normalizeSteamApiLanguageCode, STEAM_API_LANGUAGES } from "./languages";
-import { DeckyNativeProviderAccountFields } from "../../decky-native-provider-account-fields";
+import { DeckyNativeProviderAccountFields, getDeckyNativeAccountSaveMessage } from "../../decky-native-provider-account-fields";
+import { nativeSteamText as t } from "../../native-localization";
 import { steamRecipes, steamTheme } from "../../steam-theme";
 
 export interface DeckySteamProviderCredentialsFormProps {
@@ -144,7 +145,8 @@ function getCompactActionNoteStyle(): CSSProperties {
   };
 }
 
-function getStatusCopy(config: SteamProviderConfig | undefined): string {
+function getStatusCopy(config: SteamProviderConfig | undefined, native: boolean): string {
+  if (native) return config !== undefined ? t("qamSteamConnected", { id: config.steamId64 }) : t("qamSteamSetup");
   return config !== undefined ? `Connected to Steam ID64 ${config.steamId64}.` : "Set up your Steam account.";
 }
 
@@ -176,7 +178,7 @@ export function DeckySteamProviderCredentialsForm({
   const [recentlyPlayedCount, setRecentlyPlayedCount] = useState(
     config?.recentlyPlayedCount ?? 5,
   );
-  const [statusCopy, setStatusCopy] = useState(getStatusCopy(config));
+  const [statusCopy, setStatusCopy] = useState(() => getStatusCopy(config, native));
   const [saving, setSaving] = useState(false);
   const [detectedSteamId64, setDetectedSteamId64] = useState<string | undefined>(undefined);
 
@@ -198,13 +200,14 @@ export function DeckySteamProviderCredentialsForm({
     setLanguage(config?.language ?? "english");
     setRecentAchievementsCount(config?.recentAchievementsCount ?? 5);
     setRecentlyPlayedCount(config?.recentlyPlayedCount ?? 5);
-    setStatusCopy(getStatusCopy(config));
+    setStatusCopy(getStatusCopy(config, native));
   }, [
     config?.hasApiKey,
     config?.language,
     config?.recentAchievementsCount,
     config?.recentlyPlayedCount,
     config?.steamId64,
+    native,
   ]);
 
   async function handleSave(): Promise<void> {
@@ -213,17 +216,17 @@ export function DeckySteamProviderCredentialsForm({
     const trimmedApiKeyDraft = apiKeyDraft.trim();
 
     if (trimmedSteamId64.length === 0) {
-      setStatusCopy("Enter your SteamID64 and API key to continue.");
+      setStatusCopy(native ? t("qamSteamInput") : "Enter your SteamID64 and API key to continue.");
       return;
     }
 
     if (trimmedApiKeyDraft.length === 0 && config?.hasApiKey !== true) {
-      setStatusCopy("Enter your SteamID64 and API key to continue.");
+      setStatusCopy(native ? t("qamSteamInput") : "Enter your SteamID64 and API key to continue.");
       return;
     }
 
     if (!/^\d{15,20}$/u.test(trimmedSteamId64)) {
-      setStatusCopy("Enter a valid SteamID64.");
+      setStatusCopy(native ? t("qamSteamIdInvalid") : "Enter a valid SteamID64.");
       return;
     }
 
@@ -238,9 +241,17 @@ export function DeckySteamProviderCredentialsForm({
         },
         apiKeyDraft,
       );
-      setStatusCopy(typeof saveResult === "boolean" ? saveResult ? "Provider settings saved." : "Unable to save provider settings right now." : saveResult.userMessage);
+      if (native) {
+        setStatusCopy(typeof saveResult === "boolean"
+          ? getDeckyNativeAccountSaveMessage(saveResult)
+          : getDeckyNativeAccountSaveMessage(saveResult.saved, saveResult.connectionState.failureKind));
+      } else {
+        setStatusCopy(typeof saveResult === "boolean"
+          ? saveResult ? "Provider settings saved." : "Unable to save provider settings right now."
+          : saveResult.userMessage);
+      }
     } catch {
-      setStatusCopy("Unable to save provider settings right now.");
+      setStatusCopy(native ? t("qamSaveProviderFailed") : "Unable to save provider settings right now.");
     } finally {
       setSaving(false);
     }
@@ -273,20 +284,22 @@ export function DeckySteamProviderCredentialsForm({
   if (native) return <DeckyNativeProviderAccountFields
     accountField={{
       label: fieldSpecs.steamId64.label,
-      description: steamIdDescription,
+      description: t(isUsingDetectedSteamId ? "qamSteamIdDetected" : "qamSteamIdHelp"),
       value: steamId64,
       onChange: event => setSteamId64(event.currentTarget.value),
     }}
     apiKeyField={{
       ...apiKeyInputDescriptor,
-      label: fieldSpecs.apiKey.label,
+      label: t("qamSteamWebApiKey"),
+      "aria-label": t("qamSteamWebApiKey"),
+      description: hasSavedApiKey ? t("qamApiKeyConfigured") : t("qamApiKeyEntry", { provider: "Steam" }),
       value: apiKeyDraft,
       onChange: event => setApiKeyDraft(event.currentTarget.value),
     }}
     statusLabel={statusLabel} status={statusCopy} saveLabel={saveLabel} saving={saving}
     onSave={() => { void handleSave(); }}
   >
-    <DropdownItem label={fieldSpecs.language.label} menuLabel={fieldSpecs.language.label}
+    <DropdownItem label={t("qamAchievementLanguage")} menuLabel={t("qamAchievementLanguage")}
       selectedOption={normalizeSteamApiLanguageCode(language)}
       rgOptions={STEAM_API_LANGUAGES.map(({ code }) => ({ data: code, label: getSteamApiLanguageLabel(code) }))}
       onChange={({ data }) => { if (isSteamApiLanguageCode(data)) setLanguage(data); }}

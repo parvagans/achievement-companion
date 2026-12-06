@@ -84,7 +84,7 @@ export function PlayStationTrophyBanner({ platform, projection, steamDetails, su
   const { preference } = styles[platform];
   const enabled = useSyncExternalStore(preference.subscribe, preference.read, preference.read);
   return enabled ? <AttachedNativeAchievementHero platform={platform} style={style} surface={surface}
-    overlayTrophies={surface === "overlay" ? projection.model : undefined}
+    overlayTrophies={surface === "overlay" && platform !== "ps5" ? projection.model : undefined}
     render={view => <PlayStationHeroContent {...view} platform={platform} projection={projection} steamDetails={steamDetails} />} /> : null;
 }
 

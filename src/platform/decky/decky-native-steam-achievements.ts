@@ -1,8 +1,8 @@
 import { formatNativeSteamNumber } from "./native-localization";
 import { routerHook } from "@decky/api";
 import { afterPatch, appDetailsClasses, applyHookStubs, beforePatch, callOriginal, createModuleMapping, createReactTreePatcher, findInReactTree, findModuleByExport, findModuleExport, Navigation, removeHookStubs, replacePatch, Tabs, type Patch } from "@decky/ui";
-import { createElement, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactElement } from "react";
-import type { RetroAchievementsAchievementMode } from "@core/settings";
+import { createElement, Fragment, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactElement } from "react";
+import type { EmulatorToastConsole, RetroAchievementsAchievementMode } from "@core/settings";
 import { DECKY_GAME_PAGE_ACHIEVEMENT_ROUTE_PATTERN } from "./decky-game-page-achievement-route";
 import {
   disposeDeckyNativeRetroAchievementsProjection,
@@ -43,6 +43,9 @@ import {
 import { loadDeckyXeniaNativeProjection, xeniaNativeAchievementQueryAdapter, type DeckyXeniaNativeProjection } from "./providers/xenia/native-projection";
 import { startXeniaAchievementToasts } from "./providers/xenia/achievement-toast";
 import { startRpcs3TrophyToasts } from "./providers/rpcs3/trophy-toast";
+import { startShadPs4TrophyToasts } from "./providers/shadps4/trophy-toast";
+import { startPcsx2AchievementToasts } from "./providers/pcsx2/achievement-toast";
+import { installEmulatorToastLaunchConfig } from "./providers/emulator-toast-launch-config";
 import {
   isNativeSteamShortcutOverview,
   toNativeSteamAchievementProgressPercentage,
@@ -73,6 +76,7 @@ import { observeNativeAchievementClassifications } from "./decky-native-achievem
 import { observeNativeTrophyGrades } from "./decky-native-trophy-grades";
 import { PlayStationTrophyBanner, renderPs5StyleToggle, renderRpcs3StyleToggle, renderShadPs4StyleToggle } from "./decky-native-playstation-trophy-banner";
 import type { NativeAchievementHeroSteamDetails } from "./decky-native-achievement-hero";
+import { readNativeOverlayAchievementLayout } from "./decky-native-achievement-hero-host";
 import { NativePs2AchievementSummary, isNativePs2AchievementPlatform, renderPs2StyleToggle } from "./decky-native-ps2-achievements";
 import { NativeN64AchievementSummary, isNativeN64AchievementPlatform, renderN64StyleToggle } from "./decky-native-n64-achievements";
 import { NativeSnesAchievementSummary, isNativeSnesAchievementPlatform, renderSnesStyleToggle } from "./decky-native-snes-achievements";
@@ -90,7 +94,7 @@ import {
 } from "./decky-native-steam-achievement-queries";
 import { installNativeRaAchievementPinning, installNativeRaOverlayAchievementPinning } from "./decky-native-ra-achievement-pinning";
 import { installNativeRaPlayBarAchievementAction, isNativeRaPlayBarRenderer } from "./decky-native-ra-play-bar";
-import { getDeckyOpticalDiscShortcutProvider, isDeckyOpticalDiscShortcut, subscribeDeckyOpticalDiscMatch, verifyDeckyPs2DiscLaunch } from "./decky-optical-disc-match";
+import { getDeckyOpticalDiscShortcutProvider, isDeckyOpticalDiscShortcut, isDeckyPcsx2Shortcut, subscribeDeckyOpticalDiscMatch, verifyDeckyPs2DiscLaunch } from "./decky-optical-disc-match";
 import { buildNativeRaAchievementSets, type NativeRaAchievementSet } from "./decky-native-ra-achievement-sets";
 import { installNativeRaOverlayGuides } from "./decky-native-ra-overlay-guides";
 import { DECKY_VIEWPORT_DIAGNOSTICS } from "./decky-viewport-diagnostics-build";
@@ -199,6 +203,7 @@ interface NativeSteamRuntimeWindow {
   appAchievementProgressCache?: SteamAchievementProgressCache;
   friendStore?: { readonly currentUserSteamID?: { GetAccountID?(): number; ConvertTo64BitString?(): string } };
   SteamClient?: {
+    Apps?: { RunGame?(appId: string, launchOptions: string, flags: number, launchSource: number): void };
     GameSessions?: {
       RegisterForAppLifetimeNotifications(callback: (event: { unAppID?: number; bRunning?: boolean }) => void): { unregister(): void };
     };
@@ -504,6 +509,10 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     readonly provider: LocalTrophyProvider;
     readonly opticalDisc: boolean;
   }
+  interface RunningToastShortcut {
+    readonly provider: EmulatorToastConsole;
+    readonly opticalDisc: boolean;
+  }
   interface RunningAchievements {
     readonly queries: ReturnType<typeof createSteamAchievementQueryProjection>;
     readonly ps2Optical?: boolean;
@@ -517,7 +526,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     accountRevision?: number;
   }
   const runningAchievements = new Map<number, RunningAchievements>();
-  const emulatorToasts = new Map<number, { shortcut: RunningLocalShortcut; stop?: () => void }>();
+  const emulatorToasts = new Map<number, { shortcut: RunningToastShortcut; stop?: () => void }>();
   let toastMode = readDeckySettings().emulatorToastMode;
   const gameLifetimeStates = new Map<number, boolean>();
   const pendingRunningStarts = new Set<number>();
@@ -784,6 +793,24 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       return session.local === undefined ? readRunningProjection(appId) : readRunningLocalProjection(session);
     };
     const projection = useSyncExternalStore(subscribeNativeRaPinning, readProjection, readProjection);
+    const psnRowsAnchor = useRef<HTMLSpanElement>(null);
+    const psnSurface = useRef<{ model: NativeSteamAchievements; isList: true; isPs5: boolean }>();
+    psnSurface.current = isPsn && projection !== undefined && "model" in projection
+      ? { model: projection.model, isList: true, isPs5: "isPs5" in projection && projection.isPs5 } : undefined;
+    const showPsnRows = psnSurface.current !== undefined;
+    useLayoutEffect(() => {
+      const anchor = psnRowsAnchor.current;
+      if (!showPsnRows || anchor === null) return;
+      const layout = readNativeOverlayAchievementLayout(anchor);
+      if (layout === undefined) return;
+      return observeNativeTrophyGrades(anchor.ownerDocument, () => psnSurface.current, layout.pane, subscribeNativeRaPinning);
+    }, [showPsnRows]);
+    if (showPsnRows && projection !== undefined && "model" in projection) {
+      return createElement(Fragment, null,
+        createElement("span", { ref: psnRowsAnchor, hidden: true }),
+        "isPs5" in projection && projection.isPs5
+          ? createElement(PlayStationTrophyBanner, { platform: "ps5", projection, surface: "overlay" }) : null);
+    }
     if (projection === undefined) return null;
     if ("gamerscore" in projection) {
       return createElement(XeniaAchievementsStyle, {
@@ -796,8 +823,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     }
     if ("model" in projection) {
       const provider = runningAchievements.get(appId)?.local?.provider;
-      const platform = provider === "rpcs3" ? "ps3" : provider === "shadps4" ? "ps4"
-        : provider === "psn" && "isPs5" in projection && projection.isPs5 ? "ps5" : undefined;
+      const platform = provider === "rpcs3" ? "ps3" : provider === "shadps4" ? "ps4" : undefined;
       return platform === undefined ? null : createElement(PlayStationTrophyBanner, { platform, projection, surface: "overlay" });
     }
     const theme = findNativeRaConsoleTheme(projection);
@@ -1348,7 +1374,21 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     }
   }
 
-  function startEmulatorToasts(appId: number, shortcut: RunningLocalShortcut, allowFirstSnapshot: boolean) {
+  function runningToastShortcut(appId: number, local = runningLocalShortcut(appId)): RunningToastShortcut | undefined {
+    if (local !== undefined) return local.provider === "psn" ? undefined : { provider: local.provider, opticalDisc: local.opticalDisc };
+    try {
+      const details = runtime.appDetailsStore?.GetAppDetails?.(appId) as Parameters<typeof isDeckyPcsx2Shortcut>[0];
+      if (isDeckyPcsx2Shortcut(details) && getDeckyOpticalDiscShortcutProvider(details) === undefined
+        && readDeckyProviderConfigs().retroAchievements?.hasApiKey === true) {
+        return { provider: "pcsx2", opticalDisc: false };
+      }
+    } catch {
+      // Steam can discard shortcut details between views.
+    }
+    return undefined;
+  }
+
+  function startEmulatorToasts(appId: number, shortcut: RunningToastShortcut, allowFirstSnapshot: boolean) {
     if (toastMode === "off") return undefined;
     if (shortcut.provider === "xenia") {
       return startXeniaAchievementToasts(appId, currentSteamViewer, allowFirstSnapshot, toastMode);
@@ -1356,10 +1396,25 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     if (shortcut.provider === "rpcs3") {
       return startRpcs3TrophyToasts(appId, currentSteamViewer, allowFirstSnapshot, toastMode, shortcut.opticalDisc);
     }
-    return undefined;
+    if (shortcut.provider === "shadps4") {
+      return startShadPs4TrophyToasts(appId, currentSteamViewer, allowFirstSnapshot, toastMode);
+    }
+    return startPcsx2AchievementToasts(appId, currentSteamViewer, allowFirstSnapshot, toastMode, () => {
+      const projection = readRunningProjection(appId) ?? getProjection(appId);
+      return projection !== undefined && isNativePs2AchievementPlatform(projection) ? projection : undefined;
+    });
   }
 
+  const toastLaunchConfig = installEmulatorToastLaunchConfig(runtime.SteamClient?.Apps, readDeckySettings, appId => {
+    if (disposed || !isShortcutAppId(runtime, appId)) return undefined;
+    const viewer = currentSteamViewer();
+    const shortcut = runningToastShortcut(appId);
+    if (viewer === undefined || shortcut === undefined || shortcut.opticalDisc) return undefined;
+    return { viewer, provider: shortcut.provider };
+  }, () => emulatorToasts.size > 0);
+
   const unsubscribeToastMode = subscribeDeckySettings(() => {
+    toastLaunchConfig.settingsChanged();
     const nextMode = readDeckySettings().emulatorToastMode;
     if (nextMode === toastMode) return;
     toastMode = nextMode;
@@ -1374,9 +1429,10 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   function startRunningAchievements(appId: number, shortcut?: RunningLocalShortcut, ps2Optical?: boolean): void {
     if (!isShortcutAppId(runtime, appId)) return;
     shortcut ??= runningLocalShortcut(appId);
-    if ((shortcut?.provider === "xenia" || shortcut?.provider === "rpcs3") && !emulatorToasts.has(appId)) {
-      const stop = startEmulatorToasts(appId, shortcut, gameLifetimeStates.get(appId) === true);
-      emulatorToasts.set(appId, { shortcut, ...(stop === undefined ? {} : { stop }) });
+    const toast = runningToastShortcut(appId, shortcut);
+    if (toast !== undefined && !emulatorToasts.has(appId)) {
+      const stop = startEmulatorToasts(appId, toast, gameLifetimeStates.get(appId) === true);
+      emulatorToasts.set(appId, { shortcut: toast, ...(stop === undefined ? {} : { stop }) });
     }
     if (!overlayDetailsPatched || runningAchievements.has(appId)) return;
     const session: RunningAchievements = {
@@ -1471,9 +1527,10 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         const isYourStuff = isCurrentLibraryRootPage(currentPage.appId)
           && (path.endsWith("/tab/YourStuff") || path.endsWith("/tab/YourStuff/"));
         if (!isList && !isYourStuff) return undefined;
-        const model = readLocalLibraryModel(currentPage);
-        return model === undefined ? undefined : { model, isList };
-      });
+        const psn = currentPage.trophySource === "psn" ? readPsnLibrary(currentPage.appId) : undefined;
+        const model = psn?.model ?? readLocalLibraryModel(currentPage);
+        return model === undefined ? undefined : { model, isList, isPs5: psn?.isPs5 === true };
+      }, ownerDocument.body, subscribeNativeRaPinning);
       stopNativeQueryAchievementActions = observeNativeQueryAchievementActions(ownerDocument, () => {
         const currentPage = activePage;
         if (!currentPage?.verified) return undefined;
@@ -2128,6 +2185,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     if (!event.bRunning) {
       emulatorToasts.get(appId)?.stop?.();
       emulatorToasts.delete(appId);
+      toastLaunchConfig.gameExited();
       const session = runningAchievements.get(appId);
       if (session !== undefined) {
         runningAchievements.delete(appId);
@@ -2189,6 +2247,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   } catch {
     // A Steam build without a readable running-game list still uses lifetime notifications.
   }
+  toastLaunchConfig.settingsChanged();
 
   const cleanup = () => {
     if (disposed) return;
@@ -2207,6 +2266,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     unsubscribePsnAccount();
     unsubscribeRunningPresence();
     unsubscribeToastMode();
+    toastLaunchConfig.dispose();
     for (const entry of emulatorToasts.values()) entry.stop?.();
     emulatorToasts.clear();
     for (const [appId, session] of runningAchievements) clearRunningProjection(appId, session);

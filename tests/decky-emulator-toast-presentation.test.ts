@@ -1,31 +1,96 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createElement, Fragment } from "react";
 import {
   EMULATOR_TOAST_POSITIONS,
   normalizeAchievementCompanionSettings,
   serializeAchievementCompanionSettings,
 } from "../src/core/settings";
 import { setDeckyBackendCallImplementationForTests } from "../src/platform/decky/decky-backend-bridge";
+import { nativeSteamText } from "../src/platform/decky/native-localization";
+import { components } from "./helpers/decky-component-declarations";
 import {
   emulatorToastSoundOptions,
   getEmulatorToastLayout,
   resolveEmulatorToastSound,
 } from "../src/platform/decky/providers/emulator-toast-presentation";
 
+test("Quick Access keeps toast and language controls in separate collapsed sections in both menus", async () => {
+  let expanded = false;
+  const { DeckyAppearanceSettingsDisclosure } = await components(
+    "decky-appearance-settings-row.tsx", ["DeckyAppearanceSettingsDisclosure"], {
+      createElement, Fragment, useState: (read: () => boolean) => [read(), () => {}],
+      DeckyNativeProviderMenuButton: "native-disclosure", Field: "legacy-disclosure", PanelSectionRow: "row",
+    },
+  );
+  const { DeckyEmulatorToastSettingsDisclosure } = await components(
+    "decky-emulator-toast-settings.tsx", ["DeckyEmulatorToastSettingsDisclosure"], {
+      createElement, nativeSteamText, DeckyAppearanceSettingsDisclosure,
+      readDeckyEmulatorToastSettingsExpanded: () => expanded,
+      writeDeckyEmulatorToastSettingsExpanded: (next: boolean) => { expanded = next; },
+      DeckyEmulatorToastSettings: "toast-controls",
+    },
+  );
+  const settings = normalizeAchievementCompanionSettings({ emulatorToastMode: "ac" });
+  const render = (native: boolean) => DeckyAppearanceSettingsDisclosure(
+    DeckyEmulatorToastSettingsDisclosure({ settings, native }).props,
+  ).props.children;
+  const [legacy, closed] = render(false);
+  assert.equal(closed, null);
+  assert.equal(legacy.props.children.props.label, "Emulator Toast Settings");
+  assert.equal(legacy.props.children.props["aria-expanded"], false);
+  legacy.props.children.props.onActivate();
+  const [native, open] = render(true);
+  assert.equal(native.type, "native-disclosure");
+  assert.equal(native.props.expanded, true);
+  assert.equal(open.type, "toast-controls");
+  assert.equal(open.props.settings, settings);
+  native.props.onSelect();
+  assert.equal(render(true)[1], null);
+
+  let languageExpanded = false;
+  const { NativeSteamLanguageSettings } = await components("bootstrap.tsx", ["NativeSteamLanguageSettings"], {
+    createElement, t: nativeSteamText, DeckyAppearanceSettingsDisclosure,
+    NativeSteamLanguageDropdown: "language-dropdown",
+    readDeckyLanguageSettingsExpanded: () => languageExpanded,
+    writeDeckyLanguageSettingsExpanded: (next: boolean) => { languageExpanded = next; },
+  });
+  const renderLanguage = (native: boolean) => DeckyAppearanceSettingsDisclosure(
+    NativeSteamLanguageSettings({ value: "pl", native }).props,
+  ).props.children;
+  const [language, closedLanguage] = renderLanguage(true);
+  assert.equal(language.props.label, "Language");
+  assert.equal(closedLanguage, null);
+  language.props.onSelect();
+  assert.equal(renderLanguage(true)[1].props.value, "pl");
+  assert.equal(renderLanguage(false)[1].props.native, false);
+  assert.equal(render(true)[1], null);
+});
+
 test("toast settings retain defaults for older installs and round-trip custom values", () => {
   const defaults = normalizeAchievementCompanionSettings({});
   assert.equal(defaults.emulatorToastMode, "off");
   const defaultToast = { sound: "default", position: "default", size: "medium" };
-  assert.deepEqual(defaults.emulatorToastByConsole, { xenia: defaultToast, rpcs3: defaultToast });
+  assert.deepEqual(defaults.emulatorToastByConsole, { pcsx2: defaultToast, xenia: defaultToast, rpcs3: defaultToast, shadps4: defaultToast });
+  const previousRelease = normalizeAchievementCompanionSettings({ emulatorToastByConsole: {
+    xenia: { ...defaultToast, position: "bottom-center" }, rpcs3: { ...defaultToast, position: "top-right" },
+  } });
+  assert.equal(previousRelease.emulatorToastByConsole.xenia.position, "bottom-center");
+  assert.equal(previousRelease.emulatorToastByConsole.rpcs3.position, "top-right");
+  assert.deepEqual(previousRelease.emulatorToastByConsole.shadps4, defaultToast);
   const legacy = normalizeAchievementCompanionSettings({
     emulatorToastMode: "ac", emulatorToastSound: "custom", emulatorToastCustomSoundName: "clip.wav",
     emulatorToastPosition: "top-center", emulatorToastSize: "large",
   });
   const migrated = { sound: "custom", customSoundName: "clip.wav", position: "top-center", size: "large" };
-  assert.deepEqual(legacy.emulatorToastByConsole, { xenia: migrated, rpcs3: migrated });
+  assert.deepEqual(legacy.emulatorToastByConsole, { pcsx2: defaultToast, xenia: migrated, rpcs3: migrated, shadps4: defaultToast });
   const preferences = normalizeAchievementCompanionSettings({ ...legacy, emulatorToastByConsole: {
     xenia: { sound: "silent", position: "bottom-center", size: "small" }, rpcs3: migrated,
+    pcsx2: { sound: "chime", position: "bottom-left", size: "large", style: "invalid" },
+    shadps4: { ...defaultToast, style: "xenia" },
   } });
+  assert.equal(preferences.emulatorToastByConsole.pcsx2.style, undefined);
+  assert.equal(preferences.emulatorToastByConsole.shadps4.style, "xenia");
   assert.notDeepEqual(preferences.emulatorToastByConsole.xenia, preferences.emulatorToastByConsole.rpcs3);
   assert.deepEqual(normalizeAchievementCompanionSettings(JSON.parse(serializeAchievementCompanionSettings(preferences))), preferences);
   assert.deepEqual(normalizeAchievementCompanionSettings({
@@ -36,12 +101,17 @@ test("toast settings retain defaults for older installs and round-trip custom va
 test("console default placement is preserved and all six placements support each size", () => {
   const defaults = normalizeAchievementCompanionSettings({}).emulatorToastByConsole;
   assert.match(getEmulatorToastLayout("xenia", defaults.xenia).rules, /left: 50%[\s\S]*bottom: 28px[\s\S]*width: min\(420px/);
-  assert.match(getEmulatorToastLayout("rpcs3", defaults.rpcs3).rules, /right: 16px[\s\S]*top: 16px[\s\S]*width: min\(328px/);
-  for (const platform of ["xenia", "rpcs3"] as const) {
+  assert.match(getEmulatorToastLayout("rpcs3", defaults.rpcs3).rules, /right: 5vw[\s\S]*top: 16px[\s\S]*width: min\(328px/);
+  assert.match(getEmulatorToastLayout("shadps4", defaults.shadps4).rules, /left: -20px[\s\S]*top: 16px[\s\S]*width: min\(350px/);
+  assert.match(getEmulatorToastLayout("pcsx2", defaults.pcsx2).rules, /right: 16px[\s\S]*top: 16px[\s\S]*width: min\(360px/);
+  assert.match(getEmulatorToastLayout("xenia", defaults.shadps4, "shadps4").rules, /left: 16px[\s\S]*top: 16px[\s\S]*width: min\(420px/);
+  const leftRule = { pcsx2: "left: 8px", xenia: "left: 16px", rpcs3: "left: calc(5vw - 20px)", shadps4: "left: -20px" };
+  const rightRule = { pcsx2: "right: 16px", xenia: "right: 16px", rpcs3: "right: 5vw", shadps4: "right: 0px" };
+  for (const platform of ["pcsx2", "xenia", "rpcs3", "shadps4"] as const) {
     for (const position of EMULATOR_TOAST_POSITIONS) {
       if (position === "default") continue;
       const [edge, horizontal] = position.split("-");
-      const positions = { left: "left: 16px", center: "left: 50%", right: "right: 16px" };
+      const positions = { left: leftRule[platform], center: "left: 50%", right: rightRule[platform] };
       for (const size of ["small", "medium", "large"] as const) {
         const layout = getEmulatorToastLayout(platform, { position, size });
         assert.ok(layout.rules.includes(edge === "top" ? "top: 16px" : "bottom: 28px"));
@@ -72,12 +142,19 @@ test("custom audio plays alone and missing clips follow each console fallback", 
     assert.deepEqual(requests, []);
     assert.deepEqual(await resolveEmulatorToastSound("rpcs3", "custom"), { audio: clip });
     assert.deepEqual(await resolveEmulatorToastSound("xenia", "custom"), { audio: clip });
-    assert.deepEqual(requests, [["get_emulator_toast_sound", "rpcs3"], ["get_emulator_toast_sound", "xenia"]]);
+    assert.deepEqual(await resolveEmulatorToastSound("shadps4", "custom"), { audio: clip });
+    assert.deepEqual(await resolveEmulatorToastSound("pcsx2", "custom"), { audio: clip });
+    assert.deepEqual(requests, [
+      ["get_emulator_toast_sound", "rpcs3"], ["get_emulator_toast_sound", "xenia"], ["get_emulator_toast_sound", "shadps4"],
+      ["get_emulator_toast_sound", "pcsx2"],
+    ]);
     assert.deepEqual(emulatorToastSoundOptions({ audio: clip }), { playSound: false, sound: 0, eType: 14 });
     custom = "data:text/html;base64,AA==";
     assert.equal(await resolveEmulatorToastSound("rpcs3", "custom"), "chime");
     ps3Default = "data:audio/mpeg;base64,SUQzBA==";
     assert.deepEqual(await resolveEmulatorToastSound("rpcs3", "default"), { audio: ps3Default });
+    assert.deepEqual(await resolveEmulatorToastSound("shadps4", "default"), { audio: ps3Default });
+    assert.equal(await resolveEmulatorToastSound("pcsx2", "default"), "chime");
     assert.deepEqual(await resolveEmulatorToastSound("xenia", "custom"), { audio: xenia });
     legacy = undefined;
     assert.deepEqual(emulatorToastSoundOptions(await resolveEmulatorToastSound("xenia", "default")), { playSound: true });

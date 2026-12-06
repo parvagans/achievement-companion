@@ -1,6 +1,8 @@
 let pluginSettingsExpanded = false;
 let themeSettingsExpanded = false;
 let gamePageBadgeSettingsExpanded = false;
+let emulatorToastSettingsExpanded = false;
+let languageSettingsExpanded = false;
 let updatesExpanded = false;
 
 export function readDeckyUpdatesExpanded(): boolean {
@@ -36,10 +38,28 @@ export function writeDeckyGamePageBadgeSettingsExpanded(expanded: boolean): void
   gamePageBadgeSettingsExpanded = expanded;
 }
 
+export function readDeckyEmulatorToastSettingsExpanded(): boolean {
+  return emulatorToastSettingsExpanded;
+}
+
+export function writeDeckyEmulatorToastSettingsExpanded(expanded: boolean): void {
+  emulatorToastSettingsExpanded = expanded;
+}
+
+export function readDeckyLanguageSettingsExpanded(): boolean {
+  return languageSettingsExpanded;
+}
+
+export function writeDeckyLanguageSettingsExpanded(expanded: boolean): void {
+  languageSettingsExpanded = expanded;
+}
+
 /** A genuinely new compact session starts with optional settings collapsed. */
 export function resetDeckyProviderMenuSessionState(): void {
   updatesExpanded = false;
   pluginSettingsExpanded = false;
   themeSettingsExpanded = false;
   gamePageBadgeSettingsExpanded = false;
+  emulatorToastSettingsExpanded = false;
+  languageSettingsExpanded = false;
 }

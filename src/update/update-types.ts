@@ -29,6 +29,7 @@ export interface UpdateState {
   readonly available?: UpdateManifest;
   readonly lastCheckedAt?: number;
   readonly message?: string;
+  readonly installResult?: "prompted" | "complete";
 }
 
 export interface VerifiedUpdateArtifact {

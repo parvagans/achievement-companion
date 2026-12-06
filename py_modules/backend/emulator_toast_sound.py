@@ -17,6 +17,8 @@ _PS3_DEFAULT_SOUND = "ps3-trophy-sound-effect.mp3"
 _CONSOLE_STORES = {
   "xenia": "emulator-toast-sound-xenia.json",
   "rpcs3": "emulator-toast-sound-rpcs3.json",
+  "shadps4": "emulator-toast-sound-shadps4.json",
+  "pcsx2": "emulator-toast-sound-pcsx2.json",
 }
 
 
@@ -98,7 +100,7 @@ def load_emulator_toast_sound(settings: Path, console: object = None) -> str | N
     try:
       data = _read_regular_file(directory / store_name, _MAX_STORE_BYTES)
     except FileNotFoundError:
-      if console is None:
+      if console not in ("xenia", "rpcs3"):
         return None
       data = _read_regular_file(directory / _STORE_NAME, _MAX_STORE_BYTES)
     result = json.loads(data)

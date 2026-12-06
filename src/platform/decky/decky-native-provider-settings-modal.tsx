@@ -11,6 +11,7 @@ import { DeckyRetroAchievementsCredentialsForm } from "./providers/retroachievem
 import { DeckyRetroAchievementsProviderSettingsPage } from "./providers/retroachievements/provider-settings-page";
 import { writeValidatedDeckySteamProviderConfig } from "./providers/steam/config";
 import { DeckySteamProviderCredentialsForm } from "./providers/steam/credentials-form";
+import { nativeSteamText as t } from "./native-localization";
 
 type SettingsProvider = "retroachievements" | "steam";
 
@@ -60,19 +61,19 @@ export function DeckyNativeProviderSettingsModalContent({ initialProvider, advan
   }, [advanced, advancedBack, provider]);
 
   return <ScrollPanel {...accountScrollProps} data-ac-provider-account-scroll="true">
-    <DropdownItem label="Provider" menuLabel="Choose a provider" selectedOption={provider} rgOptions={providerOptions}
+    <DropdownItem label={t("qamProvider")} menuLabel={t("qamChooseProvider")} selectedOption={provider} rgOptions={providerOptions}
       onChange={({ data }) => {
         if (data === "steam" || data === "retroachievements") setProvider(data);
       }}
     />
     <DialogButton style={{ marginBlock: 8 }} onClick={advanced ? backToAccount : () => setAdvanced(true)}>
-      <span ref={toggleLabel}>{advanced ? "Back to Account" : "Advanced Settings"}</span>
+      <span ref={toggleLabel}>{t(advanced ? "qamBackAccount" : "qamAdvanced")}</span>
     </DialogButton>
     <Focusable hidden={advanced} flow-children="column" {...{ childFocusDisabled: advanced, focusable: false }}>
       {provider === "steam" ? <DeckySteamProviderCredentialsForm native config={configs.steam}
-        statusLabel="Account status" saveLabel="Save account settings" onSave={writeValidatedDeckySteamProviderConfig}
+        statusLabel={t("qamAccountStatus")} saveLabel={t("qamSaveAccount")} onSave={writeValidatedDeckySteamProviderConfig}
       /> : <DeckyRetroAchievementsCredentialsForm native config={configs.retroAchievements}
-        statusLabel="Account status" saveLabel="Save account settings"
+        statusLabel={t("qamAccountStatus")} saveLabel={t("qamSaveAccount")}
         onSave={(config, apiKeyDraft) => {
           const settings = readDeckySettings();
           return writeDeckyRetroAchievementsProviderConfig({
@@ -100,7 +101,8 @@ export function openDeckyNativeProviderSettingsModal({
 }): void {
   const advancedBack: MutableRefObject<(() => void) | undefined> = { current: undefined };
   openDeckyStandardModal({
-    title: "Provider Settings",
+    title: t("qamProviderSettings"),
+    closeLabel: t("close"),
     viewportSafe: true,
     preserveCompactSession: true,
     onClose,

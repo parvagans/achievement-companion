@@ -214,7 +214,7 @@ def _watch_stamp(path: Path) -> tuple | None:
     return None
 
 
-def _read_toast_progress(home: Path, launcher: Path, media: Path, options: dict) -> dict:
+def _read_toast_progress(home: Path, launcher: Path, media: Path, options: dict, *, config_only: bool = False) -> dict:
   launch = _verified_launch(home, launcher, media, options)
   home, root, media, config = launch.home, launch.root, launch.media, launch.config
   media_stamp = _stamp(media.stat())
@@ -235,6 +235,7 @@ def _read_toast_progress(home: Path, launcher: Path, media: Path, options: dict)
   if not isinstance(ui, dict):
     raise ValueError("Invalid Xenia UI settings.")
   setting = ui.get("show_achievement_notification")
+  popup_config = config
   if override_stamp is not None:
     if _local_path(override, home) != override:
       raise ValueError("Linked Xenia game configuration.")
@@ -248,8 +249,16 @@ def _read_toast_progress(home: Path, launcher: Path, media: Path, options: dict)
         or not isinstance(game_profiles, dict)
         or ("logged_profile_slot_0_xuid" in game_profiles and _selected_profile(game, options) != profile)):
       return {"status": "disabled"}
-    setting = override_ui.get("show_achievement_notification", setting)
+    if "show_achievement_notification" in override_ui:
+      setting = override_ui["show_achievement_notification"]
+      popup_config = override
   setting = options.get("show_achievement_notification", setting)
+  if config_only:
+    if setting is False:
+      return {"status": "ready"}
+    if "show_achievement_notification" in options:
+      return {"status": "unavailable"}
+    return {"status": "needs-edit", "path": str(popup_config)}
   if setting is not False:
     return {"status": "disabled"}
   progress_path = _profile_gpd_path(content, profile, title_id)
@@ -311,6 +320,10 @@ def _main() -> int:
     args = args[1:]
   elif args[:1] == ["--toast-progress"]:
     read = _read_toast_progress
+    args = args[1:]
+  elif args[:1] == ["--toast-config"]:
+    def read(home, launcher, media, options):
+      return _read_toast_progress(home, launcher, media, options, config_only=True)
     args = args[1:]
   else:
     read = _read_achievements

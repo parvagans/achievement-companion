@@ -118,6 +118,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     const xeniaToastRequests = [];
     let xeniaResponse;
     const ps4Requests = [];
+    const ps4ToastRequests = [];
     let ps4Response;
     const personalStore = {
       m_mapMyAchievements: new Map(),
@@ -299,6 +300,10 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
         if (route === "get_shadps4_shortcut_trophies") {
           ps4Requests.push(payload);
           return typeof ps4Response === "function" ? ps4Response() : ps4Response;
+        }
+        if (route === "get_shadps4_achievement_toast_progress") {
+          ps4ToastRequests.push(payload);
+          return { status: "disabled" };
         }
         if (route === "get_xenia_shortcut_achievements") {
           xeniaRequests.push(payload);
@@ -1167,6 +1172,16 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     lifetimeListener({ unAppID: ps4Id, bRunning: true });
     assert.equal(detailsStore.GetAchievements(ps4Id), "original-details-" + ps4Id);
     await new Promise(resolve => setImmediate(resolve));
+    assert.equal(ps4ToastRequests.length, 0, "Off leaves trophy notifications to shadPS4");
+    globalThis.localStorage = { getItem: key => toastStorage.get(key) ?? null, setItem: (key, value) => toastStorage.set(key, value) };
+    for (const emulatorToastMode of ["ac", "steam"]) {
+      assert.equal(await saveDeckySettings({ ...readDeckySettings(), emulatorToastMode }), true);
+      await new Promise(resolve => setImmediate(resolve));
+      assert.deepEqual(ps4ToastRequests.at(-1), { appid: String(ps4Id), steamId64: ps4Owner, revision: "" });
+    }
+    assert.equal(ps4ToastRequests.length, 2, "AC and Steam each check whether shadPS4 popups are disabled");
+    await saveDeckySettings({ ...readDeckySettings(), emulatorToastMode: "off" });
+    delete globalThis.localStorage;
     steamViewer = "76561198000000003";
     ps4Response = { status: "unavailable" };
     assert.equal(detailsStore.GetAchievements(ps4Id), "original-details-" + ps4Id);

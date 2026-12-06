@@ -45,8 +45,10 @@ from backend.secrets import load_secret_api_key as _provider_load_secret_api_key
 from backend.secrets import save_secret_api_key as _provider_save_secret_api_key
 from backend.rpcs3_trophies import load_rpcs3_shortcut_game_info, load_rpcs3_shortcut_trophies
 from backend.emulator_toast_sound import import_emulator_toast_sound, load_emulator_toast_sound, load_rpcs3_unlock_chime
+from backend.emulator_toast_config import EmulatorToastConfig
+from backend.pcsx2_toasts import Pcsx2ToastReader, resolve_pcsx2_shortcut_config
 from backend.shadps4_trophies import load_shadps4_shortcut_game_info, load_shadps4_shortcut_trophies
-from backend.xenia_achievements import XeniaToastReader, load_xenia_shortcut_achievements, load_xenia_shortcut_game_info, load_xenia_unlock_chime
+from backend.xenia_achievements import XeniaToastReader, load_xenia_shortcut_achievements, load_xenia_shortcut_game_info, load_xenia_shortcut_popup_config, load_xenia_unlock_chime
 from backend.steam_shortcuts import load_steam_account_shortcut, load_steam_shortcut_metadata as _load_steam_shortcut_metadata
 from backend.steam_hardware import SteamHardware, get_steam_hardware
 from backend.ra_hash import load_steam_shortcut_rom_hash as _load_steam_shortcut_rom_hash
@@ -61,6 +63,7 @@ from backend.update import fetch_update_manifest as _fetch_update_manifest
 from backend.version import get_application_version as _get_application_version
 
 SETTINGS_PATH = Path(decky.DECKY_PLUGIN_SETTINGS_DIR)
+_emulator_toast_config = EmulatorToastConfig(SETTINGS_PATH / "emulator-toast-popup-backup.json")
 LOGS_PATH = Path(decky.DECKY_PLUGIN_LOG_DIR)
 LOG_FILE_PATH = LOGS_PATH / "achievement-companion.log"
 LOG_FILE_MAX_BYTES = 2 * 1024 * 1024
@@ -942,6 +945,60 @@ class Plugin:
   async def get_rpcs3_unlock_chime(self) -> str | None:
     return await asyncio.to_thread(load_rpcs3_unlock_chime, SETTINGS_PATH)
 
+  @staticmethod
+  def _pcsx2_retroachievements_username() -> str:
+    config = _load_provider_config("retroAchievements")
+    return _coerce_string(config.get("username")) or "" if isinstance(config, dict) else ""
+
+  async def prepare_emulator_toast_config(self, payload: dict[str, Any]) -> dict[str, Any]:
+    provider = payload.get("provider") if isinstance(payload, dict) else None
+    if provider not in ("pcsx2", "rpcs3", "shadps4", "xenia"):
+      return {"status": "unmatched"}
+    allow_ps4 = payload.get("allowShadPs4Notifications") is True
+
+    def load(app_id: str, steam_id: str, *, home: Path) -> dict[str, Any]:
+      def disable(path: Path, kind: str) -> str:
+        return _emulator_toast_config.disable(path, kind, home=home, allow_ps4_notifications=allow_ps4)
+
+      if provider == "pcsx2":
+        pcsx2 = resolve_pcsx2_shortcut_config(app_id, steam_id, home=home, username=self._pcsx2_retroachievements_username())
+        if pcsx2 is None:
+          return {"status": "unavailable"}
+        return {"status": "ready" if pcsx2.popups_off else disable(pcsx2.path, "pcsx2")}
+      if provider == "rpcs3":
+        return load_rpcs3_shortcut_trophies(app_id, steam_id, home=home, configure_popup=disable)
+      if provider == "shadps4":
+        return load_shadps4_shortcut_trophies(app_id, steam_id, home=home, configure_popup=disable)
+      config = load_xenia_shortcut_popup_config(app_id, steam_id, home=home)
+      path = config.get("path")
+      if config.get("status") == "needs-edit" and isinstance(path, str):
+        return {"status": disable(Path(path), "xenia")}
+      return {"status": "ready" if config.get("status") == "ready" else "unavailable"}
+
+    return await self._get_local_shortcut_data(payload, load, provider=provider, resource="achievement-toast-config")
+
+  async def get_pcsx2_achievement_toast_progress(self, payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+      return {"status": "unmatched"}
+    app_id, viewer, launch = (payload.get(key) for key in ("appid", "steamId64", "launch"))
+    if not all(isinstance(value, str) for value in (app_id, viewer, launch)):
+      return {"status": "unmatched"}
+    reader = getattr(self, "_pcsx2_toast_reader", None)
+    if reader is None:
+      reader = Pcsx2ToastReader()
+      self._pcsx2_toast_reader = reader
+    home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
+    return await asyncio.to_thread(reader.read, app_id, viewer, launch, home=home,
+                                   read_username=self._pcsx2_retroachievements_username)
+
+  async def restore_emulator_toast_config(self, shadps4_notifications_only: bool = False) -> bool:
+    home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
+    try:
+      return await asyncio.to_thread(_emulator_toast_config.restore, home=home,
+                                     ps4_notifications_only=shadps4_notifications_only is True)
+    except (OSError, ValueError):
+      return False
+
   async def get_xenia_achievement_toast_progress(self, payload: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(payload, dict):
       return {"status": "unmatched"}
@@ -965,6 +1022,16 @@ class Plugin:
       return result
 
     return await self._get_local_shortcut_data(payload, load, provider="shadps4")
+
+  async def get_shadps4_achievement_toast_progress(self, payload: dict[str, Any]) -> dict[str, Any]:
+    revision = payload.get("revision") if isinstance(payload, dict) else None
+    if not isinstance(revision, str) or (revision and not re.fullmatch(r"[a-f0-9]{64}", revision)):
+      return {"status": "unavailable"}
+
+    def load(app_id: str, steam_id: str, *, home: Path) -> dict[str, Any]:
+      return load_shadps4_shortcut_trophies(app_id, steam_id, home=home, toast_revision=revision)
+
+    return await self._get_local_shortcut_data(payload, load, provider="shadps4", resource="achievement-toast")
 
   async def get_rpcs3_shortcut_game_info(self, payload: dict[str, Any]) -> dict[str, Any]:
     return await self._get_local_shortcut_data(payload, load_rpcs3_shortcut_game_info, provider="rpcs3", resource="game-info")

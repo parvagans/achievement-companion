@@ -214,10 +214,17 @@ class XeniaBackendTests(unittest.TestCase):
     reader = xenia_achievements.XeniaToastReader()
     self.assertEqual(self._read()["achievements"][0]["id"], 4)
     self.assertEqual(self._toast_read(reader), {"status": "disabled"})
+    def popup_config():
+      return xenia_achievements.load_xenia_shortcut_popup_config(
+        str(APP_ID), str(STEAM_ID_BASE + ACCOUNT_A), home=self.home,
+      )
+    self.assertEqual(popup_config(), {"status": "needs-edit", "path": str(game_config)})
     self._write_shortcut(ACCOUNT_A, "/usr/bin/wine64", args + " --show_achievement_notification=false", settings)
     self.assertEqual(self._toast_read(reader)["achievements"][0]["id"], 4)
+    self.assertEqual(popup_config(), {"status": "ready"})
     self._write_shortcut(ACCOUNT_A, "/usr/bin/wine64", args + " --show_achievement_notification=true", settings)
     self.assertEqual(self._toast_read(reader), {"status": "disabled"})
+    self.assertEqual(popup_config(), {"status": "unavailable"})
 
   def test_game_info_before_profile_initialization_uses_verified_media(self) -> None:
     self.game_a.write_bytes(xex(int(TITLE_A, 16), version=0x10000304))

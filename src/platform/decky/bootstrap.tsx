@@ -86,8 +86,9 @@ import { shouldRefreshDashboardOnEntry } from "./dashboard-refresh";
 import { useRetroAchievementsConnectionState } from "./providers/retroachievements/connection";
 import { useSteamConnectionState } from "./providers/steam/connection";
 import { readDeckySettings, saveDeckySettings, useDeckySettings } from "./decky-settings";
-import { DeckyEmulatorToastSettings } from "./decky-emulator-toast-settings";
-import { DeckyAppearanceSettingsRow, DeckyAppearanceSettingsRowsStyle, renderAppearanceDropdownValue } from "./decky-appearance-settings-row";
+import { DeckyEmulatorToastSettingsDisclosure } from "./decky-emulator-toast-settings";
+import { nativeSteamText as t, type NativeSteamMessage } from "./native-localization";
+import { DeckyAppearanceSettingsDisclosure, DeckyAppearanceSettingsRow, DeckyAppearanceSettingsRowsStyle, renderAppearanceDropdownValue } from "./decky-appearance-settings-row";
 import { DeckyResetAppearanceButton } from "./decky-reset-appearance-button";
 import {
   readDeckyPluginSettingsExpanded,
@@ -96,6 +97,8 @@ import {
   writeDeckyThemeSettingsExpanded,
   readDeckyGamePageBadgeSettingsExpanded,
   writeDeckyGamePageBadgeSettingsExpanded,
+  readDeckyLanguageSettingsExpanded,
+  writeDeckyLanguageSettingsExpanded,
   readDeckyUpdatesExpanded,
   writeDeckyUpdatesExpanded,
 } from "./decky-provider-menu-session-state";
@@ -203,53 +206,33 @@ const ACHIEVEMENT_COMPANION_THEME_DROPDOWN_OPTIONS = [
 ];
 
 const GAME_PAGE_ACHIEVEMENT_BADGE_POSITION_LABELS: Readonly<
-  Record<GamePageAchievementBadgePosition, string>
+  Record<GamePageAchievementBadgePosition, NativeSteamMessage>
 > = {
-  "top-left": "Top Left",
-  "top-center": "Top Center",
-  "top-right": "Top Right",
-  "bottom-left": "Bottom Left",
-  "bottom-center": "Bottom Center",
-  "bottom-right": "Bottom Right",
+  "top-left": "emulatorToastTopLeft",
+  "top-center": "emulatorToastTopCenter",
+  "top-right": "emulatorToastTopRight",
+  "bottom-left": "emulatorToastBottomLeft",
+  "bottom-center": "emulatorToastBottomCenter",
+  "bottom-right": "emulatorToastBottomRight",
 };
 
-const COMPACT_GAME_PAGE_ACHIEVEMENT_BADGE_POSITION_OPTIONS = [
-  "top-left",
-  "top-center",
-  "top-right",
-  "bottom-left",
-  "bottom-center",
-  "bottom-right",
-] as const satisfies readonly GamePageAchievementBadgePosition[];
-
-const GAME_PAGE_ACHIEVEMENT_BADGE_POSITION_DROPDOWN_OPTIONS =
-  COMPACT_GAME_PAGE_ACHIEVEMENT_BADGE_POSITION_OPTIONS.map((position) => ({
-    data: position,
-    label: GAME_PAGE_ACHIEVEMENT_BADGE_POSITION_LABELS[position],
-  }));
-
-const GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_DROPDOWN_OPTIONS =
-  GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_OPTIONS.map((size) => ({
-    data: size,
-    label: size.charAt(0).toUpperCase() + size.slice(1),
-  }));
-
-const GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_DROPDOWN_OPTIONS =
-  GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_OPTIONS.map((style) => ({
-    data: style,
-    label: style.charAt(0).toUpperCase() + style.slice(1),
-  }));
+const GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_LABELS: Record<GamePageAchievementBadgeSize, NativeSteamMessage> = {
+  small: "emulatorToastSmall", medium: "emulatorToastMedium", large: "emulatorToastLarge",
+};
+const GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_LABELS: Record<GamePageAchievementBadgeStyle, NativeSteamMessage> = {
+  classic: "qamClassic", minimal: "qamMinimal",
+};
 
 const GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_LABELS: Readonly<
-  Record<GamePageAchievementBadgeColor, string>
+  Record<GamePageAchievementBadgeColor, NativeSteamMessage>
 > = {
-  purple: "Purple",
-  blue: "Blue",
-  green: "Green",
-  gray: "Gray",
-  cyan: "Cyan",
-  gold: "Gold",
-  red: "Red",
+  purple: "qamPurple",
+  blue: "qamBlue",
+  green: "qamGreen",
+  gray: "qamGray",
+  cyan: "qamCyan",
+  gold: "gradeGold",
+  red: "qamRed",
 };
 
 function renderGamePageAchievementBadgeColorOptionLabel(
@@ -269,19 +252,10 @@ function renderGamePageAchievementBadgeColorOptionLabel(
           boxShadow: `0 0 7px ${getDeckyGamePageAchievementBadgeColorPreview(color)}`,
         }}
       />
-      <span>{GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_LABELS[color]}</span>
+      <span>{t(GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_LABELS[color])}</span>
     </span>
   );
 }
-
-const GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_DROPDOWN_OPTIONS =
-  GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_OPTIONS.map((color) => ({
-    data: color,
-    label: renderGamePageAchievementBadgeColorOptionLabel(color),
-  }));
-
-const GAME_PAGE_ACHIEVEMENT_BADGE_NATIVE_COLOR_OPTIONS =
-  GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_OPTIONS.map(data => ({ data, label: GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_LABELS[data] }));
 
 function isGamePageAchievementBadgePosition(value: unknown): value is GamePageAchievementBadgePosition {
   return (
@@ -555,12 +529,14 @@ function getPluginSettingsDisclosureStyle(
 function PluginSettingsDisclosure({
   expanded,
   onToggle,
-  label = "Plugin Settings",
+  kind = "plugin",
+  label = t(kind === "updates" ? "qamUpdates" : "qamPluginSettings"),
   icon,
   ariaLabel,
 }: {
   readonly expanded: boolean;
   readonly onToggle: () => void;
+  readonly kind?: "plugin" | "updates" | "account";
   readonly label?: string;
   readonly icon?: ReactNode;
   readonly ariaLabel?: string;
@@ -573,9 +549,9 @@ function PluginSettingsDisclosure({
       role="button"
       tabIndex={0}
       aria-expanded={expanded}
-      aria-label={ariaLabel ?? `${label}, ${expanded ? "expanded" : "collapsed"}`}
-      data-achievement-companion-plugin-settings-disclosure={label === "Plugin Settings" ? "true" : undefined}
-      data-achievement-companion-updates-disclosure={label === "Updates" ? "true" : undefined}
+      aria-label={ariaLabel ?? t(expanded ? "qamDisclosureExpanded" : "qamDisclosureCollapsed", { label })}
+      data-achievement-companion-plugin-settings-disclosure={kind === "plugin" ? "true" : undefined}
+      data-achievement-companion-updates-disclosure={kind === "updates" ? "true" : undefined}
       onActivate={onToggle}
       onClick={onToggle}
       onFocus={(event) => {
@@ -591,7 +567,7 @@ function PluginSettingsDisclosure({
       style={getPluginSettingsDisclosureStyle(focused, expanded)}
     >
       <span aria-hidden="true" style={getChooserProviderCardSettingsIconStyle()}>
-        {icon ?? (label === "Updates" ? <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" /></svg> : "\u2699")}
+        {icon ?? (kind === "updates" ? <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" /></svg> : "\u2699")}
       </span>
       <span style={getChooserProviderCardBodyStyle()}>
         <span style={getChooserProviderCardTitleStyle()}>{label}</span>
@@ -610,8 +586,7 @@ function PluginSettingsDisclosure({
   );
 }
 
-const nativeSteamLanguageLabels: Record<NativeSteamLanguage, string> = {
-  auto: "Follow Steam",
+const nativeSteamLanguageLabels: Record<Exclude<NativeSteamLanguage, "auto">, string> = {
   en: "English",
   de: "Deutsch",
   es: "Español",
@@ -624,18 +599,17 @@ function NativeSteamLanguageDropdown({ value, native = false }: {
   readonly native?: boolean;
 }): JSX.Element {
   const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
-  return <DeckyAppearanceSettingsRow native={native}>
+  return <DeckyAppearanceSettingsRow native={native} hint={t("qamLanguageHelp")}>
     <DropdownItem
       {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
       layout="inline"
       bottomSeparator={native ? "standard" : "none"}
       childrenContainerWidth="max"
-      label="Native Steam language"
-      description="Only affects Achievement Companion text in Steam."
+      label={t("qamLanguage")}
       selectedOption={value}
-      menuLabel="Native Steam language"
+      menuLabel={t("qamLanguage")}
       onMenuWillOpen={openGuardedMenu}
-      rgOptions={NATIVE_STEAM_LANGUAGE_OPTIONS.map((data) => ({ data, label: nativeSteamLanguageLabels[data] }))}
+      rgOptions={NATIVE_STEAM_LANGUAGE_OPTIONS.map((data) => ({ data, label: data === "auto" ? t("qamFollowSteam") : nativeSteamLanguageLabels[data] }))}
       onChange={({ data }) => {
         const nativeSteamLanguage = NATIVE_STEAM_LANGUAGE_OPTIONS.find((option) => option === data);
         if (nativeSteamLanguage !== undefined && nativeSteamLanguage !== value) {
@@ -646,20 +620,30 @@ function NativeSteamLanguageDropdown({ value, native = false }: {
   </DeckyAppearanceSettingsRow>;
 }
 
+function NativeSteamLanguageSettings({ value, native = false }: {
+  readonly value: NativeSteamLanguage;
+  readonly native?: boolean;
+}): JSX.Element {
+  return <DeckyAppearanceSettingsDisclosure label={t("qamLanguage")} native={native}
+    readExpanded={readDeckyLanguageSettingsExpanded} writeExpanded={writeDeckyLanguageSettingsExpanded}>
+    <NativeSteamLanguageDropdown value={value} native={native} />
+  </DeckyAppearanceSettingsDisclosure>;
+}
+
 function GamePageUpNextDisplayDropdown({ mode, disabled, setting, label, native = false }: {
   readonly native?: boolean;
   readonly mode: GamePageUpNextPreview; readonly disabled: boolean;
   readonly setting: "gamePageUpNextPreview" | "gamePageUpNextDescription"; readonly label: string;
 }): JSX.Element {
   const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
-  const description = setting === "gamePageUpNextPreview" ? "When to show your next target." : "When to show the requirement.";
+  const description = t(setting === "gamePageUpNextPreview" ? "qamUpNextHelp" : "qamAchievementDescriptionHelp");
   return <DeckyAppearanceSettingsRow native={native}><DropdownItem
       {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
       layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
     label={native ? label : <span style={getGamePageBadgeLabelStyle(disabled)}>{label}</span>}
     description={native ? description : <span style={getGamePageBadgeDescriptionStyle(disabled)}>{description}</span>}
     disabled={disabled} selectedOption={mode} menuLabel={label} onMenuWillOpen={openGuardedMenu}
-    rgOptions={GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS.map((data) => ({ data, label: data === "focus" ? "On Focus" : data === "always" ? "Always Show" : "Hidden" }))}
+    rgOptions={GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS.map((data) => ({ data, label: t(data === "focus" ? "qamOnFocus" : data === "always" ? "qamAlwaysShow" : "qamHidden") }))}
     onChange={(option) => { if (GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS.includes(option.data as GamePageUpNextPreview)) void saveDeckySettings({ ...readDeckySettings(), [setting]: option.data as GamePageUpNextPreview }); }}
   /></DeckyAppearanceSettingsRow>;
 }
@@ -681,11 +665,11 @@ function GamePageBadgeStyleDropdown({
       <DropdownItem
         {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
         layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
-        label={native ? "Badge style" : <span style={getGamePageBadgeLabelStyle(disabled)}>Badge style</span>}
+        label={native ? t("qamBadgeStyle") : <span style={getGamePageBadgeLabelStyle(disabled)}>{t("qamBadgeStyle")}</span>}
         disabled={disabled}
-        menuLabel="Game Page Badge Style"
+        menuLabel={t("qamBadgeStyleMenu")}
         onMenuWillOpen={openGuardedMenu}
-        rgOptions={GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_DROPDOWN_OPTIONS}
+        rgOptions={GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_OPTIONS.map(data => ({ data, label: t(GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_LABELS[data]) }))}
         selectedOption={selectedStyle}
         onChange={(option) => {
           if (isGamePageAchievementBadgeStyle(option.data)) onChange(option.data);
@@ -712,11 +696,11 @@ function GamePageBadgeSizeDropdown({
       <DropdownItem
         {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
         layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
-        label={native ? "Badge size" : <span style={getGamePageBadgeLabelStyle(disabled)}>Badge size</span>}
+        label={native ? t("qamBadgeSize") : <span style={getGamePageBadgeLabelStyle(disabled)}>{t("qamBadgeSize")}</span>}
         disabled={disabled}
-        menuLabel="Game Page Badge Size"
+        menuLabel={t("qamBadgeSizeMenu")}
         onMenuWillOpen={openGuardedMenu}
-        rgOptions={GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_DROPDOWN_OPTIONS}
+        rgOptions={GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_OPTIONS.map(data => ({ data, label: t(GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_LABELS[data]) }))}
         selectedOption={selectedSize}
         onChange={(option) => {
           if (isGamePageAchievementBadgeSize(option.data)) onChange(option.data);
@@ -736,10 +720,11 @@ function ThemeDropdown({ selectedTheme, native = false, onThemeSaved }: {
     <DeckyAppearanceSettingsRow native={native}><DropdownItem
       {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
       layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
-      label={native ? "Theme" : <span style={getGamePageBadgeLabelStyle()}>Theme</span>}
-      menuLabel="Achievement Companion Theme"
+      label={native ? t("qamTheme") : <span style={getGamePageBadgeLabelStyle()}>{t("qamTheme")}</span>}
+      menuLabel={t("qamThemeMenu")}
       onMenuWillOpen={openGuardedMenu}
-      rgOptions={ACHIEVEMENT_COMPANION_THEME_DROPDOWN_OPTIONS}
+      rgOptions={ACHIEVEMENT_COMPANION_THEME_DROPDOWN_OPTIONS.map(option =>
+        option.data === "ac-blue" ? { ...option, label: t("qamThemeBlue") } : option)}
       selectedOption={selectedTheme}
       onChange={async ({ data }) => {
         const theme = data as AchievementCompanionTheme;
@@ -787,11 +772,11 @@ function GamePageBadgePositionDropdown({
       <DropdownItem
         {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
         layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
-        label={native ? "Badge position" : <span style={getGamePageBadgeLabelStyle(disabled)}>Badge position</span>}
+        label={native ? t("qamBadgePosition") : <span style={getGamePageBadgeLabelStyle(disabled)}>{t("qamBadgePosition")}</span>}
         disabled={disabled}
-        menuLabel="Game Page Badge Position"
+        menuLabel={t("qamBadgePositionMenu")}
         onMenuWillOpen={openGuardedMenu}
-        rgOptions={GAME_PAGE_ACHIEVEMENT_BADGE_POSITION_DROPDOWN_OPTIONS}
+        rgOptions={GAME_PAGE_ACHIEVEMENT_BADGE_POSITION_OPTIONS.map(data => ({ data, label: t(GAME_PAGE_ACHIEVEMENT_BADGE_POSITION_LABELS[data]) }))}
         selectedOption={selectedPosition}
         onChange={(option) => {
           if (isGamePageAchievementBadgePosition(option.data)) {
@@ -828,9 +813,11 @@ function GamePageBadgeColorDropdown({
         label={native ? label : <span style={getGamePageBadgeLabelStyle(disabled)}>{label}</span>}
         description={native ? description : <span style={getGamePageBadgeDescriptionStyle(disabled)}>{description}</span>}
         disabled={disabled}
-        menuLabel={`${label} Badge Color`}
+        menuLabel={t("qamBadgeColorMenu", { label })}
         onMenuWillOpen={openGuardedMenu}
-        rgOptions={native ? GAME_PAGE_ACHIEVEMENT_BADGE_NATIVE_COLOR_OPTIONS : GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_DROPDOWN_OPTIONS}
+        rgOptions={GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_OPTIONS.map(data => ({
+          data, label: native ? t(GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_LABELS[data]) : renderGamePageAchievementBadgeColorOptionLabel(data),
+        }))}
         selectedOption={selectedColor}
         onChange={(option) => {
           if (isGamePageAchievementBadgeColor(option.data)) {
@@ -1038,7 +1025,7 @@ function QamSupportActions({ theme }: { readonly theme: AchievementCompanionThem
         style={getProviderMenuDividerStyle()}
       />
       <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.compact.metadata, fontWeight: steamTheme.type.weight.medium, lineHeight: 1.2, textAlign: "center" }}>
-        Enjoying Achievement Companion?
+        {t("qamEnjoying")}
       </div>
       <Focusable
         data-ac-qam-support-actions="true"
@@ -1046,19 +1033,19 @@ function QamSupportActions({ theme }: { readonly theme: AchievementCompanionThem
         noFocusRing
         tabIndex={-1}
         role="group"
-        aria-label="Support Achievement Companion"
+        aria-label={t("qamSupportLabel")}
         style={{ display: "flex", alignItems: "center", gap: steamTheme.space.sm, width: "100%", minWidth: 0 }}
       >
         <QamSupportAction
-          label="Star on GitHub"
-          lines={["Star on", "GitHub"]}
+          label={t("qamStarGitHub")}
+          lines={[t("qamStarOn"), "GitHub"]}
           url={ACHIEVEMENT_COMPANION_GITHUB_URL}
           iconSrc={githubIconUrl}
           iconStyle={{ width: 19, height: 19, flexShrink: 0, objectFit: "contain" }}
         />
         <QamSupportAction
-          label="Support on Ko-fi"
-          lines={["Support on", "Ko-fi"]}
+          label={t("qamSupportKoFi")}
+          lines={[t("qamSupportOn"), "Ko-fi"]}
           url={ACHIEVEMENT_COMPANION_KOFI_URL}
           iconSrc={kofiSymbolUrl}
           iconStyle={{ width: 22, height: 18, flexShrink: 0, objectFit: "contain" }}
@@ -1732,8 +1719,8 @@ function GamePageBadgeSettingsFields({ settings, native = false }: {
     <>
     <PanelSectionRow>
       <DeckyAppearanceSettingsRow native={native}><ToggleField {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : {})} childrenContainerWidth="max" bottomSeparator={native ? "standard" : "none"}
-        label={native ? "Show game page badge" : <span style={getGamePageBadgeLabelStyle()}>Show game page badge</span>}
-        description={native ? "Progress on game pages." : <span style={getGamePageBadgeDescriptionStyle()}>Progress on game pages.</span>}
+        label={native ? t("qamShowGameBadge") : <span style={getGamePageBadgeLabelStyle()}>{t("qamShowGameBadge")}</span>}
+        description={native ? t("qamShowGameBadgeHelp") : <span style={getGamePageBadgeDescriptionStyle()}>{t("qamShowGameBadgeHelp")}</span>}
         checked={settings.showGamePageAchievementBadge}
         highlightOnFocus
         onChange={(showGamePageAchievementBadge) => {
@@ -1745,8 +1732,8 @@ function GamePageBadgeSettingsFields({ settings, native = false }: {
       /></DeckyAppearanceSettingsRow>
     </PanelSectionRow>
 
-    <GamePageUpNextDisplayDropdown label="Up Next Preview" setting="gamePageUpNextPreview" native={native} mode={settings.gamePageUpNextPreview} disabled={!settings.showGamePageAchievementBadge} />
-    <GamePageUpNextDisplayDropdown label="Achievement Description" setting="gamePageUpNextDescription" native={native} mode={settings.gamePageUpNextDescription} disabled={!settings.showGamePageAchievementBadge} />
+    <GamePageUpNextDisplayDropdown label={t("qamUpNextPreview")} setting="gamePageUpNextPreview" native={native} mode={settings.gamePageUpNextPreview} disabled={!settings.showGamePageAchievementBadge} />
+    <GamePageUpNextDisplayDropdown label={t("qamAchievementDescription")} setting="gamePageUpNextDescription" native={native} mode={settings.gamePageUpNextDescription} disabled={!settings.showGamePageAchievementBadge} />
 
     <GamePageBadgeStyleDropdown
       native={native}
@@ -1787,32 +1774,32 @@ function GamePageBadgeSettingsFields({ settings, native = false }: {
     {settings.gamePageAchievementBadgeStyle === "classic" ? (<>
     <GamePageBadgeColorDropdown
       native={native}
-      label="Perfected color"
-      description="Color used for completed Steam achievement sets."
+      label={t("qamPerfectedColor")}
+      description={t("qamPerfectedColorHelp")}
       selectedColor={settings.gamePageAchievementBadgeColors.perfected}
       disabled={!settings.showGamePageAchievementBadge}
       onChange={(color) => saveGamePageAchievementBadgeColor("perfected", color)}
     />
     <GamePageBadgeColorDropdown
       native={native}
-      label="Mastered color"
-      description="Color used for mastered RetroAchievements games."
+      label={t("qamMasteredColor")}
+      description={t("qamMasteredColorHelp")}
       selectedColor={settings.gamePageAchievementBadgeColors.mastered}
       disabled={!settings.showGamePageAchievementBadge}
       onChange={(color) => saveGamePageAchievementBadgeColor("mastered", color)}
     />
     <GamePageBadgeColorDropdown
       native={native}
-      label="Beaten color"
-      description="Color used for beaten RetroAchievements games."
+      label={t("qamBeatenColor")}
+      description={t("qamBeatenColorHelp")}
       selectedColor={settings.gamePageAchievementBadgeColors.beaten}
       disabled={!settings.showGamePageAchievementBadge}
       onChange={(color) => saveGamePageAchievementBadgeColor("beaten", color)}
     />
     <GamePageBadgeColorDropdown
       native={native}
-      label="In Progress color"
-      description="Color used while a ready game is still in progress."
+      label={t("qamProgressColor")}
+      description={t("qamProgressColorHelp")}
       selectedColor={settings.gamePageAchievementBadgeColors.inProgress}
       disabled={!settings.showGamePageAchievementBadge}
       onChange={(color) => saveGamePageAchievementBadgeColor("inProgress", color)}
@@ -2111,15 +2098,15 @@ function DeckyBootstrapStateBridge(): JSX.Element {
               onOpenKoFi={() => DeckyNavigation.NavigateToExternalWeb(ACHIEVEMENT_COMPANION_KOFI_URL)}
               appearance={<>
                 <PanelSection>
-                  <DeckyNativeProviderMenuButton label="Theme Settings" expanded={themeSettingsExpanded} onSelect={toggleThemeSettings} />
+                  <DeckyNativeProviderMenuButton label={t("qamThemeSettings")} expanded={themeSettingsExpanded} onSelect={toggleThemeSettings} />
                   {themeSettingsExpanded ? <>
                     <ThemeDropdown selectedTheme={settings.theme} native onThemeSaved={returnToLegacyAppearance} />
                     <DeckyResetAppearanceButton compact native onReset={() => returnToLegacyAppearance(readDeckySettings().theme)} />
                   </> : null}
                 </PanelSection>
-                <PanelSection title="Game Page Badge"><GamePageBadgeSettingsFields settings={settings} native /></PanelSection>
-                <PanelSection><NativeSteamLanguageDropdown value={settings.nativeSteamLanguage} native /></PanelSection>
-                <PanelSection><DeckyEmulatorToastSettings settings={settings} native /></PanelSection>
+                <PanelSection title={t("qamGamePageBadge")}><GamePageBadgeSettingsFields settings={settings} native /></PanelSection>
+                <PanelSection><DeckyEmulatorToastSettingsDisclosure settings={settings} native /></PanelSection>
+                <PanelSection><NativeSteamLanguageSettings value={settings.nativeSteamLanguage} native /></PanelSection>
               </>}
             />
           ) : selectedProviderId === undefined ? (
@@ -2143,12 +2130,8 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                           iconSrc={provider.iconSrc}
                           label={provider.label}
                           connected={provider.connected}
-                          ariaLabel={
-                            provider.connected
-                              ? `${provider.label} provider, configured`
-                              : `${provider.label} provider, needs setup`
-                          }
-                          statusLabel={provider.connected ? "Configured" : "Set up"}
+                          ariaLabel={t(provider.connected ? "qamProviderConfigured" : "qamProviderNeedsSetup", { provider: provider.label })}
+                          statusLabel={t(provider.connected ? "qamConfigured" : "qamSetUp")}
                           preferredFocus={index === 0}
                           onFocused={() => setProviderListHasReceivedFocus(true)}
                           {...(nativeProviderMenu ? { elementRef: (element: HTMLElement | null) => {
@@ -2185,8 +2168,8 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                         <ProviderLauncherCard
                           providerId="settings"
                           iconSrc={undefined}
-                          label="Provider Settings"
-                          ariaLabel="Open provider settings"
+                          label={t("qamProviderSettings")}
+                          ariaLabel={t("qamOpenProviderSettings")}
                           preferredFocus={visibleProviders.length === 0}
                           onFocused={() => setProviderListHasReceivedFocus(true)}
                           {...(visibleProviders.length === 0 ? { elementRef: setProviderInitialFocusTarget } : {})}
@@ -2221,7 +2204,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                 {nativeProviderMenu ? <PanelSection>
                   <PsnAccountDropdown native renderDisclosure={(label, expanded, onToggle) =>
                     <DeckyNativeProviderMenuButton label={label} icon={<PsnPlayStationSymbol />} expanded={expanded} onSelect={onToggle} />} />
-                  <DeckyNativeProviderMenuButton label="Settings & Support" preferredFocus={visibleProviders.length === 0}
+                  <DeckyNativeProviderMenuButton label={t("qamSettingsSupport")} preferredFocus={visibleProviders.length === 0}
                     elementRef={element => {
                       nativeSettingsEntry.current = element;
                       if (visibleProviders.length === 0) setProviderInitialFocusTarget(element);
@@ -2237,7 +2220,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                       <PanelSectionRow>
                         <Field
                           ref={legacyThemeSettingsEntry}
-                          label="Theme Settings"
+                          label={t("qamThemeSettings")}
                           focusable
                           highlightOnFocus
                           onActivate={toggleThemeSettings}
@@ -2249,7 +2232,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                       </> : null}
                       <PanelSectionRow>
                         <Field
-                          label="Game Badge Settings"
+                          label={t("qamBadgeSettings")}
                           focusable
                           highlightOnFocus
                           onActivate={() => {
@@ -2262,8 +2245,8 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                         >{gamePageBadgeSettingsExpanded ? "▴" : "▾"}</Field>
                       </PanelSectionRow>
                       {gamePageBadgeSettingsExpanded ? <GamePageBadgeSettingsFields settings={settings} /> : null}
-                      <NativeSteamLanguageDropdown value={settings.nativeSteamLanguage} />
-                      <DeckyEmulatorToastSettings settings={settings} />
+                      <DeckyEmulatorToastSettingsDisclosure settings={settings} />
+                      <NativeSteamLanguageSettings value={settings.nativeSteamLanguage} />
                     </div>
                   </PanelSection>
                 ) : null}
@@ -2275,19 +2258,19 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                         style={getChooserProviderListStyle()}
                       >
                         <PsnAccountDropdown native={false} renderDisclosure={(label, expanded, onToggle) =>
-                          <PluginSettingsDisclosure label={label} ariaLabel={label} icon={<PsnPlayStationSymbol />} expanded={expanded} onToggle={onToggle} />}
+                          <PluginSettingsDisclosure kind="account" label={label} ariaLabel={label} icon={<PsnPlayStationSymbol />} expanded={expanded} onToggle={onToggle} />}
                           cardStyle={{ ...getPluginSettingsContentCardStyle(), margin: 0 }} />
                         <ProviderLauncherCard
                           providerId="news"
                           iconSrc={undefined}
-                          label="What's New"
-                          ariaLabel="Open latest release on GitHub"
+                          label={t("qamWhatsNew")}
+                          ariaLabel={t("qamOpenLatestRelease")}
                           onFocused={() => setProviderListHasReceivedFocus(true)}
                           onClick={openDeckyLatestRelease}
                         />
                         <div data-ac-qam-updates="true" style={{ width: "100%", minWidth: 0 }}>
                           <PluginSettingsDisclosure
-                            label="Updates"
+                            kind="updates"
                             expanded={updatesExpanded}
                             onToggle={() => setUpdatesExpanded((expanded) => {
                               writeDeckyUpdatesExpanded(!expanded);

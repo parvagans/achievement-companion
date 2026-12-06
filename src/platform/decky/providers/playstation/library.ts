@@ -263,6 +263,10 @@ export function projectPsnTrophies(input: unknown, title: PsnTitle): PsnProjecti
     const goal = numericValue(trophy["trophyProgressTargetValue"]);
     const current = numericValue(unlockedRow["progress"]);
     const tracksProgress = goal !== undefined && goal > 0 && current !== undefined && current >= 0;
+    const progressRate = numericValue(unlockedRow["progressRate"]);
+    const psnProgress = hidden || unlocked || title.service !== "trophy2" ? undefined
+      : progressRate !== undefined && progressRate >= 0 && progressRate <= 100 ? progressRate / 100
+        : tracksProgress ? Math.min(current / goal, 1) : undefined;
     const row: NativeSteamAchievement = {
       strID: `psn:${id}`, trophyGrade: trophy["trophyType"], bAchieved: unlocked, bHidden: trophy["trophyHidden"],
       strName: hidden ? nativeSteamText("hiddenTrophy") : trophy["trophyName"],
@@ -272,6 +276,7 @@ export function projectPsnTrophies(input: unknown, title: PsnTitle): PsnProjecti
       flMinProgress: 0,
       flCurrentProgress: tracksProgress ? unlocked ? goal : Math.min(current, goal) : unlocked ? 1 : 0,
       flMaxProgress: tracksProgress ? goal : 1,
+      ...(psnProgress === undefined ? {} : { psnProgress }),
       ...(rate !== undefined && rate >= 0 && rate <= 100 ? { flAchieved: rate } : {}),
     };
     rowIds.add(id);

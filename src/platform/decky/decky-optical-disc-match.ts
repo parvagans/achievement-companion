@@ -13,17 +13,30 @@ const listeners = new Set<(appId: number) => void>();
 type OpticalShortcutDetails = { readonly strShortcutExe?: string; readonly strShortcutLaunchOptions?: string };
 type OpticalShortcutProvider = "retroachievements" | "rpcs3";
 
-export function getDeckyOpticalDiscShortcutProvider(details: OpticalShortcutDetails | undefined): OpticalShortcutProvider | undefined {
+function readShortcutCommand(details: OpticalShortcutDetails | undefined) {
   const command = details?.strShortcutExe ?? "";
   const options = details?.strShortcutLaunchOptions ?? "";
   const exe = command.trim().match(/^(?:"([^"]+)"|'([^']+)'|(\S+))/u);
   const name = (exe?.[1] ?? exe?.[2] ?? exe?.[3])?.split(/[\\/]/u).at(-1);
   const args = [command.slice(exe?.[0]?.length ?? 0), options].join(" ");
+  return { name, args };
+}
+
+function isPcsx2Command({ name, args }: ReturnType<typeof readShortcutCommand>): boolean {
+  return /^pcsx2(?:[-_][a-z0-9._-]+|\.(?:sh|appimage))?$/iu.test(name ?? "")
+    || (name?.toLowerCase() === "flatpak" && /(?:^|\s)net\.pcsx2\.PCSX2(?=$|\s)/u.test(args));
+}
+
+export function isDeckyPcsx2Shortcut(details: OpticalShortcutDetails | undefined): boolean {
+  return isPcsx2Command(readShortcutCommand(details));
+}
+
+export function getDeckyOpticalDiscShortcutProvider(details: OpticalShortcutDetails | undefined): OpticalShortcutProvider | undefined {
+  const command = readShortcutCommand(details);
+  const { name, args } = command;
   const canonicalDrive = /(?:^|[ "'\t])\/dev\/sr[0-9]{1,4}(?=$|[ "'\t])/u.test(args);
   const flatpak = name?.toLowerCase() === "flatpak";
-  const pcsx2 = /^pcsx2(?:[-_][a-z0-9._-]+|\.(?:sh|appimage))?$/iu.test(name ?? "")
-    || (flatpak && /(?:^|\s)net\.pcsx2\.PCSX2(?=$|\s)/u.test(args));
-  if (pcsx2) {
+  if (isPcsx2Command(command)) {
     const alias = /(?:^|[ "'\t])\/dev\/(?:(?:cdrom|cdrw|dvd|dvdrw)[0-9]{0,4}|disk\/by-(?:id|path)\/[a-zA-Z0-9._:+-]{1,255})(?=$|[ "'\t])/u.test(args);
     return canonicalDrive || alias ? "retroachievements" : undefined;
   }

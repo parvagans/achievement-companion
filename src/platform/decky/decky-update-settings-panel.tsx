@@ -15,6 +15,7 @@ import { DeckyCompactPillActionItem } from "./decky-compact-pill-action-item";
 import { scrollDeckyFocusTargetIntoView } from "./decky-focus-scroll";
 import { NATIVE_QAM_FIELD_INDENT } from "./decky-native-provider-menu-button";
 import { DeckyRaSyncDiagnostics } from "./decky-ra-sync-diagnostics";
+import { nativeSteamText as t, readNativeSteamLocale, type NativeSteamLocale } from "./native-localization";
 
 export interface DeckyUpdateSettingsPanelProps {
   readonly onGamepadDirection?: (event: GamepadEvent) => void;
@@ -24,9 +25,9 @@ export interface DeckyUpdateSettingsPanelProps {
 
 const cardStyle: CSSProperties = { ...steamRecipes.card("fullscreen"), padding: 14 };
 
-function formatLastChecked(timestamp: number | undefined): string {
-  if (timestamp === undefined) return "Never";
-  return new Date(timestamp).toLocaleString(undefined, {
+function formatLastChecked(timestamp: number | undefined, locale?: NativeSteamLocale): string {
+  if (timestamp === undefined) return locale ? t("qamNever", undefined, locale) : "Never";
+  return new Date(timestamp).toLocaleString(locale, {
     month: "short",
     day: "numeric",
     hour: "numeric",
@@ -110,29 +111,32 @@ export function DeckyUpdateSettingsPanel({ onGamepadDirection, compact = false, 
   const [localUrl, setLocalUrl] = useState(settings.localUpdateManifestUrl);
   useEffect(() => setLocalUrl(settings.localUpdateManifestUrl), [settings.localUpdateManifestUrl]);
   const busy = state.status === "checking" || state.status === "downloading" || state.status === "verifying" || state.status === "installing";
-  const statusText = getDeckyUpdateStatusText(state);
+  const locale = compact ? readNativeSteamLocale() : undefined;
+  const statusText = getDeckyUpdateStatusText(state, locale);
   const available = state.status === "updateAvailable" || state.status === "unsupported" || state.status === "error"
     ? state.available : undefined;
-  const updateSource = developerMode && settings.updateSource === "local" ? "Local feed" : "Stable";
-  const lastChecked = formatLastChecked(state.lastCheckedAt ?? settings.lastUpdateCheckedAt);
+  const translate = (key: Parameters<typeof t>[0], values?: Parameters<typeof t>[1]) => t(key, values, locale ?? "en");
+  const updateSource = translate(developerMode && settings.updateSource === "local" ? "qamLocalFeed" : "qamStable");
+  const lastChecked = translate("qamLastChecked", { date: formatLastChecked(state.lastCheckedAt ?? settings.lastUpdateCheckedAt, locale) });
+  const availableTitle = available === undefined ? undefined : translate("qamUpdateAvailable", { version: available.version });
   const metadataSize = compact ? steamTheme.type.compact.metadata : steamTheme.type.fullscreen.metadata;
 
   return <section
     onFocusCapture={compact ? (event) => scrollDeckyFocusTargetIntoView(event.target as HTMLElement) : undefined}
     style={native ? undefined : { ...(compact ? { padding: 0, color: steamTheme.color.textPrimary } : cardStyle), display: "flex", flex: "0 0 auto", flexDirection: "column", gap: 9, minWidth: 0 }} data-achievement-companion-update-settings>
-    {native ? <Field indentLevel={NATIVE_QAM_FIELD_INDENT} label={`Version ${APP_VERSION}`} description={`${updateSource} · Last checked ${lastChecked}`} /> : <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap", gap: "3px 12px" }}>
+    {native ? <Field indentLevel={NATIVE_QAM_FIELD_INDENT} label={translate("qamVersion", { version: APP_VERSION })} description={`${updateSource} · ${lastChecked}`} /> : <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap", gap: "3px 12px" }}>
       {!compact ? <div style={{ color: steamTheme.color.textSecondary, fontSize: metadataSize, fontWeight: steamTheme.type.weight.strong, letterSpacing: ".1em" }}>UPDATES</div> : null}
       <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6, color: steamTheme.color.textSecondary, fontSize: metadataSize }}>
         <span style={{ color: steamTheme.color.textPrimary, fontWeight: steamTheme.type.weight.strong }}>v{APP_VERSION}</span>
         <span aria-hidden="true">·</span><span>{updateSource}</span>
-        <span aria-hidden="true">·</span><span>Last checked {lastChecked}</span>
+        <span aria-hidden="true">·</span><span>{lastChecked}</span>
       </div>
     </div>}
     <UpdateToggle
       compact={compact}
       native={native}
-      label="Automatic Update Checks"
-      description="Check daily and when your Deck reconnects to the internet."
+      label={translate("qamAutoUpdates")}
+      description={translate("qamAutoUpdatesHelp")}
       checked={settings.automaticUpdateChecks}
       {...(onGamepadDirection !== undefined ? { onGamepadDirection } : {})}
       onChange={(automaticUpdateChecks) => {
@@ -141,10 +145,10 @@ export function DeckyUpdateSettingsPanel({ onGamepadDirection, compact = false, 
     />
     <div data-achievement-companion-update-variable-content style={native ? undefined : { display: "flex", flexDirection: "column", gap: 6 }}>
       {available === undefined ? null : native ? (
-        <Field indentLevel={NATIVE_QAM_FIELD_INDENT} label={`Update available · ${available.version}`} description={available.releaseNotes} />
+        <Field indentLevel={NATIVE_QAM_FIELD_INDENT} label={availableTitle} description={available.releaseNotes} />
       ) : (
         <div style={{ padding: 9, border: `1px solid ${steamTheme.status.success.border}`, borderRadius: steamTheme.radius.small, background: steamTheme.status.success.surface }}>
-          <div style={{ color: steamTheme.color.success, fontSize: metadataSize, fontWeight: steamTheme.type.weight.strong }}>UPDATE AVAILABLE · {available.version}</div>
+          <div style={{ color: steamTheme.color.success, fontSize: metadataSize, fontWeight: steamTheme.type.weight.strong }}>{availableTitle?.toLocaleUpperCase(locale)}</div>
           {available.releaseNotes !== undefined ? <div style={{ marginTop: 3, color: steamTheme.color.textSecondary, fontSize: metadataSize, lineHeight: 1.3, overflowWrap: "anywhere" }}>{available.releaseNotes}</div> : null}
         </div>
       )}
@@ -155,8 +159,8 @@ export function DeckyUpdateSettingsPanel({ onGamepadDirection, compact = false, 
       )}
     </div>
     <div data-achievement-companion-update-actions style={native ? undefined : { display: "grid", gridTemplateColumns: "1fr", gap: 6 }}>
-      <UpdateAction compact={compact} native={native} disabled={busy} label={state.status === "checking" ? "Checking…" : "Check for Updates"} {...(onGamepadDirection !== undefined ? { onGamepadDirection } : {})} onActivate={() => { void checkForDeckyUpdateManually(); }} />
-      {state.available !== undefined ? <UpdateAction compact={compact} native={native} disabled={busy} label={state.status === "downloading" ? "Downloading…" : state.status === "verifying" ? "Verifying…" : state.status === "installing" ? "Installing…" : "Update"} {...(onGamepadDirection !== undefined ? { onGamepadDirection } : {})} onActivate={() => { void verifyAndInstallDeckyUpdate(); }} /> : null}
+      <UpdateAction compact={compact} native={native} disabled={busy} label={translate(state.status === "checking" ? "qamChecking" : "qamCheckUpdates")} {...(onGamepadDirection !== undefined ? { onGamepadDirection } : {})} onActivate={() => { void checkForDeckyUpdateManually(); }} />
+      {state.available !== undefined ? <UpdateAction compact={compact} native={native} disabled={busy} label={translate(state.status === "downloading" ? "qamDownloading" : state.status === "verifying" ? "qamVerifying" : state.status === "installing" ? "qamInstalling" : "qamUpdate")} {...(onGamepadDirection !== undefined ? { onGamepadDirection } : {})} onActivate={() => { void verifyAndInstallDeckyUpdate(); }} /> : null}
     </div>
     {developerMode && !compact ? <div style={{ display: "flex", flexDirection: "column", gap: 7, paddingTop: 10, borderTop: `1px solid ${steamTheme.color.borderSubtle}` }}>
       <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.fullscreen.metadata, fontWeight: steamTheme.type.weight.strong, letterSpacing: ".1em" }}>DEVELOPER UPDATES</div>

@@ -78,6 +78,9 @@ class EmulatorToastSoundTests(unittest.TestCase):
     self.assertEqual(import_emulator_toast_sound(str(ps3), home=self.home, settings=self.settings, console="rpcs3"), ps3.name)
     self.assertTrue(load_emulator_toast_sound(self.settings, "rpcs3").startswith("data:audio/mpeg;"))
     self.assertEqual(load_emulator_toast_sound(self.settings, "xenia"), shared)
+    self.assertIsNone(load_emulator_toast_sound(self.settings, "shadps4"))
+    self.assertEqual(import_emulator_toast_sound(str(ps3), home=self.home, settings=self.settings, console="shadps4"), ps3.name)
+    self.assertTrue(load_emulator_toast_sound(self.settings, "shadps4").startswith("data:audio/mpeg;"))
     self.assertIsNone(load_emulator_toast_sound(self.settings, "../xenia"))
 
   def test_ps3_console_default_uses_a_local_mp3_if_available(self):

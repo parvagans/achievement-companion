@@ -1,5 +1,5 @@
 import { openFilePicker, type FileSelectionType } from "@decky/api";
-import { ButtonItem, DropdownItem } from "@decky/ui";
+import { ButtonItem, DropdownItem, ToggleField } from "@decky/ui";
 import { useRef, useState } from "react";
 import {
   EMULATOR_TOAST_CONSOLES,
@@ -11,26 +11,35 @@ import {
   type EmulatorToastConsole,
   type EmulatorToastPreferences,
 } from "@core/settings";
-import { DeckyAppearanceSettingsRow, renderAppearanceDropdownValue } from "./decky-appearance-settings-row";
+import { DeckyAppearanceSettingsDisclosure, DeckyAppearanceSettingsRow, renderAppearanceDropdownValue } from "./decky-appearance-settings-row";
 import { callDeckyBackendMethod } from "./decky-backend-bridge";
 import { useDeckyCompactDropdownPopupGuard } from "./decky-compact-dropdown-popup-guard";
 import { beginDeckyCompactPopup } from "./decky-compact-popup-state";
 import { NATIVE_QAM_FIELD_INDENT } from "./decky-native-provider-menu-button";
+import { readDeckyEmulatorToastSettingsExpanded, writeDeckyEmulatorToastSettingsExpanded } from "./decky-provider-menu-session-state";
 import { readDeckySettings, saveDeckySettings } from "./decky-settings";
 import { nativeSteamText, type NativeSteamMessage } from "./native-localization";
 import { emulatorToastDurationMs, emulatorToastGapMs } from "./providers/emulator-achievement-toast";
 import { previewSteamAchievementToast } from "./providers/emulator-toast-presentation";
 import { previewRpcs3TrophyToast } from "./providers/rpcs3/trophy-toast";
+import { previewPcsx2AchievementToast } from "./providers/pcsx2/achievement-toast";
+import { previewShadPs4TrophyToast } from "./providers/shadps4/trophy-toast";
 import { previewXeniaAchievementToast } from "./providers/xenia/achievement-toast";
 
 // Decky declares FILE as an ambient const enum, which cannot be imported at runtime.
 const selectSingleFile: FileSelectionType = 0;
-const previewConsoleToast = { xenia: previewXeniaAchievementToast, rpcs3: previewRpcs3TrophyToast };
+const previewConsoleToast = {
+  xenia: previewXeniaAchievementToast, rpcs3: previewRpcs3TrophyToast, shadps4: previewShadPs4TrophyToast,
+  pcsx2: previewPcsx2AchievementToast,
+};
+const consoleLabels = {
+  xenia: "emulatorToastXbox360", rpcs3: "emulatorToastPs3", shadps4: "emulatorToastPs4", pcsx2: "emulatorToastPs2",
+} as const;
 
-function ToastDropdown<T extends string>({ native, label, description, value, options, labels, select }: {
+function ToastDropdown<T extends string>({ native, label, hint, value, options, labels, select }: {
   readonly native: boolean;
   readonly label: NativeSteamMessage;
-  readonly description?: NativeSteamMessage;
+  readonly hint?: string;
   readonly value: T;
   readonly options: readonly T[];
   readonly labels: Readonly<Record<T, NativeSteamMessage>>;
@@ -38,10 +47,9 @@ function ToastDropdown<T extends string>({ native, label, description, value, op
 }): JSX.Element {
   const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
   const text = nativeSteamText(label);
-  return <DeckyAppearanceSettingsRow native={native}>
+  return <DeckyAppearanceSettingsRow native={native} {...(hint === undefined ? {} : { hint })}>
     <DropdownItem
       {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
-      {...(description ? { description: nativeSteamText(description) } : {})}
       layout="inline"
       bottomSeparator={native ? "standard" : "none"}
       childrenContainerWidth="max"
@@ -58,9 +66,23 @@ function ToastDropdown<T extends string>({ native, label, description, value, op
   </DeckyAppearanceSettingsRow>;
 }
 
-export function DeckyEmulatorToastSettings({ settings, native = false }: {
+export function DeckyEmulatorToastSettingsDisclosure({ settings, native = false }: {
   readonly settings: AchievementCompanionSettings;
   readonly native?: boolean;
+}): JSX.Element {
+  return <DeckyAppearanceSettingsDisclosure label={nativeSteamText("emulatorToastSettings")} native={native}
+    readExpanded={readDeckyEmulatorToastSettingsExpanded} writeExpanded={writeDeckyEmulatorToastSettingsExpanded}>
+    <DeckyEmulatorToastSettings settings={settings} native={native} />
+  </DeckyAppearanceSettingsDisclosure>;
+}
+
+const modeHints = {
+  off: "emulatorToastOffHelp", ac: "emulatorToastAcHelp", steam: "emulatorToastSteamHelp",
+} as const;
+
+function DeckyEmulatorToastSettings({ settings, native }: {
+  readonly settings: AchievementCompanionSettings;
+  readonly native: boolean;
 }): JSX.Element {
   const [choosing, setChoosing] = useState(false);
   const [audioError, setAudioError] = useState(false);
@@ -115,15 +137,30 @@ export function DeckyEmulatorToastSettings({ settings, native = false }: {
   }
 
   return <div data-ac-emulator-toast-settings>
-    <ToastDropdown native={native} label="emulatorToastMode" description="emulatorToastHelp"
+    <ToastDropdown native={native} label="emulatorToastMode" hint={nativeSteamText(modeHints[settings.emulatorToastMode])}
       value={settings.emulatorToastMode} options={EMULATOR_TOAST_MODES}
       labels={{ off: "emulatorToastOff", ac: "emulatorToastAc", steam: "emulatorToastSteam" }}
       select={emulatorToastMode => { void saveDeckySettings({ ...readDeckySettings(), emulatorToastMode }); }} />
     {settings.emulatorToastMode === "ac" && <>
       <ToastDropdown native={native} label="emulatorToastConsole"
         value={console} options={EMULATOR_TOAST_CONSOLES}
-        labels={{ xenia: "emulatorToastXbox360", rpcs3: "emulatorToastPs3" }}
+        labels={consoleLabels}
         select={selected => { setAudioError(false); setConsole(selected); }} />
+      <ToastDropdown<"default" | EmulatorToastConsole> native={native} label="emulatorToastUseAnotherConsole"
+        value={preferences.style === console ? "default" : preferences.style ?? "default"}
+        options={["default", ...EMULATOR_TOAST_CONSOLES.filter(option => option !== console)]}
+        labels={{ default: "emulatorToastStyleDefault", ...consoleLabels }}
+        select={style => { void saveConsolePreferences({ style: style === "default" ? undefined : style }); }} />
+      {console === "shadps4" && <DeckyAppearanceSettingsRow native={native} hint={nativeSteamText("emulatorToastMuteShadPs4Help")}>
+        <ToggleField
+          {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : {})}
+          label={nativeSteamText("emulatorToastMuteShadPs4")}
+          checked={settings.allowShadPs4NotificationMute}
+          onChange={allowShadPs4NotificationMute => {
+            void saveDeckySettings({ ...readDeckySettings(), allowShadPs4NotificationMute });
+          }}
+        />
+      </DeckyAppearanceSettingsRow>}
       <ToastDropdown native={native} label="emulatorToastSound"
         value={preferences.sound} options={EMULATOR_TOAST_SOUNDS}
         labels={{

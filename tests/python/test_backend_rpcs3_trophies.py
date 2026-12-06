@@ -230,6 +230,18 @@ class Rpcs3TrophyTests(unittest.TestCase):
   def load(self, steam_id=_STEAM_USER, app_id=_APP_ID):
     return load_rpcs3_shortcut_trophies(str(app_id), steam_id, home=self.home)
 
+  def test_toast_setup_targets_the_verified_per_game_config(self):
+    general = self.config / "config.yml"
+    general.write_text("Miscellaneous:\n  Show trophy popups: false\n", encoding="utf-8")
+    custom = self.config / "custom_configs" / f"config_{_SERIAL}.yml"
+    custom.parent.mkdir()
+    custom.write_text("Miscellaneous:\n  Show trophy popups: true\n", encoding="utf-8")
+    edits = []
+    result = load_rpcs3_shortcut_trophies(str(_APP_ID), _STEAM_USER, home=self.home,
+                                         configure_popup=lambda path, kind: edits.append((path, kind)) or "ready")
+    self.assertEqual(result, {"status": "ready"})
+    self.assertEqual(edits, [(custom, "rpcs3")])
+
   def test_toast_requires_popups_disabled_and_watches_progress_revisions(self):
     def toast(revision=""):
       return load_rpcs3_shortcut_trophies(str(_APP_ID), _STEAM_USER, home=self.home, toast_revision=revision)

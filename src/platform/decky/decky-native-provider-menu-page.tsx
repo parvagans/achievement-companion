@@ -6,6 +6,7 @@ import { DeckyNativeProviderMenuButton } from "./decky-native-provider-menu-butt
 import { TopAlignedScrollViewport } from "./decky-scroll-viewport";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
 import { DeckyUpdateSettingsPanel } from "./decky-update-settings-panel";
+import { nativeSteamText as t } from "./native-localization";
 
 interface DeckyNativeProviderMenuPageProps {
   readonly destination: DeckyNativeProviderMenuDestination;
@@ -35,29 +36,29 @@ export function DeckyNativeProviderMenuPage({
   return <TopAlignedScrollViewport scrollKey={`provider-menu-${page}`}>
     <Focusable ref={surface} tabIndex={-1} flow-children="vertical" onCancel={onBack} data-ac-native-provider-menu-page={page}>
       {page === "hub" ? <>
-        <PanelSection title="Settings">
-          <DeckyNativeProviderMenuButton label="Provider Settings" preferredFocus={returnFocus === undefined}
+        <PanelSection title={t("qamSettings")}>
+          <DeckyNativeProviderMenuButton label={t("qamProviderSettings")} preferredFocus={returnFocus === undefined}
             elementRef={element => {
               settingsTarget.current = element;
               if (returnFocus === undefined) setFocusTarget(element);
             }}
             onSelect={() => onProviderSettings(() => requestDeckySteamGamepadFocusAfterMount(settingsTarget.current))} />
-          <DeckyNativeProviderMenuButton label="Appearance" onSelect={() => onOpenPage("appearance")}
+          <DeckyNativeProviderMenuButton label={t("qamAppearance")} onSelect={() => onOpenPage("appearance")}
             preferredFocus={returnFocus === "appearance"} elementRef={returnFocus === "appearance" ? setFocusTarget : undefined} />
-          <DeckyNativeProviderMenuButton label="Updates" onSelect={() => onOpenPage("updates")}
+          <DeckyNativeProviderMenuButton label={t("qamUpdates")} onSelect={() => onOpenPage("updates")}
             preferredFocus={returnFocus === "updates"} elementRef={returnFocus === "updates" ? setFocusTarget : undefined} />
         </PanelSection>
-        <PanelSection title="About">
-          <DeckyNativeProviderMenuButton label="What's New" link onSelect={onOpenLatestRelease} />
-          <DeckyNativeProviderMenuButton label="Star on GitHub" link onSelect={onOpenGitHub} />
-          <DeckyNativeProviderMenuButton label="Support on Ko-fi" link onSelect={onOpenKoFi} />
+        <PanelSection title={t("qamAbout")}>
+          <DeckyNativeProviderMenuButton label={t("qamWhatsNew")} link onSelect={onOpenLatestRelease} />
+          <DeckyNativeProviderMenuButton label={t("qamStarGitHub")} link onSelect={onOpenGitHub} />
+          <DeckyNativeProviderMenuButton label={t("qamSupportKoFi")} link onSelect={onOpenKoFi} />
         </PanelSection>
         <PanelSection>
-          <DeckyNativeProviderMenuButton label="Back to providers" onSelect={onBack} />
+          <DeckyNativeProviderMenuButton label={t("qamBackProviders")} onSelect={onBack} />
         </PanelSection>
       </> : <>
-        <PanelSection title={page === "appearance" ? "Appearance" : "Updates"}>
-          <DeckyNativeProviderMenuButton label="Back to settings" preferredFocus elementRef={setFocusTarget} onSelect={onBack} />
+        <PanelSection title={t(page === "appearance" ? "qamAppearance" : "qamUpdates")}>
+          <DeckyNativeProviderMenuButton label={t("qamBackSettings")} preferredFocus elementRef={setFocusTarget} onSelect={onBack} />
           {page === "updates" ? <DeckyUpdateSettingsPanel compact native /> : null}
         </PanelSection>
         {page === "appearance" ? appearance : null}

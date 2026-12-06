@@ -96,6 +96,26 @@ test("Steam/Decky settings hub keeps every action reachable without inline discl
   assert.deepEqual(focusRequests, [settingsRow]);
 });
 
+test("the native settings hub uses the active language without changing destinations", (t) => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: { navigator: { language: "pl-PL" } },
+  });
+  t.after(() => {
+    if (previous === undefined) Reflect.deleteProperty(globalThis, "window");
+    else Object.defineProperty(globalThis, "window", previous);
+  });
+
+  const { markup, actions, calls } = renderProviderMenu({ kind: "provider-menu", page: "hub", returnFocus: "appearance" });
+  assert.match(markup, /<h2>Ustawienia<\/h2>.*<h2>Informacje<\/h2>/u);
+  assert.equal(actions[0]?.label, "Ustawienia dostawców");
+  const focused = actions.find(({ preferredFocus }) => preferredFocus);
+  assert.equal(focused?.label, "Wygląd");
+  focused?.onSelect();
+  assert.deepEqual(calls, ["open:appearance"]);
+});
+
 test("What's New opens the repository's latest GitHub release", async () => {
   const links: string[] = [];
   const { openDeckyLatestRelease } = await components("bootstrap.tsx", ["openDeckyLatestRelease"], {

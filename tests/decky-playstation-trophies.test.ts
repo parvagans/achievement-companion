@@ -69,6 +69,33 @@ test("PSN projects ID zero, DLC, timestamps, rarity, and concealed trophies", ()
   assert.equal(psn.projectPsnTrophies(data, { ...title, platforms: ["PS5", "PC"], selectedPlatform: "PS5" }).isPs5, true);
 });
 
+test("PSN reports personal progress for tracked visible locked trophies without using global rarity", () => {
+  const { psn } = setup();
+  const definitions = data.trophies.map(row => ({ ...row, trophyProgressTargetValue: "250" }));
+  const earned = [
+    { ...data.earned[0], progressRate: 100 },
+    { ...data.earned[1], progressRate: 5 },
+    { ...data.earned[2], progressRate: 39, progress: "99", trophyEarnedRate: "12.4" },
+  ];
+  const project = (personal: Record<string, unknown>, trophyDefinitions = definitions, platform = title) =>
+    psn.projectPsnTrophies({ ...data, trophies: trophyDefinitions, earned: [...earned.slice(0, 2), personal] }, platform);
+  const personal = earned[2]!;
+  const projected = project(personal);
+  assert.equal(projected.model.vecHighlight[0].psnProgress, undefined);
+  assert.equal(projected.model.vecUnachieved[0].psnProgress, undefined);
+  const row = projected.querySubsets[0].model.vecUnachieved[0];
+  assert.equal(row.psnProgress, .39);
+  assert.equal(row.flAchieved, 12.4);
+  assert.equal(row.flCurrentProgress, 99);
+  assert.equal(project(data.earned[2]!).querySubsets[0].model.vecUnachieved[0].psnProgress, undefined);
+  assert.equal(project({ ...personal, progressRate: 200 }).querySubsets[0].model.vecUnachieved[0].psnProgress, .396);
+  assert.equal(project({ trophyId: 2, earned: false, progressRate: 0 }, data.trophies.map(row => ({
+    ...row, trophyProgressTargetValue: "",
+  }))).querySubsets[0].model.vecUnachieved[0].psnProgress, 0);
+  assert.equal(project(personal, definitions, { ...title, service: "trophy", platforms: ["PS4"] })
+    .querySubsets[0].model.vecUnachieved[0].psnProgress, undefined);
+});
+
 test("PSN sign-in accepts Sony’s callback only for the active attempt", () => {
   const { readPsnAuthorizationCallback } = loadLocalComponent("src/platform/decky/providers/playstation/browser-sign-in.tsx", {
     "@decky/api": { routerHook: {} },

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import re
 import shlex
@@ -38,6 +39,13 @@ class _InstalledGame:
   title: str
   version: str | None
   roots: tuple[Path, ...]
+
+
+@dataclass(frozen=True)
+class _Launch:
+  media: Path
+  cwd: Path
+  config_mode: str
 
 
 def _find_shortcut(home: Path, account_id: int, app_id: int) -> Mapping[str, Any] | None:
@@ -133,7 +141,7 @@ def _desktop_target(path: Path) -> str:
   return target
 
 
-def _launch(shortcut: Mapping[str, Any], home: Path) -> tuple[Path, Path] | None:
+def _launch(shortcut: Mapping[str, Any], home: Path) -> _Launch | None:
   exe = shortcut.get("Exe") or shortcut.get("exe")
   options = shortcut.get("LaunchOptions") or shortcut.get("launchoptions") or ""
   start_dir = shortcut.get("StartDir") or shortcut.get("startdir") or ""
@@ -160,6 +168,13 @@ def _launch(shortcut: Mapping[str, Any], home: Path) -> tuple[Path, Path] | None
     if not _plain_file(native_appimage):
       raise ValueError("Expected the EmuDeck shadPS4 AppImage.")
   arguments = command[1:]
+  config_mode = "game"
+  if core:
+    core_options = arguments[:arguments.index("--")] if "--" in arguments else arguments
+    if "--config-global" in core_options:
+      config_mode = "global"
+    elif "--config-clean" in core_options:
+      config_mode = "clean"
   qt_version_selected = arguments[:1] == ["-d"]
   if appimage and len(arguments) == 4 and arguments[0] in ("-e", "--emulator") and arguments[2] in ("-g", "--game"):
     if arguments[1] != "default":
@@ -184,10 +199,10 @@ def _launch(shortcut: Mapping[str, Any], home: Path) -> tuple[Path, Path] | None
   if not cwd.is_dir():
     raise ValueError("Invalid shadPS4 working directory.")
   if _TITLE_ID.fullmatch(target) and (core or qt_version_selected):
-    return _serial_game(target, cwd, home, core=core), cwd
+    return _Launch(_serial_game(target, cwd, home, core=core), cwd, config_mode)
   if path.is_symlink():
     raise ValueError("Linked shadPS4 game target.")
-  return _local_path(path, home), cwd
+  return _Launch(_local_path(path, home), cwd, config_mode)
 
 
 def _title(sfo: bytes) -> tuple[str, str, str | None]:
@@ -439,8 +454,56 @@ def _profile(cwd: Path, home: Path) -> tuple[Path, Path, int | None]:
   return data_root, trophy_root, language if type(language) is int and 0 <= language <= 30 else None
 
 
+def _trophy_popup_config(data_root: Path, title_id: str, config_mode: str) -> tuple[Path, str, bool] | None:
+  # The clean config enables native popups. Global mode skips game overrides.
+  if config_mode not in ("global", "game"):
+    return None
+  global_settings = _general_settings(data_root)
+  game_settings = {}
+  if config_mode == "game":
+    try:
+      game_settings = _json_object(data_root, f"custom_configs/{title_id}.json").get("General", {})
+    except FileNotFoundError:
+      pass
+    if not isinstance(game_settings, dict):
+      raise ValueError("Invalid shadPS4 per-game general settings.")
+  # New builds use one switch for system and trophy popups. Ignore stale trophy
+  # overrides when the saved settings use the new notification keys.
+  notification_keys = ("notification_popup_disabled", "notification_duration", "notification_side")
+  shared = any(
+    name in global_settings or name in game_settings for name in notification_keys
+  )
+  key = "notification_popup_disabled" if shared else "trophy_popup_disabled"
+  source = data_root / (f"custom_configs/{title_id}.json" if key in game_settings else "config.json")
+  kind = "shadps4-notifications" if shared else "shadps4"
+  return source, kind, game_settings.get(key, global_settings.get(key)) is True
+
+
+def _trophy_popups_disabled(data_root: Path, title_id: str, config_mode: str) -> bool:
+  config = _trophy_popup_config(data_root, title_id, config_mode)
+  return config is not None and config[2]
+
+
+def _toast_identity(
+  game: _InstalledGame, user_trophy_root: Path, set_ids: tuple[str, ...], viewer: str,
+) -> tuple[str, str]:
+  def digest(fields: object) -> str:
+    return hashlib.sha256(json.dumps(fields, ensure_ascii=True).encode("ascii")).hexdigest()
+
+  source = digest((str(game.roots[-1]), game.title_id, str(user_trophy_root), set_ids, viewer))
+  stamps = []
+  for set_id in set_ids:
+    info = (user_trophy_root / f"{set_id}.xml").lstat()
+    if not stat.S_ISREG(info.st_mode):
+      raise ValueError("Invalid shadPS4 trophy progress file.")
+    stamps.append((info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns))
+  return source, digest((source, stamps))
+
+
 def load_shadps4_shortcut_trophies(
   app_id: str, steam_id64: str, *, home: Path, diagnose: Callable[[str], None] | None = None,
+  toast_revision: str | None = None,
+  configure_popup: Callable[[Path, str], str] | None = None,
 ) -> dict[str, Any]:
   """Read a verified installed PS4 game's local trophies for the selected Steam shortcut."""
   if not re.fullmatch(r"[0-9]{10}", app_id) or not 1 << 31 <= int(app_id) < 1 << 32:
@@ -460,15 +523,30 @@ def load_shadps4_shortcut_trophies(
       if diagnose is not None:
         diagnose(stage)
       return {"status": "unmatched"}
-    media, cwd = launch
+    media, cwd = launch.media, launch.cwd
     stage = "installed-game"
     game = _installed_game(media)
+    if configure_popup is not None:
+      popup = _trophy_popup_config(_data_root(cwd, home), game.title_id, launch.config_mode)
+      if popup is None or _find_shortcut(home, account_id, int(app_id)) != shortcut:
+        return {"status": "unavailable"}
+      path, kind, disabled = popup
+      return {"status": "ready" if disabled else configure_popup(path, kind)}
     stage = "game-trophy-set"
     game_sets = _game_trophy_sets(game)
     try:
       stage = "active-emulator-profile"
       profile = _profile(cwd, home)
       data_root, user_trophy_root, language = profile
+      identity = None
+      if toast_revision is not None:
+        stage = "trophy-popup-settings"
+        if not _trophy_popups_disabled(data_root, game.title_id, launch.config_mode):
+          return {"status": "disabled"}
+        stage = "trophy-progress-revision"
+        identity = _toast_identity(game, user_trophy_root, game_sets, steam_id64)
+        if identity[1] == toast_revision:
+          return {"status": "unchanged"}
       stage = "local-trophy-data"
       sets = read_shadps4_trophy_sets(
         trophy_root=_plain_dir(data_root / "trophy"), user_trophy_root=user_trophy_root,
@@ -485,6 +563,17 @@ def load_shadps4_shortcut_trophies(
       if diagnose is not None:
         diagnose(stage)
       return {"status": "unavailable"}
+    if identity is not None:
+      if (not _trophy_popups_disabled(data_root, game.title_id, launch.config_mode)
+          or _toast_identity(game, user_trophy_root, game_sets, steam_id64) != identity):
+        return {"status": "unavailable"}
+      source, revision = identity
+      return {"status": "ready", "source": source, "revision": revision, "achievements": [
+        {"id": f"{trophy_set['setId']}:{row['id']}", "title": row["title"], "grade": row["grade"],
+         "unlocked": row["unlocked"], **({"unlockedAt": row["unlockedAt"]} if "unlockedAt" in row else {}),
+         **({"iconUrl": row["iconUrl"]} if row["unlocked"] and "iconUrl" in row else {})}
+        for trophy_set in sets for row in trophy_set["trophies"]
+      ]}
     trophies = []
     for trophy_set in sets:
       set_id = trophy_set["setId"]
@@ -531,7 +620,7 @@ def load_shadps4_shortcut_game_info(app_id: str, steam_id64: str, *, home: Path)
     launch = _launch(shortcut, home) if shortcut is not None else None
     if launch is None:
       return {"status": "unmatched"}
-    media, _ = launch
+    media = launch.media
     game = _installed_game(media)
     icon = _game_icon(game)
     if (_find_shortcut(home, account_id, int(app_id)) != shortcut or _launch(shortcut, home) != launch

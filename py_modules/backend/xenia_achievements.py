@@ -250,6 +250,10 @@ def load_xenia_shortcut_achievements(app_id: str, steam_id64: str, *, home: Path
   return _load_xenia_shortcut(app_id, steam_id64, home=home)
 
 
+def load_xenia_shortcut_popup_config(app_id: str, steam_id64: str, *, home: Path) -> dict[str, Any]:
+  return _load_xenia_shortcut(app_id, steam_id64, home=home, option="--toast-config")
+
+
 def load_xenia_shortcut_game_info(app_id: str, steam_id64: str, *, home: Path) -> dict[str, Any]:
   """Read local game metadata for a verified shortcut of the requested Steam account."""
   return _load_xenia_shortcut(app_id, steam_id64, home=home, option="--game-info")

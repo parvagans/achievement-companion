@@ -3392,7 +3392,7 @@ test("provider setup, credential fields, and current compact profile routes stay
   );
   assert.match(
     readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
-    /statusLabel=\{provider\.connected \? "Configured" : "Set up"\}/u,
+    /statusLabel=\{t\(provider\.connected \? "qamConfigured" : "qamSetUp"\)\}/u,
   );
   assert.match(
     readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
@@ -3416,7 +3416,7 @@ test("provider setup, credential fields, and current compact profile routes stay
   );
   assert.match(
     readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
-    /ariaLabel=\{\s*provider\.connected\s*\? `\$\{provider\.label\} provider, configured`/u,
+    /ariaLabel=\{t\(provider\.connected \? "qamProviderConfigured" : "qamProviderNeedsSetup", \{ provider: provider\.label \}\)\}/u,
   );
   assert.doesNotMatch(
     readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
@@ -3424,7 +3424,7 @@ test("provider setup, credential fields, and current compact profile routes stay
   );
   assert.match(
     readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
-    /label="Provider Settings"/u,
+    /label=\{t\("qamProviderSettings"\)\}/u,
   );
   assert.match(
     readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
@@ -3562,14 +3562,14 @@ test("compact provider menu nests native theme and badge settings under a sessio
   assert.match(source, /<PluginSettingsDisclosure[\s\S]*expanded=\{pluginSettingsExpanded\}/u);
   assert.match(
     source,
-    /label="Provider Settings"[\s\S]*data-achievement-companion-provider-menu-divider="true"[\s\S]*<PluginSettingsDisclosure[\s\S]*<\/Focusable>[\s\S]*<\/PanelSectionRow>/u,
+    /label=\{t\("qamProviderSettings"\)\}[\s\S]*data-achievement-companion-provider-menu-divider="true"[\s\S]*<PluginSettingsDisclosure[\s\S]*<\/Focusable>[\s\S]*<\/PanelSectionRow>/u,
   );
   assert.match(source, /function getProviderMenuDividerStyle\(\)[\s\S]*margin: "5px 12px"[\s\S]*steamTheme\.color\.borderSubtle/u);
   assert.match(source, /aria-expanded=\{expanded\}/u);
-  assert.match(source, /label = "Plugin Settings"/u);
-  assert.match(source, /aria-label=\{ariaLabel \?\? `\$\{label\}, \$\{expanded \? "expanded" : "collapsed"\}`\}/u);
+  assert.match(source, /label = t\(kind === "updates" \? "qamUpdates" : "qamPluginSettings"\)/u);
+  assert.match(source, /aria-label=\{ariaLabel \?\? t\(expanded \? "qamDisclosureExpanded" : "qamDisclosureCollapsed", \{ label \}\)\}/u);
   assert.match(source, /transform: expanded \? "rotate\(-90deg\)" : "rotate\(90deg\)"/u);
-  assert.match(source, /<Field[\s\S]*label="Theme Settings"[\s\S]*<Field[\s\S]*label="Game Badge Settings"/u);
+  assert.match(source, /<Field[\s\S]*label=\{t\("qamThemeSettings"\)\}[\s\S]*<Field[\s\S]*label=\{t\("qamBadgeSettings"\)\}/u);
   const themeDropdownSource = source.slice(source.indexOf("function ThemeDropdown"), source.indexOf("function getGamePageBadgeLabelStyle"));
   assert.doesNotMatch(themeDropdownSource, /description=/u);
   assert.match(themeDropdownSource, /childrenContainerWidth="max"/u);
@@ -3593,12 +3593,12 @@ test("compact provider menu nests native theme and badge settings under a sessio
   assert.match(source, /data-achievement-companion-plugin-settings-card="true"/u);
   assert.match(
     source,
-    /data-ac-qam-news-support-stack="true"[\s\S]*style=\{getChooserProviderListStyle\(\)\}[\s\S]*label="What's New"[\s\S]*onClick=\{openDeckyLatestRelease\}[\s\S]*<QamSupportActions theme=\{settings\.theme\} \/>[\s\S]*<\/div>/u,
+    /data-ac-qam-news-support-stack="true"[\s\S]*style=\{getChooserProviderListStyle\(\)\}[\s\S]*label=\{t\("qamWhatsNew"\)\}[\s\S]*onClick=\{openDeckyLatestRelease\}[\s\S]*<QamSupportActions theme=\{settings\.theme\} \/>[\s\S]*<\/div>/u,
   );
   assert.match(source, /function getChooserProviderListStyle\(\)[\s\S]*gap: 10/u);
   assert.match(source, /data-ac-qam-support-actions="true"[\s\S]*flow-children="left-right"/u);
-  assert.match(source, /data-ac-qam-support-divider="true"[\s\S]*style=\{getProviderMenuDividerStyle\(\)\}[\s\S]*Enjoying Achievement Companion\?/u);
-  assert.match(source, /label="Star on GitHub"[\s\S]*label="Support on Ko-fi"/u);
+  assert.match(source, /data-ac-qam-support-divider="true"[\s\S]*style=\{getProviderMenuDividerStyle\(\)\}[\s\S]*qamEnjoying/u);
+  assert.match(source, /label=\{t\("qamStarGitHub"\)\}[\s\S]*label=\{t\("qamSupportKoFi"\)\}/u);
   assert.match(source, /https:\/\/github\.com\/parvagans\/achievement-companion/u);
   assert.match(source, /https:\/\/ko-fi\.com\/parvagans/u);
   assert.match(source, /DeckyNavigation\.NavigateToExternalWeb\(url\)/u);
@@ -3607,21 +3607,21 @@ test("compact provider menu nests native theme and badge settings under a sessio
     /function getGamePageBadgeLabelStyle\(disabled = false\)[\s\S]*steamTheme\.color\.textPrimary/u,
   );
   assert.match(source, /pluginSettingsExpanded \? \([\s\S]*gamePageBadgeSettingsExpanded \? <GamePageBadgeSettingsFields settings=\{settings\}/u);
-  assert.match(source, /function GamePageBadgeSettingsFields[\s\S]*Show game page badge/u);
+  assert.match(source, /function GamePageBadgeSettingsFields[\s\S]*qamShowGameBadge/u);
   assert.match(
     source,
-    /Show game page badge[\s\S]*<GamePageBadgeStyleDropdown[\s\S]*<GamePageBadgeSizeDropdown[\s\S]*<GamePageBadgePositionDropdown/u,
+    /qamShowGameBadge[\s\S]*<GamePageBadgeStyleDropdown[\s\S]*<GamePageBadgeSizeDropdown[\s\S]*<GamePageBadgePositionDropdown/u,
   );
-  assert.match(source, /GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_DROPDOWN_OPTIONS/u);
+  assert.match(source, /GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_LABELS/u);
   assert.match(source, /selectedStyle=\{settings\.gamePageAchievementBadgeStyle\}/u);
-  assert.match(source, /GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_DROPDOWN_OPTIONS/u);
+  assert.match(source, /GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_LABELS/u);
   assert.match(source, /selectedSize=\{settings\.gamePageAchievementBadgeSize\}/u);
   assert.match(source, /<GamePageBadgeSizeDropdown[\s\S]*disabled=\{!settings\.showGamePageAchievementBadge\}/u);
-  assert.match(source, /GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_DROPDOWN_OPTIONS/u);
-  assert.match(source, /label="Perfected color"/u);
-  assert.match(source, /label="Mastered color"/u);
-  assert.match(source, /label="Beaten color"/u);
-  assert.match(source, /label="In Progress color"/u);
+  assert.match(source, /GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_LABELS/u);
+  assert.match(source, /label=\{t\("qamPerfectedColor"\)\}/u);
+  assert.match(source, /label=\{t\("qamMasteredColor"\)\}/u);
+  assert.match(source, /label=\{t\("qamBeatenColor"\)\}/u);
+  assert.match(source, /label=\{t\("qamProgressColor"\)\}/u);
   assert.match(source, /saveGamePageAchievementBadgeColor/u);
   assert.match(source, /settings\.gamePageAchievementBadgeStyle === "classic" \? \(<>/u);
 });

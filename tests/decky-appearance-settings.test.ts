@@ -10,6 +10,7 @@ import { createDeckySettingsStore, loadDeckySettings, readDeckySettings, resetDe
 import { subscribeDeckyRaNativeAchievementInvalidation } from "../src/platform/decky/decky-ra-native-achievement-invalidation";
 import { getAppearanceSettingsRowStyle, getCompactAppearanceValueLabel, getNativeAppearanceSettingsRowsCss } from "../src/platform/decky/decky-appearance-settings-layout";
 import { components } from "./helpers/decky-component-declarations";
+import { nativeSteamText as t } from "../src/platform/decky/native-localization";
 
 const changed = { ...defaults, theme: "ac-ember", showGamePageAchievementBadge: false, gamePageAchievementBadgeStyle: "minimal", gamePageAchievementBadgeSize: "large", gamePageAchievementBadgePosition: "bottom-right", gamePageUpNextPreview: "always", gamePageUpNextDescription: "hidden", gamePageAchievementBadgeColors: { perfected: "red", mastered: "blue", beaten: "gold", inProgress: "green", futureColor: "kept" }, retroAchievementsAchievementMode: "hardcore", recentAchievementsCount: 10, automaticUpdateChecks: false, futureSetting: { keep: [1, 2] } };
 
@@ -51,7 +52,7 @@ test("confirmation Cancel/B makes no writes; OK performs one reset even when act
   let calls = 0, closed = 0;
   let finish!: (value: boolean) => void;
   const { AppearanceResetConfirmation } = await components("decky-reset-appearance-button.tsx", ["AppearanceResetConfirmation"], {
-    DECKY_VIEWPORT_DIAGNOSTICS: false,
+    DECKY_VIEWPORT_DIAGNOSTICS: false, t,
     createElement, ConfirmModal: "native-confirm", useState: () => [false, () => {}], useRef: (current: unknown) => ({ current }),
     resetDeckyAppearanceSettings: () => { calls++; return new Promise<boolean>((resolve) => { finish = resolve; }); },
   });
@@ -78,7 +79,7 @@ test("failed persistence leaves stored appearance intact and keeps confirmation 
   let closed = 0, handedOff = 0;
   const errors: unknown[] = [];
   const { AppearanceResetConfirmation } = await components("decky-reset-appearance-button.tsx", ["AppearanceResetConfirmation"], {
-    DECKY_VIEWPORT_DIAGNOSTICS: false,
+    DECKY_VIEWPORT_DIAGNOSTICS: false, t,
     createElement, ConfirmModal: "native-confirm", useState: () => [false, (value: unknown) => errors.push(value)], useRef: (current: unknown) => ({ current }), resetDeckyAppearanceSettings: async () => false,
   });
   await AppearanceResetConfirmation({ closeModal: () => { closed++; }, onReset: () => { handedOff++; } }).props.onOK();
@@ -102,7 +103,7 @@ test("the existing store notifies mounted settings subscribers after a reset wit
 
 test("native appearance dropdowns and toggles retain their primitives, guard and existing accordion hierarchy", async () => {
   const [bootstrap, shared] = await Promise.all(["bootstrap.tsx", "decky-shared-appearance-settings.tsx"].map((file) => readFile(new URL(`../src/platform/decky/${file}`, import.meta.url), "utf8")));
-  assert.match(bootstrap, /label="Theme Settings"[\s\S]*label="Game Badge Settings"/);
+  assert.match(bootstrap, /label=\{t\("qamThemeSettings"\)\}[\s\S]*label=\{t\("qamBadgeSettings"\)\}/);
   assert.match(bootstrap, /<DeckyAppearanceSettingsRow native=\{native\}><ToggleField/);
   assert.match(bootstrap, /\{themeSettingsExpanded \? <>\s*<ThemeDropdown[^>]*\/>\s*<DeckyResetAppearanceButton compact \/>\s*<\/> : null\}/);
   assert.match(bootstrap, /\{themeSettingsExpanded \? <>\s*<ThemeDropdown[^>]* native[^>]*\/>\s*<DeckyResetAppearanceButton compact native /);
@@ -111,7 +112,7 @@ test("native appearance dropdowns and toggles retain their primitives, guard and
   let guardCalls = 0;
   const guard = () => { guardCalls++; };
   const { GamePageUpNextDisplayDropdown } = await components("bootstrap.tsx", ["GamePageUpNextDisplayDropdown", "getGamePageBadgeLabelStyle", "getGamePageBadgeDescriptionStyle"], {
-    createElement, DeckyAppearanceSettingsRow: "appearance-row", DropdownItem: "native-dropdown-item", renderAppearanceDropdownValue: (value: unknown) => value,
+    createElement, t, DeckyAppearanceSettingsRow: "appearance-row", DropdownItem: "native-dropdown-item", renderAppearanceDropdownValue: (value: unknown) => value,
     useDeckyCompactDropdownPopupGuard: () => guard, NATIVE_QAM_FIELD_INDENT: 0.5, steamTheme: { color: {} }, GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS: ["focus", "always", "hidden"],
   });
   const control = GamePageUpNextDisplayDropdown({ mode: "always", disabled: false, setting: "gamePageUpNextPreview", label: "Up Next Preview" }).props.children;
@@ -135,7 +136,7 @@ test("the native theme picker hands off only after the new theme is saved", asyn
   const savedTheme = "ac-steam-decky";
   let confirmWrite: (saved: boolean) => void = () => assert.fail("a write was not started");
   const { ThemeDropdown } = await components("bootstrap.tsx", ["ThemeDropdown"], {
-    createElement,
+    createElement, t,
     DeckyAppearanceSettingsRow: "appearance-row",
     DropdownItem: "native-dropdown-item",
     useDeckyCompactDropdownPopupGuard: () => () => {},
@@ -174,7 +175,7 @@ test("native appearance Reset hands off only after successful close and popup re
     "decky-reset-appearance-button.tsx",
     ["AppearanceResetConfirmation", "openAppearanceResetConfirmation"],
     {
-      DECKY_VIEWPORT_DIAGNOSTICS: false,
+      DECKY_VIEWPORT_DIAGNOSTICS: false, t,
       createElement, ConfirmModal: "native-confirm",
       useState: () => [false, () => {}], useRef: (current: unknown) => ({ current }),
       resetDeckyAppearanceSettings: async () => { events.push("save"); return true; },
@@ -200,7 +201,7 @@ test("native reset modal uses compact-session protection and releases ownership 
   let releases = 0, closes = 0, unregisters = 0;
   let shown: any, registered: (() => void) | undefined;
   const { openAppearanceResetConfirmation } = await components("decky-reset-appearance-button.tsx", ["openAppearanceResetConfirmation"], {
-    createElement, AppearanceResetConfirmation: "native-confirm-wrapper", beginDeckyCompactPopup: () => () => { releases++; },
+    createElement, t, AppearanceResetConfirmation: "native-confirm-wrapper", beginDeckyCompactPopup: () => () => { releases++; },
     registerDeckyFullscreenPopupCancel: (callback: () => void) => { registered = callback; return () => { unregisters++; }; },
     showModal: (element: unknown, parent: unknown, options: any) => {
       assert.equal(parent, undefined, "let Steam resolve its native modal window; never pass a button element");
@@ -217,7 +218,7 @@ test("reset remains a native button and joins the existing fullscreen control tr
   const direction = () => {};
   let opened = 0;
   const { DeckyResetAppearanceButton } = await components("decky-reset-appearance-button.tsx", ["DeckyResetAppearanceButton"], {
-    createElement, DialogButton: "native-dialog-button", useRef: () => ({ current: null }), steamTheme: { color: {} },
+    createElement, t, DialogButton: "native-dialog-button", useRef: () => ({ current: null }), steamTheme: { color: {} },
     openAppearanceResetConfirmation: () => { opened++; },
   });
   const button = DeckyResetAppearanceButton({ onGamepadDirection: direction });

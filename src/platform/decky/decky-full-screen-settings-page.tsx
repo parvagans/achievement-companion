@@ -1,4 +1,5 @@
 import { DeckySettingsStyles } from "./decky-settings-styles";
+import { formatQamDuration, formatQamRecentActivityInterval, nativeSteamText, readNativeSteamLocale, type NativeSteamMessage } from "./native-localization";
 import { ButtonItem, DialogControlsSection, DialogControlsSectionHeader, Field, Focusable, ToggleField, Menu, MenuItem, showContextMenu, type GamepadEvent } from "@decky/ui";
 import { ACHIEVEMENT_COMPANION_COUNT_OPTIONS, ACTIVITY_CALENDAR_WEEK_OPTIONS, RECENT_ACTIVITY_INTERVAL_OPTIONS, formatRecentActivityInterval, type AchievementCompanionCount, type ActivityCalendarWeeks, type RecentActivityInterval } from "@core/settings";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
@@ -112,7 +113,7 @@ function SteamHuntersPersonalDataToggle({ checked, onChange, onGamepadDirection,
   readonly native?: boolean;
   readonly onGamepadDirection: (event: GamepadEvent) => void;
 }): JSX.Element {
-  if (native) return <ToggleField label="Enable SteamHunters Personal Data" description="Use SteamHunters for your own profile and achievement statistics." checked={checked} onChange={onChange} />;
+  if (native) return <ToggleField label={nativeSteamText("qamSteamHuntersPersonalData")} description={nativeSteamText("qamSteamHuntersPersonalDataHelp")} checked={checked} onChange={onChange} />;
   return <DeckySettingsToggleRow label="Enable SteamHunters Personal Data" description="Use SteamHunters for your own profile and achievement statistics." checked={checked} onChange={onChange} onGamepadDirection={onGamepadDirection} />;
 }
 
@@ -153,7 +154,7 @@ function SteamActivityCalendarWeeksPicker({ label, description, value, onChange,
   };
   useEffect(() => closeMenu, []);
   if (native) return <DeckySettingsDropdown native label={label} description={description} value={value}
-    options={ACTIVITY_CALENDAR_WEEK_OPTIONS} formatOption={(weeks) => `${weeks} weeks`} onChange={onChange} onGamepadDirection={onGamepadDirection} />;
+    options={ACTIVITY_CALENDAR_WEEK_OPTIONS} formatOption={(weeks) => formatQamDuration(weeks, "week")} onChange={onChange} onGamepadDirection={onGamepadDirection} />;
   return <Focusable
     ref={triggerRef}
     className="ac-settings-action"
@@ -244,18 +245,18 @@ function SteamCompactSettings({ config, activityCalendarWeeks, onActivityCalenda
     }, "");
   };
   const fields = <>
-    {!connected ? (native ? <Field description="Connect a Steam account to edit compact profile content and display counts." /> : <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.fullscreen.caption }}>Connect a Steam account to edit compact profile content and display counts.</div>) : null}
-    <SteamCompactCountPicker native={native} label="Recent Activity" value={config?.recentAchievementsCount ?? settings.recentAchievementsCount} disabled={!connected} onChange={(value) => persistProviderConfig({ recentAchievementsCount: value })} onGamepadDirection={onGamepadDirection} />
-    <SteamCompactCountPicker native={native} label="Recently Played" value={config?.recentlyPlayedCount ?? settings.recentlyPlayedCount} disabled={!connected} onChange={(value) => persistProviderConfig({ recentlyPlayedCount: value })} onGamepadDirection={onGamepadDirection} />
-    <SteamActivityCalendarWeeksPicker native={native} label="Compact Calendar" description="Weeks shown in the compact profile calendar." value={activityCalendarWeeks} onChange={onActivityCalendarWeeksChange} onGamepadDirection={onGamepadDirection} />
+    {!connected ? (native ? <Field description={nativeSteamText("qamSteamCompactConnect")} /> : <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.fullscreen.caption }}>Connect a Steam account to edit compact profile content and display counts.</div>) : null}
+    <SteamCompactCountPicker native={native} label={native ? nativeSteamText("qamRecentActivity") : "Recent Activity"} value={config?.recentAchievementsCount ?? settings.recentAchievementsCount} disabled={!connected} onChange={(value) => persistProviderConfig({ recentAchievementsCount: value })} onGamepadDirection={onGamepadDirection} />
+    <SteamCompactCountPicker native={native} label={native ? nativeSteamText("qamRecentlyPlayed") : "Recently Played"} value={config?.recentlyPlayedCount ?? settings.recentlyPlayedCount} disabled={!connected} onChange={(value) => persistProviderConfig({ recentlyPlayedCount: value })} onGamepadDirection={onGamepadDirection} />
+    <SteamActivityCalendarWeeksPicker native={native} label={native ? nativeSteamText("qamCompactCalendar") : "Compact Calendar"} description={native ? nativeSteamText("qamCompactCalendarHelp") : "Weeks shown in the compact profile calendar."} value={activityCalendarWeeks} onChange={onActivityCalendarWeeksChange} onGamepadDirection={onGamepadDirection} />
   </>;
   return native ? fields : <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{fields}</div>;
 }
 
-function formatSyncTime(timestamp: number | undefined): { readonly date: string; readonly time: string } {
+function formatSyncTime(timestamp: number | undefined, locale?: string): { readonly date: string; readonly time: string } {
   if (timestamp === undefined) return { date: "Never", time: "Not synced" };
   const date = new Date(timestamp);
-  return { date: date.toLocaleDateString(undefined, { month: "short", day: "numeric" }), time: date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false }) };
+  return { date: date.toLocaleDateString(locale, { month: "short", day: "numeric" }), time: date.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hour12: false }) };
 }
 
 function CredentialStatusLabel({ label, valid }: { readonly label: string; readonly valid: boolean }): JSX.Element {
@@ -414,40 +415,42 @@ export function DeckyFullScreenSettingsPage({ isActive = true, embeddedAdvanced 
   const clearCache = (): void => { clearDeckyDashboardSnapshot(STEAM_PROVIDER_ID); clearDeckySteamGameDetailCache(); clearDeckySteamLibraryAchievementScanSummary(); removeDeckyStorageTextsByPrefix(RECENT_CACHE_PREFIX); setArmedAction(undefined); setOperation("cleared"); };
   const resetSteamData = async (): Promise<void> => { if (operation === "refreshing-steam" || operation === "resetting" || libraryScanState === "scanning") return; clearCache(); setOperation("resetting"); try { const cleared = await clearDeckySteamProviderConfig(); setOperation(cleared ? "reset" : "error"); } catch { setOperation("error"); } setArmedAction(undefined); };
   const dataOperationBusy = operation === "refreshing-steam" || operation === "resetting" || libraryScanState === "scanning";
-  const operationMessage = operation === "steam-and-steamhunters-refreshed" ? "Steam and SteamHunters refreshed" : operation === "steam-refreshed" ? "Steam refreshed" : operation === "cleared" ? "Steam cached data cleared" : operation === "reset" ? "Steam settings reset" : operation === "error" ? "The operation could not be completed" : undefined;
+  const qamLocale = embeddedAdvanced ? readNativeSteamLocale() : "en";
+  const copy = (key: NativeSteamMessage): string => nativeSteamText(key, undefined, qamLocale);
+  const operationMessage = operation === "steam-and-steamhunters-refreshed" ? (embeddedAdvanced ? nativeSteamText("qamProviderRefreshed", { provider: copy("qamSteamAndSteamHunters") }, qamLocale) : "Steam and SteamHunters refreshed") : operation === "steam-refreshed" ? (embeddedAdvanced ? nativeSteamText("qamProviderRefreshed", { provider: "Steam" }, qamLocale) : "Steam refreshed") : operation === "cleared" ? copy("qamSteamCacheCleared") : operation === "reset" ? copy("qamSteamReset") : operation === "error" ? copy("qamOperationFailed") : undefined;
   const steamConnected = steamConfig?.hasApiKey === true;
   const refreshesPersonalSteamHunters = settings.steamHuntersPersonalDataEnabled && (steamConfig?.steamId64.trim().length ?? 0) > 0;
-  const refreshActionTitle = operation === "refreshing-steam"
+  const refreshActionTitle = embeddedAdvanced ? nativeSteamText(operation === "refreshing-steam" ? "qamRefreshingProvider" : "qamRefreshProvider", { provider: refreshesPersonalSteamHunters ? nativeSteamText("qamSteamAndSteamHunters") : "Steam" }) : operation === "refreshing-steam"
     ? refreshesPersonalSteamHunters ? "Refreshing Steam & SteamHunters…" : "Refreshing Steam…"
     : refreshesPersonalSteamHunters ? "Refresh Steam & SteamHunters" : "Refresh Steam";
   const fullScanAt = steamScan?.scannedAt;
   const parsedFullScanAt = fullScanAt === undefined ? Number.NaN : Date.parse(fullScanAt);
-  const fullScan = Number.isFinite(parsedFullScanAt) ? formatSyncTime(parsedFullScanAt) : undefined;
+  const fullScan = Number.isFinite(parsedFullScanAt) ? formatSyncTime(parsedFullScanAt, embeddedAdvanced ? qamLocale : undefined) : undefined;
   const updateFullscreenCalendarWeeks = (steamFullscreenActivityCalendarWeeks: ActivityCalendarWeeks): void => {
     void saveDeckySettings({ ...readDeckySettings(), steamFullscreenActivityCalendarWeeks });
   };
   const updateRecentActivityInterval = (steamFullscreenRecentActivityInterval: RecentActivityInterval): void => {
     void saveDeckySettings({ ...readDeckySettings(), steamFullscreenRecentActivityInterval });
   };
-  const resetAction = <ActionRow native={embeddedAdvanced} onGamepadDirection={handleColumnDirection} danger icon={refreshIconUrl} title={operation === "resetting" ? "Resetting Steam data…" : armedAction === "reset" ? "Press again to reset Steam data" : "Reset Steam Data"} subtitle="Clear cache, local data, and Steam settings" disabled={dataOperationBusy} onActivate={() => { if (armedAction === "reset") void resetSteamData(); else setArmedAction("reset"); }} />;
+  const resetAction = <ActionRow native={embeddedAdvanced} onGamepadDirection={handleColumnDirection} danger icon={refreshIconUrl} title={operation === "resetting" ? copy("qamResettingSteam") : armedAction === "reset" ? copy("qamResetSteamAgain") : copy("qamResetSteam")} subtitle={copy("qamResetSteamHelp")} disabled={dataOperationBusy} onActivate={() => { if (armedAction === "reset") void resetSteamData(); else setArmedAction("reset"); }} />;
   const advancedSettings = <>
-    <AdvancedSettingsGroup native={embeddedAdvanced} title="STEAMHUNTERS" label="SteamHunters settings">
+    <AdvancedSettingsGroup native={embeddedAdvanced} title="STEAMHUNTERS" label={copy("qamSteamHuntersSettings")}>
       <SteamHuntersPersonalDataToggle native={embeddedAdvanced} checked={settings.steamHuntersPersonalDataEnabled} onChange={(steamHuntersPersonalDataEnabled) => { void saveDeckySettings({ ...readDeckySettings(), steamHuntersPersonalDataEnabled }); }} onGamepadDirection={handleColumnDirection} />
-      <ActionRow native={embeddedAdvanced} actionRef={steamHuntersOpenRef} onGamepadDirection={handleColumnDirection} icon={externalLinkIconUrl} title="Open SteamHunters" subtitle="Set up or view your profile. Community statistics remain available when personal data is off." onActivate={() => { if (!embeddedAdvanced) steamHuntersWebReturnPending = true; onOpenExternalUrl("https://steamhunters.com/"); }} />
+      <ActionRow native={embeddedAdvanced} actionRef={steamHuntersOpenRef} onGamepadDirection={handleColumnDirection} icon={externalLinkIconUrl} title={copy("qamSteamHuntersOpen")} subtitle={copy("qamSteamHuntersOpenHelp")} onActivate={() => { if (!embeddedAdvanced) steamHuntersWebReturnPending = true; onOpenExternalUrl("https://steamhunters.com/"); }} />
     </AdvancedSettingsGroup>
-    <AdvancedSettingsGroup native={embeddedAdvanced} title="ACTIVITY" label="Steam activity settings">
-      {embeddedAdvanced ? <Heading native>FULL-SCREEN</Heading> : <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.fullscreen.metadata, fontWeight: steamTheme.type.weight.strong }}>FULL-SCREEN</div>}
-      <SteamActivityCalendarWeeksPicker native={embeddedAdvanced} label="Full-Screen Calendar" description="Weeks shown in the full-screen Activity calendar." value={settings.steamFullscreenActivityCalendarWeeks} onChange={updateFullscreenCalendarWeeks} onGamepadDirection={handleColumnDirection} />
-      <DeckySettingsDropdown native={embeddedAdvanced} label="Recent Activity graph" description="Time range and bar grouping for the full-screen Activity graph." value={settings.steamFullscreenRecentActivityInterval} options={RECENT_ACTIVITY_INTERVAL_OPTIONS} formatOption={formatRecentActivityInterval} onChange={updateRecentActivityInterval} onGamepadDirection={handleColumnDirection} />
-      {embeddedAdvanced ? <Heading native>COMPACT PROFILE</Heading> : <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.fullscreen.metadata, fontWeight: steamTheme.type.weight.strong, marginTop: 5 }}>COMPACT PROFILE</div>}
+    <AdvancedSettingsGroup native={embeddedAdvanced} title={copy("qamActivity")} label={copy("qamActivitySettings")}>
+      {embeddedAdvanced ? <Heading native>{copy("qamFullScreen")}</Heading> : <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.fullscreen.metadata, fontWeight: steamTheme.type.weight.strong }}>FULL-SCREEN</div>}
+      <SteamActivityCalendarWeeksPicker native={embeddedAdvanced} label={copy("qamFullCalendar")} description={copy("qamFullCalendarHelp")} value={settings.steamFullscreenActivityCalendarWeeks} onChange={updateFullscreenCalendarWeeks} onGamepadDirection={handleColumnDirection} />
+      <DeckySettingsDropdown native={embeddedAdvanced} label={copy("qamRecentGraph")} description={copy("qamRecentGraphHelp")} value={settings.steamFullscreenRecentActivityInterval} options={RECENT_ACTIVITY_INTERVAL_OPTIONS} formatOption={embeddedAdvanced ? formatQamRecentActivityInterval : formatRecentActivityInterval} onChange={updateRecentActivityInterval} onGamepadDirection={handleColumnDirection} />
+      {embeddedAdvanced ? <Heading native>{copy("qamCompactProfile")}</Heading> : <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.fullscreen.metadata, fontWeight: steamTheme.type.weight.strong, marginTop: 5 }}>COMPACT PROFILE</div>}
       <SteamCompactSettings native={embeddedAdvanced} config={steamConfig} activityCalendarWeeks={settings.steamCompactActivityCalendarWeeks} onActivityCalendarWeeksChange={(steamCompactActivityCalendarWeeks) => { void saveDeckySettings({ ...readDeckySettings(), steamCompactActivityCalendarWeeks }); }} onGamepadDirection={handleColumnDirection} />
     </AdvancedSettingsGroup>
-    <AdvancedSettingsGroup native={embeddedAdvanced} title="DATA &amp; SYNC" label="Steam data and sync" isData>
+    <AdvancedSettingsGroup native={embeddedAdvanced} title={copy("qamDataSync")} label={copy("qamSteamDataSync")} isData>
       <ActionRow native={embeddedAdvanced} onGamepadDirection={handleColumnDirection} icon={refreshIconUrl} title={refreshActionTitle} disabled={dataOperationBusy || !steamConnected} onActivate={() => { void refreshSteamAndSteamHunters(); }} />
-      <ActionRow native={embeddedAdvanced} onGamepadDirection={handleColumnDirection} icon={refreshIconUrl} title={libraryScanState === "scanning" ? "Running Full Library Scan…" : "Full Library Scan"} metadata={libraryScanState === "scanning" ? "Scanning…" : fullScan === undefined ? "Never" : `${fullScan.date} · ${fullScan.time}`} success={libraryScanState === "completed" || fullScan !== undefined} danger={libraryScanState === "error" || fullScan === undefined} disabled={dataOperationBusy || !steamConnected} onActivate={refreshLibrary} />
-      <ActionRow native={embeddedAdvanced} onGamepadDirection={handleColumnDirection} icon={databaseIconUrl} title="Clear Cached Data" subtitle="Remove cached scans and activity while keeping your Steam account settings." disabled={dataOperationBusy} onActivate={clearCache} />
+      <ActionRow native={embeddedAdvanced} onGamepadDirection={handleColumnDirection} icon={refreshIconUrl} title={libraryScanState === "scanning" ? copy("qamFullScanRunning") : copy("qamFullScan")} metadata={libraryScanState === "scanning" ? copy("qamScanning") : fullScan === undefined ? copy("qamNever") : `${fullScan.date} · ${fullScan.time}`} success={libraryScanState === "completed" || fullScan !== undefined} danger={libraryScanState === "error" || fullScan === undefined} disabled={dataOperationBusy || !steamConnected} onActivate={refreshLibrary} />
+      <ActionRow native={embeddedAdvanced} onGamepadDirection={handleColumnDirection} icon={databaseIconUrl} title={copy("qamClearCache")} subtitle={copy("qamClearSteamCacheHelp")} disabled={dataOperationBusy} onActivate={clearCache} />
       {operationMessage !== undefined ? (embeddedAdvanced ? <Field {...{ role: "status" }} description={operationMessage} /> : <div role="status" style={{ color: operation === "error" ? steamTheme.color.danger : steamTheme.color.success, fontSize: steamTheme.type.fullscreen.metadata }}>{operationMessage}</div>) : null}
-      {embeddedAdvanced ? <AdvancedSettingsGroup native title="Danger Zone" label="Danger Zone">{resetAction}</AdvancedSettingsGroup> : <div data-settings-danger-zone style={{ borderTop: `1px solid ${steamTheme.color.borderSubtle}`, marginTop: 5, paddingTop: 13 }}>
+      {embeddedAdvanced ? <AdvancedSettingsGroup native title={copy("qamDangerZone")} label={copy("qamDangerZone")}>{resetAction}</AdvancedSettingsGroup> : <div data-settings-danger-zone style={{ borderTop: `1px solid ${steamTheme.color.borderSubtle}`, marginTop: 5, paddingTop: 13 }}>
         {resetAction}
       </div>}
     </AdvancedSettingsGroup>

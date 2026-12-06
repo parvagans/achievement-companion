@@ -1,4 +1,4 @@
-import type { NativeSteamLanguage } from "@core/settings";
+import type { NativeSteamLanguage, RecentActivityInterval } from "@core/settings";
 import { readDeckySettings } from "../decky-settings";
 import { german } from "./de";
 import { english } from "./en";
@@ -53,6 +53,23 @@ const plurals = {
 
 export function formatNativeSteamNumber(value: number, locale = readNativeSteamLocale()): string {
   return numbers[locale].format(value);
+}
+
+const recentActivityPeriods = {
+  "7d": [7, "day"],
+  "14d": [14, "day"],
+  "30d": [30, "day"],
+  "12w": [12, "week"],
+  "12m": [12, "month"],
+} as const satisfies Record<RecentActivityInterval, readonly [number, string]>;
+
+export function formatQamDuration(value: number, unit: "day" | "week" | "month"): string {
+  return new Intl.NumberFormat(readNativeSteamLocale(), { style: "unit", unit, unitDisplay: "long" }).format(value);
+}
+
+export function formatQamRecentActivityInterval(interval: RecentActivityInterval): string {
+  const [value, unit] = recentActivityPeriods[interval];
+  return formatQamDuration(value, unit);
 }
 
 export function formatNativeSteamPercent(fraction: number, locale = readNativeSteamLocale()): string {

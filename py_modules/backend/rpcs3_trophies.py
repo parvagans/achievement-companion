@@ -552,7 +552,7 @@ def _toast_iso_metadata(game_path: Path, home: Path, config_root: Path,
   return _iso_metadata(game_path, home, config_root)
 
 
-def _popup_setting(path: Path, home: Path, previous: bool) -> bool:
+def _popup_setting(path: Path, home: Path, previous: bool | None) -> bool | None:
   try:
     config = _read_file(_user_path(path, home), _MAX_CONFIG_BYTES).decode("utf-8-sig")
   except FileNotFoundError:
@@ -582,10 +582,7 @@ def _popup_setting(path: Path, home: Path, previous: bool) -> bool:
   return previous if value is None else value
 
 
-def _toast_revision(
-  config_root: Path, home: Path, hdd0: Path, serial: str, game_path: Path | None,
-  user_dir: Path, directories: list[Path], fingerprint: object,
-) -> tuple[str, str] | None:
+def _popup_configs(config_root: Path, hdd0: Path, serial: str, game_path: Path | None) -> tuple[Path, Path, list[Path]]:
   custom = [config_root / "custom_configs" / f"config_{serial}.yml"]
   # RPCS3 can prioritize a config alongside the boot path. If multiple boot
   # paths are possible, require all plausible adjacent overrides to agree.
@@ -595,19 +592,22 @@ def _toast_revision(
     game_dir = _game_directory(game_path)
     if game_dir is not None:
       adjacent.update((game_dir, game_dir / "USRDIR/EBOOT.BIN"))
-  global_config = config_root / "config.yml"
+  sidecars = [sidecar for path in sorted(adjacent) if (sidecar := path.with_name(path.name + ".yml")).exists()]
+  return config_root / "config.yml", custom[0], sidecars
+
+
+def _toast_revision(
+  config_root: Path, home: Path, hdd0: Path, serial: str, game_path: Path | None,
+  user_dir: Path, directories: list[Path], fingerprint: object,
+) -> tuple[str, str] | None:
+  global_config, custom, sidecars = _popup_configs(config_root, hdd0, serial, game_path)
   global_enabled = _popup_setting(global_config, home, True)
-  enabled = _popup_setting(custom[0], home, global_enabled)
-  for path in sorted(adjacent):
-    sidecar = path.with_name(path.name + ".yml")
-    if sidecar.exists():
-      custom.append(sidecar)
-      if _popup_setting(sidecar, home, global_enabled):
-        return None
-  if enabled:
+  if _popup_setting(custom, home, global_enabled) or any(
+    _popup_setting(sidecar, home, global_enabled) for sidecar in sidecars
+  ):
     return None
   source = sha256(repr((config_root, user_dir, serial, directories, fingerprint)).encode()).hexdigest()
-  files = [global_config, *custom]
+  files = [global_config, custom, *sidecars]
   for directory in directories:
     files.extend(directory / name for name in ("TROPCONF.SFM", "TROPUSR.DAT"))
   stamps = []
@@ -891,6 +891,7 @@ def load_rpcs3_shortcut_trophies(
   app_id: str, steam_id64: str, *, home: Path | None = None,
   saved_disc_identity: Mapping[str, Any] | None = None, diagnose: Callable[[str], None] | None = None,
   toast_revision: str | None = None,
+  configure_popup: Callable[[Path, str], str] | None = None,
 ) -> dict[str, Any]:
   """Read the selected local RPCS3 profile's verified trophy sets for a shortcut."""
   if not re.fullmatch(r"[0-9]{10}", app_id) or not (1 << 31) <= int(app_id) < (1 << 32):
@@ -939,6 +940,23 @@ def load_rpcs3_shortcut_trophies(
         diagnose(stage)
       return {"status": "unmatched"}
     set_ids, game_title, serial = match
+    if configure_popup is not None:
+      if drive is not None or _find_shortcut(resolved_home, int(app_id), account_id) != shortcut:
+        return {"status": "unavailable"}
+      global_config, custom, sidecars = _popup_configs(config_root, hdd0, serial, media[0] if media else None)
+      global_enabled = _popup_setting(global_config, resolved_home, True)
+      candidates = set()
+      for override in (custom, *sidecars):
+        value = _popup_setting(override, resolved_home, None)
+        if value is True:
+          candidates.add(override)
+        elif value is None and global_enabled:
+          candidates.add(global_config)
+      if not candidates:
+        return {"status": "ready"}
+      if len(candidates) != 1:
+        return {"status": "unavailable"}
+      return {"status": configure_popup(candidates.pop(), "rpcs3")}
     stage = "emulator-profile"
     user = _selected_user(config_root, hdd0, user_override)
     user_home = _resolved_in(hdd0 / "home", hdd0)

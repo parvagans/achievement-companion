@@ -6,7 +6,7 @@ import {
 } from "../src/core/settings";
 import { createDeckySettingsStore, readDeckySettings, saveDeckySettings } from "../src/platform/decky/decky-settings";
 import {
-  formatNativeSteamDate, formatNativeSteamNumber, nativeSteamPlayerCount,
+  formatNativeSteamDate, formatNativeSteamNumber, formatQamDuration, formatQamRecentActivityInterval, nativeSteamPlayerCount,
   nativeSteamPlural, nativeSteamText, readNativeSteamLocale,
 } from "../src/platform/decky/native-localization";
 import { english } from "../src/platform/decky/native-localization/en";
@@ -171,11 +171,20 @@ test("native Steam language preference persists and overrides the host on an exi
   assert.equal(resolveDeckyGamePageAchievementBadgePresentation(summary)?.countLabel, "2 / 8");
   assert.equal(nativeSteamText("guides"), german.guides);
   assert.equal(formatNativeSteamNumber(1234.5), "1.234,5");
+  assert.equal(nativeSteamText("qamProviderSettings"), "Anbieter-Einstellungen");
+  assert.equal(formatQamRecentActivityInterval("7d"), "7 Tage");
+
+  assert.equal(await saveDeckySettings({ ...readDeckySettings(), nativeSteamLanguage: "pl" }), true);
+  assert.equal(nativeSteamText("qamBadgeSize"), "Rozmiar odznaki");
+  assert.equal(nativeSteamText("qamCheckUpdates"), "Sprawdź aktualizacje");
+  assert.equal(formatQamDuration(4, "week"), "4 tygodnie");
+  assert.equal(formatQamDuration(12, "week"), "12 tygodni");
 
   assert.equal(await saveDeckySettings({ ...readDeckySettings(), nativeSteamLanguage: "en" }), true);
   assert.equal(readNativeSteamLocale(host("pl-PL")), "en");
   assert.equal(await saveDeckySettings({ ...readDeckySettings(), nativeSteamLanguage: "auto" }), true);
   assert.equal(readNativeSteamLocale(host("pl-PL")), "pl");
   assert.equal(readNativeSteamLocale(), "en");
+  assert.equal(nativeSteamText("qamCheckUpdates"), "Check for Updates");
   assert.equal(parseAchievementCompanionSettings('{"nativeSteamLanguage":"invalid"}').nativeSteamLanguage, "auto");
 });

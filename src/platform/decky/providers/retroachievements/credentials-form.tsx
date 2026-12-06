@@ -6,7 +6,8 @@ import {
   DeckyCredentialTextField,
   getDeckyCredentialTextFieldMaskStyle,
 } from "../../decky-credential-text-field";
-import { DeckyNativeProviderAccountFields } from "../../decky-native-provider-account-fields";
+import { DeckyNativeProviderAccountFields, getDeckyNativeAccountSaveMessage } from "../../decky-native-provider-account-fields";
+import { nativeSteamText as t } from "../../native-localization";
 import { DeckyCompactPillActionItem } from "../../decky-compact-pill-action-item";
 import { DeckyProviderSettingsActionGroup } from "../../decky-provider-settings-action-row";
 import { clearDeckyFullscreenOnScreenKeyboardOpen, markDeckyFullscreenOnScreenKeyboardOpen } from "../../decky-full-screen-footer-overlay";
@@ -170,7 +171,8 @@ function getCompactActionNoteStyle(): CSSProperties {
   };
 }
 
-function getStatusCopy(config: RetroAchievementsProviderConfig | undefined): string {
+function getStatusCopy(config: RetroAchievementsProviderConfig | undefined, native = false): string {
+  if (native) return config !== undefined ? t("qamRaConnected", { username: config.username }) : t("qamRaSetup");
   return config !== undefined ? `Signed in as ${config.username}.` : "Set up your account.";
 }
 
@@ -222,16 +224,16 @@ export function DeckyRetroAchievementsCredentialsForm({
   const fieldSpecs = getRetroAchievementsCredentialsFieldSpecs();
   const [username, setUsername] = useState(config?.username ?? "");
   const [apiKeyDraft, setApiKeyDraft] = useState("");
-  const [statusCopy, setStatusCopy] = useState(getStatusCopy(config));
+  const [statusCopy, setStatusCopy] = useState(() => getStatusCopy(config, native));
   const [saving, setSaving] = useState(false);
   const [setupHelpExpanded, setSetupHelpExpanded] = useState(false);
 
   useEffect(() => {
     setUsername(config?.username ?? "");
     setApiKeyDraft("");
-    setStatusCopy(getStatusCopy(config));
+    setStatusCopy(getStatusCopy(config, native));
     setSetupHelpExpanded(false);
-  }, [config?.hasApiKey, config?.username]);
+  }, [config?.hasApiKey, config?.username, native]);
 
   async function handleSave(): Promise<void> {
     if (saving) return;
@@ -239,12 +241,12 @@ export function DeckyRetroAchievementsCredentialsForm({
     const trimmedApiKeyDraft = apiKeyDraft.trim();
 
     if (trimmedUsername.length === 0) {
-      setStatusCopy("Enter your username to continue.");
+      setStatusCopy(native ? t("qamUsernameInput") : "Enter your username to continue.");
       return;
     }
 
     if (trimmedApiKeyDraft.length === 0 && config?.hasApiKey !== true) {
-      setStatusCopy("Enter your API key to continue.");
+      setStatusCopy(native ? t("qamApiKeyInput") : "Enter your API key to continue.");
       return;
     }
 
@@ -263,13 +265,15 @@ export function DeckyRetroAchievementsCredentialsForm({
         apiKeyDraft,
       );
       const saved = typeof saveResult === "boolean" ? saveResult : saveResult.saved;
-      setStatusCopy(
-        typeof saveResult === "boolean"
+      if (native) {
+        setStatusCopy(getDeckyNativeAccountSaveMessage(saved, typeof saveResult === "boolean" ? undefined : saveResult.connectionState.failureKind));
+      } else {
+        setStatusCopy(typeof saveResult === "boolean"
           ? saved ? "Provider settings saved." : "Unable to save provider settings right now."
-          : saveResult.userMessage,
-      );
+          : saveResult.userMessage);
+      }
     } catch {
-      setStatusCopy("Unable to save provider settings right now.");
+      setStatusCopy(native ? t("qamSaveProviderFailed") : "Unable to save provider settings right now.");
     } finally {
       setSaving(false);
     }
@@ -298,14 +302,16 @@ export function DeckyRetroAchievementsCredentialsForm({
 
   if (native) return <DeckyNativeProviderAccountFields
     accountField={{
-      label: fieldSpecs.username.label,
-      description: usernameDescription,
+      label: t("qamUsername"),
+      description: t("qamUsernameHelp"),
       value: username,
       onChange: event => setUsername(event.currentTarget.value),
     }}
     apiKeyField={{
       ...apiKeyInputDescriptor,
-      label: fieldSpecs.apiKey.label,
+      label: t("qamApiKey"),
+      "aria-label": t("qamApiKey"),
+      description: hasSavedApiKey ? t("qamApiKeyConfigured") : t("qamApiKeyEntry", { provider: "RetroAchievements" }),
       value: apiKeyDraft,
       onChange: event => setApiKeyDraft(event.currentTarget.value),
     }}

@@ -763,13 +763,13 @@ test("Steam settings keep account, activity, and data controls in one scroll pan
   assert.match(source, /<Heading>STEAM SETTINGS<\/Heading>/u);
   assert.doesNotMatch(source, /data-settings-section-tabs|useDeckySettingsSectionTriggers/u);
   assert.match(source, /aria-label="Steam account settings"[\s\S]*<SteamAccountFields[\s\S]*<\/section>\s*\{advancedSettings\}\s*<\/div><\/SteamSettingsContent>/u);
-  assert.match(source, /const advancedSettings = <>[\s\S]*label="SteamHunters settings"[\s\S]*<SteamHuntersPersonalDataToggle[\s\S]*label="Steam activity settings"[\s\S]*<SteamCompactSettings[\s\S]*label="Steam data and sync"/u);
+  assert.match(source, /const advancedSettings = <>[\s\S]*label=\{copy\("qamSteamHuntersSettings"\)\}[\s\S]*<SteamHuntersPersonalDataToggle[\s\S]*label=\{copy\("qamActivitySettings"\)\}[\s\S]*<SteamCompactSettings[\s\S]*label=\{copy\("qamSteamDataSync"\)\}/u);
   assert.match(source, /steamFullscreenActivityCalendarWeeks[\s\S]*steamCompactActivityCalendarWeeks/u);
-  assert.match(source, /Clear Cached Data[\s\S]*\{resetAction\}/u);
+  assert.match(source, /qamClearCache[\s\S]*\{resetAction\}/u);
   assert.match(source, /const RECENT_CACHE_PREFIX = "achievement-companion:decky:recent-achievements:steam:"/u);
   assert.match(source, /connected && accountMismatch/u);
   assert.match(source, /const dataOperationBusy = operation === "refreshing-steam" \|\| operation === "resetting" \|\| libraryScanState === "scanning"/u);
-  assert.match(source, /subtitle="Clear cache, local data, and Steam settings" disabled=\{dataOperationBusy\}/u);
+  assert.match(source, /subtitle=\{copy\("qamResetSteamHelp"\)\} disabled=\{dataOperationBusy\}/u);
   assert.match(source, /writeValidatedDeckySteamProviderConfig/u);
   assert.match(source, /startSteamFullLibraryScan/u);
   assert.match(source, /refreshDeckySteamHuntersProfileState/u);
@@ -793,7 +793,7 @@ test("Steam settings keep account, activity, and data controls in one scroll pan
   assert.match(generalSource, /addEventListener\("popstate", restore\)[\s\S]*addEventListener\("visibilitychange", restore\)/u);
   assert.match(appearanceSource, /showGamePageAchievementBadge[\s\S]*gamePageAchievementBadgeStyle[\s\S]*gamePageAchievementBadgeSize[\s\S]*gamePageAchievementBadgePosition/u);
   assert.match(appearanceSource, /gamePageAchievementBadgeStyle === "classic"/u);
-  assert.match(updateSource, /automaticUpdateChecks[\s\S]*Check for Updates[\s\S]*DEVELOPER UPDATES/u);
+  assert.match(updateSource, /automaticUpdateChecks[\s\S]*qamCheckUpdates[\s\S]*DEVELOPER UPDATES/u);
   assert.match(footerSource, /consumeDeckyFullscreenTransientCancel\(event, ownerWindow\.document\)/u);
   assert.match(footerSource, /consumeDeckyFullscreenOnScreenKeyboardCancel\(document\)/u);
 });

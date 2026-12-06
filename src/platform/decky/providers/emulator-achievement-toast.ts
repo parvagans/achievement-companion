@@ -1,5 +1,7 @@
 import type { ToastNotification } from "@decky/api";
+import type { EmulatorToastConsole } from "@core/settings";
 import { deckyDiagnosticLogger } from "../decky-diagnostic-logger";
+import type { NativeTrophyGrade } from "../decky-native-steam-achievement-types";
 
 const pollMs = 1_250;
 const unavailablePollMs = 3_000;
@@ -16,6 +18,20 @@ export interface EmulatorUnlock {
   readonly title: string;
   readonly unlocked: boolean;
   readonly unlockedAt?: number;
+}
+
+export interface EmulatorTrophyUnlock extends EmulatorUnlock {
+  readonly id: string;
+  readonly grade: NativeTrophyGrade | "unknown";
+  readonly iconUrl?: string;
+}
+
+export function isEmulatorTrophyUnlock(row: EmulatorUnlock): row is EmulatorTrophyUnlock {
+  const { grade, iconUrl } = row as Partial<EmulatorTrophyUnlock>;
+  return typeof row.id === "string" && /^NPWR[0-9]{5}_[0-9]{2}:[0-9]{1,3}$/u.test(row.id)
+    && (grade === "bronze" || grade === "silver" || grade === "gold" || grade === "platinum" || grade === "unknown")
+    && (iconUrl === undefined || (typeof iconUrl === "string" && iconUrl.length <= 132_000
+      && /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/u.test(iconUrl)));
 }
 
 interface EmulatorUnlockSnapshot<T> {
@@ -112,7 +128,7 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
   readonly appId: number;
   readonly currentViewer: () => string | undefined;
   readonly allowFirstSnapshot: boolean;
-  readonly providerId: "xenia" | "rpcs3";
+  readonly providerId: EmulatorToastConsole;
   readonly load: (viewer: string, launch: string, revision: string | undefined) => Promise<unknown>;
   readonly readRow: (row: EmulatorUnlock) => row is T;
   readonly show: (unlock: T, isCurrent: () => boolean) => Promise<ToastNotification | undefined>;

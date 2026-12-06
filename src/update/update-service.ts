@@ -38,8 +38,8 @@ export class UpdateService {
     for (const listener of this.listeners) listener();
   }
 
-  private stateWithoutMessage(): Omit<UpdateState, "message"> {
-    const { message: _message, ...state } = this.state;
+  private stateWithoutMessage(): Omit<UpdateState, "message" | "installResult"> {
+    const { message: _message, installResult: _installResult, ...state } = this.state;
     return state;
   }
 
@@ -83,7 +83,7 @@ export class UpdateService {
     if (manifest === undefined) return this.state;
     if (isDevelopmentVersion(this.state.installedVersion) && options.allowDevelopment !== true) {
       this.setState({
-        ...this.state,
+        ...this.stateWithoutMessage(),
         status: "unsupported",
         message: "Automatic installation is disabled for development builds.",
       });
@@ -92,7 +92,7 @@ export class UpdateService {
     try {
       if (!this.dependencies.installer.supported) {
         this.setState({
-          ...this.state,
+          ...this.stateWithoutMessage(),
           status: "unsupported",
           message: "This Decky Loader version does not expose a supported plugin-install API.",
         });
@@ -107,10 +107,11 @@ export class UpdateService {
         this.setState({
           ...this.state,
           status: "updateAvailable",
+          installResult: "prompted",
           message: "Confirm the update in Decky Loader. Decky will reload the plugin after installation.",
         });
       } else if (result.status === "complete") {
-        this.setState({ ...this.state, status: "upToDate", message: "Update installed. Decky will reload the plugin." });
+        this.setState({ ...this.state, status: "upToDate", installResult: "complete", message: "Update installed. Decky will reload the plugin." });
       } else if (result.status === "unsupported") {
         this.setState({ ...this.state, status: "unsupported", message: result.message });
       } else if (result.status === "failed") {
