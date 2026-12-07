@@ -1,5 +1,6 @@
 import { DialogButton, Focusable } from "@decky/ui";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS } from "./decky-native-achievement-hero-host";
 import { listRevealableNativeAchievements, readNativeHiddenAchievementDetails } from "./decky-native-hidden-achievement-data";
 import type { NativeSteamAchievement, NativeSteamAchievements } from "./decky-native-steam-achievement-types";
 import { takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
@@ -51,7 +52,7 @@ export function NativeHiddenAchievementsButton({ readModel, subscribe }: {
   if (!available) return null;
 
   const title = t("showHiddenAchievements");
-  return <div style={{ display: "flex", justifyContent: "flex-end", padding: "4px 16px" }}>
+  return <div {...{ [NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS]: "" }} style={{ display: "flex", justifyContent: "flex-end", padding: "4px 16px" }}>
     <DialogButton ref={button} style={{ width: "auto", minWidth: 0 }} onClick={() => {
       if (closeDialog.current !== undefined) return;
       const current = listRevealableNativeAchievements(readModel());
