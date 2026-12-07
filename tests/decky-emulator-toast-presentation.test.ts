@@ -7,7 +7,7 @@ import {
   serializeAchievementCompanionSettings,
 } from "../src/core/settings";
 import { setDeckyBackendCallImplementationForTests } from "../src/platform/decky/decky-backend-bridge";
-import { nativeSteamText } from "../src/platform/decky/native-localization";
+import { nativeSteamText, type NativeSteamLocale } from "../src/platform/decky/native-localization";
 import { components } from "./helpers/decky-component-declarations";
 import {
   emulatorToastSoundOptions,
@@ -70,6 +70,44 @@ test("Quick Access keeps toast and language controls in separate collapsed secti
   assert.equal(languageGroup.type, "settings-group");
   assert.equal(languageGroup.props.children.props.native, false);
   assert.equal(render(true)[1], null);
+});
+
+test("toast dropdowns use the same wide inline control with full localized option names", async () => {
+  let locale: NativeSteamLocale = "en";
+  const { ToastDropdown } = await components("decky-emulator-toast-settings.tsx", ["ToastDropdown"], {
+    createElement, DeckyAppearanceSettingsRow: "row", DropdownItem: "dropdown", NATIVE_QAM_FIELD_INDENT: 1,
+    nativeSteamText: (key: Parameters<typeof nativeSteamText>[0]) => nativeSteamText(key, undefined, locale),
+    useDeckyCompactDropdownPopupGuard: () => undefined,
+  });
+  const soundOptions = { default: "emulatorToastCompletionChime", chime: "emulatorToastBuiltInChime",
+    custom: "emulatorToastCustomAudio", silent: "emulatorToastSilent" } as const;
+  const render = (native: boolean, label: string, value: keyof typeof soundOptions) => ToastDropdown({ native, label, value,
+    options: Object.keys(soundOptions), labels: soundOptions, select: () => undefined });
+  for (const language of ["en", "de", "es", "pl", "ru"] as const) {
+    locale = language;
+    for (const native of [true, false]) {
+      for (const option of Object.keys(soundOptions) as (keyof typeof soundOptions)[]) {
+        const { props } = render(native, "emulatorToastCompletionSound", option);
+        const dropdown = props.children.props;
+        const fullLabel = dropdown.rgOptions.find(({ data }: { data: string }) => data === option).label;
+        const value = dropdown.renderButtonValue(fullLabel);
+        assert.equal(props.wideControl, true);
+        assert.equal(dropdown.layout, "inline");
+        assert.equal(value.props.children, nativeSteamText(soundOptions[option], undefined, language));
+        assert.equal(value.props.children, fullLabel);
+        assert.equal(value.props.style.whiteSpace, "normal");
+        assert.equal(value.props.style.wordBreak, "normal");
+      }
+      for (const label of ["emulatorToastMode", "emulatorToastConsole", "emulatorToastUseAnotherConsole",
+        "emulatorToastSound", "emulatorToastPosition", "emulatorToastSize"]) {
+        const { props } = render(native, label, "default");
+        const dropdown = props.children.props;
+        assert.equal(props.wideControl, true, label);
+        assert.equal(dropdown.layout, "inline", label);
+        assert.equal(dropdown.renderButtonValue(dropdown.rgOptions[0].label).props.children, dropdown.rgOptions[0].label, label);
+      }
+    }
+  }
 });
 
 test("toast settings retain defaults for older installs and round-trip custom values", () => {

@@ -12,13 +12,15 @@ export function DeckyQamSettingsGroup({ children, native = false }: {
 }
 
 /** Informational layout owner only; the existing native Field and its controls own focus. */
-export function DeckyAppearanceSettingsRow({ children, native = false, hint }: {
+export function DeckyAppearanceSettingsRow({ children, native = false, hint, wideControl = false }: {
   readonly children: ReactNode;
   readonly native?: boolean;
   readonly hint?: string | undefined;
+  readonly wideControl?: boolean;
 }): JSX.Element {
   const hintId = useId();
-  return <div data-ac-appearance-row={native ? undefined : true} data-ac-game-page-badge-dropdown={native ? undefined : "true"}
+  return <div data-ac-appearance-row={native ? undefined : true} data-ac-appearance-wide-control={wideControl ? "" : undefined}
+    data-ac-game-page-badge-dropdown={native ? undefined : "true"}
     {...(hint === undefined ? {} : { role: "group", "aria-describedby": hintId })}>
     {children}
     {hint === undefined ? null : <div id={hintId} data-ac-appearance-hint style={{

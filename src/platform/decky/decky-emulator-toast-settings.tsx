@@ -1,5 +1,5 @@
 import { openFilePicker, type FileSelectionType } from "@decky/api";
-import { ButtonItem, DropdownItem, ToggleField } from "@decky/ui";
+import { ButtonItem, DropdownItem, gamepadDialogClasses, ToggleField } from "@decky/ui";
 import { Fragment, useRef, useState } from "react";
 import {
   EMULATOR_TOAST_CONSOLES,
@@ -11,7 +11,7 @@ import {
   type EmulatorToastConsole,
   type EmulatorToastPreferences,
 } from "@core/settings";
-import { DeckyAppearanceSettingsDisclosure, DeckyAppearanceSettingsRow, renderAppearanceDropdownValue } from "./decky-appearance-settings-row";
+import { DeckyAppearanceSettingsDisclosure, DeckyAppearanceSettingsRow } from "./decky-appearance-settings-row";
 import { callDeckyBackendMethod } from "./decky-backend-bridge";
 import { useDeckyCompactDropdownPopupGuard } from "./decky-compact-dropdown-popup-guard";
 import { beginDeckyCompactPopup } from "./decky-compact-popup-state";
@@ -36,7 +36,6 @@ const previewConsoleToast = {
 const consoleLabels = {
   xenia: "emulatorToastXbox360", rpcs3: "emulatorToastPs3", shadps4: "emulatorToastPs4", pcsx2: "emulatorToastPs2",
 } as const;
-
 function ToastDropdown<T extends string>({ native, label, hint, value, options, labels, select }: {
   readonly native: boolean;
   readonly label: NativeSteamMessage;
@@ -48,9 +47,12 @@ function ToastDropdown<T extends string>({ native, label, hint, value, options, 
 }): JSX.Element {
   const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
   const text = nativeSteamText(label);
-  return <DeckyAppearanceSettingsRow native={native} {...(hint === undefined ? {} : { hint })}>
+  return <DeckyAppearanceSettingsRow native={native} wideControl {...(hint === undefined ? {} : { hint })}>
     <DropdownItem
-      {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
+      {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : {})}
+      renderButtonValue={value => <span className="ac-appearance-value"
+        data-ac-toast-dropdown-value style={{ whiteSpace: "normal", overflowWrap: "normal", wordBreak: "normal", minWidth: 0 }}>
+        {value}</span>}
       layout="inline"
       bottomSeparator={native ? "standard" : "none"}
       childrenContainerWidth="max"
@@ -148,6 +150,14 @@ function DeckyEmulatorToastSettings({ settings, native }: {
   }
 
   return <div data-ac-emulator-toast-settings>
+    <style>{`
+      [data-ac-emulator-toast-settings] [data-ac-appearance-wide-control] > .${gamepadDialogClasses.Field} {
+        display: grid; grid-template-columns: minmax(0, 1fr) 60% !important; column-gap: 8px;
+      }
+      [data-ac-emulator-toast-settings] [data-ac-appearance-wide-control] button[role="combobox"] {
+        padding-inline: 8px !important; width: 100%; min-width: 0;
+      }
+    `}</style>
     <ToastDropdown native={native} label="emulatorToastMode" hint={nativeSteamText(modeHints[settings.emulatorToastMode])}
       value={settings.emulatorToastMode} options={EMULATOR_TOAST_MODES}
       labels={{ off: "emulatorToastOff", ac: "emulatorToastAc", steam: "emulatorToastSteam" }}
