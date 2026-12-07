@@ -21,6 +21,7 @@ test("Quick Access keeps toast and language controls in separate collapsed secti
     "decky-appearance-settings-row.tsx", ["DeckyAppearanceSettingsDisclosure"], {
       createElement, Fragment, useState: (read: () => boolean) => [read(), () => {}],
       DeckyNativeProviderMenuButton: "native-disclosure", Field: "legacy-disclosure", PanelSectionRow: "row",
+      DeckyQamSettingsGroup: "settings-group",
     },
   );
   const { DeckyEmulatorToastSettingsDisclosure } = await components(
@@ -37,9 +38,11 @@ test("Quick Access keeps toast and language controls in separate collapsed secti
   ).props.children;
   const [legacy, closed] = render(false);
   assert.equal(closed, null);
-  assert.equal(legacy.props.children.props.label, "Emulator Toast Settings");
-  assert.equal(legacy.props.children.props["aria-expanded"], false);
-  legacy.props.children.props.onActivate();
+  const field = legacy.props.children.props.children;
+  assert.equal(field.type, "legacy-disclosure");
+  assert.equal(field.props.label, "Emulator Toast Settings");
+  assert.equal(field.props["aria-expanded"], false);
+  field.props.onActivate();
   const [native, open] = render(true);
   assert.equal(native.type, "native-disclosure");
   assert.equal(native.props.expanded, true);
@@ -63,7 +66,9 @@ test("Quick Access keeps toast and language controls in separate collapsed secti
   assert.equal(closedLanguage, null);
   language.props.onSelect();
   assert.equal(renderLanguage(true)[1].props.value, "pl");
-  assert.equal(renderLanguage(false)[1].props.native, false);
+  const languageGroup = renderLanguage(false)[1];
+  assert.equal(languageGroup.type, "settings-group");
+  assert.equal(languageGroup.props.children.props.native, false);
   assert.equal(render(true)[1], null);
 });
 

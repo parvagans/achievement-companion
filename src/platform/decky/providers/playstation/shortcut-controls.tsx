@@ -1,6 +1,6 @@
 import { ButtonItem, PanelSection, PanelSectionRow, ScrollPanel, TextField } from "@decky/ui";
-import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from "react";
-import { DeckyCompactPillActionItem } from "../../decky-compact-pill-action-item";
+import { useEffect, useRef, useState, type ReactElement } from "react";
+import { DeckyQamSettingsGroup } from "../../decky-appearance-settings-row";
 import { openNativeSteamAchievements } from "../../decky-native-achievement-jump";
 import { openDeckyStandardModal } from "../../decky-standard-modal";
 import { requestDeckySteamGamepadFocusAfterMount } from "../../decky-steam-gamepad-focus";
@@ -31,7 +31,6 @@ export function PsnPlayStationSymbol({ size = 23 }: { readonly size?: number }):
 interface PsnAccountDropdownProps {
   readonly native: boolean;
   readonly renderDisclosure: (label: string, expanded: boolean, onToggle: () => void) => ReactElement;
-  readonly cardStyle?: CSSProperties | undefined;
 }
 
 export function PsnAccountDropdown(props: PsnAccountDropdownProps): ReactElement | null {
@@ -39,7 +38,7 @@ export function PsnAccountDropdown(props: PsnAccountDropdownProps): ReactElement
   return viewer === undefined ? null : <PsnAccountField key={viewer} viewer={viewer} {...props} />;
 }
 
-function PsnAccountField({ viewer, native, renderDisclosure, cardStyle }: PsnAccountDropdownProps & { readonly viewer: string }): ReactElement {
+function PsnAccountField({ viewer, native, renderDisclosure }: PsnAccountDropdownProps & { readonly viewer: string }): ReactElement {
   const field = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [account, setAccount] = useState(() => readPsnAccount(viewer));
@@ -81,19 +80,21 @@ function PsnAccountField({ viewer, native, renderDisclosure, cardStyle }: PsnAcc
 
   return <div ref={field} style={{ width: "100%", minWidth: 0 }}>
     {renderDisclosure(t("psnTrophies"), expanded, () => setExpanded(value => !value))}
-    {expanded && <div style={cardStyle} data-ac-qam-psn-account={native ? "steam" : "themed"}>
-      {account && <PanelSectionRow>
-        <div>{t("psnOnlineId")} · {account.onlineId}</div>
-      </PanelSectionRow>}
-      {expired && <PanelSectionRow><div role="status">{t("psnSessionExpired")}</div></PanelSectionRow>}
-      <PanelSectionRow>
-        {native
-          ? <ButtonItem layout="below" disabled={busy} onClick={() => void connect()}>{t(account ? "psnReconnect" : "psnSignIn")}</ButtonItem>
-          : <DeckyCompactPillActionItem label={t(account ? "psnReconnect" : "psnSignIn")} emphasis={account && !expired ? "default" : "primary"} stretch disabled={busy} onClick={() => void connect()} />}
-      </PanelSectionRow>
-      {account && <PanelSectionRow><ButtonItem layout="below" disabled={busy} description={t("psnDisconnectHelp")}
-        onClick={() => void disconnect()}>{t("psnDisconnect")}</ButtonItem></PanelSectionRow>}
-      {(busy || message) && <PanelSectionRow><div role="status">{t(busy ? "psnChecking" : message!)}</div></PanelSectionRow>}
+    {expanded && <div data-ac-qam-psn-account={native ? "steam" : "themed"}>
+      <DeckyQamSettingsGroup native={native}>
+        {account && <PanelSectionRow>
+          <div data-ac-qam-settings-status>{t("psnOnlineId")} · <strong>{account.onlineId}</strong></div>
+        </PanelSectionRow>}
+        {expired && <PanelSectionRow><div role="status" data-ac-qam-settings-status>{t("psnSessionExpired")}</div></PanelSectionRow>}
+        <div data-ac-qam-settings-actions>
+          <PanelSectionRow><ButtonItem layout="below" disabled={busy} onClick={() => void connect()}>
+            {t(account ? "psnReconnect" : "psnSignIn")}
+          </ButtonItem></PanelSectionRow>
+          {account && <PanelSectionRow><ButtonItem layout="below" disabled={busy} description={t("psnDisconnectHelp")}
+            onClick={() => void disconnect()}>{t("psnDisconnect")}</ButtonItem></PanelSectionRow>}
+        </div>
+        {(busy || message) && <PanelSectionRow><div role="status" data-ac-qam-settings-status>{t(busy ? "psnChecking" : message!)}</div></PanelSectionRow>}
+      </DeckyQamSettingsGroup>
     </div>}
   </div>;
 }

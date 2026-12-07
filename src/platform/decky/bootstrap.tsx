@@ -88,7 +88,7 @@ import { useSteamConnectionState } from "./providers/steam/connection";
 import { readDeckySettings, saveDeckySettings, useDeckySettings } from "./decky-settings";
 import { DeckyEmulatorToastSettingsDisclosure } from "./decky-emulator-toast-settings";
 import { nativeSteamText as t, type NativeSteamMessage } from "./native-localization";
-import { DeckyAppearanceSettingsDisclosure, DeckyAppearanceSettingsRow, DeckyAppearanceSettingsRowsStyle, renderAppearanceDropdownValue } from "./decky-appearance-settings-row";
+import { DeckyAppearanceSettingsDisclosure, DeckyAppearanceSettingsRow, DeckyAppearanceSettingsRowsStyle, DeckyQamSettingsGroup, renderAppearanceDropdownValue } from "./decky-appearance-settings-row";
 import { DeckyResetAppearanceButton } from "./decky-reset-appearance-button";
 import {
   readDeckyPluginSettingsExpanded,
@@ -156,7 +156,7 @@ import {
   requestDeckyProviderInitialFocus,
   shouldRequestDeckyProviderInitialFocus,
 } from "./decky-provider-initial-focus";
-import { steamRecipes, steamTheme } from "./steam-theme";
+import { steamTheme } from "./steam-theme";
 import { DeckyUpdateSettingsPanel } from "./decky-update-settings-panel";
 import { DeckyNativeProviderMenuButton, NATIVE_QAM_FIELD_INDENT } from "./decky-native-provider-menu-button";
 import { DeckyNativeProviderMenuPage } from "./decky-native-provider-menu-page";
@@ -300,17 +300,6 @@ function getProviderMenuDividerStyle(): CSSProperties {
   };
 }
 
-function getPluginSettingsContentCardStyle(): CSSProperties {
-  return {
-    ...steamRecipes.card("compact"),
-    margin: 0,
-    overflow: "hidden",
-    boxSizing: "border-box",
-  };
-}
-
-
-
 function getChooserPillGroupStyle(): CSSProperties {
   return {
     display: "inline-flex",
@@ -406,11 +395,11 @@ function GamePageUpNextDisplayDropdown({ mode, disabled, setting, label, native 
 }): JSX.Element {
   const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
   const description = t(setting === "gamePageUpNextPreview" ? "qamUpNextHelp" : "qamAchievementDescriptionHelp");
-  return <DeckyAppearanceSettingsRow native={native}><DropdownItem
+  return <DeckyAppearanceSettingsRow native={native} hint={native ? undefined : description}><DropdownItem
       {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
       layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
     label={native ? label : <span style={getGamePageBadgeLabelStyle(disabled)}>{label}</span>}
-    description={native ? description : <span style={getGamePageBadgeDescriptionStyle(disabled)}>{description}</span>}
+    {...(native ? { description } : {})}
     disabled={disabled} selectedOption={mode} menuLabel={label} onMenuWillOpen={openGuardedMenu}
     rgOptions={GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS.map((data) => ({ data, label: t(data === "focus" ? "qamOnFocus" : data === "always" ? "qamAlwaysShow" : "qamHidden") }))}
     onChange={(option) => { if (GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS.includes(option.data as GamePageUpNextPreview)) void saveDeckySettings({ ...readDeckySettings(), [setting]: option.data as GamePageUpNextPreview }); }}
@@ -514,15 +503,6 @@ function getGamePageBadgeLabelStyle(disabled = false): CSSProperties {
   };
 }
 
-function getGamePageBadgeDescriptionStyle(disabled = false): CSSProperties {
-  return {
-    color: disabled ? steamTheme.color.textMuted : steamTheme.color.textSecondary,
-    opacity: disabled ? 0.48 : 1,
-    fontSize: "0.8em",
-    lineHeight: 1.25,
-  };
-}
-
 function GamePageBadgePositionDropdown({
   selectedPosition,
   disabled,
@@ -575,12 +555,12 @@ function GamePageBadgeColorDropdown({
   const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
 
   return (
-    <DeckyAppearanceSettingsRow native={native}>
+    <DeckyAppearanceSettingsRow native={native} hint={native ? undefined : description}>
       <DropdownItem
         {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
         layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
         label={native ? label : <span style={getGamePageBadgeLabelStyle(disabled)}>{label}</span>}
-        description={native ? description : <span style={getGamePageBadgeDescriptionStyle(disabled)}>{description}</span>}
+        {...(native ? { description } : {})}
         disabled={disabled}
         menuLabel={t("qamBadgeColorMenu", { label })}
         onMenuWillOpen={openGuardedMenu}
@@ -1442,9 +1422,9 @@ function GamePageBadgeSettingsFields({ settings, native = false }: {
   return (
     <>
     <PanelSectionRow>
-      <DeckyAppearanceSettingsRow native={native}><ToggleField {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : {})} childrenContainerWidth="max" bottomSeparator={native ? "standard" : "none"}
+      <DeckyAppearanceSettingsRow native={native} hint={native ? undefined : t("qamShowGameBadgeHelp")}><ToggleField {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : {})} childrenContainerWidth="max" bottomSeparator={native ? "standard" : "none"}
         label={native ? t("qamShowGameBadge") : <span style={getGamePageBadgeLabelStyle()}>{t("qamShowGameBadge")}</span>}
-        description={native ? t("qamShowGameBadgeHelp") : <span style={getGamePageBadgeDescriptionStyle()}>{t("qamShowGameBadgeHelp")}</span>}
+        {...(native ? { description: t("qamShowGameBadgeHelp") } : {})}
         checked={settings.showGamePageAchievementBadge}
         highlightOnFocus
         onChange={(showGamePageAchievementBadge) => {
@@ -1837,7 +1817,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
           ) : selectedProviderId === undefined ? (
             <TopAlignedScrollViewport scrollKey="providers">
               <div ref={providerMenuLayoutRef} data-ac-qam-provider-settings={!nativeProviderMenu ? "true" : undefined}>
-                {!nativeProviderMenu ? <DeckyQamProviderMenuStyles /> : null}
+                {!nativeProviderMenu ? <><DeckyQamProviderMenuStyles /><DeckyAppearanceSettingsRowsStyle /></> : null}
                 <PanelSection>
                   <PanelSectionRow>
                     <Focusable
@@ -1925,36 +1905,41 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                           }}
                         />
                         {pluginSettingsExpanded ? (
-                        <div data-achievement-companion-plugin-settings-card="true" style={getPluginSettingsContentCardStyle()}>
-                          <DeckyAppearanceSettingsRowsStyle />
+                        <div data-achievement-companion-plugin-settings-card="true">
                           <PanelSectionRow>
-                            <Field
-                              ref={legacyThemeSettingsEntry}
-                              label={t("qamThemeSettings")}
-                              focusable
-                              highlightOnFocus
-                              onActivate={toggleThemeSettings}
-                            >{themeSettingsExpanded ? "▴" : "▾"}</Field>
+                            <div data-ac-qam-settings-disclosure>
+                              <Field
+                                ref={legacyThemeSettingsEntry}
+                                label={t("qamThemeSettings")}
+                                {...{ "aria-expanded": themeSettingsExpanded }}
+                                focusable
+                                highlightOnFocus
+                                onActivate={toggleThemeSettings}
+                              ><span aria-hidden="true">{themeSettingsExpanded ? "▴" : "▾"}</span></Field>
+                            </div>
                           </PanelSectionRow>
-                          {themeSettingsExpanded ? <>
+                          {themeSettingsExpanded ? <DeckyQamSettingsGroup>
                             <ThemeDropdown selectedTheme={settings.theme} />
-                            <DeckyResetAppearanceButton compact />
-                          </> : null}
+                            <div data-ac-qam-settings-actions><DeckyResetAppearanceButton compact /></div>
+                          </DeckyQamSettingsGroup> : null}
                           <PanelSectionRow>
-                            <Field
-                              label={t("qamBadgeSettings")}
-                              focusable
-                              highlightOnFocus
-                              onActivate={() => {
-                                setGamePageBadgeSettingsExpanded((expanded) => {
-                                  const nextExpanded = !expanded;
-                                  writeDeckyGamePageBadgeSettingsExpanded(nextExpanded);
-                                  return nextExpanded;
-                                });
-                              }}
-                            >{gamePageBadgeSettingsExpanded ? "▴" : "▾"}</Field>
+                            <div data-ac-qam-settings-disclosure>
+                              <Field
+                                label={t("qamBadgeSettings")}
+                                {...{ "aria-expanded": gamePageBadgeSettingsExpanded }}
+                                focusable
+                                highlightOnFocus
+                                onActivate={() => {
+                                  setGamePageBadgeSettingsExpanded((expanded) => {
+                                    const nextExpanded = !expanded;
+                                    writeDeckyGamePageBadgeSettingsExpanded(nextExpanded);
+                                    return nextExpanded;
+                                  });
+                                }}
+                              ><span aria-hidden="true">{gamePageBadgeSettingsExpanded ? "▴" : "▾"}</span></Field>
+                            </div>
                           </PanelSectionRow>
-                          {gamePageBadgeSettingsExpanded ? <GamePageBadgeSettingsFields settings={settings} /> : null}
+                          {gamePageBadgeSettingsExpanded ? <DeckyQamSettingsGroup><GamePageBadgeSettingsFields settings={settings} /></DeckyQamSettingsGroup> : null}
                           <DeckyEmulatorToastSettingsDisclosure settings={settings} />
                           <NativeSteamLanguageSettings value={settings.nativeSteamLanguage} />
                         </div>
@@ -1983,8 +1968,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                         data-ac-qam-provider-menu-group="true"
                       >
                         <PsnAccountDropdown native={false} renderDisclosure={(label, expanded, onToggle) =>
-                          <PluginSettingsDisclosure kind="account" label={label} ariaLabel={label} icon={<PsnPlayStationSymbol />} expanded={expanded} onToggle={onToggle} />}
-                          cardStyle={{ ...getPluginSettingsContentCardStyle(), margin: 0 }} />
+                          <PluginSettingsDisclosure kind="account" label={label} ariaLabel={label} icon={<PsnPlayStationSymbol />} expanded={expanded} onToggle={onToggle} />} />
                         <h2 className="ac-qam-menu-heading">{t("qamAbout")}</h2>
                         <ProviderLauncherCard
                           providerId="news"
@@ -2003,9 +1987,9 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                               return !expanded;
                             })}
                           />
-                          {updatesExpanded ? <div style={getPluginSettingsContentCardStyle()}>
+                          {updatesExpanded ? <DeckyQamSettingsGroup>
                             <DeckyUpdateSettingsPanel compact />
-                          </div> : null}
+                          </DeckyQamSettingsGroup> : null}
                         </div>
                         <QamSupportActions theme={settings.theme} />
                       </div>

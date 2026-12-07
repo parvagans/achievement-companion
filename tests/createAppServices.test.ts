@@ -3527,8 +3527,8 @@ test("compact provider menu nests native theme and badge settings under a sessio
   assert.match(source, /\/\/ \{ data: "ac-dune", label: "Dune" \}/u);
   assert.match(source, /\/\/ \{ data: "ac-pocket-lcd", label: "Pocket LCD" \}/u);
   assert.match(source, /\/\/ \{ data: "ac-steam-decky", label: "Steam\/Decky" \}/u);
-  assert.match(source, /function getPluginSettingsContentCardStyle\(\)[\s\S]*steamRecipes\.card\("compact"\)/u);
   assert.match(source, /data-achievement-companion-plugin-settings-card="true"/u);
+  assert.match(providerMenuRow, /const settingsGroup = `\$\{menu\} \[data-ac-qam-settings-group\]`/u);
   assert.match(providerMenuRow, /data-achievement-companion-plugin-settings-disclosure=\{marker === "settings"/u);
   assert.match(source, /<DeckyEmulatorToastSettingsDisclosure settings=\{settings\}/u);
   assert.match(source, /<NativeSteamLanguageSettings value=\{settings\.nativeSteamLanguage\}/u);
@@ -3545,7 +3545,7 @@ test("compact provider menu nests native theme and badge settings under a sessio
     source,
     /function getGamePageBadgeLabelStyle\(disabled = false\)[\s\S]*steamTheme\.color\.textPrimary/u,
   );
-  assert.match(source, /pluginSettingsExpanded \? \([\s\S]*gamePageBadgeSettingsExpanded \? <GamePageBadgeSettingsFields settings=\{settings\}/u);
+  assert.match(source, /pluginSettingsExpanded \? \([\s\S]*gamePageBadgeSettingsExpanded \? <DeckyQamSettingsGroup><GamePageBadgeSettingsFields settings=\{settings\}/u);
   assert.match(source, /function GamePageBadgeSettingsFields[\s\S]*qamShowGameBadge/u);
   assert.match(
     source,

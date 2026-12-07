@@ -4,18 +4,25 @@ import { getCompactAppearanceValueLabel, getNativeAppearanceSettingsRowsCss } fr
 import { DeckyNativeProviderMenuButton } from "./decky-native-provider-menu-button";
 import { steamTheme } from "./steam-theme";
 
+export function DeckyQamSettingsGroup({ children, native = false }: {
+  readonly children: ReactNode;
+  readonly native?: boolean;
+}): JSX.Element {
+  return native ? <>{children}</> : <div data-ac-qam-settings-group>{children}</div>;
+}
+
 /** Informational layout owner only; the existing native Field and its controls own focus. */
 export function DeckyAppearanceSettingsRow({ children, native = false, hint }: {
   readonly children: ReactNode;
   readonly native?: boolean;
-  readonly hint?: string;
+  readonly hint?: string | undefined;
 }): JSX.Element {
   const hintId = useId();
   return <div data-ac-appearance-row={native ? undefined : true} data-ac-game-page-badge-dropdown={native ? undefined : "true"}
     {...(hint === undefined ? {} : { role: "group", "aria-describedby": hintId })}>
     {children}
     {hint === undefined ? null : <div id={hintId} data-ac-appearance-hint style={{
-      paddingInline: native ? 10 : 0, marginBlock: "2px 6px", fontSize: steamTheme.type.compact.metadata,
+      paddingInline: native ? 10 : 0, marginBlock: native ? "2px 6px" : "0 6px", fontSize: steamTheme.type.compact.metadata,
       lineHeight: 1.35, color: native ? "inherit" : steamTheme.color.textSecondary,
       opacity: native ? 0.8 : 1, overflowWrap: "anywhere",
     }}>{hint}</div>}
@@ -39,11 +46,13 @@ export function DeckyAppearanceSettingsDisclosure({ children, label, native, rea
     {native
       ? <DeckyNativeProviderMenuButton label={label} expanded={expanded} onSelect={toggle} />
       : <PanelSectionRow>
-        <Field label={label} {...{ "aria-expanded": expanded }} focusable highlightOnFocus onActivate={toggle}>
-          <span aria-hidden="true">{expanded ? "▴" : "▾"}</span>
-        </Field>
+        <div data-ac-qam-settings-disclosure>
+          <Field label={label} {...{ "aria-expanded": expanded }} focusable highlightOnFocus onActivate={toggle}>
+            <span aria-hidden="true">{expanded ? "▴" : "▾"}</span>
+          </Field>
+        </div>
       </PanelSectionRow>}
-    {expanded ? children : null}
+    {expanded ? (native ? children : <DeckyQamSettingsGroup>{children}</DeckyQamSettingsGroup>) : null}
   </>;
 }
 

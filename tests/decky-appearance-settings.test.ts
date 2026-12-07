@@ -9,6 +9,7 @@ import { APPEARANCE_SETTING_KEYS, ACHIEVEMENT_COMPANION_THEME_OPTIONS, ACHIEVEME
 import { createDeckySettingsStore, loadDeckySettings, readDeckySettings, resetDeckyAppearanceSettings } from "../src/platform/decky/decky-settings";
 import { subscribeDeckyRaNativeAchievementInvalidation } from "../src/platform/decky/decky-ra-native-achievement-invalidation";
 import { getAppearanceSettingsRowStyle, getCompactAppearanceValueLabel, getNativeAppearanceSettingsRowsCss } from "../src/platform/decky/decky-appearance-settings-layout";
+import { achievementCompanionQamTheme, qamPanelFocusRing } from "../src/platform/decky/decky-qam-theme";
 import { components } from "./helpers/decky-component-declarations";
 import { nativeSteamText as t } from "../src/platform/decky/native-localization";
 
@@ -104,27 +105,31 @@ test("the existing store notifies mounted settings subscribers after a reset wit
 test("native appearance dropdowns and toggles retain their primitives, guard and existing accordion hierarchy", async () => {
   const [bootstrap, shared] = await Promise.all(["bootstrap.tsx", "decky-shared-appearance-settings.tsx"].map((file) => readFile(new URL(`../src/platform/decky/${file}`, import.meta.url), "utf8")));
   assert.match(bootstrap, /label=\{t\("qamThemeSettings"\)\}[\s\S]*label=\{t\("qamBadgeSettings"\)\}/);
-  assert.match(bootstrap, /<DeckyAppearanceSettingsRow native=\{native\}><ToggleField/);
-  assert.match(bootstrap, /\{themeSettingsExpanded \? <>\s*<ThemeDropdown[^>]*\/>\s*<DeckyResetAppearanceButton compact \/>\s*<\/> : null\}/);
+  assert.match(bootstrap, /<DeckyAppearanceSettingsRow native=\{native\} hint=\{[^\n]+><ToggleField/);
+  assert.match(bootstrap, /\{themeSettingsExpanded \? <DeckyQamSettingsGroup>\s*<ThemeDropdown[^>]*\/>\s*<div data-ac-qam-settings-actions><DeckyResetAppearanceButton compact \/><\/div>\s*<\/DeckyQamSettingsGroup> : null\}/);
   assert.match(bootstrap, /\{themeSettingsExpanded \? <>\s*<ThemeDropdown[^>]* native[^>]*\/>\s*<DeckyResetAppearanceButton compact native /);
   assert.doesNotMatch(bootstrap, /width: 124px|<select/);
   assert.match(shared, /<DeckySettingsDropdown appearance/);
   let guardCalls = 0;
   const guard = () => { guardCalls++; };
-  const { GamePageUpNextDisplayDropdown } = await components("bootstrap.tsx", ["GamePageUpNextDisplayDropdown", "getGamePageBadgeLabelStyle", "getGamePageBadgeDescriptionStyle"], {
+  const { GamePageUpNextDisplayDropdown } = await components("bootstrap.tsx", ["GamePageUpNextDisplayDropdown", "getGamePageBadgeLabelStyle"], {
     createElement, t, DeckyAppearanceSettingsRow: "appearance-row", DropdownItem: "native-dropdown-item", renderAppearanceDropdownValue: (value: unknown) => value,
     useDeckyCompactDropdownPopupGuard: () => guard, NATIVE_QAM_FIELD_INDENT: 0.5, steamTheme: { color: {} }, GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS: ["focus", "always", "hidden"],
   });
-  const control = GamePageUpNextDisplayDropdown({ mode: "always", disabled: false, setting: "gamePageUpNextPreview", label: "Up Next Preview" }).props.children;
+  const appearanceRow = GamePageUpNextDisplayDropdown({ mode: "always", disabled: false, setting: "gamePageUpNextPreview", label: "Up Next Preview" });
+  assert.equal(typeof appearanceRow.props.hint, "string", "QAM shows help across the row instead of squeezing it beside the control");
+  const control = appearanceRow.props.children;
   assert.equal(control.type, "native-dropdown-item"); assert.equal(control.props.selectedOption, "always");
   assert.equal(control.props.childrenContainerWidth, "max", "native grow avoids QAM's 270px fixed preset and 50% narrow cap");
   assert.equal(control.props.indentLevel, undefined);
+  assert.equal(control.props.description, undefined);
   assert.equal(control.props.rgOptions[1].label, "Always Show"); control.props.onMenuWillOpen(); assert.equal(guardCalls, 1);
   const native = GamePageUpNextDisplayDropdown({ mode: "always", disabled: false, native: true, setting: "gamePageUpNextPreview", label: "Up Next Preview" }).props.children;
   assert.equal(native.type, "native-dropdown-item");
   assert.equal(native.props.label, "Up Next Preview");
   assert.equal(native.props.renderButtonValue, undefined);
   assert.equal(native.props.bottomSeparator, "standard");
+  assert.equal(native.props.description, appearanceRow.props.hint);
   assert.equal(native.props.indentLevel, 0.5);
   native.props.onMenuWillOpen(); assert.equal(guardCalls, 2);
   assert.equal(getCompactAppearanceValueLabel("Always Show"), "Always");
@@ -230,25 +235,34 @@ test("reset remains a native button and joins the existing fullscreen control tr
 
 test("responsive native appearance rows align controls and show full selected values without overflow", { skip: !process.env.AC_LAYOUT_BROWSER }, async () => {
   const output = resolve(".tmp/up-next-pins/appearance-layout"); await mkdir(output, { recursive: true });
+  const { DeckyQamProviderMenuStyles } = await components("decky-qam-provider-menu-row.tsx", ["DeckyQamProviderMenuStyles"], {
+    createElement, theme: achievementCompanionQamTheme, qamPanelFocusRing,
+    gamepadDialogClasses: { Field: "native-field", FieldLabel: "native-label", FieldDescription: "native-description" },
+  });
+  const menuStyles = DeckyQamProviderMenuStyles().props.children;
   const rows = [
     ["Theme", "", "Blue (Default)"], ["Show game page badge", "Show achievement progress on game pages.", "toggle"],
     ["Up Next Preview", "When to display your next achievement.", "Always Show"], ["Achievement Description", "When to show the achievement requirement.", "Always Show"],
     ["Badge style", "", "Minimal"], ["Badge size", "", "Large"], ["Badge position", "", "Bottom Center"],
     ["Beschreibung der nächsten Errungenschaft", "Längere übersetzte Beschreibung der Einstellung.", "Immer anzeigen"],
+    ["Użyj stylu powiadomień innej konsoli", "", "Dźwięk niestandardowy"],
   ];
   const field = (label: string, description: string, value: string) => `<div data-ac-appearance-row><div class="native-field${value === "toggle" ? "" : " native-grow"}"><div><div>${label}</div>${description ? `<small>${description}</small>` : ""}</div><div><div class="native-inner"><div>${value === "toggle" ? '<span class="toggle" data-control></span>' : `<button data-control role="combobox"><span class="DialogDropDown_CurrentDisplay"><span class="ac-appearance-value">${getCompactAppearanceValueLabel(value)}</span></span><span>▾</span></button>`}</div></div></div></div></div>`;
-  const sections = [220, 246.67, 300, 700].map((width) => `<section data-width="${width}" style="width:${width}px">${rows.map((row) => field(...row as [string, string, string])).join("")}</section>`).join("");
+  const sections = [220, 246.67, 300, 700].map((width) => `<section data-width="${width}" style="width:${width}px"><div data-ac-qam-settings-group>${rows.map((row) => field(...row as [string, string, string])).join("")}</div></section>`).join("");
   const html = `<!doctype html><style>body{font:16px Arial}section{margin-bottom:20px}button{font:inherit;padding:10px 16px;display:flex;gap:8px;align-items:center;justify-content:space-between}.DialogDropDown_CurrentDisplay{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}small{display:block;line-height:1.25}.toggle{display:block;width:40px;height:24px;background:gray}
     .native-field:not(.native-grow).native-field:not(.below) > :last-child {max-width:50%}
     #QuickAccess-Menu .native-field.native-fixed .native-inner {min-width:270px}
-    ${getNativeAppearanceSettingsRowsCss("native-field")}</style><div id="QuickAccess-Menu">${sections}</div><pre id="measurements"></pre><script>
+    ${menuStyles}
+    ${getNativeAppearanceSettingsRowsCss("native-field")}</style><div id="QuickAccess-Menu" data-ac-qam-provider-settings>${sections}</div>
+    <div id="outside-qam">${field("Search", "", "Find games")}</div><pre id="measurements"></pre><script>
     const rect=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,height:r.height}};
+    document.getElementById('measurements').dataset.outsideDisplay=getComputedStyle(document.querySelector('#outside-qam .native-field')).display;
     document.getElementById('measurements').textContent=JSON.stringify([...document.querySelectorAll('section')].map(s=>({width:Number(s.dataset.width),overflow:s.scrollWidth-s.clientWidth,rows:[...s.querySelectorAll('[data-ac-appearance-row]')].map(r=>({label:rect(r.firstElementChild.firstElementChild),field:rect(r.firstElementChild),control:rect(r.querySelector('[data-control]')),value:r.querySelector('.DialogDropDown_CurrentDisplay')?{scroll:r.querySelector('.DialogDropDown_CurrentDisplay').scrollWidth,client:r.querySelector('.DialogDropDown_CurrentDisplay').clientWidth}:null}))})));
   </script>`;
   const file = resolve(output, "rows.html"); await writeFile(file, html);
   const result = spawnSync(process.env.AC_LAYOUT_BROWSER!, ["--headless", "--disable-gpu", "--disable-extensions", "--disable-background-networking", "--no-first-run", `--user-data-dir=${resolve(output, "browser-profile")}`, "--virtual-time-budget=1000", "--dump-dom", pathToFileURL(file).href], { encoding: "utf8", timeout: 45000, maxBuffer: 4 * 1024 * 1024, windowsHide: true });
   assert.equal(result.status, 0, result.error?.message ?? result.stderr.slice(-500));
-  const reports = JSON.parse(/<pre id="measurements">([^<]+)<\/pre>/.exec(result.stdout)![1]!);
+  const reports = JSON.parse(/<pre id="measurements" data-outside-display="block">([^<]+)<\/pre>/.exec(result.stdout)![1]!);
   await writeFile(resolve(output, "measurements.json"), JSON.stringify(reports, null, 2));
   for (const report of reports) {
     assert.ok(report.overflow <= 1);

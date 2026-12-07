@@ -63,7 +63,10 @@ export function DeckyQamProviderMenuRow({
 }
 
 export function DeckyQamProviderMenuStyles(): JSX.Element {
-  const settingsCard = '[data-ac-qam-provider-settings] [data-achievement-companion-plugin-settings-card]';
+  const menu = "[data-ac-qam-provider-settings]";
+  const settingsCard = `${menu} [data-achievement-companion-plugin-settings-card]`;
+  const settingsGroup = `${menu} [data-ac-qam-settings-group]`;
+  const disclosure = `${settingsCard} [data-ac-qam-settings-disclosure]`;
   return <style>{`
     [data-ac-qam-provider-settings] [data-ac-qam-provider-menu-group] {
       display: flex;
@@ -144,13 +147,64 @@ export function DeckyQamProviderMenuStyles(): JSX.Element {
     [data-ac-qam-provider-settings] .ac-qam-menu-status > svg { flex: none; color: ${theme.color.warning}; }
     [data-ac-qam-provider-settings] .ac-qam-menu-status[data-configured="true"] > svg { color: ${theme.color.success}; }
     [data-ac-qam-provider-settings] .ac-qam-menu-chevron { flex: none; color: ${theme.color.textSecondary}; }
-    ${settingsCard} .${gamepadDialogClasses.FieldLabel},
-    ${settingsCard} .ac-appearance-value {
-      font: ${theme.type.weight.medium} ${theme.type.compact.title}px/1.25 ${theme.type.fontFamily};
+    ${settingsCard}, ${settingsGroup} {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: ${theme.space.xs}px;
+      min-width: 0;
+      padding: ${theme.space.sm}px;
+      border: 1px solid ${theme.color.borderSubtle};
+      border-radius: ${theme.radius.medium}px;
+      background: ${theme.surface.contentCard};
+      color: ${theme.color.textPrimary};
+      box-sizing: border-box;
     }
-    ${settingsCard} .${gamepadDialogClasses.FieldDescription} {
+    ${settingsCard} [data-ac-qam-settings-group] {
+      background: ${theme.surface.contentStat};
+      border-radius: ${theme.radius.small}px;
+    }
+    ${menu} [data-ac-qam-psn-account="themed"] [data-ac-qam-settings-group] {
+      margin-block-start: var(--ac-qam-layout-gap, ${theme.space.sm}px);
+    }
+    ${disclosure} .${gamepadDialogClasses.Field} {
+      box-sizing: border-box;
+      min-height: 44px;
+      min-width: 0;
+      margin: 0;
+      padding: ${theme.space.xs}px ${theme.space.sm}px;
+      border-radius: ${theme.radius.small}px;
+    }
+    :is(${disclosure}, ${settingsGroup}) .${gamepadDialogClasses.FieldLabel},
+    ${settingsGroup} .ac-appearance-value {
+      font: ${theme.type.weight.medium} ${theme.type.compact.body}px/1.3 ${theme.type.fontFamily};
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    ${settingsGroup} .${gamepadDialogClasses.FieldDescription},
+    ${settingsGroup} [data-ac-qam-settings-status] {
       color: ${theme.color.textSecondary};
       font: ${theme.type.weight.regular} ${theme.type.compact.body}px/1.3 ${theme.type.fontFamily};
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    ${settingsGroup} [data-ac-qam-settings-status] {
+      padding: ${theme.space.xs}px;
+    }
+    ${settingsGroup} [data-ac-qam-settings-status] strong {
+      color: ${theme.color.textPrimary};
+      font-weight: ${theme.type.weight.strong};
+    }
+    ${settingsGroup} [data-ac-qam-settings-actions] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: ${theme.space.xs}px;
+      min-width: 0;
+    }
+    ${settingsGroup} [data-ac-qam-settings-actions] button {
+      min-height: 44px;
+      min-width: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
   `}</style>;
 }

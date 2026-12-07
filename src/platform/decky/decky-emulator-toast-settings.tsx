@@ -171,7 +171,7 @@ function DeckyEmulatorToastSettings({ settings, native }: {
           setAudioError(false);
           void saveConsolePreferences({ sound });
         }} />
-      {preferences.sound === "custom" && <ButtonItem
+      {preferences.sound === "custom" && <div data-ac-qam-settings-actions><ButtonItem
           {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : {})}
           layout="below" disabled={choosing}
           description={<><span>{nativeSteamText("emulatorToastAudioHelp")}</span>
@@ -180,7 +180,7 @@ function DeckyEmulatorToastSettings({ settings, native }: {
           </>}
           onClick={() => { void chooseAudio(); }}>
           {nativeSteamText("emulatorToastChooseAudio")}
-      </ButtonItem>}
+      </ButtonItem></div>}
       <ToastDropdown native={native} label="emulatorToastPosition"
         value={preferences.position} options={EMULATOR_TOAST_POSITIONS}
         labels={{
@@ -195,12 +195,12 @@ function DeckyEmulatorToastSettings({ settings, native }: {
         labels={{ small: "emulatorToastSmall", medium: "emulatorToastMedium", large: "emulatorToastLarge" }}
         select={size => { void saveConsolePreferences({ size }); }} />
     </>}
-    {settings.emulatorToastMode !== "off" && <ButtonItem
+    {settings.emulatorToastMode !== "off" && <div data-ac-qam-settings-actions><ButtonItem
       {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : {})}
       layout="below"
       {...(previewError ? { description: <span role="alert">{nativeSteamText("emulatorToastPreviewFailed")}</span> } : {})}
       onClick={() => { void preview(); }}>
       {nativeSteamText("emulatorToastPreviewButton")}
-    </ButtonItem>}
+    </ButtonItem></div>}
   </div>;
 }
