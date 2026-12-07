@@ -1,9 +1,14 @@
 import type { NativeSteamAchievement, NativeSteamAchievements } from "./decky-native-steam-achievement-types";
 
-interface HiddenAchievementDetails {
+export interface HiddenAchievementDetails {
   readonly title: string;
   readonly description: string;
 }
+
+export type NativeHiddenRowPresentation = ReadonlyMap<string, {
+  readonly row: NativeSteamAchievement;
+  readonly details: HiddenAchievementDetails;
+}>;
 
 // Spoilers stay off the public row and its Steam query/cache representation.
 const hiddenDetails = new WeakMap<NativeSteamAchievement, HiddenAchievementDetails>();
@@ -26,4 +31,15 @@ export function readNativeHiddenAchievementDetails(row: NativeSteamAchievement):
 
 export function listRevealableNativeAchievements(model: NativeSteamAchievements | undefined): readonly NativeSteamAchievement[] {
   return model?.vecUnachieved.filter(row => hiddenDetails.has(row)) ?? [];
+}
+
+export function nativeHiddenRowPresentation(
+  model: NativeSteamAchievements | undefined, all: boolean, revealed: ReadonlySet<string>, hint: string,
+): NativeHiddenRowPresentation {
+  const display = new Map<string, { row: NativeSteamAchievement; details: HiddenAchievementDetails }>();
+  for (const row of listRevealableNativeAchievements(model)) {
+    const details = all || revealed.has(row.strID) ? readNativeHiddenAchievementDetails(row) : undefined;
+    display.set(row.strID, { row, details: details ?? { title: row.strName, description: hint } });
+  }
+  return display;
 }

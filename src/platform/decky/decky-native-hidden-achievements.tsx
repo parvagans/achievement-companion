@@ -1,76 +1,85 @@
-import { DialogButton, Focusable } from "@decky/ui";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS } from "./decky-native-achievement-hero-host";
-import { listRevealableNativeAchievements, readNativeHiddenAchievementDetails } from "./decky-native-hidden-achievement-data";
-import type { NativeSteamAchievement, NativeSteamAchievements } from "./decky-native-steam-achievement-types";
-import { takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
-import { openDeckyStandardModal } from "./decky-standard-modal";
+import { GamepadButton, Toggle, type GamepadEvent } from "@decky/ui";
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { findNativeConsoleAchievementPane } from "./decky-native-console-achievement-backdrop";
+import { NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS, readNativeOverlayAchievementLayout } from "./decky-native-achievement-hero-host";
+import { nativeAchievementId } from "./decky-native-achievement-jump";
+import { nativeHiddenRowPresentation } from "./decky-native-hidden-achievement-data";
+import type { createSteamAchievementQueryProjection } from "./decky-native-steam-achievement-queries";
+import type { NativeSteamAchievements } from "./decky-native-steam-achievement-types";
 import { nativeSteamText as t } from "./native-localization";
 
-function HiddenAchievements({ rows }: { readonly rows: readonly NativeSteamAchievement[] }): JSX.Element {
-  const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set());
-  const allRevealed = revealed.size === rows.length;
-  return <Focusable style={{ display: "grid", gap: 8 }}>
-    <DialogButton onClick={() => setRevealed(new Set(allRevealed ? [] : rows.map(row => row.strID)))}>
-      {t(allRevealed ? "hideAllHiddenAchievements" : "revealAllHiddenAchievements")}
-    </DialogButton>
-    <Focusable style={{ display: "grid", gap: 4, maxHeight: "min(42vh, 360px)", overflowY: "auto", padding: 4 }}>
-      {rows.map((row, index) => {
-        const shown = revealed.has(row.strID);
-        const details = shown ? readNativeHiddenAchievementDetails(row) : undefined;
-        const label = t("hiddenAchievementNumber", { number: index + 1 });
-        return <div key={row.strID}>
-          <DialogButton style={{ textAlign: "start", whiteSpace: "normal", width: "100%", overflowWrap: "anywhere" }}
-            onOKActionDescription={t(shown ? "hideHiddenAchievement" : "revealHiddenAchievement")}
-            onClick={() => setRevealed(previous => {
-              const next = new Set(previous);
-              if (!next.delete(row.strID)) next.add(row.strID);
-              return next;
-            })}>
-            {details?.title ?? label}
-          </DialogButton>
-          {details?.description && <div style={{ padding: "4px 12px 8px", overflowWrap: "anywhere" }}>{details.description}</div>}
-        </div>;
-      })}
-    </Focusable>
-  </Focusable>;
-}
+const rowSelector = "[data-tableindex]";
 
-export function NativeHiddenAchievementsButton({ readModel, subscribe }: {
+export function NativeHiddenAchievementsToggle({ appId, viewer, overlay = false, readModel, subscribe, projection }: {
+  readonly appId: number;
+  readonly viewer: string;
+  readonly overlay?: boolean;
   readonly readModel: () => NativeSteamAchievements | undefined;
   readonly subscribe: (listener: () => void) => () => void;
+  readonly projection: ReturnType<typeof createSteamAchievementQueryProjection>;
 }): JSX.Element | null {
   const model = useSyncExternalStore(subscribe, readModel, readModel);
-  const button = useRef<HTMLDivElement>(null);
-  const closeDialog = useRef<() => void>();
-  const rows = listRevealableNativeAchievements(model);
-  const available = rows.length > 0;
-  useEffect(() => {
-    if (!available) closeDialog.current?.();
-    return () => closeDialog.current?.();
-  }, [available]);
-  if (!available) return null;
+  const anchor = useRef<HTMLDivElement>(null);
+  const [all, setAll] = useState(false);
+  const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set());
+  const hint = t("revealHiddenAchievement");
+  const rows = useMemo(() => nativeHiddenRowPresentation(model, all, revealed, hint), [model, all, revealed, hint]);
+  const present = rows.size > 0;
+  const current = useRef({ all, rows });
+  current.current = { all, rows };
 
-  const title = t("showHiddenAchievements");
-  return <div {...{ [NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS]: "" }} style={{ display: "flex", justifyContent: "flex-end", padding: "4px 16px" }}>
-    <DialogButton ref={button} style={{ width: "auto", minWidth: 0 }} onClick={() => {
-      if (closeDialog.current !== undefined) return;
-      const current = listRevealableNativeAchievements(readModel());
-      if (current.length === 0) return;
-      openDeckyStandardModal({
-        title, closeLabel: t("close"), parent: button.current?.ownerDocument.defaultView ?? undefined, viewportSafe: true,
-        renderContent: close => {
-          closeDialog.current = close;
-          return <HiddenAchievements rows={current} />;
-        },
-        onClose: () => {
-          closeDialog.current = undefined;
-          const origin = button.current;
-          origin?.ownerDocument.defaultView?.requestAnimationFrame(() => {
-            if (origin.isConnected && readModel() !== undefined) takeDeckySteamGamepadFocus(origin);
-          });
-        },
+  useLayoutEffect(() => () => projection.presentHiddenRows(appId, viewer), [projection, appId, viewer]);
+  useLayoutEffect(() => {
+    projection.presentHiddenRows(appId, viewer, rows.size === 0 ? undefined : rows);
+  }, [projection, appId, viewer, rows]);
+
+  useLayoutEffect(() => {
+    const element = anchor.current;
+    if (!present || element === null) return;
+    const pane = overlay ? readNativeOverlayAchievementLayout(element)?.pane : findNativeConsoleAchievementPane(element);
+    const owner = element.ownerDocument.defaultView as (Window & typeof globalThis) | null;
+    if (pane === undefined || owner === null) return;
+
+    function reveal(event: Event, target: Element | null): void {
+      if (event.defaultPrevented || current.current.all) return;
+      const row = target?.closest<HTMLElement>(rowSelector);
+      if (row == null || !pane?.contains(row) || row.getClientRects().length === 0) return;
+      const id = nativeAchievementId(row);
+      if (id === undefined || !current.current.rows.has(id)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setRevealed(previous => {
+        const next = new Set(previous);
+        if (!next.delete(id)) next.add(id);
+        return next;
       });
-    }}>{title}</DialogButton>
+    }
+    const pointer = (event: Event) => reveal(event, event.target instanceof owner.Element ? event.target : null);
+    const key = (event: KeyboardEvent) => {
+      if (!event.repeat && (event.key === "Enter" || event.key === " ")) pointer(event);
+    };
+    const button = (event: Event) => {
+      const detail = (event as GamepadEvent).detail;
+      if (detail?.button !== GamepadButton.OK || detail.is_repeat) return;
+      const focused = pane.querySelector(`${rowSelector}.gpfocus, ${rowSelector} .gpfocus`);
+      reveal(event, focused);
+    };
+    pane.addEventListener("click", pointer, true);
+    pane.addEventListener("keydown", key, true);
+    owner.addEventListener("vgp_onbuttondown", button, true);
+    return () => {
+      pane.removeEventListener("click", pointer, true);
+      pane.removeEventListener("keydown", key, true);
+      owner.removeEventListener("vgp_onbuttondown", button, true);
+    };
+  }, [overlay, present]);
+
+  if (!present) return null;
+  const label = t("showHiddenAchievements");
+  return <div ref={anchor} {...{ [NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS]: "" }} role="group" aria-label={label}
+    style={{ display: "flex", width: "fit-content", maxWidth: "100%", marginInlineStart: "auto", paddingBlock: "4px",
+      alignItems: "center", gap: ".55em", fontSize: ".9em" }}>
+    <span>{label}</span>
+    <Toggle value={all} onChange={value => { setRevealed(new Set()); setAll(value); }} />
   </div>;
 }

@@ -1,48 +1,54 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createElement, type ReactElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import {
-  readNativeHiddenAchievementDetails, withNativeHiddenAchievementDetails,
-} from "../src/platform/decky/decky-native-hidden-achievement-data";
-import { nativeSteamText } from "../src/platform/decky/native-localization";
-import { components } from "./helpers/decky-component-declarations";
+import { nativeHiddenRowPresentation, withNativeHiddenAchievementDetails } from "../src/platform/decky/decky-native-hidden-achievement-data";
+import { createSteamAchievementQueryProjection } from "../src/platform/decky/decky-native-steam-achievement-queries";
+import type { NativeSteamAchievements } from "../src/platform/decky/decky-native-steam-achievement-types";
 
-test("the hidden achievement dialog masks details on open and can reveal one or all", async () => {
-  const rows = ["first", "second"].map(strID => withNativeHiddenAchievementDetails({
-    strID, strName: "Hidden Trophy", strDescription: "", strImage: "", bHidden: true, bAchieved: false,
-    rtUnlocked: 0, flCurrentProgress: 0, flMinProgress: 0, flMaxProgress: 1,
-  }, { title: `Title ${strID}`, description: `Description ${strID}` }));
-  type RevealSet = ReadonlySet<string>;
-  let state: RevealSet | undefined;
-  const { HiddenAchievements } = await components("decky-native-hidden-achievements.tsx", ["HiddenAchievements"], {
-    createElement, t: nativeSteamText, readNativeHiddenAchievementDetails,
-    useState(initial: () => RevealSet) {
-      state ??= initial();
-      return [state, (value: RevealSet | ((previous: RevealSet) => RevealSet)) => {
-        state = typeof value === "function" ? value(state!) : value;
-      }];
-    },
-    Focusable: "div", DialogButton: ({ children }: { children: string }) => createElement("button", {}, children),
-  });
-  const render = () => HiddenAchievements({ rows });
-  const markup = () => renderToStaticMarkup(render());
-  const toggleAll = () => render().props.children[0].props.onClick();
-  const toggleFirst = () => {
-    const first = render().props.children[1].props.children[0] as ReactElement<{ children: ReactElement<{ onClick: () => void }>[] }>;
-    first.props.children[0]!.props.onClick();
+const appId = 4187403559;
+const viewer = "76561198000000000";
+const row = (strID: string) => ({
+  strID, strName: "Hidden Trophy", strDescription: "", strImage: "lock.png", bHidden: true, bAchieved: false,
+  rtUnlocked: 0, flCurrentProgress: 0, flMinProgress: 0, flMaxProgress: 1,
+});
+
+test("native reveal keeps the same locked rows and replaces only opted-in hidden presentation", async () => {
+  const first = withNativeHiddenAchievementDetails(row("ra:1"), { title: "First trophy", description: "First spoiler" });
+  const second = withNativeHiddenAchievementDetails(row("ra:2"), { title: "Second trophy", description: "Second spoiler" });
+  const model: NativeSteamAchievements = { nTotal: 3, nAchieved: 0, vecHighlight: [], vecAchievedHidden: [],
+    vecUnachieved: [first, second, row("ra:3")] };
+  const cache = new Map<string, unknown>();
+  const client = {
+    getQueryData: (key: readonly unknown[]) => cache.get(JSON.stringify(key)),
+    setQueryData: (key: readonly unknown[], value: unknown) => { cache.set(JSON.stringify(key), value); return value; },
+    cancelQueries: async () => {}, resetQueries: async () => {}, getQueryCache: () => ({ subscribe: () => () => {} }),
   };
+  const projection = createSteamAchievementQueryProjection();
+  const schema = () => client.getQueryData(["achievements", appId, "schema"]) as { groups: { achievements: Record<string, unknown>[] }[] };
+  const rows = () => schema().groups[0]!.achievements;
+  const progress = () => client.getQueryData(["achievements", appId, "user_achievements", viewer]);
+  const publish = () => projection.publish(client, appId, viewer, model, () => true);
+  const present = (all: boolean, selected: string[] = []) => projection.presentHiddenRows(appId, viewer,
+    nativeHiddenRowPresentation(model, all, new Set(selected), "Reveal achievement"));
 
-  assert.match(markup(), /Hidden achievement 1/);
-  assert.doesNotMatch(markup(), /Title first|Description second/);
-  toggleFirst();
-  assert.match(markup(), /Title first/);
-  assert.doesNotMatch(markup(), /Description second/);
-  toggleAll();
-  assert.match(markup(), /Description second/);
-  toggleAll();
-  assert.doesNotMatch(markup(), /Description first|Description second/);
-  toggleFirst();
-  state = undefined;
-  assert.doesNotMatch(markup(), /Description first/);
+  present(false);
+  assert.equal(await publish(), true);
+  const originalProgress = progress();
+  assert.deepEqual(rows().map(item => item["hidden"]), [false, false, true]);
+  assert.deepEqual(rows().map(item => item["name"]), ["Hidden Trophy", "Hidden Trophy", "Hidden Trophy"]);
+  present(false, [first.strID]);
+  assert.match(JSON.stringify(schema()), /First spoiler/);
+  assert.doesNotMatch(JSON.stringify(schema()), /Second spoiler/);
+  present(true);
+  assert.deepEqual(rows().map(item => item["name"]), ["First trophy", "Second trophy", "Hidden Trophy"]);
+
+  const differentModel = { ...model, vecUnachieved: model.vecUnachieved.map(item => ({ ...item })) };
+  assert.equal(await projection.publish(client, appId, viewer, differentModel, () => true, []), true);
+  assert.doesNotMatch(JSON.stringify(schema()), /spoiler/);
+  assert.equal(await publish(), true);
+  assert.equal(rows()[1]?.["name"], "Second trophy");
+  present(false);
+  assert.doesNotMatch(JSON.stringify(schema()), /spoiler/);
+  assert.deepEqual(progress(), originalProgress);
+  projection.presentHiddenRows(appId, viewer);
+  assert.deepEqual(rows().map(item => item["hidden"]), [true, true, true]);
 });

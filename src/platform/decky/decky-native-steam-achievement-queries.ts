@@ -1,8 +1,14 @@
 import { nativeRetroAchievementsBadgeImage } from "./decky-native-steam-achievement-conversion";
+import type { NativeHiddenRowPresentation } from "./decky-native-hidden-achievement-data";
 import type { NativeSteamAchievement, NativeSteamAchievements } from "./decky-native-steam-achievement-types";
 
 type QueryKey = readonly ["achievements", number, string, ...string[]];
 type ExactQuery = { readonly queryKey: QueryKey; readonly exact: true };
+
+type QueryEntry = { queryKey: QueryKey; value: unknown; installed?: unknown };
+type AchievementSchema = { groups: readonly { achievements: readonly {
+  api_name: string; hidden: boolean; name: string; description: string;
+}[] }[] };
 
 interface QueryEvent {
   readonly type: string;
@@ -92,7 +98,7 @@ export function buildAchievementQueries(
     internal_key: keys[index], unlocked: row.bAchieved, unlock_time: row.rtUnlocked,
   }]));
 
-  const entries: { queryKey: QueryKey; value: unknown; installed?: unknown }[] = [
+  const entries: QueryEntry[] = [
     { queryKey: ["achievements", appId, "schema"], value: {
       appid: appId,
       groups: sets.map((set, index) => ({
@@ -120,7 +126,36 @@ export function buildAchievementQueries(
 
 /** Presents verified shortcut progress to Steam's current achievement queries for one open shortcut. */
 export function createSteamAchievementQueryProjection() {
-  let current: { client: QueryClient; entries: NonNullable<ReturnType<typeof buildAchievementQueries>>; unsubscribe?: () => void } | undefined;
+  let current: { client: QueryClient; appId: number; viewer: string; entries: QueryEntry[];
+    sourceRows: ReadonlyMap<string, NativeSteamAchievement>; unsubscribe?: () => void } | undefined;
+  let hidden: { appId: number; viewer: string; rows: NativeHiddenRowPresentation } | undefined;
+
+  function writeEntry(scope: NonNullable<typeof current>, entry: QueryEntry): void {
+    let value = entry.value;
+    if (entry.queryKey[2] === "schema" && hidden?.appId === scope.appId && hidden.viewer === scope.viewer) {
+      const { rows } = hidden;
+      const schema = entry.value as AchievementSchema;
+      // Steam groups hidden schema rows behind a single summary. Make only the
+      // supported placeholders individually focusable while this page owns the list.
+      value = { ...schema, groups: schema.groups.map(group => ({
+        ...group, achievements: group.achievements.map(row => {
+          const presentation = row.hidden ? rows.get(row.api_name) : undefined;
+          return presentation === undefined || scope.sourceRows.get(row.api_name) !== presentation.row ? row
+            : { ...row, hidden: false, name: presentation.details.title, description: presentation.details.description };
+        }),
+      })) };
+    }
+    entry.installed = scope.client.setQueryData(entry.queryKey, value);
+  }
+
+  function presentHiddenRows(appId: number, viewer: string, rows?: NativeHiddenRowPresentation): void {
+    if (rows !== undefined) hidden = { appId, viewer, rows };
+    else if (hidden?.appId === appId && hidden.viewer === viewer) hidden = undefined;
+    else return;
+    const schema = current?.entries.find(entry => entry.queryKey[2] === "schema");
+    if (current?.appId === appId && current.viewer === viewer && schema?.installed !== undefined
+      && current.client.getQueryData(schema.queryKey) === schema.installed) writeEntry(current, schema);
+  }
 
   function clear() {
     const previous = current;
@@ -162,20 +197,22 @@ export function createSteamAchievementQueryProjection() {
     } else {
       clear();
     }
-    const next: NonNullable<typeof current> = { client, entries };
+    const sourceRows = new Map([model, ...(subsets?.map(set => set.model) ?? [])].flatMap(set =>
+      set.vecUnachieved.filter(row => row.bHidden).map(row => [row.strID, row] as const)));
+    const next: NonNullable<typeof current> = { client, appId, viewer, entries, sourceRows };
     current = next;
     try {
       await Promise.all(entries.map(({ queryKey }) => client.cancelQueries({ queryKey, exact: true })));
       if (current !== next) return false;
       if (!isCurrent()) { clear(); return false; }
-      for (const entry of entries) entry.installed = client.setQueryData(entry.queryKey, entry.value);
+      for (const entry of entries) writeEntry(next, entry);
       next.unsubscribe = client.getQueryCache().subscribe((event) => {
         if (current !== next || event.type !== "updated" || event.action?.type !== "success" || event.action.manual) return;
         const key = event.query?.queryKey;
         const entry = entries.find(({ queryKey }) => key?.length === queryKey.length && queryKey.every((part, index) => part === key[index]));
         if (entry === undefined) return;
         if (!isCurrent()) { clear(); return; }
-        entry.installed = client.setQueryData(entry.queryKey, entry.value);
+        writeEntry(next, entry);
       });
       return true;
     } catch {
@@ -184,5 +221,5 @@ export function createSteamAchievementQueryProjection() {
     }
   }
 
-  return { publish, clear };
+  return { publish, clear, presentHiddenRows };
 }

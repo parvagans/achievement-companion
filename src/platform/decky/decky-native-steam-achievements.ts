@@ -93,7 +93,7 @@ import {
   type NativeSteamAchievementSet,
 } from "./decky-native-steam-achievement-queries";
 import { installNativeRaAchievementPinning, installNativeRaOverlayAchievementPinning } from "./decky-native-ra-achievement-pinning";
-import { NativeHiddenAchievementsButton } from "./decky-native-hidden-achievements";
+import { NativeHiddenAchievementsToggle } from "./decky-native-hidden-achievements";
 import { installNativeRaPlayBarAchievementAction, isNativeRaPlayBarRenderer } from "./decky-native-ra-play-bar";
 import { getDeckyOpticalDiscShortcutProvider, isDeckyOpticalDiscShortcut, isDeckyPcsx2Shortcut, subscribeDeckyOpticalDiscMatch, verifyDeckyPs2DiscLaunch } from "./decky-optical-disc-match";
 import { buildNativeRaAchievementSets, type NativeRaAchievementSet } from "./decky-native-ra-achievement-sets";
@@ -676,7 +676,8 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       }, (appId, viewer) => {
         if (!isCurrentOwnShortcutAchievementList(appId, viewer)) return undefined;
         return createElement(Fragment, { key: `${appId}:${viewer}` }, readLibraryHero(appId, viewer),
-          createElement(NativeHiddenAchievementsButton, {
+          createElement(NativeHiddenAchievementsToggle, {
+            appId, viewer, projection: localAchievementQueries,
             subscribe: subscribeNativeRaPinning,
             readModel: () => isCurrentLocalAchievementList(appId, viewer) && activePage !== undefined
               ? readLocalLibraryModel(activePage) : undefined,
@@ -758,7 +759,8 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         if (disposed || currentSteamViewer() !== viewer || session === undefined) return undefined;
         const summary = createElement(RunningOverlayAchievementSummary, { appId, viewer });
         return session.local === undefined ? summary : createElement(Fragment, { key: `${appId}:${viewer}` }, summary,
-          createElement(NativeHiddenAchievementsButton, {
+          createElement(NativeHiddenAchievementsToggle, {
+            appId, viewer, overlay: true, projection: session.queries,
             subscribe: subscribeNativeRaPinning,
             readModel: () => !disposed && runningAchievements.get(appId) === session && currentSteamViewer() === viewer
               ? readRunningLocalModel(session) : undefined,
