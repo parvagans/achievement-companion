@@ -1,8 +1,9 @@
 export const NATIVE_CONSOLE_ACHIEVEMENT_PAGE = "data-ac-console-achievement-page";
 export const NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY = "data-ac-console-achievement-overlay";
 const frameMarker = "data-ac-console-achievement-frame";
+const nativeBackdropMarker = "data-ac-console-achievement-native-backdrop";
 export type ConsoleAchievementStyle = "ps1" | "ps2" | "ps3" | "ps4" | "ps5" | "blades" | "n64" | "nes" | "snes";
-const owners = new WeakMap<HTMLElement, HTMLElement>();
+const owners = new WeakMap<Element, HTMLElement>();
 
 export function findNativeConsoleAchievementPane(anchor: HTMLElement): HTMLElement | undefined {
   const { body, defaultView } = anchor.ownerDocument;
@@ -21,15 +22,26 @@ export function attachNativeConsoleAchievementPage(anchor: HTMLElement, platform
     const candidate = scope.parentElement?.parentElement;
     const frame = overlayScope === undefined && candidate?.matches('#Main [style*="--gamepad-page-content-max-width:"]')
       ? candidate : undefined;
+    const previousLayer = frame === undefined ? null : scope.parentElement?.previousElementSibling;
+    const nativeBackdrop = previousLayer != null && previousLayer === frame?.firstElementChild
+      && defaultView.getComputedStyle(previousLayer).position === "absolute" ? previousLayer : undefined;
     owners.set(scope, anchor);
     scope.setAttribute(NATIVE_CONSOLE_ACHIEVEMENT_PAGE, platform);
     if (frame !== undefined) {
       owners.set(frame, anchor);
       frame.setAttribute(frameMarker, platform);
     }
+    if (nativeBackdrop !== undefined) {
+      owners.set(nativeBackdrop, anchor);
+      nativeBackdrop.setAttribute(nativeBackdropMarker, "");
+    }
     if (overlayScope !== undefined) scope.setAttribute(NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY, "");
     else scope.removeAttribute(NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY);
     return () => {
+      if (nativeBackdrop !== undefined && owners.get(nativeBackdrop) === anchor) {
+        owners.delete(nativeBackdrop);
+        nativeBackdrop.removeAttribute(nativeBackdropMarker);
+      }
       if (frame !== undefined && owners.get(frame) === anchor) {
         owners.delete(frame);
         frame.removeAttribute(frameMarker);
@@ -61,6 +73,10 @@ ${pane}, ${themedPage}::after {
 }
 ${themedPage} {
   padding-block-start: var(--basicui-header-height, revert-layer);
+}
+/* Keep Steam's backdrop and its raised fade in one layer beneath the console artwork. */
+${themedPage} > [${nativeBackdropMarker}] {
+  z-index: 0;
 }
 ${themedPage}::after {
   content: "";
