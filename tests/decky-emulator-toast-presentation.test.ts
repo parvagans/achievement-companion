@@ -98,6 +98,14 @@ test("toast settings retain defaults for older installs and round-trip custom va
   assert.equal(preferences.emulatorToastByConsole.shadps4.style, "xenia");
   assert.notDeepEqual(preferences.emulatorToastByConsole.xenia, preferences.emulatorToastByConsole.rpcs3);
   assert.deepEqual(normalizeAchievementCompanionSettings(JSON.parse(serializeAchievementCompanionSettings(preferences))), preferences);
+  const completion = normalizeAchievementCompanionSettings({ emulatorToastByConsole: {
+    xenia: { sound: "silent", completionSound: "custom", completionSoundName: "complete.wav" },
+  } });
+  const saved = normalizeAchievementCompanionSettings(JSON.parse(serializeAchievementCompanionSettings(completion)));
+  assert.equal(saved.emulatorToastByConsole.xenia.sound, "silent");
+  assert.equal(saved.emulatorToastByConsole.xenia.completionSound, "custom");
+  assert.equal(saved.emulatorToastByConsole.xenia.completionSoundName, "complete.wav");
+  assert.equal(saved.emulatorToastByConsole.pcsx2.completionSound, undefined);
   assert.deepEqual(normalizeAchievementCompanionSettings({
     emulatorToastMode: "other", emulatorToastSound: "other", emulatorToastPosition: "other", emulatorToastSize: "other",
   }), defaults);
@@ -156,7 +164,11 @@ test("custom audio plays alone and missing clips follow each console fallback", 
       ["get_emulator_toast_sound", "pcsx2"],
     ]);
     assert.deepEqual(emulatorToastSoundOptions({ audio: clip }), { playSound: false, sound: 0, eType: 14 });
+    assert.deepEqual(await resolveEmulatorToastSound("shadps4", "custom", true), { audio: clip });
+    assert.deepEqual(requests.at(-1), ["get_emulator_toast_sound", "shadps4", true]);
+    assert.equal(await resolveEmulatorToastSound("xenia", "default", true), "completion-chime");
     custom = "data:text/html;base64,AA==";
+    assert.equal(await resolveEmulatorToastSound("rpcs3", "custom", true), "completion-chime");
     assert.equal(await resolveEmulatorToastSound("rpcs3", "custom"), "chime");
     ps3Default = "data:audio/mpeg;base64,SUQzBA==";
     assert.deepEqual(await resolveEmulatorToastSound("rpcs3", "default"), { audio: ps3Default });

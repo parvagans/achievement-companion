@@ -843,7 +843,7 @@ def _read_trophy_file(trophy_dir: Path, filename: str, diagnostic: str) -> bytes
 
 def _read_profile_trophy_set(
   trophy_dir: Path, set_id: str, home: Path, trophy_budget: int, icon_budget: int,
-  *, toast: bool = False,
+  *, toast: bool = False, include_hidden_details: bool = False,
 ) -> dict[str, Any]:
   config = _read_trophy_file(trophy_dir, "TROPCONF.SFM", "trophy-config")
   try:
@@ -878,6 +878,8 @@ def _read_profile_trophy_set(
     if unlocked_at is not None:
       row["unlockedAt"] = unlocked_at
     if row["hidden"] and not unlocked:
+      if include_hidden_details and not toast:
+        row["hiddenDetails"] = {"title": row["title"], "description": row["description"]}
       row["title"] = "Hidden Trophy"
       row["description"] = ""
       continue
@@ -892,6 +894,7 @@ def load_rpcs3_shortcut_trophies(
   saved_disc_identity: Mapping[str, Any] | None = None, diagnose: Callable[[str], None] | None = None,
   toast_revision: str | None = None,
   configure_popup: Callable[[Path, str], str] | None = None,
+  include_hidden_details: bool = False,
 ) -> dict[str, Any]:
   """Read the selected local RPCS3 profile's verified trophy sets for a shortcut."""
   if not re.fullmatch(r"[0-9]{10}", app_id) or not (1 << 31) <= int(app_id) < (1 << 32):
@@ -988,7 +991,7 @@ def load_rpcs3_shortcut_trophies(
     incomplete = {"verifiedEarned": 0, "verifiedTotal": 0, "total": 0}
     for set_id, directory in zip(set_ids, directories, strict=True):
       trophy_set = _read_profile_trophy_set(directory, set_id, resolved_home, remaining, icon_budget,
-                                           toast=toast_revision is not None)
+                                           toast=toast_revision is not None, include_hidden_details=include_hidden_details)
       partial = trophy_set.get("incomplete")
       if partial is not None:
         for field in incomplete:

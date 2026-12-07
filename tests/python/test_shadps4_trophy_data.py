@@ -109,6 +109,7 @@ class ShadPs4TrophyDataTests(unittest.TestCase):
     self.assertEqual(rows[1]["groupId"], 3)
     self.assertEqual(rows[2]["title"], "Hidden Trophy")
     self.assertEqual(rows[2]["description"], "")
+    self.assertEqual(rows[2]["hiddenDetails"], {"title": "Secret", "description": "Spoiler"})
     self.assertTrue(rows[2]["hidden"])
     self.assertNotIn("iconUrl", rows[2])
     self.assertTrue(rows[3]["unlocked"])

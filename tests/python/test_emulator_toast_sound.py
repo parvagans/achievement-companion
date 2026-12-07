@@ -85,6 +85,19 @@ class EmulatorToastSoundTests(unittest.TestCase):
     self.assertTrue(load_emulator_toast_sound(self.settings, "shadps4").startswith("data:audio/mpeg;"))
     self.assertIsNone(load_emulator_toast_sound(self.settings, "../xenia"))
 
+  def test_completion_audio_is_separate_from_console_and_legacy_unlock_clips(self):
+    wave_path = self.home / "unlock.wav"
+    wave_path.write_bytes(self.wave)
+    fanfare = self.home / "fanfare.mp3"
+    fanfare.write_bytes(b"ID3\x04")
+    self.assertEqual(self.import_clip(wave_path), wave_path.name)
+    self.assertIsNone(load_emulator_toast_sound(self.settings, "xenia", completion=True))
+    self.assertEqual(import_emulator_toast_sound(str(fanfare), home=self.home, settings=self.settings,
+                                                 console="xenia", completion=True), fanfare.name)
+    self.assertEqual(load_emulator_toast_sound(self.settings, "xenia", completion=True), "data:audio/mpeg;base64,SUQzBA==")
+    self.assertTrue(load_emulator_toast_sound(self.settings, "xenia").startswith("data:audio/wav;"))
+    self.assertIsNone(load_emulator_toast_sound(self.settings, "pcsx2", completion=True))
+
   def test_ps3_console_default_uses_a_local_mp3_if_available(self):
     self.assertIsNone(load_rpcs3_unlock_chime(self.settings))
     path = self.settings / "ps3-trophy-sound-effect.mp3"

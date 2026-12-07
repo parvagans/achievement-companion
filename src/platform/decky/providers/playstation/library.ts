@@ -3,6 +3,7 @@ import { deckyDiagnosticLogger } from "../../decky-diagnostic-logger";
 import { NATIVE_HIDDEN_ACHIEVEMENT_ICON } from "../../decky-native-steam-achievement-conversion";
 import type { NativeSteamAchievementQueryAdapter, NativeSteamAchievementSet } from "../../decky-native-steam-achievement-queries";
 import type { NativeSteamAchievement, NativeSteamAchievements } from "../../decky-native-steam-achievement-types";
+import { withNativeHiddenAchievementDetails } from "../../decky-native-hidden-achievement-data";
 import { isNativeTrophyGrade } from "../../decky-native-trophy-grade-icon";
 import { nativeSteamText, readNativeSteamLocale } from "../../native-localization";
 import {
@@ -279,6 +280,7 @@ export function projectPsnTrophies(input: unknown, title: PsnTitle): PsnProjecti
       ...(psnProgress === undefined ? {} : { psnProgress }),
       ...(rate !== undefined && rate >= 0 && rate <= 100 ? { flAchieved: rate } : {}),
     };
+    withNativeHiddenAchievementDetails(row, { title: trophy["trophyName"], description: trophy["trophyDetail"] ?? "" });
     rowIds.add(id);
     rows.push(row);
     const groupRows = grouped.get(group);

@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { registerHooks } from "node:module";
 import test from "node:test";
+import { selectFullSetUnlock, selectTrophyCollectionCompletion } from "../src/platform/decky/providers/emulator-achievement-toast";
+import { trackPcsx2Completion, type Pcsx2Unlock } from "../src/platform/decky/providers/pcsx2/achievement-completion";
+import type { NativeRetroAchievementsProjection } from "../src/platform/decky/decky-native-retroachievements-projection";
 
 const logoUrl = new URL("../src/platform/decky/assets/achievement-badge/xbox-360-toast-sphere.png", import.meta.url).href;
 const ps2Mark = new URL("../src/platform/decky/assets/achievement-badge/ps2.svg", import.meta.url).href;
@@ -41,6 +44,48 @@ test("Xenia reports an early unlock on a real launch and orders simultaneous not
   const tracker = trackXeniaUnlocks(start, true);
   const later = { ...earned, id: 2, gamerscore: 25, unlockedAt: start / 1000 + 2 };
   assert.deepEqual(tracker.observe({ source, achievements: [later, earned] }, start + 2_800), [earned, later]);
+});
+
+test("Xbox 360 completion requires every achievement, including hidden or zero-score rows", () => {
+  const zeroScore = { ...locked, id: 2, gamerscore: 0 };
+  const last = { ...zeroScore, unlocked: true };
+  assert.equal(selectFullSetUnlock({ source, achievements: [earned, zeroScore] }, [earned]), undefined);
+  assert.equal(selectFullSetUnlock({ source, achievements: [earned, last] }, []), undefined);
+  assert.equal(selectFullSetUnlock({ source, achievements: [earned, last] }, [earned, last]), last);
+});
+
+test("PS2 completion requires a full verified RA set and respects the selected mode", () => {
+  const game = { providerId: "retroachievements", gameId: "42", title: "PS2 fixture",
+    status: "in_progress", summary: { unlockedCount: 1, totalCount: 3 }, metrics: [] } as const;
+  const rows = ["1", "2", "3"].map(achievementId => ({
+    providerId: game.providerId, gameId: game.gameId, achievementId, title: achievementId, metrics: [],
+    isUnlocked: achievementId === "1", ...(achievementId === "1" ? { unlockMode: "hardcore" as const } : {}),
+  }));
+  const projection: NativeRetroAchievementsProjection = {
+    status: "ready", appId: "2580000000", raGameId: game.gameId, title: game.title, mode: "both",
+    achievements: rows, earned: 1, total: 3, detailSnapshot: { game, achievements: rows, reportedAchievementCount: 3 },
+  };
+  const unlock = (id: string, mode: Pcsx2Unlock["mode"] = "softcore", gameId = game.gameId as string): Pcsx2Unlock => ({
+    id: `${gameId}:${id}:${mode}`, achievementId: id, gameId, title: id, mode, unlocked: true,
+  });
+  const complete = trackPcsx2Completion();
+  const last = unlock("3");
+  assert.equal(complete("profile", projection, [unlock("2"), unlock("3", "softcore", "99"), unlock("4")]), undefined);
+  assert.equal(complete("profile", projection, [last]), last);
+  assert.equal(complete("profile", projection, [last]), undefined);
+  assert.equal(complete("another-profile", projection, [last]), undefined);
+  assert.equal(complete("partial", { ...projection, detailSnapshot: { game, achievements: rows, reportedAchievementCount: 4 } }, [unlock("2"), last]), undefined);
+  const hardcore = { ...projection, mode: "hardcore" } as const;
+  assert.equal(complete("hardcore", hardcore, [unlock("2"), last]), undefined);
+  const lastHardcore = unlock("3", "hardcore");
+  assert.equal(complete("hardcore", hardcore, [unlock("2", "hardcore"), lastHardcore]), lastHardcore);
+});
+
+test("Platinum and 100% together need only one celebration", () => {
+  const platinum = { ...earned, id: "NPWR01234_00:0", grade: "platinum" } as const;
+  const bronze = { ...earned, id: "NPWR01234_00:1", grade: "bronze" } as const;
+  assert.equal(selectTrophyCollectionCompletion({ source, achievements: [platinum, bronze] }, [bronze, platinum]), undefined);
+  assert.equal(selectTrophyCollectionCompletion({ source, achievements: [platinum, bronze] }, [bronze]), bronze);
 });
 
 test("An undated unlock needs a recent locked baseline and stale unlocks are ignored after sleep", () => {
@@ -107,6 +152,8 @@ test("the Decky notifier queues fresh unlocks and dismisses its active toast on 
       mock.timers.tick(4400);
       await nextTask();
       assert.equal(calls.length, 2);
+      assert.match(renderToStaticMarkup(calls[1].title), /Completed · 100%/);
+      assert.equal(calls[1].className, "ac-xenia-unlock-toast ac-emulator-completion-toast");
       assert.match(renderToStaticMarkup(calls[1].body), /25G.*Second achievement/);
       stop();
       assert.equal(dismissed, 1);
@@ -132,7 +179,8 @@ test("the Decky notifier queues fresh unlocks and dismisses its active toast on 
       try {
         await nextTask();
         assert.equal(calls.length, 0);
-        achievements = [{ ...secret, title: "A Real Trophy", unlocked: true, unlockedAt: now / 1000 + 1, iconUrl }];
+        achievements = [{ ...secret, title: "A Real Trophy", unlocked: true, unlockedAt: now / 1000 + 1, iconUrl },
+          { ...secret, id: "NPWR01234_00:2", unlocked: false }];
         mock.timers.tick(1250);
         await nextTask();
         assert.deepEqual(revisions, ["", "b".repeat(64)]);
@@ -197,6 +245,11 @@ test("the Decky notifier queues fresh unlocks and dismisses its active toast on 
     assert.match(renderToStaticMarkup(calls[3].title), /prefers-reduced-motion: reduce/);
     assert.match(renderToStaticMarkup(calls[3].body), /Toast preview/);
     assert.equal(calls[3].className, "ac-shadps4-trophy-toast");
+    const { showEmulatorConsoleToast } = await import("./src/platform/decky/providers/emulator-toast-styles.tsx");
+    const platinum = await showEmulatorConsoleToast("shadps4", { title: "Final Trophy", grade: "platinum" }, () => true, "ac");
+    assert.match(renderToStaticMarkup(platinum.data.body), /Platinum earned/);
+    assert.equal(platinum.data.className, "ac-shadps4-trophy-toast ac-emulator-completion-toast");
+    calls.pop();
     assert.equal(calls[3].playSound, false);
     assert.match(calls[3].title.props.layout.rules, /left: -20px/);
     assert.match(calls[3].title.props.layout.rules, /top: 16px/);
@@ -209,7 +262,10 @@ test("the Decky notifier queues fresh unlocks and dismisses its active toast on 
       calls.length = 0;
       const revisions = [];
       const soundRequests = [];
-      let achievements = [{ id: "NPWR01234_00:1", title: "Hidden Trophy", unlocked: false, grade: "silver" }];
+      let achievements = [
+        { id: "NPWR01234_00:1", title: "Hidden Trophy", unlocked: false, grade: "silver" },
+        { id: "NPWR01234_00:2", title: "Another Trophy", unlocked: false, grade: "gold" },
+      ];
       setDeckyBackendCallImplementationForTests(async (route, payload) => {
         if (route === "get_emulator_toast_sound") {
           soundRequests.push(payload);
@@ -223,7 +279,7 @@ test("the Decky notifier queues fresh unlocks and dismisses its active toast on 
       try {
         await nextTask();
         assert.equal(calls.length, 0);
-        achievements = [{ ...achievements[0], title: "A Real PS4 Trophy", unlocked: true, unlockedAt: now / 1000 + 1 }];
+        achievements = [{ ...achievements[0], title: "A Real PS4 Trophy", unlocked: true, unlockedAt: now / 1000 + 1 }, achievements[1]];
         mock.timers.tick(1250);
         await nextTask();
         assert.deepEqual(revisions, ["", "b".repeat(64)]);

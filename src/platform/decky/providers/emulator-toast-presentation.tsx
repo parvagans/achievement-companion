@@ -37,22 +37,24 @@ export function getEmulatorToastLayout(
   };
 }
 
-type ToastSound = "steam" | "chime" | "silent" | { readonly audio: string };
+type ToastSound = "steam" | "chime" | "completion-chime" | "silent" | { readonly audio: string };
 const audioUri = /^data:audio\/(?:mpeg|wav|ogg);base64,[A-Za-z0-9+/]+={0,2}$/u;
 
-async function loadClip(method: string, ...args: string[]): Promise<{ readonly audio: string } | undefined> {
+async function loadClip(method: string, ...args: (string | boolean)[]): Promise<{ readonly audio: string } | undefined> {
   const audio = await callDeckyBackendMethod<unknown>(method, ...args).catch(() => undefined);
   return typeof audio === "string" && audio.length <= 1_398_140 && audioUri.test(audio) ? { audio } : undefined;
 }
 
 export async function resolveEmulatorToastSound(
-  platform: EmulatorToastConsole, preference: EmulatorToastPreferences["sound"],
+  platform: EmulatorToastConsole, preference: EmulatorToastPreferences["sound"], completion = false,
 ): Promise<ToastSound> {
   if (preference === "silent" || preference === "chime") return preference;
   if (preference === "custom") {
-    const clip = await loadClip("get_emulator_toast_sound", platform);
+    const clip = completion ? await loadClip("get_emulator_toast_sound", platform, true)
+      : await loadClip("get_emulator_toast_sound", platform);
     if (clip) return clip;
   }
+  if (completion) return "completion-chime";
   if (platform === "xenia") return await loadClip("get_xenia_unlock_chime") ?? "steam";
   if (platform === "pcsx2") return "chime";
   return await loadClip(platform === "shadps4" ? "get_shadps4_unlock_chime" : "get_rpcs3_unlock_chime") ?? "chime";
@@ -75,7 +77,7 @@ export async function previewSteamAchievementToast() {
   });
 }
 
-function playBuiltInChime(isCurrent: () => boolean): (() => void) | undefined {
+function playBuiltInChime(isCurrent: () => boolean, completion: boolean): (() => void) | undefined {
   if (typeof AudioContext !== "function") return undefined;
   try {
     const audio = new AudioContext();
@@ -83,7 +85,9 @@ function playBuiltInChime(isCurrent: () => boolean): (() => void) | undefined {
     void audio.resume().then(() => {
       if (!isCurrent() || audio.state === "closed") { stop(); return; }
       const start = audio.currentTime;
-      for (const [frequency, offset] of [[880, 0], [1318.51, 0.075]] as const) {
+      const notes = completion ? [[523.25, 0], [659.25, .085], [783.99, .17], [1046.5, .26]] as const
+        : [[880, 0], [1318.51, .075]] as const;
+      for (const [frequency, offset] of notes) {
         const note = audio.createOscillator();
         const volume = audio.createGain();
         const time = start + offset;
@@ -94,7 +98,7 @@ function playBuiltInChime(isCurrent: () => boolean): (() => void) | undefined {
         note.connect(volume).connect(audio.destination);
         note.start(time);
         note.stop(time + 0.23);
-        if (offset > 0) note.onended = stop;
+        if (offset === notes.at(-1)?.[1]) note.onended = stop;
       }
     }).catch(stop);
     return stop;
@@ -108,7 +112,7 @@ export function createEmulatorToastPlayback(sound: ToastSound, isCurrent: () => 
   return (): (() => void) | undefined => {
     if (played || !isCurrent()) return undefined;
     played = true;
-    if (sound === "chime") return playBuiltInChime(isCurrent);
+    if (sound === "chime" || sound === "completion-chime") return playBuiltInChime(isCurrent, sound === "completion-chime");
     if (typeof sound === "string" || typeof Audio !== "function") return undefined;
     const audio = new Audio(sound.audio);
     const timer = setTimeout(() => audio.pause(), emulatorToastDurationMs);

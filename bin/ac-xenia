@@ -199,7 +199,8 @@ def _read_achievements(home: Path, launcher: Path, media: Path, options: dict) -
       pass
     return {}
 
-  model = gpd_reader["parse_gpd"](data, expected_title_id=title_id, read_missing_icons=read_missing_icons)
+  model = gpd_reader["parse_gpd"](data, expected_title_id=title_id, read_missing_icons=read_missing_icons,
+                                 include_hidden_details=True)
   if not model["achievements"]:
     return {"status": "unavailable"}
   if _stable_read(config, _MAX_CONFIG_SIZE) != before or _stamp(media.stat()) != identity:

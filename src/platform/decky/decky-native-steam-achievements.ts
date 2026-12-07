@@ -93,6 +93,7 @@ import {
   type NativeSteamAchievementSet,
 } from "./decky-native-steam-achievement-queries";
 import { installNativeRaAchievementPinning, installNativeRaOverlayAchievementPinning } from "./decky-native-ra-achievement-pinning";
+import { NativeHiddenAchievementsButton } from "./decky-native-hidden-achievements";
 import { installNativeRaPlayBarAchievementAction, isNativeRaPlayBarRenderer } from "./decky-native-ra-play-bar";
 import { getDeckyOpticalDiscShortcutProvider, isDeckyOpticalDiscShortcut, isDeckyPcsx2Shortcut, subscribeDeckyOpticalDiscMatch, verifyDeckyPs2DiscLaunch } from "./decky-optical-disc-match";
 import { buildNativeRaAchievementSets, type NativeRaAchievementSet } from "./decky-native-ra-achievement-sets";
@@ -673,6 +674,15 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         onOpen: loadLibraryAchievementSets,
         subscribe: subscribeNativeRaPinning,
       }, (appId, viewer) => {
+        if (!isCurrentOwnShortcutAchievementList(appId, viewer)) return undefined;
+        return createElement(Fragment, { key: `${appId}:${viewer}` }, readLibraryHero(appId, viewer),
+          createElement(NativeHiddenAchievementsButton, {
+            subscribe: subscribeNativeRaPinning,
+            readModel: () => isCurrentLocalAchievementList(appId, viewer) && activePage !== undefined
+              ? readLocalLibraryModel(activePage) : undefined,
+          }));
+      });
+      function readLibraryHero(appId: number, viewer: string): ReactElement | undefined {
         if (canShowXeniaListScore(appId, viewer)) return createElement(XeniaMyAchievementsGamerscore, { appId, viewer });
         if (canShowRpcs3TrophyBanner(appId, viewer)) return createElement(Rpcs3MyAchievementsSummary, { appId, viewer });
         if (canShowShadPs4TrophyBanner(appId, viewer)) return createElement(ShadPs4MyAchievementsSummary, { appId, viewer });
@@ -681,7 +691,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         }
         if (isCurrentOwnShortcutAchievementList(appId, viewer)) return createElement(RaConsoleMyAchievementsSummary, { appId, viewer });
         return undefined;
-      });
+      }
       if (patch !== undefined) {
         patches.push(patch);
         nativeRaPinningPatched = true;
@@ -743,8 +753,17 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
           return projection === undefined ? undefined : resolveNativePinTarget(appId, row, projection);
         },
         subscribe: subscribeNativeRaPinning,
-      }, (appId, viewer) => !disposed && currentSteamViewer() === viewer && runningAchievements.has(appId)
-        ? createElement(RunningOverlayAchievementSummary, { appId, viewer }) : undefined);
+      }, (appId, viewer) => {
+        const session = runningAchievements.get(appId);
+        if (disposed || currentSteamViewer() !== viewer || session === undefined) return undefined;
+        const summary = createElement(RunningOverlayAchievementSummary, { appId, viewer });
+        return session.local === undefined ? summary : createElement(Fragment, { key: `${appId}:${viewer}` }, summary,
+          createElement(NativeHiddenAchievementsButton, {
+            subscribe: subscribeNativeRaPinning,
+            readModel: () => !disposed && runningAchievements.get(appId) === session && currentSteamViewer() === viewer
+              ? readRunningLocalModel(session) : undefined,
+          }));
+      });
       if (patch !== undefined) {
         patches.push(patch);
         overlayPinningPatched = true;

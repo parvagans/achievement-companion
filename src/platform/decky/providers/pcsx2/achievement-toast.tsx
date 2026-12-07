@@ -6,13 +6,7 @@ import {
   startEmulatorAchievementToasts, type EmulatorUnlock,
 } from "../emulator-achievement-toast";
 import { showEmulatorConsoleToast } from "../emulator-toast-styles";
-
-interface Pcsx2Unlock extends EmulatorUnlock {
-  readonly id: string;
-  readonly achievementId: string;
-  readonly gameId: string;
-  readonly mode: "hardcore" | "softcore";
-}
+import { trackPcsx2Completion, type Pcsx2Unlock } from "./achievement-completion";
 
 function isPcsx2Unlock(unlock: EmulatorUnlock): unlock is Pcsx2Unlock {
   const { id, achievementId, gameId, mode } = unlock as Partial<Pcsx2Unlock>;
@@ -30,6 +24,7 @@ export function startPcsx2AchievementToasts(
   appId: number, currentViewer: () => string | undefined, allowFirstSnapshot: boolean,
   mode: Exclude<EmulatorToastMode, "off">, readProjection: () => NativeRetroAchievementsProjection | undefined,
 ): () => void {
+  const trackCompletion = trackPcsx2Completion();
   return startEmulatorAchievementToasts({
     appId, currentViewer, allowFirstSnapshot, providerId: "pcsx2", readRow: isPcsx2Unlock,
     async load(viewer, launch) {
@@ -41,7 +36,8 @@ export function startPcsx2AchievementToasts(
       if (game === undefined) return { status: "unavailable" };
       return { ...result, achievements: result.achievements.filter(row => row?.gameId === game.raGameId) };
     },
-    show(unlock, isCurrent) {
+    selectCompletion: (snapshot, fresh, viewer) => trackCompletion(`${viewer}:${snapshot.source}`, readProjection(), fresh),
+    show(unlock, isCurrent, completed) {
       const game = readProjection();
       if (game?.raGameId !== unlock.gameId) return Promise.resolve(undefined);
       const achievement = game.achievements.find(row => row.achievementId === unlock.achievementId);
@@ -49,7 +45,8 @@ export function startPcsx2AchievementToasts(
       const art = badge !== undefined && /^https:\/\/(?:i|media)\.retroachievements\.org\/Badge\/[A-Za-z0-9_-]+\.png$/iu.test(badge)
         ? badge : undefined;
       return showEmulatorConsoleToast("pcsx2", {
-        title: achievement?.title || unlock.title, art, points: achievement?.points, raMode: unlock.mode,
+        title: achievement?.title || unlock.title, art, points: achievement?.points,
+        raMode: completed && game.mode === "both" ? undefined : unlock.mode, completed,
       }, isCurrent, mode);
     },
   });

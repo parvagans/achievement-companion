@@ -3,7 +3,7 @@ import { callDeckyBackendMethod } from "../../decky-backend-bridge";
 import { nativeSteamText as t } from "../../native-localization";
 import {
   isEmulatorTrophyUnlock,
-  startEmulatorAchievementToasts,
+  selectTrophyCollectionCompletion, startEmulatorAchievementToasts,
 } from "../emulator-achievement-toast";
 import { showEmulatorConsoleToast } from "../emulator-toast-styles";
 
@@ -21,6 +21,7 @@ export function startShadPs4TrophyToasts(
     load: (viewer, _launch, revision) => callDeckyBackendMethod("get_shadps4_achievement_toast_progress", {
       appid: String(appId), steamId64: viewer, revision: revision ?? "",
     }),
-    show: (unlock, isCurrent) => showEmulatorConsoleToast("shadps4", { ...unlock, art: unlock.iconUrl }, isCurrent, mode),
+    selectCompletion: selectTrophyCollectionCompletion,
+    show: (unlock, isCurrent, completed) => showEmulatorConsoleToast("shadps4", { ...unlock, art: unlock.iconUrl, completed }, isCurrent, mode),
   });
 }

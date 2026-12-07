@@ -267,17 +267,20 @@ def _read_trophy_sets(
       unlocked = _parse_boolean(record.get("unlockstate"))
       hidden = _parse_boolean(record.get("hidden")) or _parse_boolean(definition.get("hidden"))
       secret = hidden and not unlocked
-      trophy_title = "Hidden Trophy" if secret else _text(definition, "name", 256)
-      if not trophy_title:
+      trophy_title = _text(definition, "name", 256)
+      if not trophy_title and not secret:
         raise ValueError("shadPS4 trophy title is missing.")
+      description = _text(definition, "detail", 1024)
       row = {
         "id": trophy_id,
-        "title": trophy_title,
-        "description": "" if secret else _text(definition, "detail", 1024),
+        "title": "Hidden Trophy" if secret else trophy_title,
+        "description": "" if secret else description,
         "grade": _GRADES.get(record.get("ttype", definition.get("ttype", "")), "unknown"),
         "hidden": hidden,
         "unlocked": unlocked,
       }
+      if secret and trophy_title:
+        row["hiddenDetails"] = {"title": trophy_title, "description": description}
       group = _group_id(record.get("gid", definition.get("gid", "-1")))
       if group is not None and group in groups:
         row["groupId"] = group

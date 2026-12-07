@@ -916,7 +916,7 @@ class Plugin:
       failures: list[str] = []
       result = load_rpcs3_shortcut_trophies(
         app_id, steam_id, home=home, saved_disc_identity=saved, diagnose=failures.append,
-        toast_revision=toast_revision,
+        toast_revision=toast_revision, include_hidden_details=toast_revision is None,
       )
       if failures and re.fullmatch(r"[0-9]{1,10}", app_id):
         _log("info", "RPCS3 shortcut trophy result", appId=app_id,
@@ -937,12 +937,12 @@ class Plugin:
   async def get_xenia_unlock_chime(self) -> str | None:
     return await asyncio.to_thread(load_xenia_unlock_chime, SETTINGS_PATH)
 
-  async def set_emulator_toast_sound(self, path: str, console: str | None = None) -> str | None:
+  async def set_emulator_toast_sound(self, path: str, console: str | None = None, completion: bool = False) -> str | None:
     home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
-    return await asyncio.to_thread(import_emulator_toast_sound, path, home=home, settings=SETTINGS_PATH, console=console)
+    return await asyncio.to_thread(import_emulator_toast_sound, path, home=home, settings=SETTINGS_PATH, console=console, completion=completion is True)
 
-  async def get_emulator_toast_sound(self, console: str | None = None) -> str | None:
-    return await asyncio.to_thread(load_emulator_toast_sound, SETTINGS_PATH, console)
+  async def get_emulator_toast_sound(self, console: str | None = None, completion: bool = False) -> str | None:
+    return await asyncio.to_thread(load_emulator_toast_sound, SETTINGS_PATH, console, completion is True)
 
   async def get_rpcs3_unlock_chime(self) -> str | None:
     return await asyncio.to_thread(load_rpcs3_unlock_chime, SETTINGS_PATH)

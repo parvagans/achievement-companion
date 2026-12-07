@@ -72,6 +72,8 @@ export interface EmulatorToastPreferences {
   readonly position: EmulatorToastPosition;
   readonly size: EmulatorToastSize;
   readonly customSoundName?: string;
+  readonly completionSound?: EmulatorToastSound;
+  readonly completionSoundName?: string;
 }
 
 const defaultEmulatorToastPreferences: EmulatorToastPreferences = { sound: "default", position: "default", size: "medium" };
@@ -305,6 +307,8 @@ function normalizeGamePageAchievementBadgeColors(value: unknown): GamePageAchiev
 function normalizeEmulatorToastPreferences(value: unknown): EmulatorToastPreferences {
   if (!isRecord(value)) return defaultEmulatorToastPreferences;
   const soundName = normalizeOptionalString(value["customSoundName"]);
+  const completionSound = EMULATOR_TOAST_SOUNDS.find(option => option === value["completionSound"]);
+  const completionSoundName = normalizeOptionalString(value["completionSoundName"]);
   const style = EMULATOR_TOAST_CONSOLES.find(option => option === value["style"]);
   return {
     sound: EMULATOR_TOAST_SOUNDS.find(option => option === value["sound"]) ?? defaultEmulatorToastPreferences.sound,
@@ -312,6 +316,8 @@ function normalizeEmulatorToastPreferences(value: unknown): EmulatorToastPrefere
     size: EMULATOR_TOAST_SIZES.find(option => option === value["size"]) ?? defaultEmulatorToastPreferences.size,
     ...(style === undefined ? {} : { style }),
     ...(soundName === undefined ? {} : { customSoundName: soundName.slice(0, 255) }),
+    ...(completionSound === undefined ? {} : { completionSound }),
+    ...(completionSoundName === undefined ? {} : { completionSoundName: completionSoundName.slice(0, 255) }),
   };
 }
 

@@ -4,7 +4,7 @@ import { nativeSteamText as t } from "../../native-localization";
 
 import type { EmulatorToastMode } from "@core/settings";
 import {
-  isUInt32, startEmulatorAchievementToasts,
+  isUInt32, selectFullSetUnlock, startEmulatorAchievementToasts,
   trackEmulatorUnlocks, type EmulatorUnlock,
 } from "../emulator-achievement-toast";
 import { showEmulatorConsoleToast } from "../emulator-toast-styles";
@@ -34,6 +34,7 @@ export function startXeniaAchievementToasts(
     load: (viewer, launch) => callDeckyBackendMethod("get_xenia_achievement_toast_progress", {
       appid: String(appId), steamId64: viewer, launch,
     }),
-    show: (unlock, isCurrent) => showEmulatorConsoleToast("xenia", unlock, isCurrent, mode),
+    selectCompletion: selectFullSetUnlock,
+    show: (unlock, isCurrent, completed) => showEmulatorConsoleToast("xenia", { ...unlock, completed }, isCurrent, mode),
   });
 }

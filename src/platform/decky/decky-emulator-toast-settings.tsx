@@ -1,6 +1,6 @@
 import { openFilePicker, type FileSelectionType } from "@decky/api";
 import { ButtonItem, DropdownItem, ToggleField } from "@decky/ui";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import {
   EMULATOR_TOAST_CONSOLES,
   EMULATOR_TOAST_MODES,
@@ -21,6 +21,7 @@ import { readDeckySettings, saveDeckySettings } from "./decky-settings";
 import { nativeSteamText, type NativeSteamMessage } from "./native-localization";
 import { emulatorToastDurationMs, emulatorToastGapMs } from "./providers/emulator-achievement-toast";
 import { previewSteamAchievementToast } from "./providers/emulator-toast-presentation";
+import { showEmulatorConsoleToast } from "./providers/emulator-toast-styles";
 import { previewRpcs3TrophyToast } from "./providers/rpcs3/trophy-toast";
 import { previewPcsx2AchievementToast } from "./providers/pcsx2/achievement-toast";
 import { previewShadPs4TrophyToast } from "./providers/shadps4/trophy-toast";
@@ -85,7 +86,7 @@ function DeckyEmulatorToastSettings({ settings, native }: {
   readonly native: boolean;
 }): JSX.Element {
   const [choosing, setChoosing] = useState(false);
-  const [audioError, setAudioError] = useState(false);
+  const [audioError, setAudioError] = useState<"unlock" | "completion">();
   const [console, setConsole] = useState<EmulatorToastConsole>("xenia");
   const [previewError, setPreviewError] = useState(false);
   const nextPreviewAt = useRef(0);
@@ -102,13 +103,21 @@ function DeckyEmulatorToastSettings({ settings, native }: {
     });
   }
 
-  async function preview(): Promise<void> {
+  async function preview(completion = false): Promise<void> {
     if (performance.now() < nextPreviewAt.current) return;
     nextPreviewAt.current = Infinity;
     setPreviewError(false);
     try {
-      const show = settings.emulatorToastMode === "steam" ? previewSteamAchievementToast : previewConsoleToast[console];
-      await show();
+      if (completion) {
+        const trophy = console === "rpcs3" || console === "shadps4";
+        await showEmulatorConsoleToast(console, {
+          title: nativeSteamText(trophy ? "emulatorToastSampleTrophy" : "emulatorToastSampleAchievement"),
+          ...(trophy ? { grade: "platinum" } : { completed: true }),
+        }, () => true, "ac");
+      } else {
+        const show = settings.emulatorToastMode === "steam" ? previewSteamAchievementToast : previewConsoleToast[console];
+        await show();
+      }
       nextPreviewAt.current = performance.now() + emulatorToastDurationMs + emulatorToastGapMs;
     } catch {
       setPreviewError(true);
@@ -116,20 +125,22 @@ function DeckyEmulatorToastSettings({ settings, native }: {
     }
   }
 
-  async function chooseAudio(): Promise<void> {
+  async function chooseAudio(kind: "unlock" | "completion"): Promise<void> {
     if (choosing) return;
     setChoosing(true);
-    setAudioError(false);
+    setAudioError(undefined);
     const releasePopup = beginDeckyCompactPopup();
     try {
       const file = await openFilePicker(
         selectSingleFile, "/home", true, true, undefined, ["mp3", "wav", "ogg"], false, false,
       ).catch(() => undefined);
       if (!file?.path) return;
-      const name = await callDeckyBackendMethod<string | null>("set_emulator_toast_sound", file.path, console);
-      if (!name || !await saveConsolePreferences({ sound: "custom", customSoundName: name })) setAudioError(true);
+      const completion = kind === "completion";
+      const name = await callDeckyBackendMethod<string | null>("set_emulator_toast_sound", file.path, console, ...(completion ? [true] : []));
+      if (!name || !await saveConsolePreferences(completion ? { completionSound: "custom", completionSoundName: name }
+        : { sound: "custom", customSoundName: name })) setAudioError(kind);
     } catch {
-      setAudioError(true);
+      setAudioError(kind);
     } finally {
       releasePopup();
       setChoosing(false);
@@ -145,7 +156,7 @@ function DeckyEmulatorToastSettings({ settings, native }: {
       <ToastDropdown native={native} label="emulatorToastConsole"
         value={console} options={EMULATOR_TOAST_CONSOLES}
         labels={consoleLabels}
-        select={selected => { setAudioError(false); setConsole(selected); }} />
+        select={selected => { setAudioError(undefined); setConsole(selected); }} />
       <ToastDropdown<"default" | EmulatorToastConsole> native={native} label="emulatorToastUseAnotherConsole"
         value={preferences.style === console ? "default" : preferences.style ?? "default"}
         options={["default", ...EMULATOR_TOAST_CONSOLES.filter(option => option !== console)]}
@@ -161,26 +172,33 @@ function DeckyEmulatorToastSettings({ settings, native }: {
           }}
         />
       </DeckyAppearanceSettingsRow>}
-      <ToastDropdown native={native} label="emulatorToastSound"
-        value={preferences.sound} options={EMULATOR_TOAST_SOUNDS}
-        labels={{
-          default: "emulatorToastStyleDefault", chime: "emulatorToastBuiltInChime",
-          custom: "emulatorToastCustomAudio", silent: "emulatorToastSilent",
-        }}
-        select={sound => {
-          setAudioError(false);
-          void saveConsolePreferences({ sound });
-        }} />
-      {preferences.sound === "custom" && <div data-ac-qam-settings-actions><ButtonItem
-          {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : {})}
-          layout="below" disabled={choosing}
-          description={<><span>{nativeSteamText("emulatorToastAudioHelp")}</span>
-            {preferences.customSoundName && <div>{preferences.customSoundName}</div>}
-            {audioError && <div role="alert">{nativeSteamText("emulatorToastAudioFailed")}</div>}
-          </>}
-          onClick={() => { void chooseAudio(); }}>
-          {nativeSteamText("emulatorToastChooseAudio")}
-      </ButtonItem></div>}
+      {(["unlock", "completion"] as const).map(kind => {
+        const completion = kind === "completion";
+        const sound = completion ? preferences.completionSound ?? "default" : preferences.sound;
+        const filename = completion ? preferences.completionSoundName : preferences.customSoundName;
+        return <Fragment key={kind}>
+          <ToastDropdown native={native} label={completion ? "emulatorToastCompletionSound" : "emulatorToastSound"}
+            value={sound} options={EMULATOR_TOAST_SOUNDS}
+            labels={{
+              default: completion ? "emulatorToastCompletionChime" : "emulatorToastStyleDefault", chime: "emulatorToastBuiltInChime",
+              custom: "emulatorToastCustomAudio", silent: "emulatorToastSilent",
+            }}
+            select={selected => {
+              setAudioError(undefined);
+              void saveConsolePreferences(completion ? { completionSound: selected } : { sound: selected });
+            }} />
+          {sound === "custom" && <div data-ac-qam-settings-actions><ButtonItem
+            {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : {})}
+            layout="below" disabled={choosing}
+            description={<><span>{nativeSteamText("emulatorToastAudioHelp")}</span>
+              {filename && <div>{filename}</div>}
+              {audioError === kind && <div role="alert">{nativeSteamText("emulatorToastAudioFailed")}</div>}
+            </>}
+            onClick={() => { void chooseAudio(kind); }}>
+            {nativeSteamText(completion ? "emulatorToastChooseCompletionAudio" : "emulatorToastChooseAudio")}
+          </ButtonItem></div>}
+        </Fragment>;
+      })}
       <ToastDropdown native={native} label="emulatorToastPosition"
         value={preferences.position} options={EMULATOR_TOAST_POSITIONS}
         labels={{
@@ -201,6 +219,11 @@ function DeckyEmulatorToastSettings({ settings, native }: {
       {...(previewError ? { description: <span role="alert">{nativeSteamText("emulatorToastPreviewFailed")}</span> } : {})}
       onClick={() => { void preview(); }}>
       {nativeSteamText("emulatorToastPreviewButton")}
+    </ButtonItem></div>}
+    {settings.emulatorToastMode === "ac" && <div data-ac-qam-settings-actions><ButtonItem
+      {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : {})}
+      layout="below" onClick={() => { void preview(true); }}>
+      {nativeSteamText("emulatorToastPreviewCompletion")}
     </ButtonItem></div>}
   </div>;
 }

@@ -23,7 +23,9 @@ _CONSOLE_STORES = {
 }
 
 
-def _store_name(console: object) -> str | None:
+def _store_name(console: object, completion: bool) -> str | None:
+  if completion:
+    return f"emulator-toast-completion-sound-{console}.json" if isinstance(console, str) and console in _CONSOLE_STORES else None
   if console is None:
     return _STORE_NAME
   return _CONSOLE_STORES.get(console) if isinstance(console, str) else None
@@ -69,8 +71,8 @@ def _audio_type(suffix: str, data: bytes) -> str | None:
   return None
 
 
-def import_emulator_toast_sound(path: object, *, home: Path, settings: Path, console: object = None) -> str | None:
-  store_name = _store_name(console)
+def import_emulator_toast_sound(path: object, *, home: Path, settings: Path, console: object = None, completion: bool = False) -> str | None:
+  store_name = _store_name(console, completion)
   if store_name is None or not isinstance(path, str) or not path or len(path) > 4096 or "\x00" in path:
     return None
   selected = Path(path)
@@ -92,8 +94,8 @@ def import_emulator_toast_sound(path: object, *, home: Path, settings: Path, con
     return None
 
 
-def load_emulator_toast_sound(settings: Path, console: object = None) -> str | None:
-  store_name = _store_name(console)
+def load_emulator_toast_sound(settings: Path, console: object = None, completion: bool = False) -> str | None:
+  store_name = _store_name(console, completion)
   if store_name is None:
     return None
   try:
@@ -101,7 +103,7 @@ def load_emulator_toast_sound(settings: Path, console: object = None) -> str | N
     try:
       data = _read_regular_file(directory / store_name, _MAX_STORE_BYTES)
     except FileNotFoundError:
-      if console not in ("xenia", "rpcs3"):
+      if completion or console not in ("xenia", "rpcs3"):
         return None
       data = _read_regular_file(directory / _STORE_NAME, _MAX_STORE_BYTES)
     result = json.loads(data)
