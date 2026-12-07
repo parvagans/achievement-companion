@@ -76,7 +76,8 @@ function parseTrophy(trophy: unknown) {
     flCurrentProgress: unlocked ? 1 : 0,
     flMaxProgress: 1,
   };
-  withNativeHiddenAchievementDetails(row, trophy["hiddenDetails"]);
+  withNativeHiddenAchievementDetails(row, trophy["hiddenDetails"], typeof iconUrl === "string" ? iconUrl : undefined,
+    grade === "unknown" ? undefined : grade);
   return { id, row, iconBytes, groupId: groupId ?? BASE_GAME_GROUP_ID, groupTitle, setTitle, platinumEarned: unlocked && grade === "platinum" };
 }
 

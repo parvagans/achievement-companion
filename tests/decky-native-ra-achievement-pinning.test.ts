@@ -7,7 +7,7 @@ import { loadLocalComponent } from "./helpers/render-decky-component";
 const MY_ROUTE = "/library/app/:appid/achievements/my";
 const initialProjection = { raGameId: "31" };
 
-function fixture({ install = true, allowRouteDiscovery = true, overlay = false, withSubsets = false, consoleStats = false } = {}) {
+function fixture({ install = true, allowRouteDiscovery = true, overlay = false, withSubsets = false, consoleStats = false, hiddenControl = false } = {}) {
   const calls: string[] = [];
   const rendered: Record<string, unknown>[] = [];
   const storedPins = new Map([["first:31", "501"]]);
@@ -162,7 +162,8 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
       return { providerId: "retroachievements", accountId: account, gameId, achievementId: strID.slice(3), mode: "hardcore" };
     },
     subscribe: () => () => undefined,
-  }) : undefined;
+  }, undefined, hiddenControl ? (appId: number, viewer: string) => appId === 8 && viewer === "current"
+    ? createElement("button", { key: "hidden" }, "Hidden trophies") : undefined : undefined) : undefined;
 
   function render({ appId = 7, viewer = "current", path = MY_ROUTE, hasNativePinning = true } = {}) {
     const panel = createElement(Panel, {
@@ -312,6 +313,14 @@ test("Xbox 360 titles share the saved Blades style through the native stats swit
   assert.equal(f.stylePreference(), "steam");
   f.render({ appId: 8 });
   assert.match(f.markup(), /role="switch" aria-checked="false"/u);
+});
+
+test("the hidden achievement switch stays in the native toolbar beside pinning and search", () => {
+  const f = fixture({ consoleStats: true, hiddenControl: true });
+  f.render({ appId: 8 });
+  assert.match(f.markup(), /Pin Achievements.*Hidden trophies.*placeholder="Search"/u);
+  f.render({ appId: 8, viewer: "friend" });
+  assert.doesNotMatch(f.markup(), /Hidden trophies/u);
 });
 
 test("PS5 style sits alongside the original stats and pin controls", () => {

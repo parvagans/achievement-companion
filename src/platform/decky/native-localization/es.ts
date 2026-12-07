@@ -398,6 +398,7 @@ export const spanish = {
   emulatorToastPlatinumEarned: "Trofeo de platino conseguido",
   emulatorToastCompleted: "Completado · {percent}",
   showHiddenAchievements: "Mostrar logros ocultos",
+  hiddenAchievementsToggle: "Ocultos",
   hiddenAchievementNumber: "Logro oculto {number}",
   revealAllHiddenAchievements: "Revelar todos",
   hideAllHiddenAchievements: "Ocultar todos",

@@ -255,7 +255,7 @@ def parse_gpd(
       timestamp = (filetime - _UNIX_EPOCH_FILETIME) // _TICKS_PER_SECOND
       if timestamp <= _MAX_UNLOCKED_AT:
         row["unlockedAt"] = timestamp
-    if include_artwork and not secret and image_id != _TITLE_METADATA_ID:
+    if include_artwork and (not secret or "hiddenDetails" in row) and image_id != _TITLE_METADATA_ID:
       artwork_targets.append((row, image_id))
     achievements.append(row)
 

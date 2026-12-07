@@ -398,6 +398,7 @@ export const polish = {
   emulatorToastPlatinumEarned: "Zdobyto platynowe trofeum",
   emulatorToastCompleted: "Ukończono · {percent}",
   showHiddenAchievements: "Pokaż ukryte osiągnięcia",
+  hiddenAchievementsToggle: "Ukryte",
   hiddenAchievementNumber: "Ukryte osiągnięcie {number}",
   revealAllHiddenAchievements: "Odkryj wszystkie",
   hideAllHiddenAchievements: "Ukryj wszystkie",

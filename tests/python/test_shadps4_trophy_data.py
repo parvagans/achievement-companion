@@ -111,7 +111,7 @@ class ShadPs4TrophyDataTests(unittest.TestCase):
     self.assertEqual(rows[2]["description"], "")
     self.assertEqual(rows[2]["hiddenDetails"], {"title": "Secret", "description": "Spoiler"})
     self.assertTrue(rows[2]["hidden"])
-    self.assertNotIn("iconUrl", rows[2])
+    self.assertEqual(base64.b64decode(rows[2]["iconUrl"].split(",")[1]), _png())
     self.assertTrue(rows[3]["unlocked"])
     self.assertEqual(rows[3]["title"], "Shown after unlock")
     for trophy_id in (0, 1, 3):
@@ -173,7 +173,7 @@ class ShadPs4TrophyDataTests(unittest.TestCase):
       shadps4, "_read_trophy_sets_with_system_python", side_effect=ValueError("Artwork unavailable"),
     ) as read_system:
       normal = self.read()[0]["trophies"]
-      self.assertEqual(sum("iconUrl" in row for row in normal), 3)
+      self.assertEqual(sum("iconUrl" in row for row in normal), 4)
       read_system.assert_not_called()
 
       self.write(icon, _png(padding=100 * 1024))
@@ -182,13 +182,13 @@ class ShadPs4TrophyDataTests(unittest.TestCase):
       self.assertNotIn("iconUrl", fallback[1])
       self.assertTrue(fallback[1]["unlocked"])
       self.assertIn("iconUrl", fallback[0])
-      self.assertNotIn("iconUrl", fallback[2])
+      self.assertIn("iconUrl", fallback[2])
 
   def test_slow_artwork_keeps_normal_pngs_and_trophy_data(self) -> None:
     self.write_set()
     self.write(self.trophy_root / _SET_ID / "Icons" / "TROP001.PNG", _png(padding=100 * 1024))
     with (
-      patch.object(shadps4, "monotonic", side_effect=[0, 3, 3, 3]),
+      patch.object(shadps4, "monotonic", side_effect=[0, 3, 3, 3, 3]),
       patch.object(shadps4, "_load_thumbnail_codec") as codec,
     ):
       rows = {row["id"]: row for row in shadps4._read_trophy_sets(
@@ -200,7 +200,7 @@ class ShadPs4TrophyDataTests(unittest.TestCase):
     self.assertIn("iconUrl", rows[0])
     self.assertIn("iconUrl", rows[3])
 
-  def test_resizes_valid_png_without_exposing_hidden_artwork(self) -> None:
+  def test_resizes_valid_png_for_visible_and_revealable_trophies(self) -> None:
     if shadps4._load_thumbnail_codec() is None:
       self.skipTest("System libpng is unavailable.")
     self.write_set()
@@ -216,7 +216,7 @@ class ShadPs4TrophyDataTests(unittest.TestCase):
     self.assertTrue(shadps4._png_is_valid(resized))
     self.assertLess(len(resized), shadps4._MAX_ICON_BYTES)
     self.assertEqual(struct.unpack_from(">II", resized, 16), (1, 1))
-    self.assertNotIn("iconUrl", rows[2])
+    self.assertTrue(shadps4._png_is_valid(base64.b64decode(rows[2]["iconUrl"].split(",")[1])))
 
   def test_reads_all_trophies_from_eight_full_verified_sets(self) -> None:
     set_ids = tuple(f"NPWR{10000 + i}_00" for i in range(8))
@@ -254,7 +254,7 @@ class ShadPs4TrophyDataTests(unittest.TestCase):
     self.assertEqual(localized["title"], "Jeu PS4 local")
     secret = next(row for row in localized["trophies"] if row["id"] == 2)
     self.assertTrue(secret["hidden"])
-    self.assertNotIn("iconUrl", secret)
+    self.assertIn("iconUrl", secret)
     self.assertEqual(self.read(language=7)[0]["title"], "Local PS4 Game")
 
   def test_missing_progress_never_uses_the_other_profile_or_shared_xml(self) -> None:

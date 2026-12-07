@@ -109,7 +109,7 @@ function createNativeRaPinPanel(options: PinningOptions) {
 }
 
 /** Replace or remove the stats group, preserving the rest of Steam's toolbar. */
-function updateGlobalStatsSlot(rendered: ReactNode, replace?: ReplaceGlobalStats, keepGlobalStats = false): ReactNode {
+function updateGlobalStatsSlot(rendered: ReactNode, replace?: ReplaceGlobalStats, keepGlobalStats = false, extra?: ReactElement): ReactNode {
   if (!isValidElement<Record<string, unknown>>(rendered)) return rendered;
   const children = rendered.props["children"];
   if (!Array.isArray(children) || children.length < 2) return rendered;
@@ -133,23 +133,26 @@ function updateGlobalStatsSlot(rendered: ReactNode, replace?: ReplaceGlobalStats
     ...(keepGlobalStats ? [stats] : []),
     ...(replacement === undefined ? [] : [cloneElement(replacement, { key: keepGlobalStats ? "ac-console-style" : stats.key })]),
     ...leftRest,
+    extra,
   ];
   return cloneElement(rendered, { children: [cloneElement(left, { children: updatedLeft }), ...rest] });
 }
 
 function createConsolePanelWrapper(replace?: ReplaceGlobalStats, keepGlobalStats?: boolean) {
-  const wrapToolbar = wrapNativeRenderer(rendered => updateGlobalStatsSlot(rendered, replace, keepGlobalStats));
-  return wrapNativeRenderer(rendered => mapNativeChildren(rendered, node => {
+  const wrapToolbar = wrapNativeRenderer((rendered, props) => updateGlobalStatsSlot(rendered, replace, keepGlobalStats,
+    props["acHiddenControl"] as ReactElement | undefined));
+  return wrapNativeRenderer((rendered, props) => mapNativeChildren(rendered, node => {
     if (typeof node.props["setTypeFilter"] !== "function" || typeof node.type !== "function") return node;
     const source = String(node.type);
     return source.includes("#Achievements_Toolbar_ShowGlobalStats") && source.includes("setShowGlobalRate")
-      ? wrapToolbar(node) : node;
+      ? wrapToolbar(cloneElement(node, { acHiddenControl: props["acHiddenControl"] })) : node;
   }));
 }
 
 export function installNativeRaAchievementPinning(
   options: PinningOptions,
   renderNativeHeader?: RenderNativeHeader,
+  renderHiddenControl?: RenderNativeHeader,
 ): Patch | undefined {
   const route = findModuleExport(isReactRouterRoute);
   if (!isReactRouterRoute(route)) return undefined;
@@ -167,15 +170,18 @@ export function installNativeRaAchievementPinning(
   function wrapConsoleToolbar(panel: Element, appId: number, viewer: string): ReactNode {
     const replacement = replacementFor(appId, viewer);
     if (replacement !== undefined) return replacement.wrapPanel(panel);
-    return options.hideGlobalStats?.(appId, viewer) ? wrapConsolePanel(panel) : panel;
+    return options.hideGlobalStats?.(appId, viewer) ? wrapConsolePanel(panel)
+      : panel.props["acHiddenControl"] !== undefined ? wrapUnmodifiedToolbar(panel) : panel;
   }
+
+  const wrapUnmodifiedToolbar = createConsolePanelWrapper(undefined, true);
 
   function WatchedConsoleToolbar({ panel, appId, viewer }: {
     readonly panel: Element; readonly appId: number; readonly viewer: string;
   }): ReactElement {
     const read = () => replacementFor(appId, viewer);
     const replacement = useSyncExternalStore(options.subscribe, read, read);
-    const toolbar = replacement?.wrapPanel(panel) ?? panel;
+    const toolbar = replacement?.wrapPanel(panel) ?? (panel.props["acHiddenControl"] !== undefined ? wrapUnmodifiedToolbar(panel) : panel);
     return wrapPinPanel(isValidElement<Record<string, unknown>>(toolbar) ? toolbar : panel);
   }
 
@@ -191,11 +197,13 @@ export function installNativeRaAchievementPinning(
       if (!isValidElement<Record<string, unknown>>(panel)) return provider;
       const { appid, targetsteamid } = panel.props;
       const withHeader = appendNativeHeader(panel, "my-achievements", renderNativeHeader);
+      const extra = typeof appid === "number" && typeof targetsteamid === "string" ? renderHiddenControl?.(appid, targetsteamid) : undefined;
+      const withControl = extra === undefined ? withHeader : cloneElement(withHeader, { acHiddenControl: extra });
       if (typeof appid === "number" && typeof targetsteamid === "string" && options.watchGlobalStatsReplacements?.(appid, targetsteamid)) {
-        return cloneElement(provider, { children: <WatchedConsoleToolbar panel={withHeader} appId={appid} viewer={targetsteamid} /> });
+        return cloneElement(provider, { children: <WatchedConsoleToolbar panel={withControl} appId={appid} viewer={targetsteamid} /> });
       }
       const consolePanel = typeof appid === "number" && typeof targetsteamid === "string"
-        ? wrapConsoleToolbar(withHeader, appid, targetsteamid) : withHeader;
+        ? wrapConsoleToolbar(withControl, appid, targetsteamid) : withControl;
       const wrapped = wrapPinPanel(isValidElement<Record<string, unknown>>(consolePanel) ? consolePanel : withHeader);
       return wrapped === panel ? provider : cloneElement(provider, { children: wrapped });
     } });

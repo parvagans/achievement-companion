@@ -1,8 +1,10 @@
-import type { NativeSteamAchievement, NativeSteamAchievements } from "./decky-native-steam-achievement-types";
+import type { NativeSteamAchievement, NativeSteamAchievements, NativeTrophyGrade } from "./decky-native-steam-achievement-types";
 
 export interface HiddenAchievementDetails {
   readonly title: string;
   readonly description: string;
+  readonly artwork?: string;
+  readonly grade?: NativeTrophyGrade;
 }
 
 export type NativeHiddenRowPresentation = ReadonlyMap<string, {
@@ -14,13 +16,14 @@ export type NativeHiddenRowPresentation = ReadonlyMap<string, {
 const hiddenDetails = new WeakMap<NativeSteamAchievement, HiddenAchievementDetails>();
 
 export function withNativeHiddenAchievementDetails(
-  row: NativeSteamAchievement, input: unknown,
+  row: NativeSteamAchievement, input: unknown, artwork?: string, grade?: NativeTrophyGrade,
 ): NativeSteamAchievement {
   if (!row.bHidden || row.bAchieved || typeof input !== "object" || input === null) return row;
   const { title, description } = input as Partial<HiddenAchievementDetails>;
   if (typeof title === "string" && title.trim() && typeof description === "string"
     && (title !== row.strName || description.trim())) {
-    hiddenDetails.set(row, { title: title.slice(0, 512), description: description.slice(0, 4_096) });
+    hiddenDetails.set(row, { title: title.slice(0, 512), description: description.slice(0, 4_096),
+      ...(artwork ? { artwork } : {}), ...(grade ? { grade } : {}) });
   }
   return row;
 }

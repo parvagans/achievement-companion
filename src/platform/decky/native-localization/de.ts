@@ -398,6 +398,7 @@ export const german = {
   emulatorToastPlatinumEarned: "Platin-Trophäe erhalten",
   emulatorToastCompleted: "Abgeschlossen · {percent}",
   showHiddenAchievements: "Verborgene Erfolge anzeigen",
+  hiddenAchievementsToggle: "Verborgen",
   hiddenAchievementNumber: "Verborgener Erfolg {number}",
   revealAllHiddenAchievements: "Alle aufdecken",
   hideAllHiddenAchievements: "Alle verbergen",

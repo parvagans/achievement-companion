@@ -76,7 +76,7 @@ test("verified Xenia progress uses namespaced Steam rows and keeps locked secret
   assert.equal(secret.strImage, NATIVE_HIDDEN_ACHIEVEMENT_ICON);
   assert.equal(secret.rtUnlocked, 0);
   assert.deepEqual(listRevealableNativeAchievements(model), [secret]);
-  assert.deepEqual(readNativeHiddenAchievementDetails(secret), { title: "Secret title", description: "Secret task" });
+  assert.deepEqual(readNativeHiddenAchievementDetails(secret), { title: "Secret title", description: "Secret task", artwork: locked.strImage });
   assert.equal(readNativeHiddenAchievementDetails(revealed), undefined);
   assert.equal(xeniaNativeAchievementQueryAdapter.achievedIcon(revealed), ICON);
   assert.equal(xeniaNativeAchievementQueryAdapter.unachievedIcon(revealed), NATIVE_HIDDEN_ACHIEVEMENT_ICON);

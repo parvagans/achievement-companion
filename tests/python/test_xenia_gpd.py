@@ -118,7 +118,7 @@ class GpdTest(unittest.TestCase):
     self.assertNotIn("hiddenDetails", secret)
     revealed = parse_gpd(data, expected_title_id=TITLE_ID, include_hidden_details=True)["achievements"][0]
     self.assertEqual(revealed["hiddenDetails"], {"title": "Example 🎮", "description": "Locked hint"})
-    self.assertNotIn("iconUrl", revealed)
+    self.assertIn("iconUrl", revealed)
     self.assertEqual(earned["title"], "Example 🎮")
     self.assertIn("iconUrl", earned)
 

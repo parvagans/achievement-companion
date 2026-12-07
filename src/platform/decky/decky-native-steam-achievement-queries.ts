@@ -141,7 +141,8 @@ export function createSteamAchievementQueryProjection() {
         ...group, achievements: group.achievements.map(row => {
           const presentation = row.hidden ? rows.get(row.api_name) : undefined;
           return presentation === undefined || scope.sourceRows.get(row.api_name) !== presentation.row ? row
-            : { ...row, hidden: false, name: presentation.details.title, description: presentation.details.description };
+            : { ...row, hidden: false, name: presentation.details.title, description: presentation.details.description,
+              ...(presentation.details.artwork ? { icon_unachieved: presentation.details.artwork } : {}) };
         }),
       })) };
     }

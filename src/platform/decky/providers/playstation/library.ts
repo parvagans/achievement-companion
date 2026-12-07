@@ -280,7 +280,8 @@ export function projectPsnTrophies(input: unknown, title: PsnTitle): PsnProjecti
       ...(psnProgress === undefined ? {} : { psnProgress }),
       ...(rate !== undefined && rate >= 0 && rate <= 100 ? { flAchieved: rate } : {}),
     };
-    withNativeHiddenAchievementDetails(row, { title: trophy["trophyName"], description: trophy["trophyDetail"] ?? "" });
+    withNativeHiddenAchievementDetails(row, { title: trophy["trophyName"], description: trophy["trophyDetail"] ?? "" },
+      imageUrl(trophy["trophyIconUrl"]), trophy["trophyType"]);
     rowIds.add(id);
     rows.push(row);
     const groupRows = grouped.get(group);

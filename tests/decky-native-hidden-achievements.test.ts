@@ -12,7 +12,7 @@ const row = (strID: string) => ({
 });
 
 test("native reveal keeps the same locked rows and replaces only opted-in hidden presentation", async () => {
-  const first = withNativeHiddenAchievementDetails(row("ra:1"), { title: "First trophy", description: "First spoiler" });
+  const first = withNativeHiddenAchievementDetails(row("ra:1"), { title: "First trophy", description: "First spoiler" }, "first-art.png", "gold");
   const second = withNativeHiddenAchievementDetails(row("ra:2"), { title: "Second trophy", description: "Second spoiler" });
   const model: NativeSteamAchievements = { nTotal: 3, nAchieved: 0, vecHighlight: [], vecAchievedHidden: [],
     vecUnachieved: [first, second, row("ra:3")] };
@@ -31,12 +31,16 @@ test("native reveal keeps the same locked rows and replaces only opted-in hidden
     nativeHiddenRowPresentation(model, all, new Set(selected), "Reveal achievement"));
 
   present(false);
+  assert.equal(nativeHiddenRowPresentation(model, false, new Set(), "Reveal").get(first.strID)?.details.grade, undefined);
+  assert.equal(nativeHiddenRowPresentation(model, true, new Set(), "Reveal").get(first.strID)?.details.grade, "gold");
   assert.equal(await publish(), true);
   const originalProgress = progress();
   assert.deepEqual(rows().map(item => item["hidden"]), [false, false, true]);
   assert.deepEqual(rows().map(item => item["name"]), ["Hidden Trophy", "Hidden Trophy", "Hidden Trophy"]);
+  assert.equal(rows()[0]?.["icon_unachieved"], "lock.png");
   present(false, [first.strID]);
   assert.match(JSON.stringify(schema()), /First spoiler/);
+  assert.equal(rows()[0]?.["icon_unachieved"], "first-art.png");
   assert.doesNotMatch(JSON.stringify(schema()), /Second spoiler/);
   present(true);
   assert.deepEqual(rows().map(item => item["name"]), ["First trophy", "Second trophy", "Hidden Trophy"]);
@@ -48,6 +52,7 @@ test("native reveal keeps the same locked rows and replaces only opted-in hidden
   assert.equal(rows()[1]?.["name"], "Second trophy");
   present(false);
   assert.doesNotMatch(JSON.stringify(schema()), /spoiler/);
+  assert.equal(rows()[0]?.["icon_unachieved"], "lock.png");
   assert.deepEqual(progress(), originalProgress);
   projection.presentHiddenRows(appId, viewer);
   assert.deepEqual(rows().map(item => item["hidden"]), [true, true, true]);

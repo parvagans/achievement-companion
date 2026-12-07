@@ -288,7 +288,7 @@ def _read_trophy_sets(
       if unlocked and re.fullmatch(r"[0-9]{1,10}", timestamp) and 0 < int(timestamp) <= _MAX_UNLOCK_TIMESTAMP:
         row["unlockedAt"] = int(timestamp)
       rows.append(row)
-      if not secret:
+      if not secret or "hiddenDetails" in row:
         icons_to_read.append((row, set_root / "Icons" / f"TROP{trophy_id:03d}.PNG"))
 
     sets.append({

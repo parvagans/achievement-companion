@@ -825,7 +825,8 @@ class Rpcs3TrophyTests(unittest.TestCase):
       "id": 1, "title": "Hidden Trophy", "description": "", "grade": "gold", "hidden": True, "unlocked": False,
     })
     reveal = load_rpcs3_shortcut_trophies(str(_APP_ID), _STEAM_USER, home=self.home, include_hidden_details=True)
-    self.assertEqual(reveal["trophies"][1], {**hidden, "hiddenDetails": {"title": "Secret trophy", "description": "Hidden detail"}})
+    self.assertEqual(reveal["trophies"][1], {**hidden, "iconUrl": unlocked["iconUrl"],
+                                          "hiddenDetails": {"title": "Secret trophy", "description": "Hidden detail"}})
     self.assertEqual((revealed["title"], revealed["description"], revealed["hidden"]), ("Revealed trophy", "Visible secret", True))
     self.assertEqual(before, {path.name: path.read_bytes() for path in self.trophies.iterdir()})
 

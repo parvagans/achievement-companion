@@ -93,7 +93,7 @@ function toNativeAchievement(titleId: string, value: unknown): {
       flMinProgress: 0,
       flCurrentProgress: unlocked ? 1 : 0,
       flMaxProgress: 1,
-    }, value["hiddenDetails"]),
+    }, value["hiddenDetails"], typeof iconUrl === "string" ? grayscaleIconUrl(iconUrl) : undefined),
   };
 }
 

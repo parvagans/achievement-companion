@@ -396,6 +396,7 @@ export const english = {
   emulatorToastPlatinumEarned: "Platinum earned",
   emulatorToastCompleted: "Completed · {percent}",
   showHiddenAchievements: "Show hidden achievements",
+  hiddenAchievementsToggle: "Hidden",
   hiddenAchievementNumber: "Hidden achievement {number}",
   revealAllHiddenAchievements: "Reveal all",
   hideAllHiddenAchievements: "Hide all",

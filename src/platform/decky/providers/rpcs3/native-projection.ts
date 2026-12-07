@@ -99,7 +99,7 @@ function toNativeTrophyRow(setId: string, trophy: unknown): {
       flMinProgress: 0,
       flCurrentProgress: unlocked ? 1 : 0,
       flMaxProgress: 1,
-    }, trophy["hiddenDetails"]),
+    }, trophy["hiddenDetails"], typeof iconUrl === "string" ? iconUrl : undefined, grade === "unknown" ? undefined : grade),
   };
 }
 

@@ -673,16 +673,14 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         readSubsets: readLibraryAchievementSets,
         onOpen: loadLibraryAchievementSets,
         subscribe: subscribeNativeRaPinning,
-      }, (appId, viewer) => {
-        if (!isCurrentOwnShortcutAchievementList(appId, viewer)) return undefined;
-        return createElement(Fragment, { key: `${appId}:${viewer}` }, readLibraryHero(appId, viewer),
-          createElement(NativeHiddenAchievementsToggle, {
+      }, readLibraryHero, (appId, viewer) => isCurrentOwnShortcutAchievementList(appId, viewer)
+        ? createElement(NativeHiddenAchievementsToggle, {
+            key: `ac-hidden:${appId}:${viewer}`,
             appId, viewer, projection: localAchievementQueries,
             subscribe: subscribeNativeRaPinning,
             readModel: () => isCurrentLocalAchievementList(appId, viewer) && activePage !== undefined
               ? readLocalLibraryModel(activePage) : undefined,
-          }));
-      });
+          }) : undefined);
       function readLibraryHero(appId: number, viewer: string): ReactElement | undefined {
         if (canShowXeniaListScore(appId, viewer)) return createElement(XeniaMyAchievementsGamerscore, { appId, viewer });
         if (canShowRpcs3TrophyBanner(appId, viewer)) return createElement(Rpcs3MyAchievementsSummary, { appId, viewer });

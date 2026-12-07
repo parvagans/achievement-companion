@@ -870,7 +870,8 @@ def _read_profile_trophy_set(
     visible_ids = [trophy_id for trophy_id, (unlocked, unlocked_at) in unlocks.items()
                    if unlocked and (unlocked_at is None or unlocked_at >= cutoff)]
   else:
-    visible_ids = [trophy_id for trophy_id, row in metadata.items() if not row["hidden"] or unlocks[trophy_id][0]]
+    visible_ids = [trophy_id for trophy_id, row in metadata.items()
+                   if include_hidden_details or not row["hidden"] or unlocks[trophy_id][0]]
   icons = _trophy_icons(trophy_dir, home, visible_ids, icon_budget)
   for trophy_id, row in metadata.items():
     unlocked, unlocked_at = unlocks[trophy_id]
@@ -882,7 +883,8 @@ def _read_profile_trophy_set(
         row["hiddenDetails"] = {"title": row["title"], "description": row["description"]}
       row["title"] = "Hidden Trophy"
       row["description"] = ""
-      continue
+      if not include_hidden_details or toast:
+        continue
     icon = icons.get(trophy_id)
     if icon is not None:
       row["iconUrl"] = "data:image/png;base64," + base64.b64encode(icon).decode("ascii")

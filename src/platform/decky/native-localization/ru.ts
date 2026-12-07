@@ -398,6 +398,7 @@ export const russian = {
   emulatorToastPlatinumEarned: "Получен платиновый трофей",
   emulatorToastCompleted: "Завершено · {percent}",
   showHiddenAchievements: "Показать скрытые достижения",
+  hiddenAchievementsToggle: "Скрытые",
   hiddenAchievementNumber: "Скрытое достижение {number}",
   revealAllHiddenAchievements: "Открыть все",
   hideAllHiddenAchievements: "Скрыть все",
