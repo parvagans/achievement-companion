@@ -1,7 +1,10 @@
 import { readDeckySettings } from "./decky-settings";
+import { achievementClipToastWindow, renderAchievementClipToast } from "./decky-achievement-clip-toast";
+import { callDeckyBackendMethod } from "./decky-backend-bridge";
 import {
   achievementRecordingRange, deleteSteamRecordingClip, exportSteamRecordingClip, readSteamRecordingClips,
-  readSteamRecordingTimelines, recordingInteger, recordingShortcutGameId, saveSteamRecordingClip, type RecordingClip,
+  readSteamRecordingTimelines, recordingEventOffset, recordingInteger, recordingShortcutGameId, saveSteamRecordingClip,
+  type ClipRange, type RecordingClip,
 } from "./decky-steam-recording";
 import { readDeckyStorageText, writeDeckyStorageTextPreservingExisting } from "./storage";
 
@@ -14,6 +17,9 @@ interface ClipEntry {
   readonly unlockedAt: number;
   readonly achievementId: number;
   readonly bytes: number;
+  readonly completed?: boolean;
+  readonly replayToast?: boolean;
+  readonly toastAtMs?: number;
 }
 
 export interface AchievementClip extends ClipEntry {
@@ -28,6 +34,8 @@ interface XeniaClipEvent {
   readonly game: string;
   readonly gamerscore: number;
   readonly unlockedAt: number;
+  readonly observedAt?: number;
+  readonly replayToast?: boolean;
   readonly completed: boolean;
 }
 
@@ -93,8 +101,19 @@ export async function listAchievementClips(viewer: string): Promise<readonly Ach
   return liveRows(viewer, clips).map(row => {
     const native = byId.get(row.id)!;
     const thumbnail = localThumbnail(native.thumbnail_url);
-    return { ...row, durationMs: recordingInteger(native.duration_ms), ...(thumbnail === undefined ? {} : { thumbnail }) };
+    const durationMs = recordingInteger(native.duration_ms);
+    const toastAtMs = clipToastOffset(row, native);
+    return { ...row, durationMs, ...(thumbnail === undefined ? {} : { thumbnail }),
+      ...(toastAtMs === undefined ? {} : { toastAtMs }) };
   }).sort((a, b) => b.unlockedAt - a.unlockedAt);
+}
+
+function clipToastOffset(row: ClipEntry, native: RecordingClip): number | undefined {
+  const saved = row.toastAtMs;
+  if (typeof saved === "number" && Number.isSafeInteger(saved) && saved >= 0) return saved;
+  // Clip summaries date the clip start. Unlike game timelines, their timestamp
+  // already includes the whole-second portion of the start offset.
+  return recordingEventOffset(native.date_recorded, String(recordingInteger(native.start_offset_ms) % 1_000), row.unlockedAt);
 }
 
 function serializeClipWrite<T>(run: () => Promise<T>): Promise<T> {
@@ -113,13 +132,23 @@ export function deleteAchievementClip(viewer: string, id: string): Promise<boole
   });
 }
 
-export function exportAchievementClip(viewer: string, id: string, directory: string): Promise<boolean> {
-  const row = readIndex(viewer).find(entry => entry.id === id);
+export async function exportAchievementClip(viewer: string, clip: AchievementClip, directory: string): Promise<boolean> {
+  const row = readIndex(viewer).find(entry => entry.id === clip.id);
   if (viewer !== readAchievementClipViewer() || row === undefined || !directory.startsWith("/") || directory.includes("\0")) {
-    return Promise.resolve(false);
+    return false;
   }
   const name = `${row.game} - ${row.title}`.replace(/[\x00-\x1f<>:"/\\|?*]+/gu, " ").trim().slice(0, 100) || "Achievement";
-  return exportSteamRecordingClip(id, `${directory.replace(/\/+$/u, "")}/${name}.mp4`);
+  const toast = achievementClipToastWindow(clip);
+  if (toast === undefined) return exportSteamRecordingClip(clip.id, `${directory.replace(/\/+$/u, "")}/${name}.mp4`);
+  const { png } = await renderAchievementClipToast(clip);
+  const stage = await callDeckyBackendMethod<string | null>("prepare_achievement_clip_export", directory);
+  if (stage === null) return false;
+  try {
+    if (viewer !== readAchievementClipViewer() || !await exportSteamRecordingClip(clip.id, `${stage}/source.mp4`)) return false;
+    return await callDeckyBackendMethod<boolean>("finish_achievement_clip_export", stage, name, png, toast.startMs, toast.endMs);
+  } finally {
+    await callDeckyBackendMethod("cancel_achievement_clip_export", stage).catch(() => undefined);
+  }
 }
 
 function wait(ms: number): Promise<void> {
@@ -142,11 +171,19 @@ export function captureXeniaAchievementClip(viewer: string, event: XeniaClipEven
     const afterMs = afterSeconds * 1_000;
     // Let Steam finish writing the tail of the clip before asking for the saved range.
     await wait(Math.max(0, event.unlockedAt + afterMs - Date.now()));
-    let range;
+    let range: ClipRange | undefined;
+    let toastAtMs: number | undefined;
     for (let attempt = 0; attempt < 4 && stillEnabled(); attempt++) {
-      range = achievementRecordingRange(await readSteamRecordingTimelines(gameId), gameId, event.unlockedAt,
-        beforeSeconds * 1_000, afterMs, attempt === 3);
-      if (range !== undefined || attempt === 3) break;
+      const timelines = await readSteamRecordingTimelines(gameId);
+      range = achievementRecordingRange(timelines, gameId, event.unlockedAt, beforeSeconds * 1_000, afterMs, attempt === 3);
+      if (range !== undefined) {
+        const recordedAt = timelines.find(timeline => timeline.timeline_id === range?.start.timeline_id)?.date_recorded;
+        const observedOffset = recordingEventOffset(recordedAt, range.start.offset_ms, event.observedAt ?? event.unlockedAt);
+        toastAtMs = observedOffset !== undefined && observedOffset < recordingInteger(range.end.offset_ms) - recordingInteger(range.start.offset_ms)
+          ? observedOffset : recordingEventOffset(recordedAt, range.start.offset_ms, event.unlockedAt);
+        break;
+      }
+      if (attempt === 3) break;
       await wait(1_500);
     }
     if (!stillEnabled()) return;
@@ -174,7 +211,7 @@ export function captureXeniaAchievementClip(viewer: string, event: XeniaClipEven
         statuses.set(viewer, "full");
         return;
       }
-      const row = { ...event, id: saved.clip_id, gameId, bytes };
+      const row = { ...event, id: saved.clip_id, gameId, bytes, ...(toastAtMs === undefined ? {} : { toastAtMs }) };
       if (!writeIndex(viewer, [row, ...rows])) {
         await deleteSteamRecordingClip(saved.clip_id);
         statuses.set(viewer, "failed");

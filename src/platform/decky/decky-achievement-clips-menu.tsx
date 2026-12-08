@@ -197,7 +197,7 @@ function Gallery({ close, back }: {
     try {
       const directory = await pickClipExportDirectory(ownerDocument);
       if (directory) {
-        setMessage(await exportAchievementClip(viewer, clip.id, directory) ? "clipsExportDone" : "clipsActionFailed");
+        setMessage(await exportAchievementClip(viewer, clip, directory) ? "clipsExportDone" : "clipsActionFailed");
       }
     } catch { setMessage("clipsActionFailed"); }
     finally { releasePopup(); setOperation(undefined); }

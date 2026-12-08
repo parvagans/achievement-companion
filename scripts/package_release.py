@@ -50,6 +50,7 @@ REQUIRED_RELATIVE_PATHS: tuple[Path, ...] = (
   Path("py_modules/backend/emulator_storage.py"),
   Path("py_modules/backend/emulator_toast_sound.py"),
   Path("py_modules/backend/emulator_toast_config.py"),
+  Path("py_modules/backend/achievement_clip_export.py"),
   Path("py_modules/backend/pcsx2_toasts.py"),
   Path("py_modules/backend/rpcs3_trophies.py"),
   Path("py_modules/backend/shadps4_trophies.py"),

@@ -43,7 +43,7 @@ export function startXeniaAchievementToasts(
     ...(gameTitle === undefined ? {} : {
       onUnlock: (unlock: XeniaUnlock, viewer: string, completed: boolean, observedAt: number) => captureXeniaAchievementClip(viewer, {
         appId, achievementId: unlock.id, title: unlock.title, game: gameTitle(), gamerscore: unlock.gamerscore,
-        unlockedAt: unlock.unlockedAt ? unlock.unlockedAt * 1_000 : observedAt, completed,
+        unlockedAt: unlock.unlockedAt ? unlock.unlockedAt * 1_000 : observedAt, observedAt, completed, replayToast: mode === "ac",
       }),
     }),
   });

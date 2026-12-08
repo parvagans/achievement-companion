@@ -13,6 +13,18 @@ const timeline = {
   game_id: gameId, timeline_id: "timeline-1", date_recorded: start / 1_000,
   recordings: [{ start_offset_ms: "10000", duration_ms: "55000" }],
 };
+const clipToast = loadLocalComponent(platform + "decky-achievement-clip-toast.ts", {
+  "./assets/achievement-badge/xbox-360-toast-sphere.png": "test-sphere.png",
+}).exports;
+
+test("the clip toast follows the saved playback clock and is clipped to the available post-roll", () => {
+  const clip = { title: "Achievement", gamerscore: 15, durationMs: 15_000, toastAtMs: 10_000 };
+  assert.deepEqual(clipToast.achievementClipToastWindow(clip), { startMs: 10_000, endMs: 14_200 });
+  assert.deepEqual(clipToast.achievementClipToastWindow({ ...clip, durationMs: 12_000 }), { startMs: 10_000, endMs: 12_000 });
+  assert.equal(clipToast.achievementClipToastWindow({ ...clip, toastAtMs: 15_000 }), undefined);
+  assert.equal(clipToast.achievementClipToastWindow({ ...clip, toastAtMs: undefined }), undefined);
+  assert.equal(clipToast.achievementClipToastWindow({ ...clip, replayToast: false }), undefined);
+});
 
 test("the recording warning distinguishes Steam's Off setting from an unknown setting", t => {
   const runtime = globalThis as { DFL?: unknown };
@@ -91,11 +103,12 @@ test("the unlock observer dispatches clips immediately even when no toast is sel
 test("completion-only capture saves and indexes one native replay for the owning account", async () => {
   const viewer = "76561198000000000";
   const index = new Map<string, string>();
-  const native: { clip_id: string; game_id: string; duration_ms: string; file_size: string }[] = [];
+  const native: { clip_id: string; game_id: string; duration_ms: string; file_size: string; date_recorded: number; start_offset_ms: string }[] = [];
   const requests: string[] = [];
   let written: () => void = () => undefined;
   const saved = new Promise<void>(resolve => { written = resolve; });
   const deps = {
+    "./decky-achievement-clip-toast": clipToast,
     "./decky-settings": { readDeckySettings: () => ({
       achievementClips: { mode: "completion", beforeSeconds: 20, afterSeconds: 0, storageMb: 512 },
     }) },
@@ -107,7 +120,8 @@ test("completion-only capture saves and indexes one native replay for the owning
       readSteamRecordingClips: async () => native,
       saveSteamRecordingClip: async (id: string, title: string) => {
         requests.push(title);
-        const row = { clip_id: "native-id", game_id: id, duration_ms: "20000", file_size: "1024" };
+        const row = { clip_id: "native-id", game_id: id, duration_ms: "20000", file_size: "1024",
+          date_recorded: start / 1000 + 4, start_offset_ms: "4000" };
         native.push(row);
         return row;
       },
@@ -132,7 +146,13 @@ test("completion-only capture saves and indexes one native replay for the owning
     const deadline = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("Clip was not indexed")), 1_000); });
     await Promise.race([saved, deadline]);
     assert.deepEqual(requests, ["Test unlock"]);
-    assert.equal((await listAchievementClips(viewer))?.[0]?.durationMs, 20_000);
+    const clip = (await listAchievementClips(viewer))?.[0];
+    assert.equal(clip?.durationMs, 20_000);
+    assert.equal(clip?.toastAtMs, 20_000);
+    // Older rows used Steam's clip-start time and didn't persist an offset.
+    const indexId = `achievement-companion.achievement-clips.v1:${viewer}`;
+    index.set(indexId, JSON.stringify([{ ...clip, toastAtMs: undefined, unlockedAt: start + 14_000 }]));
+    assert.equal((await listAchievementClips(viewer))?.[0]?.toastAtMs, 10_000);
     assert.equal(await listAchievementClips("76561198000000001"), undefined);
   } finally { runtime["friendStore"] = original; clearTimeout(timer!); }
 });

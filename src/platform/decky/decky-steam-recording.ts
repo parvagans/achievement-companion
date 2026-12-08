@@ -19,6 +19,8 @@ export interface RecordingClip {
   readonly clip_id: string;
   readonly game_id: string;
   readonly duration_ms?: string;
+  readonly date_recorded?: number;
+  readonly start_offset_ms?: string;
   readonly file_size?: string;
   readonly thumbnail_url?: string;
   readonly temporary?: boolean;
@@ -103,6 +105,12 @@ export function recordingInteger(value: string | undefined): number {
   if (typeof value !== "string" || !/^\d+$/u.test(value)) return 0;
   const number = Number(value);
   return Number.isSafeInteger(number) ? number : 0;
+}
+
+export function recordingEventOffset(recordedAt: number | undefined, startOffset: string | undefined, eventAt: number): number | undefined {
+  if (!Number.isSafeInteger(recordedAt) || !recordedAt || startOffset === undefined || !/^\d+$/u.test(startOffset)) return undefined;
+  const offset = eventAt - recordedAt * 1_000 - Number(startOffset);
+  return Number.isSafeInteger(offset) && offset >= 0 ? offset : undefined;
 }
 
 export function achievementRecordingRange(

@@ -1,6 +1,7 @@
 import { DialogButton, Focusable, Navigation } from "@decky/ui";
-import { useCallback, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode, type SyntheticEvent } from "react";
 import type { AchievementClip } from "./decky-achievement-clips";
+import { achievementClipToastWindow, renderAchievementClipToast, replayToastBottomFraction } from "./decky-achievement-clip-toast";
 import { findRecordingExport } from "./decky-steam-recording";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
 import { nativeSteamText as t } from "./native-localization";
@@ -44,7 +45,7 @@ export function DeckyAchievementClipPlayer({ clip, close, back, actions }: {
     {actions}
   </>;
   return Provider && useSource && usePlayback && !failed
-    ? <PlaybackSurface id={clip.id} provider={Provider} useSource={useSource} usePlayback={usePlayback}
+    ? <PlaybackSurface key={clip.id} clip={clip} provider={Provider} useSource={useSource} usePlayback={usePlayback}
       onError={() => setFailed(true)} actions={buttons} />
     : <ClipPlayerControls>
       <DialogButton focusable onClick={openNativePlayback}>{t("clipsOpenMedia")}</DialogButton>
@@ -68,20 +69,21 @@ function ClipPlayerControls({ children }: { readonly children: ReactNode }): JSX
   </Focusable>;
 }
 
-function PlaybackSurface({ id, provider: Provider, useSource, usePlayback, onError, actions }: {
-  readonly id: string;
+function PlaybackSurface({ clip, provider: Provider, useSource, usePlayback, onError, actions }: {
+  readonly clip: AchievementClip;
   readonly provider: ClipProvider;
   readonly useSource: (id: string) => ClipSource;
   readonly usePlayback: () => ClipPlayback;
   readonly onError: () => void;
   readonly actions: ReactNode;
 }): JSX.Element {
-  return <Provider {...useSource(id)} mode="Clips">
-    <RecordingVideo usePlayback={usePlayback} onError={onError} actions={actions} />
+  return <Provider {...useSource(clip.id)} mode="Clips">
+    <RecordingVideo clip={clip} usePlayback={usePlayback} onError={onError} actions={actions} />
   </Provider>;
 }
 
-function RecordingVideo({ usePlayback, onError, actions }: {
+function RecordingVideo({ clip, usePlayback, onError, actions }: {
+  readonly clip: AchievementClip;
   readonly usePlayback: () => ClipPlayback;
   readonly onError: () => void;
   readonly actions: ReactNode;
@@ -89,11 +91,33 @@ function RecordingVideo({ usePlayback, onError, actions }: {
   const playback = usePlayback();
   const playButton = useRef<HTMLDivElement>(null);
   const attach = useCallback((video: HTMLVideoElement | null) => playback.SetVideoElement(video), [playback]);
+  const [aspectRatio, setAspectRatio] = useState(16 / 9);
+  const [toastPoster, setToastPoster] = useState<Awaited<ReturnType<typeof renderAchievementClipToast>>>();
+  const [showToast, setShowToast] = useState(false);
+  const toast = achievementClipToastWindow(clip);
   useLayoutEffect(() => requestDeckySteamGamepadFocusAfterMount(playButton.current), []);
+  useEffect(() => {
+    if (achievementClipToastWindow(clip) === undefined) return;
+    let active = true;
+    void renderAchievementClipToast(clip).then(poster => { if (active) setToastPoster(poster); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [clip]);
+  function syncToast({ currentTarget }: SyntheticEvent<HTMLVideoElement>): void {
+    const timeMs = currentTarget.currentTime * 1_000;
+    setShowToast(!currentTarget.seeking && !currentTarget.ended && toast !== undefined && timeMs >= toast.startMs && timeMs < toast.endMs);
+  }
   return <>
-    <video ref={attach} aria-label={t("clipsPlay")} autoPlay playsInline onError={onError}
-      style={{ display: "block", width: "min(100%, 68vh)", maxHeight: "38vh", marginInline: "auto",
-        aspectRatio: "16 / 9", objectFit: "contain", background: "#000" }} />
+    <div style={{ position: "relative", marginInline: "auto", width: `min(100%, 68vh, ${38 * aspectRatio}vh)` }}>
+      <video ref={attach} aria-label={t("clipsPlay")} autoPlay playsInline onError={onError}
+        onLoadedMetadata={({ currentTarget }) => {
+          if (currentTarget.videoWidth > 0 && currentTarget.videoHeight > 0) setAspectRatio(currentTarget.videoWidth / currentTarget.videoHeight);
+        }}
+        onTimeUpdate={syncToast} onSeeking={syncToast} onSeeked={syncToast} onEnded={syncToast}
+        style={{ display: "block", width: "100%", aspectRatio, objectFit: "contain", background: "#000" }} />
+      {showToast && toastPoster && <img src={toastPoster.png} alt={clip.title} data-ac-clip-unlock-toast
+        style={{ position: "absolute", insetInlineStart: "50%", transform: "translateX(-50%)",
+          insetBlockEnd: `${replayToastBottomFraction * 100}%`, width: `${toastPoster.widthFraction * 100}%`, pointerEvents: "none" }} />}
+    </div>
     <ClipPlayerControls>
       <DialogButton ref={playButton} focusable preferredFocus onClick={() => playback.TogglePlayPause()}>{t("clipsPlaybackToggle")}</DialogButton>
       {actions}

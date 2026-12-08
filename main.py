@@ -17,6 +17,7 @@ if _PLUGIN_PY_MODULES_DIR_TEXT not in sys.path:
   sys.path.insert(0, _PLUGIN_PY_MODULES_DIR_TEXT)
 
 import decky
+from backend.achievement_clip_export import compose_clip_export, prepare_clip_export
 from backend.disc_matches import DiscMatchStore, get_disc_shortcut, probe_disc
 from backend.http import ProviderRequestError as _ProviderRequestError
 from backend.http import request_json as _backend_request_json
@@ -287,6 +288,30 @@ class Plugin:
   async def get_native_steam_hardware(self) -> SteamHardware:
     return get_steam_hardware()
 
+  async def prepare_achievement_clip_export(self, directory: str) -> str | None:
+    if getattr(self, "_achievement_clip_export", None) is not None:
+      return None
+    stage = prepare_clip_export(directory)
+    self._achievement_clip_export = stage
+    return stage.name if stage is not None else None
+
+  async def finish_achievement_clip_export(self, job: str, name: str, png: str, start_ms: int, end_ms: int) -> bool:
+    stage = getattr(self, "_achievement_clip_export", None)
+    if stage is None or stage.name != job or getattr(self, "_achievement_clip_composing", False):
+      return False
+    self._achievement_clip_composing = True
+    try:
+      return await asyncio.to_thread(compose_clip_export, Path(stage.name), name, png, start_ms, end_ms)
+    finally:
+      self._achievement_clip_composing = False
+      await self.cancel_achievement_clip_export(job)
+
+  async def cancel_achievement_clip_export(self, job: str) -> None:
+    stage = getattr(self, "_achievement_clip_export", None)
+    if stage is not None and stage.name == job and not getattr(self, "_achievement_clip_composing", False):
+      self._achievement_clip_export = None
+      stage.cleanup()
+
   async def playstation_network(self, payload: dict[str, Any]) -> dict[str, Any]:
     service = getattr(self, "_playstation_network", None)
     if service is None:
@@ -369,6 +394,9 @@ class Plugin:
           _log("error", "Achievement Companion shutdown step failed", resource=attribute)
     try:
       _cleanup_prepared_update_artifacts()
+      stage = getattr(self, "_achievement_clip_export", None)
+      if stage is not None:
+        await self.cancel_achievement_clip_export(stage.name)
     finally:
       _log("info", "Achievement Companion backend unloaded")
     if failures:
