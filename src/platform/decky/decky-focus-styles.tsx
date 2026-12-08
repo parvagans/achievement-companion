@@ -38,7 +38,6 @@ export function getDeckyFocusStylesCss(): string {
 [data-ac-responsive-surface="qam"][data-ac-responsive-layout="compact"] {
   --ac-qam-layout-gap: 6px;
   --ac-qam-menu-action-height: 40px;
-  --ac-qam-menu-provider-height: 54px;
   --ac-qam-profile-inset: 12px;
   --ac-qam-profile-section-gap: 8px;
   --ac-qam-profile-metric-height: 52px;
@@ -46,7 +45,6 @@ export function getDeckyFocusStylesCss(): string {
 [data-ac-responsive-surface="qam"][data-ac-responsive-layout="expanded"] {
   --ac-qam-layout-gap: 12px;
   --ac-qam-menu-action-height: 48px;
-  --ac-qam-menu-provider-height: 64px;
   --ac-qam-profile-inset: 20px;
   --ac-qam-profile-section-gap: 16px;
   --ac-qam-profile-metric-height: 60px;

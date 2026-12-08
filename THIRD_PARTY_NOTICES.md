@@ -2,6 +2,11 @@
 
 This file identifies third-party components relevant to Achievement Companion's source and distributed artifacts. Applicable native license texts and generated dependency notices are packaged in `licenses/`.
 
+The Quick Access provider panel bundles Atkinson Hyperlegible Next, Chakra Petch,
+and the Cyrillic subset of IBM Plex Sans under the SIL Open Font License 1.1.
+The copyright and license texts ship in `licenses/OFL-Atkinson-Hyperlegible-Next.txt`,
+`licenses/OFL-Chakra-Petch.txt`, and `licenses/OFL-IBM-Plex-Sans.txt`.
+
 ## Branding / Trademark Notices
 
 - RetroAchievements is used for identification of the supported provider only. Achievement Companion is not affiliated with, endorsed by, sponsored by, or approved by RetroAchievements.

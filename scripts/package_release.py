@@ -84,6 +84,9 @@ REQUIRED_RELATIVE_PATHS: tuple[Path, ...] = (
   Path("licenses/lz4-BSD-2-Clause.txt"),
   Path("licenses/libchdr-dependency-notices.md"),
   Path("licenses/native-dependency-notices.md"),
+  Path("licenses/OFL-Atkinson-Hyperlegible-Next.txt"),
+  Path("licenses/OFL-Chakra-Petch.txt"),
+  Path("licenses/OFL-IBM-Plex-Sans.txt"),
 )
 RELEASE_PACKAGE_JSON_ALLOWED_FIELDS: tuple[str, ...] = (
   "name",

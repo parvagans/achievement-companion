@@ -203,7 +203,7 @@ export function registerDeckyPsnSignInRoute(): () => void {
 }
 
 export async function signInToPlayStation(
-  viewer: string, isCurrent: () => boolean, restoreFocus?: () => void,
+  viewer: string, isCurrent: () => boolean, restoreFocus?: () => void, onBrowserOpening?: () => void,
 ): Promise<SignInStatus> {
   if (!globalThis.SteamClient?.BrowserView || !routeRegistration.isRegistered()) return "unavailable";
   if (starting || activeAttempt || cancelPendingQamReturn) return "cancelled";
@@ -267,6 +267,7 @@ export async function signInToPlayStation(
     };
     mountTimer = setTimeout(() => finish("unavailable", "unmounted"), routeMountTimeout);
     try {
+      onBrowserOpening?.();
       Navigation.Navigate(signInRoute);
       Navigation.CloseSideMenus();
     } catch {

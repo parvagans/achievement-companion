@@ -33,6 +33,18 @@ export const NATIVE_STEAM_LANGUAGE_OPTIONS = ["auto", "en", "de", "es", "pl", "r
 export type NativeSteamLanguage = (typeof NATIVE_STEAM_LANGUAGE_OPTIONS)[number];
 export const EMULATOR_TOAST_MODES = ["off", "ac", "steam"] as const;
 export type EmulatorToastMode = (typeof EMULATOR_TOAST_MODES)[number];
+export const ACHIEVEMENT_CLIP_MODES = ["off", "all", "completion"] as const;
+export const ACHIEVEMENT_CLIP_BEFORE_SECONDS = [10, 20, 30, 45, 60] as const;
+export const ACHIEVEMENT_CLIP_AFTER_SECONDS = [0, 5, 10, 15] as const;
+export const ACHIEVEMENT_CLIP_STORAGE_MB = [512, 1024, 2048, 4096] as const;
+export interface AchievementClipPreferences {
+  readonly mode: (typeof ACHIEVEMENT_CLIP_MODES)[number];
+  readonly beforeSeconds: (typeof ACHIEVEMENT_CLIP_BEFORE_SECONDS)[number];
+  readonly afterSeconds: (typeof ACHIEVEMENT_CLIP_AFTER_SECONDS)[number];
+  readonly storageMb: (typeof ACHIEVEMENT_CLIP_STORAGE_MB)[number];
+}
+const defaultAchievementClips: AchievementClipPreferences = { mode: "off", beforeSeconds: 20, afterSeconds: 5, storageMb: 1024 };
+
 export const EMULATOR_TOAST_SOUNDS = ["default", "chime", "custom", "silent"] as const;
 export type EmulatorToastSound = (typeof EMULATOR_TOAST_SOUNDS)[number];
 export const ACHIEVEMENT_COMPANION_THEME_OPTIONS = [
@@ -113,6 +125,7 @@ export interface AchievementCompanionSettings {
   readonly theme: AchievementCompanionTheme;
   readonly nativeSteamLanguage: NativeSteamLanguage;
   readonly emulatorToastMode: EmulatorToastMode;
+  readonly achievementClips: AchievementClipPreferences;
   readonly allowShadPs4NotificationMute: boolean;
   readonly emulatorToastByConsole: Readonly<Record<EmulatorToastConsole, EmulatorToastPreferences>>;
   readonly recentAchievementsCount: AchievementCompanionCount;
@@ -146,6 +159,7 @@ export const DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS: AchievementCompanionSetting
   theme: "ac-blue",
   nativeSteamLanguage: "auto",
   emulatorToastMode: "off",
+  achievementClips: defaultAchievementClips,
   allowShadPs4NotificationMute: false,
   emulatorToastByConsole: {
     xenia: defaultEmulatorToastPreferences, rpcs3: defaultEmulatorToastPreferences, shadps4: defaultEmulatorToastPreferences,
@@ -331,6 +345,7 @@ export function normalizeAchievementCompanionSettings(
   const lastUpdateCheckedAt = normalizeOptionalTimestamp(value["lastUpdateCheckedAt"]);
   const lastNotifiedUpdateVersion = normalizeOptionalString(value["lastNotifiedUpdateVersion"]);
   const consoleToasts = value["emulatorToastByConsole"];
+  const clips = isRecord(value["achievementClips"]) ? value["achievementClips"] : {};
   const legacyToast = normalizeEmulatorToastPreferences({
     sound: value["emulatorToastSound"],
     position: value["emulatorToastPosition"],
@@ -344,6 +359,12 @@ export function normalizeAchievementCompanionSettings(
       ?? DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.nativeSteamLanguage,
     emulatorToastMode: EMULATOR_TOAST_MODES.find((option) => option === value["emulatorToastMode"])
       ?? DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.emulatorToastMode,
+    achievementClips: {
+      mode: ACHIEVEMENT_CLIP_MODES.find(option => option === clips["mode"]) ?? defaultAchievementClips.mode,
+      beforeSeconds: ACHIEVEMENT_CLIP_BEFORE_SECONDS.find(option => option === clips["beforeSeconds"]) ?? defaultAchievementClips.beforeSeconds,
+      afterSeconds: ACHIEVEMENT_CLIP_AFTER_SECONDS.find(option => option === clips["afterSeconds"]) ?? defaultAchievementClips.afterSeconds,
+      storageMb: ACHIEVEMENT_CLIP_STORAGE_MB.find(option => option === clips["storageMb"]) ?? defaultAchievementClips.storageMb,
+    },
     allowShadPs4NotificationMute: value["allowShadPs4NotificationMute"] === true,
     emulatorToastByConsole: isRecord(consoleToasts) ? {
       xenia: normalizeEmulatorToastPreferences(consoleToasts["xenia"]),

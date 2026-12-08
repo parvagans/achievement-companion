@@ -11,6 +11,7 @@ export function getNativeAppearanceSettingsRowsCss(fieldClass: string): string {
   // Field is Decky's exported native class, not a guessed Steam hash or a global override.
   const row = "[data-ac-qam-provider-settings] [data-ac-appearance-row]";
   const field = `${row} .${fieldClass}`;
+  const wide = `${row}[data-ac-appearance-wide-control]`;
   return `
 ${field} { display:grid; grid-template-columns:minmax(0,1fr) min(8.375em,48%); align-items:center; column-gap:8px;
   width:100%; min-width:0; min-height:44px; padding:6px 0; margin:0; box-sizing:border-box; border-bottom:1px solid ${steamTheme.color.borderSubtle}; }
@@ -23,6 +24,9 @@ ${field} button[role="combobox"] { width:100%; min-width:0; max-width:100%; box-
 ${row} .ac-appearance-value { display:block; min-width:0; white-space:normal; overflow-wrap:anywhere; line-height:1.25; }
 ${row} .DialogDropDown_CurrentDisplay { min-width:0; white-space:normal; overflow:visible; text-overflow:clip; }
 ${field} > :first-child { overflow-wrap:anywhere; }
+${wide} > .${fieldClass} { grid-template-columns:minmax(0,1fr) 60% !important; }
+${wide} button[role="combobox"] { padding-inline:8px !important; }
+${wide} .ac-appearance-value { overflow-wrap:normal; word-break:normal; }
 `;
 }
 

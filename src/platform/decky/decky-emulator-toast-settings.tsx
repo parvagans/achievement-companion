@@ -1,5 +1,5 @@
 import { openFilePicker, type FileSelectionType } from "@decky/api";
-import { ButtonItem, DropdownItem, gamepadDialogClasses, ToggleField } from "@decky/ui";
+import { ButtonItem, DropdownItem, ToggleField } from "@decky/ui";
 import { Fragment, useRef, useState } from "react";
 import {
   EMULATOR_TOAST_CONSOLES,
@@ -150,14 +150,6 @@ function DeckyEmulatorToastSettings({ settings, native }: {
   }
 
   return <div data-ac-emulator-toast-settings>
-    <style>{`
-      [data-ac-emulator-toast-settings] [data-ac-appearance-wide-control] > .${gamepadDialogClasses.Field} {
-        display: grid; grid-template-columns: minmax(0, 1fr) 60% !important; column-gap: 8px;
-      }
-      [data-ac-emulator-toast-settings] [data-ac-appearance-wide-control] button[role="combobox"] {
-        padding-inline: 8px !important; width: 100%; min-width: 0;
-      }
-    `}</style>
     <ToastDropdown native={native} label="emulatorToastMode" hint={nativeSteamText(modeHints[settings.emulatorToastMode])}
       value={settings.emulatorToastMode} options={EMULATOR_TOAST_MODES}
       labels={{ off: "emulatorToastOff", ac: "emulatorToastAc", steam: "emulatorToastSteam" }}

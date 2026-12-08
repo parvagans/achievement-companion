@@ -529,6 +529,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   const runningAchievements = new Map<number, RunningAchievements>();
   const emulatorToasts = new Map<number, { shortcut: RunningToastShortcut; stop?: () => void }>();
   let toastMode = readDeckySettings().emulatorToastMode;
+  let clipCaptureEnabled = readDeckySettings().achievementClips.mode !== "off";
   const gameLifetimeStates = new Map<number, boolean>();
   const pendingRunningStarts = new Set<number>();
   let overlayDetailsPatched = false;
@@ -1408,10 +1409,12 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   }
 
   function startEmulatorToasts(appId: number, shortcut: RunningToastShortcut, allowFirstSnapshot: boolean) {
-    if (toastMode === "off") return undefined;
     if (shortcut.provider === "xenia") {
-      return startXeniaAchievementToasts(appId, currentSteamViewer, allowFirstSnapshot, toastMode);
+      if (toastMode === "off" && !clipCaptureEnabled) return undefined;
+      return startXeniaAchievementToasts(appId, currentSteamViewer, allowFirstSnapshot, toastMode,
+        clipCaptureEnabled ? () => runtime.appStore?.GetAppOverviewByAppID(appId)?.display_name ?? "Xbox 360" : undefined);
     }
+    if (toastMode === "off") return undefined;
     if (shortcut.provider === "rpcs3") {
       return startRpcs3TrophyToasts(appId, currentSteamViewer, allowFirstSnapshot, toastMode, shortcut.opticalDisc);
     }
@@ -1434,10 +1437,15 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
 
   const unsubscribeToastMode = subscribeDeckySettings(() => {
     toastLaunchConfig.settingsChanged();
-    const nextMode = readDeckySettings().emulatorToastMode;
-    if (nextMode === toastMode) return;
+    const settings = readDeckySettings();
+    const nextMode = settings.emulatorToastMode;
+    const nextClipCaptureEnabled = settings.achievementClips.mode !== "off";
+    const toastModeChanged = nextMode !== toastMode;
+    if (!toastModeChanged && nextClipCaptureEnabled === clipCaptureEnabled) return;
     toastMode = nextMode;
+    clipCaptureEnabled = nextClipCaptureEnabled;
     for (const [appId, entry] of emulatorToasts) {
+      if (!toastModeChanged && entry.shortcut.provider !== "xenia") continue;
       entry.stop?.();
       const stop = startEmulatorToasts(appId, entry.shortcut, false);
       if (stop === undefined) delete entry.stop;

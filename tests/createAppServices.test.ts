@@ -3349,7 +3349,7 @@ test("provider setup, credential fields, and current compact profile routes stay
   const providerMenuRow = readFileSync("src/platform/decky/decky-qam-provider-menu-row.tsx", "utf8");
   assert.match(compactBootstrapSource, /function ProviderLauncherCard\([\s\S]*<DeckyQamProviderMenuRow[\s\S]*onSelect=\{onClick\}/u);
   assert.match(compactBootstrapSource, /statusLabel=\{t\(provider\.connected \? "qamConfigured" : "qamSetUp"\)\}/u);
-  assert.match(providerMenuRow, /role="button"[\s\S]*onActivate=\{onSelect\}[\s\S]*onClick=\{onSelect\}/u);
+  assert.match(providerMenuRow, /role=\{link \? "link" : "button"\}[\s\S]*onActivate=\{onSelect\}[\s\S]*onClick=\{onSelect\}/u);
   assert.match(providerMenuRow, /\.ac-qam-menu-copy\s*\{[^}]*overflow-wrap: anywhere/u);
   assert.match(providerMenuRow, /className="ac-qam-menu-status" data-configured=\{status\.configured\}/u);
   assert.match(providerMenuRow, /data-configured="true"[^\n]*theme\.color\.success/u);
@@ -3502,13 +3502,13 @@ test("compact provider menu nests native theme and badge settings under a sessio
   assert.match(source, /<PluginSettingsDisclosure[\s\S]*expanded=\{pluginSettingsExpanded\}/u);
   assert.match(
     source,
-    /data-achievement-companion-provider-menu-divider="true"[\s\S]*label=\{t\("qamProviderSettings"\)\}[\s\S]*<PluginSettingsDisclosure[\s\S]*<\/Focusable>[\s\S]*<\/PanelSectionRow>/u,
+    /<DeckyQamMenuDivider \/>[\s\S]*label=\{t\("qamProviderSettings"\)\}[\s\S]*<PluginSettingsDisclosure[\s\S]*<\/Focusable>[\s\S]*<\/ProviderMenuSectionRow>/u,
   );
-  assert.match(source, /function getProviderMenuDividerStyle\(\)[\s\S]*margin: "5px 12px"[\s\S]*steamTheme\.color\.borderSubtle/u);
   const providerMenuRow = readFileSync("src/platform/decky/decky-qam-provider-menu-row.tsx", "utf8");
+  assert.match(providerMenuRow, /data-ac-qam-menu-divider role="separator" aria-orientation="horizontal"/u);
   assert.match(providerMenuRow, /aria-expanded=\{expanded\}/u);
   assert.match(source, /label = t\(kind === "updates" \? "qamUpdates" : "qamPluginSettings"\)/u);
-  assert.match(source, /ariaLabel=\{ariaLabel \?\? t\(expanded \? "qamDisclosureExpanded" : "qamDisclosureCollapsed", \{ label \}\)\}/u);
+  assert.match(source, /ariaLabel=\{t\(expanded \? "qamDisclosureExpanded" : "qamDisclosureCollapsed", \{ label \}\)\}/u);
   assert.match(source, /<Field[\s\S]*label=\{t\("qamThemeSettings"\)\}[\s\S]*<Field[\s\S]*label=\{t\("qamBadgeSettings"\)\}/u);
   const themeDropdownSource = source.slice(source.indexOf("function ThemeDropdown"), source.indexOf("function getGamePageBadgeLabelStyle"));
   assert.doesNotMatch(themeDropdownSource, /description=/u);
@@ -3534,13 +3534,13 @@ test("compact provider menu nests native theme and badge settings under a sessio
   assert.match(source, /<NativeSteamLanguageSettings value=\{settings\.nativeSteamLanguage\}/u);
   assert.match(
     source,
-    /data-ac-qam-news-support-stack="true"[\s\S]*data-ac-qam-provider-menu-group="true"[\s\S]*label=\{t\("qamWhatsNew"\)\}[\s\S]*onClick=\{openDeckyLatestRelease\}[\s\S]*<QamSupportActions theme=\{settings\.theme\} \/>[\s\S]*<\/div>/u,
+    /<DeckyQamMenuDivider \/>\s*<DeckyQamProviderGroup label=\{t\("qamAbout"\)\}[\s\S]*label=\{t\("qamWhatsNew"\)\}[\s\S]*onClick=\{openDeckyLatestRelease\}[\s\S]*<QamSupportActions theme=\{settings\.theme\} \/>\s*<\/DeckyQamProviderGroup>/u,
   );
-  assert.match(source, /data-ac-qam-support-actions="true"[\s\S]*flow-children="left-right"/u);
+  assert.match(source, /<DeckyQamProviderMenuRow link label=\{t\("qamStarGitHub"\)\}[\s\S]*<DeckyQamProviderMenuRow link label=\{t\("qamSupportKoFi"\)\}/u);
   assert.match(source, /label=\{t\("qamStarGitHub"\)\}[\s\S]*label=\{t\("qamSupportKoFi"\)\}/u);
   assert.match(source, /https:\/\/github\.com\/parvagans\/achievement-companion/u);
   assert.match(source, /https:\/\/ko-fi\.com\/parvagans/u);
-  assert.match(source, /DeckyNavigation\.NavigateToExternalWeb\(url\)/u);
+  assert.match(source, /DeckyNavigation\.NavigateToExternalWeb\(ACHIEVEMENT_COMPANION_GITHUB_URL\)[\s\S]*DeckyNavigation\.NavigateToExternalWeb\(ACHIEVEMENT_COMPANION_KOFI_URL\)/u);
   assert.match(
     source,
     /function getGamePageBadgeLabelStyle\(disabled = false\)[\s\S]*steamTheme\.color\.textPrimary/u,
@@ -3990,7 +3990,6 @@ test("canonical version metadata and Decky cleanup stay aligned", () => {
   assert.doesNotMatch(releasePackageScriptSource, /defaults\/THIRD_PARTY_NOTICES\.md/u);
 
   for (const deckySource of [
-    bootstrapSource,
     compactPillSource,
     fullScreenActionControlsSource,
     completionSummaryCardsSource,

@@ -40,9 +40,9 @@ function settingsHarness({ showFails = false } = {}) {
   const forms: Array<{ provider: Provider; native: boolean }> = [];
   const formSavers = new Map<Provider, Save>();
   const saves: Array<{ provider: Provider; config: Record<string, unknown>; draft: string }> = [];
-  const buttons: Array<{ readonly label: ReactNode; readonly onClick: () => void }> = [];
+  const buttons: Array<{ readonly label: ReactNode; readonly onClick: () => void; readonly selected?: boolean }> = [];
   const advancedPanels: Array<{ provider: Provider; embeddedAdvanced: boolean }> = [];
-  const focusTarget = { id: "Advanced Settings button" } as HTMLDivElement;
+  const focusTarget = { id: "Settings button" } as HTMLDivElement;
   const advancedGroup = { id: "Advanced settings focus group" } as HTMLDivElement;
   const focusRequests: Array<HTMLElement | null | undefined> = [];
   const clearDeckyRetroAchievementsRelatedGameIndex = () => {};
@@ -121,12 +121,13 @@ function settingsHarness({ showFails = false } = {}) {
   };
   const { exports } = loadLocalComponent("src/platform/decky/decky-native-provider-settings-modal.tsx", {
     "@decky/ui": {
-      DialogButton(props: { readonly children: ReactNode; readonly onClick: () => void }) {
+      DialogButton(props: { readonly children: ReactNode; readonly onClick: () => void; readonly "aria-pressed"?: boolean }) {
         const label = props.children as ReactElement<{ children: ReactNode }> & {
           ref?: { current: { closest: () => HTMLElement } };
         };
         if (label.ref) label.ref.current = { closest: () => focusTarget };
-        buttons.push({ label: label.props.children, onClick: props.onClick });
+        buttons.push({ label: typeof label === "string" ? label : label.props.children, onClick: props.onClick,
+          ...(props["aria-pressed"] === undefined ? {} : { selected: props["aria-pressed"] }) });
         return createElement("button", null, props.children);
       },
       ScrollPanel: (props: FocusableProps & { readonly style?: { readonly maxHeight?: string } }) =>
@@ -191,6 +192,7 @@ function settingsHarness({ showFails = false } = {}) {
     "./decky-settings": { readDeckySettings: () => ({ recentAchievementsCount: 10, recentlyPlayedCount: 15 }) },
     "./providers/retroachievements/credentials-form": { DeckyRetroAchievementsCredentialsForm: form("retroachievements") },
     "./providers/steam/credentials-form": { DeckySteamProviderCredentialsForm: form("steam") },
+    "./providers/playstation/shortcut-controls": { PsnAccountControls: () => createElement("div", null, "PlayStation account controls") },
   });
 
   return {
@@ -239,7 +241,66 @@ test("Provider Settings releases popup ownership if the Steam host cannot open i
   assert.deepEqual(harness.calls, ["preserve", "release"]);
 });
 
-test("Provider Settings embeds each provider's Advanced settings in the same native popup", () => {
+test("Add provider opens a three-provider chooser and Back returns one step before closing", () => {
+  const harness = settingsHarness();
+  harness.exports.openDeckyNativeProviderSettingsModal({ chooseProvider: true, onClose: () => harness.calls.push("restore focus") });
+  const popup = harness.shown()!;
+  assert.equal(popup.props.strTitle, "Choose a provider");
+  assert.match(harness.render(popup), /data-ac-add-provider-rows="true"[^>]*style="display:grid;gap:0.5rem;min-width:0"/u);
+  assert.deepEqual(harness.buttons.map(button => button.label), ["RetroAchievements", "Steam", "PlayStation"]);
+  assert.deepEqual(harness.forms, []);
+  harness.buttons[2]!.onClick();
+  assert.match(harness.render(popup), /PlayStation account controls/u);
+  assert.deepEqual(harness.forms, []);
+  harness.nativeConfirm()!.onCancel();
+  harness.render(popup);
+  assert.deepEqual(harness.calls, ["preserve"]);
+  harness.buttons[1]!.onClick();
+  harness.render(popup);
+  assert.deepEqual(harness.forms, [{ provider: "steam", native: true }]);
+  harness.nativeConfirm()!.onCancel();
+  harness.render(popup);
+  harness.buttons[0]!.onClick();
+  harness.render(popup);
+  assert.deepEqual(harness.forms, [{ provider: "retroachievements", native: true }]);
+  harness.nativeConfirm()!.onCancel();
+  harness.render(popup);
+  harness.nativeConfirm()!.onCancel();
+  assert.deepEqual(harness.calls, ["preserve", "unregister", "close", "release", "restore focus"]);
+});
+
+test("Provider Settings opens configured providers' settings directly in one native popup", () => {
+  const harness = settingsHarness();
+  harness.exports.openDeckyNativeProviderSettingsModal({
+    settingsProviders: ["steam", "playstation"], onClose: () => harness.calls.push("restore focus"),
+  });
+  const popup = harness.shown()!;
+  assert.equal(popup.props.strTitle, "Provider Settings");
+  assert.match(harness.render(popup), /Steam advanced/u);
+  assert.deepEqual(harness.forms, []);
+  assert.deepEqual(harness.dropdowns, []);
+  assert.deepEqual(harness.buttons.map(({ label, selected }) => [label, selected]), [["Steam", true], ["PlayStation", false]]);
+
+  harness.buttons[1]!.onClick();
+  assert.match(harness.render(popup), /PlayStation account controls/u);
+  assert.equal(harness.buttons[1]?.selected, true);
+  harness.buttons[0]!.onClick();
+  assert.match(harness.render(popup), /Steam advanced/u);
+  assert.equal(harness.offered.length, 1);
+  harness.nativeConfirm()!.onCancel();
+  assert.deepEqual(harness.calls, ["preserve", "unregister", "close", "release", "restore focus"]);
+});
+
+test("Provider Settings offers account setup when no provider is configured", () => {
+  const harness = settingsHarness();
+  harness.exports.openDeckyNativeProviderSettingsModal({ settingsProviders: [], onClose: () => {} });
+  const popup = harness.shown()!;
+  assert.equal(popup.props.strTitle, "Choose a provider");
+  assert.match(harness.render(popup), /data-ac-add-provider-rows/u);
+  assert.deepEqual(harness.buttons.map(button => button.label), ["RetroAchievements", "Steam", "PlayStation"]);
+});
+
+test("Account setup embeds each provider's settings in the same native popup", () => {
   const harness = settingsHarness();
   harness.exports.openDeckyNativeProviderSettingsModal({ initialProvider: "steam", onClose: () => harness.calls.push("restore focus") });
   const popup = harness.shown()!;
@@ -251,9 +312,9 @@ test("Provider Settings embeds each provider's Advanced settings in the same nat
   assert.deepEqual(harness.forms, [{ provider: "steam", native: true }]);
   const selector = harness.dropdowns[0]!;
   assert.equal(selector.selectedOption, "steam");
-  assert.deepEqual(selector.rgOptions.map(option => option.data).sort(), ["retroachievements", "steam"]);
+  assert.deepEqual(selector.rgOptions.map(option => option.data).sort(), ["playstation", "retroachievements", "steam"]);
 
-  assert.equal(harness.buttons[0]?.label, "Advanced Settings");
+  assert.equal(harness.buttons[0]?.label, "Settings");
   harness.buttons[0]!.onClick();
   const steamAdvanced = harness.render(popup);
   assert.match(steamAdvanced, /<div hidden="" data-native-child-focus-disabled="true"><div>steam<\/div><\/div>/u);
@@ -274,7 +335,7 @@ test("Provider Settings embeds each provider's Advanced settings in the same nat
   assert.deepEqual(harness.calls, ["preserve"]);
 });
 
-test("Provider Settings handles native Back inside Advanced before closing and restores account focus", () => {
+test("Account setup handles Back inside Settings before closing and restores account focus", () => {
   const harness = settingsHarness();
   harness.exports.openDeckyNativeProviderSettingsModal({ initialProvider: "steam", onClose: () => harness.calls.push("restore focus") });
   const popup = cloneElement(harness.shown()!, {
@@ -296,7 +357,7 @@ test("Provider Settings handles native Back inside Advanced before closing and r
   assert.doesNotMatch(account, /<div hidden/u);
   assert.deepEqual(harness.advancedPanels, []);
   assert.equal(harness.dropdowns[0]?.selectedOption, "retroachievements");
-  assert.equal(harness.buttons[0]?.label, "Advanced Settings");
+  assert.equal(harness.buttons[0]?.label, "Settings");
   assert.deepEqual(harness.focusRequests, [harness.advancedGroup, harness.focusTarget]);
   assert.deepEqual(harness.calls, ["preserve"]);
 

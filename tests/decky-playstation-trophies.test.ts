@@ -213,7 +213,8 @@ test("PSN full-screen sign-in exchanges the callback once and returns to Quick A
 
   const unregister = registerDeckyPsnSignInRoute();
   t.after(unregister);
-  const connected = signInToPlayStation(viewer, () => true, () => navigation.push("restore-focus"));
+  const connected = signInToPlayStation(viewer, () => true, () => navigation.push("restore-focus"),
+    () => navigation.push("dismiss-account-dialog"));
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(browserBounds.at(-1), [21, 48, 812, 428]);
   // The host can still be scaling during the initial route transition.
@@ -229,7 +230,7 @@ test("PSN full-screen sign-in exchanges the callback once and returns to Quick A
   assert.deepEqual(exchanges, [[viewer, "current", "one-time"]]);
   assert.equal(events.size, 0);
   await new Promise(resolve => setTimeout(resolve, 0));
-  assert.deepEqual(navigation.splice(0), ["open-full-screen", "hide-qam", "back", "reopen-qam", "restore-focus"]);
+  assert.deepEqual(navigation.splice(0), ["dismiss-account-dialog", "open-full-screen", "hide-qam", "back", "reopen-qam", "restore-focus"]);
 
   const cancelled = signInToPlayStation(viewer, () => true);
   await new Promise(resolve => setImmediate(resolve));

@@ -31,12 +31,13 @@ export function DeckyAppearanceSettingsRow({ children, native = false, hint, wid
   </div>;
 }
 
-export function DeckyAppearanceSettingsDisclosure({ children, label, native, readExpanded, writeExpanded }: {
+export function DeckyAppearanceSettingsDisclosure({ children, label, native, readExpanded, writeExpanded, renderDisclosure }: {
   readonly children: ReactNode;
   readonly label: string;
   readonly native: boolean;
   readonly readExpanded: () => boolean;
   readonly writeExpanded: (expanded: boolean) => void;
+  readonly renderDisclosure?: (expanded: boolean, toggle: () => void) => ReactNode;
 }): JSX.Element {
   const [expanded, setExpanded] = useState(readExpanded);
   const toggle = () => {
@@ -45,7 +46,7 @@ export function DeckyAppearanceSettingsDisclosure({ children, label, native, rea
     setExpanded(next);
   };
   return <>
-    {native
+    {renderDisclosure ? renderDisclosure(expanded, toggle) : native
       ? <DeckyNativeProviderMenuButton label={label} expanded={expanded} onSelect={toggle} />
       : <PanelSectionRow>
         <div data-ac-qam-settings-disclosure>

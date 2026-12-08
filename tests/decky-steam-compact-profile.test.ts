@@ -216,7 +216,7 @@ test("provider and Steam use explicit native entry scopes without changing Retro
   assert.match(bootstrapSource, /index === 0 \? \{ elementRef: setProviderInitialFocusTarget \} : \{\}/u);
   assert.match(
     bootstrapSource,
-    /visibleProviders\.length === 0 \? \{ elementRef: setProviderInitialFocusTarget \} : \{\}/u,
+    /label=\{t\("qamAddProvider"\)\}[\s\S]*if \(noConfiguredProviders && element\) setProviderInitialFocusTarget\(element\)/u,
   );
 
   assert.match(

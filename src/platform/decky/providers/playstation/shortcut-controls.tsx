@@ -1,9 +1,8 @@
+import { toaster } from "@decky/api";
 import { ButtonItem, PanelSection, PanelSectionRow, ScrollPanel, TextField } from "@decky/ui";
-import { useEffect, useRef, useState, type ReactElement } from "react";
-import { DeckyQamSettingsGroup } from "../../decky-appearance-settings-row";
+import { useEffect, useState, type ReactElement } from "react";
 import { openNativeSteamAchievements } from "../../decky-native-achievement-jump";
 import { openDeckyStandardModal } from "../../decky-standard-modal";
-import { requestDeckySteamGamepadFocusAfterMount } from "../../decky-steam-gamepad-focus";
 import playStationLogo from "../../assets/achievement-badge/playstation.svg";
 import { readDeckySteamShortcutViewer } from "../../decky-steam-shortcut-metadata";
 import { formatNativeSteamNumber, nativeSteamText as t, type NativeSteamMessage } from "../../native-localization";
@@ -28,19 +27,21 @@ export function PsnPlayStationSymbol({ size = 23 }: { readonly size?: number }):
   }} />;
 }
 
-interface PsnAccountDropdownProps {
-  readonly native: boolean;
-  readonly renderDisclosure: (label: string, expanded: boolean, onToggle: () => void) => ReactElement;
+interface PsnAccountControlsProps {
+  readonly closeAccountDialog: () => void;
+  readonly restoreLauncher: () => void;
 }
 
-export function PsnAccountDropdown(props: PsnAccountDropdownProps): ReactElement | null {
+export function PsnAccountControls(props: PsnAccountControlsProps): ReactElement {
   const viewer = readDeckySteamShortcutViewer();
-  return viewer === undefined ? null : <PsnAccountField key={viewer} viewer={viewer} {...props} />;
+  return viewer === undefined
+    ? <p role="status">{t("psnConnectFailed")}</p>
+    : <PsnAccountField key={viewer} viewer={viewer} {...props} />;
 }
 
-function PsnAccountField({ viewer, native, renderDisclosure }: PsnAccountDropdownProps & { readonly viewer: string }): ReactElement {
-  const field = useRef<HTMLDivElement>(null);
-  const [expanded, setExpanded] = useState(false);
+function PsnAccountField({ viewer, closeAccountDialog, restoreLauncher }: PsnAccountControlsProps & {
+  readonly viewer: string;
+}): ReactElement {
   const [account, setAccount] = useState(() => readPsnAccount(viewer));
   const [expired, setExpired] = useState(() => psnNeedsReconnect(viewer));
   const [busy, setBusy] = useState(false);
@@ -52,20 +53,22 @@ function PsnAccountField({ viewer, native, renderDisclosure }: PsnAccountDropdow
     setExpired(psnNeedsReconnect(viewer));
   }), [viewer]);
 
-  useEffect(() => {
-    if (expanded) void loadPsnAccountStatus(viewer);
-  }, [expanded, viewer]);
+  useEffect(() => { void loadPsnAccountStatus(viewer); }, [viewer]);
 
   async function connect() {
     if (busy || readDeckySteamShortcutViewer() !== viewer) return;
     setBusy(true);
     setMessage(undefined);
+    let browserOpening = false;
     try {
-      const result = await signInToPlayStation(viewer, () => readDeckySteamShortcutViewer() === viewer, () => {
-        requestDeckySteamGamepadFocusAfterMount(field.current?.querySelector<HTMLElement>("[aria-expanded]"));
+      const result = await signInToPlayStation(viewer, () => readDeckySteamShortcutViewer() === viewer, restoreLauncher, () => {
+        browserOpening = true;
+        closeAccountDialog();
       });
-      if (result !== "cancelled") setMessage(result === "ok" ? "psnConnected" : "psnConnectFailed");
-    } finally { setBusy(false); }
+      if (result === "cancelled" || result === "ok") return;
+      if (browserOpening) toaster.toast({ title: "PlayStation", body: t("psnConnectFailed") });
+      else setMessage("psnConnectFailed");
+    } finally { if (!browserOpening) setBusy(false); }
   }
 
   async function disconnect() {
@@ -78,24 +81,17 @@ function PsnAccountField({ viewer, native, renderDisclosure }: PsnAccountDropdow
     } finally { setBusy(false); }
   }
 
-  return <div ref={field} style={{ width: "100%", minWidth: 0 }}>
-    {renderDisclosure(t("psnTrophies"), expanded, () => setExpanded(value => !value))}
-    {expanded && <div data-ac-qam-psn-account={native ? "steam" : "themed"}>
-      <DeckyQamSettingsGroup native={native}>
-        {account && <PanelSectionRow>
-          <div data-ac-qam-settings-status>{t("psnOnlineId")} · <strong>{account.onlineId}</strong></div>
-        </PanelSectionRow>}
-        {expired && <PanelSectionRow><div role="status" data-ac-qam-settings-status>{t("psnSessionExpired")}</div></PanelSectionRow>}
-        <div data-ac-qam-settings-actions>
-          <PanelSectionRow><ButtonItem layout="below" disabled={busy} onClick={() => void connect()}>
-            {t(account ? "psnReconnect" : "psnSignIn")}
-          </ButtonItem></PanelSectionRow>
-          {account && <PanelSectionRow><ButtonItem layout="below" disabled={busy} description={t("psnDisconnectHelp")}
-            onClick={() => void disconnect()}>{t("psnDisconnect")}</ButtonItem></PanelSectionRow>}
-        </div>
-        {(busy || message) && <PanelSectionRow><div role="status" data-ac-qam-settings-status>{t(busy ? "psnChecking" : message!)}</div></PanelSectionRow>}
-      </DeckyQamSettingsGroup>
-    </div>}
+  return <div data-ac-qam-psn-account style={{ width: "100%", minWidth: 0 }}>
+    {account && <PanelSectionRow>
+      <div>{t("psnOnlineId")} · <strong>{account.onlineId}</strong></div>
+    </PanelSectionRow>}
+    {expired && <PanelSectionRow><div role="status">{t("psnSessionExpired")}</div></PanelSectionRow>}
+    <PanelSectionRow><ButtonItem layout="below" disabled={busy} onClick={() => void connect()}>
+      {t(account ? "psnReconnect" : "psnSignIn")}
+    </ButtonItem></PanelSectionRow>
+    {account && <PanelSectionRow><ButtonItem layout="below" disabled={busy} description={t("psnDisconnectHelp")}
+      onClick={() => void disconnect()}>{t("psnDisconnect")}</ButtonItem></PanelSectionRow>}
+    {(busy || message) && <PanelSectionRow><div role="status">{t(busy ? "psnChecking" : message!)}</div></PanelSectionRow>}
   </div>;
 }
 
