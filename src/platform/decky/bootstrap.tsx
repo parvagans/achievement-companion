@@ -583,8 +583,6 @@ function ProviderLauncherCard({
   providerId,
   iconSrc,
   label,
-  statusLabel,
-  connected,
   ariaLabel,
   onClick,
   onFocused,
@@ -595,9 +593,7 @@ function ProviderLauncherCard({
   readonly providerId: ProviderId | "playstation" | "settings" | "news";
   readonly iconSrc: string | undefined;
   readonly label: string;
-  readonly connected?: boolean;
-  readonly statusLabel?: string;
-  readonly ariaLabel: string;
+  readonly ariaLabel?: string;
   readonly onClick: () => void;
   readonly onFocused?: () => void;
   readonly preferredFocus?: boolean;
@@ -605,7 +601,7 @@ function ProviderLauncherCard({
   readonly elementRef?: RefCallback<HTMLElement>;
 }): JSX.Element {
   if (native) return <DeckyNativeProviderMenuButton
-    label={label} ariaLabel={ariaLabel} description={statusLabel} iconSrc={iconSrc}
+    label={label} ariaLabel={ariaLabel} iconSrc={iconSrc}
     icon={providerId === "playstation" ? <PsnPlayStationSymbol /> : undefined}
     preferredFocus={preferredFocus} elementRef={elementRef} onFocused={onFocused} onSelect={onClick}
   />;
@@ -616,7 +612,7 @@ function ProviderLauncherCard({
     elementRef={elementRef}
     onFocused={onFocused}
     onSelect={onClick}
-    status={statusLabel === undefined ? undefined : { label: statusLabel, configured: connected === true }}
+    provider={providerId !== "settings" && providerId !== "news"}
     icon={iconSrc !== undefined ? <img alt="" src={iconSrc} /> : providerId === "news" ? (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -1738,9 +1734,6 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                             providerId={provider.id}
                             iconSrc={provider.iconSrc}
                             label={provider.label}
-                            connected={provider.connected}
-                            ariaLabel={t(provider.connected ? "qamProviderConfigured" : "qamProviderNeedsSetup", { provider: provider.label })}
-                            statusLabel={t(provider.connected ? "qamConfigured" : "qamSetUp")}
                             preferredFocus={index === 0}
                             onFocused={() => setProviderListHasReceivedFocus(true)}
                             {...(index === 0 ? { elementRef: setProviderInitialFocusTarget } : {})}
@@ -1752,9 +1745,6 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                           providerId="playstation"
                           iconSrc={undefined}
                           label="PlayStation"
-                          connected={psnStatus === "connected"}
-                          ariaLabel={t(psnStatus === "connected" ? "qamProviderConfigured" : "qamProviderNeedsSetup", { provider: "PlayStation" })}
-                          statusLabel={t(psnStatus === "connected" ? "qamConfigured" : "psnReconnect")}
                           preferredFocus={visibleProviders.length === 0}
                           onFocused={() => setProviderListHasReceivedFocus(true)}
                           elementRef={element => {

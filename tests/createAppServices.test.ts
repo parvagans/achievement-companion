@@ -3348,16 +3348,9 @@ test("provider setup, credential fields, and current compact profile routes stay
   );
   const providerMenuRow = readFileSync("src/platform/decky/decky-qam-provider-menu-row.tsx", "utf8");
   assert.match(compactBootstrapSource, /function ProviderLauncherCard\([\s\S]*<DeckyQamProviderMenuRow[\s\S]*onSelect=\{onClick\}/u);
-  assert.match(compactBootstrapSource, /statusLabel=\{t\(provider\.connected \? "qamConfigured" : "qamSetUp"\)\}/u);
   assert.match(providerMenuRow, /role=\{link \? "link" : "button"\}[\s\S]*onActivate=\{onSelect\}[\s\S]*onClick=\{onSelect\}/u);
-  assert.match(providerMenuRow, /\.ac-qam-menu-copy\s*\{[^}]*overflow-wrap: anywhere/u);
-  assert.match(providerMenuRow, /className="ac-qam-menu-status" data-configured=\{status\.configured\}/u);
-  assert.match(providerMenuRow, /data-configured="true"[^\n]*theme\.color\.success/u);
+  assert.match(providerMenuRow, /\.ac-qam-menu-label\s*\{[^}]*overflow-wrap: anywhere/u);
   assert.match(providerMenuRow, /:is\(\.gpfocus, :focus-visible\)/u);
-  assert.match(
-    readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
-    /ariaLabel=\{t\(provider\.connected \? "qamProviderConfigured" : "qamProviderNeedsSetup", \{ provider: provider\.label \}\)\}/u,
-  );
   assert.doesNotMatch(
     readFileSync("src/platform/decky/bootstrap.tsx", "utf8"),
     /No providers connected|1 provider connected|providers connected|connected dashboard/u,

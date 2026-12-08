@@ -31,14 +31,15 @@ test("the themed provider group preserves the Decky focus targets and controller
     label,
     preferredFocus,
     icon: null,
-    status: label === "Steam" ? { label: "Configured", configured: true } : undefined,
+    provider: label === "Steam",
     onSelect: () => opened.push(label),
   });
   const markup = renderToStaticMarkup(createElement(
     exports.DeckyQamProviderGroup as ElementType, { label: "Providers", palette: "ac-blue" },
     row("Steam", true), row("Add provider"),
   ));
-  assert.match(markup, /data-ac-qam-provider-list[\s\S]*Steam[\s\S]*Configured[\s\S]*Add provider/u);
+  assert.match(markup, /data-ac-qam-provider-list[\s\S]*aria-label="Steam"[\s\S]*data-ac-qam-provider-menu-row="provider"[\s\S]*Add provider/u);
+  assert.doesNotMatch(markup, /Configured|Set up|Reconnect|ac-qam-menu-status/u);
   assert.equal(controls[0]?.preferredFocus, true);
   assert.equal(controls[1]?.preferredFocus, false);
   controls[0]?.onActivate();

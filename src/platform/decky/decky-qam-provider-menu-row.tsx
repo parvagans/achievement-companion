@@ -10,7 +10,7 @@ interface ProviderMenuRowProps {
   readonly label: string;
   readonly ariaLabel?: string | undefined;
   readonly icon: ReactNode;
-  readonly status?: { readonly label: string; readonly configured: boolean } | undefined;
+  readonly provider?: boolean;
   readonly expanded?: boolean | undefined;
   readonly marker?: string | undefined;
   readonly link?: boolean;
@@ -37,7 +37,7 @@ export function DeckyQamMenuDivider(): JSX.Element {
 }
 
 export function DeckyQamProviderMenuRow({
-  label, ariaLabel, icon, status, expanded, marker, link, preferredFocus, elementRef, onFocused, onSelect,
+  label, ariaLabel, icon, provider, expanded, marker, link, preferredFocus, elementRef, onFocused, onSelect,
 }: ProviderMenuRowProps): JSX.Element {
   const handleFocus = (target: EventTarget | null): void => {
     if (target === null) return;
@@ -53,7 +53,7 @@ export function DeckyQamProviderMenuRow({
       preferredFocus={preferredFocus ?? false}
       aria-label={ariaLabel ?? label}
       aria-expanded={expanded}
-      data-ac-qam-provider-menu-row={status === undefined ? "action" : "provider"}
+      data-ac-qam-provider-menu-row={provider ? "provider" : "action"}
       data-ac-qam-support-action={link ? label : undefined}
       data-achievement-companion-plugin-settings-disclosure={marker === "settings" ? "true" : undefined}
       data-achievement-companion-updates-disclosure={marker === "updates" ? "true" : undefined}
@@ -63,18 +63,7 @@ export function DeckyQamProviderMenuRow({
       onGamepadFocus={event => handleFocus(event.currentTarget)}
     >
       <span className="ac-qam-menu-icon" aria-hidden="true">{icon}</span>
-      <span className="ac-qam-menu-copy">
-        <span className="ac-qam-menu-label">{label}</span>
-        {status === undefined ? null : (
-          <span className="ac-qam-menu-status" data-configured={status.configured}>
-            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
-              <circle cx="8" cy="8" r="6" stroke="currentColor" />
-              <path d={status.configured ? "m5 8 2 2 4-4" : "M8 5v3m0 2v1"} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            {status.label}
-          </span>
-        )}
-      </span>
+      <span className="ac-qam-menu-label">{label}</span>
       <svg className="ac-qam-menu-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
         <path d={expanded === undefined ? "m9 6 6 6-6 6" : expanded ? "m6 15 6-6 6 6" : "m6 9 6 6 6-6"}
           stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -128,25 +117,12 @@ export function DeckyQamProviderMenuStyles(): JSX.Element {
       color: ${theme.color.textSecondary};
     }
     [data-ac-qam-provider-settings] .ac-qam-menu-icon > :is(img, svg) { width: 20px; height: 20px; }
-    [data-ac-qam-provider-settings] .ac-qam-menu-copy {
-      display: grid;
+    [data-ac-qam-provider-settings] .ac-qam-menu-label {
       flex: 1;
-      gap: 2px;
       min-width: 0;
       overflow-wrap: anywhere;
-    }
-    [data-ac-qam-provider-settings] .ac-qam-menu-label {
       font: ${theme.type.weight.strong} ${theme.type.compact.title}px/1.25 ${theme.type.fontFamily};
     }
-    [data-ac-qam-provider-settings] .ac-qam-menu-status {
-      display: flex;
-      align-items: center;
-      gap: ${theme.space.xs}px;
-      color: ${theme.color.textSecondary};
-      font: ${theme.type.weight.medium} ${theme.type.compact.body}px/1.2 ${theme.type.fontFamily};
-    }
-    [data-ac-qam-provider-settings] .ac-qam-menu-status > svg { flex: none; color: ${theme.color.warning}; }
-    [data-ac-qam-provider-settings] .ac-qam-menu-status[data-configured="true"] > svg { color: ${theme.color.success}; }
     [data-ac-qam-provider-settings] .ac-qam-menu-chevron { flex: none; color: ${theme.color.textSecondary}; }
     ${settingsCard}, ${settingsGroup} {
       display: grid;
@@ -217,7 +193,6 @@ export function DeckyQamProviderMenuStyles(): JSX.Element {
       --ac-provider-display: "AC Chakra Petch", "AC IBM Plex Sans", system-ui, sans-serif;
       --ac-provider-type-label: 600 0.8125rem/1.2 var(--ac-provider-display);
       --ac-provider-type-subhead: 700 1.0625rem/1.3 var(--ac-provider-text);
-      --ac-provider-type-caption: 500 0.8125rem/1.35 var(--ac-provider-text);
       display: grid;
       gap: 0.5rem;
       min-width: 0;
@@ -297,22 +272,10 @@ export function DeckyQamProviderMenuStyles(): JSX.Element {
       height: 1.5rem;
       object-fit: contain;
     }
-    ${menu} [data-ac-qam-provider-list] .ac-qam-menu-copy { gap: 0.125rem; }
     ${menu} [data-ac-qam-provider-list] .ac-qam-menu-label {
       color: var(--ac-provider-ink);
       font: var(--ac-provider-type-subhead);
     }
-    ${menu} [data-ac-qam-provider-list] .ac-qam-menu-status {
-      color: var(--ac-provider-ink-soft);
-      font: var(--ac-provider-type-caption);
-      gap: 0.25rem;
-    }
-    ${menu} [data-ac-qam-provider-list] .ac-qam-menu-status > svg {
-      width: 0.875rem;
-      height: 0.875rem;
-      color: var(--ac-provider-warning);
-    }
-    ${menu} [data-ac-qam-provider-list] .ac-qam-menu-status[data-configured="true"] > svg { color: var(--ac-provider-success); }
     ${menu} [data-ac-qam-provider-list] .ac-qam-menu-chevron {
       width: 1.25rem;
       height: 1.25rem;
