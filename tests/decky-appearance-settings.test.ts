@@ -106,8 +106,7 @@ test("native appearance dropdowns and toggles retain their primitives, guard and
   const [bootstrap, shared] = await Promise.all(["bootstrap.tsx", "decky-shared-appearance-settings.tsx"].map((file) => readFile(new URL(`../src/platform/decky/${file}`, import.meta.url), "utf8")));
   assert.match(bootstrap, /label=\{t\("qamThemeSettings"\)\}[\s\S]*label=\{t\("qamBadgeSettings"\)\}/);
   assert.match(bootstrap, /<DeckyAppearanceSettingsRow native=\{native\} hint=\{[^\n]+><ToggleField/);
-  assert.match(bootstrap, /\{themeSettingsExpanded \? <DeckyQamSettingsGroup>\s*<ThemeDropdown[^>]*\/>\s*<div data-ac-qam-settings-actions><DeckyResetAppearanceButton compact \/><\/div>\s*<\/DeckyQamSettingsGroup> : null\}/);
-  assert.match(bootstrap, /\{themeSettingsExpanded \? <>\s*<ThemeDropdown[^>]* native[^>]*\/>\s*<DeckyResetAppearanceButton compact native /);
+  assert.match(bootstrap, /<DeckyModalScroll kind="plugin-settings">[\s\S]*readExpanded=\{readDeckyThemeSettingsExpanded\}[^>]*>\s*<ThemeDropdown[^>]* native \/>\s*<DeckyResetAppearanceButton compact native \/>/u);
   assert.doesNotMatch(bootstrap, /width: 124px|<select/);
   assert.match(shared, /<DeckySettingsDropdown appearance/);
   let guardCalls = 0;

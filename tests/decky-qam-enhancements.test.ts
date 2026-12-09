@@ -90,7 +90,7 @@ test("pinned viewer shows real provider counts, bounded content, metadata and is
   assert.match(html, /Steam \(1\)/u);
   assert.match(html, /RetroAchievements \(0\)/u);
   assert.ok(html.includes("Game One") && html.includes("Real achievement") && html.includes("Actual description"));
-  assert.match(html, /height:220px;overflow-y:auto/u);
+  assert.match(html, /data-ac-modal-scroll-cue="none" aria-hidden="true"/u);
   assert.doesNotMatch(html, />View in Achievements</u);
   harness.controls.find((control) => control.onOKActionDescription === "Unpin").onActivate();
   assert.deepEqual(harness.removed, [[pin, "a"]]);

@@ -2,7 +2,7 @@ import { formatNativeSteamNumber } from "./native-localization";
 import { routerHook } from "@decky/api";
 import { afterPatch, appDetailsClasses, applyHookStubs, beforePatch, callOriginal, createModuleMapping, createReactTreePatcher, findInReactTree, findModuleByExport, findModuleExport, Navigation, removeHookStubs, replacePatch, Tabs, type Patch } from "@decky/ui";
 import { createElement, Fragment, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactElement } from "react";
-import type { EmulatorToastConsole, RetroAchievementsAchievementMode } from "@core/settings";
+import { ACHIEVEMENT_CLIPS_AVAILABLE, type EmulatorToastConsole, type RetroAchievementsAchievementMode } from "@core/settings";
 import { DECKY_GAME_PAGE_ACHIEVEMENT_ROUTE_PATTERN } from "./decky-game-page-achievement-route";
 import {
   disposeDeckyNativeRetroAchievementsProjection,
@@ -529,7 +529,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   const runningAchievements = new Map<number, RunningAchievements>();
   const emulatorToasts = new Map<number, { shortcut: RunningToastShortcut; stop?: () => void }>();
   let toastMode = readDeckySettings().emulatorToastMode;
-  let clipCaptureEnabled = readDeckySettings().achievementClips.mode !== "off";
+  let clipCaptureEnabled = ACHIEVEMENT_CLIPS_AVAILABLE && readDeckySettings().achievementClips.mode !== "off";
   const gameLifetimeStates = new Map<number, boolean>();
   const pendingRunningStarts = new Set<number>();
   let overlayDetailsPatched = false;
@@ -1464,7 +1464,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     toastLaunchConfig.settingsChanged();
     const settings = readDeckySettings();
     const nextMode = settings.emulatorToastMode;
-    const nextClipCaptureEnabled = settings.achievementClips.mode !== "off";
+    const nextClipCaptureEnabled = ACHIEVEMENT_CLIPS_AVAILABLE && settings.achievementClips.mode !== "off";
     const toastModeChanged = nextMode !== toastMode;
     if (!toastModeChanged && nextClipCaptureEnabled === clipCaptureEnabled) return;
     toastMode = nextMode;

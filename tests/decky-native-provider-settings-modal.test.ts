@@ -119,6 +119,12 @@ function settingsHarness({ showFails = false } = {}) {
     saves.push({ provider, config, draft });
     return { saved: true, userMessage: "Provider settings saved." };
   };
+  const ScrollPanel = (props: FocusableProps & { readonly style?: { readonly maxHeight?: string } }) =>
+    createElement("div", {
+      "data-native-scroll-height": props.style?.maxHeight,
+      "data-native-scroll-flow": props["flow-children"],
+    }, props.children);
+  const modalScroll = loadLocalComponent("src/platform/decky/decky-modal-scroll.tsx", { "@decky/ui": { ScrollPanel } }).exports;
   const { exports } = loadLocalComponent("src/platform/decky/decky-native-provider-settings-modal.tsx", {
     "@decky/ui": {
       DialogButton(props: { readonly children: ReactNode; readonly onClick: () => void; readonly "aria-pressed"?: boolean }) {
@@ -130,11 +136,7 @@ function settingsHarness({ showFails = false } = {}) {
           ...(props["aria-pressed"] === undefined ? {} : { selected: props["aria-pressed"] }) });
         return createElement("button", null, props.children);
       },
-      ScrollPanel: (props: FocusableProps & { readonly style?: { readonly maxHeight?: string } }) =>
-        createElement("div", {
-          "data-native-scroll-height": props.style?.maxHeight,
-          "data-native-scroll-flow": props["flow-children"],
-        }, props.children),
+      ScrollPanel,
       Focusable: forwardRef<HTMLDivElement, FocusableProps>((props, ref) => {
         if (props["data-ac-provider-advanced-settings"]) {
           if (typeof ref === "function") ref(advancedGroup);
@@ -153,6 +155,7 @@ function settingsHarness({ showFails = false } = {}) {
       },
     },
     react: { useLayoutEffect, useRef, useState },
+    "./decky-modal-scroll": modalScroll,
     "./decky-app-services": { clearDeckyRetroAchievementsRelatedGameIndex },
     "./decky-full-screen-settings-page": {
       DeckyFullScreenSettingsPage({ embeddedAdvanced }: { embeddedAdvanced: boolean }) {
@@ -196,7 +199,7 @@ function settingsHarness({ showFails = false } = {}) {
   });
 
   return {
-    exports, offered, calls, dropdowns, forms, buttons, formSavers, saves, advancedPanels,
+    exports, modalScroll, offered, calls, dropdowns, forms, buttons, formSavers, saves, advancedPanels,
     advancedGroup, focusTarget, focusRequests,
     shown: () => shown,
     nativeConfirm: () => nativeConfirm,
@@ -252,20 +255,20 @@ test("Add provider opens a three-provider chooser and Back returns one step befo
   harness.buttons[2]!.onClick();
   assert.match(harness.render(popup), /PlayStation account controls/u);
   assert.deepEqual(harness.forms, []);
-  harness.nativeConfirm()!.onCancel();
+  popup.props.onCancel();
   harness.render(popup);
   assert.deepEqual(harness.calls, ["preserve"]);
   harness.buttons[1]!.onClick();
   harness.render(popup);
   assert.deepEqual(harness.forms, [{ provider: "steam", native: true }]);
-  harness.nativeConfirm()!.onCancel();
+  popup.props.onCancel();
   harness.render(popup);
   harness.buttons[0]!.onClick();
   harness.render(popup);
   assert.deepEqual(harness.forms, [{ provider: "retroachievements", native: true }]);
-  harness.nativeConfirm()!.onCancel();
+  popup.props.onCancel();
   harness.render(popup);
-  harness.nativeConfirm()!.onCancel();
+  popup.props.onCancel();
   assert.deepEqual(harness.calls, ["preserve", "unregister", "close", "release", "restore focus"]);
 });
 
@@ -276,7 +279,10 @@ test("Provider Settings opens configured providers' settings directly in one nat
   });
   const popup = harness.shown()!;
   assert.equal(popup.props.strTitle, "Provider Settings");
-  assert.match(harness.render(popup), /Steam advanced/u);
+  const steamSettings = harness.render(popup);
+  assert.match(steamSettings, /Steam advanced/u);
+  assert.match(steamSettings, /data-native-scroll-height="clamp\(72px, calc\(100dvh - 340px\), 344px\)"/u);
+  assert.match(steamSettings, /data-ac-modal-scroll-cue="none" aria-hidden="true"/u);
   assert.deepEqual(harness.forms, []);
   assert.deepEqual(harness.dropdowns, []);
   assert.deepEqual(harness.buttons.map(({ label, selected }) => [label, selected]), [["Steam", true], ["PlayStation", false]]);
@@ -289,6 +295,16 @@ test("Provider Settings opens configured providers' settings directly in one nat
   assert.equal(harness.offered.length, 1);
   harness.nativeConfirm()!.onCancel();
   assert.deepEqual(harness.calls, ["preserve", "unregister", "close", "release", "restore focus"]);
+});
+
+test("Provider Settings points down while more content remains and up at the end", () => {
+  const cue = settingsHarness().modalScroll.getDeckyModalScrollCue;
+  assert.equal(cue({ clientHeight: 180, scrollHeight: 180, scrollTop: 0 }), undefined);
+  assert.equal(cue({ clientHeight: 0, scrollHeight: 420, scrollTop: 0 }), undefined);
+  assert.equal(cue({ clientHeight: 180, scrollHeight: 420, scrollTop: 0 }), "down");
+  assert.equal(cue({ clientHeight: 180, scrollHeight: 420, scrollTop: 120 }), "down");
+  assert.equal(cue({ clientHeight: 180, scrollHeight: 420, scrollTop: 239.5 }), "up");
+  assert.equal(cue({ clientHeight: 180, scrollHeight: 420, scrollTop: 240 }), "up");
 });
 
 test("Provider Settings offers account setup when no provider is configured", () => {

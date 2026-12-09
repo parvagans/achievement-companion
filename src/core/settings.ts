@@ -33,6 +33,8 @@ export const NATIVE_STEAM_LANGUAGE_OPTIONS = ["auto", "en", "de", "es", "pl", "r
 export type NativeSteamLanguage = (typeof NATIVE_STEAM_LANGUAGE_OPTIONS)[number];
 export const EMULATOR_TOAST_MODES = ["off", "ac", "steam"] as const;
 export type EmulatorToastMode = (typeof EMULATOR_TOAST_MODES)[number];
+// Keep the preview hidden and capture suspended while the recorder is being redesigned.
+export const ACHIEVEMENT_CLIPS_AVAILABLE = false;
 export const ACHIEVEMENT_CLIP_MODES = ["off", "all", "completion"] as const;
 export const ACHIEVEMENT_CLIP_BEFORE_SECONDS = [10, 20, 30, 45, 60] as const;
 export const ACHIEVEMENT_CLIP_AFTER_SECONDS = [0, 5, 10, 15] as const;

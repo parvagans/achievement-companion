@@ -60,9 +60,11 @@ export interface DeckyCompactSettingsDestination {
   readonly providerId: ProviderId;
 }
 
-export type DeckyNativeProviderMenuDestination =
-  | { readonly kind: "provider-menu"; readonly page: "hub"; readonly returnFocus?: "appearance" | "updates" }
-  | { readonly kind: "provider-menu"; readonly page: "appearance" | "updates" };
+export type DeckyNativeProviderMenuDestination = {
+  readonly kind: "provider-menu";
+  readonly page: "hub";
+  readonly returnFocus?: "plugin-settings";
+};
 
 export type DeckyCompactNavigationDestination =
   | { readonly kind: "provider-chooser" }
@@ -132,9 +134,7 @@ export function getDeckyCompactParentDestination(
     case "provider-chooser":
       return undefined;
     case "provider-menu":
-      return destination.page === "hub"
-        ? providerChooser
-        : { kind: "provider-menu", page: "hub", returnFocus: destination.page };
+      return providerChooser;
     case "provider-dashboard":
       return providerChooser;
     case "settings":

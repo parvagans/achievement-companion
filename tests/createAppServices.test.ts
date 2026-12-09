@@ -3315,11 +3315,11 @@ test("provider setup, credential fields, and current compact profile routes stay
   assert.match(steamCompactProfileSource, /<DeckyCompactCalendarDisclosure[\s\S]*<CompactActivityCalendar/u);
   assert.match(steamCompactProfileSource, /getQamActivityCalendarLegendStyle\(\)/u);
   assert.match(steamCompactProfileSource, /getQamActivityCalendarLegendCellStyle\(level\)/u);
-  assert.match(steamCompactProfileSource, /<SectionHeader title="Recent Activity" \/>[\s\S]*<RecentAchievementItem/u);
+  assert.match(steamCompactProfileSource, /<SectionHeader title=\{showStats \? t\("qamHomeRecentUnlocks"\) : "Recent Activity"\}[^>]*\/>[\s\S]*visibleAchievements.map\(\(unlock\) => renderUnlock\(unlock\)\)/u);
   assert.match(steamCompactProfileSource, /ariaLabel="View all recent Steam achievements"[\s\S]*onOpenAchievementHistory/u);
-  assert.match(steamCompactProfileSource, /<SectionHeader title="Recently Played" \/>[\s\S]*<RecentlyPlayedItem/u);
+  assert.match(steamCompactProfileSource, /<SectionHeader title=\{showStats \? t\("qamHomeContinue"\) : "Recently Played"\}[^>]*\/>[\s\S]*<RecentlyPlayedItem/u);
   assert.match(steamCompactProfileSource, /ariaLabel="View all Steam games"[\s\S]*onOpenCompletionProgress/u);
-  assert.match(steamCompactProfileSource, /onActivate=\{\(\) => onOpenAchievementDetail\(\{ game: recentUnlock\.game, achievement: recentUnlock\.achievement \}\)\}/u);
+  assert.match(steamCompactProfileSource, /onActivate=\{\(\) => onOpenAchievementDetail\(\{ game, achievement \}\)\}/u);
   assert.match(steamCompactProfileSource, /onActivate=\{\(\) => onOpenGameDetail\(game\)\}/u);
   assert.match(raCompactProfileSource, /export function DeckyRetroAchievementsCompactProfile/u);
   assert.match(
@@ -3327,11 +3327,11 @@ test("provider setup, credential fields, and current compact profile routes stay
     /<DeckyCompactProfileHeader[\s\S]*onActivate=\{onOpenProfile\}[\s\S]*targetProps=\{targetProps\(\{ kind: "profile" \}\)\}/u,
   );
   assert.doesNotMatch(raCompactProfileSource, />Open Profile Full-Screen</u);
-  assert.match(raCompactProfileSource, /<DeckyCompactUpNextCard[\s\S]*<Section title="RA Overview">/u);
+  assert.match(raCompactProfileSource, /<DeckyCompactUpNextCard[\s\S]*<Section home=\{!nativeTheme\} title=\{nativeTheme \? "RA Overview" : t\("qamRaOverview"\)\}>/u);
   assert.match(raCompactProfileSource, /<DeckyCompactCalendarDisclosure[\s\S]*entryTargetProps=\{targetProps\(\{ kind: "calendar-entry" \}\)\}[\s\S]*targetProps=\{\(day\) => targetProps\(\{ kind: "calendar-day", day \}\)\}/u);
-  assert.match(raCompactProfileSource, /<Section title="Recent Activity">[\s\S]*<RecentAchievementRow[\s\S]*onOpenAchievementHistory/u);
-  assert.match(raCompactProfileSource, /<Section title="Recently Played">[\s\S]*<RecentlyPlayedRow[\s\S]*onOpenCompletionProgress/u);
-  assert.doesNotMatch(raCompactProfileSource, /<CompactAction label="RetroAchievements Settings"|onOpenSettings/u);
+  assert.match(raCompactProfileSource, /<RecentAchievementRow[\s\S]*<Section home title=\{t\("qamHomeRecentUnlocks"\)\}>[\s\S]*onOpenAchievementHistory/u);
+  assert.match(raCompactProfileSource, /<RecentlyPlayedRow[\s\S]*<Section home title=\{t\("qamHomeContinue"\)\}[\s\S]*onOpenCompletionProgress/u);
+  assert.match(raCompactProfileSource, /<CompactAction home label=\{t\("qamSettings"\)\} onActivate=\{onOpenSettings\}/u);
   assert.match(raCompactProfileSource, /raRecipes\.compactProfile\.footer/u);
   assert.match(raCompactProfileSource, /refreshText = refreshedAt/u);
   assert.match(compactBootstrapSource, /useDeckyCompactNavigation\(\)/u);
@@ -3475,34 +3475,22 @@ test("provider setup, credential fields, and current compact profile routes stay
   assert.equal(resolveSteamApiKeyForSave(""), undefined);
 });
 
-test("compact provider menu nests native theme and badge settings under a session-retained plugin disclosure", () => {
+test("compact provider menu opens native plugin settings and retains native controls", () => {
   const source = readFileSync("src/platform/decky/bootstrap.tsx", "utf8");
   const popupGuardSource = readFileSync("src/platform/decky/decky-compact-dropdown-popup-guard.ts", "utf8");
 
-  assert.match(
-    source,
-    /const \[pluginSettingsExpanded, setPluginSettingsExpanded\] = useState\(\s*readDeckyPluginSettingsExpanded,\s*\)/u,
-  );
-  assert.match(source, /writeDeckyPluginSettingsExpanded\(nextExpanded\)/u);
-  assert.match(
-    source,
-    /const \[gamePageBadgeSettingsExpanded, setGamePageBadgeSettingsExpanded\] = useState\(\s*readDeckyGamePageBadgeSettingsExpanded,\s*\)/u,
-  );
-  assert.match(source, /writeDeckyGamePageBadgeSettingsExpanded\(nextExpanded\)/u);
+  assert.match(source, /openDeckyStandardModal\(\{\s*title: t\("qamPluginSettings"\)[\s\S]*preserveCompactSession: true[\s\S]*renderContent: \(\) => <PluginSettingsModalContent/u);
   assert.match(popupGuardSource, /function useDeckyCompactDropdownPopupGuard\(\)/u);
   assert.match(popupGuardSource, /releasePopupRef\.current = beginDeckyCompactPopup\(\)/u);
   assert.match(source, /onMenuWillOpen=\{openGuardedMenu\}/u);
-  assert.match(source, /<PluginSettingsDisclosure[\s\S]*expanded=\{pluginSettingsExpanded\}/u);
   assert.match(
     source,
-    /<DeckyQamMenuDivider \/>[\s\S]*label=\{t\("qamProviderSettings"\)\}[\s\S]*<PluginSettingsDisclosure[\s\S]*<\/Focusable>[\s\S]*<\/ProviderMenuSectionRow>/u,
+    /<DeckyQamMenuDivider \/>[\s\S]*label=\{t\("qamProviderSettings"\)\}[\s\S]*label=\{t\("qamPluginSettings"\)\}[\s\S]*onSelect=\{\(\) => openPluginSettings/u,
   );
   const providerMenuRow = readFileSync("src/platform/decky/decky-qam-provider-menu-row.tsx", "utf8");
   assert.match(providerMenuRow, /data-ac-qam-menu-divider role="separator" aria-orientation="horizontal"/u);
   assert.match(providerMenuRow, /aria-expanded=\{expanded\}/u);
-  assert.match(source, /label = t\(kind === "updates" \? "qamUpdates" : "qamPluginSettings"\)/u);
-  assert.match(source, /ariaLabel=\{t\(expanded \? "qamDisclosureExpanded" : "qamDisclosureCollapsed", \{ label \}\)\}/u);
-  assert.match(source, /<Field[\s\S]*label=\{t\("qamThemeSettings"\)\}[\s\S]*<Field[\s\S]*label=\{t\("qamBadgeSettings"\)\}/u);
+  assert.match(source, /<DeckyModalScroll kind="plugin-settings">[\s\S]*label=\{t\("qamThemeSettings"\)\}[\s\S]*label=\{t\("qamBadgeSettings"\)\}[\s\S]*<DeckyUpdateSettingsPanel compact native/u);
   const themeDropdownSource = source.slice(source.indexOf("function ThemeDropdown"), source.indexOf("function getGamePageBadgeLabelStyle"));
   assert.doesNotMatch(themeDropdownSource, /description=/u);
   assert.match(themeDropdownSource, /childrenContainerWidth="max"/u);
@@ -3520,7 +3508,6 @@ test("compact provider menu nests native theme and badge settings under a sessio
   assert.match(source, /\/\/ \{ data: "ac-dune", label: "Dune" \}/u);
   assert.match(source, /\/\/ \{ data: "ac-pocket-lcd", label: "Pocket LCD" \}/u);
   assert.match(source, /\/\/ \{ data: "ac-steam-decky", label: "Steam\/Decky" \}/u);
-  assert.match(source, /data-achievement-companion-plugin-settings-card="true"/u);
   assert.match(providerMenuRow, /const settingsGroup = `\$\{menu\} \[data-ac-qam-settings-group\]`/u);
   assert.match(providerMenuRow, /data-achievement-companion-plugin-settings-disclosure=\{marker === "settings"/u);
   assert.match(source, /<DeckyEmulatorToastSettingsDisclosure settings=\{settings\}/u);
@@ -3538,7 +3525,7 @@ test("compact provider menu nests native theme and badge settings under a sessio
     source,
     /function getGamePageBadgeLabelStyle\(disabled = false\)[\s\S]*steamTheme\.color\.textPrimary/u,
   );
-  assert.match(source, /pluginSettingsExpanded \? \([\s\S]*gamePageBadgeSettingsExpanded \? <DeckyQamSettingsGroup><GamePageBadgeSettingsFields settings=\{settings\}/u);
+  assert.match(source, /readExpanded=\{readDeckyGamePageBadgeSettingsExpanded\}[\s\S]*<GamePageBadgeSettingsFields settings=\{settings\} native/u);
   assert.match(source, /function GamePageBadgeSettingsFields[\s\S]*qamShowGameBadge/u);
   assert.match(
     source,

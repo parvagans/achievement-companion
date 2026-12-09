@@ -13,7 +13,6 @@ import {
 } from "react";
 import {
   DropdownItem,
-  Field,
   Focusable,
   Navigation as DeckyNavigation,
   NavEntryPositionPreferences,
@@ -22,6 +21,7 @@ import {
   ToggleField,
 } from "@decky/ui";
 import {
+  ACHIEVEMENT_CLIPS_AVAILABLE,
   GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_OPTIONS,
   GAME_PAGE_ACHIEVEMENT_BADGE_POSITION_OPTIONS,
   GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_OPTIONS,
@@ -89,19 +89,15 @@ import { readDeckySettings, saveDeckySettings, useDeckySettings } from "./decky-
 import { DeckyEmulatorToastSettingsDisclosure } from "./decky-emulator-toast-settings";
 import { DeckyAchievementClipsButton, DeckyAchievementClipSettings } from "./decky-achievement-clips-menu";
 import { nativeSteamText as t, type NativeSteamMessage } from "./native-localization";
-import { DeckyAppearanceSettingsDisclosure, DeckyAppearanceSettingsRow, DeckyAppearanceSettingsRowsStyle, DeckyQamSettingsGroup, renderAppearanceDropdownValue } from "./decky-appearance-settings-row";
+import { DeckyAppearanceSettingsDisclosure, DeckyAppearanceSettingsRow, renderAppearanceDropdownValue } from "./decky-appearance-settings-row";
 import { DeckyResetAppearanceButton } from "./decky-reset-appearance-button";
 import {
-  readDeckyPluginSettingsExpanded,
-  writeDeckyPluginSettingsExpanded,
   readDeckyThemeSettingsExpanded,
   writeDeckyThemeSettingsExpanded,
   readDeckyGamePageBadgeSettingsExpanded,
   writeDeckyGamePageBadgeSettingsExpanded,
   readDeckyLanguageSettingsExpanded,
   writeDeckyLanguageSettingsExpanded,
-  readDeckyUpdatesExpanded,
-  writeDeckyUpdatesExpanded,
 } from "./decky-provider-menu-session-state";
 import {
   DeckyCompactPillActionGroup,
@@ -166,6 +162,8 @@ import { PsnPlayStationSymbol } from "./providers/playstation/shortcut-controls"
 import { loadPsnAccountStatus, psnNeedsReconnect, readPsnAccount, subscribePsnAccount } from "./providers/playstation/library";
 import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
 import { openDeckyNativeProviderSettingsModal, type SettingsProvider } from "./decky-native-provider-settings-modal";
+import { DeckyModalScroll } from "./decky-modal-scroll";
+import { openDeckyStandardModal } from "./decky-standard-modal";
 import { achievementCompanionThemeUsesDarkText } from "./decky-theme-palette";
 import { getDeckyGamePageAchievementBadgeColorPreview } from "./decky-game-page-achievement-badge-colors";
 import githubInvertocatBlackUrl from "./assets/brand/github-invertocat-black.svg";
@@ -305,23 +303,25 @@ function getChooserPillGroupStyle(): CSSProperties {
   };
 }
 
-function PluginSettingsDisclosure({
-  expanded,
-  onToggle,
-  kind = "plugin",
-}: {
-  readonly expanded: boolean;
-  readonly onToggle: () => void;
-  readonly kind?: "plugin" | "updates";
-}): JSX.Element {
-  const label = t(kind === "updates" ? "qamUpdates" : "qamPluginSettings");
-  return <DeckyQamProviderMenuRow label={label} ariaLabel={t(expanded ? "qamDisclosureExpanded" : "qamDisclosureCollapsed", { label })}
-    marker={kind === "plugin" ? "settings" : "updates"}
-    expanded={expanded} onSelect={onToggle} icon={
-    kind === "updates" ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" />
-    </svg> : <QamSettingsMenuIcon />
-  } />;
+function PluginSettingsModalContent(): JSX.Element {
+  const settings = useDeckySettings();
+  return <DeckyModalScroll kind="plugin-settings">
+    <PanelSection>
+      <DeckyAppearanceSettingsDisclosure native label={t("qamThemeSettings")}
+        readExpanded={readDeckyThemeSettingsExpanded} writeExpanded={writeDeckyThemeSettingsExpanded}>
+        <ThemeDropdown selectedTheme={settings.theme} native />
+        <DeckyResetAppearanceButton compact native />
+      </DeckyAppearanceSettingsDisclosure>
+      <DeckyAppearanceSettingsDisclosure native label={t("qamBadgeSettings")}
+        readExpanded={readDeckyGamePageBadgeSettingsExpanded} writeExpanded={writeDeckyGamePageBadgeSettingsExpanded}>
+        <GamePageBadgeSettingsFields settings={settings} native />
+      </DeckyAppearanceSettingsDisclosure>
+      <DeckyEmulatorToastSettingsDisclosure settings={settings} native />
+      {ACHIEVEMENT_CLIPS_AVAILABLE && <DeckyAchievementClipSettings preferences={settings.achievementClips} native />}
+      <NativeSteamLanguageSettings value={settings.nativeSteamLanguage} native />
+    </PanelSection>
+    <PanelSection title={t("qamUpdates")}><DeckyUpdateSettingsPanel compact native /></PanelSection>
+  </DeckyModalScroll>;
 }
 
 function QamSettingsMenuIcon(): JSX.Element {
@@ -1409,7 +1409,8 @@ function DeckyBootstrapStateBridge(): JSX.Element {
   useEffect(() => {
     if (psnViewer !== undefined) void loadPsnAccountStatus(psnViewer);
   }, [psnViewer]);
-  const legacyThemeSettingsEntry = useRef<HTMLDivElement>(null);
+  const pluginSettingsEntry = useRef<HTMLElement | null>(null);
+  const shouldRestorePluginSettings = useRef(false);
   const [providerChooserFocusRequest, setProviderChooserFocusRequest] = useState(
     () => shouldRequestDeckyProviderInitialFocus(compactNavigation) ? 1 : 0,
   );
@@ -1422,8 +1423,9 @@ function DeckyBootstrapStateBridge(): JSX.Element {
       if (nativeProviderMenu && (previous.kind === "provider-menu" || !wasNative)) {
         return requestDeckySteamGamepadFocusAfterMount(nativeSettingsEntry.current);
       }
-      if (!nativeProviderMenu && previous.kind === "provider-menu") {
-        return requestDeckySteamGamepadFocusAfterMount(legacyThemeSettingsEntry.current);
+      if (!nativeProviderMenu && shouldRestorePluginSettings.current) {
+        shouldRestorePluginSettings.current = false;
+        return requestDeckySteamGamepadFocusAfterMount(pluginSettingsEntry.current);
       }
     }
     if (
@@ -1482,30 +1484,6 @@ function DeckyBootstrapStateBridge(): JSX.Element {
   }, [compactNavigation]);
   const [detailScrollResetNonce, setDetailScrollResetNonce] = useState(0);
   const [providerListHasReceivedFocus, setProviderListHasReceivedFocus] = useState(false);
-  const [pluginSettingsExpanded, setPluginSettingsExpanded] = useState(
-    readDeckyPluginSettingsExpanded,
-  );
-  const [updatesExpanded, setUpdatesExpanded] = useState(readDeckyUpdatesExpanded);
-  const [themeSettingsExpanded, setThemeSettingsExpanded] = useState(
-    readDeckyThemeSettingsExpanded,
-  );
-  const toggleThemeSettings = (): void => {
-    const expanded = !readDeckyThemeSettingsExpanded();
-    writeDeckyThemeSettingsExpanded(expanded);
-    setThemeSettingsExpanded(expanded);
-  };
-  const [gamePageBadgeSettingsExpanded, setGamePageBadgeSettingsExpanded] = useState(
-    readDeckyGamePageBadgeSettingsExpanded,
-  );
-  const returnToLegacyAppearance = (theme: AchievementCompanionTheme): void => {
-    if (theme === "ac-steam-decky" || readDeckySettings().theme !== theme ||
-      readDeckyCompactNavigation() !== compactNavigation) return;
-    setPluginSettingsExpanded(true);
-    writeDeckyPluginSettingsExpanded(true);
-    setThemeSettingsExpanded(true);
-    writeDeckyThemeSettingsExpanded(true);
-    setDeckyCompactNavigation({ kind: "provider-chooser" });
-  };
   const providerInitialFocusTargetRef = useRef<HTMLElement | null>(null);
   const providerConfigsSignature = `${providerConfigs.retroAchievements?.username ?? ""}:${providerConfigs.retroAchievements?.hasApiKey ? 1 : 0}:${providerConfigs.steam?.steamId64 ?? ""}:${providerConfigs.steam?.hasApiKey ? 1 : 0}`;
   const enabledProviders = useMemo(() => getDeckyProviderOptions(providerConfigs), [providerConfigs]);
@@ -1519,6 +1497,21 @@ function DeckyBootstrapStateBridge(): JSX.Element {
       .filter((id): id is SettingsProvider => id === "retroachievements" || id === "steam");
     if (psnStatus !== "disconnected") settingsProviders.push("playstation");
     openDeckyNativeProviderSettingsModal({ settingsProviders, onClose });
+  };
+  const openPluginSettings = (restoreLauncher: () => void): void => {
+    openDeckyStandardModal({
+      title: t("qamPluginSettings"), closeLabel: t("close"), viewportSafe: true, preserveCompactSession: true,
+      renderContent: () => <PluginSettingsModalContent />,
+      onClose: () => {
+        const isNative = readDeckySettings().theme === "ac-steam-decky";
+        if (nativeProviderMenu === isNative) restoreLauncher();
+        else if (isNative) setDeckyCompactNavigation({ kind: "provider-menu", page: "hub", returnFocus: "plugin-settings" });
+        else {
+          shouldRestorePluginSettings.current = true;
+          setDeckyCompactNavigation({ kind: "provider-chooser" });
+        }
+      },
+    });
   };
   const ProviderMenuSection = nativeProviderMenu ? PanelSection : Fragment;
   const ProviderMenuSectionRow = nativeProviderMenu ? PanelSectionRow : Fragment;
@@ -1692,29 +1685,16 @@ function DeckyBootstrapStateBridge(): JSX.Element {
         <>
           {compactNavigation.kind === "provider-menu" ? (
             <DeckyNativeProviderMenuPage destination={compactNavigation} onBack={returnFromCompactDestination}
-              onOpenPage={page => setDeckyCompactNavigation({ kind: "provider-menu", page })}
               onProviderSettings={openProviderSettings}
+              onPluginSettings={openPluginSettings}
               onOpenLatestRelease={openDeckyLatestRelease}
               onOpenGitHub={() => DeckyNavigation.NavigateToExternalWeb(ACHIEVEMENT_COMPANION_GITHUB_URL)}
               onOpenKoFi={() => DeckyNavigation.NavigateToExternalWeb(ACHIEVEMENT_COMPANION_KOFI_URL)}
-              appearance={<>
-                <PanelSection>
-                  <DeckyNativeProviderMenuButton label={t("qamThemeSettings")} expanded={themeSettingsExpanded} onSelect={toggleThemeSettings} />
-                  {themeSettingsExpanded ? <>
-                    <ThemeDropdown selectedTheme={settings.theme} native onThemeSaved={returnToLegacyAppearance} />
-                    <DeckyResetAppearanceButton compact native onReset={() => returnToLegacyAppearance(readDeckySettings().theme)} />
-                  </> : null}
-                </PanelSection>
-                <PanelSection title={t("qamGamePageBadge")}><GamePageBadgeSettingsFields settings={settings} native /></PanelSection>
-                <PanelSection><DeckyEmulatorToastSettingsDisclosure settings={settings} native /></PanelSection>
-                <PanelSection><DeckyAchievementClipSettings preferences={settings.achievementClips} native /></PanelSection>
-                <PanelSection><NativeSteamLanguageSettings value={settings.nativeSteamLanguage} native /></PanelSection>
-              </>}
             />
           ) : selectedProviderId === undefined ? (
             <TopAlignedScrollViewport scrollKey="providers">
               <div ref={providerMenuLayoutRef} data-ac-qam-provider-settings={!nativeProviderMenu ? "true" : undefined}>
-                {!nativeProviderMenu ? <><DeckyQamProviderMenuStyles /><DeckyAppearanceSettingsRowsStyle /></> : null}
+                {!nativeProviderMenu ? <DeckyQamProviderMenuStyles /> : null}
                 <ProviderMenuSection>
                   <ProviderMenuSectionRow>
                     <Focusable
@@ -1772,12 +1752,14 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                             strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>}
                         />
                       </DeckyQamProviderGroup>
-                      {nativeProviderMenu ? <DeckyAchievementClipsButton native /> : <>
-                        <DeckyQamMenuDivider />
-                        <DeckyQamProviderGroup label={t("clipsTitle")} palette={settings.theme}>
-                          <DeckyAchievementClipsButton />
-                          <DeckyAchievementClipSettings preferences={settings.achievementClips} />
-                        </DeckyQamProviderGroup>
+                      {nativeProviderMenu ? (ACHIEVEMENT_CLIPS_AVAILABLE && <DeckyAchievementClipsButton native />) : <>
+                        {ACHIEVEMENT_CLIPS_AVAILABLE && <>
+                          <DeckyQamMenuDivider />
+                          <DeckyQamProviderGroup label={t("clipsTitle")} palette={settings.theme}>
+                            <DeckyAchievementClipsButton />
+                            <DeckyAchievementClipSettings preferences={settings.achievementClips} />
+                          </DeckyQamProviderGroup>
+                        </>}
                         <DeckyQamMenuDivider />
                         <DeckyQamProviderGroup label={t("qamSettings")} palette={settings.theme}>
                           <ProviderLauncherCard
@@ -1789,56 +1771,9 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                             onFocused={() => setProviderListHasReceivedFocus(true)}
                             onClick={() => openProviderSettings(() => requestDeckySteamGamepadFocusAfterMount(providerSettingsEntry.current))}
                           />
-                          <PluginSettingsDisclosure
-                            expanded={pluginSettingsExpanded}
-                            onToggle={() => {
-                              setPluginSettingsExpanded((expanded) => {
-                                const nextExpanded = !expanded;
-                                writeDeckyPluginSettingsExpanded(nextExpanded);
-                                return nextExpanded;
-                              });
-                            }}
-                          />
-                          {pluginSettingsExpanded ? (
-                          <div data-achievement-companion-plugin-settings-card="true">
-                            <PanelSectionRow>
-                              <div data-ac-qam-settings-disclosure>
-                                <Field
-                                  ref={legacyThemeSettingsEntry}
-                                  label={t("qamThemeSettings")}
-                                  {...{ "aria-expanded": themeSettingsExpanded }}
-                                  focusable
-                                  highlightOnFocus
-                                  onActivate={toggleThemeSettings}
-                                ><span aria-hidden="true">{themeSettingsExpanded ? "▴" : "▾"}</span></Field>
-                              </div>
-                            </PanelSectionRow>
-                            {themeSettingsExpanded ? <DeckyQamSettingsGroup>
-                              <ThemeDropdown selectedTheme={settings.theme} />
-                              <div data-ac-qam-settings-actions><DeckyResetAppearanceButton compact /></div>
-                            </DeckyQamSettingsGroup> : null}
-                            <PanelSectionRow>
-                              <div data-ac-qam-settings-disclosure>
-                                <Field
-                                  label={t("qamBadgeSettings")}
-                                  {...{ "aria-expanded": gamePageBadgeSettingsExpanded }}
-                                  focusable
-                                  highlightOnFocus
-                                  onActivate={() => {
-                                    setGamePageBadgeSettingsExpanded((expanded) => {
-                                      const nextExpanded = !expanded;
-                                      writeDeckyGamePageBadgeSettingsExpanded(nextExpanded);
-                                      return nextExpanded;
-                                    });
-                                  }}
-                                ><span aria-hidden="true">{gamePageBadgeSettingsExpanded ? "▴" : "▾"}</span></Field>
-                              </div>
-                            </PanelSectionRow>
-                            {gamePageBadgeSettingsExpanded ? <DeckyQamSettingsGroup><GamePageBadgeSettingsFields settings={settings} /></DeckyQamSettingsGroup> : null}
-                            <DeckyEmulatorToastSettingsDisclosure settings={settings} />
-                            <NativeSteamLanguageSettings value={settings.nativeSteamLanguage} />
-                          </div>
-                          ) : null}
+                          <DeckyQamProviderMenuRow label={t("qamPluginSettings")} icon={<QamSettingsMenuIcon />}
+                            elementRef={element => { pluginSettingsEntry.current = element; }}
+                            onSelect={() => openPluginSettings(() => requestDeckySteamGamepadFocusAfterMount(pluginSettingsEntry.current))} />
                         </DeckyQamProviderGroup>
                         <DeckyQamMenuDivider />
                         <DeckyQamProviderGroup label={t("qamAbout")} palette={settings.theme}>
@@ -1850,17 +1785,6 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                             onFocused={() => setProviderListHasReceivedFocus(true)}
                             onClick={openDeckyLatestRelease}
                           />
-                          <PluginSettingsDisclosure
-                            kind="updates"
-                            expanded={updatesExpanded}
-                            onToggle={() => setUpdatesExpanded((expanded) => {
-                              writeDeckyUpdatesExpanded(!expanded);
-                              return !expanded;
-                            })}
-                          />
-                          {updatesExpanded ? <DeckyQamSettingsGroup>
-                            <DeckyUpdateSettingsPanel compact />
-                          </DeckyQamSettingsGroup> : null}
                           <QamSupportActions theme={settings.theme} />
                         </DeckyQamProviderGroup>
                       </>}

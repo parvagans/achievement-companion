@@ -2,6 +2,7 @@ import { DialogButton, DropdownItem, Focusable, Navigation, ScrollPanel } from "
 import { useLayoutEffect, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
 import { clearDeckyRetroAchievementsRelatedGameIndex } from "./decky-app-services";
 import { DeckyFullScreenSettingsPage } from "./decky-full-screen-settings-page";
+import { DeckyModalScroll, deckyModalScrollNavigationProps, getDeckyModalTabStyle } from "./decky-modal-scroll";
 import { readDeckySettings } from "./decky-settings";
 import { openDeckyStandardModal } from "./decky-standard-modal";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
@@ -18,10 +19,8 @@ export type SettingsProvider = "retroachievements" | "steam" | "playstation";
 
 // Leave room for Steam’s overlay padding, dialog title, and fixed Close action.
 const accountScrollProps = {
+  ...deckyModalScrollNavigationProps,
   style: { minHeight: 0, maxHeight: "clamp(100px, calc(100dvh - 290px), 360px)" } satisfies CSSProperties,
-  "flow-children": "column",
-  scrollPaddingTop: 8,
-  scrollPaddingBottom: 8,
 };
 
 const providerOptions = [
@@ -50,6 +49,7 @@ export function DeckyNativeProviderSettingsModalContent({
   const previousProvider = useRef<SettingsProvider>();
   const configs = useDeckyProviderConfigs();
   const providerTabs = settingsProviders !== undefined && settingsProviders.length > 0;
+  const showScrollCue = providerTabs || advanced;
 
   const backToAccount = (): void => {
     restoreToggleFocus.current = true;
@@ -109,11 +109,10 @@ export function DeckyNativeProviderSettingsModalContent({
       data-ac-provider-settings-tabs style={{ display: "flex", gap: "0.5rem", marginBottom: "0.5rem" }}>
       {providerOptions.filter(({ data }) => settingsProviders.includes(data)).map(({ data, label }) => <DialogButton
         key={data} focusable preferredFocus={data === initialProvider} aria-pressed={data === provider}
-        style={{ flex: "1 1 0", minWidth: 0, margin: 0, minHeight: "2.75rem", padding: "0.5rem", whiteSpace: "normal",
-          overflowWrap: "anywhere", boxShadow: data === provider ? "inset 0 -2px currentColor" : undefined }}
+        style={getDeckyModalTabStyle(data === provider)}
         onClick={() => setProvider(data)}>{label}</DialogButton>)}
     </Focusable> : null}
-    <ScrollPanel key={providerTabs ? provider : undefined} {...accountScrollProps} data-ac-provider-account-scroll="true">
+    <DeckyModalScroll key={providerTabs ? provider : undefined} kind="provider-settings" showCue={showScrollCue}>
       {providerTabs ? null : chooseProvider ? <>
         <h3>{providerOptions.find(option => option.data === provider)?.label}</h3>
         {!advanced && <DialogButton ref={chooserBackButton} focusable onClick={backToChooser}>{t("qamChooseProvider")}</DialogButton>}
@@ -149,7 +148,7 @@ export function DeckyNativeProviderSettingsModalContent({
           : <DeckyRetroAchievementsProviderSettingsPage embeddedAdvanced providerId={provider}
             onBack={backToAccount} onRebuildSubsetIndex={clearDeckyRetroAchievementsRelatedGameIndex} />}
       </Focusable>}
-    </ScrollPanel>
+    </DeckyModalScroll>
   </>;
 }
 
