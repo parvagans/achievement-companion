@@ -18,6 +18,7 @@ releases/
 docs/
 !docs/
 docs/*
+/docs/xbox-360-gaming-mode-recording-plan.md
 !docs/native-steam-localization-plan.md
 !docs/retroachievements-data-reliability.md
 !docs/qam-design-b.md

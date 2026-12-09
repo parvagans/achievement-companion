@@ -1,14 +1,15 @@
 import { DialogButton, Focusable, Navigation } from "@decky/ui";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode, type SyntheticEvent } from "react";
 import type { AchievementClip } from "./decky-achievement-clips";
-import { achievementClipToastWindow, renderAchievementClipToast, replayToastBottomFraction } from "./decky-achievement-clip-toast";
+import { achievementClipToastWindow, readAchievementClipPlaybackTime, renderAchievementClipToast, replayToastBottomFraction,
+  type ClipPlaybackClock } from "./decky-achievement-clip-toast";
 import { findRecordingExport } from "./decky-steam-recording";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
 import { nativeSteamText as t } from "./native-localization";
 
 type ClipSource = { loader: unknown; fnGetManifest: (id: string) => string };
 type ClipProvider = ComponentType<ClipSource & { mode: "Clips"; children: ReactNode }>;
-interface ClipPlayback {
+interface ClipPlayback extends ClipPlaybackClock {
   SetVideoElement(video: HTMLVideoElement | null): void;
   TogglePlayPause(): void;
 }
@@ -103,8 +104,12 @@ function RecordingVideo({ clip, usePlayback, onError, actions }: {
     return () => { active = false; };
   }, [clip]);
   function syncToast({ currentTarget }: SyntheticEvent<HTMLVideoElement>): void {
-    const timeMs = currentTarget.currentTime * 1_000;
-    setShowToast(!currentTarget.seeking && !currentTarget.ended && toast !== undefined && timeMs >= toast.startMs && timeMs < toast.endMs);
+    if (currentTarget.seeking || currentTarget.ended || toast === undefined) {
+      setShowToast(false);
+      return;
+    }
+    const timeMs = readAchievementClipPlaybackTime(playback, currentTarget.currentTime);
+    setShowToast(timeMs !== undefined && timeMs >= toast.startMs && timeMs < toast.endMs);
   }
   return <>
     <div style={{ position: "relative", marginInline: "auto", width: `min(100%, 68vh, ${38 * aspectRatio}vh)` }}>

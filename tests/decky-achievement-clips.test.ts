@@ -26,6 +26,17 @@ test("the clip toast follows the saved playback clock and is clipped to the avai
   assert.equal(clipToast.achievementClipToastWindow({ ...clip, replayToast: false }), undefined);
 });
 
+test("the clip player's coordinator resolves native media timestamps against the saved clip", () => {
+  const clock = {
+    GetCurrentPlaybackGlobalMS: () => ({ nGlobalOffsetMS: 11_818 }),
+    GetGlobalMSPlaytime: () => ({ valMS: 11_000 }),
+  };
+  assert.equal(clipToast.readAchievementClipPlaybackTime(clock, 180.276), 11_818);
+  assert.equal(clipToast.readAchievementClipPlaybackTime({ ...clock, GetCurrentPlaybackGlobalMS: () => null }, 180.276), 11_000);
+  assert.equal(clipToast.readAchievementClipPlaybackTime({ GetCurrentPlaybackGlobalMS: () => null }, 180.276), undefined);
+  assert.equal(clipToast.readAchievementClipPlaybackTime({}, 11.818), 11_818);
+});
+
 test("the recording warning distinguishes Steam's Off setting from an unknown setting", t => {
   const runtime = globalThis as { DFL?: unknown };
   const old = runtime.DFL;

@@ -5,6 +5,24 @@ import { emulatorToastDurationMs } from "./providers/emulator-achievement-toast"
 export const replayToastWidthFraction = 0.39;
 export const replayToastBottomFraction = 0.08;
 
+export interface ClipPlaybackClock {
+  GetCurrentPlaybackGlobalMS?(): { readonly nGlobalOffsetMS?: number } | null | undefined;
+  GetGlobalMSPlaytime?(): { readonly valMS?: number | null } | null | undefined;
+}
+
+export function readAchievementClipPlaybackTime(clock: ClipPlaybackClock, mediaTimeSeconds: number): number | undefined {
+  // Steam's MediaSource keeps the gameplay timestamps. In Clips mode the
+  // coordinator maps them to the saved clip's zero-based timeline.
+  const liveOffset = clock.GetCurrentPlaybackGlobalMS?.()?.nGlobalOffsetMS;
+  if (typeof liveOffset === "number" && Number.isFinite(liveOffset)) return liveOffset;
+  const displayOffset = clock.GetGlobalMSPlaytime?.()?.valMS;
+  if (typeof displayOffset === "number" && Number.isFinite(displayOffset)) return displayOffset;
+  if (!clock.GetCurrentPlaybackGlobalMS && !clock.GetGlobalMSPlaytime && Number.isFinite(mediaTimeSeconds)) {
+    return mediaTimeSeconds * 1_000;
+  }
+  return undefined;
+}
+
 interface ReplayAchievement {
   readonly title: string;
   readonly gamerscore: number;
