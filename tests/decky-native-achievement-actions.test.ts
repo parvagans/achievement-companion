@@ -48,6 +48,7 @@ function fixture() {
     },
     "./decky-game-overview-preferences": {
       useDeckyGameOverviewPreferences: (provider: string, gameId: string) => ({
+        pinnedAchievementIds: pinned ? ["12"] : [],
         canPin: true, pinnedAchievement: pinned ? { achievementId: "12" } : undefined,
         togglePinnedAchievement: (id: string, mode: string) => { toggles.push([provider, gameId, id, mode]); pinned = !pinned; },
       }),
@@ -150,7 +151,7 @@ test("native rows use the Y fallback only outside Steam's own pin panel", () => 
   const { exports } = loadLocalComponent("src/platform/decky/decky-native-achievement-actions.tsx", {
     "@decky/ui": { GamepadButton: { OPTIONS: 4 } },
     "./decky-game-overview-preferences": {
-      readPinnedAchievement: () => saved,
+      isAchievementPinned: (_target: unknown, id: string) => saved?.achievementId === id,
       pinAchievement(_target: unknown, achievementId: string) { saved = { achievementId }; notifyPinChanged(); },
       unpinAchievement() { saved = undefined; notifyPinChanged(); },
       subscribeToPinnedAchievementChanges(callback: () => void) { notifyPinChanged = callback; return () => {}; },

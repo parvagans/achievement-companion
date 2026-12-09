@@ -643,6 +643,15 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     return { providerId: "steam", accountId: account.steamId64, gameId: String(appId), achievementId: row.strID, mode: "both" };
   }
 
+  function readConsolePinScope(appId: number, viewer: string, source: LocalTrophyProvider | undefined,
+    projection: { readonly titleId?: string; readonly setId?: string } | undefined): Omit<NativeAchievementPinTarget, "achievementId" | "mode"> | undefined {
+    if (source === undefined || viewer !== currentSteamViewer()) return undefined;
+    const binding = source === "psn" ? readPsnBinding(appId, viewer) : undefined;
+    if (source === "psn" && binding === undefined) return undefined;
+    const identity = binding === undefined ? projection?.titleId ?? projection?.setId : `${binding.account}:${binding.npwr}:${binding.service}`;
+    return identity === undefined ? undefined : { providerId: source, accountId: `${viewer}:${identity}`, gameId: String(appId) };
+  }
+
   function installNativeRaPinning(): void {
     if (nativeRaPinningPatched) return;
     try {
@@ -670,6 +679,13 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
           && isCurrentLibraryAchievementListPage(appId)
           && runtime.friendStore?.currentUserSteamID?.ConvertTo64BitString?.() === viewer
           ? getProjection(appId) : undefined,
+        readConsoleModel: (appId, viewer) => isCurrentLocalAchievementList(appId, viewer) && activePage !== undefined
+          ? readLocalLibraryModel(activePage) : undefined,
+        readConsoleScope: (appId, viewer) => {
+          const source = activePage?.trophySource;
+          return source !== undefined && source !== "retroachievements" && isCurrentLocalAchievementList(appId, viewer)
+            ? readConsolePinScope(appId, viewer, source, source === "psn" ? undefined : localTrophyProviders[source].read(appId)) : undefined;
+        },
         resolveTarget: resolveNativePinTarget,
         readSubsets: readLibraryAchievementSets,
         onOpen: loadLibraryAchievementSets,
@@ -743,11 +759,20 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     if (overlayPinningPatched) return;
     try {
       const patch = installNativeRaOverlayAchievementPinning({
-        isShortcut: (appId) => !disposed && runningAchievements.has(appId)
-          && runningAchievements.get(appId)?.local === undefined,
+        isShortcut: (appId) => !disposed && runningAchievements.has(appId),
         readAccountRevision: () => getDeckyAccountRevision("retroachievements"),
         readProjection: (appId, viewer) => viewer === runtime.friendStore?.currentUserSteamID?.ConvertTo64BitString?.()
           ? readRunningProjection(appId) : undefined,
+        readConsoleModel: (appId, viewer) => {
+          const session = runningAchievements.get(appId);
+          return session !== undefined && viewer === currentSteamViewer() ? readRunningLocalModel(session) : undefined;
+        },
+        readConsoleScope: (appId, viewer) => {
+          const session = runningAchievements.get(appId);
+          const projection = session === undefined ? undefined : readRunningLocalProjection(session);
+          const identity = projection !== undefined && ("titleId" in projection || "setId" in projection) ? projection : undefined;
+          return readConsolePinScope(appId, viewer, session?.local?.provider, identity);
+        },
         resolveTarget: (appId, row) => {
           const projection = readRunningProjection(appId);
           return projection === undefined ? undefined : resolveNativePinTarget(appId, row, projection);

@@ -108,7 +108,7 @@ function AchievementModalContent({ providerId, gameId, achievementId, onViewGame
 
   const currentSnapshot = enrichment !== undefined && enrichment.source === snapshot ? enrichment.enriched : snapshot;
   const model = currentSnapshot === undefined ? undefined : buildDeckyAchievementModalModel(currentSnapshot, achievementId, readDeckySettings().retroAchievementsAchievementMode);
-  const isPinned = providerId === "steam" ? preferences.steamPinIds?.includes(achievementId) === true : preferences.pinnedAchievement?.achievementId === achievementId;
+  const isPinned = preferences.pinnedAchievementIds.includes(achievementId);
   const selectedAchievement = currentSnapshot?.achievements.find((achievement) => achievement.achievementId === achievementId);
   const canPin = preferences.canPin && selectedAchievement !== undefined && !isAchievementCompleteForPin(selectedAchievement, readDeckySettings().retroAchievementsAchievementMode);
   const pinLabel = providerId === "steam" ? isPinned ? "Unpin in Steam" : "Pin in Steam" : isPinned ? "Remove from Up Next" : "Set as Up Next";

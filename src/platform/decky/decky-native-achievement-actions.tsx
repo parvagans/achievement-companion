@@ -2,7 +2,7 @@ import { nativeSteamText as t } from "./native-localization";
 import { afterPatch, createModuleMapping, GamepadButton, type GamepadEvent, type Patch } from "@decky/ui";
 import { cloneElement, createElement, Fragment, isValidElement, useCallback, useLayoutEffect, useRef, type ReactElement, type ReactNode, type Ref } from "react";
 import type { RetroAchievementsAchievementMode } from "@core/settings";
-import { pinAchievement, readPinnedAchievement, subscribeToPinnedAchievementChanges, unpinAchievement, useDeckyGameOverviewPreferences } from "./decky-game-overview-preferences";
+import { isAchievementPinned, pinAchievement, subscribeToPinnedAchievementChanges, unpinAchievement, useDeckyGameOverviewPreferences } from "./decky-game-overview-preferences";
 import { createUpNextPinToggleAction } from "./decky-up-next-pin-action";
 import { nativeRaPinSetter, readNativeRowNavigationNode } from "./decky-native-achievement-navigation-node";
 import { openNativeSteamAchievements, restoreNativeAchievementJumpReturn } from "./decky-native-achievement-jump";
@@ -13,7 +13,7 @@ export interface NativeAchievementRow {
 }
 
 export interface NativeAchievementPinTarget {
-  readonly providerId: "steam" | "retroachievements";
+  readonly providerId: "steam" | "retroachievements" | "rpcs3" | "shadps4" | "xenia" | "psn";
   readonly accountId: string;
   readonly gameId: string;
   readonly achievementId: string;
@@ -37,7 +37,7 @@ function NativeAchievementPinControl({ control, target, validate }: {
   const preferences = useDeckyGameOverviewPreferences(target.providerId, target.gameId);
   if (!preferences.canPin || control.props["onOptionsButton"] != null || control.props["onOptionsActionDescription"] != null) return control;
   const pinned = target.providerId === "steam" ? preferences.steamPinIds?.includes(target.achievementId) === true
-    : preferences.pinnedAchievement?.achievementId === target.achievementId;
+    : preferences.pinnedAchievementIds.includes(target.achievementId);
   const action = createUpNextPinToggleAction(target.achievementId, pinned, (id) => {
     if (validate()) preferences.togglePinnedAchievement(id, target.mode);
   }, target.providerId);
@@ -293,7 +293,7 @@ export function observeNativeQueryAchievementActions(document: Document, getAppI
     const focused = focusedTarget();
     const previous = focused?.node.m_Properties;
     if (focused === undefined || previous === undefined || focused.node.GetActiveActionDescriptions()?.[button] != null) return;
-    const pinned = readPinnedAchievement(focused.target)?.achievementId === focused.target.achievementId;
+    const pinned = isAchievementPinned(focused.target, focused.target.achievementId);
     const description = t(pinned ? "unpin" : "pin");
     const next = { ...previous, actionDescriptionMap: { ...previous.actionDescriptionMap, [button]: { value: description } } };
     focused.node.SetProperties(next);
@@ -313,7 +313,7 @@ export function observeNativeQueryAchievementActions(document: Document, getAppI
     const previous = installed.target;
     if (target.providerId !== previous.providerId || target.accountId !== previous.accountId || target.gameId !== previous.gameId
       || target.achievementId !== previous.achievementId || target.mode !== previous.mode) return;
-    const pinned = readPinnedAchievement(target)?.achievementId === target.achievementId;
+    const pinned = isAchievementPinned(target, target.achievementId);
     createUpNextPinToggleAction(target.achievementId, pinned, id => {
       if (pinned) unpinAchievement(target, id);
       else pinAchievement(target, id, target.mode);

@@ -1,12 +1,13 @@
 import { afterPatch, beforePatch, findModuleExport, type Patch } from "@decky/ui";
 import { cloneElement, createElement, Fragment, isValidElement, useEffect, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
-import { pinAchievement, readPinnedAchievement, unpinAchievement, useSavedPinnedAchievements } from "./decky-game-overview-preferences";
+import { isAchievementPinned, pinAchievement, unpinAchievement, usePinnedAchievementsForAccounts, useSavedPinnedAchievements } from "./decky-game-overview-preferences";
 import { mapNativeChildren, wrapNativeRenderer, type NativeAchievementPinTarget, type NativeAchievementRow } from "./decky-native-achievement-actions";
 import { nativeRaPinSetter } from "./decky-native-achievement-navigation-node";
 import type { NativeRetroAchievementsProjection } from "./decky-native-retroachievements-projection";
 import type { NativeRaAchievementSet } from "./decky-native-ra-achievement-sets";
 import { DECKY_VIEWPORT_DIAGNOSTICS } from "./decky-viewport-diagnostics-build";
 import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
+import type { NativeSteamAchievements } from "./decky-native-steam-achievement-types";
 
 const MY_ACHIEVEMENTS_PATH = "/library/app/:appid/achievements/my";
 const EMPTY_SETS: readonly NativeRaAchievementSet[] = [];
@@ -42,6 +43,8 @@ interface PinningOptions {
     keepGlobalStats?: boolean;
   }[];
   readProjection(appId: number, viewer: string): NativeRetroAchievementsProjection | undefined;
+  readConsoleModel?(appId: number, viewer: string): NativeSteamAchievements | undefined;
+  readConsoleScope?(appId: number, viewer: string): Omit<NativeAchievementPinTarget, "achievementId" | "mode"> | undefined;
   readSubsets?(base: NativeRetroAchievementsProjection): readonly NativeRaAchievementSet[] | undefined;
   onOpen?(base: NativeRetroAchievementsProjection, viewer: string): void;
   resolveTarget(appId: number, row: NativeAchievementRow): NativeAchievementPinTarget | undefined;
@@ -58,44 +61,63 @@ function createNativeRaPinPanel(options: PinningOptions) {
   function RaPinPanel({ panel, appId, viewer }: { panel: Element; appId: number; viewer: string }): ReactElement {
     const readProjection = () => options.readProjection(appId, viewer);
     const projection = useSyncExternalStore(options.subscribe, readProjection, readProjection);
+    const readConsoleModel = () => options.readConsoleModel?.(appId, viewer);
+    const consoleModel = useSyncExternalStore(options.subscribe, readConsoleModel, readConsoleModel);
+    const consoleScope = consoleModel === undefined ? undefined : options.readConsoleScope?.(appId, viewer);
     const { pins } = useSavedPinnedAchievements();
+    const consolePins = usePinnedAchievementsForAccounts(consoleScope === undefined ? {} : { [consoleScope.providerId]: consoleScope.accountId });
     const readSubsets = () => projection === undefined ? EMPTY_SETS : options.readSubsets?.(projection) ?? EMPTY_SETS;
     const subsets = useSyncExternalStore(options.subscribe, readSubsets, readSubsets);
     const accountRevision = options.readAccountRevision();
     useEffect(() => {
       if (projection !== undefined) options.onOpen?.(projection, viewer);
     }, [projection, viewer]);
-    if (projection === undefined) return panel;
+    if (projection === undefined && (consoleModel === undefined || consoleScope === undefined)) return panel;
 
-    const displayedGameIds = new Set([projection.raGameId, ...subsets.map(set => set.projection.raGameId)]);
-    const relevantPins = pins.filter(pin => pin.providerId === "retroachievements" && displayedGameIds.has(pin.gameId));
+    const displayedGameIds = new Set(projection === undefined ? [] : [projection.raGameId, ...subsets.map(set => set.projection.raGameId)]);
+    const availableConsoleIds = new Set(consoleModel?.vecUnachieved.map(row => row.strID));
+    const resolve = (apiName: string): NativeAchievementPinTarget | undefined => {
+      if (consoleScope !== undefined && availableConsoleIds.has(apiName)) {
+        return { ...consoleScope, achievementId: apiName, mode: "both" };
+      }
+      const target = options.resolveTarget(appId, { strID: apiName, bAchieved: false });
+      return target?.providerId === "retroachievements" && displayedGameIds.has(target.gameId) ? target : undefined;
+    };
+    const relevantPins = consoleScope === undefined
+      ? pins.filter(pin => pin.providerId === "retroachievements" && displayedGameIds.has(pin.gameId))
+      : consolePins.filter(pin => pin.gameId === consoleScope.gameId);
     const displayedPins = new Map<string, NativeAchievementPinTarget>();
     for (const pin of relevantPins) {
-      const apiName = "ra:" + pin.achievementId;
-      const target = options.resolveTarget(appId, { strID: apiName, bAchieved: false });
+      const apiName = pin.providerId === "retroachievements" ? `ra:${pin.achievementId}` : pin.achievementId;
+      const target = resolve(apiName);
       if (target?.providerId === pin.providerId && target.gameId === pin.gameId && target.accountId === pin.accountId) {
         displayedPins.set(apiName, target);
       }
     }
 
     const pinnedNames = Array.from(displayedPins.keys());
-    const setPinnedAchievements = Object.assign((names: readonly string[]) => {
+    const setPinnedAchievements = Object.assign((next: readonly string[] | ((previous: string[]) => readonly string[])) => {
       if (options.readAccountRevision() !== accountRevision || readProjection() !== projection || readSubsets() !== subsets
-        || !Array.isArray(names)) return;
+        || readConsoleModel() !== consoleModel) return;
+      const liveScope = options.readConsoleScope?.(appId, viewer);
+      if (consoleScope !== undefined && (liveScope?.providerId !== consoleScope.providerId
+        || liveScope.accountId !== consoleScope.accountId || liveScope.gameId !== consoleScope.gameId)) return;
 
-      const added = names.filter(name => !displayedPins.has(name));
-      if (added.length === 1 && typeof added[0] === "string") {
-        const target = options.resolveTarget(appId, { strID: added[0], bAchieved: false });
-        if (target?.providerId !== "retroachievements" || !displayedGameIds.has(target.gameId)) return;
-        const expectedPin = relevantPins.find(pin => pin.gameId === target.gameId && pin.accountId === target.accountId);
-        if (readPinnedAchievement(target)?.achievementId === expectedPin?.achievementId) {
-          pinAchievement(target, target.achievementId, target.mode);
-        }
-      } else if (added.length === 0) {
-        const removed = pinnedNames.filter(name => !names.includes(name));
-        const target = removed.length === 1 ? displayedPins.get(removed[0]!) : undefined;
-        if (target !== undefined) unpinAchievement(target, target.achievementId);
+      const current = pinnedNames.filter(name => {
+        const target = displayedPins.get(name)!;
+        return isAchievementPinned(target, target.achievementId);
+      });
+      const names = typeof next === "function" ? next(current) : next;
+      if (!Array.isArray(names) || names.some(name => typeof name !== "string")) return;
+      const requested = new Set(names);
+      const added = Array.from(requested).filter(name => !displayedPins.has(name)).map(name => resolve(name));
+      if (added.some(target => target === undefined)) return;
+      for (const target of added.reverse()) {
+        if (target !== undefined && !isAchievementPinned(target, target.achievementId)) pinAchievement(target, target.achievementId, target.mode);
       }
+      displayedPins.forEach((target, name) => {
+        if (!requested.has(name) && isAchievementPinned(target, target.achievementId)) unpinAchievement(target, target.achievementId);
+      });
     }, { [nativeRaPinSetter]: true });
     return cloneElement(panel, { pinnedAchievements: pinnedNames, setPinnedAchievements });
   }

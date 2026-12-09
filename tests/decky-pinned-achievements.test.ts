@@ -252,14 +252,17 @@ test("the native Y handler pins once, unpins once, updates shared state, and ign
   assert.equal(createUpNextPinAction({ achievement: row("complete", { isUnlocked: true }) }, "both", () => assert.fail()), undefined);
 });
 
-test("pins persist across recreation, replace exactly one per provider/game/account, and unpin independently", () => {
+test("pins persist across recreation and additional pins unpin independently", () => {
   const disk = storage(); const store = createGameOverviewPreferencesStore(disk);
   const scopes = [scope, { ...scope, gameId: "2" }, { ...scope, providerId: "retroachievements" }, { ...scope, accountId: "another-account" }];
   for (const [index, identity] of scopes.entries()) assert.equal(store.pinAchievement(identity, String(index + 1), "hardcore"), true);
   assert.equal(store.pinAchievement(scope, "replacement"), true);
   const restarted = createGameOverviewPreferencesStore(disk);
   assert.deepEqual(restarted.readPinnedAchievement(scope), { achievementId: "replacement", completionMode: "both" });
+  assert.deepEqual(restarted.readPinnedAchievements(scope).map(({ achievementId }) => achievementId), ["replacement", "1"]);
   assert.equal(Object.keys(restarted.read().pinnedAchievements).length, 4);
+  restarted.unpinAchievement(scope, "1");
+  assert.deepEqual(restarted.readPinnedAchievements(scope).map(({ achievementId }) => achievementId), ["replacement"]);
   restarted.unpinAchievement(scope, "old-response");
   assert.equal(restarted.readPinnedAchievement(scope)?.achievementId, "replacement", "late completion cannot remove a replacement");
   restarted.unpinAchievement(scope);
@@ -271,7 +274,7 @@ test("v1 migration and malformed pin records preserve hidden suggestions and Bea
   const key = gameOverviewPreferenceKey("steam", "1");
   const good = pinnedAchievementPreferenceKey(scope);
   const parsed = parseGameOverviewPreferences(JSON.stringify({ version: 1, globalRetroAchievementsGoal: "beat", retroAchievementsGameGoals: { "1": "master" }, hiddenSuggestions: { [key]: ["manual", "other"] }, pinnedAchievements: { [good]: pin, broken: pin, '["steam","1",""]': pin, '["fake","1","a"]': pin, '["steam","2","a"]': { achievementId: {}, completionMode: "both" }, '["steam","3","a"]': { achievementId: "x", completionMode: "invalid" } } }));
-  assert.deepEqual(Object.values(parsed.pinnedAchievements), [pin]);
+  assert.deepEqual(Object.values(parsed.pinnedAchievements), [[pin]]);
   assert.equal(parsed.globalRetroAchievementsGoal, "beat"); assert.equal(parsed.retroAchievementsGameGoals["1"], "master");
   assert.deepEqual(parsed.hiddenSuggestions[key], ["manual", "other"]);
   assert.deepEqual(parseGameOverviewPreferences('{"version":1}').pinnedAchievements, {});
