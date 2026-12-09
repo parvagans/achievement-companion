@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { getDeckyQamHomeRailState } from "../src/platform/decky/decky-qam-home-rail-state";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createElement, type ComponentType } from "react";
@@ -407,6 +408,8 @@ test("closing QAM ends compact session state while a compact-origin full-screen 
     scrollTop: 734,
   });
   const preservedChanges: string[] = [];
+  Object.assign(getDeckyQamHomeRailState("steam"), { focusedKey: "games", scrollLeft: 200 });
+  Object.assign(getDeckyQamHomeRailState("retroachievements"), { focusedKey: "game:1234", scrollLeft: 94 });
   const preservedLifecycle = createDeckyCompactSessionLifecycle({
     setCancelEnabled: (enabled) => preservedChanges.push(`cancel:${enabled}`),
     endSession: () => {
@@ -425,6 +428,8 @@ test("closing QAM ends compact session state while a compact-origin full-screen 
   assert.equal(readDeckyEmulatorToastSettingsExpanded(), true);
   assert.equal(readDeckyLanguageSettingsExpanded(), true);
   assert.equal(readDeckyCompactAchievementPageState("steam", "2321470", 12).scrollTop, 734);
+  assert.deepEqual(getDeckyQamHomeRailState("steam"), { focusedKey: "games", scrollLeft: 200 });
+  assert.deepEqual(getDeckyQamHomeRailState("retroachievements"), { focusedKey: "game:1234", scrollLeft: 94 });
   preservedLifecycle.setVisible(true);
   preservedLifecycle.end();
 
@@ -437,6 +442,8 @@ test("closing QAM ends compact session state while a compact-origin full-screen 
   assert.equal(readDeckyEmulatorToastSettingsExpanded(), false);
   assert.equal(readDeckyLanguageSettingsExpanded(), false);
   assert.equal(readDeckyCompactAchievementPageState("steam", "2321470", 12).scrollTop, 0);
+  assert.deepEqual(getDeckyQamHomeRailState("steam"), { scrollLeft: 0 });
+  assert.deepEqual(getDeckyQamHomeRailState("retroachievements"), { scrollLeft: 0 });
 });
 
 test("compact modal popup tracking preserves the session and releases exactly once", () => {

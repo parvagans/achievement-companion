@@ -185,7 +185,7 @@ test("recent activity focus identifies separate unlock events for the same achie
 
 test("RA compact completion label describes achievements, not library ownership", async () => {
   const source = await readFile(new URL("../src/platform/decky/decky-retroachievements-compact-profile.tsx", import.meta.url), "utf8");
-  assert.match(source, /<span style=\{raRecipes\.compactProfile\.progressLabel\}>Achievement Completion<\/span>/u);
+  assert.match(source, /style=\{raRecipes\.compactProfile\.progressLabel\}>\{nativeTheme \? "Achievement Completion" : t\("qamRaAchievementCompletion"\)\}/u);
   assert.doesNotMatch(source, /Library Completion/u);
 });
 
@@ -314,7 +314,7 @@ test("RA QAM loading, focus scrolling, and calendar controls follow Steam compac
   assert.match(profileSource, /onCancel=\{active \? exitCalendar : onCancel\}/u);
   assert.match(profileSource, /calendarLegendCell\(level\)/u);
   assert.doesNotMatch(profileSource, /calendarCell\(level, false, false\)/u);
-  assert.match(profileSource, /<div style=\{raRecipes\.compactProfile\.footer\}>\{refreshText\}<\/div>/u);
+  assert.match(profileSource, /<div data-ac-qam-home-footer=\{nativeTheme \? undefined : ""\} style=\{raRecipes\.compactProfile\.footer\}>\{refreshText\}<\/div>/u);
   assert.match(profileSource, /sortRetroAchievementsUnlocksNewestFirst\([\s\S]*filterRetroAchievementsUnlocksByMode/u);
   assert.match(profileSource, /wide=\{isSingleModeOverview && metric\.mode !== undefined\}/u);
   assert.match(profileSource, /<DeckyGameStatusIcon kind=\{kind\} size=\{25\}/u);
@@ -326,7 +326,7 @@ test("RA QAM loading, focus scrolling, and calendar controls follow Steam compac
   assert.equal(raRecipes.compactProfile.completionCard.display, "flex");
   assert.equal(raRecipes.gameIcon.frame(40, "mastered").borderRadius, raRecipes.compactProfile.rowArtwork.borderRadius);
   assert.equal(raRecipes.compactProfile.rowArtwork.width, raTheme.density.compact.artwork);
-  assert.match(recentAchievementRowSource, /badgeImageUrl !== undefined[\s\S]*size=\{40\}/u);
+  assert.match(recentAchievementRowSource, /badgeImageUrl !== undefined[\s\S]*size=\{homeDensity \? 44 : 40\}/u);
   assert.match(profileSource, /data-ra-profile-overview-focus="true"/u);
   assert.match(profileSource, /data-ra-profile-beaten-focus="true"/u);
   assert.match(raThemeSource, /@keyframes ac-ra-game-icon-tail/u);

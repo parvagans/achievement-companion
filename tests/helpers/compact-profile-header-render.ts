@@ -6,8 +6,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
 /** Render the real header; substitute only the native Decky boundary and scroll/observer effects. */
-export function renderCompactProfileHeader({ provider = "Steam", native = false, avatar, focused = false, currentGame = false, quietSection = false, sourcePath, onActivate = () => {}, onCancel = () => {}, onFocused = () => {}, onActivated = () => {}, onOpenPinned = () => {} }: {
-  provider?: string; native?: boolean; avatar?: string; focused?: boolean; currentGame?: boolean; quietSection?: boolean; sourcePath?: string;
+export function renderCompactProfileHeader({ provider = "Steam", native = false, avatar, focused = false, currentGame = false, quietSection = false, homeTitle, sourcePath, onActivate = () => {}, onCancel = () => {}, onFocused = () => {}, onActivated = () => {}, onOpenPinned = () => {} }: {
+  provider?: string; native?: boolean; avatar?: string; focused?: boolean; currentGame?: boolean; quietSection?: boolean; homeTitle?: string; sourcePath?: string;
   onActivate?: () => void; onCancel?: () => void; onFocused?: (node: HTMLElement) => void; onActivated?: (node: HTMLElement) => void; onOpenPinned?: (node: HTMLDivElement) => void;
 } = {}) {
   const file = resolve("src/platform/decky/decky-compact-profile-header.tsx");
@@ -58,7 +58,7 @@ export function renderCompactProfileHeader({ provider = "Steam", native = false,
   const { DeckyCompactProfileHeader } = loadComponent(sourcePath ?? file);
   const html = renderToStaticMarkup(React.createElement(DeckyCompactProfileHeader!, {
     identity: { displayName: "Account name must not appear visually", ...(avatar ? { avatarUrl: avatar } : {}) },
-    providerName: provider, refreshedAt: undefined, currentGame, quietSection, native, onActivate, onCancel,
+    providerName: provider, refreshedAt: undefined, currentGame, quietSection, homeTitle, native, onActivate, onCancel,
     targetProps: { preferredFocus: true, onFocused, onActivated },
     pinnedTargetProps: { preferredFocus: false, onFocused, onActivated }, onOpenPinned,
   }));

@@ -2,7 +2,7 @@ import { DeckyCompactCalendarDisclosure } from "./decky-compact-calendar-disclos
 import { readCompactCalendarExpanded } from "./decky-compact-calendar-preference";
 import { openDeckyPinnedAchievementsModal } from "./decky-pinned-achievements-modal";
 import { shouldRestoreCompactUpNextToAchievements } from "./decky-compact-up-next-focus";
-import { Focusable, GamepadButton, NavEntryPositionPreferences, useQuickAccessVisible, type GamepadEvent } from "@decky/ui";
+import { Focusable, GamepadButton, NavEntryPositionPreferences, Router, useQuickAccessVisible, type GamepadEvent } from "@decky/ui";
 import type { DashboardSnapshot, RecentUnlock, RecentlyPlayedGame } from "@core/domain";
 import {
   useLayoutEffect,
@@ -34,7 +34,7 @@ import { findDeckyScrollableAncestor } from "./decky-scroll-viewport";
 import {
   formatSteamPlaytimeMinutes,
 } from "./decky-stat-helpers";
-import { getSteamCompactGameArtworkUrl } from "./decky-steam-game-artwork";
+import { getSteamCompactGameArtworkUrl, getSteamQamCoverArtworkSources } from "./decky-steam-game-artwork";
 import { getSteamCompactActionStyle, type DeckySteamCompactActionTone } from "./decky-steam-compact-action-styles";
 import { useDeckyVisualFocusState } from "./decky-visual-focus-state";
 import {
@@ -72,7 +72,17 @@ import rankPointsIconUrl from "./assets/rank-points.svg";
 import starIconUrl from "./assets/star.svg";
 import trophyIconUrl from "./assets/trophy-filled.svg";
 import { DeckyCompactUpNextCard } from "./decky-compact-up-next-card";
+import { selectDeckyCompactUpNextCandidates } from "./decky-compact-up-next-model";
+import { getCompletionPercent } from "./decky-completion-progress-bar";
 import type { CompactAchievementTarget } from "./decky-compact-achievement-model";
+import { DeckyQamHomeAllGamesTile, DeckyQamHomeCoverRail, DeckyQamHomeSection, DeckyQamHomeStat, moveDeckyQamHomeFocus, moveDeckyQamHomeFocusToTab } from "./decky-qam-home";
+import { getDeckyQamHomeRailState } from "./decky-qam-home-rail-state";
+import { DeckyQamDesignIcon, type DeckyQamDesignIconName } from "./decky-qam-design-icon";
+import { DeckyQamHomeStyles } from "./decky-qam-home-styles";
+import { getDeckyQamProviderPalette } from "./decky-qam-provider-palette";
+import { useDeckyResponsiveSurface } from "./decky-responsive-surface";
+import { openDeckyNativeProviderSettingsModal } from "./decky-native-provider-settings-modal";
+import { formatNativeSteamNumber, nativeSteamText as t } from "./native-localization";
 
 export type { DeckySteamCompactActionTone } from "./decky-steam-compact-action-styles";
 type SteamCompactIconTone = "blue" | "gold" | "purple";
@@ -195,6 +205,7 @@ export function DeckySteamCompactAction({
   style,
   tone = "row",
   dataAttributes,
+  onGamepadDirection,
 }: {
   readonly ariaLabel: string;
   readonly children: ReactNode;
@@ -208,6 +219,7 @@ export function DeckySteamCompactAction({
   readonly style?: CSSProperties;
   readonly tone?: DeckySteamCompactActionTone;
   readonly dataAttributes?: Readonly<Record<string, string>>;
+  readonly onGamepadDirection?: (event: GamepadEvent) => void;
 }): JSX.Element {
   const [isFocused, setIsFocused] = useState(false);
   const actionElementRef = useRef<HTMLDivElement | null>(null);
@@ -236,6 +248,7 @@ export function DeckySteamCompactAction({
       onActivate={activate}
       onClick={activate}
       onCancel={onCancel}
+      {...(onGamepadDirection ? { onGamepadDirection } : {})}
       onFocus={(event) => {
         const generation = ++focusGeneration.current;
         setIsFocused(true);
@@ -417,6 +430,8 @@ function SteamProfileMetric({
   rankTrend,
   onCancel,
   targetProps,
+  homeDensity = false,
+  homeIcon = "trophy",
 }: {
   readonly icon?: ReactNode;
   readonly iconUrl?: string;
@@ -426,8 +441,12 @@ function SteamProfileMetric({
   readonly rankTrend?: SteamHuntersProfile["globalPointsRankTrend"];
   readonly onCancel?: () => void;
   readonly targetProps?: CompactTargetProps;
+  readonly homeDensity?: boolean;
+  readonly homeIcon?: DeckyQamDesignIconName;
 }): JSX.Element {
   const [focused, setFocused] = useState(false);
+  if (homeDensity) return <DeckyQamHomeStat icon={homeIcon} label={label}
+    value={`${rankTrend === "up" ? "↑ " : rankTrend === "down" ? "↓ " : ""}${value}`} />;
   const content = (
     <>
       {icon ?? (iconUrl !== undefined ? <img alt="" src={iconUrl} style={getIconStyle(27, tone)} /> : null)}
@@ -629,7 +648,8 @@ function getInitials(value: string): string {
     .join("") || "AC";
 }
 
-function SectionHeader({ title }: { readonly title: string }): JSX.Element {
+function SectionHeader({ title, home = false }: { readonly title: string; readonly home?: boolean }): JSX.Element {
+  if (home) return <h2 data-ac-qam-home-section-title>{title}</h2>;
   return (
     <div style={getSectionHeaderStyle()}>
       <div style={getSectionTitleStyle()}>{title}</div>
@@ -804,6 +824,8 @@ function RecentAchievementItem({
   onCancel,
   onFocused,
   preferredFocus,
+  homeDensity = false,
+  onGamepadDirection,
 }: {
   readonly elementRef?: RefCallback<HTMLDivElement> | undefined;
   readonly recentUnlock: RecentUnlock;
@@ -812,6 +834,8 @@ function RecentAchievementItem({
   readonly onCancel: () => void;
   readonly onFocused?: ((target: HTMLElement) => void) | undefined;
   readonly preferredFocus?: boolean | undefined;
+  readonly homeDensity?: boolean;
+  readonly onGamepadDirection?: (event: GamepadEvent) => void;
 }): JSX.Element {
   return (
     <DeckyCompactRecentAchievementRow
@@ -823,6 +847,8 @@ function RecentAchievementItem({
       onCancel={onCancel}
       onFocused={onFocused}
       preferredFocus={preferredFocus}
+      homeDensity={homeDensity}
+      {...(onGamepadDirection ? { onGamepadDirection } : {})}
       timestampText={formatRelativeTime(recentUnlock.unlockedAt ?? recentUnlock.achievement.unlockedAt)}
     />
   );
@@ -917,9 +943,32 @@ export function DeckySteamCompactProfile({
   onOpenAchievementDetail,
   onOpenGameDetail,
   onOpenGameAchievements,
-  onCancel,
+  onCancel: onCloseProfile,
 }: DeckySteamCompactProfileProps): JSX.Element {
   const settings = useDeckySettings();
+  const nativeTheme = settings.theme === "ac-steam-decky";
+  const responsiveRef = useDeckyResponsiveSurface<HTMLDivElement>("qam");
+  const [statsOpen, setStatsOpen] = useState(() => {
+    const target = readDeckySteamCompactFocusTarget();
+    return target.kind === "stats-back" || target.kind.startsWith("calendar") || ("fromStats" in target && target.fromStats === true);
+  });
+  const showStats = !nativeTheme && statsOpen;
+  const onCancel = showStats ? () => {
+    setDeckySteamCompactFocusTarget({ kind: "stats" });
+    setStatsOpen(false);
+  } : onCloseProfile;
+  const upNextGames = upNextCandidateGames ?? recentlyPlayedGames;
+  const runningAppId = nativeTheme ? undefined : Router?.MainRunningApp?.appid;
+  const activeGame = runningAppId === undefined ? undefined : [...upNextGames, ...recentlyPlayedGames]
+    .find((game) => game.appid !== undefined && String(game.appid) === String(runningAppId));
+  const homeCandidates = useMemo(() => activeGame === undefined ? upNextGames : [activeGame, ...upNextGames.filter((game) => game.gameId !== activeGame.gameId)], [activeGame, upNextGames]);
+  const firstCandidate = selectDeckyCompactUpNextCandidates({
+    providerId: "steam", games: homeCandidates, ...(activeGame === undefined ? {} : { activeGameId: activeGame.gameId }),
+  })[0];
+  const [displayedHeroGameId, setDisplayedHeroGameId] = useState(firstCandidate?.gameId);
+  const heroGameId = displayedHeroGameId ?? firstCandidate?.gameId;
+  const homeGames = recentlyPlayedGames.filter((game) => game.gameId !== heroGameId).slice(0, 4);
+  const homeUnlocks = recentAchievements.slice(0, 2);
   const showSteamHuntersProfile = settings.steamHuntersPersonalDataEnabled
     && hasMeaningfulSteamHuntersProfile(steamHuntersProfile)
     && [
@@ -943,13 +992,24 @@ export function DeckySteamCompactProfile({
   );
   const handledRestorationRequest = useRef(restorationRequest);
   const currentRestorationTarget = readDeckySteamCompactFocusTarget();
-  const restorationTarget: DeckySteamCompactFocusTarget = currentRestorationTarget.kind === "up-next" && (upNextCandidateGames ?? recentlyPlayedGames).length === 0
-    ? { kind: "profile" }
-    : currentRestorationTarget.kind === "steamhunters-points" && !showSteamHuntersProfile
-    ? { kind: showSteamLibraryFallback ? "steam-profile-metric" : "profile" }
-    : currentRestorationTarget.kind === "steam-profile-metric" && !showSteamLibraryFallback
-      ? { kind: showSteamHuntersProfile ? "steamhunters-points" : "profile" }
-      : currentRestorationTarget;
+  let restorationTarget = currentRestorationTarget;
+  if (currentRestorationTarget.kind === "entry") {
+    restorationTarget = nativeTheme || heroGameId === undefined ? { kind: "profile" }
+      : { kind: "up-next", control: "recommendation", gameId: heroGameId };
+  } else if (currentRestorationTarget.kind === "up-next" && upNextGames.length === 0 && activeGame === undefined) {
+    restorationTarget = { kind: "profile" };
+  } else if (currentRestorationTarget.kind === "steamhunters-points" && !showSteamHuntersProfile) {
+    restorationTarget = { kind: nativeTheme && showSteamLibraryFallback ? "steam-profile-metric" : "profile" };
+  } else if (currentRestorationTarget.kind === "steam-profile-metric" && !showSteamLibraryFallback) {
+    restorationTarget = { kind: nativeTheme && showSteamHuntersProfile ? "steamhunters-points" : "profile" };
+  } else if (!nativeTheme && !showStats && (currentRestorationTarget.kind === "steamhunters-points" || currentRestorationTarget.kind === "steam-profile-metric")) {
+    restorationTarget = { kind: "stats" };
+  } else if (!nativeTheme && !showStats && currentRestorationTarget.kind === "game" && !homeGames.some((game) => game.gameId === currentRestorationTarget.gameId)) {
+    restorationTarget = { kind: "games" };
+  } else if (!nativeTheme && !showStats && currentRestorationTarget.kind === "achievement" &&
+    !homeUnlocks.some(({ game, achievement }) => game.gameId === currentRestorationTarget.gameId && achievement.achievementId === currentRestorationTarget.achievementId)) {
+    restorationTarget = { kind: "activity" };
+  }
   const restorationKey = getDeckySteamCompactFocusTargetKey((!readCompactCalendarExpanded("steam") && ["calendar", "calendar-entry"].includes(restorationTarget.kind) || restorationTarget.kind === "calendar-clear" && readDeckySteamCompactActivityDay() === undefined) ? { kind: "calendar-toggle" } : restorationTarget);
   const focusTargetsRef = useRef(new Map<string, HTMLDivElement>());
   const refreshTime = formatRefreshTime(refreshedAt);
@@ -1002,6 +1062,7 @@ export function DeckySteamCompactProfile({
         setDeckySteamCompactFocusTarget(target, scrollTop);
       },
       onFocused: (element) => {
+        if (!nativeTheme && !showStats && (target.kind === "game" || target.kind === "games")) getDeckyQamHomeRailState("steam").focusedKey = key;
         const scrollTop = findDeckyScrollableAncestor(element)?.scrollTop ?? 0;
         setDeckySteamCompactFocusTarget(target, scrollTop);
       },
@@ -1045,45 +1106,183 @@ export function DeckySteamCompactProfile({
     }
   }, [activityStats.dayCounts, effectiveActivityCalendarWeeks, selectedActivityDay]);
 
+  const railKeys = [...homeGames.map((game) => getDeckySteamCompactFocusTargetKey({ kind: "game", gameId: game.gameId })), "games"];
+  const recentKeys = homeUnlocks.map(({ game, achievement }) => getDeckySteamCompactFocusTargetKey({
+    kind: "achievement", gameId: game.gameId, achievementId: achievement.achievementId,
+  }));
+  const moveFocus = (event: GamepadEvent, key: string | undefined): boolean =>
+    moveDeckyQamHomeFocus(event, key === undefined ? undefined : focusTargetsRef.current.get(key));
+  const heroFocusKey = (control: "achievements" | "recommendation"): string | undefined =>
+    heroGameId === undefined ? undefined : getDeckySteamCompactFocusTargetKey({ kind: "up-next", control, gameId: heroGameId });
+  const onRailDirection = (event: GamepadEvent, index: number): void => {
+    const button = event.detail.button;
+    if (button === GamepadButton.DIR_LEFT) {
+      if (index === 0) moveDeckyQamHomeFocusToTab(event);
+      else moveFocus(event, railKeys[index - 1]);
+    }
+    if (button === GamepadButton.DIR_RIGHT) moveFocus(event, railKeys[index + 1]);
+    if (button === GamepadButton.DIR_UP) moveFocus(event, heroFocusKey("achievements") ?? "profile");
+    if (button === GamepadButton.DIR_DOWN) moveFocus(event, recentKeys[0] ?? "activity");
+  };
+  const rememberedRailKey = (): string | undefined => {
+    const savedKey = getDeckyQamHomeRailState("steam").focusedKey;
+    return railKeys.find((key) => key === savedKey) ?? railKeys[0];
+  };
+  const openStats = (): void => {
+    setDeckySteamCompactFocusTarget({ kind: "stats-back" });
+    setStatsOpen(true);
+  };
+  const openSettings = (): void => openDeckyNativeProviderSettingsModal({
+    settingsProviders: ["steam"],
+    onClose: () => requestDeckySteamGamepadFocusAfterMount(focusTargetsRef.current.get("settings")),
+  });
+  const homeActions = [
+    { kind: "activity", label: t("qamHomeAchievementHistory"), icon: "clock", onActivate: onOpenAchievementHistory },
+    { kind: "stats", label: t("qamHomeStats"), icon: "chart-column", onActivate: openStats },
+    { kind: "settings", label: t("qamSettings"), icon: "settings", onActivate: openSettings },
+  ] as const;
+  const renderUnlock = (recentUnlock: RecentUnlock, homeIndex?: number): JSX.Element => {
+    const { game, achievement } = recentUnlock;
+    const home = homeIndex !== undefined;
+    return <RecentAchievementItem
+      key={`${game.gameId}:${achievement.achievementId}`}
+      recentUnlock={recentUnlock}
+      homeDensity={home || showStats}
+      onActivate={() => onOpenAchievementDetail({ game, achievement })}
+      onCancel={onCancel}
+      {...(home ? { onGamepadDirection: (event: GamepadEvent) => {
+        if (event.detail.button === GamepadButton.DIR_LEFT) moveDeckyQamHomeFocusToTab(event);
+        if (event.detail.button === GamepadButton.DIR_UP) moveFocus(event, recentKeys[homeIndex - 1] ?? rememberedRailKey());
+        if (event.detail.button === GamepadButton.DIR_DOWN) moveFocus(event, recentKeys[homeIndex + 1] ?? "activity");
+      } } : {})}
+      {...targetProps({ kind: "achievement", gameId: game.gameId, achievementId: achievement.achievementId, ...(showStats ? { fromStats: true } : {}) })}
+    />;
+  };
+  const personalSteamHunters = settings.steamHuntersPersonalDataEnabled ? steamHuntersProfile : undefined;
+  const lifetimeUnlocked = scannedAchievements ? steamLibraryAchievementScanSummary.unlockedAchievements : personalSteamHunters?.achievements;
+  const recentUnlocked = profile.summary.totalCount !== undefined || profile.summary.unlockedCount > 0 ? profile.summary.unlockedCount : undefined;
+  const unlocked = lifetimeUnlocked ?? recentUnlocked;
+  const unlockedLabel = lifetimeUnlocked === undefined && recentUnlocked !== undefined ? t("qamHomeRecentGamesUnlocked") : t("qamHomeUnlocked");
+  const perfectCount = scannedAchievements ? steamLibraryAchievementScanSummary.perfectGames : personalSteamHunters?.perfectedGames;
+  const completedGames = personalSteamHunters?.completedGames;
+  const secondStat = perfectCount !== undefined ? { label: t("qamHomePerfectGames"), value: perfectCount }
+    : completedGames !== undefined ? { label: t("qamHomeCompletedGames"), value: completedGames }
+      : { label: t("qamHomeOwnedGames"), value: steamLibraryAchievementScanSummary?.ownedGameCount ?? profile.ownedGameCount };
+
   return (
     <Focusable
+      ref={responsiveRef}
       data-ac-steam-theme="compact"
       data-achievement-companion-steam-compact-profile
+      data-ac-qam-home={nativeTheme ? undefined : "steam"}
+      data-ac-qam-view={nativeTheme ? undefined : showStats ? "stats" : "home"}
+      {...(nativeTheme ? {} : { "flow-children": "column" })}
       navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD}
       preferredFocus
-      style={getRootStyle()}
+      style={nativeTheme ? getRootStyle() : { ...getRootStyle(), ...getDeckyQamProviderPalette(settings.theme) }}
     >
-      <section style={getSectionStyle()}>
-        <DeckyCompactProfileHeader native={settings.theme === "ac-steam-decky"} identity={profile.identity} providerName="Steam" refreshedAt={refreshedAt}
+      {nativeTheme ? null : <DeckyQamHomeStyles />}
+      {showStats ? <div data-ac-qam-home-stats-header>
+        <div data-ac-qam-home-heading><span>Steam</span><h2>{t("qamHomeStats")}</h2></div>
+        <DeckySteamCompactAction ariaLabel={t("qamHomeTitle")} onActivate={onCancel} onCancel={onCancel} scrollToTopOnFocus
+          dataAttributes={{ "data-ac-qam-home-control": "", "data-steam-compact-profile-action": "true" }}
+          {...targetProps({ kind: "stats-back" })}>{t("qamHomeTitle")}</DeckySteamCompactAction>
+      </div> : <section data-ac-qam-home-header={nativeTheme ? undefined : ""} style={nativeTheme ? getSectionStyle() : undefined}>
+        <DeckyCompactProfileHeader native={nativeTheme} identity={profile.identity} providerName="Steam" refreshedAt={refreshedAt}
+          {...(nativeTheme ? {} : { homeTitle: t("qamHomeTitle"), quietSection: true })}
           onActivate={onOpenProfile} onCancel={onCancel} targetProps={targetProps({ kind: "profile" })}
           pinnedTargetProps={targetProps({ kind: "pinned-shortcut" })}
           onOpenPinned={(anchor) => openDeckyPinnedAchievementsModal({ providerId: "steam", onClose: () => { requestDeckySteamGamepadFocusAfterMount(anchor); } })} />
 
-        <DeckyCompactUpNextCard native={settings.theme === "ac-steam-decky"}
+        <DeckyCompactUpNextCard native={nativeTheme}
+          home={!nativeTheme}
           providerId="steam"
-          games={upNextCandidateGames ?? recentlyPlayedGames}
+          games={homeCandidates}
+          {...(activeGame === undefined ? {} : { activeGameId: activeGame.gameId })}
+          {...(nativeTheme ? {} : {
+            onHomeGameChange: setDisplayedHeroGameId,
+            onHomeActionDirection: (event: GamepadEvent) => {
+              if (event.detail.button === GamepadButton.DIR_DOWN) moveFocus(event, rememberedRailKey());
+              if (event.detail.button === GamepadButton.DIR_UP && !moveFocus(event, heroFocusKey("recommendation"))) moveFocus(event, "profile");
+            },
+          })}
           achievementMode={settings.retroAchievementsAchievementMode}
           onOpenAchievementDetail={onOpenAchievementDetail}
           onOpenAchievements={onOpenGameAchievements}
           onCancel={onCancel}
           getFocusTargetProps={(control, gameId, unavailableControls = []) => {
-            const saved = readDeckySteamCompactFocusTarget();
+            const openingHero = !nativeTheme && currentRestorationTarget.kind === "entry" && gameId !== "";
+            const saved = openingHero ? { kind: "up-next", control: "recommendation" as const, gameId }
+              : nativeTheme ? readDeckySteamCompactFocusTarget() : restorationTarget;
             const fallback = control === "achievements" && shouldRestoreCompactUpNextToAchievements(saved, gameId, unavailableControls);
-            return { ...targetProps({ kind: "up-next", control, gameId }), ...(fallback ? { preferredFocus: true } : {}) };
+            const preferRecommendation = openingHero && control === "recommendation";
+            return { ...targetProps({ kind: "up-next", control, gameId }), ...(fallback || preferRecommendation ? { preferredFocus: true } : {}) };
           }}
         />
-      </section>
+      </section>}
 
+      {!nativeTheme && !showStats ? <>
+        <div data-ac-qam-home-stats>
+          <DeckyQamHomeStat icon="trophy" label={unlockedLabel} value={unlocked === undefined ? "—" : formatNativeSteamNumber(unlocked)} />
+          <DeckyQamHomeStat icon={perfectCount !== undefined || completedGames !== undefined ? "medal" : "library"}
+            label={secondStat.label} value={secondStat.value === undefined ? "—" : formatNativeSteamNumber(secondStat.value)} />
+        </div>
+        <DeckyQamHomeSection title={t("qamHomeContinue")}>
+          <DeckyQamHomeCoverRail provider="steam">
+            {homeGames.map((game, index) => {
+              const { unlockedCount, totalCount } = game.summary;
+              const percent = getCompletionPercent(game.summary);
+              const count = totalCount === undefined ? undefined : `${formatNativeSteamNumber(unlockedCount)} / ${formatNativeSteamNumber(totalCount)}`;
+              return <DeckySteamCompactAction key={game.gameId} ariaLabel={count === undefined ? game.title : `${game.title}, ${count}`}
+                onActivate={() => onOpenGameDetail(game)} onCancel={onCancel} onGamepadDirection={(event) => onRailDirection(event, index)}
+                dataAttributes={{ "data-ac-qam-home-cover": "", "data-steam-compact-recent-game": "" }}
+                {...targetProps({ kind: "game", gameId: game.gameId })}>
+                <span data-ac-qam-home-cover-art data-award={percent === 100 ? "perfected" : undefined}>
+                  <DeckyGameArtwork compact fluid frameless size={84} title={game.title} {...getSteamQamCoverArtworkSources(game)}
+                    {...(game.appid === undefined ? {} : { steamAppId: game.appid })} />
+                  {percent === undefined ? null : <span data-ac-qam-home-cover-progress aria-hidden="true"><span style={{ width: `${percent}%` }} /></span>}
+                </span>
+                <span data-ac-qam-home-cover-title title={game.title}>{game.title}</span>
+                {count === undefined ? null : <span data-ac-qam-home-cover-meta>{count}</span>}
+              </DeckySteamCompactAction>;
+            })}
+            <DeckySteamCompactAction ariaLabel={t("qamHomeAllGames")} onActivate={onOpenCompletionProgress} onCancel={onCancel}
+              onGamepadDirection={(event) => onRailDirection(event, homeGames.length)}
+              dataAttributes={{ "data-ac-qam-home-control": "", "data-ac-qam-home-all-games": "" }} {...targetProps({ kind: "games" })}>
+              <DeckyQamHomeAllGamesTile label={t("qamHomeAllGames")} />
+            </DeckySteamCompactAction>
+          </DeckyQamHomeCoverRail>
+        </DeckyQamHomeSection>
+        <DeckyQamHomeSection title={t("qamHomeRecentUnlocks")}>
+          {homeUnlocks.length ? homeUnlocks.map(renderUnlock) : <p data-ac-qam-home-empty>{t("qamHomeNoUnlocks")}</p>}
+        </DeckyQamHomeSection>
+        <DeckyQamHomeSection title={t("qamHomeGoTo")}>
+          <Focusable data-ac-qam-home-links flow-children="column" tabIndex={-1} noFocusRing>
+            {homeActions.map(({ kind, label, icon, onActivate }, index) => <DeckySteamCompactAction key={kind} ariaLabel={label}
+              onActivate={onActivate} onCancel={onCancel} dataAttributes={{ "data-ac-qam-home-control": "" }}
+              onGamepadDirection={(event) => {
+                if (event.detail.button === GamepadButton.DIR_LEFT) moveDeckyQamHomeFocusToTab(event);
+                if (event.detail.button === GamepadButton.DIR_UP) moveFocus(event, homeActions[index - 1]?.kind ?? recentKeys.at(-1) ?? rememberedRailKey());
+                if (event.detail.button === GamepadButton.DIR_DOWN) moveFocus(event, homeActions[index + 1]?.kind);
+              }}
+              {...targetProps({ kind })}>
+              <DeckyQamDesignIcon name={icon} /><span data-ac-qam-home-link-label>{label}</span><DeckyQamDesignIcon name="chevron-right" />
+            </DeckySteamCompactAction>)}
+          </Focusable>
+        </DeckyQamHomeSection>
+      </> : null}
+
+      {nativeTheme || showStats ? <>
       {showSteamHuntersProfile ? <section style={getSectionStyle()}>
-        <SectionHeader title="SteamHunters Profile" />
+        <SectionHeader title="SteamHunters Profile" home={showStats} />
         <div style={getMetricsGridStyle()}>
           <SteamProfileMetric
-            icon={<DeckySteamHuntersIcon color={steamTheme.color.accent} size={27} />}
+            icon={<DeckySteamHuntersIcon color={steamTheme.color.accent} size={showStats ? 16 : 27} />}
             label="Points"
             tone="gold"
             value={formatCount(steamHuntersProfile?.points)}
             onCancel={onCancel}
-            targetProps={targetProps({ kind: "steamhunters-points" })}
+            {...(showStats ? { homeDensity: true } : { targetProps: targetProps({ kind: "steamhunters-points" }) })}
           />
           <SteamProfileMetric
             iconUrl={rankPointsIconUrl}
@@ -1091,22 +1290,28 @@ export function DeckySteamCompactProfile({
             tone="blue"
             value={formatRank(steamHuntersProfile?.globalPointsRank)}
             rankTrend={steamHuntersProfile?.globalPointsRankTrend}
+            homeDensity={showStats}
+            homeIcon="chart-column"
           />
           <SteamProfileMetric
             iconUrl={masteredIconUrl}
             label="Legendary Unlocks"
             tone="gold"
             value={formatCount(steamHuntersProfile?.legendaryAchievements)}
+            homeDensity={showStats}
+            homeIcon="star"
           />
           <SteamProfileMetric
             iconUrl={starIconUrl}
             label="Completed Games"
             tone="gold"
             value={formatCount(steamHuntersProfile?.completedGames)}
+            homeDensity={showStats}
+            homeIcon="medal"
           />
         </div>
       </section> : showSteamLibraryFallback ? <section style={getSectionStyle()}>
-        <SectionHeader title="Steam Library Scan" />
+        <SectionHeader title="Steam Library Scan" home={showStats} />
         <div style={getMetricsGridStyle()}>
           {scannedAchievements ? <SteamProfileMetric
             iconUrl={trophyIconUrl}
@@ -1114,24 +1319,24 @@ export function DeckySteamCompactProfile({
             tone="blue"
             value={`${formatCount(steamLibraryAchievementScanSummary?.unlockedAchievements)} / ${formatCount(steamLibraryAchievementScanSummary?.totalAchievements)}`}
             onCancel={onCancel}
-            targetProps={targetProps({ kind: "steam-profile-metric" })}
+            {...(showStats ? { homeDensity: true } : { targetProps: targetProps({ kind: "steam-profile-metric" }) })}
           /> : hasOwnedGames ? <SteamProfileMetric
             iconUrl={starIconUrl}
             label="Owned Games"
             tone="blue"
             value={formatCount(steamLibraryAchievementScanSummary?.ownedGameCount)}
             onCancel={onCancel}
-            targetProps={targetProps({ kind: "steam-profile-metric" })}
+            {...(showStats ? { homeDensity: true } : { targetProps: targetProps({ kind: "steam-profile-metric" }) })}
           /> : null}
           {scannedAchievements ? <>
-            <SteamProfileMetric iconUrl={masteredIconUrl} label="Perfect Games" tone="gold" value={formatCount(steamLibraryAchievementScanSummary?.perfectGames)} />
-            <SteamProfileMetric iconUrl={trophyIconUrl} label="Completion" tone="blue" value={`${steamLibraryAchievementScanSummary!.completionPercent}%`} />
+            <SteamProfileMetric iconUrl={masteredIconUrl} label="Perfect Games" tone="gold" value={formatCount(steamLibraryAchievementScanSummary?.perfectGames)} homeDensity={showStats} homeIcon="medal" />
+            <SteamProfileMetric iconUrl={trophyIconUrl} label="Completion" tone="blue" value={`${steamLibraryAchievementScanSummary!.completionPercent}%`} homeDensity={showStats} homeIcon="target" />
           </> : null}
-          {scannedAchievements && hasOwnedGames ? <SteamProfileMetric iconUrl={starIconUrl} label="Owned Games" tone="blue" value={formatCount(steamLibraryAchievementScanSummary?.ownedGameCount)} /> : null}
+          {scannedAchievements && hasOwnedGames ? <SteamProfileMetric iconUrl={starIconUrl} label="Owned Games" tone="blue" value={formatCount(steamLibraryAchievementScanSummary?.ownedGameCount)} homeDensity={showStats} /> : null}
         </div>
       </section> : null}
 
-      <DeckyCompactCalendarDisclosure providerId="steam" weeks={effectiveActivityCalendarWeeks} selectedDay={selectedActivityDay}
+      <DeckyCompactCalendarDisclosure providerId="steam" quietHeading={showStats} designIcons={showStats} weeks={effectiveActivityCalendarWeeks} selectedDay={selectedActivityDay}
         onClear={() => { setSelectedActivityDay(undefined); setDeckySteamCompactActivityDay(undefined); }} onCancel={onCancel}
         targetProps={targetProps({ kind: "calendar-toggle" })} clearTargetProps={targetProps({ kind: "calendar-clear" })}>
         <CompactActivityCalendar
@@ -1145,35 +1350,23 @@ export function DeckySteamCompactProfile({
         />
       </DeckyCompactCalendarDisclosure>
 
-      <section style={getSectionStyle()}>
-        <SectionHeader title="Recent Activity" />
+      {nativeTheme || selectedActivityDay !== undefined ? <section style={getSectionStyle()}>
+        <SectionHeader title={showStats ? t("qamHomeRecentUnlocks") : "Recent Activity"} home={showStats} />
         <div style={getQamCompactProfileListCardStyle()}>
           <div data-steam-compact-recent-activity-count={visibleAchievements.length} style={getListStyle()}>
-            {visibleAchievements.length > 0 ? visibleAchievements.map((recentUnlock) => (
-              <RecentAchievementItem
-                key={`${recentUnlock.game.gameId}:${recentUnlock.achievement.achievementId}`}
-                recentUnlock={recentUnlock}
-                onActivate={() => onOpenAchievementDetail({ game: recentUnlock.game, achievement: recentUnlock.achievement })}
-                onCancel={onCancel}
-                {...targetProps({
-                  kind: "achievement",
-                  gameId: recentUnlock.game.gameId,
-                  achievementId: recentUnlock.achievement.achievementId,
-                })}
-              />
-            )) : <EmptyListRow label={selectedActivityDay === undefined ? "No recent achievements yet." : "No achievements unlocked on this date."} />}
+            {visibleAchievements.length > 0 ? visibleAchievements.map((unlock) => renderUnlock(unlock)) : <EmptyListRow label={selectedActivityDay === undefined ? "No recent achievements yet." : "No achievements unlocked on this date."} />}
           </div>
-          <ViewAllAction
+          {nativeTheme ? <ViewAllAction
             ariaLabel="View all recent Steam achievements"
             onActivate={onOpenAchievementHistory}
             onCancel={onCancel}
             {...targetProps({ kind: "activity" })}
-          />
+          /> : null}
         </div>
-      </section>
+      </section> : null}
 
-      <section style={getSectionStyle()}>
-        <SectionHeader title="Recently Played" />
+      {nativeTheme || selectedActivityDay !== undefined ? <section style={getSectionStyle()}>
+        <SectionHeader title={showStats ? t("qamHomeContinue") : "Recently Played"} home={showStats} />
         <div style={getQamCompactProfileListCardStyle()}>
           <div data-steam-compact-recently-played-count={visibleGames.length} style={getListStyle()}>
             {visibleGames.length > 0 ? visibleGames.map((game) => (
@@ -1188,21 +1381,25 @@ export function DeckySteamCompactProfile({
                   : {})}
                 onActivate={() => onOpenGameDetail(game)}
                 onCancel={onCancel}
-                {...targetProps({ kind: "game", gameId: game.gameId })}
+                {...targetProps({ kind: "game", gameId: game.gameId, ...(showStats ? { fromStats: true } : {}) })}
               />
             )) : <EmptyListRow label={selectedActivityDay === undefined ? "No recently played games yet." : "No games with achievements on this date."} />}
           </div>
-          <ViewAllAction
+          {nativeTheme ? <ViewAllAction
             ariaLabel="View all Steam games"
             onActivate={onOpenCompletionProgress}
             onCancel={onCancel}
             {...targetProps({ kind: "games" })}
-          />
+          /> : null}
         </div>
-      </section>
+      </section> : null}
+      </> : null}
 
       {refreshTime === undefined ? null : (
-        <div style={getRefreshTimestampStyle()}>{`${showSteamHuntersProfile ? "Steam and SteamHunters" : "Steam"} refreshed ${refreshTime}`}</div>
+        <div data-ac-qam-home-footer={nativeTheme ? undefined : ""} style={getRefreshTimestampStyle()}>
+          {`${nativeTheme ? `${showSteamHuntersProfile ? "Steam and SteamHunters" : "Steam"} refreshed`
+            : t(showSteamHuntersProfile ? "qamHomeSteamHuntersRefreshed" : "qamHomeSteamRefreshed")} ${refreshTime}`}
+        </div>
       )}
     </Focusable>
   );

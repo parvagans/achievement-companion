@@ -44,7 +44,7 @@ test("Steam and RA QAM Recent Activity share the achievement-row treatment", () 
   assert.match(compactRecentAchievementRowSource, /WebkitLineClamp: 2/u);
   assert.match(compactRecentAchievementRowSource, /alignItems: "center"/u);
   assert.match(compactRecentAchievementRowSource, /gap: 10/u);
-  assert.match(compactRecentAchievementRowSource, /size=\{40\}/u);
+  assert.match(compactRecentAchievementRowSource, /size=\{homeDensity \? 44 : 40\}/u);
   assert.match(compactRecentAchievementRowSource, /isSteam\s*\? steamTheme\.color\.unlocked/u);
   assert.doesNotMatch(compactRecentAchievementRowSource, /rewardGold/u);
   assert.match(compactRecentAchievementRowSource, /mode === "hardcore" \? raTheme\.color\.hardcore[\s\S]*mode === "softcore" \? raTheme\.color\.softcore : raTheme\.color\.unlocked/u);
@@ -76,8 +76,8 @@ test("Steam compact profile matches the refined controller-first information hie
   assert.match(compactProfileSource, /label="Legendary Unlocks"/u);
   assert.match(compactProfileSource, /label="Legendary Unlocks"[\s\S]*tone="gold"/u);
   assert.match(compactProfileSource, /label="Completed Games"/u);
-  assert.match(compactProfileSource, /title="Recent Activity"/u);
-  assert.match(compactProfileSource, /title="Recently Played"/u);
+  assert.match(compactProfileSource, /title=\{showStats \? t\("qamHomeRecentUnlocks"\) : "Recent Activity"\}/u);
+  assert.match(compactProfileSource, /title=\{showStats \? t\("qamHomeContinue"\) : "Recently Played"\}/u);
   assert.doesNotMatch(compactProfileSource, />Steam Settings</u);
 
   assert.match(compactProfileSource, /export function DeckySteamCompactAction/u);
@@ -118,12 +118,12 @@ test("Steam compact profile matches the refined controller-first information hie
   assert.ok(compactProfileSource.includes('showSteamHuntersProfile ? "Steam and SteamHunters" : "Steam"'));
   assert.match(compactProfileSource, /visibleAchievements\.map/u);
   assert.match(compactProfileSource, /visibleGames\.map/u);
-  const steamHuntersSection = compactProfileSource.indexOf('<SectionHeader title="SteamHunters Profile" />');
+  const steamHuntersSection = compactProfileSource.indexOf('<SectionHeader title="SteamHunters Profile" home={showStats}');
   const activityCalendar = compactProfileSource.indexOf("<CompactActivityCalendar", steamHuntersSection);
-  const recentActivityHeader = compactProfileSource.indexOf('<SectionHeader title="Recent Activity" />');
+  const recentActivityHeader = compactProfileSource.indexOf(': "Recent Activity"} home={showStats}');
   const recentActivityRows = compactProfileSource.indexOf('visibleAchievements.map', recentActivityHeader);
   const recentActivityViewAll = compactProfileSource.indexOf('<ViewAllAction', recentActivityRows);
-  const recentlyPlayedHeader = compactProfileSource.indexOf('<SectionHeader title="Recently Played" />');
+  const recentlyPlayedHeader = compactProfileSource.indexOf(': "Recently Played"} home={showStats}');
   const recentlyPlayedRows = compactProfileSource.indexOf('visibleGames.map', recentlyPlayedHeader);
   const recentlyPlayedViewAll = compactProfileSource.indexOf('<ViewAllAction', recentlyPlayedRows);
   assert.ok(steamHuntersSection >= 0 && steamHuntersSection < activityCalendar);
@@ -134,7 +134,7 @@ test("Steam compact profile matches the refined controller-first information hie
 
 });
 
-test("SteamHunters Points centers as a passive focus stop and Recently Played shows recency", () => {
+test("native Steam retains its passive Points focus stop and Recently Played recency", () => {
   const metricStart = compactProfileSource.indexOf("function SteamProfileMetric(");
   const metricEnd = compactProfileSource.indexOf("function getListStyle", metricStart);
   const metricSource = compactProfileSource.slice(metricStart, metricEnd);
@@ -143,7 +143,7 @@ test("SteamHunters Points centers as a passive focus stop and Recently Played sh
   assert.match(metricSource, /<Focusable[\s\S]*noFocusRing[\s\S]*role="group"/u);
   assert.match(metricSource, /scrollIntoView\(\{ block: "center", inline: "nearest" \}\)/u);
   assert.match(metricSource, /getQamPassiveCardFocusStyle\(focused\)/u);
-  assert.match(compactProfileSource, /label="Points"[\s\S]*targetProps=\{targetProps\(\{ kind: "steamhunters-points" \}\)\}/u);
+  assert.match(compactProfileSource, /label="Points"[\s\S]*showStats \? \{ homeDensity: true \} : \{ targetProps: targetProps\(\{ kind: "steamhunters-points" \}\) \}/u);
   assert.match(compactProfileSource, /const lastPlayed = formatRelativeTime\(game\.lastPlayedAt\)/u);
   assert.match(compactProfileSource, /getLastPlayedStyle\(\)\}>\{lastPlayed\}/u);
   assert.match(compactProfileSource, /getPlaytimeStyle\(\)\}>\{playtime\}/u);

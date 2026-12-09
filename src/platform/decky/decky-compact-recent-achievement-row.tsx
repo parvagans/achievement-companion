@@ -10,6 +10,7 @@ import { achievementCompanionAchievementRowRecipes, achievementCompanionQamTheme
 import { DeckySteamHuntersIcon } from "./decky-steam-icons";
 import { raTheme } from "./ra-theme";
 import { steamTheme } from "./steam-theme";
+import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 
 export interface DeckyCompactRecentAchievementRowProps {
   readonly unlock: RecentUnlock;
@@ -21,6 +22,8 @@ export interface DeckyCompactRecentAchievementRowProps {
   readonly elementRef?: RefCallback<HTMLDivElement> | undefined;
   readonly preferredFocus?: boolean | undefined;
   readonly dataAttributes?: Readonly<Record<string, string>>;
+  readonly homeDensity?: boolean;
+  readonly onGamepadDirection?: React.ComponentProps<typeof Focusable>["onGamepadDirection"];
 }
 
 function getRowStyle(isSteam: boolean, mode: RecentUnlock["achievement"]["unlockMode"], focused: boolean): CSSProperties {
@@ -86,6 +89,20 @@ const metadataStyle: CSSProperties = {
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
+};
+
+const homeRowStyle: CSSProperties = {
+  display: "grid", gridTemplateColumns: "2.75rem minmax(0, 1fr)", alignItems: "center",
+  gap: "0.5rem", width: "100%", minWidth: 0, minHeight: "3.875rem", padding: "0.5rem",
+  border: "1px solid var(--ac-provider-line)", borderRadius: "0.625rem", background: "var(--ac-provider-raised)",
+  boxSizing: "border-box", cursor: "pointer",
+};
+const homeRowTitleStyle: CSSProperties = {
+  font: "700 0.9375rem/1.2 var(--ac-qam-home-body)", color: "var(--ac-provider-ink)",
+  minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+};
+const homeRowMetadataStyle: CSSProperties = {
+  ...metadataStyle, font: "400 0.8125rem/1.2 var(--ac-qam-home-body)", color: "var(--ac-provider-ink-soft)",
 };
 
 interface RecentAchievementMetadata {
@@ -155,6 +172,8 @@ export function DeckyCompactRecentAchievementRow({
   elementRef,
   preferredFocus = false,
   dataAttributes,
+  homeDensity = false,
+  onGamepadDirection,
 }: DeckyCompactRecentAchievementRowProps): JSX.Element {
   const [focused, setFocused] = useState(false);
   const rowRef = useRef<HTMLDivElement | null>(null);
@@ -197,6 +216,7 @@ export function DeckyCompactRecentAchievementRow({
   return (
     <Focusable
       {...dataAttributes}
+      data-ac-qam-home-control={homeDensity ? "true" : undefined}
       aria-label={`${unlock.achievement.title}, ${unlock.game.title}, ${accessibleMetadata}`}
       noFocusRing
       onActivate={activate}
@@ -205,25 +225,29 @@ export function DeckyCompactRecentAchievementRow({
       onClick={activate}
       onFocus={(event) => focus(event.currentTarget)}
       onGamepadFocus={(event) => focus(event.currentTarget as HTMLElement)}
+      {...(onGamepadDirection ? { onGamepadDirection } : {})}
       preferredFocus={preferredFocus}
       ref={(node) => { rowRef.current = node; elementRef?.(node); }}
       role="button"
       tabIndex={0}
-      style={getRowStyle(isSteam, mode, focused)}
+      style={homeDensity ? homeRowStyle : getRowStyle(isSteam, mode, focused)}
     >
-      <span style={artworkStyle}>
+      <span style={homeDensity ? { ...artworkStyle, width: 44, minWidth: 44, height: 44 } : artworkStyle}>
         {unlock.achievement.badgeImageUrl !== undefined ? (
-          <DeckyGameArtwork compact src={unlock.achievement.badgeImageUrl} size={40} title={unlock.achievement.title} />
+          <DeckyGameArtwork compact src={unlock.achievement.badgeImageUrl} size={homeDensity ? 44 : 40} title={unlock.achievement.title} />
         ) : (
-          <span style={titleStyle}>{unlock.achievement.title.slice(0, 1)}</span>
+          homeDensity ? <DeckyQamDesignIcon name="trophy" /> : <span style={titleStyle}>{unlock.achievement.title.slice(0, 1)}</span>
         )}
       </span>
       <span style={mainStyle}>
-        <span style={titleStyle}>{unlock.achievement.title}</span>
-        <span style={metadataStyle}>{unlock.game.title}</span>
-        {timestampText !== undefined ? <span style={metadataStyle}>{timestampText}</span> : null}
+        <span style={homeDensity ? homeRowTitleStyle : titleStyle}>{unlock.achievement.title}</span>
+        {homeDensity ? <span data-ac-qam-home-unlock-meta>
+          <DeckyQamDesignIcon name="circle-check" size="sm" />
+          <span style={homeRowMetadataStyle}>{timestampText === undefined ? unlock.game.title : `${unlock.game.title} · ${timestampText}`}</span>
+        </span> : <span style={metadataStyle}>{unlock.game.title}</span>}
+        {!homeDensity && timestampText !== undefined ? <span style={metadataStyle}>{timestampText}</span> : null}
       </span>
-      <span style={achievementCompanionAchievementRowRecipes.rail("compact")}>
+      {!homeDensity ? <span style={achievementCompanionAchievementRowRecipes.rail("compact")}>
         <span style={achievementCompanionAchievementRowRecipes.status("compact", statusColor)}>{statusText}</span>
         {pointsText !== undefined ? (
           <span style={achievementCompanionAchievementRowRecipes.points("compact")}>
@@ -239,7 +263,7 @@ export function DeckyCompactRecentAchievementRow({
             <span style={achievementCompanionAchievementRowRecipes.rarity.label("compact")}>{`${Math.round(communityPercent)}% players`}</span>
           </span>
         ) : null}
-      </span>
+      </span> : null}
     </Focusable>
   );
 }

@@ -42,6 +42,19 @@ test("the RA panel header uses the inset focus ring with both existing shortcuts
   assert.doesNotMatch(html, />Account name/u);
 });
 
+test("both QAM Home headers use the ACDS pin and profile icons on 44 pixel shortcuts", () => {
+  for (const provider of ["RetroAchievements", "Steam"]) {
+    const { html, control, pinnedControl } = renderCompactProfileHeader({ provider, homeTitle: "Home" });
+    assert.ok(html.includes(`<span>${provider}</span><h2>Home</h2>`));
+    assert.match(html, /data-ac-qam-design-icon="pin"/u);
+    assert.match(html, /data-ac-qam-design-icon="user-round"/u);
+    assert.equal(control.style.width, 44);
+    assert.equal(pinnedControl.style.width, 44);
+    assert.equal(control.onOKActionDescription, "Open Profile");
+    assert.equal(pinnedControl.onOKActionDescription, "Pinned Achievements");
+  }
+});
+
 test("shortcut retains activation, Back, focus checkpoint and preferred entry contracts", () => {
   const events: unknown[] = [];
   const rendered = renderCompactProfileHeader({ onActivate: () => events.push("open"), onCancel: () => events.push("back"), onActivated: (node) => events.push(node), onFocused: (node) => events.push(node) });

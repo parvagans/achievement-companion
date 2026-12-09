@@ -13,7 +13,7 @@ import {
 
 test("Steam compact focus state uses stable domain identity", () => {
   resetDeckySteamCompactFocusTargetForTests();
-  assert.deepEqual(readDeckySteamCompactFocusTarget(), { kind: "profile" });
+  assert.deepEqual(readDeckySteamCompactFocusTarget(), { kind: "entry" });
 
   const achievement = { kind: "achievement", gameId: "game-7", achievementId: "achievement-42" } as const;
   setDeckySteamCompactFocusTarget(achievement, 184);

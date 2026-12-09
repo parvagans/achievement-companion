@@ -1,23 +1,26 @@
 import type { RecentUnlock } from "@core/domain";
 
 export type DeckyRetroAchievementsCompactFocusTarget =
+  | { readonly kind: "entry" }
   | { readonly kind: "profile" }
   | { readonly kind: "pinned-shortcut" }
   | { readonly kind: "calendar-toggle" }
   | { readonly kind: "calendar-clear" }
+  | { readonly kind: "stats" }
+  | { readonly kind: "stats-back" }
   | { readonly kind: "up-next"; readonly control: "recommendation" | "achievements" | "pin" | "options"; readonly gameId: string }
   | { readonly kind: "overview" }
   | { readonly kind: "beaten" }
   | { readonly kind: "calendar-entry" }
   | { readonly kind: "calendar-day"; readonly day: number }
-  | { readonly kind: "achievement"; readonly gameId: string; readonly achievementId: string; readonly unlockMode?: "hardcore" | "softcore"; readonly unlockedAt?: number }
+  | { readonly kind: "achievement"; readonly gameId: string; readonly achievementId: string; readonly unlockMode?: "hardcore" | "softcore"; readonly unlockedAt?: number; readonly fromStats?: boolean }
   | { readonly kind: "activity" }
-  | { readonly kind: "game"; readonly gameId: string }
+  | { readonly kind: "game"; readonly gameId: string; readonly fromStats?: boolean }
   | { readonly kind: "games" }
   | { readonly kind: "settings" };
 
 let focusState: { readonly target: DeckyRetroAchievementsCompactFocusTarget; readonly scrollTop: number } = {
-  target: { kind: "profile" },
+  target: { kind: "entry" },
   scrollTop: 0,
 };
 
@@ -62,5 +65,5 @@ export function setDeckyRetroAchievementsCompactFocusTarget(
 }
 
 export function resetDeckyRetroAchievementsCompactFocusState(): void {
-  focusState = { target: { kind: "profile" }, scrollTop: 0 };
+  focusState = { target: { kind: "entry" }, scrollTop: 0 };
 }

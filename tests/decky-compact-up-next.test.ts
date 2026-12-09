@@ -78,6 +78,11 @@ test("a reliably active game leads candidate order while duplicate entries stay 
   assert.deepEqual(selectDeckyCompactUpNextCandidates({ providerId: "retroachievements", games, activeGameId: "active" }).map(({ gameId }) => gameId), ["active", "recent"]);
 });
 
+test("Steam Home keeps the confirmed running game as the hero after it is perfected", () => {
+  const games = [game("unfinished"), game("active", 10, 10)];
+  assert.deepEqual(selectDeckyCompactUpNextCandidates({ providerId: "steam", games, activeGameId: "active" }).map(({ gameId }) => gameId), ["active", "unfinished"]);
+});
+
 test("a confirmed current RA game is never replaced by a fallback recommendation candidate", () => {
   assert.equal(shouldAdvanceDeckyCompactUpNextCandidate({
     providerId: "retroachievements",
@@ -287,7 +292,7 @@ test("shared QAM card is theme-token driven and exposes controller, touch, and m
   assert.match(source, /onOptionsButton:/u);
   assert.match(source, /onClick: activateRecommendation/u);
   assert.doesNotMatch(source, /A Details · X Skip · Y Achievements/u);
-  assert.match(source, /onSecondaryActionDescription: "Skip"/u);
+  assert.match(source, /onSecondaryActionDescription: home && pinAction \? pinAction\.label : "Skip"/u);
   assert.match(source, /onOptionsActionDescription: "List"/u);
   assert.match(source, /buildRetroAchievementsGoalSettingsMenuItem/u);
   assert.match(source, /globalGoal: preferences\.globalRetroAchievementsGoal/u);
@@ -332,7 +337,8 @@ test("shared QAM card gives game titles the full header width and keeps provider
   assert.match(source, /justifyContent: "space-between"/u);
   assert.match(source, /width: "100%", height: 4/u);
   assert.doesNotMatch(source, /richPresence/u);
-  assert.match(source, /providerId === "retroachievements" && displayedGame\.platformLabel/u);
+  assert.match(source, /const platformLabel = home && providerId === "steam" \? undefined : displayedGame\.platformLabel/u);
+  assert.match(source, /providerId === "retroachievements" && platformLabel/u);
   assert.match(source, /resolveDeckyUpNextLabel\(suggestion, providerId, preferences\.retroAchievementsGoal\)/u);
   assert.match(source, /!recommendationActionable \|\| suggestion === undefined \|\| !recommendationFocused \? \{\} : \{/u);
   assert.match(source, /loadedGameKey === currentGameKey/u);

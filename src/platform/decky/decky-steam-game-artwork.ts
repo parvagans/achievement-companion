@@ -37,6 +37,17 @@ export function getSteamCompactGameArtworkUrl(
   );
 }
 
+export function getSteamQamCoverArtworkSources(
+  game: Pick<RecentlyPlayedGame, "appid" | "coverImageUrl" | "boxArtImageUrl">,
+): { readonly src?: string; readonly fallbackSrc?: string } {
+  const fallbackSrc = getSteamCompactGameArtworkUrl(game);
+  const src = game.appid !== undefined ? buildSteamStoreArtworkUrl(game.appid, "library_600x900.jpg") : fallbackSrc;
+  return {
+    ...(src === undefined ? {} : { src }),
+    ...(fallbackSrc === undefined || fallbackSrc === src ? {} : { fallbackSrc }),
+  };
+}
+
 export function getSteamFullscreenGameArtworkUrl(
   game: Pick<NormalizedGame, "appid" | "coverImageUrl" | "boxArtImageUrl">,
 ): string | undefined {

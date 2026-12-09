@@ -11,6 +11,7 @@ import {
   setDeckyCompactCancelBridgesEnabled,
 } from "./decky-full-screen-cancel-bridge";
 import { resetDeckyCompactGameOverviewState } from "./decky-compact-game-overview-state";
+import { resetDeckyQamHomeRailState } from "./decky-qam-home-rail-state";
 
 interface DeckyCompactSessionLifecycleDependencies {
   readonly setCancelEnabled: (enabled: boolean) => void;
@@ -30,6 +31,7 @@ export function endDeckyCompactSession(): void {
   resetDeckyRetroAchievementsCompactFocusState();
   resetDeckyRetroAchievementsCompactActivityState();
   resetDeckyCompactGameOverviewState();
+  resetDeckyQamHomeRailState();
   clearDeckyCompactSessionResources();
 }
 

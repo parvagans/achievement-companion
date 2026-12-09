@@ -1,6 +1,6 @@
 
 export type DeckySteamCompactFocusTarget =
-  | { readonly kind: "profile" }
+  | { readonly kind: "entry" | "profile" | "stats" | "stats-back" }
   | { readonly kind: "pinned-shortcut" }
   | { readonly kind: "calendar-toggle" }
   | { readonly kind: "calendar-clear" }
@@ -9,9 +9,9 @@ export type DeckySteamCompactFocusTarget =
   | { readonly kind: "up-next"; readonly control: "recommendation" | "achievements" | "pin" | "options"; readonly gameId: string }
   | { readonly kind: "calendar-entry" }
   | { readonly kind: "calendar"; readonly day: number }
-  | { readonly kind: "achievement"; readonly gameId: string; readonly achievementId: string }
+  | { readonly kind: "achievement"; readonly gameId: string; readonly achievementId: string; readonly fromStats?: boolean }
   | { readonly kind: "activity" }
-  | { readonly kind: "game"; readonly gameId: string }
+  | { readonly kind: "game"; readonly gameId: string; readonly fromStats?: boolean }
   | { readonly kind: "games" }
   | { readonly kind: "settings" };
 
@@ -22,7 +22,7 @@ interface DeckySteamCompactFocusState {
 
 let focusState: DeckySteamCompactFocusState = {
   scrollTop: 0,
-  target: { kind: "profile" },
+  target: { kind: "entry" },
 };
 
 export function getDeckySteamCompactFocusTargetKey(target: DeckySteamCompactFocusTarget): string {
@@ -68,7 +68,7 @@ export function subscribeToDeckySteamCompactFocusRestore(listener: () => void): 
 }
 
 export function resetDeckySteamCompactFocusState(): void {
-  focusState = { scrollTop: 0, target: { kind: "profile" } };
+  focusState = { scrollTop: 0, target: { kind: "entry" } };
   resetDeckyCompactFocusRestore();
 }
 

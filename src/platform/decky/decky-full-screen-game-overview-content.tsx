@@ -1,7 +1,7 @@
 import { DeckyAchievementArtwork } from "./decky-achievement-artwork";
 import { createUpNextPinAction } from "./decky-up-next-pin-action";
 import { DeckyUpNextPinButton } from "./decky-up-next-pin-button";
-import { DialogButton, Focusable, NavEntryPositionPreferences, Menu, MenuItem, showContextMenu } from "@decky/ui";
+import { DialogButton, Focusable, NavEntryPositionPreferences, Menu, MenuItem, showContextMenu, type GamepadEvent } from "@decky/ui";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { NormalizedAchievement } from "@core/domain";
 import type { GameOverviewSuggestion } from "./decky-game-overview-recommendations";
@@ -199,7 +199,7 @@ function DeckyOverviewMenuPopup({ rootLabel, getItems, trigger, initialPath, ini
 }
 
 /** Native menu and native return focus, shared by Actions, goals, and suggestions. */
-export function DeckyOverviewMenuButton({ label, displayLabel, items, compact = false, deckyDialogButton = false, preserveCompactSession = false, preferredFocus = false, elementRef, onActivated, onFocused, onCancel, minHeight, scrollToTopOnFocus = false }: {
+export function DeckyOverviewMenuButton({ label, displayLabel, items, compact = false, deckyDialogButton = false, preserveCompactSession = false, preferredFocus = false, elementRef, onActivated, onFocused, onCancel, onGamepadDirection, minHeight, scrollToTopOnFocus = false }: {
   readonly label: string; readonly items: readonly DeckyOverviewMenuItem[]; readonly compact?: boolean;
   readonly deckyDialogButton?: boolean;
   readonly displayLabel?: ReactNode;
@@ -209,6 +209,7 @@ export function DeckyOverviewMenuButton({ label, displayLabel, items, compact = 
   readonly onActivated?: (element: HTMLElement) => void;
   readonly onFocused?: (element: HTMLElement) => void;
   readonly onCancel?: () => void;
+  readonly onGamepadDirection?: (event: GamepadEvent) => void;
   readonly minHeight?: number;
   readonly scrollToTopOnFocus?: boolean;
 }): JSX.Element {
@@ -293,6 +294,7 @@ export function DeckyOverviewMenuButton({ label, displayLabel, items, compact = 
     {displayLabel ?? label}
   </DialogButton>;
   return <Focusable ref={(node) => { triggerRef.current = node; elementRef?.(node); }} role="button" aria-label={label} noFocusRing preferredFocus={preferredFocus} onActivate={openMenu} onClick={openMenu} {...(onCancel !== undefined ? { onCancel } : {})}
+    {...(onGamepadDirection !== undefined ? { onGamepadDirection } : {})}
     onFocus={focus} onGamepadFocus={focus} onBlur={blur} onGamepadBlur={blur}
     style={{ ...steamRecipes.action("fullscreen"), minHeight: minHeight ?? (compact ? 28 : 34), padding: "0 10px", flexShrink: 0,
       fontSize: steamTheme.type.fullscreen[compact ? "metadata" : "body"], display: "flex", alignItems: "center", justifyContent: "center",

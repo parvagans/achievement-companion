@@ -65,6 +65,7 @@ EXPECTED_RELEASE_ARCHIVE_NAMES = {
   f"{PLUGIN_ARCHIVE_ROOT}/licenses/OFL-Atkinson-Hyperlegible-Next.txt",
   f"{PLUGIN_ARCHIVE_ROOT}/licenses/OFL-Chakra-Petch.txt",
   f"{PLUGIN_ARCHIVE_ROOT}/licenses/OFL-IBM-Plex-Sans.txt",
+  f"{PLUGIN_ARCHIVE_ROOT}/licenses/ISC-MIT-Lucide.txt",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/redaction.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/secrets.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/provider_config.py",

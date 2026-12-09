@@ -7,12 +7,14 @@ import { achievementCompanionQamTheme as theme, getQamCompactFocusControlStyle }
 import { scrollDeckyFocusTargetIntoView } from "./decky-focus-scroll";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
 import { useDeckyVisualFocusState } from "./decky-visual-focus-state";
+import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 
-export function DeckyCompactCalendarDisclosure({ providerId, weeks, selectedDay, onClear, onCancel, targetProps, clearTargetProps, quietHeading = false, children }: {
+export function DeckyCompactCalendarDisclosure({ providerId, weeks, selectedDay, onClear, onCancel, targetProps, clearTargetProps, quietHeading = false, designIcons = false, children }: {
   readonly providerId: string; readonly weeks: number; readonly selectedDay: number | undefined;
   readonly onClear: () => void; readonly onCancel: () => void;
   readonly targetProps: DeckyCompactUpNextFocusTargetProps; readonly clearTargetProps: DeckyCompactUpNextFocusTargetProps;
   readonly quietHeading?: boolean;
+  readonly designIcons?: boolean;
   readonly children: ReactNode;
 }): JSX.Element {
   const [expanded, setExpanded] = useCompactCalendarExpanded(providerId);
@@ -43,7 +45,12 @@ export function DeckyCompactCalendarDisclosure({ providerId, weeks, selectedDay,
         color: quietHeading ? theme.color.textSecondary : undefined, overflowWrap: "anywhere", whiteSpace: quietHeading ? undefined : "nowrap" }}>
         {quietHeading ? "Activity Calendar" : "ACTIVITY CALENDAR"}
       </span>
-      <span style={{ fontSize: theme.type.compact.caption, color: theme.color.textSecondary, whiteSpace: "nowrap" }}>{selectedDay === undefined ? `Last ${weeks} weeks` : `Filtered: ${formatCompactActivityDate(selectedDay)}`} <span aria-hidden="true">{expanded ? "▴" : "▾"}</span></span>
+      <span style={{ fontSize: theme.type.compact.caption, color: theme.color.textSecondary, whiteSpace: "nowrap",
+        ...(designIcons ? { display: "inline-flex", alignItems: "center", gap: 4 } : {}) }}>
+        {selectedDay === undefined ? `Last ${weeks} weeks` : `Filtered: ${formatCompactActivityDate(selectedDay)}`}
+        {designIcons ? <DeckyQamDesignIcon name={expanded ? "chevron-up" : "chevron-down"} size="sm" />
+          : <span aria-hidden="true"> {expanded ? "▴" : "▾"}</span>}
+      </span>
     </Focusable>
     {selectedDay !== undefined ? <Focusable noFocusRing role="button" tabIndex={0} aria-label="Clear calendar date filter" onOKActionDescription="Clear date" preferredFocus={clearTargetProps.preferredFocus}
       ref={(node) => { clearRef.current = node; clearTargetProps.elementRef?.(node); }} onActivate={clear} onClick={clear} onCancel={onCancel}

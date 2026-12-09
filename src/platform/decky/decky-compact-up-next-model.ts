@@ -62,7 +62,7 @@ export function selectDeckyCompactUpNextCandidates(args: {
   for (const game of args.games) unique.set(game.gameId, game);
   const ordered = [...unique.values()];
   const eligible = args.providerId === "steam"
-    ? ordered.filter((game) => !isSteamGameCompleted(game))
+    ? ordered.filter((game) => game === active || !isSteamGameCompleted(game))
     : ordered;
   return (eligible.length > 0 ? eligible : ordered.slice(0, 1)).slice(0, limit);
 }

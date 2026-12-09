@@ -91,6 +91,7 @@ function renderHarness(providerId: "steam" | "retroachievements") {
     "./decky-up-next-snapshot": { useDeckyUpNextSnapshot: (snapshot?: GameDetailSnapshot) => snapshot },
     "./decky-visual-focus-state": { useDeckyVisualFocusState: () => {} },
     "./decky-steam-gamepad-focus": { requestDeckySteamGamepadFocusAfterMount: () => {} },
+    "./decky-qam-home": {},
     "./decky-focus-scroll": { scrollDeckyFocusTargetIntoView },
     "./decky-game-artwork": { DeckyGameArtwork: () => null },
     "./decky-game-overview-preferences": {
