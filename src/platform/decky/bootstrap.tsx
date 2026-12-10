@@ -854,13 +854,15 @@ function CompactAchievementDetailScreen({
     ? readDeckyCompactSteamGameState(destination.gameId) ?? initialDeckyGameDetailState
     : readDeckyCompactGameState(destination.providerId, destination.gameId) ?? initialDeckyGameDetailState;
   const loader = useAsyncResourceState(loadAchievementGameDetail, initialGameDetailState, qamProvider !== undefined);
+  const detail = isRenderableGameDetailState(loader) ? loader.data : undefined;
   return (
     <TopAlignedScrollViewport
       key={`achievement:${destination.providerId}:${destination.gameId}:${destination.achievementId}`}
       scrollKey={`achievement:${destination.providerId}:${destination.gameId}:${destination.achievementId}`}
+      resetOnEntry={detail === undefined}
     >
-      {isRenderableGameDetailState(loader) ? (
-        <DeckyQamGameAchievement snapshot={loader.data} achievementId={destination.achievementId} onBack={onBack} />
+      {detail !== undefined ? (
+        <DeckyQamGameAchievement snapshot={detail} achievementId={destination.achievementId} onBack={onBack} />
       ) : (
         <DeckyQamResourceScreen provider={providerName} eyebrow={destination.gameTitle} title={t("achievementDetails")}
           loading="qamStateLoadingDetails" error={loader.error}

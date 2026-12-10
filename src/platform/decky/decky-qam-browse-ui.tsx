@@ -35,22 +35,27 @@ export function restoreDeckyQamBrowseScrollAfterFocus(target: HTMLElement, scrol
   });
 }
 
-/** Snap within the visible part of Decky's pane after Steam commits focus and the preview updates. */
+/** Align content within the visible part of Decky's pane, accounting for pinned controls. */
+export function alignDeckyQamBrowseTarget(target: HTMLElement): void {
+  if (!target.isConnected) return;
+  const pane = findDeckyScrollContainerAncestor(target);
+  if (pane === null) return;
+  const paneTop = pane.getBoundingClientRect().top + pane.clientTop;
+  const surface = target.closest<HTMLElement>("[data-ac-qam-browse], [data-ac-qam-home]") ?? target;
+  const top = getDeckyPinnedHeaderBottom(surface, pane);
+  const dock = target.closest("[data-ac-qam-achievements]")?.querySelector("[data-ac-qam-browse-peek]");
+  const bottom = paneTop + pane.clientHeight - (dock?.getBoundingClientRect().height ?? 0);
+  if (bottom <= top) return;
+  const bounds = target.getBoundingClientRect();
+  pane.scrollTop += (bounds.top + bounds.bottom - top - bottom) / 2;
+}
+
+/** Snap after Steam commits focus and the preview updates. */
 export function centerDeckyQamBrowseTarget(target: HTMLElement, focusOwner = target): void {
   target.ownerDocument.defaultView?.requestAnimationFrame(() => {
-    if (!target.isConnected || (!focusOwner.matches(".gpfocus") && focusOwner.ownerDocument.activeElement !== focusOwner)) {
-      return;
+    if (focusOwner.matches(".gpfocus") || focusOwner.ownerDocument.activeElement === focusOwner) {
+      alignDeckyQamBrowseTarget(target);
     }
-    const pane = findDeckyScrollContainerAncestor(target);
-    if (pane === null) return;
-    const paneTop = pane.getBoundingClientRect().top + pane.clientTop;
-    const surface = target.closest<HTMLElement>("[data-ac-qam-browse], [data-ac-qam-home]") ?? target;
-    const top = getDeckyPinnedHeaderBottom(surface, pane);
-    const dock = target.closest("[data-ac-qam-achievements]")?.querySelector("[data-ac-qam-browse-peek]");
-    const bottom = paneTop + pane.clientHeight - (dock?.getBoundingClientRect().height ?? 0);
-    if (bottom <= top) return;
-    const bounds = target.getBoundingClientRect();
-    pane.scrollTop += (bounds.top + bounds.bottom - top - bottom) / 2;
   });
 }
 
@@ -186,5 +191,28 @@ export function DeckyQamBrowseStyles(): JSX.Element {
       background: linear-gradient(to top, color-mix(in srgb, var(--ac-qam-loading-signal) 25%, var(--ac-provider-ground)), transparent);
     }
     [data-ac-qam-browse-peek] [data-ac-qam-browse-copy] > span { -webkit-line-clamp: 2; }
+    [data-ac-qam-browse]:is([data-ac-qam-achievements], [data-ac-qam-game-achievement]) {
+      --ac-achievement-accent: var(--ac-qam-loading-accent);
+      --ac-achievement-edge: color-mix(in srgb, var(--ac-achievement-accent) 24%, var(--ac-provider-line));
+      --ac-achievement-surface: color-mix(in srgb, var(--ac-achievement-accent) 15%, var(--ac-provider-surface));
+    }
+    [data-ac-qam-browse][data-ac-qam-achievements] [data-ac-qam-browse-row] {
+      border-color: var(--ac-achievement-edge);
+      background: linear-gradient(115deg, var(--ac-achievement-surface), var(--ac-provider-raised));
+    }
+    [data-ac-qam-browse][data-ac-qam-achievements] [data-ac-qam-centered-row]:is(.gpfocus,:focus-visible) {
+      background: linear-gradient(115deg, color-mix(in srgb, var(--ac-achievement-accent) 33%, var(--ac-provider-raised)), var(--ac-provider-focused));
+    }
+    [data-ac-qam-achievements] [data-ac-qam-browse-peek] {
+      border-color: var(--ac-achievement-edge);
+      background: linear-gradient(155deg, var(--ac-achievement-surface), var(--ac-provider-ground));
+    }
+    [data-ac-qam-achievements] [data-ac-qam-browse-peek]::before {
+      background: linear-gradient(to top, color-mix(in srgb, var(--ac-achievement-accent) 38%, transparent), transparent);
+    }
+    [data-ac-qam-game-achievement] [data-ac-qam-browse-detail-copy] :is([data-ac-qam-browse-sheet], [data-ac-qam-browse-facts]) {
+      border-color: var(--ac-achievement-edge);
+      background: linear-gradient(145deg, var(--ac-achievement-surface), var(--ac-provider-raised));
+    }
   `}</style>;
 }

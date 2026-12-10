@@ -7,7 +7,7 @@ import { readDeckyCompactFocusRestoreRequest, subscribeToDeckyCompactFocusRestor
 import { registerCompactGameDetailCancelCallback } from "./decky-compact-cancel-bridge";
 import { openDeckyOverviewDetails } from "./decky-overview-controls";
 import { buildDeckyRetroAchievementsGameInfoRows, buildDeckySteamGameInfoRows } from "./decky-overview-format";
-import { centerDeckyQamBrowseTarget, DeckyQamBrowseArtwork, DeckyQamBrowseButton, DeckyQamBrowseHeader, DeckyQamBrowseStyles, restoreDeckyQamBrowseScrollAfterFocus } from "./decky-qam-browse-ui";
+import { alignDeckyQamBrowseTarget, centerDeckyQamBrowseTarget, DeckyQamBrowseArtwork, DeckyQamBrowseButton, DeckyQamBrowseHeader, DeckyQamBrowseStyles, restoreDeckyQamBrowseScrollAfterFocus } from "./decky-qam-browse-ui";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 import { DeckyQamStateCard } from "./decky-qam-states";
 import { DeckyQamHomeStyles } from "./decky-qam-home-styles";
@@ -193,17 +193,19 @@ export function DeckyQamGameAchievement({ snapshot, achievementId, onBack }: {
   }, []);
   useLayoutEffect(() => {
     const target = content.current;
+    const metrics = facts.current;
     const owner = target?.ownerDocument.defaultView;
-    if (!target || !owner) return;
+    if (!target || !metrics || !owner) return;
+    // The loaded details own their initial position, even while Steam is still
+    // registering the new controller focus target.
+    alignDeckyQamBrowseTarget(metrics);
     const stopFocusRequest = requestDeckySteamGamepadFocusAfterMount(target);
-    // Cached details can take focus during mounting. Center once the parent
-    // viewport's first-frame scroll reset has completed in that case too.
-    const centerAfterEntry = owner.requestAnimationFrame(centerDetail);
+    const centerAfterEntry = owner.requestAnimationFrame(() => alignDeckyQamBrowseTarget(metrics));
     return () => {
       stopFocusRequest();
       owner.cancelAnimationFrame(centerAfterEntry);
     };
-  }, [achievementId, model !== undefined, centerDetail]);
+  }, [achievementId, model !== undefined]);
 
   const goToTop = (event: GamepadEvent): void => {
     const target = content.current;

@@ -100,7 +100,7 @@ export function findDeckyScrollableAncestor(anchor: HTMLElement): HTMLElement | 
   return document.documentElement;
 }
 
-function resetScrollPosition(target: HTMLElement): void {
+function resetScrollPosition(target: HTMLElement): () => void {
   target.scrollTop = 0;
   target.scrollLeft = 0;
 
@@ -113,16 +113,16 @@ function resetScrollPosition(target: HTMLElement): void {
     target.scrollLeft = 0;
   });
 
-  void resetFrame;
+  return () => globalThis.cancelAnimationFrame(resetFrame);
 }
 
-function resetRealDeckyScrollContainer(anchor: HTMLElement): void {
+function resetRealDeckyScrollContainer(anchor: HTMLElement): (() => void) | undefined {
   const target = findDeckyScrollableAncestor(anchor);
   if (target === null) {
     return;
   }
 
-  resetScrollPosition(target);
+  return resetScrollPosition(target);
 }
 
 function configureDeckyScrollInsets(anchor: HTMLElement): () => void {
@@ -164,6 +164,7 @@ export interface TopAlignedScrollViewportProps {
   readonly restoreAfterLayout?: boolean;
   readonly restoreScrollTop?: number | undefined;
   readonly resetNonce?: number;
+  readonly resetOnEntry?: boolean;
   readonly scrollKey: string;
 }
 
@@ -174,6 +175,7 @@ export function TopAlignedScrollViewport({
   restoreAfterLayout = false,
   restoreScrollTop,
   resetNonce = 0,
+  resetOnEntry = true,
   scrollKey,
 }: TopAlignedScrollViewportProps): JSX.Element {
   const anchorRef = useRef<HTMLDivElement>(null);
@@ -185,7 +187,7 @@ export function TopAlignedScrollViewport({
 
   useLayoutEffect(() => {
     const anchor = anchorRef.current;
-    if (anchor === null) {
+    if (anchor === null || !resetOnEntry) {
       return;
     }
 
@@ -193,8 +195,8 @@ export function TopAlignedScrollViewport({
       return;
     }
 
-    resetRealDeckyScrollContainer(anchor);
-  }, [resetNonce, restoreAfterLayout, restoreScrollTop, scrollKey]);
+    return resetRealDeckyScrollContainer(anchor);
+  }, [resetNonce, resetOnEntry, restoreAfterLayout, restoreScrollTop, scrollKey]);
 
   useLayoutEffect(() => {
     const anchor = anchorRef.current;
