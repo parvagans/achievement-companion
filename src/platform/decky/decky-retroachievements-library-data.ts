@@ -4,7 +4,6 @@ import type { AchievementCompanionSettings, RetroAchievementsAchievementMode } f
 import {
   getRetroAchievementsPlayedGameProgress,
   getRetroAchievementsProfileOverviewMetrics,
-  getRetroAchievementsProfileRanks,
   sortRetroAchievementsUnlocksNewestFirst,
 } from "./decky-retroachievements-compact-profile-model";
 import { getRetroAchievementsCompletionIndicatorState } from "./decky-retroachievements-completion-indicator";
@@ -237,7 +236,6 @@ export function buildRetroAchievementsLibraryModel({
     } satisfies Record<RetroAchievementsAchievementMode, RetroAchievementsProfileProgressSummary | undefined>,
     systems,
     systemsUnavailable,
-    ranks: getRetroAchievementsProfileRanks(snapshot.profile, settings.retroAchievementsRankDisplay),
     profileStats: getRetroAchievementsProfileStatValues({ profile: snapshot.profile }),
     modeAwardCounts: { beaten: completionAwardCounts.beaten, mastered: completionAwardCounts.mastered },
     overviewMetrics: getRetroAchievementsProfileOverviewMetrics(

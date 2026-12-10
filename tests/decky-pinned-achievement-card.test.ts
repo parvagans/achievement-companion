@@ -92,7 +92,7 @@ test("native pinned list uses Steam buttons and the same account-scoped pins", (
   assert.match(native, /RetroAchievements \(1\)/u);
   assert.match(native, /A game.*An achievement.*Complete a task/u);
   assert.match(native, /<button[^>]*>Details<\/button>.*<button[^>]*>Unpin<\/button>/u);
-  assert.doesNotMatch(native, /var\(--ac-/u);
+  assert.doesNotMatch(native, /var\(--ac-(?!modal-scroll-)/u);
   const actions = harness.controls.filter((control) => control.children === "Details" || control.children === "Unpin");
   assert.deepEqual(actions.map(({ style }) => [style.width, style.minWidth, style.minHeight]), [["auto", 0, 36], ["auto", 0, 36]]);
   actions[1].onClick();

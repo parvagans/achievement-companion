@@ -14,7 +14,9 @@ export function pinnedModalHarness({ pins = [], accounts = { steam: "current", r
   }).exports;
   const modalScroll = loadLocalComponent("src/platform/decky/decky-modal-scroll.tsx", {
     "@decky/ui": {
-      ScrollPanel: ({ children }: { children?: React.ReactNode }) => React.createElement("div", null, children),
+      ScrollPanel: ({ children, style, "data-ac-pinned-list": pinned }: {
+        children?: React.ReactNode; style?: React.CSSProperties; "data-ac-pinned-list"?: string;
+      }) => React.createElement("div", { "data-ac-pinned-list": pinned, style: { overflowY: "auto", ...style } }, children),
       Focusable: ({ children }: { children?: React.ReactNode }) => React.createElement("div", null, children),
       DialogButton: React.forwardRef<HTMLDivElement, { children?: React.ReactNode }>(({ children }) => React.createElement("button", null, children)),
     },

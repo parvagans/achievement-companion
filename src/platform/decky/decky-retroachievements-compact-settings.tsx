@@ -4,20 +4,10 @@ import { useDeckyCompactDropdownPopupGuard } from "./decky-compact-dropdown-popu
 import { registerCompactProviderCancelCallback } from "./decky-compact-cancel-bridge";
 import { readDeckySettings, saveDeckySettings, useDeckySettings } from "./decky-settings";
 import { raRecipes, raTheme } from "./ra-theme";
-import type { RetroAchievementsAchievementMode, RetroAchievementsRankDisplay } from "@core/settings";
+import type { RetroAchievementsAchievementMode } from "@core/settings";
+import { nativeSteamText as t } from "./native-localization";
 import chevronRightIconUrl from "./assets/chevron-right.svg";
 import externalLinkIconUrl from "./assets/external-link.svg";
-
-const RANK_DISPLAY_OPTIONS: DropdownOption[] = [
-  { data: "site", label: "Site Rank" },
-  { data: "casual", label: "Casual Rank" },
-];
-
-const ACHIEVEMENT_MODE_OPTIONS: DropdownOption[] = [
-  { data: "hardcore", label: "Hardcore" },
-  { data: "softcore", label: "Softcore" },
-  { data: "both", label: "Both" },
-];
 
 export interface DeckyRetroAchievementsCompactSettingsProps {
   readonly onBack: () => void;
@@ -38,9 +28,11 @@ export function DeckyRetroAchievementsCompactSettings({
     [onBack],
   );
 
-  const saveRankDisplay = (rankDisplay: RetroAchievementsRankDisplay): void => {
-    void saveDeckySettings({ ...readDeckySettings(), retroAchievementsRankDisplay: rankDisplay });
-  };
+  const achievementModeOptions: DropdownOption[] = [
+    { data: "hardcore", label: "Hardcore" },
+    { data: "softcore", label: "Softcore" },
+    { data: "both", label: t("qamBoth") },
+  ];
   const saveAchievementMode = (achievementMode: RetroAchievementsAchievementMode): void => {
     void saveDeckySettings({ ...readDeckySettings(), retroAchievementsAchievementMode: achievementMode });
   };
@@ -75,27 +67,14 @@ export function DeckyRetroAchievementsCompactSettings({
         </Focusable>
       </section>
 
-      <PanelSection title="Profile presentation">
+      <PanelSection title={t("qamProfile")}>
         <PanelSectionRow>
           <DropdownItem
-            label={<span style={raRecipes.compactSettings.dropdownLabel}>Rank Display</span>}
-            description={<span style={raRecipes.compactSettings.dropdownDescription}>Choose which available RetroAchievements rank appears in your Quick Access profile.</span>}
-            menuLabel="Rank Display"
+            label={<span style={raRecipes.compactSettings.dropdownLabel}>{t("qamAchievementMode")}</span>}
+            description={<span style={raRecipes.compactSettings.dropdownDescription}>{t("qamRaProfileHelp")}</span>}
+            menuLabel={t("qamAchievementMode")}
             onMenuWillOpen={openGuardedMenu}
-            rgOptions={RANK_DISPLAY_OPTIONS}
-            selectedOption={settings.retroAchievementsRankDisplay}
-            onChange={({ data }) => {
-              if (data === "site" || data === "casual") saveRankDisplay(data);
-            }}
-          />
-        </PanelSectionRow>
-        <PanelSectionRow>
-          <DropdownItem
-            label={<span style={raRecipes.compactSettings.dropdownLabel}>Achievement Mode</span>}
-            description={<span style={raRecipes.compactSettings.dropdownDescription}>Show Hardcore, Softcore, or both in your Quick Access profile.</span>}
-            menuLabel="Achievement Mode"
-            onMenuWillOpen={openGuardedMenu}
-            rgOptions={ACHIEVEMENT_MODE_OPTIONS}
+            rgOptions={achievementModeOptions}
             selectedOption={settings.retroAchievementsAchievementMode}
             onChange={({ data }) => {
               if (data === "hardcore" || data === "softcore" || data === "both") saveAchievementMode(data);

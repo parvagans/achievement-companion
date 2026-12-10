@@ -5,6 +5,7 @@ import { moveDeckyQamHomeFocusToTab } from "./decky-qam-home";
 import { qamProviderFontFaces } from "./decky-qam-provider-fonts";
 import { findDeckyScrollContainerAncestor, findDeckyScrollableAncestor, getDeckyPinnedHeaderBottom } from "./decky-scroll-viewport";
 import { takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
+import { playDeckySteamNavigationSound } from "./decky-steam-navigation-sound";
 import { qamStateStyles } from "./decky-qam-state-styles";
 
 export function moveDeckyQamBrowseRowFocus(event: GamepadEvent): void {
@@ -25,6 +26,7 @@ export function moveDeckyQamBrowseRowFocus(event: GamepadEvent): void {
   if (!takeDeckySteamGamepadFocus(target)) return;
   event.preventDefault();
   event.stopPropagation();
+  playDeckySteamNavigationSound(row.ownerDocument);
 }
 
 export function restoreDeckyQamBrowseScrollAfterFocus(target: HTMLElement, scrollTop: number): void {

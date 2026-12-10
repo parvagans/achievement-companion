@@ -1,10 +1,17 @@
 # Achievement Companion
 
-Achievement Companion is a Decky Loader plugin for Steam Deck, Steam Machine, and compatible SteamOS systems. See RetroAchievements, local PS3 and PS4 trophies, Xbox 360 achievements, and PlayStation Network trophies in Steam’s native **My Achievements** and in-game **STEAM → Achievements**. Browse your Steam and RetroAchievements libraries from **Quick Access**.
+[![Decky Loader](https://img.shields.io/badge/Decky_Loader-Plugin-1b6593)](#installation)
+[![Native Steam](https://img.shields.io/badge/Steam-My_Achievements_%2B_In--game-1b2838)](#native-steam-integration)
+[![Quick Access](https://img.shields.io/badge/Quick_Access-Steam_%2B_RetroAchievements-126a83)](#quick-access-menu)
+[![Languages for native Steam and Quick Access](https://img.shields.io/badge/Native_Steam_%2B_QAM-EN_%7C_DE_%7C_ES_%7C_PL_%7C_RU-345b87)](#languages)
+
+Achievement Companion is a Decky Loader plugin for Steam Deck, Steam Machine, and compatible SteamOS systems. See **RetroAchievements**, PS3 and PS4 trophies, Xbox 360 achievements, and PlayStation Network trophies directly in Steam’s native **My Achievements** and in-game **STEAM → Achievements**. Browse your Steam and RetroAchievements libraries from **Quick Access**.
 
 [Install](#installation) · [Native Steam achievements](#native-steam-integration) · [Quick Access](#quick-access-menu) · [Latest release](https://github.com/parvagans/achievement-companion/releases/latest)
 
 ## Native Steam integration
+
+The 0.46.0 release brings console styles into Steam’s in-game achievement panel, expands the PS3, PS4, and Xbox 360 layouts, and adds PlayStation Network trophy linking. RetroAchievements progress is available on matched shortcuts, with optional PS1, PS2, N64, NES, and SNES styles. [What’s new in 0.46.0](docs/release-notes/0.46.0.md)
 
 | Source | What you can see in Steam | Setup |
 | --- | --- | --- |
@@ -15,15 +22,15 @@ Achievement Companion is a Decky Loader plugin for Steam Deck, Steam Machine, an
 | PlayStation Network | Linked trophies, sets, artwork, unlock dates, and individual progress when available | [Sign in and match a shortcut](#playstation-network-trophies) |
 
 <table>
-  <tr><th>RetroAchievements · Grand Theft Auto: San Andreas</th><th>RPCS3 · Dante’s Inferno</th></tr>
+  <tr><th>RetroAchievements · StarCraft 64</th><th>PS3 style · The Last of Us</th></tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/0.45.0/ps2-san-andreas.png" alt="Grand Theft Auto: San Andreas in Steam My Achievements with PS2 style, RetroAchievements Hardcore progress, and achievement sets"></td>
-    <td width="50%"><img src="docs/screenshots/readme/native-rpcs3-dantes-inferno-my-achievements.jpg" alt="Dante’s Inferno in Steam My Achievements showing four earned RPCS3 trophies, their artwork, and unlock dates"></td>
+    <td width="50%"><img src="docs/screenshots/readme/native-ra-starcraft-64.png" alt="Steam My Achievements for StarCraft 64 in N64 style with 69 of 76 RetroAchievements unlocked in Hardcore mode"></td>
+    <td width="50%"><img src="docs/screenshots/readme/native-rpcs3-the-last-of-us-hidden.png" alt="Steam My Achievements for The Last of Us showing PS3 style, trophy grades, and the Hidden switch"></td>
   </tr>
-  <tr><th>shadPS4 · Ratchet &amp; Clank</th><th>Xbox 360 · Gears of War</th></tr>
+  <tr><th>PS4 style · Bloodborne</th><th>Xbox 360 Blades · Geometry Wars: Retro Evolved 2</th></tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/readme/native-shadps4-ratchet-and-clank-my-achievements.jpg" alt="Ratchet and Clank in Steam My Achievements showing earned shadPS4 trophies, grades, and unlock dates"></td>
-    <td width="50%"><img src="docs/screenshots/readme/native-xenia-gears-of-war-blades-style.png" alt="Gears of War in Steam My Achievements with Blades style and Gamerscore"></td>
+    <td width="50%"><img src="docs/screenshots/readme/native-shadps4-bloodborne-hidden.png" alt="Steam My Achievements for Bloodborne showing PS4 style, trophy sets, and the Hidden switch"></td>
+    <td width="50%"><img src="docs/screenshots/readme/native-xenia-geometry-wars-2.png" alt="Steam My Achievements for Geometry Wars: Retro Evolved 2 in Xbox 360 Blades style with four achievements and 70 of 200 Gamerscore"></td>
   </tr>
 </table>
 
@@ -66,12 +73,16 @@ Open **Plugin Settings → Notifications**. **Off** leaves notifications to the 
   </tr>
 </table>
 
-- **Home** shows Up Next, your Continue rail, and recent unlocks. Open a cover for game progress or an unlock for its achievement details. The header thumbtack opens **Pinned Achievements**.
-- **Game and All Games** put progress, achievements, search, and filters in Quick Access. RetroAchievements can also filter the library by platform. Press **B** to return to the item you opened.
-- **Stats and Achievement history** show provider progress and unlocks. The activity calendar expands on demand. SteamHunters adds optional Steam insights when data is available.
-- **Provider Settings** manages connected providers, refreshes, and recent unlock counts. **Plugin Settings** includes appearance, game badges, notifications, language, and updates. **What’s New** opens the latest release on GitHub.
+[RetroAchievements Game overview on Steam Deck](docs/screenshots/readme/qam-retroachievements-game.png)
 
-Quick Access and native integration additions support English, German, Spanish, Polish, and Russian. Choose your language under **Plugin Settings → Language**.
+- **Home** shows Up Next, your Continue rail, and recent unlocks. Select **Last Played** or **Now Playing** to open that game. The header thumbtack opens **Pinned Achievements**.
+- **Game and All Games** put progress, achievements, search, and filters in Quick Access. RetroAchievements can also filter the library by platform. Press **B** to return to the item you opened.
+- **Stats and Achievement History** show provider progress and unlocks. The activity calendar is always visible in Stats. History loads more rows as you scroll. Press **Y** to return to the top. SteamHunters adds optional Steam insights when data is available.
+- **Provider Settings** manages connected providers, refreshes, recent unlock counts, and RetroAchievements’ Hardcore and Softcore modes. **Plugin Settings** includes appearance, game badges, notifications, language, and updates. **What’s New** opens the latest release on GitHub.
+
+### Languages
+
+Achievement Companion’s text in Quick Access and native Steam supports English, German, Spanish, Polish, and Russian. Open **Plugin Settings → Language** to choose a language or follow Steam.
 
 ## Installation
 
@@ -83,9 +94,11 @@ Check for updates under **Plugin Settings → Updates**. Decky asks you to confi
 
 ## Privacy and support
 
-Provider requests go directly to the connected services. Decky stores credentials locally, and validated achievement snapshots stay on your device. PlayStation sign-in runs on Sony’s page in the Steam browser. [RetroAchievements data reliability](docs/retroachievements-data-reliability.md)
+Provider requests go directly to the connected services. Decky stores credentials locally, and validated achievement snapshots stay on your device. PlayStation sign-in runs on Sony’s page in the Steam browser.
 
-Report bugs or share feedback through the project’s issue tracker. For private support, email the project’s support address. Keep API keys and other secrets private. [GitHub Issues](https://github.com/parvagans/achievement-companion/issues) · [achievement-companion@proton.me](mailto:achievement-companion@proton.me)
+- Report a reproducible bug in [GitHub Issues](https://github.com/parvagans/achievement-companion/issues).
+- Ask a question, share an idea, or start a conversation in [GitHub Discussions](https://github.com/parvagans/achievement-companion/discussions).
+- For private support, email [achievement-companion@proton.me](mailto:achievement-companion@proton.me). Keep API keys and other secrets private.
 
 Support ongoing development by starring the repo or contributing on Ko-fi. [GitHub](https://github.com/parvagans/achievement-companion) · [Ko-fi](https://ko-fi.com/parvagans)
 

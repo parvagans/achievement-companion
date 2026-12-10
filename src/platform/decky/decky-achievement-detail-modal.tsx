@@ -20,6 +20,7 @@ import usersIconUrl from "./assets/users.svg";
 import pieChartIconUrl from "./assets/pie-chart.svg";
 import { DeckySteamHuntersIcon } from "./decky-steam-icons";
 import { requestDeckySteamGamepadFocusAfterMount, takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
+import { playDeckySteamNavigationSound } from "./decky-steam-navigation-sound";
 import { nativeSteamText as t } from "./native-localization";
 
 const metricStyle: CSSProperties = {
@@ -67,13 +68,15 @@ function scrollDetailRegion(event: GamepadEvent, region: HTMLElement | null): bo
   region.scrollTop = nextScroll;
   event.preventDefault();
   event.stopPropagation();
+  if (!event.detail.is_repeat) playDeckySteamNavigationSound(region.ownerDocument);
   return true;
 }
 
 function moveDetailFocus(event: GamepadEvent, target: HTMLElement | null | undefined): void {
-  if (!takeDeckySteamGamepadFocus(target)) return;
+  if (!target || !takeDeckySteamGamepadFocus(target)) return;
   event.preventDefault();
   event.stopPropagation();
+  playDeckySteamNavigationSound(target.ownerDocument);
 }
 
 const DETAIL_ACTION_ORDER = ["your-unlock", "community", "view-game", "up-next"] as const;
@@ -172,6 +175,7 @@ function AchievementModalContent({ providerId, gameId, achievementId, focusClose
         if (!focusCloseButton()) return;
         event.preventDefault();
         event.stopPropagation();
+        playDeckySteamNavigationSound(dialog.ownerDocument);
       };
       if (identityActionRef.current?.contains(target)) {
         if (identityExpanded && scrollDetailRegion(event, identityContentRef.current)) return;

@@ -1,7 +1,7 @@
 import { ButtonItem, DialogControlsSection, DialogControlsSectionHeader, Field, ToggleField } from "@decky/ui";
 import { useState } from "react";
-import { ACHIEVEMENT_COMPANION_COUNT_OPTIONS, ACTIVITY_CALENDAR_WEEK_OPTIONS } from "@core/settings";
-import { STEAM_PROVIDER_ID, type SteamProviderConfig } from "../../../../providers/steam/config";
+import { ACHIEVEMENT_COMPANION_COUNT_OPTIONS, ACTIVITY_CALENDAR_WEEK_OPTIONS, type AchievementCompanionCount } from "@core/settings";
+import { STEAM_PROVIDER_ID } from "../../../../providers/steam/config";
 import { loadDeckyDashboardState, refreshDeckySteamHuntersProfileState } from "../../decky-app-services";
 import { clearDeckyDashboardSnapshot } from "../../decky-dashboard-snapshot-cache";
 import { DeckySettingsDropdown } from "../../decky-settings-dropdown";
@@ -20,7 +20,6 @@ import {
 } from "./config";
 
 type SteamOperation = "idle" | "saving-count" | "refreshing" | "refreshed" | "hunters-refreshed" | "cleared" | "resetting" | "reset" | "error";
-type CountChanges = Partial<Pick<SteamProviderConfig, "recentAchievementsCount" | "recentlyPlayedCount">>;
 
 export function DeckySteamProviderSettingsPage({ onOpenExternalUrl }: {
   readonly onOpenExternalUrl: (url: string) => void;
@@ -40,7 +39,7 @@ export function DeckySteamProviderSettingsPage({ onOpenExternalUrl }: {
     ? formatNativeSteamDate(scanTimestamp, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
     : t("qamNever");
 
-  const saveCounts = async (changes: CountChanges): Promise<void> => {
+  const saveRecentAchievementsCount = async (count: AchievementCompanionCount): Promise<void> => {
     const current = readDeckyProviderConfig(STEAM_PROVIDER_ID);
     if (current === undefined || operation === "saving-count") return;
     setOperation("saving-count");
@@ -48,8 +47,8 @@ export function DeckySteamProviderSettingsPage({ onOpenExternalUrl }: {
       const { saved } = await writeValidatedDeckySteamProviderConfig({
         steamId64: current.steamId64,
         language: current.language,
-        recentAchievementsCount: changes.recentAchievementsCount ?? current.recentAchievementsCount,
-        recentlyPlayedCount: changes.recentlyPlayedCount ?? current.recentlyPlayedCount,
+        recentAchievementsCount: count,
+        recentlyPlayedCount: current.recentlyPlayedCount,
       }, "");
       setOperation(saved ? "idle" : "error");
     } catch {
@@ -111,10 +110,7 @@ export function DeckySteamProviderSettingsPage({ onOpenExternalUrl }: {
       {!connected && <Field description={t("qamSteamCompactConnect")} />}
       <DeckySettingsDropdown label={t("qamRecentActivity")} description={t("qamRecentCountHelp")}
         value={config?.recentAchievementsCount ?? settings.recentAchievementsCount} options={ACHIEVEMENT_COMPANION_COUNT_OPTIONS}
-        disabled={!connected || operation === "saving-count"} onChange={(recentAchievementsCount) => { void saveCounts({ recentAchievementsCount }); }} />
-      <DeckySettingsDropdown label={t("qamRecentlyPlayed")} description={t("qamPlayedCountHelp")}
-        value={config?.recentlyPlayedCount ?? settings.recentlyPlayedCount} options={ACHIEVEMENT_COMPANION_COUNT_OPTIONS}
-        disabled={!connected || operation === "saving-count"} onChange={(recentlyPlayedCount) => { void saveCounts({ recentlyPlayedCount }); }} />
+        disabled={!connected || operation === "saving-count"} onChange={(count) => { void saveRecentAchievementsCount(count); }} />
       <DeckySettingsDropdown label={t("qamCalendar")} description={t("qamCompactCalendarHelp")}
         value={settings.steamCompactActivityCalendarWeeks} options={ACTIVITY_CALENDAR_WEEK_OPTIONS}
         formatOption={(weeks) => formatQamDuration(weeks, "week")} onChange={(steamCompactActivityCalendarWeeks) => {

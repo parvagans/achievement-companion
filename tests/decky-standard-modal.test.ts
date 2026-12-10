@@ -73,8 +73,10 @@ test("achievement details use the shared native modal shell", async () => {
 });
 
 test("achievement description scroll hands directional input back at its edges", async () => {
+  let sounds = 0;
   const { scrollDetailRegion } = await components("decky-achievement-detail-modal.tsx", ["scrollDetailRegion"], {
     GamepadButton: { DIR_UP: 9, DIR_DOWN: 10 },
+    playDeckySteamNavigationSound: () => { sounds++; },
   });
   const viewport = { scrollHeight: 180, clientHeight: 100, scrollTop: 0 };
   let consumed = 0;
@@ -90,4 +92,5 @@ test("achievement description scroll hands directional input back at its edges",
   assert.equal(press(9), true);
   assert.equal(press(9), false);
   assert.equal(consumed, 4);
+  assert.equal(sounds, 4);
 });

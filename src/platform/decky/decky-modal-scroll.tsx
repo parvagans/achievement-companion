@@ -91,8 +91,8 @@ export function DeckyModalScroll({ children, kind, showCue = true, viewportRef, 
       <div ref={contentRef}>{children}</div>
     </ScrollPanel>
     {showCue ? <div data-ac-modal-scroll-cue={cue ?? "none"} aria-hidden="true"
-      style={{ height: "0.875rem", flex: "none", display: "grid", placeItems: "center", pointerEvents: "none", opacity: 0.55 }}>
-      {cue === undefined ? null : <DeckyQamDesignIcon name={cue === "down" ? "chevron-down" : "chevron-up"} size="sm" />}
+      style={{ height: cue === undefined ? 0 : "0.5rem", flex: "none", display: "grid", placeItems: "center", pointerEvents: "none", opacity: 0.65 }}>
+      {cue === undefined ? null : <DeckyQamDesignIcon name={cue === "down" ? "chevron-down" : "chevron-up"} size="xs" />}
     </div> : null}
   </>;
 }

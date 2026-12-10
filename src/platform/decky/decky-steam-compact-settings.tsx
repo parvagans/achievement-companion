@@ -345,16 +345,12 @@ export function DeckySteamCompactSettings({
   const [recentAchievementsCount, setRecentAchievementsCount] = useState<AchievementCompanionCount>(
     config?.recentAchievementsCount ?? 5,
   );
-  const [recentlyPlayedCount, setRecentlyPlayedCount] = useState<AchievementCompanionCount>(
-    config?.recentlyPlayedCount ?? 5,
-  );
   const [activityCalendarWeeks, setActivityCalendarWeeks] = useState<ActivityCalendarWeeks>(
     settings.steamCompactActivityCalendarWeeks,
   );
   const configRef = useRef(config);
   const valuesRef = useRef({
     recentAchievementsCount: config?.recentAchievementsCount ?? 5,
-    recentlyPlayedCount: config?.recentlyPlayedCount ?? 5,
     activityCalendarWeeks: settings.steamCompactActivityCalendarWeeks,
   });
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -362,16 +358,11 @@ export function DeckySteamCompactSettings({
   useEffect(() => {
     const nextValues = {
       recentAchievementsCount: config?.recentAchievementsCount ?? 5,
-      recentlyPlayedCount: config?.recentlyPlayedCount ?? 5,
     };
     configRef.current = config;
     valuesRef.current = { ...valuesRef.current, ...nextValues };
     setRecentAchievementsCount(nextValues.recentAchievementsCount);
-    setRecentlyPlayedCount(nextValues.recentlyPlayedCount);
-  }, [
-    config?.recentAchievementsCount,
-    config?.recentlyPlayedCount,
-  ]);
+  }, [config]);
 
   useEffect(() => {
     const nextWeeks = settings.steamCompactActivityCalendarWeeks;
@@ -389,7 +380,7 @@ export function DeckySteamCompactSettings({
           steamId64: currentConfig.steamId64,
           language: currentConfig.language,
           recentAchievementsCount: values.recentAchievementsCount,
-          recentlyPlayedCount: values.recentlyPlayedCount,
+          recentlyPlayedCount: currentConfig.recentlyPlayedCount,
         }, ""),
         saveDeckySettings({
           ...readDeckySettings(),
@@ -401,9 +392,6 @@ export function DeckySteamCompactSettings({
 
   const updateRecentAchievementsCount = (value: AchievementCompanionCount): void => {
     setRecentAchievementsCount(value); valuesRef.current.recentAchievementsCount = value; persistSettings();
-  };
-  const updateRecentlyPlayedCount = (value: AchievementCompanionCount): void => {
-    setRecentlyPlayedCount(value); valuesRef.current.recentlyPlayedCount = value; persistSettings();
   };
   const updateActivityCalendarWeeks = (value: ActivityCalendarWeeks): void => {
     setActivityCalendarWeeks(value); valuesRef.current.activityCalendarWeeks = value; persistSettings();
@@ -438,15 +426,6 @@ export function DeckySteamCompactSettings({
             onChange={updateRecentAchievementsCount}
             options={ACHIEVEMENT_COMPANION_COUNT_OPTIONS}
             value={recentAchievementsCount}
-          />
-          <SteamCompactCountPicker
-            description="Games to show in Recently Played."
-            id="recently-played"
-            label="Recently Played"
-            onBack={onBack}
-            onChange={updateRecentlyPlayedCount}
-            options={ACHIEVEMENT_COMPANION_COUNT_OPTIONS}
-            value={recentlyPlayedCount}
           />
           <SteamCompactCountPicker
             description="Weeks shown in the Activity Calendar."

@@ -1,5 +1,4 @@
-import { DeckyCompactCalendarDisclosure } from "./decky-compact-calendar-disclosure";
-import { readCompactCalendarExpanded, saveCompactCalendarExpanded } from "./decky-compact-calendar-preference";
+import { DeckyCompactCalendarSection } from "./decky-compact-calendar-section";
 import { openDeckyPinnedAchievementsModal } from "./decky-pinned-achievements-modal";
 import { shouldRestoreCompactUpNextToAchievements } from "./decky-compact-up-next-focus";
 import { Focusable, GamepadButton, NavEntryPositionPreferences, useQuickAccessVisible, type GamepadEvent } from "@decky/ui";
@@ -74,7 +73,7 @@ import { useDeckyResponsiveSurface } from "./decky-responsive-surface";
 import { getDeckyQamProviderPalette } from "./decky-qam-provider-palette";
 import { DeckyQamHomeStyles } from "./decky-qam-home-styles";
 import { DeckyQamStateCard } from "./decky-qam-states";
-import { DeckyQamHomeAllGamesTile, DeckyQamHomeCoverRail, DeckyQamHomeSection, DeckyQamHomeStat, moveDeckyQamHomeFocus, moveDeckyQamHomeFocusToTab } from "./decky-qam-home";
+import { DeckyQamHomeAllGamesTile, DeckyQamHomeCoverRail, DeckyQamHomeSection, DeckyQamHomeStat, DeckyQamStatsGameRow, moveDeckyQamHomeFocus, moveDeckyQamHomeFocusToTab } from "./decky-qam-home";
 import { getDeckyQamHomeRailState, readDeckyQamStatsOrigin, saveDeckyQamStatsOrigin } from "./decky-qam-home-rail-state";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 import { formatNativeSteamNumber, formatNativeSteamPercent, nativeSteamText as t, readNativeSteamLocale, type NativeSteamLocale } from "./native-localization";
@@ -414,7 +413,7 @@ function ActivityCalendar({
         ? profile?.querySelector<HTMLElement>("[data-ra-profile-action='profile']") ?? source
         : destination.kind === "activity"
           ? profile?.querySelector<HTMLElement>("[data-ra-profile-recent-achievement='true']")
-            ?? profile?.querySelector<HTMLElement>("[data-ra-profile-action='recent-activity']")
+            ?? profile?.querySelector<HTMLElement>("[data-ac-calendar-clear], [data-ra-profile-action='recent-activity']")
             ?? source
           : source;
     moveCalendarFocus(event, target);
@@ -427,7 +426,7 @@ function ActivityCalendar({
       role="button"
       tabIndex={0}
       aria-label={model === undefined ? localized ? unavailable : "RetroAchievements activity calendar unavailable" : `${title}, ${status}. ${active ? exitLabel : enterLabel}.`}
-      aria-expanded={active}
+      data-ac-calendar-entry
       data-ra-compact-activity-calendar="true"
       data-ra-compact-activity-calendar-active={active ? "true" : "false"}
       preferredFocus={entryTargetProps.preferredFocus}
@@ -706,7 +705,6 @@ export function DeckyRetroAchievementsCompactProfile({
   const showStats = statsOpen;
   const openStats = (origin: "stats" | "profile" = "stats"): void => {
     saveDeckyQamStatsOrigin("retroachievements", origin);
-    saveCompactCalendarExpanded("retroachievements", false);
     setSelectedActivityDay(undefined);
     setDeckyRetroAchievementsCompactActivityDay(undefined);
     setDeckyRetroAchievementsCompactFocusTarget({ kind: "stats-back" });
@@ -750,14 +748,14 @@ export function DeckyRetroAchievementsCompactProfile({
   [activityKnownGames, selectedDateActivity]);
   const recentlyPlayed = selectedDateGames?.map(({ game }) => game) ?? snapshot.recentlyPlayedGames.slice(0, recentlyPlayedCount);
   const heroGame = displayedUpNextGames[0];
-  const homeGames = snapshot.recentlyPlayedGames.slice(0, recentlyPlayedCount)
-    .filter((game) => game.gameId !== heroGame?.gameId).slice(0, 4);
+  const [displayedHeroGameId, setDisplayedHeroGameId] = useState(heroGame?.gameId);
+  const heroGameId = displayedHeroGameId ?? heroGame?.gameId;
+  const homeGames = snapshot.recentlyPlayedGames.filter((game) => game.gameId !== heroGameId).slice(0, 4);
   const homeUnlocks = modeFilteredActivity.slice(0, recentAchievementsCount);
   const savedTarget = readDeckyRetroAchievementsCompactFocusTarget();
   let restorationTarget = savedTarget;
-  if ((!readCompactCalendarExpanded("retroachievements") && ["calendar-day", "calendar-entry"].includes(savedTarget.kind))
-    || (savedTarget.kind === "calendar-clear" && selectedActivityDay === undefined)) {
-    restorationTarget = { kind: "calendar-toggle" };
+  if (savedTarget.kind === "calendar-clear" && selectedActivityDay === undefined) {
+    restorationTarget = { kind: "calendar-entry" };
   } else if (savedTarget.kind === "entry") {
     restorationTarget = nativeTheme || heroGame === undefined ? { kind: "profile" }
       : { kind: "up-next", control: "recommendation", gameId: heroGame.gameId };
@@ -812,11 +810,14 @@ export function DeckyRetroAchievementsCompactProfile({
     const savedKey = getDeckyQamHomeRailState("retroachievements").focusedKey;
     return railKeys.find((key) => key === savedKey) ?? railKeys[0];
   };
-  const heroActionKey = heroGame === undefined ? "profile" : getDeckyRetroAchievementsCompactFocusTargetKey({
-    kind: "up-next", control: "achievements", gameId: heroGame.gameId,
+  const heroActionKey = heroGameId === undefined ? "profile" : getDeckyRetroAchievementsCompactFocusTargetKey({
+    kind: "up-next", control: "achievements", gameId: heroGameId,
   });
-  const heroRecommendationKey = heroGame === undefined ? undefined : getDeckyRetroAchievementsCompactFocusTargetKey({
-    kind: "up-next", control: "recommendation", gameId: heroGame.gameId,
+  const heroRecommendationKey = heroGameId === undefined ? undefined : getDeckyRetroAchievementsCompactFocusTargetKey({
+    kind: "up-next", control: "recommendation", gameId: heroGameId,
+  });
+  const heroIdentityKey = heroGameId === undefined ? undefined : getDeckyRetroAchievementsCompactFocusTargetKey({
+    kind: "up-next", control: "game", gameId: heroGameId,
   });
   const moveFocus = (event: GamepadEvent, key: string | undefined): boolean =>
     moveDeckyQamHomeFocus(event, key === undefined ? undefined : focusTargetsRef.current.get(key));
@@ -891,10 +892,19 @@ export function DeckyRetroAchievementsCompactProfile({
     onOpenPinned={(anchor) => openDeckyPinnedAchievementsModal({ providerId: "retroachievements", onClose: () => { requestDeckySteamGamepadFocusAfterMount(anchor); } })} />;
   const upNext = <DeckyCompactUpNextCard native={nativeTheme}
     home={!nativeTheme}
-    {...(nativeTheme ? {} : { onHomeActionDirection: (event: GamepadEvent) => {
-      if (event.detail.button === GamepadButton.DIR_DOWN) moveFocus(event, rememberedRailKey());
-      if (event.detail.button === GamepadButton.DIR_UP && !moveFocus(event, heroRecommendationKey)) moveFocus(event, "profile");
-    } })}
+    onOpenGame={onOpenGameDetail}
+    {...(savedTarget.kind === "up-next" && savedTarget.control === "game" ? { initialHomeGameId: savedTarget.gameId } : {})}
+    {...(nativeTheme ? {} : {
+      onHomeGameChange: setDisplayedHeroGameId,
+      onHomeGameDirection: (event: GamepadEvent) => {
+        if (event.detail.button === GamepadButton.DIR_UP) moveFocus(event, "profile");
+      },
+      onHomeActionDirection: (event: GamepadEvent) => {
+        if (event.detail.button === GamepadButton.DIR_DOWN) moveFocus(event, rememberedRailKey());
+        if (event.detail.button === GamepadButton.DIR_UP && !moveFocus(event, heroRecommendationKey)
+          && !moveFocus(event, heroIdentityKey)) moveFocus(event, "profile");
+      },
+    })}
     providerId={RETROACHIEVEMENTS_PROVIDER_ID}
     games={displayedUpNextGames}
     {...(activeGame !== undefined ? { activeGameId: activeGame.gameId } : {})}
@@ -1058,9 +1068,9 @@ export function DeckyRetroAchievementsCompactProfile({
         </div>
       </Section>
 
-      <DeckyCompactCalendarDisclosure providerId="retroachievements" quietHeading designIcons={showStats} weeks={settings.retroAchievementsCompactActivityCalendarWeeks} selectedDay={selectedActivityDay}
+      <DeckyCompactCalendarSection providerId="retroachievements" localized={showStats} weeks={settings.retroAchievementsCompactActivityCalendarWeeks} selectedDay={selectedActivityDay}
         onClear={() => { setSelectedActivityDay(undefined); setDeckyRetroAchievementsCompactActivityDay(undefined); }} onCancel={onCancel}
-        targetProps={targetProps({ kind: "calendar-toggle" })} clearTargetProps={targetProps({ kind: "calendar-clear" })}>
+        clearTargetProps={targetProps({ kind: "calendar-clear" })}>
         <ActivityCalendar
           locale={statsLocale}
           entries={activityCalendarUnlocks ?? snapshot.activityCalendarUnlocks}
@@ -1076,7 +1086,7 @@ export function DeckyRetroAchievementsCompactProfile({
           entryTargetProps={targetProps({ kind: "calendar-entry" })}
           targetProps={(day) => targetProps({ kind: "calendar-day", day })}
         />
-      </DeckyCompactCalendarDisclosure>
+      </DeckyCompactCalendarSection>
 
       {nativeTheme || selectedActivityDay !== undefined ? <Section home={!nativeTheme} title={nativeTheme ? "Recent Activity" : t("qamHomeRecentUnlocks")}>
         <div style={raRecipes.compactProfile.listCard}>
@@ -1089,13 +1099,21 @@ export function DeckyRetroAchievementsCompactProfile({
         </div>
       </Section> : null}
 
-      {nativeTheme || remainingGames.length > 0 ? <Section home={!nativeTheme} title={showStats ? t("qamRecentlyPlayed") : "Recently Played"}>
+      {!nativeTheme && selectedDateGames !== undefined ? <DeckyQamHomeSection title={t("qamHomeContinue")}>
+        {selectedDateGames.length ? selectedDateGames.map(({ game, unlockCount }) => <DeckyQamStatsGameRow key={game.gameId}
+          title={game.title} summary={t("qamStatsUnlockedCount", { count: unlockCount })}
+          artwork={<DeckyRetroAchievementsGameIcon game={game} src={game.coverImageUrl ?? game.systemIconUrl} size={44} />}
+          onActivate={() => onOpenGameDetail(game)} onCancel={onCancel}
+          targetProps={targetProps({ kind: "game", gameId: game.gameId, fromStats: true })} />)
+          : <DeckyQamStateCard kind="empty" title={t("qamStatsNoDailyGames")} inline />}
+      </DeckyQamHomeSection> : null}
+      {nativeTheme ? <Section title="Recently Played">
         <div style={raRecipes.compactProfile.listCard}>
           <div style={raRecipes.compactProfile.listRows}>
             {remainingGames.length > 0 ? remainingGames.map((game) => renderGame(game))
               : <div style={{ ...raRecipes.state("empty"), padding: 8, textAlign: "left" }}>No recently played games yet.</div>}
           </div>
-          {nativeTheme ? <ViewAll label="games" onActivate={onOpenCompletionProgress} onCancel={onCancel} targetProps={targetProps({ kind: "games" })} /> : null}
+          <ViewAll label="games" onActivate={onOpenCompletionProgress} onCancel={onCancel} targetProps={targetProps({ kind: "games" })} />
         </div>
       </Section> : null}
 

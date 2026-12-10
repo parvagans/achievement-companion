@@ -109,7 +109,7 @@ export function DeckyGameArtwork({
   return (
     <span aria-hidden="true" style={{ ...getArtworkFrameStyle(width, height, compact), ...(fluid ? { width: "100%", height: "100%", minWidth: 0, flexShrink: 1 } : {}), ...(frameless ? { border: "none", borderRadius: 0 } : {}) }}>
       {displayedSource === undefined ? (
-        <span style={getArtworkFallbackStyle()}>{getFallbackInitials(title)}</span>
+        <span data-ac-game-artwork-fallback style={getArtworkFallbackStyle()}>{getFallbackInitials(title)}</span>
       ) : (
         <img
           alt=""

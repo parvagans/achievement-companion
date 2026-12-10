@@ -13,8 +13,8 @@ export function DeckyQamHomeStyles(): JSX.Element {
       --ac-qam-home-display: "AC Chakra Petch", "AC IBM Plex Sans", system-ui, sans-serif;
       --ac-qam-home-cover-width: 5.25rem;
       --ac-qam-home-cover-height: 7rem;
-      --ac-qam-home-hero-art-width: 3rem;
-      --ac-qam-home-hero-art-height: 4rem;
+      --ac-qam-home-hero-art-width: 3.25rem;
+      --ac-qam-home-hero-art-height: 4.25rem;
       --ac-qam-home-ring-size: 3rem;
       --ac-qam-home-signal: var(--ac-accent, var(--ac-provider-ink));
       gap: 0.75rem !important;
@@ -94,9 +94,24 @@ export function DeckyQamHomeStyles(): JSX.Element {
     ${stats} [data-ac-qam-stat-trend] { margin-inline-end: 0.25em; color: var(--ac-provider-ink-soft); }
     ${stats} [data-ac-qam-stat-trend="up"] { color: var(--ac-provider-success); }
     ${stats} [data-ac-qam-home-stat-wide] { grid-column: 1 / -1; }
-    ${stats} [data-ac-qam-stats-calendar-summary] { min-width: 0; white-space: normal !important; text-align: end; }
+    ${stats} [data-ac-qam-stats-calendar-summary] { color: var(--ac-provider-ink-soft); font: 400 0.8125rem/1.2 var(--ac-qam-home-body); }
     ${stats} [data-ac-qam-stats-calendar-caption] { font-size: 0.8125rem !important; line-height: 1.2; }
-    ${stats} [data-ac-qam-stats-calendar-summary] > svg { flex: 0 0 auto; }
+    ${stats} [data-ac-qam-stats-game] {
+      display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 1rem; align-items: center;
+      gap: 0.5rem; min-width: 0; min-height: 3.875rem; padding: 0.5rem; box-sizing: border-box;
+      border: 1px solid var(--ac-provider-line); border-radius: 0.75rem; background: var(--ac-provider-raised);
+      color: var(--ac-provider-ink); cursor: pointer;
+    }
+    ${stats} [data-ac-qam-stats-game]:is(.gpfocus,:focus-visible) {
+      background: var(--ac-provider-focused); box-shadow: inset 0 0 0 3px var(--ac-provider-ink);
+    }
+    ${stats} [data-ac-qam-stats-game-art] {
+      display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 0.5rem;
+      overflow: hidden; background: var(--ac-provider-surface); color: var(--ac-provider-ink-soft);
+    }
+    ${stats} [data-ac-qam-stats-game-copy] { display: grid; gap: 0.125rem; min-width: 0; overflow-wrap: anywhere; }
+    ${stats} [data-ac-qam-stats-game-copy] > strong { font: 700 0.9375rem/1.2 var(--ac-qam-home-body); }
+    ${stats} [data-ac-qam-stats-game-copy] > span { color: var(--ac-provider-ink-soft); font: 400 0.8125rem/1.2 var(--ac-qam-home-body); }
     ${home} [data-ac-qam-home-section] {
       display: flex; flex-direction: column; gap: 0.5rem; min-width: 0;
     }
@@ -247,7 +262,7 @@ export function DeckyQamHomeStyles(): JSX.Element {
     }
     ${home} [data-ac-qam-home-control]:not([data-ac-qam-home-all-games], [data-ac-qam-home-links] > *):is(.gpfocus, :focus-visible),
     ${home} [data-ac-qam-home-hero-actions] > [role="button"]:is(.gpfocus, :focus-visible),
-    ${home} [data-ac-calendar-disclosure] [role="button"]:is(.gpfocus, :focus-visible) {
+    ${home} [data-ac-calendar-section] [role="button"]:is(.gpfocus, :focus-visible) {
       background: var(--ac-provider-focused) !important;
       color: var(--ac-provider-ink) !important;
       box-shadow: inset 0 0 0 3px var(--ac-provider-ink) !important;
@@ -274,9 +289,9 @@ export function DeckyQamHomeStyles(): JSX.Element {
       flex: 0 0 auto; width: auto !important; min-width: 2.75rem !important; min-height: 2.75rem !important;
       justify-content: center; padding-inline: 0.75rem !important; white-space: nowrap;
     }
-    ${home} [data-ac-calendar-disclosure] > [role="button"] { min-height: 2.75rem !important; }
+    ${home} [data-ac-calendar-section] > [role="button"] { min-height: 2.75rem !important; }
     ${home} [data-ac-qam-home-completion] [data-ac-qam-stats-caption],
-    ${home} [data-ac-calendar-disclosure] > [role="button"] > span:last-child {
+    ${home} [data-ac-calendar-heading] > span {
       font: 500 0.8125rem/1.2 var(--ac-qam-home-body) !important;
     }
   `}</style>;

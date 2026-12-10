@@ -15,6 +15,7 @@ export interface GameOverviewPreferences {
   readonly retroAchievementsGameGoals: Readonly<Record<string, RetroAchievementsGameGoal>>;
   readonly hiddenSuggestions: Readonly<Record<string, readonly string[]>>;
   readonly pinnedAchievements: Readonly<Record<string, readonly PinnedAchievement[]>>;
+  readonly qamUpNextAchievements: Readonly<Partial<Record<string, QamUpNextAchievement | null>>>;
 }
 
 export interface PinnedAchievement {
@@ -23,6 +24,8 @@ export interface PinnedAchievement {
   readonly completionMode: RetroAchievementsAchievementMode;
   readonly steamSynced?: true;
 }
+
+export type QamUpNextAchievement = Pick<PinnedAchievement, "achievementId" | "completionMode">;
 
 export interface PinnedAchievementScope {
   readonly providerId: string;
@@ -50,6 +53,15 @@ export function enumeratePinnedAchievements(preferences: GameOverviewPreferences
 function validScope(scope: PinnedAchievementScope): boolean {
   return ["steam", "retroachievements", "rpcs3", "shadps4", "xenia", "psn"].includes(scope.providerId)
     && /^[1-9]\d*$/.test(scope.gameId) && scope.accountId.trim().length > 0;
+}
+
+function validQamUpNextScope(scope: PinnedAchievementScope): boolean {
+  return (scope.providerId === "steam" || scope.providerId === "retroachievements") && validScope(scope);
+}
+
+function isQamUpNextAchievement(value: unknown): value is QamUpNextAchievement {
+  return record(value) && typeof value["achievementId"] === "string" && value["achievementId"].trim().length > 0
+    && (value["completionMode"] === "hardcore" || value["completionMode"] === "softcore" || value["completionMode"] === "both");
 }
 
 export function pinnedAchievementPreferenceKey(scope: PinnedAchievementScope): string {
@@ -80,6 +92,7 @@ export function parseGameOverviewPreferences(text: string | null | undefined): G
   const retroAchievementsGameGoals: Record<string, RetroAchievementsGameGoal> = {};
   const hiddenSuggestions: Record<string, readonly string[]> = {};
   const pinnedAchievements: Record<string, PinnedAchievement[]> = {};
+  const qamUpNextAchievements: Record<string, QamUpNextAchievement | null> = {};
   if (record(source["pinnedAchievements"])) {
     for (const [key, pin] of Object.entries(source["pinnedAchievements"])) {
       let tuple: unknown;
@@ -97,6 +110,18 @@ export function parseGameOverviewPreferences(text: string | null | undefined): G
         }
       }
       if (ordered.size > 0) pinnedAchievements[key] = [...ordered.values()];
+    }
+  }
+  if (record(source["qamUpNextAchievements"])) {
+    for (const [key, target] of Object.entries(source["qamUpNextAchievements"])) {
+      let tuple: unknown;
+      try { tuple = JSON.parse(key); } catch { continue; }
+      if (!Array.isArray(tuple) || tuple.length !== 3 || !tuple.every((item) => typeof item === "string")) continue;
+      if (!validQamUpNextScope({ providerId: tuple[0]!, gameId: tuple[1]!, accountId: tuple[2]! })) continue;
+      if (target === null) qamUpNextAchievements[key] = null;
+      else if (isQamUpNextAchievement(target)) {
+        qamUpNextAchievements[key] = { achievementId: target.achievementId, completionMode: target.completionMode };
+      }
     }
   }
   if (record(source["retroAchievementsGameGoals"])) {
@@ -119,6 +144,7 @@ export function parseGameOverviewPreferences(text: string | null | undefined): G
     retroAchievementsGameGoals,
     hiddenSuggestions,
     pinnedAchievements,
+    qamUpNextAchievements,
   };
 }
 
@@ -145,6 +171,14 @@ export function createGameOverviewPreferencesStore(storage: GameOverviewPreferen
     },
     readPinnedAchievements(scope: PinnedAchievementScope): readonly PinnedAchievement[] {
       return validScope(scope) ? read().pinnedAchievements[pinnedAchievementPreferenceKey(scope)] ?? [] : [];
+    },
+    readQamUpNext(scope: PinnedAchievementScope): QamUpNextAchievement | null | undefined {
+      return validQamUpNextScope(scope) ? read().qamUpNextAchievements[pinnedAchievementPreferenceKey(scope)] : undefined;
+    },
+    setQamUpNext(scope: PinnedAchievementScope, target: QamUpNextAchievement | null): boolean {
+      if (!validQamUpNextScope(scope) || target !== null && !isQamUpNextAchievement(target)) return false;
+      const key = pinnedAchievementPreferenceKey(scope);
+      return update(current => ({ ...current, qamUpNextAchievements: { ...current.qamUpNextAchievements, [key]: target } }));
     },
     pinAchievement(scope: PinnedAchievementScope, achievementId: string, completionMode: RetroAchievementsAchievementMode = "both", steamSynced = false): boolean {
       if (!validScope(scope) || !achievementId.trim() || !["hardcore", "softcore", "both"].includes(completionMode)) return false;
@@ -211,6 +245,7 @@ export function createGameOverviewPreferencesStore(storage: GameOverviewPreferen
 
 let revision = 0;
 const EMPTY_HIDDEN_IDS: readonly string[] = [];
+const EMPTY_PINS: readonly PinnedAchievement[] = [];
 const listeners = new Set<() => void>();
 function notify(): void {
   revision += 1;
@@ -250,7 +285,8 @@ export function useDeckyGameOverviewPreferences(providerId: string, gameId: stri
   const scopeKey = pinnedAchievementPreferenceKey(scope);
   const currentRevision = useSyncExternalStore(subscribe, () => revision, () => revision);
   const current = useMemo(() => getStore().read(), [currentRevision]);
-  const storedPins = current.pinnedAchievements[scopeKey] ?? [];
+  const storedPins = current.pinnedAchievements[scopeKey] ?? EMPTY_PINS;
+  const storedPinIds = useMemo(() => storedPins.map(pin => pin.achievementId), [storedPins]);
   const storedTarget = storedPins[0];
   const { steamPinIds, canPinInSteam } = steamPins;
   const pinnedAchievement = providerId !== "steam" || steamPinIds === undefined
@@ -284,28 +320,45 @@ export function useDeckyGameOverviewPreferences(providerId: string, gameId: stri
     if (persisted) notify();
     return persisted;
   };
+  const qamUpNext = current.qamUpNextAchievements[scopeKey];
+  const canPin = validScope(scope) && (providerId !== "steam" || canPinInSteam);
+  const togglePinnedAchievement = (id: string, mode: RetroAchievementsAchievementMode = "both") => {
+    if (providerId === "steam") {
+      if (accountId === undefined || !canPinInSteam || steamPinIds === undefined) return false;
+      const shouldPin = !steamPinIds.includes(id);
+      void setDeckySteamNativePin(accountId, gameId, id, shouldPin).then(saved => {
+        if (!saved) {
+          showSteamPinFailure();
+        } else {
+          mutate(store => shouldPin ? store.pinAchievement(scope, id, "both", true) : store.unpinAchievement(scope, id));
+        }
+      });
+      return true;
+    }
+    return mutate(store => store.readPinnedAchievements(scope).some(pin => pin.achievementId === id)
+      ? store.unpinAchievement(scope, id) : store.pinAchievement(scope, id, mode));
+  };
   return {
     steamPinIds,
-    pinnedAchievementIds: providerId === "steam" ? steamPinIds ?? [] : storedPins.map(pin => pin.achievementId),
+    pinnedAchievementIds: providerId === "steam" ? steamPinIds ?? EMPTY_HIDDEN_IDS : storedPinIds,
     pinnedAchievement,
-    canPin: validScope(scope) && (providerId !== "steam" || canPinInSteam),
+    canPin,
     pinAchievement: (id: string, mode: RetroAchievementsAchievementMode = "both") => mutate((store) =>
       providerId === "steam" && !steamPinIds?.includes(id) ? false : store.pinAchievement(scope, id, mode, providerId === "steam")),
-    togglePinnedAchievement: (id: string, mode: RetroAchievementsAchievementMode = "both") => {
-      if (providerId === "steam") {
-        if (accountId === undefined || !canPinInSteam || steamPinIds === undefined) return false;
-        const shouldPin = !steamPinIds.includes(id);
-        void setDeckySteamNativePin(accountId, gameId, id, shouldPin).then(saved => {
-          if (!saved) {
-            showSteamPinFailure();
-          } else {
-            mutate(store => shouldPin ? store.pinAchievement(scope, id, "both", true) : store.unpinAchievement(scope, id));
-          }
-        });
-        return true;
+    togglePinnedAchievement,
+    qamUpNext,
+    canSetQamUpNext: validQamUpNextScope(scope),
+    setQamUpNext: (target: QamUpNextAchievement | null) => mutate(store => store.setQamUpNext(scope, target)),
+    toggleQamPinnedAchievement: (id: string, mode: RetroAchievementsAchievementMode = "both") => {
+      if (!canPin) return false;
+      // Copy the legacy choice before the shortcut changes its pin. Store a
+      // cleared value when neither provider has a legacy recommendation.
+      if (qamUpNext === undefined) {
+        const steamTarget = steamPinIds?.length === 1 ? steamPinIds[0] : undefined;
+        const legacy = pinnedAchievement ?? (steamTarget === undefined ? null : { achievementId: steamTarget, completionMode: "both" });
+        if (!mutate(store => store.setQamUpNext(scope, legacy))) return false;
       }
-      return mutate(store => store.readPinnedAchievements(scope).some(pin => pin.achievementId === id)
-        ? store.unpinAchievement(scope, id) : store.pinAchievement(scope, id, mode));
+      return togglePinnedAchievement(id, mode);
     },
     hiddenAchievementIds: current.hiddenSuggestions[gameOverviewPreferenceKey(providerId, gameId)] ?? EMPTY_HIDDEN_IDS,
     globalRetroAchievementsGoal: current.globalRetroAchievementsGoal,
@@ -360,6 +413,8 @@ export function retireCompletedPinnedAchievement(snapshot: GameDetailSnapshot): 
   if (accountId === undefined || (providerId === "steam" ? snapshot.achievementStateIsComplete !== true : snapshot.canonicalSourceRevision === undefined)) return;
   const scope = { providerId, gameId: snapshot.game.gameId, accountId };
   const store = getStore();
+  const qamUpNext = store.readQamUpNext(scope);
+  if (qamUpNext && isPinnedAchievementComplete(snapshot, qamUpNext) && store.setQamUpNext(scope, null)) notify();
   for (const pin of store.readPinnedAchievements(scope)) {
     if (isPinnedAchievementComplete(snapshot, pin) && store.unpinAchievement(scope, pin.achievementId)) notify();
   }

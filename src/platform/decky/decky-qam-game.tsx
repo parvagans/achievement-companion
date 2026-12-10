@@ -1,43 +1,50 @@
 import { Focusable, GamepadButton, type GamepadEvent } from "@decky/ui";
 import type { GameDetailSnapshot, RelatedGameSummary } from "@core/domain";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { DeckyCompactUpNextCard, type DeckyCompactUpNextControl } from "./decky-compact-up-next-card";
 import { checkpointDeckyCompactGameOverview, readDeckyCompactGameOverviewState, type DeckyCompactGameOverviewFocusTarget } from "./decky-compact-game-overview-state";
 import { readDeckyCompactFocusRestoreRequest, subscribeToDeckyCompactFocusRestore } from "./decky-compact-focus-restore";
 import { registerCompactGameDetailCancelCallback } from "./decky-compact-cancel-bridge";
 import { openDeckyOverviewDetails } from "./decky-overview-controls";
 import { buildDeckyRetroAchievementsGameInfoRows, buildDeckySteamGameInfoRows } from "./decky-overview-format";
-import { alignDeckyQamBrowseTarget, centerDeckyQamBrowseTarget, DeckyQamBrowseArtwork, DeckyQamBrowseButton, DeckyQamBrowseHeader, DeckyQamBrowseStyles, restoreDeckyQamBrowseScrollAfterFocus } from "./decky-qam-browse-ui";
+import { DeckyQamBrowseArtwork, DeckyQamBrowseButton, DeckyQamBrowseHeader, DeckyQamBrowseStyles, restoreDeckyQamBrowseScrollAfterFocus } from "./decky-qam-browse-ui";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
+import { moveDeckyQamHomeFocus } from "./decky-qam-home";
 import { DeckyQamStateCard } from "./decky-qam-states";
 import { DeckyQamHomeStyles } from "./decky-qam-home-styles";
 import { getDeckyQamProviderPalette } from "./decky-qam-provider-palette";
 import { getRetroAchievementsModeGameProgress } from "./decky-retroachievements-mode-progress";
 import { useDeckyResponsiveSurface } from "./decky-responsive-surface";
 import { useDeckySettings } from "./decky-settings";
-import { requestDeckySteamGamepadFocusAfterMount, takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
-import { findDeckyScrollContainerAncestor, findDeckyScrollableAncestor } from "./decky-scroll-viewport";
-import { scrollDeckyFocusTargetToTop } from "./decky-focus-scroll";
+import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
+import { playDeckySteamNavigationSound } from "./decky-steam-navigation-sound";
+import { findDeckyScrollContainerAncestor } from "./decky-scroll-viewport";
 import { formatSteamPlaytimeMinutes } from "./decky-stat-helpers";
 import { formatNativeSteamDate, formatNativeSteamNumber as number, nativeSteamText as t } from "./native-localization";
-import { buildDeckyAchievementModalModel } from "./decky-achievement-detail-modal-model";
+import { buildDeckyQamAchievementModel } from "./decky-achievement-detail-modal-model";
 import { useDeckyGameOverviewPreferences } from "./decky-game-overview-preferences";
 import { isAchievementCompleteForPin } from "./decky-game-overview-recommendations";
 import { readDeckyRetroAchievementsVerifiedSubsets } from "./decky-app-services";
 
 const date = (timestamp: number): string => formatNativeSteamDate(new Date(timestamp), { year: "numeric", month: "short", day: "numeric" });
 
-function scrollGameContent(event: GamepadEvent, target: HTMLElement | null): boolean {
+function scrollGameContent(event: GamepadEvent, section: HTMLElement | null, retainBottomFocus = false): boolean {
   const direction = event.detail.button;
-  if (target === null || (direction !== GamepadButton.DIR_DOWN && direction !== GamepadButton.DIR_UP)) return false;
-  const viewport = findDeckyScrollableAncestor(target);
+  if (section === null || (direction !== GamepadButton.DIR_DOWN && direction !== GamepadButton.DIR_UP)) return false;
+  const viewport = findDeckyScrollContainerAncestor(section);
   if (viewport === null) return false;
   const maxTop = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
-  const nextTop = Math.min(maxTop, Math.max(0, viewport.scrollTop + (direction === GamepadButton.DIR_DOWN ? 42 : -42)));
-  if (Math.abs(nextTop - viewport.scrollTop) <= 1) return false;
-  viewport.scrollTop = nextTop;
+  const viewportBottom = viewport.getBoundingClientRect().top + viewport.clientTop + viewport.clientHeight;
+  const sectionBottom = section.getBoundingClientRect().bottom + viewport.scrollTop;
+  const nextTop = direction === GamepadButton.DIR_UP ? 0 : Math.min(maxTop, Math.max(0, Math.ceil(sectionBottom - viewportBottom)));
+  const canMove = direction === GamepadButton.DIR_UP ? viewport.scrollTop > 1 : nextTop - viewport.scrollTop > 1;
+  if (!canMove && !event.detail.is_repeat && (direction !== GamepadButton.DIR_DOWN || !retainBottomFocus)) return false;
   event.preventDefault();
   event.stopPropagation();
+  if (canMove && !event.detail.is_repeat) {
+    viewport.scrollTop = nextTop;
+    playDeckySteamNavigationSound(section.ownerDocument);
+  }
   return true;
 }
 
@@ -56,6 +63,7 @@ export function DeckyQamGame({ snapshot, onBack, onAchievements, onLibrary, onDe
   const settings = useDeckySettings();
   const mode = isRa ? settings.retroAchievementsAchievementMode : "both";
   const root = useRef<HTMLDivElement | null>(null);
+  const facts = useRef<HTMLDListElement>(null);
   const responsiveRef = useDeckyResponsiveSurface("qam", root);
   const controls = useRef(new Map<DeckyCompactUpNextControl, HTMLDivElement>());
   const restore = useSyncExternalStore(subscribeToDeckyCompactFocusRestore, readDeckyCompactFocusRestoreRequest, readDeckyCompactFocusRestoreRequest);
@@ -87,19 +95,19 @@ export function DeckyQamGame({ snapshot, onBack, onAchievements, onLibrary, onDe
   useLayoutEffect(() => registerCompactGameDetailCancelCallback(root.current, onBack), [onBack]);
   useLayoutEffect(() => {
     const surface = root.current;
-    if (surface === null || related.length > 0) return;
-    // Steam's nested action row handles Up before it reaches the Game surface.
-    // Scroll exposed game facts first, then let normal focus movement resume at the edge.
+    if (surface === null) return;
+    // Reveal the information without moving focus out of the action row. At
+    // either edge Steam can still move to a neighboring interactive control.
     const onDirection = (nativeEvent: Event): void => {
       const event = nativeEvent as GamepadEvent;
       const target = event.target as HTMLElement | null;
       if (!event.defaultPrevented && target?.closest("[data-ac-qam-home-hero-actions]")) {
-        scrollGameContent(event, surface);
+        scrollGameContent(event, facts.current);
       }
     };
     surface.addEventListener("vgp_ondirection", onDirection, true);
     return () => surface.removeEventListener("vgp_ondirection", onDirection, true);
-  }, [related.length]);
+  }, []);
   useLayoutEffect(() => {
     restoreFocusScroll.current = { control: focused, top: saved.scrollTop ?? 0 };
     return requestDeckySteamGamepadFocusAfterMount(controls.current.get(focused));
@@ -156,7 +164,7 @@ export function DeckyQamGame({ snapshot, onBack, onAchievements, onLibrary, onDe
       })} />
     {rows.length ? <>
       <h3 data-ac-qam-browse-label style={{ margin: 0 }}>{t("qamGameAbout")}</h3>
-      <dl data-ac-qam-browse-facts>{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      <dl ref={facts} data-ac-qam-browse-facts>{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     </> : null}
     {related.length > 0 ? <>
       <h3 data-ac-qam-browse-label style={{ margin: 0 }}>{t("qamGameSets")}</h3>
@@ -174,51 +182,56 @@ export function DeckyQamGameAchievement({ snapshot, achievementId, onBack }: {
 }): JSX.Element {
   const { providerId, gameId } = snapshot.game;
   const settings = useDeckySettings();
-  const mode = settings.retroAchievementsAchievementMode;
+  const mode = providerId === "retroachievements" ? settings.retroAchievementsAchievementMode : "both";
   const preferences = useDeckyGameOverviewPreferences(providerId, gameId);
   const root = useRef<HTMLDivElement | null>(null);
   const content = useRef<HTMLDivElement>(null);
   const facts = useRef<HTMLDListElement>(null);
-  const pinButton = useRef<HTMLDivElement | null>(null);
+  const upNextAction = useRef<HTMLDivElement | null>(null);
+  const pinAction = useRef<HTMLDivElement | null>(null);
   const responsiveRef = useDeckyResponsiveSurface("qam", root);
-  const model = buildDeckyAchievementModalModel(snapshot, achievementId, mode);
+  const model = buildDeckyQamAchievementModel(snapshot, achievementId, mode);
   const achievement = snapshot.achievements.find(achievement => achievement.achievementId === achievementId);
-  const canPin = preferences.canPin && achievement !== undefined && !isAchievementCompleteForPin(achievement, mode);
+  const available = achievement !== undefined && !isAchievementCompleteForPin(achievement, mode);
   const pinned = preferences.pinnedAchievementIds.includes(achievementId);
-  const pinLabel = t(providerId === "steam" ? (pinned ? "unpin" : "pin") : (pinned ? "removeNext" : "setNext"));
+  const upNext = preferences.qamUpNext?.achievementId === achievementId;
+  const canSetUpNext = preferences.canSetQamUpNext && (available || upNext);
+  const canPin = preferences.canPin && (available || pinned);
+  const pinLabel = t(pinned ? "unpin" : "pin");
+  const upNextLabel = t(upNext ? "removeNext" : "setNext");
 
   useLayoutEffect(() => registerCompactGameDetailCancelCallback(root.current, onBack), [onBack]);
-  const centerDetail = useCallback((): void => {
-    if (content.current && facts.current) centerDeckyQamBrowseTarget(facts.current, content.current);
-  }, []);
   useLayoutEffect(() => {
     const target = content.current;
-    const metrics = facts.current;
     const owner = target?.ownerDocument.defaultView;
-    if (!target || !metrics || !owner) return;
-    // The loaded details own their initial position, even while Steam is still
-    // registering the new controller focus target.
-    alignDeckyQamBrowseTarget(metrics);
+    if (!target || !owner) return;
+    const pane = findDeckyScrollContainerAncestor(target);
+    if (pane) pane.scrollTop = 0;
     const stopFocusRequest = requestDeckySteamGamepadFocusAfterMount(target);
-    const centerAfterEntry = owner.requestAnimationFrame(() => alignDeckyQamBrowseTarget(metrics));
+    const resetAfterEntry = owner.requestAnimationFrame(() => {
+      if (pane?.isConnected) pane.scrollTop = 0;
+    });
     return () => {
       stopFocusRequest();
-      owner.cancelAnimationFrame(centerAfterEntry);
+      owner.cancelAnimationFrame(resetAfterEntry);
     };
   }, [achievementId, model !== undefined]);
 
-  const goToTop = (event: GamepadEvent): void => {
-    const target = content.current;
-    if (!target || (!target.matches(".gpfocus") && !takeDeckySteamGamepadFocus(target))) return;
-    scrollDeckyFocusTargetToTop(target, () => target.matches(".gpfocus"), findDeckyScrollContainerAncestor(target));
-    event.preventDefault();
-    event.stopPropagation();
+  const moveFromDetail = (event: GamepadEvent): void => {
+    if (scrollGameContent(event, facts.current, true)) return;
+    if (event.detail.button === GamepadButton.DIR_UP) {
+      moveDeckyQamHomeFocus(event, upNextAction.current ?? pinAction.current);
+    }
   };
-  const moveThroughDetail = (event: GamepadEvent): void => {
-    if (scrollGameContent(event, content.current)) return;
-    if (event.detail.button !== GamepadButton.DIR_DOWN || !takeDeckySteamGamepadFocus(pinButton.current)) return;
-    event.preventDefault();
-    event.stopPropagation();
+  const moveFromAction = (event: GamepadEvent): void => {
+    const direction = event.detail.button;
+    if (direction === GamepadButton.DIR_DOWN) moveDeckyQamHomeFocus(event, content.current);
+    if (direction === GamepadButton.DIR_LEFT && event.currentTarget === pinAction.current) {
+      moveDeckyQamHomeFocus(event, upNextAction.current);
+    }
+    if (direction === GamepadButton.DIR_RIGHT && event.currentTarget === upNextAction.current) {
+      moveDeckyQamHomeFocus(event, pinAction.current);
+    }
   };
 
   return <Focusable ref={responsiveRef} flow-children="column" tabIndex={-1} noFocusRing {...{ focusable: false }}
@@ -230,31 +243,37 @@ export function DeckyQamGameAchievement({ snapshot, achievementId, onBack }: {
       <DeckyQamStateCard kind="empty" title={t("detailUnavailable")} focusAction
         action={{ label: t("qamGamesBack"), onSelect: onBack }} />
     </> : <>
+      <DeckyQamBrowseHeader eyebrow={model.gameTitle} title={model.title}>
+        {canSetUpNext || canPin ? <>
+          {canSetUpNext && <DeckyQamBrowseButton primary={upNext}
+            elementRef={node => { upNextAction.current = node; }} onGamepadDirection={moveFromAction}
+          aria-label={upNextLabel} aria-pressed={upNext} onOKActionDescription={upNextLabel} onCancel={onBack}
+          onSelect={() => preferences.setQamUpNext(upNext ? null : { achievementId, completionMode: mode })}>
+          <DeckyQamDesignIcon name="target" />
+        </DeckyQamBrowseButton>}
+          {canPin && <DeckyQamBrowseButton primary={pinned}
+            elementRef={node => { pinAction.current = node; }} onGamepadDirection={moveFromAction}
+          aria-label={pinLabel} aria-pressed={pinned} onOKActionDescription={pinLabel} onCancel={onBack}
+          onSelect={() => preferences.toggleQamPinnedAchievement(achievementId, mode)}>
+          <DeckyQamDesignIcon name="pin" />
+        </DeckyQamBrowseButton>}
+        </> : undefined}
+      </DeckyQamBrowseHeader>
       <Focusable ref={content} role="region" tabIndex={0} noFocusRing aria-label={model.title} data-ac-qam-browse-detail-copy
-        {...{ focusable: true, scrollOnFocus: false }} preferredFocus onGamepadDirection={moveThroughDetail} onCancel={onBack}
-        onGamepadFocus={centerDetail} onOptionsActionDescription={t("qamGoToTop")} onOptionsButton={goToTop}
+        {...{ focusable: true, scrollOnFocus: false }} preferredFocus onGamepadDirection={moveFromDetail} onCancel={onBack}
         style={{ display: "flex", flexDirection: "column", gap: ".75rem" }}>
-        <div data-ac-qam-browse-sheet>
-          <div style={{ display: "grid", gridTemplateColumns: "2.75rem minmax(0,1fr)", gap: ".625rem", alignItems: "start" }}>
-            <DeckyQamBrowseArtwork src={model.artworkUrl} dimmed={!model.isUnlocked} />
-            <DeckyQamBrowseHeader eyebrow={model.gameTitle} title={model.title} />
+        <div data-ac-qam-browse-sheet style={{ display: "grid", gridTemplateColumns: "2.75rem minmax(0,1fr)", gap: ".625rem", alignItems: "start" }}>
+          <DeckyQamBrowseArtwork src={model.artworkUrl} dimmed={!model.isUnlocked} />
+          <div style={{ display: "grid", gap: ".25rem" }}>
+            {model.unlockHeading && <strong style={{ fontSize: ".8125rem" }}>{model.unlockHeading}</strong>}
+            <p style={{ margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere", color: "var(--ac-provider-ink-soft)" }}>{model.description}</p>
           </div>
-          <p style={{ margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere", color: "var(--ac-provider-ink-soft)" }}>{model.description}</p>
         </div>
         <dl ref={facts} data-ac-qam-browse-facts>
           {[...model.yourUnlockMetrics, ...model.metadata, ...model.communityMetrics].map((metric, index) =>
             <div key={`${metric.label}:${index}`}><dt>{metric.label}</dt><dd>{metric.value}</dd></div>)}
         </dl>
       </Focusable>
-      {canPin ? <DeckyQamBrowseButton primary elementRef={node => { pinButton.current = node; }}
-        onSelect={() => { void preferences.togglePinnedAchievement(achievementId, mode); }}
-        onOptionsActionDescription={t("qamGoToTop")} onOptionsButton={goToTop}
-        onGamepadDirection={event => {
-          if (event.detail.button !== GamepadButton.DIR_UP || !takeDeckySteamGamepadFocus(content.current)) return;
-          event.preventDefault();
-          event.stopPropagation();
-        }}
-        aria-pressed={pinned}><DeckyQamDesignIcon name="pin" size="sm" />{pinLabel}</DeckyQamBrowseButton> : null}
     </>}
   </Focusable>;
 }

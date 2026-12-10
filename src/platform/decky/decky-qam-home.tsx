@@ -2,6 +2,7 @@ import { Focusable, type GamepadEvent } from "@decky/ui";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type ReactNode } from "react";
 import { playDeckySteamNavigationSound } from "./decky-steam-navigation-sound";
 import { takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
+import type { DeckyCompactUpNextFocusTargetProps } from "./decky-compact-up-next-card";
 import { DeckyQamDesignIcon, type DeckyQamDesignIconName } from "./decky-qam-design-icon";
 import { getDeckyQamHomeRailState } from "./decky-qam-home-rail-state";
 
@@ -10,6 +11,29 @@ export function DeckyQamHomeSection({ title, children }: { readonly title: strin
     <h2 data-ac-qam-home-section-title>{title}</h2>
     {children}
   </section>;
+}
+
+export function DeckyQamStatsGameRow({ title, summary, artwork, onActivate, onCancel, targetProps }: {
+  readonly title: string;
+  readonly summary: string;
+  readonly artwork: ReactNode;
+  readonly onActivate: () => void;
+  readonly onCancel: () => void;
+  readonly targetProps: DeckyCompactUpNextFocusTargetProps;
+}): JSX.Element {
+  const activate = (element: HTMLElement): void => {
+    targetProps.onActivated(element);
+    onActivate();
+  };
+  return <Focusable noFocusRing role="button" tabIndex={0} data-ac-qam-stats-game
+    aria-label={`${title}, ${summary}`} ref={targetProps.elementRef} preferredFocus={targetProps.preferredFocus}
+    onActivate={event => activate(event.currentTarget as HTMLElement)} onClick={event => activate(event.currentTarget)}
+    onGamepadFocus={event => targetProps.onFocused(event.currentTarget as HTMLElement)}
+    onFocus={event => targetProps.onFocused(event.currentTarget)} onCancel={onCancel}>
+    <span data-ac-qam-stats-game-art aria-hidden="true">{artwork}</span>
+    <span data-ac-qam-stats-game-copy><strong>{title}</strong><span>{summary}</span></span>
+    <DeckyQamDesignIcon name="chevron-right" size="sm" />
+  </Focusable>;
 }
 
 export function DeckyQamHomeAllGamesTile({ label }: { readonly label: string }): JSX.Element {

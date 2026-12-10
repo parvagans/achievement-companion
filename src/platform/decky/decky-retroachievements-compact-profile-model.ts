@@ -5,22 +5,11 @@ import type {
   RecentUnlock,
   RecentlyPlayedGame,
 } from "@core/domain";
-import type {
-  RetroAchievementsAchievementMode,
-  RetroAchievementsRankDisplay,
-} from "@core/settings";
+import type { RetroAchievementsAchievementMode } from "@core/settings";
 import { getRetroAchievementsModeGameProgress } from "./decky-retroachievements-mode-progress";
 import { formatNativeSteamNumber, nativeSteamText, type NativeSteamLocale } from "./native-localization";
 
 type RetroAchievementsProfile = DashboardSnapshot["profile"];
-
-export interface RetroAchievementsRankValue {
-  readonly kind: "site" | "casual";
-  readonly label: "Site Rank" | "Casual Rank";
-  readonly value: string;
-}
-
-const RETROACHIEVEMENTS_CASUAL_RANK_MINIMUM_POINTS = 250;
 
 export interface RetroAchievementsOverviewMetric {
   readonly key: "hardcore-points" | "softcore-points" | "retro-points" | "ratio";
@@ -48,34 +37,6 @@ function formatCount(value: number | undefined, locale?: NativeSteamLocale): str
   if (value === undefined || !Number.isFinite(value)) return undefined;
   const count = Math.max(0, Math.trunc(value));
   return locale === undefined ? count.toLocaleString() : formatNativeSteamNumber(count, locale);
-}
-
-export function getRetroAchievementsProfileRanks(
-  profile: RetroAchievementsProfile,
-  preference: RetroAchievementsRankDisplay,
-): readonly RetroAchievementsRankValue[] {
-  const candidates: Readonly<Record<RetroAchievementsRankValue["kind"], {
-    readonly label: RetroAchievementsRankValue["label"];
-    readonly value: string | undefined;
-  }>> = {
-    site: { label: "Site Rank", value: findMetric(profile.metrics, "site-rank", "Rank") },
-    casual: {
-      label: "Casual Rank",
-      value: findMetric(profile.metrics, "casual-rank", "softcore-rank", "Casual Rank", "Softcore Rank")
-        ?? (() => {
-          const casualPoints = Number(findMetric(profile.metrics, "softcore-points", "Softcore"));
-          return Number.isFinite(casualPoints) && casualPoints < RETROACHIEVEMENTS_CASUAL_RANK_MINIMUM_POINTS
-            ? `Requires ${RETROACHIEVEMENTS_CASUAL_RANK_MINIMUM_POINTS.toLocaleString()} points`
-            : undefined;
-        })(),
-    },
-  };
-
-  const rank = candidates[preference];
-  const value = formatNumeric(rank.value);
-  return value === undefined || value === "0"
-    ? []
-    : [{ kind: preference, label: rank.label, value: /^Requires\s/u.test(value) ? value : `#${value}` }];
 }
 
 export function sortRetroAchievementsUnlocksNewestFirst(

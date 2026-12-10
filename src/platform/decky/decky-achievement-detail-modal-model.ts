@@ -4,6 +4,7 @@ import { buildAchievementStatus, formatCount, getAchievementDescriptionText, get
 import { projectRetroAchievementsAchievements } from "./decky-retroachievements-achievement-data";
 import { getSteamHuntersAchievementEnrichment, getSteamHuntersGameEnrichment } from "../../providers/steamhunters";
 import { formatSteamHuntersPercentage, formatSteamHuntersPlayersUnlocked } from "./decky-steam-hunters-presentation";
+import { formatNativeSteamNumber, formatNativeSteamPercent, nativeSteamText as t } from "./native-localization";
 export interface DeckyAchievementModalMetric {
   readonly label: string;
   readonly value: string;
@@ -164,5 +165,44 @@ export function buildDeckyAchievementModalModel(
     communityTitle,
     communityMetrics,
   };
+}
+
+export function buildDeckyQamAchievementModel(
+  snapshot: GameDetailSnapshot,
+  achievementId: string,
+  mode: RetroAchievementsAchievementMode,
+): DeckyAchievementModalModel | undefined {
+  const model = buildDeckyAchievementModalModel(snapshot, achievementId, mode);
+  if (!model?.isSteamProvider) return model;
+
+  const hunter = getSteamHuntersAchievementEnrichment(snapshot, achievementId);
+  const qualifiedRate = validPercentage(hunter?.localPercentage);
+  const qualifiedPlayers = validCount(getSteamHuntersGameEnrichment(snapshot)?.app.playersQualifiedCount);
+  const sourceRate = validPercentage(hunter?.steamPercentage);
+  const metrics = model.communityMetrics.map(metric => {
+    switch (metric.label) {
+      case "Points":
+        return { ...metric, label: t("qamAchievementSteamHuntersPoints"),
+          value: hunter?.points === undefined ? metric.value : formatNativeSteamNumber(hunter.points) };
+      case "Community":
+        return { ...metric, label: t("qualifiedUnlockRate"),
+          value: qualifiedRate === undefined ? metric.value : formatNativeSteamPercent(qualifiedRate / 100) };
+      case "Players unlocked":
+        return { ...metric, label: t("playersUnlocked") };
+      case "Steam global":
+        return { ...metric, label: t("steamUnlockRate") };
+      case "Obtainability":
+        return { ...metric, label: t("obtainability") };
+      default:
+        return metric;
+    }
+  });
+  if (qualifiedRate === undefined && qualifiedPlayers !== undefined && qualifiedPlayers > 0) {
+    metrics.push({ label: t("qamAchievementSteamHuntersPlayers"), value: formatNativeSteamNumber(qualifiedPlayers), icon: "players" });
+  }
+  if (sourceRate !== undefined && !model.communityMetrics.some(metric => metric.label === "Steam global")) {
+    metrics.push({ label: t("steamUnlockRate"), value: formatNativeSteamPercent(sourceRate / 100), icon: "community" });
+  }
+  return { ...model, communityMetrics: metrics };
 }
 

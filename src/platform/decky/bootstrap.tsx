@@ -517,16 +517,19 @@ function DashboardScreen({
       return state;
     }
 
+    const { data } = state;
+    // RetroAchievements applies its mode before the row count in its profile.
+    const deferRecentLimit = providerId === "retroachievements";
     return {
       ...state,
       data: {
-        ...state.data,
-        recentAchievements: state.data.recentAchievements.slice(0, dashboardPreferences.recentAchievementsCount),
-        recentUnlocks: state.data.recentUnlocks.slice(0, dashboardPreferences.recentAchievementsCount),
-        recentlyPlayedGames: state.data.recentlyPlayedGames.slice(0, dashboardPreferences.recentlyPlayedCount),
+        ...data,
+        recentAchievements: deferRecentLimit ? data.recentAchievements : data.recentAchievements.slice(0, dashboardPreferences.recentAchievementsCount),
+        recentUnlocks: deferRecentLimit ? data.recentUnlocks : data.recentUnlocks.slice(0, dashboardPreferences.recentAchievementsCount),
+        recentlyPlayedGames: qamHome ? data.recentlyPlayedGames : data.recentlyPlayedGames.slice(0, dashboardPreferences.recentlyPlayedCount),
       },
     };
-  }, [dashboardPreferences.recentAchievementsCount, dashboardPreferences.recentlyPlayedCount, state]);
+  }, [dashboardPreferences.recentAchievementsCount, dashboardPreferences.recentlyPlayedCount, providerId, qamHome, state]);
   const steamLibraryScanStatusLabel =
     providerId === STEAM_PROVIDER_ID
       ? steamLibraryScanState.status === "scanning"

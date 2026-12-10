@@ -76,7 +76,8 @@ test("Steam compact profile matches the refined controller-first information hie
   assert.match(compactProfileSource, /label=\{showStats \? t\("qamStatsLegendary"\) : "Legendary Unlocks"\}\s+tone="gold"/u);
   assert.ok(compactProfileSource.includes('label={showStats ? t("qamHomeCompletedGames") : "Completed Games"}'));
   assert.match(compactProfileSource, /title=\{showStats \? t\("qamHomeRecentUnlocks"\) : "Recent Activity"\}/u);
-  assert.match(compactProfileSource, /title=\{showStats \? t\("qamHomeContinue"\) : "Recently Played"\}/u);
+  assert.match(compactProfileSource, /<DeckyQamHomeSection title=\{t\("qamHomeContinue"\)\}>[\s\S]*<DeckyQamStatsGameRow/u);
+  assert.match(compactProfileSource, /<SectionHeader title="Recently Played"/u);
   assert.doesNotMatch(compactProfileSource, />Steam Settings</u);
 
   assert.match(compactProfileSource, /export function DeckySteamCompactAction/u);
@@ -122,7 +123,7 @@ test("Steam compact profile matches the refined controller-first information hie
   const recentActivityHeader = compactProfileSource.indexOf(': "Recent Activity"} home={showStats}');
   const recentActivityRows = compactProfileSource.indexOf('visibleAchievements.map', recentActivityHeader);
   const recentActivityViewAll = compactProfileSource.indexOf('<ViewAllAction', recentActivityRows);
-  const recentlyPlayedHeader = compactProfileSource.indexOf(': "Recently Played"} home={showStats}');
+  const recentlyPlayedHeader = compactProfileSource.indexOf('<SectionHeader title="Recently Played"');
   const recentlyPlayedRows = compactProfileSource.indexOf('visibleGames.map', recentlyPlayedHeader);
   const recentlyPlayedViewAll = compactProfileSource.indexOf('<ViewAllAction', recentlyPlayedRows);
   assert.ok(steamHuntersSection >= 0 && steamHuntersSection < activityCalendar);
@@ -163,7 +164,8 @@ test("Steam compact Activity calendar overrides configured list limits until its
   assert.match(compactProfileSource, /const exitCalendar[\s\S]*setActive\(false\)/u);
   assert.match(compactProfileSource, /onCancel=\{exitCalendar\}/u);
   assert.match(compactProfileSource, /gridTemplateColumns: `18px repeat\(\$\{weeks\}, minmax\(0, 1fr\)\)`/u);
-  assert.match(compactProfileSource, /<DeckyCompactCalendarDisclosure/u);
+  assert.match(compactProfileSource, /<DeckyCompactCalendarSection/u);
+  assert.match(compactProfileSource, /<DeckyQamStatsGameRow/u);
   assert.match(compactProfileSource, /onGamepadDirection=\{handleCompactCalendarDirection\}/u);
   assert.match(compactProfileSource, /data-steam-compact-profile-action/u);
   assert.match(compactProfileSource, /data-steam-compact-recent-activity-count=\{visibleAchievements\.length\}/u);
@@ -241,7 +243,7 @@ test("Steam compact settings reuse the provider configuration and keep API crede
   assert.match(compactSettingsSource, /writeValidatedDeckySteamProviderConfig/u);
   assert.doesNotMatch(compactSettingsSource, /apiKeyDraft/u, "settings must not contain a second API-key field");
   assert.match(compactSettingsSource, /Recent Activity/u);
-  assert.match(compactSettingsSource, /Recently Played/u);
+  assert.doesNotMatch(compactSettingsSource, /Recently Played/u);
   assert.match(compactSettingsSource, /label="Activity Calendar"/u);
   assert.match(compactSettingsSource, /options=\{ACTIVITY_CALENDAR_WEEK_OPTIONS\}/u);
   assert.match(compactSettingsSource, /steamCompactActivityCalendarWeeks/u);
@@ -253,10 +255,10 @@ test("Steam compact settings reuse the provider configuration and keep API crede
   assert.match(compactSettingsSource, /const persistSettings = \(\): void =>/u);
   assert.match(compactSettingsSource, /saveQueueRef\.current = saveQueueRef\.current\.then/u);
   assert.match(compactSettingsSource, /onChange=\{updateRecentAchievementsCount\}/u);
-  assert.match(compactSettingsSource, /onChange=\{updateRecentlyPlayedCount\}/u);
   assert.match(compactSettingsSource, /onChange=\{updateActivityCalendarWeeks\}/u);
   assert.doesNotMatch(compactSettingsSource, /Save Settings|Back to Steam Profile|Saving\.\.\./u);
-  assert.match(bootstrapSource, /recentlyPlayedGames: state\.data\.recentlyPlayedGames\.slice\(0, dashboardPreferences\.recentlyPlayedCount\)/u);
+  assert.match(bootstrapSource, /recentlyPlayedGames: qamHome \? data\.recentlyPlayedGames : data\.recentlyPlayedGames\.slice\(0, dashboardPreferences\.recentlyPlayedCount\)/u);
+  assert.match(bootstrapSource, /recentAchievements: deferRecentLimit \? data\.recentAchievements : data\.recentAchievements\.slice\(0, dashboardPreferences\.recentAchievementsCount\)/u);
   assert.match(bootstrapSource, /const dashboardSettingsSignature = providerId;/u);
   assert.doesNotMatch(bootstrapSource, /dashboardSettingsSignature = `[^`]*recentlyPlayedCount/u);
   assert.match(compactSettingsSource, /function SteamCompactCountPicker/u);

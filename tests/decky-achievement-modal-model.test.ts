@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { GameDetailSnapshot, NormalizedAchievement } from "../src/core/domain";
-import { buildDeckyAchievementModalModel } from "../src/platform/decky/decky-achievement-detail-modal-model";
+import { buildDeckyAchievementModalModel, buildDeckyQamAchievementModel } from "../src/platform/decky/decky-achievement-detail-modal-model";
 
 function snapshot(providerId: "steam" | "retroachievements"): GameDetailSnapshot {
   return {
@@ -89,6 +89,19 @@ test("Steam achievement modal distinguishes SteamHunters qualified and Steam glo
     { label: "Steam global", value: "42.3%", icon: "community" },
     { label: "Obtainability", value: "Conditionally Obtainable", tone: "warning" },
   ]);
+});
+
+test("Steam QAM details distinguish SteamHunters points and retain a qualified population without the rate", () => {
+  const base = withAchievement(snapshot("steam"), { metrics: [] });
+  const enriched = withSteamHunters(base, { localPercentage: undefined, steamPercentage: 42 });
+  const model = buildDeckyQamAchievementModel(enriched, "achievement", "both")!;
+  assert.deepEqual(model.communityMetrics, [
+    { label: "SteamHunters points", value: "30", icon: "steam-hunters" },
+    { label: "Qualified SteamHunters players", value: "100", icon: "players" },
+    { label: "Steam global unlock rate", value: "42%", icon: "community" },
+  ]);
+  assert.ok(buildDeckyQamAchievementModel(snapshot("steam"), "achievement", "both")!.communityMetrics.some(metric =>
+    metric.label === "Steam global unlock rate" && metric.value === "42.3%"));
 });
 
 test("achievement modal omits unavailable community values and honors RA mode", () => {

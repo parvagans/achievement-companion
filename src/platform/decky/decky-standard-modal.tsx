@@ -31,6 +31,10 @@ const steamContentLayout = `
   ${steamContentFrame} .DialogFooter {
     flex: none;
   }
+  ${steamContentFrame}:has([data-ac-modal-scroll-cue]) .DialogFooter {
+    margin-block-start: 2px;
+    padding-block-start: 4px;
+  }
   .DialogBodyText:has(> [data-ac-steam-content-layout]),
   .DialogBodyText:has(> [data-ac-steam-content-layout]) > [data-ac-native-pinned-modal] {
     display: flex;
@@ -44,6 +48,9 @@ const steamContentLayout = `
   }
   .DialogBodyText:has(> [data-ac-steam-content-layout]) [data-ac-modal-scroll] {
     overflow-y: auto;
+  }
+  .DialogBodyText:has(> [data-ac-steam-content-layout]):has([data-ac-modal-scroll-cue]) {
+    margin-block-end: 0;
   }
 `;
 

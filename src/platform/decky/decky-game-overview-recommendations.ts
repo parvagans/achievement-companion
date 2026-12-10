@@ -10,6 +10,7 @@ export type RetroAchievementsGameGoal = "beat" | "master";
 export interface GameOverviewSuggestion {
   readonly pinned?: boolean;
   readonly automaticSteamTarget?: true;
+  readonly selectedQamUpNext?: true;
   readonly achievement: NormalizedAchievement;
   readonly rarityPercent?: number;
   readonly groupLabel?: string;

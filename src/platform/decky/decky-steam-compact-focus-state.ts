@@ -1,12 +1,13 @@
 
+import type { DeckyCompactUpNextControl } from "./decky-compact-up-next-card";
+
 export type DeckySteamCompactFocusTarget =
   | { readonly kind: "entry" | "profile" | "stats" | "stats-back" }
   | { readonly kind: "pinned-shortcut" }
-  | { readonly kind: "calendar-toggle" }
   | { readonly kind: "calendar-clear" }
   | { readonly kind: "steamhunters-points" }
   | { readonly kind: "steam-profile-metric" }
-  | { readonly kind: "up-next"; readonly control: "recommendation" | "achievements" | "pin" | "options"; readonly gameId: string }
+  | { readonly kind: "up-next"; readonly control: DeckyCompactUpNextControl; readonly gameId: string }
   | { readonly kind: "calendar-entry" }
   | { readonly kind: "calendar"; readonly day: number }
   | { readonly kind: "achievement"; readonly gameId: string; readonly achievementId: string; readonly fromStats?: boolean }

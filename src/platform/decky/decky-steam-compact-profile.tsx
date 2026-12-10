@@ -1,5 +1,4 @@
-import { DeckyCompactCalendarDisclosure } from "./decky-compact-calendar-disclosure";
-import { readCompactCalendarExpanded, saveCompactCalendarExpanded } from "./decky-compact-calendar-preference";
+import { DeckyCompactCalendarSection } from "./decky-compact-calendar-section";
 import { openDeckyPinnedAchievementsModal } from "./decky-pinned-achievements-modal";
 import { shouldRestoreCompactUpNextToAchievements } from "./decky-compact-up-next-focus";
 import { Focusable, GamepadButton, NavEntryPositionPreferences, Router, useQuickAccessVisible, type GamepadEvent } from "@decky/ui";
@@ -75,7 +74,7 @@ import { DeckyCompactUpNextCard } from "./decky-compact-up-next-card";
 import { selectDeckyCompactUpNextCandidates } from "./decky-compact-up-next-model";
 import { getCompletionPercent } from "./decky-completion-progress-bar";
 import type { CompactAchievementTarget } from "./decky-compact-achievement-model";
-import { DeckyQamHomeAllGamesTile, DeckyQamHomeCoverRail, DeckyQamHomeSection, DeckyQamHomeStat, moveDeckyQamHomeFocus, moveDeckyQamHomeFocusToTab } from "./decky-qam-home";
+import { DeckyQamHomeAllGamesTile, DeckyQamHomeCoverRail, DeckyQamHomeSection, DeckyQamHomeStat, DeckyQamStatsGameRow, moveDeckyQamHomeFocus, moveDeckyQamHomeFocusToTab } from "./decky-qam-home";
 import { getDeckyQamHomeRailState, readDeckyQamStatsOrigin, saveDeckyQamStatsOrigin } from "./decky-qam-home-rail-state";
 import { DeckyQamDesignIcon, type DeckyQamDesignIconName } from "./decky-qam-design-icon";
 import { DeckyQamHomeStyles } from "./decky-qam-home-styles";
@@ -320,7 +319,8 @@ function handleCompactCalendarDirection(event: GamepadEvent): void {
     : destination.kind === "profile"
       ? root?.querySelector<HTMLElement>("[data-steam-compact-profile-action='true']") ?? source
       : destination.kind === "activity"
-        ? root?.querySelector<HTMLElement>("[data-steam-compact-recent-achievement='true']") ?? source
+        ? root?.querySelector<HTMLElement>("[data-steam-compact-recent-achievement='true']")
+          ?? root?.querySelector<HTMLElement>("[data-ac-calendar-clear]") ?? source
         : source;
   moveCompactCalendarFocus(event, target);
 }
@@ -717,7 +717,7 @@ function CompactActivityCalendar({ dayCounts, weeks, selectedDay, onSelectDay, o
       role="button"
       tabIndex={0}
       aria-label={`${title}, ${status}. ${active ? exitLabel : enterLabel}.`}
-      aria-expanded={active}
+      data-ac-calendar-entry
       data-steam-compact-activity-calendar
       data-steam-compact-activity-calendar-weeks={weeks}
       data-steam-compact-activity-calendar-active={active ? "true" : "false"}
@@ -1022,7 +1022,8 @@ export function DeckySteamCompactProfile({
     !homeUnlocks.some(({ game, achievement }) => game.gameId === currentRestorationTarget.gameId && achievement.achievementId === currentRestorationTarget.achievementId)) {
     restorationTarget = { kind: "activity" };
   }
-  const restorationKey = getDeckySteamCompactFocusTargetKey((!readCompactCalendarExpanded("steam") && ["calendar", "calendar-entry"].includes(restorationTarget.kind) || restorationTarget.kind === "calendar-clear" && readDeckySteamCompactActivityDay() === undefined) ? { kind: "calendar-toggle" } : restorationTarget);
+  const restorationKey = getDeckySteamCompactFocusTargetKey(restorationTarget.kind === "calendar-clear" && readDeckySteamCompactActivityDay() === undefined
+    ? { kind: "calendar-entry" } : restorationTarget);
   const focusTargetsRef = useRef(new Map<string, HTMLDivElement>());
   const refreshTime = formatRefreshTime(refreshedAt, statsLocale);
   const [selectedActivityDay, setSelectedActivityDay] = useState(readDeckySteamCompactActivityDay);
@@ -1124,7 +1125,7 @@ export function DeckySteamCompactProfile({
   }));
   const moveFocus = (event: GamepadEvent, key: string | undefined): boolean =>
     moveDeckyQamHomeFocus(event, key === undefined ? undefined : focusTargetsRef.current.get(key));
-  const heroFocusKey = (control: "achievements" | "recommendation"): string | undefined =>
+  const heroFocusKey = (control: "achievements" | "recommendation" | "game"): string | undefined =>
     heroGameId === undefined ? undefined : getDeckySteamCompactFocusTargetKey({ kind: "up-next", control, gameId: heroGameId });
   const onRailDirection = (event: GamepadEvent, index: number): void => {
     const button = event.detail.button;
@@ -1142,7 +1143,6 @@ export function DeckySteamCompactProfile({
   };
   const openStats = (origin: "stats" | "profile" = "stats"): void => {
     saveDeckyQamStatsOrigin("steam", origin);
-    saveCompactCalendarExpanded("steam", false);
     setSelectedActivityDay(undefined);
     setDeckySteamCompactActivityDay(undefined);
     setDeckySteamCompactFocusTarget({ kind: "stats-back" });
@@ -1216,12 +1216,19 @@ export function DeckySteamCompactProfile({
           home={!nativeTheme}
           providerId="steam"
           games={homeCandidates}
+          onOpenGame={onOpenGameDetail}
+          {...(currentRestorationTarget.kind === "up-next" && currentRestorationTarget.control === "game"
+            ? { initialHomeGameId: currentRestorationTarget.gameId } : {})}
           {...(activeGame === undefined ? {} : { activeGameId: activeGame.gameId })}
           {...(nativeTheme ? {} : {
             onHomeGameChange: setDisplayedHeroGameId,
+            onHomeGameDirection: (event: GamepadEvent) => {
+              if (event.detail.button === GamepadButton.DIR_UP) moveFocus(event, "profile");
+            },
             onHomeActionDirection: (event: GamepadEvent) => {
               if (event.detail.button === GamepadButton.DIR_DOWN) moveFocus(event, rememberedRailKey());
-              if (event.detail.button === GamepadButton.DIR_UP && !moveFocus(event, heroFocusKey("recommendation"))) moveFocus(event, "profile");
+              if (event.detail.button === GamepadButton.DIR_UP && !moveFocus(event, heroFocusKey("recommendation"))
+                && !moveFocus(event, heroFocusKey("game"))) moveFocus(event, "profile");
             },
           })}
           achievementMode={settings.retroAchievementsAchievementMode}
@@ -1355,9 +1362,9 @@ export function DeckySteamCompactProfile({
         </div>
       </section> : null}
 
-      <DeckyCompactCalendarDisclosure providerId="steam" quietHeading={showStats} designIcons={showStats} weeks={effectiveActivityCalendarWeeks} selectedDay={selectedActivityDay}
+      <DeckyCompactCalendarSection providerId="steam" localized={showStats} weeks={effectiveActivityCalendarWeeks} selectedDay={selectedActivityDay}
         onClear={() => { setSelectedActivityDay(undefined); setDeckySteamCompactActivityDay(undefined); }} onCancel={onCancel}
-        targetProps={targetProps({ kind: "calendar-toggle" })} clearTargetProps={targetProps({ kind: "calendar-clear" })}>
+        clearTargetProps={targetProps({ kind: "calendar-clear" })}>
         <CompactActivityCalendar
           locale={statsLocale}
           dayCounts={activityStats.dayCounts}
@@ -1368,7 +1375,7 @@ export function DeckySteamCompactProfile({
           entryTargetProps={targetProps({ kind: "calendar-entry" })}
           targetProps={(day) => targetProps({ kind: "calendar", day })}
         />
-      </DeckyCompactCalendarDisclosure>
+      </DeckyCompactCalendarSection>
 
       {nativeTheme || selectedActivityDay !== undefined ? <section style={getSectionStyle()}>
         <SectionHeader title={showStats ? t("qamHomeRecentUnlocks") : "Recent Activity"} home={showStats} />
@@ -1387,8 +1394,17 @@ export function DeckySteamCompactProfile({
         </div>
       </section> : null}
 
-      {nativeTheme || selectedActivityDay !== undefined ? <section style={getSectionStyle()}>
-        <SectionHeader title={showStats ? t("qamHomeContinue") : "Recently Played"} home={showStats} />
+      {!nativeTheme && filteredActivityGames !== undefined ? <DeckyQamHomeSection title={t("qamHomeContinue")}>
+        {filteredActivityGames.length ? filteredActivityGames.map(({ game, unlockCount }) => <DeckyQamStatsGameRow key={game.gameId}
+          title={game.title} summary={t("qamStatsUnlockedCount", { count: unlockCount })}
+          artwork={<DeckyGameArtwork compact frameless {...getSteamQamCoverArtworkSources(game)}
+            {...(game.appid === undefined ? {} : { steamAppId: game.appid })} size={44} title={game.title} />}
+          onActivate={() => onOpenGameDetail(game)} onCancel={onCancel}
+          targetProps={targetProps({ kind: "game", gameId: game.gameId, fromStats: true })} />)
+          : <DeckyQamStateCard kind="empty" title={t("qamStatsNoDailyGames")} inline />}
+      </DeckyQamHomeSection> : null}
+      {nativeTheme ? <section style={getSectionStyle()}>
+        <SectionHeader title="Recently Played" />
         <div style={getQamCompactProfileListCardStyle()}>
           <div data-steam-compact-recently-played-count={visibleGames.length} style={getListStyle()}>
             {visibleGames.length > 0 ? visibleGames.map((game) => (

@@ -259,14 +259,27 @@ test("emulator and PSN lists keep native pin controls and save independent pins"
   for (const consoleProvider of ["rpcs3", "shadps4", "xenia", "psn"]) {
     const f = fixture({ consoleProvider });
     const first = f.render({ appId: 8 });
-    assert.equal(first["setShowPinning"], f.nativeToggle);
+    assert.equal(first["showPinning"], false);
+    assert.equal(typeof first["setShowPinning"], "function");
+    assert.deepEqual(f.calls, []);
     first.setPinnedAchievements?.([`${consoleProvider}:1`, `${consoleProvider}:2`]);
     const second = f.render({ appId: 8 });
     assert.deepEqual(second["pinnedAchievements"], [`${consoleProvider}:1`, `${consoleProvider}:2`]);
     second.setPinnedAchievements?.([`${consoleProvider}:2`]);
     assert.deepEqual(f.render({ appId: 8 })["pinnedAchievements"], [`${consoleProvider}:2`]);
+    assert.equal(f.render({ appId: 8 })["setShowPinning"], f.nativeToggle);
     assert.equal(f.render({ appId: 8, viewer: "friend" }).setPinnedAchievements, f.nativeWrite);
   }
+});
+
+test("the native library opens empty RA pin editors closed without changing Steam's setting", () => {
+  const f = fixture();
+  f.externalPin(undefined);
+  assert.equal(f.render()["showPinning"], false);
+  assert.deepEqual(f.calls, []);
+  const inGame = fixture({ overlay: true });
+  inGame.externalPin(undefined);
+  assert.equal(inGame.render()["showPinning"], true);
 });
 
 test("native subset pins use the child game's scope and preserve the base and sibling pins", () => {

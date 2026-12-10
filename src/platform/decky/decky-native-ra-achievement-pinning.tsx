@@ -1,5 +1,5 @@
 import { afterPatch, beforePatch, findModuleExport, type Patch } from "@decky/ui";
-import { cloneElement, createElement, Fragment, isValidElement, useEffect, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
+import { cloneElement, createElement, Fragment, isValidElement, useEffect, useState, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
 import { isAchievementPinned, pinAchievement, unpinAchievement, usePinnedAchievementsForAccounts, useSavedPinnedAchievements } from "./decky-game-overview-preferences";
 import { mapNativeChildren, wrapNativeRenderer, type NativeAchievementPinTarget, type NativeAchievementRow } from "./decky-native-achievement-actions";
 import { nativeRaPinSetter } from "./decky-native-achievement-navigation-node";
@@ -57,8 +57,9 @@ function isReactRouterRoute(value: unknown): value is { prototype: { render(): u
   return source.includes("computedMatch") && source.includes(".Consumer") && source.includes(".Provider");
 }
 
-function createNativeRaPinPanel(options: PinningOptions) {
+function createNativeRaPinPanel(options: PinningOptions, collapseEmptyEditor = false) {
   function RaPinPanel({ panel, appId, viewer }: { panel: Element; appId: number; viewer: string }): ReactElement {
+    const [showEmptyEditor, setShowEmptyEditor] = useState(false);
     const readProjection = () => options.readProjection(appId, viewer);
     const projection = useSyncExternalStore(options.subscribe, readProjection, readProjection);
     const readConsoleModel = () => options.readConsoleModel?.(appId, viewer);
@@ -96,6 +97,8 @@ function createNativeRaPinPanel(options: PinningOptions) {
     }
 
     const pinnedNames = Array.from(displayedPins.keys());
+    const emptyEditor = collapseEmptyEditor && pinnedNames.length === 0;
+    const setNativePinning = panel.props["setShowPinning"] as (value: boolean) => void;
     const setPinnedAchievements = Object.assign((next: readonly string[] | ((previous: string[]) => readonly string[])) => {
       if (options.readAccountRevision() !== accountRevision || readProjection() !== projection || readSubsets() !== subsets
         || readConsoleModel() !== consoleModel) return;
@@ -115,18 +118,26 @@ function createNativeRaPinPanel(options: PinningOptions) {
       for (const target of added.reverse()) {
         if (target !== undefined && !isAchievementPinned(target, target.achievementId)) pinAchievement(target, target.achievementId, target.mode);
       }
+      if (emptyEditor && showEmptyEditor && added.length > 0) {
+        setShowEmptyEditor(false);
+        setNativePinning(true);
+      }
       displayedPins.forEach((target, name) => {
         if (!requested.has(name) && isAchievementPinned(target, target.achievementId)) unpinAchievement(target, target.achievementId);
       });
     }, { [nativeRaPinSetter]: true });
-    return cloneElement(panel, { pinnedAchievements: pinnedNames, setPinnedAchievements });
+    return cloneElement(panel, {
+      pinnedAchievements: pinnedNames,
+      setPinnedAchievements,
+      ...(emptyEditor ? { showPinning: showEmptyEditor, setShowPinning: setShowEmptyEditor } : {}),
+    });
   }
 
   return (panel: Element): Element => {
     const { appid, targetsteamid, setPinnedAchievements, setShowPinning } = panel.props;
     if (typeof appid !== "number" || typeof targetsteamid !== "string" || typeof setPinnedAchievements !== "function"
       || typeof setShowPinning !== "function" || !options.isShortcut(appid)) return panel;
-    return <RaPinPanel panel={panel} appId={appid} viewer={targetsteamid} />;
+    return <RaPinPanel key={`${appid}:${targetsteamid}`} panel={panel} appId={appid} viewer={targetsteamid} />;
   };
 }
 
@@ -178,7 +189,7 @@ export function installNativeRaAchievementPinning(
 ): Patch | undefined {
   const route = findModuleExport(isReactRouterRoute);
   if (!isReactRouterRoute(route)) return undefined;
-  const wrapPinPanel = createNativeRaPinPanel(options);
+  const wrapPinPanel = createNativeRaPinPanel(options, true);
   const wrapConsolePanel = createConsolePanelWrapper();
   const replacements = options.globalStatsReplacements?.map(({ appliesTo, render, keepGlobalStats }) => ({
     appliesTo, keepGlobalStats, wrapPanel: createConsolePanelWrapper(render, keepGlobalStats),

@@ -90,7 +90,7 @@ const icons = {
 
 export type DeckyQamDesignIconName = keyof typeof icons;
 
-const iconSizes = { sm: "1rem", md: "1.5rem", lg: "2.25rem" };
+const iconSizes = { xs: "0.5rem", sm: "1rem", md: "1.5rem", lg: "2.25rem" };
 
 export function DeckyQamDesignIcon({ name, size = "md", color }: {
   readonly name: DeckyQamDesignIconName;

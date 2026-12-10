@@ -270,6 +270,23 @@ test("pins persist across recreation and additional pins unpin independently", (
   for (const identity of scopes.slice(1)) assert.ok(restarted.readPinnedAchievement(identity));
 });
 
+test("a QAM Up Next target persists separately from pinned achievements and is account-scoped", () => {
+  const disk = storage();
+  const store = createGameOverviewPreferencesStore(disk);
+  const raScope = { ...scope, providerId: "retroachievements" };
+  const target = { achievementId: "next", completionMode: "hardcore" as const };
+  assert.equal(store.setQamUpNext(raScope, target), true);
+  assert.deepEqual(store.readPinnedAchievements(raScope), []);
+  assert.equal(store.pinAchievement(raScope, "pinned"), true);
+  const restarted = createGameOverviewPreferencesStore(disk);
+  assert.deepEqual(restarted.readQamUpNext(raScope), target);
+  assert.equal(restarted.readQamUpNext({ ...raScope, accountId: "other-account" }), undefined);
+  assert.equal(restarted.readQamUpNext(scope), undefined);
+  assert.equal(restarted.setQamUpNext(raScope, null), true);
+  assert.equal(restarted.readQamUpNext(raScope), null);
+  assert.equal(restarted.readPinnedAchievement(raScope)?.achievementId, "pinned");
+});
+
 test("v1 migration and malformed pin records preserve hidden suggestions and Beat/Master overrides", () => {
   const key = gameOverviewPreferenceKey("steam", "1");
   const good = pinnedAchievementPreferenceKey(scope);

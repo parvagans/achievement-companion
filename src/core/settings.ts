@@ -24,7 +24,6 @@ export function formatRecentActivityInterval(interval: RecentActivityInterval): 
 
 export type CompletionProgressFilter = "all" | "unfinished" | "beaten" | "mastered";
 export type UpdateSourceKind = "production" | "local";
-export type RetroAchievementsRankDisplay = "site" | "casual";
 export type RetroAchievementsAchievementMode = "hardcore" | "softcore" | "both";
 export const GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS = ["focus", "always", "hidden"] as const;
 export type GamePageUpNextPreview = (typeof GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS)[number];
@@ -144,7 +143,6 @@ export interface AchievementCompanionSettings {
   readonly steamCompactActivityCalendarWeeks: ActivityCalendarWeeks;
   readonly steamHuntersPersonalDataEnabled: boolean;
   readonly retroAchievementsCompactActivityCalendarWeeks: ActivityCalendarWeeks;
-  readonly retroAchievementsRankDisplay: RetroAchievementsRankDisplay;
   readonly retroAchievementsAchievementMode: RetroAchievementsAchievementMode;
   readonly automaticUpdateChecks: boolean;
   readonly updateSource: UpdateSourceKind;
@@ -177,7 +175,6 @@ export const DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS: AchievementCompanionSetting
   steamCompactActivityCalendarWeeks: 8,
   steamHuntersPersonalDataEnabled: true,
   retroAchievementsCompactActivityCalendarWeeks: 8,
-  retroAchievementsRankDisplay: "site",
   retroAchievementsAchievementMode: "both",
   automaticUpdateChecks: true,
   updateSource: "production",
@@ -233,10 +230,6 @@ function normalizeCompletionProgressFilter(
 
 function normalizeUpdateSource(value: unknown): UpdateSourceKind {
   return value === "local" ? "local" : "production";
-}
-
-function normalizeRetroAchievementsRankDisplay(value: unknown): RetroAchievementsRankDisplay {
-  return value === "casual" ? value : "site";
 }
 
 function normalizeRetroAchievementsAchievementMode(value: unknown): RetroAchievementsAchievementMode {
@@ -407,9 +400,6 @@ export function normalizeAchievementCompanionSettings(
     retroAchievementsCompactActivityCalendarWeeks: normalizeActivityCalendarWeeks(
       value["retroAchievementsCompactActivityCalendarWeeks"],
       DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.retroAchievementsCompactActivityCalendarWeeks,
-    ),
-    retroAchievementsRankDisplay: normalizeRetroAchievementsRankDisplay(
-      value["retroAchievementsRankDisplay"],
     ),
     retroAchievementsAchievementMode: normalizeRetroAchievementsAchievementMode(
       value["retroAchievementsAchievementMode"],

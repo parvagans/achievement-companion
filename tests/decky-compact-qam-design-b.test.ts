@@ -46,6 +46,8 @@ test("unavailable Up Next controls restore to the surviving list without stealin
     assert.equal(shouldRestoreCompactUpNextToAchievements({ kind }, "1", ["pin", "recommendation"]), false);
   }
   assert.equal(shouldRestoreCompactUpNextToAchievements({ ...saved, control: "options" }, "1", ["pin"]), false);
+  assert.equal(shouldRestoreCompactUpNextToAchievements({ ...saved, control: "game" }, "1", []), false);
+  assert.equal(shouldRestoreCompactUpNextToAchievements({ ...saved, control: "game" }, "2", []), true);
 });
 
 test("both providers keep profile navigation outside the nullable game card", () => {
@@ -54,6 +56,8 @@ test("both providers keep profile navigation outside the nullable game card", ()
     assert.ok(source.indexOf("<DeckyCompactProfileHeader") < source.indexOf("<DeckyCompactUpNextCard"));
     assert.doesNotMatch(source, /function ProfileCard|title="Profile"/u);
     assert.match(source, /shouldRestoreCompactUpNextToAchievements\(saved, gameId, unavailableControls\)/u);
+    assert.match(source, /onOpenGame=\{onOpenGameDetail\}/u);
+    assert.match(source, /\.control === "game"[\s\S]*?initialHomeGameId/u);
   }
   const header = readFileSync("src/platform/decky/decky-compact-profile-header.tsx", "utf8");
   assert.match(header, /const actionSize = homeTitle === undefined \? 38 : 44/u);

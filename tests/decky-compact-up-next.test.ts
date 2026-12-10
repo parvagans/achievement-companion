@@ -66,6 +66,21 @@ function dashboard(providerId: string): DashboardSnapshot {
   };
 }
 
+test("QAM Up Next can target an unpinned achievement without changing Steam pin status", () => {
+  const source = snapshot([achievement("first"), achievement("target"), achievement("pinned")]);
+  const args = { snapshot: source, steamPinIds: ["pinned"], pinnedAchievementIds: ["pinned"], hiddenAchievementIds: [],
+    goal: "master" as const, achievementMode: "both" as const, limit: 3 };
+  assert.equal(buildDeckyCompactUpNextModel(args).suggestions[0]?.achievement.achievementId, "pinned");
+  const custom = buildDeckyCompactUpNextModel({ ...args, qamUpNext: { achievementId: "target", completionMode: "both" } });
+  assert.equal(custom.suggestions[0]?.achievement.achievementId, "target");
+  assert.equal(custom.suggestions[0]?.selectedQamUpNext, true);
+  assert.equal(custom.suggestions[0]?.pinned, false);
+  assert.equal(custom.suggestions.find(suggestion => suggestion.achievement.achievementId === "pinned")?.pinned, true);
+  const cleared = buildDeckyCompactUpNextModel({ ...args, qamUpNext: null });
+  assert.equal(cleared.suggestions[0]?.achievement.achievementId, "first");
+  assert.equal(cleared.suggestions[0]?.selectedQamUpNext, undefined);
+});
+
 test("Steam candidate discovery prefers unfinished recent games and stays bounded", () => {
   const games = [game("complete", 10, 10), ...Array.from({ length: 8 }, (_, index) => game(String(index)))];
   const candidates = selectDeckyCompactUpNextCandidates({ providerId: "steam", games });
@@ -239,6 +254,8 @@ test("compact dashboard retains Steam and requires canonical freshness for RA re
 test("Up Next focus keys preserve the control and game without retaining obsolete achievement IDs", () => {
   assert.equal(getDeckySteamCompactFocusTargetKey({ kind: "up-next", control: "recommendation", gameId: "10" }), "up-next:recommendation:10");
   assert.equal(getDeckyRetroAchievementsCompactFocusTargetKey({ kind: "up-next", control: "options", gameId: "20" }), "up-next:options:20");
+  assert.equal(getDeckySteamCompactFocusTargetKey({ kind: "up-next", control: "game", gameId: "10" }), "up-next:game:10");
+  assert.equal(getDeckyRetroAchievementsCompactFocusTargetKey({ kind: "up-next", control: "game", gameId: "20" }), "up-next:game:20");
 });
 
 test("returning from an Up Next achievement list requests dashboard focus restoration", () => {
