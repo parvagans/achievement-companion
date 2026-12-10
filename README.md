@@ -5,6 +5,11 @@
 [![Quick Access](https://img.shields.io/badge/Quick_Access-Steam_%2B_RetroAchievements-126a83)](#quick-access-menu)
 [![Languages for native Steam and Quick Access](https://img.shields.io/badge/Native_Steam_%2B_QAM-EN_%7C_DE_%7C_ES_%7C_PL_%7C_RU-345b87)](#languages)
 
+[![PS3 trophies](https://img.shields.io/badge/PS3-RPCS3_trophies-24334f?logo=playstation)](#local-console-trophies-and-achievements)
+[![PS4 trophies](https://img.shields.io/badge/PS4-shadPS4_trophies-1659a4?logo=playstation)](#local-console-trophies-and-achievements)
+[![PlayStation Network trophies](https://img.shields.io/badge/PSN-Linked_trophies-0053be?logo=playstation)](#playstation-network-trophies)
+[![Xbox 360 achievements](https://img.shields.io/badge/Xbox_360-Xenia_achievements-437722?logo=xbox)](#local-console-trophies-and-achievements)
+
 Achievement Companion is a Decky Loader plugin for Steam Deck, Steam Machine, and compatible SteamOS systems. See **RetroAchievements**, PS3 and PS4 trophies, Xbox 360 achievements, and PlayStation Network trophies directly in Steam’s native **My Achievements** and in-game **STEAM → Achievements**. Browse your Steam and RetroAchievements libraries from **Quick Access**.
 
 [Install](#installation) · [Native Steam achievements](#native-steam-integration) · [Quick Access](#quick-access-menu) · [Latest release](https://github.com/parvagans/achievement-companion/releases/latest)
