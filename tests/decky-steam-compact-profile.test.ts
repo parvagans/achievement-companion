@@ -169,18 +169,7 @@ test("Steam compact Activity calendar overrides configured list limits until its
   assert.match(compactProfileSource, /data-steam-compact-recent-activity-count=\{visibleAchievements\.length\}/u);
   assert.match(compactProfileSource, /data-steam-compact-recently-played-count=\{visibleGames\.length\}/u);
   assert.match(dashboardSource, /activityEntries=\{steamActivityEntries \?\? recentAchievements\}/u);
-  assert.match(bootstrapSource, /loadDeckyAchievementHistoryStateForFullScreenEntry\(providerId\)/u);
-});
-
-test("Steam compact achievement details focus a child control instead of trapping QAM navigation on the page wrapper", () => {
-  const surfaceStart = bootstrapSource.indexOf("function DeckySteamCompactAchievementDetailSurface");
-  const surfaceEnd = bootstrapSource.indexOf("function CompactAchievementDetailScreen", surfaceStart);
-  const surfaceSource = bootstrapSource.slice(surfaceStart, surfaceEnd);
-
-  assert.ok(surfaceStart >= 0 && surfaceEnd > surfaceStart);
-  assert.match(surfaceSource, /The page wrapper must not own focus[\s\S]*\[role='group'\]\[aria-label\^='Achievement '\]/u);
-  assert.match(surfaceSource, /<div[\s\S]*aria-label="Achievement details"[\s\S]*\{children\}[\s\S]*<\/div>/u);
-  assert.doesNotMatch(surfaceSource, /<Focusable/u);
+  assert.match(bootstrapSource, /loadDeckyAchievementHistoryStateForProviderEntry\(providerId\)/u);
 });
 
 test("provider and Steam use explicit native entry scopes without changing RetroAchievements", () => {
@@ -225,7 +214,7 @@ test("provider and Steam use explicit native entry scopes without changing Retro
   assert.match(steamActionSource, /preferredFocus=\{preferredFocus\}/u);
   assert.match(
     compactProfileSource,
-    /<DeckyCompactProfileHeader[\s\S]*onActivate=\{onOpenProfile\}[\s\S]*targetProps=\{targetProps\(\{ kind: "profile" \}\)\}/u,
+    /<DeckyCompactProfileHeader[\s\S]*onActivate=\{\(\) => openStats\("profile"\)\}[\s\S]*targetProps=\{targetProps\(\{ kind: "profile" \}\)\}/u,
   );
   assert.match(compactProfileSource, /preferredFocus: key === restorationKey/u);
 
@@ -235,10 +224,9 @@ test("provider and Steam use explicit native entry scopes without changing Retro
   const providerMenuRow = readFileSync("src/platform/decky/decky-qam-provider-menu-row.tsx", "utf8");
   assert.match(providerMenuRow, /<Focusable[\s\S]*onActivate=\{onSelect\}/u);
   assert.match(steamActionSource, /onCancel=\{onCancel\}/u);
-  assert.match(retroProfileEntrySource, /onCancel=\{\(\) => \{/u);
 });
 
-test("Steam compact settings reuse the provider configuration and keep API credentials full-screen", () => {
+test("Steam compact settings reuse the provider configuration and keep API credentials in provider setup", () => {
   assert.match(dashboardSource, /DeckySteamCompactSettings/u);
   assert.match(dashboardSource, /isShowingSteamCompactSettings/u);
   assert.doesNotMatch(dashboardSource, /onOpenSettings=\{onOpenSteamCompactSettings\}/u);
@@ -281,7 +269,7 @@ test("Steam compact settings reuse the provider configuration and keep API crede
   assert.doesNotMatch(compactSettingsSource, /DropdownItem/u);
 });
 
-test("Steam compact profile loads optional SteamHunters data and preserves compact state across fullscreen handoff", () => {
+test("Steam compact profile loads optional SteamHunters data and routes History within Quick Access", () => {
   const steamDashboardStart = dashboardSource.indexOf("profile.providerId === STEAM_PROVIDER_ID");
   const compactProfileUsage = dashboardSource.indexOf("<DeckySteamCompactProfile", steamDashboardStart);
   assert.ok(steamDashboardStart >= 0);
@@ -290,13 +278,13 @@ test("Steam compact profile loads optional SteamHunters data and preserves compa
   assert.match(dashboardSource, /onOpenAchievementHistory\(profile\.providerId\)/u);
   assert.match(dashboardSource, /onOpenCompletionProgress\(profile\.providerId\)/u);
 
-  assert.match(bootstrapSource, /loadDeckySteamHuntersProfileStateForFullScreenEntry\(STEAM_PROVIDER_ID\)/u);
+  assert.match(bootstrapSource, /loadDeckySteamHuntersProfileStateForProviderEntry\(STEAM_PROVIDER_ID\)/u);
   assert.match(bootstrapSource, /useDeckyCompactNavigation\(\)/u);
   assert.match(bootstrapSource, /setDeckyCompactNavigation\(\{ kind: "provider-dashboard", providerId/u);
   assert.doesNotMatch(bootstrapSource, /preserveCompactSelectionForFullscreen|preserveCompactSelectionAfterFullscreen/u);
   assert.match(compactNavigationSource, /useSyncExternalStore/u);
   assert.match(compactNavigationSource, /kind: "provider-dashboard"/u);
-  assert.match(bootstrapSource, /openProviderFullScreenView\(providerId, "achievement-history"\)/u);
+  assert.match(bootstrapSource, /setDeckyCompactNavigation\(\{ kind: "achievement-history", providerId \}\)/u);
   assert.match(bootstrapSource, /setDeckyCompactNavigation\(\{ kind: "all-games", providerId \}\)/u);
 });
 
@@ -305,7 +293,7 @@ test("Steam compact entry keeps cached custom Home visible and retains the nativ
   assert.match(bootstrapSource, /claimDeckyCompactSteamDashboardRefresh\(\)/u);
   assert.match(bootstrapSource, /dashboardForceRefreshNextLoad = useRef\(initialProviderRefresh\.current\)/u);
   assert.match(bootstrapSource, /if \(forceRefresh\) \{\s*startDeckyProviderProfileDataSession\(providerId\)/u);
-  assert.match(bootstrapSource, /const steamHuntersProfileLoader = useMemo[\s\S]*loadDeckySteamHuntersProfileStateForFullScreenEntry\(STEAM_PROVIDER_ID\)/u);
+  assert.match(bootstrapSource, /const steamHuntersProfileLoader = useMemo[\s\S]*loadDeckySteamHuntersProfileStateForProviderEntry\(STEAM_PROVIDER_ID\)/u);
   assert.match(bootstrapSource, /const isSteamCompactProfileLoading =/u);
   const steamLoadingGate = bootstrapSource.slice(
     bootstrapSource.indexOf("const isSteamCompactProfileLoading ="),
@@ -342,7 +330,7 @@ test("Steam compact entry keeps cached custom Home visible and retains the nativ
   assert.match(compactLoadingSource, /aria-busy=\{!isError\}/u);
   assert.doesNotMatch(compactLoadingSource, /actions|DeckyCompactPillAction/u);
   assert.match(bootstrapSource, /Loading Steam profile\.\.\.[\s\S]*onCancel=\{onBackToProviders\}|onCancel=\{onBackToProviders\}[\s\S]*Loading Steam profile\.\.\./u);
-  assert.match(bootstrapSource, /Fetching the latest Steam game and SteamHunters data\.[\s\S]*onCancel=\{onBackToDashboard\}|onCancel=\{onBackToDashboard\}[\s\S]*Fetching the latest Steam game and SteamHunters data\./u);
+  assert.match(bootstrapSource, /<DeckyQamResourceScreen[^>]*loading="qamStateLoadingGame"[\s\S]*onBack=\{onBackToDashboard\}/u);
 });
 
 test("Steam compact profile uses a validated Steam scan or omits the personal metrics section", () => {

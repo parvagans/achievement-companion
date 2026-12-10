@@ -1,311 +1,143 @@
-import type { CSSProperties } from "react";
-import { useCallback, useMemo, useState } from "react";
-import { PanelSection, PanelSectionRow, ScrollPanel } from "@decky/ui";
-import { DeckyCompactPillActionItem } from "../../decky-compact-pill-action-item";
+import { ButtonItem, DialogControlsSection, DialogControlsSectionHeader, Field, ToggleField } from "@decky/ui";
+import { useState } from "react";
+import { ACHIEVEMENT_COMPANION_COUNT_OPTIONS, ACTIVITY_CALENDAR_WEEK_OPTIONS } from "@core/settings";
+import { STEAM_PROVIDER_ID, type SteamProviderConfig } from "../../../../providers/steam/config";
+import { loadDeckyDashboardState, refreshDeckySteamHuntersProfileState } from "../../decky-app-services";
+import { clearDeckyDashboardSnapshot } from "../../decky-dashboard-snapshot-cache";
+import { DeckySettingsDropdown } from "../../decky-settings-dropdown";
+import { isDeckySteamHuntersPersonalDataEnabled, readDeckySettings, saveDeckySettings, useDeckySettings } from "../../decky-settings";
+import { startSteamFullLibraryScan, useSteamFullLibraryScanState } from "../../decky-steam-full-library-scan-state";
+import { clearDeckySteamGameDetailCache } from "../../decky-steam-game-detail-cache";
+import { formatNativeSteamDate, formatQamDuration, nativeSteamText as t } from "../../native-localization";
+import { removeDeckyStorageTextsByPrefix } from "../../storage";
 import {
-  DeckyFullscreenActionButton,
-  DeckyFullscreenActionRow,
-} from "../../decky-full-screen-action-controls";
-import { TopAlignedScrollViewport } from "../../decky-scroll-viewport";
-import { steamRecipes, steamTheme } from "../../steam-theme";
-import {
-  clearDeckySteamAccountState,
+  clearDeckySteamLibraryAchievementScanSummary,
+  clearDeckySteamProviderConfig,
+  readDeckyProviderConfig,
+  useDeckyProviderConfig,
   useDeckySteamLibraryAchievementScanSummary,
-  useDeckySteamProviderConfig,
   writeValidatedDeckySteamProviderConfig,
 } from "./config";
-import { DeckySteamProviderCredentialsForm } from "./credentials-form";
-import {
-  createDeckySteamLibraryScanDependencies,
-  runAndCacheDeckySteamLibraryAchievementScan,
-} from "./library-scan";
 
-export interface DeckySteamProviderSettingsPageProps {
-  readonly providerId: string;
-  readonly onBack: () => void;
-}
+type SteamOperation = "idle" | "saving-count" | "refreshing" | "refreshed" | "hunters-refreshed" | "cleared" | "resetting" | "reset" | "error";
+type CountChanges = Partial<Pick<SteamProviderConfig, "recentAchievementsCount" | "recentlyPlayedCount">>;
 
-type ScanState =
-  | { readonly status: "idle" }
-  | { readonly status: "scanning" }
-  | { readonly status: "success"; readonly message: string }
-  | { readonly status: "error"; readonly message: string };
-
-const STEAM_PROVIDER_SETTINGS_TOP_PADDING = 42;
-
-function getPageFrameStyle(): CSSProperties {
-  return {
-    padding: `calc(env(safe-area-inset-top, 0px) + ${STEAM_PROVIDER_SETTINGS_TOP_PADDING}px) 12px calc(env(safe-area-inset-bottom, 0px) + 12px)`,
-    boxSizing: "border-box",
-  };
-}
-
-function getHeroCardStyle(): CSSProperties {
-  return {
-    ...steamRecipes.card("fullscreen"),
-    display: "flex",
-    flexDirection: "column",
-    gap: 10,
-    padding: 18,
-  };
-}
-
-function getHeroKickerStyle(): CSSProperties {
-  return {
-    ...steamRecipes.text("fullscreen", "caption"),
-    color: steamTheme.color.textMuted,
-    fontWeight: steamTheme.type.weight.strong,
-    letterSpacing: "0.1em",
-    textTransform: "uppercase",
-    lineHeight: 1.2,
-  };
-}
-
-function getHeroTitleStyle(): CSSProperties {
-  return {
-    ...steamRecipes.text("fullscreen", "hero"),
-    fontWeight: steamTheme.type.weight.strong,
-    lineHeight: 1.08,
-    minWidth: 0,
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  };
-}
-
-function getHeroSupportStyle(): CSSProperties {
-  return {
-    ...steamRecipes.text("fullscreen", "body"),
-    color: steamTheme.color.textSecondary,
-    lineHeight: 1.4,
-    whiteSpace: "pre-wrap",
-  };
-}
-
-function getSectionNoteStyle(): CSSProperties {
-  return {
-    color: "rgba(255, 255, 255, 0.74)",
-    fontSize: "0.86em",
-    lineHeight: 1.4,
-  };
-}
-
-function getScanGridStyle(): CSSProperties {
-  return {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
-    gap: 10,
-    width: "100%",
-  };
-}
-
-function getScanStatCardStyle(): CSSProperties {
-  return {
-    ...steamRecipes.card("fullscreen", "raised"),
-    display: "flex",
-    flexDirection: "column",
-    gap: 4,
-    padding: 12,
-    borderRadius: 16,
-    minWidth: 0,
-  };
-}
-
-function getScanStatLabelStyle(): CSSProperties {
-  return {
-    color: "rgba(255, 255, 255, 0.64)",
-    fontSize: "0.76em",
-    fontWeight: 700,
-    letterSpacing: "0.06em",
-    textTransform: "uppercase",
-    lineHeight: 1.2,
-  };
-}
-
-function getScanStatValueStyle(): CSSProperties {
-  return {
-    color: "rgba(255, 255, 255, 0.98)",
-    fontSize: "1.06em",
-    fontWeight: 750,
-    lineHeight: 1.2,
-  };
-}
-
-function formatTimestamp(value: string | undefined): string {
-  if (value === undefined) {
-    return "Never";
-  }
-
-  const parsed = Date.parse(value);
-  if (!Number.isFinite(parsed)) {
-    return value;
-  }
-
-  return new Date(parsed).toLocaleString();
-}
-
-function formatCount(value: number): string {
-  return value.toLocaleString();
-}
-
-function ScanStat({
-  label,
-  value,
-}: {
-  readonly label: string;
-  readonly value: string;
+export function DeckySteamProviderSettingsPage({ onOpenExternalUrl }: {
+  readonly onOpenExternalUrl: (url: string) => void;
 }): JSX.Element {
-  return (
-    <div style={getScanStatCardStyle()}>
-      <div style={getScanStatLabelStyle()}>{label}</div>
-      <div style={getScanStatValueStyle()}>{value}</div>
-    </div>
-  );
-}
+  const config = useDeckyProviderConfig(STEAM_PROVIDER_ID);
+  const scan = useDeckySteamLibraryAchievementScanSummary(STEAM_PROVIDER_ID);
+  const scanState = useSteamFullLibraryScanState();
+  const settings = useDeckySettings();
+  const [operation, setOperation] = useState<SteamOperation>("idle");
+  const [resetArmed, setResetArmed] = useState(false);
+  const connected = config?.hasApiKey === true;
+  const busy = operation === "saving-count" || operation === "refreshing" || operation === "resetting" || scanState === "scanning";
+  const providerName = settings.steamHuntersPersonalDataEnabled && config?.steamId64.trim()
+    ? t("qamSteamAndSteamHunters") : "Steam";
+  const scanTimestamp = new Date(scan?.scannedAt ?? Number.NaN);
+  const scanTime = Number.isFinite(scanTimestamp.getTime())
+    ? formatNativeSteamDate(scanTimestamp, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+    : t("qamNever");
 
-export function DeckySteamProviderSettingsPage({
-  providerId,
-  onBack,
-}: DeckySteamProviderSettingsPageProps): JSX.Element {
-  const providerConfig = useDeckySteamProviderConfig(providerId);
-  const cachedScanSummary = useDeckySteamLibraryAchievementScanSummary(providerId);
-  const [scanState, setScanState] = useState<ScanState>({ status: "idle" });
-  const scanButtonDisabled = providerConfig === undefined || scanState.status === "scanning";
-  const scanButtonLabel = scanState.status === "scanning" ? "Scanning library..." : "Scan library achievements";
-  const cachedScanNeedsIconRefresh =
-    cachedScanSummary?.unlockedAchievementsList?.some((unlock) => unlock.iconUrl === undefined) ?? false;
-
-  const scanSummaryStats = useMemo(() => {
-    if (cachedScanSummary === undefined) {
-      return [];
-    }
-
-    return [
-      { label: "Owned Games", value: formatCount(cachedScanSummary.ownedGameCount ?? cachedScanSummary.scannedGameCount) },
-      { label: "Last scan", value: formatTimestamp(cachedScanSummary.scannedAt) },
-      { label: "Scanned games", value: formatCount(cachedScanSummary.scannedGameCount) },
-      { label: "Games with achievements", value: formatCount(cachedScanSummary.gamesWithAchievements) },
-      {
-        label: "Skipped / failed",
-        value: `${formatCount(cachedScanSummary.skippedGameCount)} / ${formatCount(cachedScanSummary.failedGameCount)}`,
-      },
-      { label: "Achievements unlocked", value: formatCount(cachedScanSummary.unlockedAchievements) },
-      { label: "Total achievements", value: formatCount(cachedScanSummary.totalAchievements) },
-      { label: "Perfect games", value: formatCount(cachedScanSummary.perfectGames) },
-      { label: "Completion", value: `${formatCount(cachedScanSummary.completionPercent)}%` },
-    ];
-  }, [cachedScanSummary]);
-
-  const handleScanLibraryAchievements = useCallback(async () => {
-    if (providerConfig === undefined) {
-      return;
-    }
-
-    setScanState({ status: "scanning" });
+  const saveCounts = async (changes: CountChanges): Promise<void> => {
+    const current = readDeckyProviderConfig(STEAM_PROVIDER_ID);
+    if (current === undefined || operation === "saving-count") return;
+    setOperation("saving-count");
     try {
-      const summary = await runAndCacheDeckySteamLibraryAchievementScan(
-        providerConfig,
-        createDeckySteamLibraryScanDependencies(),
-      );
-      setScanState({
-        status: "success",
-        message: `Scan complete: ${summary.scannedGameCount} games checked.`,
-      });
-    } catch (cause) {
-      const message = cause instanceof Error && cause.message.trim().length > 0 ? cause.message : "Steam library scan failed.";
-      setScanState({
-        status: "error",
-        message,
-      });
+      const { saved } = await writeValidatedDeckySteamProviderConfig({
+        steamId64: current.steamId64,
+        language: current.language,
+        recentAchievementsCount: changes.recentAchievementsCount ?? current.recentAchievementsCount,
+        recentlyPlayedCount: changes.recentlyPlayedCount ?? current.recentlyPlayedCount,
+      }, "");
+      setOperation(saved ? "idle" : "error");
+    } catch {
+      setOperation("error");
     }
-  }, [providerConfig]);
+  };
+  const refresh = async (): Promise<void> => {
+    setResetArmed(false);
+    setOperation("refreshing");
+    const steamId64 = config?.steamId64.trim();
+    const refreshHunters = isDeckySteamHuntersPersonalDataEnabled() && Boolean(steamId64);
+    try {
+      const [dashboard, hunters] = await Promise.all([
+        loadDeckyDashboardState(STEAM_PROVIDER_ID, { forceRefresh: true }),
+        refreshHunters && steamId64 !== undefined ? refreshDeckySteamHuntersProfileState(steamId64).catch(() => undefined) : undefined,
+      ]);
+      setOperation(dashboard.data === undefined || dashboard.error !== undefined ? "error"
+        : hunters?.data !== undefined ? "hunters-refreshed" : "refreshed");
+    } catch {
+      setOperation("error");
+    }
+  };
+  const clearCache = (): void => {
+    clearDeckyDashboardSnapshot(STEAM_PROVIDER_ID);
+    clearDeckySteamGameDetailCache();
+    clearDeckySteamLibraryAchievementScanSummary();
+    removeDeckyStorageTextsByPrefix("achievement-companion:decky:recent-achievements:steam:");
+    setResetArmed(false);
+    setOperation("cleared");
+  };
+  const reset = async (): Promise<void> => {
+    if (!resetArmed) { setResetArmed(true); return; }
+    if (busy) return;
+    clearCache();
+    setOperation("resetting");
+    try {
+      setOperation(await clearDeckySteamProviderConfig() ? "reset" : "error");
+    } catch {
+      setOperation("error");
+    }
+  };
+  const message = operation === "refreshed" || operation === "hunters-refreshed"
+    ? t("qamProviderRefreshed", { provider: operation === "refreshed" ? "Steam" : t("qamSteamAndSteamHunters") })
+    : operation === "cleared" ? t("qamSteamCacheCleared")
+      : operation === "reset" ? t("qamSteamReset") : operation === "error" ? t("qamOperationFailed") : undefined;
 
-  return (
-    <ScrollPanel>
-      <TopAlignedScrollViewport scrollKey={`full-screen-provider-settings:${providerId}`}>
-        <div style={getPageFrameStyle()}>
-          <PanelSection title="Navigation">
-            <DeckyFullscreenActionRow>
-              <DeckyFullscreenActionButton
-                label="Back"
-                isFullscreenBackAction
-                onClick={() => {
-                  onBack();
-                }}
-              />
-            </DeckyFullscreenActionRow>
-          </PanelSection>
-
-          <PanelSection title="Provider">
-            <PanelSectionRow>
-              <div style={getHeroCardStyle()}>
-                <div style={getHeroKickerStyle()}>Achievement Companion</div>
-                <div style={getHeroTitleStyle()}>Steam</div>
-                <div style={getHeroSupportStyle()}>
-                  Manage Steam account settings and provider-specific preferences on this device.
-                </div>
-              </div>
-            </PanelSectionRow>
-          </PanelSection>
-
-          <PanelSection title="Account">
-            <DeckySteamProviderCredentialsForm
-              config={providerConfig}
-              statusLabel="Account status"
-              saveLabel="Save provider settings"
-              clearLabel="Sign out"
-              onSave={(nextConfig, apiKeyDraft) => writeValidatedDeckySteamProviderConfig(nextConfig, apiKeyDraft)}
-              onClear={() => clearDeckySteamAccountState()}
-            />
-          </PanelSection>
-
-          <PanelSection title="Library achievement scan">
-            <PanelSectionRow>
-              <div style={getHeroCardStyle()}>
-                <div style={getHeroSupportStyle()}>
-                  Run a manual Steam library scan to cache full-library achievement totals and owned game count for the overview cards.
-                  The dashboard will keep using loaded-game data until a scan is saved here.
-                </div>
-                <DeckyCompactPillActionItem
-                  emphasis="primary"
-                  disabled={scanButtonDisabled}
-                  label={scanButtonLabel}
-                  onClick={() => {
-                    void handleScanLibraryAchievements();
-                  }}
-                />
-
-                {scanState.status === "success" || scanState.status === "error" ? (
-                  <div style={getSectionNoteStyle()}>{scanState.message}</div>
-                ) : null}
-
-                <div style={getSectionNoteStyle()}>
-                  {providerConfig === undefined
-                    ? "Connect Steam first to scan the library."
-                    : cachedScanSummary === undefined
-                      ? "No cached Steam library scan yet."
-                      : "Cached Steam library totals are ready for the overview card."}
-                </div>
-                {cachedScanNeedsIconRefresh ? (
-                  <div style={getSectionNoteStyle()}>
-                    Run library scan again to refresh icons and library history.
-                  </div>
-                ) : null}
-              </div>
-            </PanelSectionRow>
-
-            {cachedScanSummary !== undefined ? (
-              <PanelSectionRow>
-                <div style={getScanGridStyle()}>
-                  {scanSummaryStats.map((stat) => (
-                    <ScanStat key={stat.label} label={stat.label} value={stat.value} />
-                  ))}
-                </div>
-              </PanelSectionRow>
-            ) : null}
-          </PanelSection>
-        </div>
-      </TopAlignedScrollViewport>
-    </ScrollPanel>
-  );
+  return <>
+    <DialogControlsSection>
+      <DialogControlsSectionHeader>SteamHunters</DialogControlsSectionHeader>
+      <ToggleField label={t("qamSteamHuntersPersonalData")} description={t("qamSteamHuntersPersonalDataHelp")}
+        checked={settings.steamHuntersPersonalDataEnabled} onChange={(steamHuntersPersonalDataEnabled) => {
+          void saveDeckySettings({ ...readDeckySettings(), steamHuntersPersonalDataEnabled });
+        }} />
+      <ButtonItem layout="below" description={t("qamSteamHuntersOpenHelp")}
+        onClick={() => onOpenExternalUrl("https://steamhunters.com/")}>{t("qamSteamHuntersOpen")}</ButtonItem>
+    </DialogControlsSection>
+    <DialogControlsSection>
+      <DialogControlsSectionHeader>{t("qamActivity")}</DialogControlsSectionHeader>
+      {!connected && <Field description={t("qamSteamCompactConnect")} />}
+      <DeckySettingsDropdown label={t("qamRecentActivity")} description={t("qamRecentCountHelp")}
+        value={config?.recentAchievementsCount ?? settings.recentAchievementsCount} options={ACHIEVEMENT_COMPANION_COUNT_OPTIONS}
+        disabled={!connected || operation === "saving-count"} onChange={(recentAchievementsCount) => { void saveCounts({ recentAchievementsCount }); }} />
+      <DeckySettingsDropdown label={t("qamRecentlyPlayed")} description={t("qamPlayedCountHelp")}
+        value={config?.recentlyPlayedCount ?? settings.recentlyPlayedCount} options={ACHIEVEMENT_COMPANION_COUNT_OPTIONS}
+        disabled={!connected || operation === "saving-count"} onChange={(recentlyPlayedCount) => { void saveCounts({ recentlyPlayedCount }); }} />
+      <DeckySettingsDropdown label={t("qamCalendar")} description={t("qamCompactCalendarHelp")}
+        value={settings.steamCompactActivityCalendarWeeks} options={ACTIVITY_CALENDAR_WEEK_OPTIONS}
+        formatOption={(weeks) => formatQamDuration(weeks, "week")} onChange={(steamCompactActivityCalendarWeeks) => {
+          void saveDeckySettings({ ...readDeckySettings(), steamCompactActivityCalendarWeeks });
+        }} />
+    </DialogControlsSection>
+    <DialogControlsSection>
+      <DialogControlsSectionHeader>{t("qamDataSync")}</DialogControlsSectionHeader>
+      <ButtonItem layout="below" disabled={busy || !connected} onClick={() => { void refresh(); }}>
+        {t(operation === "refreshing" ? "qamRefreshingProvider" : "qamRefreshProvider", { provider: providerName })}
+      </ButtonItem>
+      <ButtonItem layout="below" disabled={busy || !connected} description={scanState === "scanning" ? t("qamScanning") : scanTime}
+        onClick={() => { setResetArmed(false); void startSteamFullLibraryScan(); }}>
+        {t(scanState === "scanning" ? "qamFullScanRunning" : "qamFullScan")}
+      </ButtonItem>
+      <ButtonItem layout="below" disabled={busy} description={t("qamClearSteamCacheHelp")} onClick={clearCache}>{t("qamClearCache")}</ButtonItem>
+      {message !== undefined && <div role="status"><Field description={message} /></div>}
+    </DialogControlsSection>
+    <DialogControlsSection>
+      <DialogControlsSectionHeader>{t("qamDangerZone")}</DialogControlsSectionHeader>
+      <ButtonItem layout="below" disabled={busy} description={t("qamResetSteamHelp")} onClick={() => { void reset(); }}>
+        {t(operation === "resetting" ? "qamResettingSteam" : resetArmed ? "qamResetSteamAgain" : "qamResetSteam")}
+      </ButtonItem>
+    </DialogControlsSection>
+  </>;
 }

@@ -1,7 +1,7 @@
 import { DropdownItem, Focusable, NavEntryPositionPreferences, PanelSection, PanelSectionRow, type DropdownOption } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
 import { useDeckyCompactDropdownPopupGuard } from "./decky-compact-dropdown-popup-guard";
-import { registerCompactProviderCancelCallback } from "./decky-full-screen-cancel-bridge";
+import { registerCompactProviderCancelCallback } from "./decky-compact-cancel-bridge";
 import { readDeckySettings, saveDeckySettings, useDeckySettings } from "./decky-settings";
 import { raRecipes, raTheme } from "./ra-theme";
 import type { RetroAchievementsAchievementMode, RetroAchievementsRankDisplay } from "@core/settings";
@@ -56,7 +56,7 @@ export function DeckyRetroAchievementsCompactSettings({
           navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD}
           role="button"
           tabIndex={0}
-          aria-label="Open RetroAchievements API settings full-screen"
+          aria-label="Open RetroAchievements provider settings"
           data-ra-compact-settings-api="true"
           onActivate={onOpenApiSettings}
           onClick={onOpenApiSettings}
@@ -79,7 +79,7 @@ export function DeckyRetroAchievementsCompactSettings({
         <PanelSectionRow>
           <DropdownItem
             label={<span style={raRecipes.compactSettings.dropdownLabel}>Rank Display</span>}
-            description={<span style={raRecipes.compactSettings.dropdownDescription}>Choose which available RetroAchievements rank appears in Compact and Full-Screen profiles.</span>}
+            description={<span style={raRecipes.compactSettings.dropdownDescription}>Choose which available RetroAchievements rank appears in your Quick Access profile.</span>}
             menuLabel="Rank Display"
             onMenuWillOpen={openGuardedMenu}
             rgOptions={RANK_DISPLAY_OPTIONS}
@@ -92,7 +92,7 @@ export function DeckyRetroAchievementsCompactSettings({
         <PanelSectionRow>
           <DropdownItem
             label={<span style={raRecipes.compactSettings.dropdownLabel}>Achievement Mode</span>}
-            description={<span style={raRecipes.compactSettings.dropdownDescription}>Show Hardcore, Softcore, or both in Compact and Full-Screen profiles.</span>}
+            description={<span style={raRecipes.compactSettings.dropdownDescription}>Show Hardcore, Softcore, or both in your Quick Access profile.</span>}
             menuLabel="Achievement Mode"
             onMenuWillOpen={openGuardedMenu}
             rgOptions={ACHIEVEMENT_MODE_OPTIONS}

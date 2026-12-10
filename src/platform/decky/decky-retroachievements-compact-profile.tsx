@@ -1,5 +1,5 @@
 import { DeckyCompactCalendarDisclosure } from "./decky-compact-calendar-disclosure";
-import { readCompactCalendarExpanded } from "./decky-compact-calendar-preference";
+import { readCompactCalendarExpanded, saveCompactCalendarExpanded } from "./decky-compact-calendar-preference";
 import { openDeckyPinnedAchievementsModal } from "./decky-pinned-achievements-modal";
 import { shouldRestoreCompactUpNextToAchievements } from "./decky-compact-up-next-focus";
 import { Focusable, GamepadButton, NavEntryPositionPreferences, useQuickAccessVisible, type GamepadEvent } from "@decky/ui";
@@ -75,7 +75,7 @@ import { getDeckyQamProviderPalette } from "./decky-qam-provider-palette";
 import { DeckyQamHomeStyles } from "./decky-qam-home-styles";
 import { DeckyQamStateCard } from "./decky-qam-states";
 import { DeckyQamHomeAllGamesTile, DeckyQamHomeCoverRail, DeckyQamHomeSection, DeckyQamHomeStat, moveDeckyQamHomeFocus, moveDeckyQamHomeFocusToTab } from "./decky-qam-home";
-import { getDeckyQamHomeRailState } from "./decky-qam-home-rail-state";
+import { getDeckyQamHomeRailState, readDeckyQamStatsOrigin, saveDeckyQamStatsOrigin } from "./decky-qam-home-rail-state";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 import { formatNativeSteamNumber, formatNativeSteamPercent, nativeSteamText as t, readNativeSteamLocale, type NativeSteamLocale } from "./native-localization";
 import { openDeckyNativeProviderSettingsModal } from "./decky-native-provider-settings-modal";
@@ -87,7 +87,6 @@ export interface DeckyRetroAchievementsCompactProfileProps {
   readonly activityCalendarUnlocks?: readonly RecentUnlock[];
   readonly refreshedAt: number | undefined;
   readonly connectionState?: RetroAchievementsConnectionState;
-  readonly onOpenProfile: () => void;
   readonly onOpenAchievementHistory: () => void;
   readonly onOpenCompletionProgress: () => void;
   readonly onOpenAchievementDetail: (target: CompactAchievementTarget) => void;
@@ -636,7 +635,6 @@ export function DeckyRetroAchievementsCompactProfile({
   activityCalendarUnlocks,
   refreshedAt,
   connectionState,
-  onOpenProfile,
   onOpenAchievementHistory,
   onOpenCompletionProgress,
   onOpenAchievementDetail,
@@ -705,9 +703,17 @@ export function DeckyRetroAchievementsCompactProfile({
     return target.kind === "stats-back" || target.kind.startsWith("calendar-")
       || ("fromStats" in target && target.fromStats === true);
   });
-  const showStats = !nativeTheme && statsOpen;
+  const showStats = statsOpen;
+  const openStats = (origin: "stats" | "profile" = "stats"): void => {
+    saveDeckyQamStatsOrigin("retroachievements", origin);
+    saveCompactCalendarExpanded("retroachievements", false);
+    setSelectedActivityDay(undefined);
+    setDeckyRetroAchievementsCompactActivityDay(undefined);
+    setDeckyRetroAchievementsCompactFocusTarget({ kind: "stats-back" });
+    setStatsOpen(true);
+  };
   const onCancel = showStats ? () => {
-    setDeckyRetroAchievementsCompactFocusTarget({ kind: "stats" });
+    setDeckyRetroAchievementsCompactFocusTarget({ kind: readDeckyQamStatsOrigin("retroachievements") });
     setStatsOpen(false);
   } : onCloseProfile;
   const providerConfig = useDeckyProviderConfig(RETROACHIEVEMENTS_PROVIDER_ID);
@@ -746,7 +752,7 @@ export function DeckyRetroAchievementsCompactProfile({
   const heroGame = displayedUpNextGames[0];
   const homeGames = snapshot.recentlyPlayedGames.slice(0, recentlyPlayedCount)
     .filter((game) => game.gameId !== heroGame?.gameId).slice(0, 4);
-  const homeUnlocks = modeFilteredActivity.slice(0, Math.min(2, recentAchievementsCount));
+  const homeUnlocks = modeFilteredActivity.slice(0, recentAchievementsCount);
   const savedTarget = readDeckyRetroAchievementsCompactFocusTarget();
   let restorationTarget = savedTarget;
   if ((!readCompactCalendarExpanded("retroachievements") && ["calendar-day", "calendar-entry"].includes(savedTarget.kind))
@@ -880,7 +886,7 @@ export function DeckyRetroAchievementsCompactProfile({
   });
   const profileHeader = <DeckyCompactProfileHeader native={nativeTheme} {...(nativeTheme ? {} : { homeTitle: t("qamHomeTitle") })}
     quietSection identity={profile.identity} providerName="RetroAchievements" refreshedAt={refreshedAt}
-    currentGame={activeGame !== undefined} onActivate={onOpenProfile} onCancel={onCancel} targetProps={targetProps({ kind: "profile" })}
+    currentGame={activeGame !== undefined} onActivate={() => openStats("profile")} onCancel={onCancel} targetProps={targetProps({ kind: "profile" })}
     pinnedTargetProps={targetProps({ kind: "pinned-shortcut" })}
     onOpenPinned={(anchor) => openDeckyPinnedAchievementsModal({ providerId: "retroachievements", onClose: () => { requestDeckySteamGamepadFocusAfterMount(anchor); } })} />;
   const upNext = <DeckyCompactUpNextCard native={nativeTheme}
@@ -932,7 +938,7 @@ export function DeckyRetroAchievementsCompactProfile({
       preferredFocus
       style={nativeTheme ? raRecipes.compactProfile.root : { ...raRecipes.compactProfile.root, ...getDeckyQamProviderPalette(settings.theme) }}
     >
-      {!nativeTheme ? <DeckyQamHomeStyles /> : null}
+      {!nativeTheme || showStats ? <DeckyQamHomeStyles /> : null}
       {statusNotice}
       {statusNotice === undefined && connectionMessage !== undefined ? (
         <div style={{ ...raRecipes.card("compact", true), color: raTheme.color.danger, borderColor: raTheme.color.danger, display: "flex", flexDirection: "column", gap: 7 }}>
@@ -985,10 +991,7 @@ export function DeckyRetroAchievementsCompactProfile({
               <span data-ac-qam-home-link-label>{t("qamHomeAchievementHistory")}</span>
               <DeckyQamDesignIcon name="chevron-right" />
             </CompactAction>
-            <CompactAction home label={t("qamHomeStats")} onActivate={() => {
-              setDeckyRetroAchievementsCompactFocusTarget({ kind: "stats-back" });
-              setStatsOpen(true);
-            }} onCancel={onCancel} onGamepadDirection={(event) => {
+            <CompactAction home label={t("qamHomeStats")} onActivate={openStats} onCancel={onCancel} onGamepadDirection={(event) => {
               onHomeLeftDirection(event);
               if (event.detail.button === GamepadButton.DIR_UP) moveFocus(event, "activity");
               if (event.detail.button === GamepadButton.DIR_DOWN) moveFocus(event, "settings");

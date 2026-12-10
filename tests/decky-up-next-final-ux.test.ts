@@ -104,55 +104,6 @@ test("measured long-description fallback retries the same badge-relative placeme
   assert.equal(measureNativeUpNextPreviewPlacement({ querySelector: () => null, getBoundingClientRect: () => ({ width: 232, height: 44 }) } as unknown as HTMLElement, () => compact), compact);
 });
 
-// Execute the actual component declarations with a native Focusable boundary stub.
-// This exercises emitted rows/handlers without loading Steam's unavailable runtime;
-// native directional focus resolution and physical scroll still require Deck testing.
-test("three actual fullscreen rows omit source labels and keep their native focus tree, metadata and pin slots stable", async () => {
-  const Focusable = ({ children, style, ...props }: any) => createElement("div", { style, "aria-label": props["aria-label"], "aria-pressed": props["aria-pressed"] }, children);
-  const deps = { createElement, Fragment, useState: () => [false, () => {}], Focusable, DeckyUpNextPinIcon, theme: achievementCompanionQamTheme, getQamCompactFocusControlStyle };
-  const { DeckyUpNextPinButton } = await components("decky-up-next-pin-button.tsx", ["DeckyUpNextPinButton"], deps);
-  const { SuggestionRow, DeckyOverviewCompanion } = await components("decky-full-screen-game-overview-content.tsx", ["SuggestionRow", "DeckyOverviewCompanion"], {
-    ...deps, DeckyUpNextPinButton, createUpNextPinAction, DeckyAchievementArtwork, DeckyAchievementTypeBadge,
-    NavEntryPositionPreferences: { FIRST: 1 }, achievementCompanionAchievementRowRecipes, steamTheme, steamRecipes,
-    overviewMetadataStyle: steamRecipes.text("fullscreen", "metadata"), overviewPanelStyle: {},
-    buildDeckyManageSuggestionsMenuItems: () => [], DeckyOverviewMenuButton: () => null,
-  });
-  let pinned = false;
-  const focused: unknown[] = [], opened: string[] = [], hidden: string[] = [], jumped: string[] = [];
-  const suggestions = [0, 1, 2].map((i) => ({ achievement: { ...achievement, achievementId: String(i), title: `Target ${i}` }, rarityPercent: 12, groupLabel: "Base game" }));
-  const actions = { suggestions, hiddenSuggestions: [], goal: "master", onTogglePin: () => { pinned = !pinned; }, onFocusedSuggestionChange: (id: unknown) => focused.push(id), onFocusedPinChange: (id: unknown) => focused.push(id), onOpenAchievement: (id: string) => opened.push(id), onJumpToAchievement: (id: string) => jumped.push(id), onDismissSuggestion: (id: string) => hidden.push(id) };
-  const section = DeckyOverviewCompanion({ actions, completed: false, history: null });
-  const rows = section.props.children[1];
-  assert.equal(rows.props["flow-children"], "column");
-  assert.equal(rows.props.children.length, 3);
-  assert.deepEqual(rows.props.children.map((e: ReactElement) => e.key), ["0", "1", "2"]);
-  const html = renderToStaticMarkup(section);
-  assert.doesNotMatch(html, /UP NEXT|data-ac-up-next-label/);
-  assert.match(html, /Up Next/); assert.match(html, /Progression/); assert.match(html, /12% players/);
-  for (const suggestion of suggestions) {
-    const before = SuggestionRow({ suggestion, actions });
-    assert.equal(before.props["flow-children"], "left-right");
-    const row = before.props.children[0], pinElement = before.props.children[1];
-    const pinControl = DeckyUpNextPinButton(pinElement.props);
-    row.props.onGamepadFocus(); row.props.onActivate();
-    const event = { preventDefault() {}, stopPropagation() {}, detail: { is_repeat: false } };
-    row.props.onSecondaryButton(event); row.props.onOptionsButton(event);
-    pinControl.props.onGamepadFocus(); pinControl.props.onActivate(); assert.equal(pinned, true);
-    const after = SuggestionRow({ suggestion: { ...suggestion, pinned }, actions });
-    assert.equal(after.type, before.type); assert.deepEqual(after.props.style, before.props.style);
-    assert.equal(after.props.children[0].type, row.type); assert.equal(after.props.children[1].type, pinElement.type);
-    assert.equal(renderToStaticMarkup(after.props.children[0]), renderToStaticMarkup(row), "achievement content geometry is identical across pin states");
-    const unpinControl = DeckyUpNextPinButton(after.props.children[1].props);
-    assert.equal(unpinControl.props.onOKActionDescription, "Unpin");
-    assert.equal(unpinControl.props["aria-pressed"], true);
-    for (const key of ["width", "height", "padding", "minHeight"]) assert.equal(unpinControl.props.style[key], pinControl.props.style[key]);
-    unpinControl.props.onActivate(); assert.equal(pinned, false);
-    assert.equal(DeckyUpNextPinButton(SuggestionRow({ suggestion, actions }).props.children[1].props).props.onOKActionDescription, "Pin");
-  }
-  assert.deepEqual(opened, ["0", "1", "2"]); assert.deepEqual(hidden, opened); assert.deepEqual(jumped, opened);
-  assert.deepEqual(focused, ["0", "0", "1", "1", "2", "2"]);
-});
-
 test("Plugin Settings exposes the reactive description setting directly after preview", async () => {
   const [settings, preview, placement] = await Promise.all(["decky-plugin-settings-modal.tsx", "decky-native-up-next-preview.tsx", "decky-native-badge-companion-placement.ts"].map((file) => readFile(new URL(`../src/platform/decky/${file}`, import.meta.url), "utf8")));
   assert.match(settings, /label=\{t\("qamUpNextPreview"\)\}[^\n]+\n\s*<GamePageUpNextDisplayDropdown label=\{t\("qamAchievementDescription"\)\} setting="gamePageUpNextDescription"/);

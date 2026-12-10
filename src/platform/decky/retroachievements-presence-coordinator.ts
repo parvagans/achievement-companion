@@ -3,7 +3,7 @@ import type { RaResourceResult } from "./retroachievements-data-coordinator";
 
 export const RA_PRESENCE_FRESH_MS = 45_000;
 export const RA_PRESENCE_VISIBLE_MS = 60_000;
-export type PresenceTrigger = "qam-entry" | "full-screen-entry" | "game-launch" | "game-exit" | "scheduled-validation";
+export type PresenceTrigger = "qam-entry" | "game-launch" | "game-exit" | "scheduled-validation";
 export interface RaPresence {
   readonly gameId?: string;
   readonly messageDate?: number;
@@ -340,7 +340,7 @@ export function createRaPresenceCoordinator(dependencies: {
     } },
     revision: () => version,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
-    visible(trigger: "qam-entry" | "full-screen-entry") {
+    visible(trigger: "qam-entry") {
       const owner = {}; visible.add(owner); void ensure(trigger).finally(armVisible); armVisible();
       return () => { visible.delete(owner); armVisible(); };
     },

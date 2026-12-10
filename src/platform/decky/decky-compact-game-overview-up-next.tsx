@@ -21,7 +21,7 @@ import {
 } from "./decky-compact-focus-restore";
 import { buildSteamPinMenu } from "./decky-steam-pin-menu";
 import { useDeckyGameOverviewPreferences } from "./decky-game-overview-preferences";
-import { DeckyOverviewMenuButton, type DeckyGameOverviewActions } from "./decky-full-screen-game-overview-content";
+import { DeckyOverviewMenuButton, type DeckyGameOverviewActions } from "./decky-overview-controls";
 import {
   buildDeckyManageSuggestionsMenuItems,
   buildRetroAchievementsGoalSettingsMenuItem,

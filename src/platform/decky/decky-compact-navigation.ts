@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { ProviderId } from "@core/domain";
-import type { SteamGamesFilter } from "./decky-steam-full-screen-games-data";
+import type { SteamGamesFilter } from "./decky-steam-games-data";
 
 /**
  * Active-plugin-session navigation for Decky's compact/QAM surface. It deliberately
@@ -22,7 +22,12 @@ export interface DeckyCompactAllGamesDestination {
   readonly initialPlatform?: string;
 }
 
-export type DeckyCompactAchievementParent = "provider-dashboard" | "game" | "achievement-list";
+export type DeckyCompactAchievementParent = "provider-dashboard" | "game" | "achievement-list" | "achievement-history";
+
+export interface DeckyCompactHistoryDestination {
+  readonly kind: "achievement-history";
+  readonly providerId: ProviderId;
+}
 
 export interface DeckyCompactAchievementReturnDestination {
   readonly achievementId: string;
@@ -89,6 +94,7 @@ export type DeckyCompactNavigationDestination =
   | DeckyNativeProviderMenuDestination
   | DeckyCompactProviderDashboardDestination
   | DeckyCompactAllGamesDestination
+  | DeckyCompactHistoryDestination
   | DeckyCompactGameDestination
   | DeckyCompactAchievementListDestination
   | DeckyCompactAchievementDestination
@@ -159,6 +165,7 @@ export function getDeckyCompactParentDestination(
       return providerChooser;
     case "settings":
     case "all-games":
+    case "achievement-history":
       return { kind: "provider-dashboard", providerId: destination.providerId };
     case "game":
       if (destination.returnToParentGame !== undefined) return destination.returnToParentGame;
@@ -218,6 +225,9 @@ export function getDeckyCompactParentDestination(
           ...(destination.returnToParentGame ? { returnToParentGame: destination.returnToParentGame } : {}),
         };
       }
+      if (destination.parent === "achievement-history") {
+        return { kind: "achievement-history", providerId: destination.providerId };
+      }
       return {
         kind: "game",
         providerId: destination.providerId,
@@ -247,7 +257,8 @@ export function shouldRequestDeckyCompactDashboardFocusRestore(
   current: DeckyCompactNavigationDestination,
 ): boolean {
   return current.kind === "provider-dashboard"
-    && (previous.kind === "all-games" || previous.kind === "game" || previous.kind === "achievement-list" && previous.parent === "provider-dashboard")
+    && (previous.kind === "all-games" || previous.kind === "game" || previous.kind === "achievement-history"
+      || (previous.kind === "achievement-list" || previous.kind === "achievement") && previous.parent === "provider-dashboard")
     && previous.providerId === current.providerId;
 }
 
@@ -255,7 +266,7 @@ export function shouldRequestDeckyCompactGameFocusRestore(
   previous: DeckyCompactNavigationDestination,
   current: DeckyCompactNavigationDestination,
 ): boolean {
-  return previous.kind === "achievement-list"
+  return (previous.kind === "achievement-list" || previous.kind === "achievement")
     && previous.parent === "game"
     && current.kind === "game"
     && previous.providerId === current.providerId

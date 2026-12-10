@@ -6,33 +6,6 @@ import { pathToFileURL } from "node:url";
 import test from "node:test";
 import { overviewFixtureRenderer, overviewMeasurementScript, type OverviewFixture } from "./helpers/decky-overview-fixture";
 
-test("only the internal list fills three tracks; one/two suggestions keep natural tracks and native focus ownership", async () => {
-  const { content } = await overviewFixtureRenderer();
-  for (const count of [1, 2, 3]) for (const pinned of [false, true]) {
-    const suggestions = Array.from({ length: count }, (_, i) => ({ achievement: { providerId: "steam", gameId: "1", achievementId: String(i), title: "Target", description: "Full description ".repeat(30), metrics: [], isUnlocked: false }, pinned: pinned && i === 0 }));
-    const actions = { suggestions, hiddenSuggestions: [], onTogglePin() {}, onFocusedSuggestionChange() {}, onOpenAchievement() {}, onJumpToAchievement() {}, onDismissSuggestion() {} };
-    const panel = content.DeckyOverviewCompanion({ actions, completed: false, history: null });
-    assert.deepEqual(panel.props.style, { ...content.overviewPanelStyle, gap: 6 }, "outer surface dimensions and padding are unchanged");
-    const list = panel.props.children[1];
-    assert.equal(list.props["flow-children"], "column"); assert.equal(list.props.style.gap, 8);
-    assert.equal(list.props.style.gridTemplateRows, count === 3 ? "repeat(3, minmax(0, 1fr))" : `repeat(${count}, max-content)`);
-    assert.equal(list.props.style.overflowY, undefined, "long text must not turn Overview into a scroll list");
-    for (const element of list.props.children) {
-      const row = content.SuggestionRow(element.props);
-      assert.equal(row.props["flow-children"], "left-right"); assert.equal(row.props.style.alignItems, "center");
-      assert.equal(row.props.children[0].props.style.alignSelf, "stretch");
-      assert.equal(row.props.children[0].props.style.gridTemplateColumns, "36px minmax(0, 1fr) 88px");
-      assert.equal(row.props.children[0].props.style.padding, "4px 8px");
-      assert.equal(element.key, element.props.suggestion.achievement.achievementId);
-      const description = row.props.children[0].props.children[1].props.children[1];
-      assert.equal(description.props.children, suggestions[0]!.achievement.description);
-      assert.equal(description.props.style.whiteSpace, "pre-wrap");
-      assert.equal(description.props.style.WebkitLineClamp, 2);
-      assert.equal(row.props.children[0].props["aria-label"].includes(suggestions[0]!.achievement.description), true, "full canonical description remains accessible");
-    }
-  }
-});
-
 test("browser-rendered cards fill the existing panel symmetrically without clipping or normal-content scrolling", { skip: !process.env.AC_LAYOUT_BROWSER }, async () => {
   const output = resolve(process.env.AC_LAYOUT_OUTPUT ?? ".tmp/up-next-pins/symmetry-layout");
   await mkdir(output, { recursive: true });

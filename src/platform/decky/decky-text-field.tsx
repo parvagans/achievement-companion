@@ -1,6 +1,6 @@
 import { TextField } from "@decky/ui";
 import { useEffect, useRef, type ComponentProps } from "react";
-import { findDeckyScrollContainerAncestor } from "./decky-scroll-viewport";
+import { findDeckyScrollContainerAncestor, getDeckyPinnedHeaderBottom } from "./decky-scroll-viewport";
 
 type DeckyTextFieldProps = ComponentProps<typeof TextField> & {
   readonly autoComplete?: string;
@@ -12,25 +12,6 @@ type DeckyTextFieldProps = ComponentProps<typeof TextField> & {
 interface DeckyTextFieldViewport {
   align: () => void;
   dispose: () => void;
-}
-
-function getStickyHeaderBottom(field: HTMLElement, scrollport: HTMLElement, ownerWindow: Window): number {
-  const portTop = scrollport.getBoundingClientRect().top;
-  const input = field.getBoundingClientRect();
-  let bottom = portTop;
-  // Decky's pinned title is a preceding sibling of the plugin content within
-  // the pane. Measure top-pinned siblings without relying on Decky's CSS names.
-  for (let node: Element | null = field; node !== null && node !== scrollport; node = node.parentElement) {
-    for (let sibling = node.previousElementSibling; sibling !== null; sibling = sibling.previousElementSibling) {
-      const style = ownerWindow.getComputedStyle(sibling);
-      if (style.position !== "sticky" || style.top === "auto") continue;
-      const box = sibling.getBoundingClientRect();
-      if (box.top <= portTop + Number.parseFloat(style.top) + 1 && box.left < input.right && box.right > input.left) {
-        bottom = Math.max(bottom, box.bottom);
-      }
-    }
-  }
-  return bottom;
 }
 
 function followSteamKeyboard(field: HTMLInputElement): DeckyTextFieldViewport | undefined {
@@ -67,7 +48,7 @@ function followSteamKeyboard(field: HTMLInputElement): DeckyTextFieldViewport | 
     }
     const area = scrollport.getBoundingClientRect();
     const visualTop = visual?.offsetTop ?? 0;
-    const top = Math.max(getStickyHeaderBottom(field, scrollport, ownerWindow), visualTop);
+    const top = Math.max(getDeckyPinnedHeaderBottom(field, scrollport), visualTop);
     const bottom = Math.min(area.bottom, visualTop + height);
     const input = field.getBoundingClientRect();
     // Leave room for the label when the keyboard reduces the available pane.

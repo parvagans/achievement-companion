@@ -24,7 +24,7 @@ export interface DeckyUpdateSettingsPanelProps {
   readonly native?: boolean;
 }
 
-const cardStyle: CSSProperties = { ...steamRecipes.card("fullscreen"), padding: 14 };
+const cardStyle: CSSProperties = { ...steamRecipes.card("roomy"), padding: 14 };
 
 function formatLastChecked(timestamp: number | undefined, locale?: NativeSteamLocale): string {
   if (timestamp === undefined) return locale ? t("qamNever", undefined, locale) : "Never";
@@ -73,7 +73,7 @@ function UpdateAction({
       borderRadius: steamTheme.radius.small,
       background: steamTheme.surface.contentStat,
       color: steamTheme.color.textPrimary,
-      fontSize: steamTheme.type.fullscreen.body,
+      fontSize: steamTheme.type.roomy.body,
       fontWeight: steamTheme.type.weight.strong,
       opacity: disabled ? .55 : 1,
       scrollMargin: "20px 0 55px",
@@ -120,7 +120,7 @@ export function DeckyUpdateSettingsPanel({ onGamepadDirection, compact = false, 
   const updateSource = translate(developerMode && settings.updateSource === "local" ? "qamLocalFeed" : "qamStable");
   const lastChecked = translate("qamLastChecked", { date: formatLastChecked(state.lastCheckedAt ?? settings.lastUpdateCheckedAt, locale) });
   const availableTitle = available === undefined ? undefined : translate("qamUpdateAvailable", { version: available.version });
-  const metadataSize = compact ? steamTheme.type.compact.metadata : steamTheme.type.fullscreen.metadata;
+  const metadataSize = compact ? steamTheme.type.compact.metadata : steamTheme.type.roomy.metadata;
 
   return <section
     onFocusCapture={compact ? (event) => scrollDeckyFocusTargetIntoView(event.target as HTMLElement) : undefined}
@@ -165,7 +165,7 @@ export function DeckyUpdateSettingsPanel({ onGamepadDirection, compact = false, 
       {state.available !== undefined ? <UpdateAction compact={compact} native={native} disabled={busy} label={translate(state.status === "downloading" ? "qamDownloading" : state.status === "verifying" ? "qamVerifying" : state.status === "installing" ? "qamInstalling" : "qamUpdate")} {...(onGamepadDirection !== undefined ? { onGamepadDirection } : {})} onActivate={() => { void verifyAndInstallDeckyUpdate(); }} /> : null}
     </div>
     {developerMode && !compact ? <div style={{ display: "flex", flexDirection: "column", gap: 7, paddingTop: 10, borderTop: `1px solid ${steamTheme.color.borderSubtle}` }}>
-      <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.fullscreen.metadata, fontWeight: steamTheme.type.weight.strong, letterSpacing: ".1em" }}>DEVELOPER UPDATES</div>
+      <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.roomy.metadata, fontWeight: steamTheme.type.weight.strong, letterSpacing: ".1em" }}>DEVELOPER UPDATES</div>
       <UpdateToggle
         label="Local update source"
         description={settings.updateSource === "local" ? "Using the local manifest URL below." : "Using the production stable feed."}

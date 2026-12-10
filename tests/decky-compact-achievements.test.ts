@@ -43,30 +43,6 @@ const compactAchievementListSource = readFileSync(
   "src/platform/decky/decky-compact-achievement-list.tsx",
   "utf8",
 );
-const fullScreenAchievementRowSource = readFileSync(
-  "src/platform/decky/decky-full-screen-achievement-row.tsx",
-  "utf8",
-);
-
-test("QAM game titles follow their provider artwork geometry", () => {
-  const steamGameSource = readFileSync("src/platform/decky/decky-steam-compact-game-overview.tsx", "utf8");
-  const retroGameSource = readFileSync("src/platform/decky/decky-retroachievements-compact-game-overview.tsx", "utf8");
-  assert.match(steamGameSource, /function getTitleStyle[\s\S]*?textAlign: "center"/u);
-  assert.equal(raRecipes.compactGame.identity.gridTemplateColumns, "var(--ac-ra-qam-cover-size, 80px) minmax(0, 1fr)");
-  assert.equal(raRecipes.compactGame.title.textAlign, "left");
-  assert.equal(raRecipes.compactGame.title.WebkitLineClamp, 2);
-  assert.match(retroGameSource, /<DeckyRetroAchievementsGameIcon[\s\S]*?size=\{92\}/u);
-  assert.match(retroGameSource, /useDeckyResponsiveSurface\("qam", rootRef\)/u);
-  assert.doesNotMatch(retroGameSource, /label="Unlock %"/u);
-  assert.ok(retroGameSource.indexOf("<DeckyCompactGameOverviewUpNext") < retroGameSource.indexOf("<PassiveSection label=\"Completion Status\""));
-  assert.ok(retroGameSource.indexOf("<PassiveSection label=\"My RetroAchievements Stats\"") < retroGameSource.indexOf("<PassiveSection label=\"Community Times\""));
-});
-
-test("Steam compact and full-screen achievement rows share the same locked status icon", () => {
-  assert.match(compactAchievementListSource, /DeckySteamAchievementStatusIcon isUnlocked=\{false\} size=\{18\}/u);
-  assert.match(fullScreenAchievementRowSource, /DeckySteamAchievementStatusIcon isUnlocked=\{isUnlocked\}/u);
-  assert.doesNotMatch(compactAchievementListSource, /prohibited\.svg/u);
-});
 
 function createSnapshot(providerId: ProviderId): GameDetailSnapshot {
   return {
@@ -211,33 +187,6 @@ test("compact achievement filters derive counts and filter locally", () => {
   assert.deepStrictEqual(rows.filter((row) => matchesCompactAchievementFilter(row, "locked")).length, 1);
   assert.deepEqual(getCompactAchievementLoadActions(12, 17), { showFiveMore: true, showAll: true });
   assert.deepEqual(getCompactAchievementLoadActions(17, 17), { showFiveMore: false, showAll: false });
-});
-
-test("Steam detail exposes verified SteamHunters fields and omits unsupported sections", () => {
-  const snapshot = composeSteamGameDetailWithSteamHunters(createSnapshot("steam"), steamHuntersGameData);
-  const detail = buildSteamCompactAchievementDetailModel(snapshot, "ACH_UNLOCKED");
-  assert.ok(detail !== undefined);
-  assert.equal(detail.description, "Kill the Dreadnought without taking any damage.");
-  assert.equal(detail.game.providerId, "steam");
-  assert.equal(detail.game.gameId, "2321470");
-  assert.equal(detail.showLegacyActions, false);
-  assert.deepStrictEqual(detail.badges, []);
-  const steamHuntersBlock = detail.blocks.find(
-    (block) => block.kind === "stats" && block.title === "SteamHunters",
-  );
-  assert.ok(steamHuntersBlock?.kind === "stats");
-  assert.deepStrictEqual(
-    steamHuntersBlock.stats.map((stat) => [stat.label, stat.value]),
-    [["Points", "24"], ["Community", "35.3%"], ["Players Unlocked", "—"]],
-  );
-
-  const source = readFileSync("src/platform/decky/decky-achievement-detail-view.tsx", "utf8");
-  const listSource = readFileSync("src/platform/decky/decky-compact-achievement-list.tsx", "utf8");
-  assert.equal((source.match(/<p style=\{getDescriptionStyle\(isSteam\)\}>/gu) ?? []).length, 1);
-  assert.doesNotMatch(source, /View on Steam|View on SteamHunters|No tips available|Tips \(SteamHunters\)|title="Links"/u);
-  assert.match(listSource, /DeckyCompactAchievementBrowserControls/u);
-  assert.match(listSource, /searchQuery/u);
-  assert.equal((listSource.match(/role="img"/gu) ?? []).length, 1);
 });
 
 test("RA detail keeps verified RA data in the Steam compact hierarchy", () => {
@@ -492,21 +441,33 @@ test("achievement-list destination and page state preserve deterministic return 
   const compactNavigationSource = readFileSync("src/platform/decky/decky-compact-navigation.ts", "utf8");
   assert.match(bootstrapSource, /returnFromDeckyCompactDestination\(compactNavigation\)/u);
   assert.match(compactNavigationSource, /if \(compactNavigation !== destination\)[\s\S]*getDeckyCompactParentDestination\(destination\)/u);
-  assert.match(bootstrapSource, /openDeckyAchievementDetailModal\([\s\S]*compactContext:/u);
-  assert.match(bootstrapSource, /onOpenAchievement=\{\(achievementId\) => \{[\s\S]*openCompactAchievementModal/u);
+  assert.match(bootstrapSource, /onOpenAchievement=\{\(achievementId\) => \{\s*setDeckyCompactNavigation\(\{\s*kind: "achievement",/u);
   assert.match(compactNavigationSource, /returnToAchievementList/u);
   assert.match(bootstrapSource, /parent: "provider-dashboard"/u);
 
   const destination = readDeckyCompactNavigation();
   assert.equal(destination.kind, "achievement-list");
   if (destination.kind === "achievement-list") {
+    const detail = {
+      kind: "achievement" as const,
+      providerId: destination.providerId,
+      gameId: destination.gameId,
+      gameTitle: destination.gameTitle,
+      achievementId: "ACH_47",
+      parent: "achievement-list" as const,
+      achievementListParent: destination.parent,
+    };
+    setDeckyCompactNavigation(detail);
+    returnFromDeckyCompactDestination(detail);
+    assert.deepStrictEqual(readDeckyCompactNavigation(), destination);
+    assert.equal(readDeckyCompactAchievementPageState("steam", "2321470", 12).focusedAchievementId, "ACH_47");
     assert.deepStrictEqual(getDeckyCompactParentDestination(destination), {
       kind: "game",
       providerId: "steam",
       gameId: "2321470",
       gameTitle: "Deep Rock Galactic: Survivor",
     });
-    returnFromDeckyCompactDestination(destination);
+    returnFromDeckyCompactDestination(readDeckyCompactNavigation());
     assert.deepStrictEqual(readDeckyCompactNavigation(), getDeckyCompactParentDestination(destination));
     returnFromDeckyCompactDestination(destination);
     assert.deepStrictEqual(readDeckyCompactNavigation(), getDeckyCompactParentDestination(destination));
@@ -664,7 +625,7 @@ test("loading completion is render-owned and stale hook completion is ignored af
   assert.match(asyncHookSource, /let cancelled = false/u);
   assert.match(asyncHookSource, /if \(!cancelled\)/u);
   assert.match(asyncHookSource, /cancelled = true/u);
-  assert.match(bootstrapSource, /<DeckyCompactLoadingState[\s\S]*onCancel=\{onBack\}/u);
+  assert.match(bootstrapSource, /<DeckyQamResourceScreen[\s\S]*onBack=\{onBack\}/u);
   const compactLoadingSource = readFileSync("src/platform/decky/decky-compact-loading-state.tsx", "utf8");
   assert.match(compactLoadingSource, /isError \? onCancel \?\? consumeCompactLoadingBack : consumeCompactLoadingBack/u);
 });

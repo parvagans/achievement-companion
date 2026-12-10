@@ -12,7 +12,7 @@ export const NATIVE_UP_NEXT_PREVIEW_LAYOUT = {
 export type NativeUpNextPresentation = keyof typeof NATIVE_UP_NEXT_PREVIEW_LAYOUT;
 const clamp = (lines: number): CSSProperties => ({ display: "-webkit-box", WebkitLineClamp: lines, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" });
 
-/** Page-local, noninteractive presentation; sizes track Steam's logical viewport rather than fullscreen cards. */
+/** Page-local, noninteractive presentation; sizes track Steam's logical viewport independently of the QAM card layout. */
 export function DeckyNativeUpNextPreviewCard({ target, presentation, elementRef, style, onClick }: {
   readonly target: GameOverviewSuggestion;
   readonly presentation: NativeUpNextPresentation;

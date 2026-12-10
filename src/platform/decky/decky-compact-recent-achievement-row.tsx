@@ -11,6 +11,7 @@ import { DeckySteamHuntersIcon } from "./decky-steam-icons";
 import { raTheme } from "./ra-theme";
 import { steamTheme } from "./steam-theme";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
+import { centerDeckyQamBrowseTarget } from "./decky-qam-browse-ui";
 
 export interface DeckyCompactRecentAchievementRowProps {
   readonly unlock: RecentUnlock;
@@ -205,8 +206,11 @@ export function DeckyCompactRecentAchievementRow({
     onActivate();
   };
   const focus = (target: HTMLElement): void => {
-    setFocused(true);
-    target.scrollIntoView({ block: "center", inline: "nearest" });
+    if (homeDensity) centerDeckyQamBrowseTarget(target);
+    else {
+      setFocused(true);
+      target.scrollIntoView({ block: "center", inline: "nearest" });
+    }
     onFocused?.(target);
   };
   const accessibleMetadata = [statusText, pointsText, communityPercent === undefined ? undefined : `${Math.round(communityPercent)}% players`, timestampText]
@@ -217,6 +221,7 @@ export function DeckyCompactRecentAchievementRow({
     <Focusable
       {...dataAttributes}
       data-ac-qam-home-control={homeDensity ? "true" : undefined}
+      data-ac-qam-home-recent-unlock={homeDensity || undefined}
       aria-label={`${unlock.achievement.title}, ${unlock.game.title}, ${accessibleMetadata}`}
       noFocusRing
       onActivate={activate}
@@ -227,6 +232,7 @@ export function DeckyCompactRecentAchievementRow({
       onGamepadFocus={(event) => focus(event.currentTarget as HTMLElement)}
       {...(onGamepadDirection ? { onGamepadDirection } : {})}
       preferredFocus={preferredFocus}
+      {...(homeDensity ? { scrollOnFocus: false } : {})}
       ref={(node) => { rowRef.current = node; elementRef?.(node); }}
       role="button"
       tabIndex={0}

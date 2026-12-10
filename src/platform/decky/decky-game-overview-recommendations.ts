@@ -3,7 +3,7 @@ import type { RetroAchievementsAchievementMode } from "@core/settings";
 import { getSteamHuntersAchievementGroupKind } from "../../providers/steamhunters/achievement-groups";
 import type { SteamHuntersGameData } from "../../providers/steamhunters/types";
 import type { PinnedAchievement } from "./decky-game-overview-preferences";
-import { projectRetroAchievementsFullScreenAchievements } from "./decky-retroachievements-full-screen-achievement-data";
+import { projectRetroAchievementsAchievements } from "./decky-retroachievements-achievement-data";
 
 export type RetroAchievementsGameGoal = "beat" | "master";
 
@@ -102,7 +102,7 @@ export function getUnfinishedSteamPinRows(snapshot: GameDetailSnapshot, steamPin
 export function selectGameOverviewSuggestions({
   snapshot: sourceSnapshot, steamHunters, hiddenAchievementIds = [], goal = "master", achievementMode = "both", limit = 3, pinnedAchievement, steamPinIds = [],
 }: GameOverviewSuggestionOptions): readonly GameOverviewSuggestion[] {
-  const achievements = projectRetroAchievementsFullScreenAchievements(sourceSnapshot, achievementMode);
+  const achievements = projectRetroAchievementsAchievements(sourceSnapshot, achievementMode);
   const snapshot = achievements === sourceSnapshot.achievements ? sourceSnapshot : { ...sourceSnapshot, achievements };
   const hidden = new Set(hiddenAchievementIds);
   const seen = new Set<string>();

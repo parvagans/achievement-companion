@@ -4,27 +4,8 @@ import { getSteamHuntersAchievementGroupKind, type SteamHuntersGameEnrichment } 
 const STEAM_STORE_ITEM_ASSETS_BASE_URL =
   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps";
 
-export const STEAM_FULLSCREEN_GAME_ROW_ARTWORK_WIDTH = 134;
-export const STEAM_FULLSCREEN_GAME_ROW_ARTWORK_HEIGHT = 58;
-export const STEAM_FULLSCREEN_GAME_ROW_HEIGHT = 70;
-
 function buildSteamStoreArtworkUrl(appId: number, fileName: string): string {
   return `${STEAM_STORE_ITEM_ASSETS_BASE_URL}/${Math.trunc(appId)}/${fileName}`;
-}
-
-export function getSteamFullscreenGameArtworkUrlByGameId(
-  gameId: string,
-  fallback: Pick<NormalizedGame, "coverImageUrl" | "boxArtImageUrl">,
-): string | undefined {
-  if (!/^\d+$/u.test(gameId)) {
-    return fallback.boxArtImageUrl ?? fallback.coverImageUrl;
-  }
-
-  const appId = Number.parseInt(gameId, 10);
-  return getSteamFullscreenGameArtworkUrl({
-    ...fallback,
-    ...(Number.isFinite(appId) && appId > 0 ? { appid: appId } : {}),
-  });
 }
 
 export function getSteamCompactGameArtworkUrl(
@@ -48,7 +29,7 @@ export function getSteamQamCoverArtworkSources(
   };
 }
 
-export function getSteamFullscreenGameArtworkUrl(
+export function getSteamHeaderArtworkUrl(
   game: Pick<NormalizedGame, "appid" | "coverImageUrl" | "boxArtImageUrl">,
 ): string | undefined {
   return (
@@ -65,7 +46,7 @@ export function getSteamHeroArtworkSources(
   const libraryHeroUrl = game.appid !== undefined && Number.isSafeInteger(game.appid) && game.appid > 0
     ? buildSteamStoreArtworkUrl(game.appid, "library_hero.jpg")
     : undefined;
-  const legacyHeaderUrl = getSteamFullscreenGameArtworkUrl(game);
+  const legacyHeaderUrl = getSteamHeaderArtworkUrl(game);
   const candidates = [
     legacyHeaderUrl,
     options.storeHeaderUrl,

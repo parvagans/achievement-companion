@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import infoIconUrl from "./assets/info.svg";
-import { registerCompactProviderCancelCallback } from "./decky-full-screen-cancel-bridge";
+import { registerCompactProviderCancelCallback } from "./decky-compact-cancel-bridge";
 import { findDeckyScrollContainerAncestor } from "./decky-scroll-viewport";
 import { achievementCompanionQamTheme } from "./decky-qam-theme";
 import {

@@ -18,7 +18,7 @@ import { DeckyNativeProviderMenuButton } from "./decky-native-provider-menu-butt
 import { DeckyGameArtwork } from "./decky-game-artwork";
 import { buildSteamPinMenu } from "./decky-steam-pin-menu";
 import { useDeckyGameOverviewPreferences } from "./decky-game-overview-preferences";
-import { DeckyOverviewMenuButton } from "./decky-full-screen-game-overview-content";
+import { DeckyOverviewMenuButton } from "./decky-overview-controls";
 import { scrollDeckyFocusTargetIntoView, scrollDeckyFocusTargetToTop } from "./decky-focus-scroll";
 import {
   buildRetroAchievementsGoalSettingsMenuItem,
@@ -437,7 +437,7 @@ export function DeckyCompactUpNextCard({
         </div> : displayArtwork}
         <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
           {home && onOpenGameInfo === undefined ? <span data-ac-qam-home-hero-eyebrow>{activeGameId === displayedGame.gameId ? t("qamHomeNowPlaying") : t("qamHomeLastPlayed")}</span> : null}
-          <strong title={displayedGame.title} style={{ ...lineClamp(2), fontSize: theme.type.fullscreen.title, fontWeight: 800, lineHeight: 1.2 }}>{displayedGame.title}</strong>
+          <strong title={displayedGame.title} style={{ ...lineClamp(2), fontSize: theme.type.roomy.title, fontWeight: 800, lineHeight: 1.2 }}>{displayedGame.title}</strong>
           {home || providerId === "retroachievements" && platformLabel ? <span data-ac-qam-home-hero-platform={home ? "" : undefined}
             style={{ ...lineClamp(platformLines), overflowWrap: "anywhere", color: theme.color.textMuted, fontSize: theme.type.compact.metadata, lineHeight: 1.2 }}>
             {platformLabel ?? (home && progress.totalCount !== undefined

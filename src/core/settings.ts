@@ -142,12 +142,8 @@ export interface AchievementCompanionSettings {
   readonly gamePageAchievementBadgePosition: GamePageAchievementBadgePosition;
   readonly gamePageAchievementBadgeColors: GamePageAchievementBadgeColors;
   readonly steamCompactActivityCalendarWeeks: ActivityCalendarWeeks;
-  readonly steamFullscreenActivityCalendarWeeks: ActivityCalendarWeeks;
-  readonly steamFullscreenRecentActivityInterval: RecentActivityInterval;
   readonly steamHuntersPersonalDataEnabled: boolean;
   readonly retroAchievementsCompactActivityCalendarWeeks: ActivityCalendarWeeks;
-  readonly retroAchievementsFullscreenActivityCalendarWeeks: ActivityCalendarWeeks;
-  readonly retroAchievementsFullscreenRecentActivityInterval: RecentActivityInterval;
   readonly retroAchievementsRankDisplay: RetroAchievementsRankDisplay;
   readonly retroAchievementsAchievementMode: RetroAchievementsAchievementMode;
   readonly automaticUpdateChecks: boolean;
@@ -179,12 +175,8 @@ export const DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS: AchievementCompanionSetting
   gamePageAchievementBadgePosition: "top-left",
   gamePageAchievementBadgeColors: DEFAULT_GAME_PAGE_ACHIEVEMENT_BADGE_COLORS,
   steamCompactActivityCalendarWeeks: 8,
-  steamFullscreenActivityCalendarWeeks: 12,
-  steamFullscreenRecentActivityInterval: "30d",
   steamHuntersPersonalDataEnabled: true,
   retroAchievementsCompactActivityCalendarWeeks: 8,
-  retroAchievementsFullscreenActivityCalendarWeeks: 12,
-  retroAchievementsFullscreenRecentActivityInterval: "30d",
   retroAchievementsRankDisplay: "site",
   retroAchievementsAchievementMode: "both",
   automaticUpdateChecks: true,
@@ -227,12 +219,6 @@ function normalizeTheme(value: unknown): AchievementCompanionTheme {
 function normalizeActivityCalendarWeeks(value: unknown, fallback: ActivityCalendarWeeks): ActivityCalendarWeeks {
   return ACTIVITY_CALENDAR_WEEK_OPTIONS.includes(value as ActivityCalendarWeeks)
     ? (value as ActivityCalendarWeeks)
-    : fallback;
-}
-
-function normalizeRecentActivityInterval(value: unknown, fallback: RecentActivityInterval): RecentActivityInterval {
-  return RECENT_ACTIVITY_INTERVAL_OPTIONS.includes(value as RecentActivityInterval)
-    ? value as RecentActivityInterval
     : fallback;
 }
 
@@ -414,14 +400,6 @@ export function normalizeAchievementCompanionSettings(
       value["steamCompactActivityCalendarWeeks"],
       DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.steamCompactActivityCalendarWeeks,
     ),
-    steamFullscreenActivityCalendarWeeks: normalizeActivityCalendarWeeks(
-      value["steamFullscreenActivityCalendarWeeks"],
-      DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.steamFullscreenActivityCalendarWeeks,
-    ),
-    steamFullscreenRecentActivityInterval: normalizeRecentActivityInterval(
-      value["steamFullscreenRecentActivityInterval"],
-      DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.steamFullscreenRecentActivityInterval,
-    ),
     steamHuntersPersonalDataEnabled:
       typeof value["steamHuntersPersonalDataEnabled"] === "boolean"
         ? value["steamHuntersPersonalDataEnabled"]
@@ -429,14 +407,6 @@ export function normalizeAchievementCompanionSettings(
     retroAchievementsCompactActivityCalendarWeeks: normalizeActivityCalendarWeeks(
       value["retroAchievementsCompactActivityCalendarWeeks"],
       DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.retroAchievementsCompactActivityCalendarWeeks,
-    ),
-    retroAchievementsFullscreenActivityCalendarWeeks: normalizeActivityCalendarWeeks(
-      value["retroAchievementsFullscreenActivityCalendarWeeks"],
-      DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.retroAchievementsFullscreenActivityCalendarWeeks,
-    ),
-    retroAchievementsFullscreenRecentActivityInterval: normalizeRecentActivityInterval(
-      value["retroAchievementsFullscreenRecentActivityInterval"],
-      DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.retroAchievementsFullscreenRecentActivityInterval,
     ),
     retroAchievementsRankDisplay: normalizeRetroAchievementsRankDisplay(
       value["retroAchievementsRankDisplay"],

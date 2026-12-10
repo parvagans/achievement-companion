@@ -8,7 +8,7 @@ import { achievementCompanionQamTheme as qamTheme } from "./decky-qam-theme";
 
 /** The same bounded card and scroll inset for both provider settings pages. */
 export function DeckySettingsSection({ children }: { readonly children: ReactNode; readonly themeVariant?: "steam" | "ra" }): JSX.Element {
-  return <div data-settings-section-content onFocusCapture={handleSettingsFocusCapture} style={{ ...steamRecipes.card("fullscreen"), display: "flex", flex: "1 1 auto", flexDirection: "column", minHeight: 0, width: "100%", boxSizing: "border-box", overflow: "hidden", padding: "12px 16px" }}>{children}</div>;
+  return <div data-settings-section-content onFocusCapture={handleSettingsFocusCapture} style={{ ...steamRecipes.card("roomy"), display: "flex", flex: "1 1 auto", flexDirection: "column", minHeight: 0, width: "100%", boxSizing: "border-box", overflow: "hidden", padding: "12px 16px" }}>{children}</div>;
 }
 
 export const settingsScrollStyle: CSSProperties = {
@@ -29,7 +29,7 @@ export const settingsSaveButtonStyle: CSSProperties = {
   border: `1px solid ${qamTheme.decorative.settingsSaveBorder}`,
   background: qamTheme.decorative.settingsSaveBackground,
   color: steamTheme.color.textPrimary,
-  fontSize: steamTheme.type.fullscreen.metadata,
+  fontSize: steamTheme.type.roomy.metadata,
   fontWeight: steamTheme.type.weight.strong,
   lineHeight: 1.1,
   scrollMarginBottom: 20,

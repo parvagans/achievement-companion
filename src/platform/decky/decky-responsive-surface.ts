@@ -2,29 +2,23 @@ import { useCallback, useRef, type MutableRefObject, type RefCallback } from "re
 import { findDeckyScrollContainerAncestor } from "./decky-scroll-viewport";
 import { loadDeckySteamHardware, type DeckySteamHardware } from "./decky-steam-hardware";
 
-export type DeckyResponsiveSurface = "qam" | "full-screen";
+export type DeckyResponsiveSurface = "qam";
 export type DeckySurfaceLayout = "compact" | "regular" | "expanded";
 
 export function resolveDeckySurfaceLayout(
-  surface: DeckyResponsiveSurface,
+  _surface: DeckyResponsiveSurface,
   width: number,
   height: number,
   formFactor: DeckySteamHardware["formFactor"],
 ): DeckySurfaceLayout {
   // The host's usable CSS size wins. A computer can use the more spacious
   // TV presentation at an intermediate size, but both axes still need room.
-  if (surface === "qam") {
-    if (width < 285 || height < 390) return "compact";
-    return width >= (formFactor === "computer" ? 346 : 368) && height >= 440 ? "expanded" : "regular";
-  }
-  if (width < 700 || height < 480) return "compact";
-  const [expandedWidth, expandedHeight] = formFactor === "computer" ? [1050, 600] : [1180, 640];
-  return width >= expandedWidth && height >= expandedHeight ? "expanded" : "regular";
+  if (width < 285 || height < 390) return "compact";
+  return width >= (formFactor === "computer" ? 346 : 368) && height >= 440 ? "expanded" : "regular";
 }
 
 const surfaceMarker = "data-ac-responsive-surface";
 const layoutMarker = "data-ac-responsive-layout";
-const narrowMarker = "data-ac-responsive-narrow";
 const hardwareMarker = "data-ac-responsive-hardware";
 
 /** Measure the visible QAM scroll pane, without using the growing list height. */
@@ -34,10 +28,9 @@ export function observeDeckySurfaceLayout(
   hardwareResult: Promise<DeckySteamHardware>,
 ): () => void {
   const owner = root.ownerDocument.defaultView;
-  const pane = surface === "qam" ? findDeckyScrollContainerAncestor(root) : root;
+  const pane = findDeckyScrollContainerAncestor(root);
   let hardware: Pick<DeckySteamHardware, "kind" | "formFactor"> = { kind: "unknown", formFactor: "unknown" };
   let lastLayout: DeckySurfaceLayout | undefined;
-  let wasNarrow: boolean | undefined;
   let active = true;
   const update = () => {
     const width = root.clientWidth;
@@ -49,11 +42,6 @@ export function observeDeckySurfaceLayout(
     if (layout !== lastLayout) {
       root.setAttribute(layoutMarker, layout);
       lastLayout = layout;
-    }
-    const narrow = surface === "full-screen" && width < 700;
-    if (narrow !== wasNarrow) {
-      root.toggleAttribute(narrowMarker, narrow);
-      wasNarrow = narrow;
     }
   };
   root.setAttribute(surfaceMarker, surface);
@@ -77,7 +65,7 @@ export function observeDeckySurfaceLayout(
     observer?.disconnect();
     owner?.removeEventListener("resize", update);
     visualViewport?.removeEventListener("resize", update);
-    for (const marker of [surfaceMarker, layoutMarker, narrowMarker, hardwareMarker]) root.removeAttribute(marker);
+    for (const marker of [surfaceMarker, layoutMarker, hardwareMarker]) root.removeAttribute(marker);
   };
 }
 

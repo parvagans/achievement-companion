@@ -11,7 +11,7 @@ import {
   DeckyCompactPillActionGroup,
   DeckyCompactPillActionItem,
 } from "./decky-compact-pill-action-item";
-import { ensureCompactProviderCancelBridgeRegisteredForBackButtonElement } from "./decky-full-screen-cancel-bridge";
+import { ensureCompactProviderCancelBridgeRegisteredForBackButtonElement } from "./decky-compact-cancel-bridge";
 import {
   DeckyCompletionProgressBar,
   getCompletionPercent,
@@ -81,7 +81,6 @@ export interface DeckyDashboardViewProps {
   readonly onOpenGameDetail: (providerId: string, gameId: string, gameTitle: string) => void;
   readonly onOpenGameAchievements: (providerId: string, gameId: string, gameTitle: string, achievementId?: string) => void;
   readonly onOpenAchievementDetail: (target: CompactAchievementTarget) => void;
-  readonly onOpenProfile: (providerId: string) => void;
   readonly onOpenAchievementHistory: (providerId: string) => void;
   readonly onOpenCompletionProgress: (providerId: string) => void;
   readonly onBackToProviders: () => void;
@@ -1007,37 +1006,15 @@ function OverviewProfileEntry({
   avatarUrl,
   displayName,
   memberSince,
-  providerId,
   refreshedAt,
-  onOpenProfile,
-  onCancel,
 }: {
   readonly avatarUrl: string | undefined;
   readonly displayName: string;
   readonly memberSince: string | undefined;
-  readonly providerId: string;
   readonly refreshedAt: number | undefined;
-  readonly onOpenProfile: (providerId: string) => void;
-  readonly onCancel: () => void;
 }): JSX.Element {
   return (
-    <Focusable
-      className={DECKY_FOCUS_NAV_ROW_CLASS}
-      focusClassName={DECKY_FOCUS_NAV_ROW_CLASS}
-      focusWithinClassName={DECKY_FOCUS_NAV_ROW_CLASS}
-      noFocusRing
-      aria-label={`Open ${displayName} ${formatDeckyProviderLabel(providerId)} profile`}
-      onActivate={() => {
-        onOpenProfile(providerId);
-      }}
-      onClick={() => {
-        onOpenProfile(providerId);
-      }}
-      onCancel={() => {
-        onCancel();
-      }}
-      style={getOverviewHeaderStyle()}
-    >
+    <div style={getOverviewHeaderStyle()}>
       <ProfileAvatar avatarUrl={avatarUrl} displayName={displayName} refreshedAt={refreshedAt} />
 
       <div style={getProfileIdentityStyle()}>
@@ -1046,7 +1023,7 @@ function OverviewProfileEntry({
           {memberSince !== undefined ? `Member since ${memberSince}` : "Member since unknown"}
         </div>
       </div>
-    </Focusable>
+    </div>
   );
 }
 
@@ -1387,7 +1364,6 @@ export function DeckyDashboardView({
   onOpenGameDetail,
   onOpenGameAchievements,
   onOpenAchievementDetail,
-  onOpenProfile,
   onOpenAchievementHistory,
   onOpenCompletionProgress,
   onBackToProviders,
@@ -1496,7 +1472,6 @@ export function DeckyDashboardView({
           recentlyPlayedGames={recentlyPlayedGames}
           {...(upNextCandidateGames !== undefined ? { upNextCandidateGames } : {})}
           refreshedAt={refreshedAt}
-          onOpenProfile={() => onOpenProfile(profile.providerId)}
           onOpenAchievementHistory={() => onOpenAchievementHistory(profile.providerId)}
           onOpenCompletionProgress={() => onOpenCompletionProgress(profile.providerId)}
           onOpenAchievementDetail={onOpenAchievementDetail}
@@ -1530,7 +1505,6 @@ export function DeckyDashboardView({
         {...(retroAchievementsActivityCalendarUnlocks !== undefined ? { activityCalendarUnlocks: retroAchievementsActivityCalendarUnlocks } : {})}
         refreshedAt={refreshedAt}
         {...(retroAchievementsConnectionState !== undefined ? { connectionState: retroAchievementsConnectionState } : {})}
-        onOpenProfile={() => onOpenProfile(profile.providerId)}
         onOpenAchievementHistory={() => onOpenAchievementHistory(profile.providerId)}
         onOpenCompletionProgress={() => onOpenCompletionProgress(profile.providerId)}
         onOpenAchievementDetail={onOpenAchievementDetail}
@@ -1574,10 +1548,7 @@ export function DeckyDashboardView({
               avatarUrl={profile.identity.avatarUrl}
               displayName={profile.identity.displayName}
               memberSince={memberSince}
-              providerId={profile.providerId}
               refreshedAt={refreshedAt}
-              onOpenProfile={onOpenProfile}
-              onCancel={onBackToProviders}
             />
 
             {profile.providerId === STEAM_PROVIDER_ID && steamLibraryAchievementScanSummary === undefined ? (
@@ -1648,18 +1619,6 @@ export function DeckyDashboardView({
               </div>
             )}
 
-            <div style={getOverviewPrimaryActionRowStyle()}>
-              <DeckyCompactPillActionItem
-                emphasis="primary"
-                label="Open full-screen"
-                onClick={() => {
-                  onOpenProfile(profile.providerId);
-                }}
-                onCancelButton={onBackToProviders}
-                stretch
-              />
-            </div>
- 
             <Focusable flow-children="left-right" style={getOverviewPillRowStyle()}>
               <DeckyCompactPillActionGroup style={getOverviewPillGroupStyle()}>
                 <DeckyCompactPillActionItem

@@ -20,7 +20,7 @@ export async function overviewFixtureRenderer(sourceOverride?: string) {
   const Focusable = ({ children, style, ...props }: any) => createElement("div", { style, ...Object.fromEntries(Object.entries(props).filter(([key]) => key.startsWith("data-") || key.startsWith("aria-"))) }, children);
   const deps = { createElement, Fragment, useState: () => [false, () => {}], Focusable, DeckyUpNextPinIcon, theme, getQamCompactFocusControlStyle };
   const { DeckyUpNextPinButton } = await components("decky-up-next-pin-button.tsx", ["DeckyUpNextPinButton"], deps);
-  const content = await components("decky-full-screen-game-overview-content.tsx", ["overviewPanelStyle", "overviewMetadataStyle", "SuggestionRow", "DeckyOverviewCompanion", "DeckyOverviewProgress"], {
+  const content = await components("decky-overview-controls.tsx", ["overviewPanelStyle", "overviewMetadataStyle", "SuggestionRow", "DeckyOverviewCompanion", "DeckyOverviewProgress"], {
     ...deps, DeckyUpNextPinButton, createUpNextPinAction, DeckyAchievementArtwork, DeckyAchievementTypeBadge,
     NavEntryPositionPreferences: { FIRST: 1 }, achievementCompanionAchievementRowRecipes, steamTheme, steamRecipes,
     buildDeckyManageSuggestionsMenuItems: () => [], DeckyOverviewMenuButton: () => createElement("button", { style: { height: 28 } }, "Manage Suggestions"),

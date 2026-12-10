@@ -253,6 +253,11 @@ export function DeckyQamHomeStyles(): JSX.Element {
       box-shadow: inset 0 0 0 3px var(--ac-provider-ink) !important;
     }
     ${getQamGroupedRowFocusCss(`${home} [data-ac-qam-home-links] > [data-ac-qam-home-control]`)}
+    ${home} [data-ac-qam-home-recent-unlock]:is(.gpfocus,:focus-visible) {
+      background: linear-gradient(120deg, color-mix(in srgb, var(--ac-qam-home-signal) 23%, var(--ac-provider-raised)), var(--ac-provider-focused)) !important;
+      box-shadow: none !important;
+      outline: none !important;
+    }
     ${home} :is([data-ac-qam-home-cover], [data-ac-qam-home-all-games]):is(.gpfocus, :focus-visible) [data-ac-qam-home-cover-art] {
       outline: 3px solid var(--ac-provider-ink); outline-offset: 1px;
     }

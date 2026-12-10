@@ -25,10 +25,10 @@
   ·
   <a href="#native-steam-integration">Native Steam integration</a>
   ·
-  <a href="#screenshots">Plugin screenshots</a>
+  <a href="#quick-access-menu">Quick Access Menu</a>
 </p>
 
-**See your achievements on Steam’s own game pages.** Achievement Companion brings RetroAchievements, PlayStation Network trophies, and local console progress into Steam’s library on Steam Deck, Steam Machine, and compatible SteamOS devices through Decky Loader. Quick Access and full-screen views help you browse your Steam and RetroAchievements collections and pick your next unlock.
+**See your achievements on Steam’s own game pages.** Achievement Companion brings RetroAchievements, PlayStation Network trophies, and local console progress into Steam’s library on Steam Deck, Steam Machine, and compatible SteamOS devices through Decky Loader. Quick Access helps you browse your Steam and RetroAchievements collections and pick your next unlock.
 
 ## Native Steam integration
 
@@ -162,7 +162,7 @@ For PS3 and PS4 **Console default**, place your own trophy MP3 in the same folde
 For a non-Steam shortcut that Achievement Companion can confidently match to a RetroAchievements game:
 
 - **Activity** groups dated unlocks by day in Steam's native layout. Tiles include the exact unlock time and Hardcore or Softcore mode; selecting one opens **My Achievements** at that achievement.
-- **Up Next** shows game progress and up to three recommendations, with your pinned target first. Press **Y Pin/Unpin** on a focused card to choose or remove a manual target; the native footer shows the action and a filled thumbtack marks the pinned achievement. **X Skip** hides a suggestion, and selecting a card finds it in the native achievement list. Open **Pinned Achievements** from the Up Next toolbar to browse or remove saved pins. Change Beat/Master goals in Goal Settings or restore hidden suggestions individually or all at once in Suggestions. Pins and hidden choices sync with QAM and full-screen. Win Condition, Progression, and Missable labels clarify recommendations; completed goals show a completion message unless an unfinished manual pin remains active.
+- **Up Next** shows game progress and up to three recommendations, with your pinned target first. Press **Y Pin/Unpin** on a focused card to choose or remove a manual target; the native footer shows the action and a filled thumbtack marks the pinned achievement. **X Skip** hides a suggestion, and selecting a card finds it in the native achievement list. Open **Pinned Achievements** from the Up Next toolbar to browse or remove saved pins. Change Beat/Master goals in Goal Settings or restore hidden suggestions individually or all at once in Suggestions. Pins and hidden choices sync across Quick Access and native Steam. Win Condition, Progression, and Missable labels clarify recommendations; completed goals show a completion message unless an unfinished manual pin remains active.
 - **Your Stuff → Achievements** shows badge artwork, descriptions, progress, locked and unlocked states, and unlock times or global rates when RetroAchievements provides them. Earned artwork appears in color and locked artwork in grayscale. Win Condition, Progression, and Missable labels also appear in the full native list.
 - **Community → Playtime Stats** shows RA community milestones and sampled median times in Steam's game-page layout. Its Casual/Hardcore control is separate from your saved achievement mode: Hardcore shows Beat and Mastered statistics; Casual shows Beat and Completed statistics. **Latest Masters** shows up to ten recent mastery entries with artwork, ranks, and dates. Unavailable values are omitted, and missing profile artwork falls back to initials.
 - **Game Info** adds a native metadata view with the matched game's cover, system, release date, developer, publisher, genre, and achievement availability when those fields are provided.
@@ -311,7 +311,7 @@ Achievement Companion is an independent community project, not affiliated with o
 
 - **[Choose your next unlock](#quick-access-menu):** pin a Steam or RetroAchievements target from Achievement Companion or [the native Steam achievement views](#pin-achievements-from-steam-game-pages), and manage your saved targets from Quick Access or RetroAchievements Up Next.
 - **[Stay in Game Mode](#retroachievements-inside-steam):** view RetroAchievements in Steam's Activity, Up Next, Your Stuff, Community, and Game Info sections. Open the native achievement list from the library or use [Achievements and Guides in the STEAM menu](#in-game-achievements-from-the-steam-menu) while a matched shortcut is running.
-- **[Explore both collections](#screenshots):** use controller-friendly profiles, searchable games and achievements, progress views, activity calendars, and achievement details.
+- **[Explore both collections](#quick-access-menu):** use controller-friendly profiles, searchable games and achievements, progress views, activity calendars, and achievement details.
 - **Understand Steam completions:** SteamHunters adds community rarity, completion times, DLC requirements, achievement groups, and obtainability data where available. Personal SteamHunters profile data is optional.
 - **[See progress and your next target in your library](#native-game-page-status-badges):** choose Classic or Minimal status badges and an optional Up Next preview on native game pages.
 - **Make it yours:** choose a theme in **Quick Access → Plugin Settings → Theme Settings**. Progress and award colors keep their meaning across themes.
@@ -351,7 +351,7 @@ For RetroAchievements, enter your username and the Web API key from **Settings �
   <img src="docs/screenshots/readme/achievement-companion-hero.png" alt="Achievement Companion Quick Access showing a pinned RetroAchievements target and the focused Pinned Achievements header shortcut" width="520">
 </p>
 
-The game comes first, with compact shortcuts beside the heading: the **header thumbtack** opens Pinned Achievements, and your **avatar** opens your full-screen profile. Both shortcuts remain available when there is no game to recommend.
+The game comes first, with compact shortcuts beside the heading: the **header thumbtack** opens Pinned Achievements, and your **avatar** opens Stats. Both shortcuts remain available when there is no game to recommend.
 
 The provider menu, RetroAchievements profile, and game overview adapt to the space Steam makes available. **What's New** opens the latest release on GitHub.
 
@@ -363,7 +363,7 @@ Quick Access shows a **Current Game** or **Continue Playing** card for each conn
 
 Press **X** on the Up Next recommendation or use its options menu to pin or unpin it. A pin takes priority over automatic suggestions and preserves the Beat/Master goal. Pins are saved separately for each account and game and shared across Quick Access and supported native Steam views. Removing or completing a pin restores automatic selection. RetroAchievements pins respect the completion mode selected when pinned.
 
-Open a game for up to three recommendations and a complete achievement browser. Search titles and descriptions, filter and sort results, or choose Detailed or Compact rows. **Actions** opens Game Info, goal and suggestion controls, and the full-screen page. After viewing achievement details, you return where you left off.
+Open a game for up to three recommendations and a complete achievement browser. Search titles and descriptions, filter and sort results, or choose Detailed or Compact rows. **Actions** opens Game Info, and goal and suggestion controls. After viewing achievement details, you return where you left off.
 
 <table>
   <tr>
@@ -404,47 +404,9 @@ The header thumbtack opens this viewer; the thumbtack inside the Up Next action 
 
 ### Activity Calendar
 
-Steam and RetroAchievements Activity Calendars **start collapsed**. Select the calendar heading and press **A** to expand or collapse it; the heading shows the configured week range. Each provider remembers its expanded/collapsed preference separately between sessions and restarts.
+Steam and RetroAchievements Activity Calendars **start collapsed**. Select the calendar heading and press **A** to expand or collapse it; the heading shows the configured week range. The calendar starts collapsed when you open Stats. Returning from an achievement restores the previous calendar view.
 
 Expand the calendar to select a date and filter Recent Activity and the associated games. Collapsing keeps that filter active: the heading shows the selected date, and **Clear date filter** removes it without reopening the calendar. **B** exits calendar day navigation as before.
-
-## Screenshots
-
-### Provider profiles
-
-<table>
-  <tr>
-    <th width="50%">RetroAchievements</th>
-    <th width="50%">Steam</th>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/readme/ra-fullscreen-profile.png" alt="RetroAchievements full-screen profile dashboard" width="100%"></td>
-    <td width="50%"><img src="docs/screenshots/readme/steam-fullscreen-profile.png" alt="Steam full-screen profile dashboard" width="100%"></td>
-  </tr>
-</table>
-
-### Activity and Analytics
-
-Both providers include Analytics alongside Activity. Use LT/RT to switch between them.
-
-<table>
-  <tr>
-    <th width="50%">RetroAchievements Activity</th>
-    <th width="50%">Steam Activity</th>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/readme/ra-fullscreen-activity.png" alt="RetroAchievements full-screen Activity view" width="100%"></td>
-    <td width="50%"><img src="docs/screenshots/readme/steam-fullscreen-activity.png" alt="Steam full-screen Activity view" width="100%"></td>
-  </tr>
-  <tr>
-    <th width="50%">RetroAchievements Analytics</th>
-    <th width="50%">Steam Analytics</th>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/readme/ra-fullscreen-analytics.png" alt="RetroAchievements full-screen Analytics view with unlock insights, trends, and calendar" width="100%"></td>
-    <td width="50%"><img src="docs/screenshots/readme/steam-fullscreen-analytics.png" alt="Steam full-screen Analytics view with unlock insights, trends, and calendar" width="100%"></td>
-  </tr>
-</table>
 
 ## Quick Access Game and All Games
 
@@ -456,7 +418,7 @@ Steam’s native My Achievements remains available from Steam’s own game page.
 
 ## RetroAchievements data synchronization
 
-Quick Access, full-screen pages, matched Steam badges, and native Steam integrations share canonical RetroAchievements resources. The Decky backend persists validated responses in a local SQLite cache and applies resource-specific freshness policies. Concurrent consumers share requests through one scheduler, which paces dispatch, bounds retries, and honors provider cooldowns, including manual Retry. Freshness windows are application policy, not a claim about RetroAchievements API quotas.
+Quick Access, matched Steam badges, and native Steam integrations share canonical RetroAchievements resources. The Decky backend persists validated responses in a local SQLite cache and applies resource-specific freshness policies. Concurrent consumers share requests through one scheduler, which paces dispatch, bounds retries, and honors provider cooldowns, including manual Retry. Freshness windows are application policy, not a claim about RetroAchievements API quotas.
 
 - **Targeted refreshes:** profile data, game progress, Community statistics, catalogues, and Rich Presence have independent lifetimes. Opening a game does not fetch Community statistics just to decide whether its tab exists, and profile entry does not import lifetime achievement history.
 - **Current Game and Continue Playing:** Rich Presence uses a separate 45-second freshness window, launch/exit notifications, and bounded visible-session checks. Current shortcut identity and corroborated session evidence govern local exit handling; later ROM transitions take precedence over initial launch mapping. Recently observed sessions remain Continue Playing candidates until authoritative recent-play records catch up. RetroAchievements does not identify the originating device, so presence is account activity rather than a guaranteed local-device signal.

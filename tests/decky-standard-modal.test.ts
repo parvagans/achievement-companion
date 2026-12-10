@@ -12,7 +12,7 @@ test("standard modal exposes its existing native Close action without adding ano
     createElement, createRef, ConfirmModal: "native-confirm",
     takeDeckySteamGamepadFocus: (target: unknown) => { targets.push(target); return target !== undefined; },
     showModal: (element: unknown) => { shown = element; return { Close: () => { closes++; } }; },
-    registerDeckyFullscreenPopupCancel: () => () => { unregisters++; },
+    registerDeckyPopupCancel: () => () => { unregisters++; },
   });
   openDeckyStandardModal({ title: "Pinned Achievements", renderContent: (_close: unknown, focus: () => boolean) => { focusClose = focus; return "notes"; } });
   assert.equal(shown.type, "native-confirm");

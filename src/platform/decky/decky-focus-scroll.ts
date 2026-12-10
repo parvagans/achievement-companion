@@ -73,8 +73,7 @@ export function scrollDeckyFocusTargetIntoView(
     return;
   }
 
-  // Fullscreen lists already reserve space for chrome. Center only their own
-  // viewport, without scrolling ancestors or adding the QAM chrome margins.
+  // Lists with an explicit viewport reserve their own room for Steam chrome.
   if (viewport !== undefined && viewport !== null) {
     const center = (): void => {
       if (!target.isConnected || !isStillFocused()) return;

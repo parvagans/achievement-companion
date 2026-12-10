@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { DECKY_LOADING_COLORS, DECKY_LOADING_PAGE_BACKGROUND } from "./decky-brand-colors";
 
-/** Shared Achievement Companion visual foundations for QAM and full-screen. */
+/** Shared Achievement Companion visual foundations for Quick Access and dialogs. */
 const themeValue = (name: string, blue: string): string => `var(--ac-${name}, ${blue})`;
 const contentCardGradient = themeValue("content-card", "radial-gradient(circle at 18% 50%, rgba(43, 195, 242, 0.13), transparent 54%), linear-gradient(110deg, #071b29, #081824)");
 const contentStatGradient = themeValue("content-stat", "radial-gradient(circle at 18% 50%, rgba(43, 195, 242, 0.1), transparent 54%), linear-gradient(110deg, #0a2638, #071c2c)");
@@ -103,7 +103,7 @@ export const achievementCompanionQamTheme = {
   },
   type: {
     compact: { hero: 24, heading: 14, title: 14, body: 13, metadata: 11, caption: 10 },
-    fullscreen: { hero: 28, heading: 20, title: 16, body: 14, metadata: 12, caption: 11 },
+    roomy: { hero: 28, heading: 20, title: 16, body: 14, metadata: 12, caption: 11 },
     weight: { regular: 400, medium: 600, strong: 700 },
     fontFamily: '"Motiva Sans", Arial, sans-serif',
   },
@@ -136,7 +136,7 @@ export const achievementCompanionQamTheme = {
   },
 } as const;
 
-export type AchievementCompanionAchievementRowDensity = "compact" | "fullscreen";
+export type AchievementCompanionAchievementRowDensity = "compact" | "roomy";
 
 /** Shared achievement-row structure; providers supply only semantic colors, icons, and sourced values. */
 export const achievementCompanionAchievementRowRecipes = {
@@ -202,7 +202,7 @@ export const achievementCompanionAchievementRowRecipes = {
   },
   date: {
     color: achievementCompanionQamTheme.color.textSecondary,
-    fontSize: achievementCompanionQamTheme.type.fullscreen.caption,
+    fontSize: achievementCompanionQamTheme.type.roomy.caption,
     fontWeight: 600,
   } satisfies CSSProperties,
 } as const;

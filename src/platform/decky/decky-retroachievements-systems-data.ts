@@ -1,7 +1,7 @@
 import type { NormalizedGame, NormalizedProfile } from "@core/domain";
 import type { RetroAchievementsAchievementMode } from "@core/settings";
 import { getRetroAchievementsCompletionIndicatorState } from "./decky-retroachievements-completion-indicator";
-import { getRetroAchievementsBaseGames, getRetroAchievementsProfileSystems } from "./decky-retroachievements-full-screen-profile-data";
+import { getRetroAchievementsBaseGames, getRetroAchievementsProfileSystems } from "./decky-retroachievements-library-data";
 import { getRetroAchievementsModeGameUnlockedCount, getRetroAchievementsModeUnlockedCount, hasUnavailableRetroAchievementsModeGameCounts } from "./decky-retroachievements-mode-progress";
 
 export interface RetroAchievementsSystemsBreakdownItem {

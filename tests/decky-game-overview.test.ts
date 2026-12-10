@@ -6,9 +6,7 @@ import { getUnfinishedSteamPinRows, selectGameOverviewSuggestions, isGameOvervie
 import { createGameOverviewPreferencesStore, gameOverviewPreferenceKey, parseGameOverviewPreferences, pinnedAchievementPreferenceKey } from "../src/platform/decky/decky-game-overview-preferences";
 import { editSteamNativePin, parseSteamNativePins } from "../src/platform/decky/decky-steam-native-pins";
 import { buildSteamPinMenu } from "../src/platform/decky/decky-steam-pin-menu";
-import { projectRetroAchievementsFullScreenAchievements } from "../src/platform/decky/decky-retroachievements-full-screen-achievement-data";
-import { getDeckyOverviewDashboardColumns, getDeckyOverviewGridRows } from "../src/platform/decky/decky-full-screen-game-overview-layout";
-import { getDeckySteamFullscreenArtworkFrameStyle, getDeckySteamFullscreenArtworkImageStyle } from "../src/platform/decky/decky-steam-fullscreen-game-artwork";
+import { projectRetroAchievementsAchievements } from "../src/platform/decky/decky-retroachievements-achievement-data";
 import {
   buildDeckyManageSuggestionsMenuItems,
   buildRetroAchievementsOverviewActionItems,
@@ -79,7 +77,7 @@ test("RA recorded awards and achievement mode, not the goal or 100 percent, dete
 
 test("mode-projected softcore unlock remains eligible toward hardcore, and fewer than three stays honest", () => {
   const raw = snapshot([achievement("soft", { providerId: "retroachievements", isUnlocked: true, unlockMode: "softcore", softcoreUnlockedAt: 100 })], "retroachievements");
-  const projected = { ...raw, achievements: projectRetroAchievementsFullScreenAchievements(raw, "hardcore") };
+  const projected = { ...raw, achievements: projectRetroAchievementsAchievements(raw, "hardcore") };
   assert.deepEqual(ids(selectGameOverviewSuggestions({ snapshot: projected, achievementMode: "hardcore" })), ["soft"]);
   assert.equal(selectGameOverviewSuggestions({ snapshot: raw }).length, 0);
   assert.equal(selectGameOverviewSuggestions({ snapshot: snapshot([]) }).length, 0);
@@ -271,85 +269,6 @@ test("Game Info deduplicates semantic provider identifiers rather than label tex
     { label: "System", value: "Nintendo 64" },
     { label: "Platform", value: "Nintendo 64" },
   ]).map((row) => row.label), ["RA Game ID", "System"]);
-});
-
-test("Overview focus groups, popup guard, and modal callbacks retain native navigation ownership", () => {
-  const shared = readFileSync("src/platform/decky/decky-full-screen-game-overview-content.tsx", "utf8");
-  const steam = readFileSync("src/platform/decky/decky-steam-game-overview.tsx", "utf8");
-  const modal = readFileSync("src/platform/decky/decky-standard-modal.tsx", "utf8");
-  assert.match(shared, /flow-children="left-right"[\s\S]*label="Game Info"[\s\S]*label="Community"/u);
-  assert.match(steam, /flow-children="left-right"[\s\S]*label="Play Game"[\s\S]*label="Actions"/u);
-  assert.match(shared, /function DeckyOverviewMenuPopup/u);
-  assert.match(shared, /bInteractableItem=\{keepsPopupOpen\}/u);
-  assert.match(shared, /onUnmount\(\);[\s\S]*menuRef\.current = undefined;/u);
-  assert.match(shared, /keepMenuOpenOnSelect === true[\s\S]*setRevision/u);
-  assert.doesNotMatch(shared, /closeFrame\(false, true\)[\s\S]*restoreFrame/u);
-  assert.match(shared, /registerDeckyFullscreenPopupCancel/u);
-  assert.match(modal, /closeModal=\{closeModal\}[\s\S]*onOK=\{closeModal\}[\s\S]*onCancel=\{closeModal\}/u);
-  assert.match(modal, /bNeverPopOut: true/u);
-  assert.match(shared, /maxHeight: "min\(228px, calc\(100vh - 300px\)\)"/u);
-  assert.match(modal, /popupWidth: 720, popupHeight: 420/u);
-});
-
-test("Overview milestone panels use the protected provider status icons and authoritative RA award date", () => {
-  const shared = readFileSync("src/platform/decky/decky-full-screen-game-overview-content.tsx", "utf8");
-  const steam = readFileSync("src/platform/decky/decky-steam-game-overview.tsx", "utf8");
-  const retro = readFileSync("src/platform/decky/decky-retroachievements-game-overview.tsx", "utf8");
-  assert.match(steam, /DeckyGameStatusIcon kind="perfected"/u);
-  assert.match(retro, /DeckyGameStatusIcon kind=\{mastered \? "mastered" : "beaten"\}/u);
-  assert.match(retro, /metric\.key === "highest-award-date"/u);
-  assert.doesNotMatch(retro, /award !== undefined && game\.lastUnlockAt/u);
-  assert.match(shared, /data-ac-milestone-showcase=\{kind\}/u);
-  assert.match(shared, /data-ac-milestone-watermark="true"[\s\S]*aria-hidden="true"/u);
-  assert.match(shared, /pointerEvents: "none"/u);
-  assert.match(shared, /opacity: 0\.1/u);
-  assert.match(retro, /primaryLabel=\{mastered \? "MASTERY ACHIEVED" : "GOAL ACHIEVED"\}/u);
-  assert.match(retro, /Award recorded \{awardDate\}/u);
-  assert.match(steam, /primaryLabel="ALL ACHIEVEMENTS UNLOCKED"/u);
-  assert.match(steam, /Final recorded unlock:/u);
-  assert.doesNotMatch(steam, /Perfected (?:award|at)/iu);
-  assert.match(shared, /\{completed \? history : null\}/u, "unfinished goals never render a completed-state watermark");
-});
-
-test("Overview remains a fixed-height dashboard with structured provider metrics", () => {
-  const layout = readFileSync("src/platform/decky/decky-full-screen-game-overview-layout.tsx", "utf8");
-  const shared = readFileSync("src/platform/decky/decky-full-screen-game-overview-content.tsx", "utf8");
-  assert.match(layout, /height: "100%"/u);
-  assert.match(layout, /gridTemplateRows/u);
-  assert.doesNotMatch(layout, /overflowY:\s*"(?:auto|scroll)"/u);
-  assert.match(shared, /data-ac-overview-provider-metrics="true"/u);
-  assert.match(shared, /gridTemplateColumns: "repeat\(2, minmax\(0, 1fr\)\)"/u);
-  assert.match(shared, /LATEST UNLOCK/u);
-  assert.match(shared, /DeckyAchievementTypeBadge classification=\{achievement\.classification\}/u);
-  assert.match(shared, /data-ac-up-next-rarity="true"/u);
-  assert.match(shared, /data-ac-overview-header-indicators="true"/u);
-  assert.match(shared, /data-ac-latest-unlock="true"/u);
-  assert.match(shared, /marginTop: "auto"/u);
-  assert.match(shared, /\{Math\.round\(suggestion\.rarityPercent\)\}% players/u);
-  assert.doesNotMatch(shared, /suggestion\.rarityLabel/u);
-  const retro = readFileSync("src/platform/decky/decky-retroachievements-game-overview.tsx", "utf8");
-  const steam = readFileSync("src/platform/decky/decky-steam-game-overview.tsx", "utf8");
-  assert.doesNotMatch(retro, /No provider milestone recorded yet/u);
-  assert.doesNotMatch(retro, /player population, mastery rate/u);
-  assert.doesNotMatch(steam, /population and points context/u);
-  assert.match(steam, /\.join\("\\n"\)/u);
-  assert.ok(getDeckyOverviewGridRows(425).dashboard >= 260, "the supported-height dashboard reserves the expanded progress row");
-  assert.ok(getDeckyOverviewGridRows(400).dashboard >= 240, "the compact supported-height dashboard remains non-scrolling");
-  assert.equal(getDeckyOverviewDashboardColumns(false), "minmax(0, 2fr) minmax(0, 3fr)");
-  assert.equal(getDeckyOverviewDashboardColumns(true), "minmax(0, 9fr) minmax(0, 11fr)");
-});
-
-test("Steam Overview artwork fills its rounded frame while fallbacks can preserve their content", () => {
-  const frame = getDeckySteamFullscreenArtworkFrameStyle(false, false, true);
-  assert.equal(frame.padding, 0);
-  assert.equal(frame.height, 64);
-  assert.equal(frame.background, "transparent");
-  assert.equal(frame.border, "none");
-  assert.equal(frame.overflow, "hidden");
-  assert.equal(getDeckySteamFullscreenArtworkImageStyle("cover", false).objectFit, "cover");
-  assert.equal(getDeckySteamFullscreenArtworkImageStyle("contain", false).objectFit, "contain");
-  const steam = readFileSync("src/platform/decky/decky-steam-game-overview.tsx", "utf8");
-  assert.match(steam, /overview imageFit="cover" fallbackImageFit="contain"/u);
 });
 
 test("native Steam pins feed Up Next and unpinning removes the automatic target", () => {

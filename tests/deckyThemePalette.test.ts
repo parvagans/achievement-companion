@@ -7,8 +7,6 @@ import { achievementCompanionQamTheme } from "../src/platform/decky/decky-qam-th
 import { raRecipes, raTheme } from "../src/platform/decky/ra-theme";
 import { steamTheme } from "../src/platform/decky/steam-theme";
 import { retainDeckyDocumentStyles } from "../src/platform/decky/decky-document-styles";
-import { getDeckySettingsStylesCss } from "../src/platform/decky/decky-settings-styles";
-import { getDeckyFullscreenActionStylesCss } from "../src/platform/decky/decky-full-screen-action-styles";
 
 test("retained styles have one owner-counted sheet per document and clean up on last release", () => {
   const makeDocument = () => {
@@ -39,15 +37,6 @@ test("retained styles have one owner-counted sheet per document and clean up on 
   assert.equal(second.children.length, 0);
 });
 
-test("settings selectors stay route scoped and chips use palette text in every state", () => {
-  for (const rule of getDeckySettingsStylesCss().trim().split("\n")) {
-    assert.ok(rule.startsWith(":is(.ac-steam-settings-page,.ac-ra-fullscreen-settings-page,.ac-provider-about-page)"));
-  }
-  const css = getDeckyFullscreenActionStylesCss();
-  const chips = css.slice(0, css.indexOf("[data-ac-steam-theme]"));
-  assert.match(chips, /color: var\(--ac-text-primary/u);
-  assert.doesNotMatch(chips, /color: (?:#fff|rgba\(255)/u);
-});
 import {
   AC_ARCADE_THEME_VARIABLES,
   AC_AURORA_THEME_VARIABLES,
@@ -254,23 +243,14 @@ test("Arcade focus, activity, and calendar colors flow through shared theme role
   assert.match(achievementCompanionQamTheme.surface.activityTrendFill, /--ac-activity-trend-fill/u);
   assert.match(achievementCompanionQamTheme.color.primaryActionBorder, /--ac-primary-action-border/u);
 
-  const activitySource = readFileSync("src/platform/decky/decky-steam-full-screen-activity-dashboard.tsx", "utf8")
-    + readFileSync("src/platform/decky/decky-full-screen-activity-analytics.tsx", "utf8");
-  const achievementRowSource = readFileSync("src/platform/decky/decky-full-screen-achievement-row.tsx", "utf8");
-  const actionCssSource = readFileSync("src/platform/decky/decky-full-screen-action-styles.ts", "utf8");
-  assert.match(activitySource, /ACTIVITY_CALENDAR_COLORS: Record<SteamActivityCalendarIntensity, string> = qamActivityCalendarColors/u);
-  assert.match(activitySource, /steamTheme\.surface\.activityTrendFill/u);
-  assert.match(activitySource, /steamTheme\.focus\.shadow/u);
-  assert.match(achievementRowSource, /steamTheme\.focus\.border/u);
-  assert.match(actionCssSource, /qamTheme\.focus\.primaryBorder/u);
-  assert.doesNotMatch(actionCssSource, /border-color: rgba\(255, 255, 255, 0\.98\)/u);
+  const activitySource = readFileSync("src/platform/decky/decky-steam-compact-profile.tsx", "utf8");
+  assert.match(activitySource, /COMPACT_ACTIVITY_CALENDAR_COLORS: Record<SteamActivityCalendarIntensity, string> = qamActivityCalendarColors/u);
 });
 
-test("ordinary icon, avatar, progress, footer, and loading chrome use centralized palette roles", () => {
+test("ordinary icon, avatar, progress, and loading chrome use centralized palette roles", () => {
   const shared = achievementCompanionQamTheme;
   assert.match(shared.decorative.iconFilter, /--ac-icon-filter/u);
   assert.match(shared.decorative.avatarBackground, /--ac-avatar-background/u);
-  assert.match(shared.decorative.footerBackground, /--ac-footer-background/u);
   assert.match(shared.decorative.settingsSaveBackground, /--ac-settings-save-background/u);
   assert.match(shared.loading.page, /--ac-loading-page/u);
   assert.match(shared.loading.ring, /--ac-loading-ring/u);
@@ -281,12 +261,12 @@ test("ordinary icon, avatar, progress, footer, and loading chrome use centralize
   assert.equal(raRecipes.progressFill.xp, shared.surface.xpFill);
 
   const loadingBrand = readFileSync("src/platform/decky/decky-loading-brand.tsx", "utf8");
-  const fullscreenLoading = readFileSync("src/platform/decky/decky-full-screen-loading-state.tsx", "utf8");
   const compactLoading = readFileSync("src/platform/decky/decky-compact-loading-state.tsx", "utf8");
+  const qamLoading = readFileSync("src/platform/decky/decky-qam-state-styles.ts", "utf8");
   assert.match(loadingBrand, /qamTheme\.loading\.ring/u);
   assert.match(loadingBrand, /qamTheme\.loading\.deckIconFilter/u);
-  assert.match(fullscreenLoading, /qamTheme\.loading\.page/u);
   assert.match(compactLoading, /achievementCompanionQamTheme\.loading\.page/u);
+  assert.match(qamLoading, /var\(--ac-qam-loading-signal\)/u);
   assert.notEqual(AC_CARBON_THEME_VARIABLES["--ac-loading-ring"], AC_NEON_THEME_VARIABLES["--ac-loading-ring"]);
   assert.notEqual(AC_EMBER_THEME_VARIABLES["--ac-loading-page"], AC_NEON_THEME_VARIABLES["--ac-loading-page"]);
   for (const theme of [AC_ARCADE_THEME_VARIABLES, AC_AURORA_THEME_VARIABLES, AC_CARBON_THEME_VARIABLES, AC_DUNE_THEME_VARIABLES, AC_EMBER_THEME_VARIABLES, AC_GROVE_THEME_VARIABLES, AC_ONYX_THEME_VARIABLES, AC_PAPER_THEME_VARIABLES, AC_POCKET_LCD_THEME_VARIABLES, AC_RA_CLASSIC_THEME_VARIABLES, AC_ROSEWOOD_THEME_VARIABLES, AC_SOLARIZED_THEME_VARIABLES, AC_STEAM_THEME_VARIABLES, AC_TERMINAL_THEME_VARIABLES, AC_VELVET_THEME_VARIABLES]) {
@@ -295,21 +275,17 @@ test("ordinary icon, avatar, progress, footer, and loading chrome use centralize
 });
 
 test("achievement details preserve semantic palette colors in a native popup", () => {
-  const compactDetail = readFileSync("src/platform/decky/decky-achievement-detail-view.tsx", "utf8");
-  const fullscreenDetail = readFileSync("src/platform/decky/decky-achievement-detail-modal.tsx", "utf8");
+  const qamDetail = readFileSync("src/platform/decky/decky-qam-browse-ui.tsx", "utf8");
+  const nativeDetail = readFileSync("src/platform/decky/decky-achievement-detail-modal.tsx", "utf8");
   const steamProfile = readFileSync("src/platform/decky/decky-steam-compact-profile.tsx", "utf8");
-  const community = readFileSync("src/platform/decky/decky-full-screen-game-community-layout.tsx", "utf8");
 
-  assert.match(compactDetail, /filter: achievementCompanionQamTheme\.decorative\.iconFilter/u);
-  assert.match(fullscreenDetail, /background: "rgba\(255, 255, 255, \.06\)"/u);
-  assert.match(fullscreenDetail, /raTheme\.color\.points[\s\S]*raTheme\.color\.retroPoints/u);
+  assert.match(qamDetail, /\[data-ac-qam-browse-facts\] dt \{ color: var\(--ac-provider-ink-soft\)/u);
+  assert.match(nativeDetail, /background: "rgba\(255, 255, 255, \.06\)"/u);
+  assert.match(nativeDetail, /raTheme\.color\.points[\s\S]*raTheme\.color\.retroPoints/u);
   assert.match(steamProfile, /color: steamTheme\.color\.accent/u);
-  assert.match(community, /qamActivityCalendarColors\[1\]/u);
-  assert.match(community, /qamActivityCalendarColors\[4\]/u);
-  assert.match(community, /color: qamTheme\.color\.textPrimary/u);
   assert.equal(raTheme.color.retroPoints, achievementCompanionQamTheme.color.accent);
 
-  for (const source of [compactDetail, fullscreenDetail, steamProfile, community]) {
+  for (const source of [qamDetail, nativeDetail, steamProfile]) {
     assert.doesNotMatch(source, /#(?:3ab7ff|69cfff|8ed7ff)|hue-rotate\(16[0-9]deg\)/iu);
   }
 });

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildFullScreenGameSections } from "../src/platform/decky/decky-full-screen-game-section-navigation";
 import { createRetroAchievementsDataCoordinator } from "../src/platform/decky/retroachievements-data-coordinator";
 import { raCommunityRequests, readRaCommunityPresentation } from "../src/platform/decky/retroachievements-community-state";
 import { buildRetroAchievementsCommunityInsights } from "../src/platform/decky/decky-retroachievements-community-stats-data";
@@ -10,27 +9,10 @@ import type { GameDetailSnapshot } from "../src/core/domain";
 
 const snapshot: GameDetailSnapshot = { game: { providerId: "retroachievements", gameId: "1", title: "StarCraft 64",
   status: "in_progress", summary: { totalCount: 10, unlockedCount: 1 }, metrics: [{ key: "total-players", label: "Players", value: "706" }] }, achievements: [] };
-const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+const flush = async () => {
+  for (let index = 0; index < 12; index++) await Promise.resolve();
+};
 
-for (const title of ["Dragon Ball Z: The Legacy of Goku II", "StarCraft 64", "Bust-A-Move"]) {
-  for (const entry of ["QAM", "Games", "Up Next", "Steam badge", "achievement return", "restored session"]) {
-    test(`${title}: ${entry} exposes Community without fetching optional statistics`, () => {
-      // These routes all use the same section constructor, including a cold badge entry.
-      for (const hasCommunity of [undefined, false, true]) {
-        const sections = buildFullScreenGameSections({ provider: "retroachievements", ...(hasCommunity === undefined ? {} : { hasCommunity }) });
-        assert.deepEqual(sections.map((section) => section.id), ["overview", "achievements", "community"]);
-      }
-    });
-  }
-}
-test("Subsets eligibility is independent of Community readiness and requires verified children", () => {
-  for (const hasSubsets of [false, true]) {
-    const ids = buildFullScreenGameSections({ provider: "retroachievements", hasSubsets, hasCommunity: false }).map((section) => section.id);
-    assert.equal(ids.includes("subsets"), hasSubsets);
-    assert.equal(ids.includes("community"), true);
-  }
-  assert.deepEqual(buildFullScreenGameSections({ provider: "steam" }).map((section) => section.id), ["overview", "achievements"]);
-});
 test("late canonical Community success updates native and Companion observers without navigation or refetch", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   let calls = 0;

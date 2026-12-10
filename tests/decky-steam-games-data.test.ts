@@ -5,7 +5,7 @@ import {
   getSteamGamesRemainingAchievementCount,
   matchesSteamGamesFilter,
   selectSteamGames,
-} from "../src/platform/decky/decky-steam-full-screen-games-data";
+} from "../src/platform/decky/decky-steam-games-data";
 import { formatCompletionProgressSelectionLabelForProvider } from "../src/platform/decky/decky-completion-progress-summary-card-data";
 
 function steamGame(

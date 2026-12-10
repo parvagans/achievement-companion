@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  getDeckySteamHuntersProfileStateForFullScreenEntryInitial,
+  getDeckySteamHuntersProfileStateForProviderEntryInitial,
   loadDeckySteamHuntersProfileState,
   refreshDeckySteamHuntersProfileState,
   resetDeckyAppServicesForTests,
@@ -25,7 +25,7 @@ test("disabled personal SteamHunters data skips profile lookup and refresh", asy
       loadDeckySteamHuntersProfileState(steamId),
       refreshDeckySteamHuntersProfileState(steamId),
     ]);
-    const initial = getDeckySteamHuntersProfileStateForFullScreenEntryInitial("steam");
+    const initial = getDeckySteamHuntersProfileStateForProviderEntryInitial("steam");
 
     for (const state of [loaded, refreshed, initial]) {
       assert.equal(state.status, "success");

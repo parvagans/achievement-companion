@@ -3,7 +3,7 @@ import type { ProviderId } from "@core/domain";
 interface SessionEntry<T> { readonly promise: Promise<T>; snapshot?: T; }
 
 /** Retains a provider session across routes and discards failed or invalidated loads. */
-export function createDeckyFullScreenSessionCoordinator<T>() {
+export function createDeckyProviderSessionCoordinator<T>() {
   const sessions = new Map<ProviderId, SessionEntry<T>>();
   const listeners = new Set<() => void>();
   let revision = 0;

@@ -2,17 +2,17 @@ import { Focusable, GamepadButton } from "@decky/ui";
 import { DeckyTextField } from "./decky-text-field";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { NormalizedGame } from "@core/domain";
-import { getDeckyCompletionProgressStateForFullScreenEntryInitial, loadDeckyCompletionProgressState } from "./decky-app-services";
-import { registerCompactGameDetailCancelCallback } from "./decky-full-screen-cancel-bridge";
+import { getDeckyCompletionProgressStateForProviderEntryInitial, loadDeckyCompletionProgressState } from "./decky-app-services";
+import { registerCompactGameDetailCancelCallback } from "./decky-compact-cancel-bridge";
 import { scrollDeckyFocusTargetIntoView } from "./decky-focus-scroll";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
 import { findDeckyScrollContainerAncestor, findDeckyScrollableAncestor, TopAlignedScrollViewport } from "./decky-scroll-viewport";
 import { formatSteamPlaytimeMinutes, getSteamCompletionProgressGameDetailId } from "./decky-stat-helpers";
 import { getSteamHeroArtworkSources } from "./decky-steam-game-artwork";
-import { filterRetroAchievementsGamesBySystem, getRetroAchievementsSystemKey } from "./decky-retroachievements-full-screen-profile-data";
+import { filterRetroAchievementsGamesBySystem, getRetroAchievementsSystemKey } from "./decky-retroachievements-library-data";
 import { formatRetroAchievementsCompletionIndicatorLabel, getRetroAchievementsCompletionIndicatorState } from "./decky-retroachievements-completion-indicator";
 import { getRetroAchievementsModeGameProgress } from "./decky-retroachievements-mode-progress";
-import { matchesSteamGamesFilter, selectSteamGames, type SteamGamesFilter, type SteamGamesSort } from "./decky-steam-full-screen-games-data";
+import { matchesSteamGamesFilter, selectSteamGames, type SteamGamesFilter, type SteamGamesSort } from "./decky-steam-games-data";
 import { DeckyQamBrowseArtwork, DeckyQamBrowseButton, DeckyQamBrowseHeader, DeckyQamBrowseStyles, moveDeckyQamBrowseRowFocus, restoreDeckyQamBrowseScrollAfterFocus } from "./decky-qam-browse-ui";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 import { DeckyQamFailureState, DeckyQamListLoading, DeckyQamStateCard } from "./decky-qam-states";
@@ -82,7 +82,7 @@ export function DeckyQamAllGames({ providerId, initialFilter, initialPlatform, o
   const [revision, setRevision] = useState(0);
   const retry = (): void => setRevision(value => value + 1);
   const load = useMemo(() => () => loadDeckyCompletionProgressState(providerId), [providerId, revision]);
-  const [initial] = useState(() => getDeckyCompletionProgressStateForFullScreenEntryInitial(providerId));
+  const [initial] = useState(() => getDeckyCompletionProgressStateForProviderEntryInitial(providerId));
   const resource = useAsyncResourceState(load, initial, true);
   const [page, setPage] = useState(() => initialFilter !== undefined || initialPlatform !== undefined
     ? { ...defaults, filter: initialFilter ?? "all", platform: initialPlatform }

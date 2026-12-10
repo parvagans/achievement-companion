@@ -50,7 +50,7 @@ test("both QAM Home headers use the ACDS pin and profile icons on 44 pixel short
     assert.match(html, /data-ac-qam-design-icon="user-round"/u);
     assert.equal(control.style.width, 44);
     assert.equal(pinnedControl.style.width, 44);
-    assert.equal(control.onOKActionDescription, "Open Profile");
+    assert.equal(control.onOKActionDescription, "Open Stats");
     assert.equal(pinnedControl.onOKActionDescription, "Pinned Achievements");
   }
 });
@@ -65,7 +65,7 @@ test("shortcut retains activation, Back, focus checkpoint and preferred entry co
   rendered.control.onGamepadFocus();
   assert.deepEqual(events, [node, "open", "back", node]);
   assert.equal(rendered.control.preferredFocus, true);
-  assert.equal(rendered.control.onOKActionDescription, "Open Profile");
+  assert.equal(rendered.control.onOKActionDescription, "Open Stats");
 });
 
 test("header thumbtack opens the viewer with its own semantic checkpoint", () => {
@@ -89,9 +89,9 @@ test("Steam/Decky profile headers use the native section and labeled actions for
     assert.match(html, /data-ac-native-compact-profile-header="true"/u);
     assert.equal((html.match(/<button /gu) ?? []).length, 2);
     assert.match(html, /<button aria-label="Pinned Achievements">.*Pinned Achievements.*<\/button>/u);
-    assert.match(html, /<button aria-label="Open [^"]+ profile full-screen for [^"]+">.*Open Profile.*<\/button>/u);
-    assert.equal(control["aria-label"], "Open " + provider + " profile full-screen for Account name must not appear visually");
-    assert.equal(control.onOKActionDescription, "Open Profile");
+    assert.match(html, /<button aria-label="Open [^"]+ stats for [^"]+">.*Open Stats.*<\/button>/u);
+    assert.equal(control["aria-label"], "Open " + provider + " stats for Account name must not appear visually");
+    assert.equal(control.onOKActionDescription, "Open Stats");
     assert.equal(control.preferredFocus, true);
     assert.equal(pinnedControl.onOKActionDescription, "Pinned Achievements");
     assert.equal(pinnedControl.preferredFocus, false);

@@ -12,9 +12,9 @@ import {
   DECKY_ACHIEVEMENT_FILTER_OPTION_SELECTED_CLASS,
   DECKY_FOCUS_ACHIEVEMENT_ROW_CLASS,
 } from "./decky-focus-styles";
-import { scrollDeckyFocusTargetIntoView } from "./decky-focus-scroll";
+import { scrollDeckyFocusTargetIntoView, scrollDeckyFocusTargetToTop } from "./decky-focus-scroll";
 import { findDeckyScrollContainerAncestor } from "./decky-scroll-viewport";
-import { registerCompactAchievementCancelCallback } from "./decky-full-screen-cancel-bridge";
+import { registerCompactAchievementCancelCallback } from "./decky-compact-cancel-bridge";
 import { getSteamCompactAchievementFilterStyle } from "./decky-steam-compact-action-styles";
 import {
   getCompactAchievementFilterCounts,
@@ -40,7 +40,7 @@ import {
   type DeckyCompactAchievementPageState,
 } from "./decky-compact-achievement-page-state";
 import { DeckyCompactAchievementBrowserControls } from "./decky-compact-achievement-browser-controls";
-import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
+import { requestDeckySteamGamepadFocusAfterMount, takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
 import {
   readDeckyCompactFocusRestoreRequest,
   subscribeToDeckyCompactFocusRestore,
@@ -54,7 +54,7 @@ import {
 } from "./decky-qam-theme";
 import { steamRecipes, steamTheme } from "./steam-theme";
 import { raRecipes, raTheme } from "./ra-theme";
-import { DeckyQamBrowseArtwork, DeckyQamBrowseButton, DeckyQamBrowseHeader, DeckyQamBrowseStyles, moveDeckyQamBrowseRowFocus } from "./decky-qam-browse-ui";
+import { centerDeckyQamBrowseTarget, DeckyQamBrowseArtwork, DeckyQamBrowseButton, DeckyQamBrowseHeader, DeckyQamBrowseStyles, moveDeckyQamBrowseRowFocus } from "./decky-qam-browse-ui";
 import { DeckyQamStateCard } from "./decky-qam-states";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 import { getDeckyQamProviderPalette } from "./decky-qam-provider-palette";
@@ -427,13 +427,19 @@ function CompactAchievementRow({
 }): JSX.Element {
   const [isFocused, setIsFocused] = useState(false);
   const handleFocus: FocusEventHandler<HTMLElement> = (event) => {
-    setIsFocused(true);
-    scrollDeckyFocusTargetIntoView(event.currentTarget);
+    if (qam) centerDeckyQamBrowseTarget(event.currentTarget);
+    else {
+      setIsFocused(true);
+      scrollDeckyFocusTargetIntoView(event.currentTarget);
+    }
     onFocusRow(event.currentTarget, model.achievementId);
   };
   const handleGamepadFocus: DeckyGamepadFocusHandler = (event) => {
-    setIsFocused(true);
-    scrollDeckyFocusTargetIntoView(event.currentTarget);
+    if (qam) centerDeckyQamBrowseTarget(event.currentTarget as HTMLElement);
+    else {
+      setIsFocused(true);
+      scrollDeckyFocusTargetIntoView(event.currentTarget);
+    }
     onFocusRow(event.currentTarget, model.achievementId);
   };
 
@@ -441,8 +447,9 @@ function CompactAchievementRow({
     const handleBlur = (): void => onBlurRow(model.achievementId);
     const meta = [model.isUnlocked ? model.timestampText ?? model.statusText : t("qamGamesLocked"),
       ...model.metadata.map(item => item.value)].join(" · ");
-    return <Focusable data-ac-qam-browse-row data-achievement-companion-compact-achievement-id={model.achievementId}
+    return <Focusable data-ac-qam-browse-row data-ac-qam-centered-row data-achievement-companion-compact-achievement-id={model.achievementId}
       role="button" tabIndex={0} noFocusRing aria-label={`${model.title}, ${meta}${pinned ? `, ${t("pinned")}` : ""}`}
+      {...{ scrollOnFocus: false }}
       preferredFocus={preferredFocus} onCancel={onBack} onClick={event => onOpen(event.currentTarget)}
       onActivate={event => onOpen(event.currentTarget)} onFocus={handleFocus} onGamepadFocus={handleGamepadFocus}
       onBlur={handleBlur} onGamepadBlur={handleBlur}
@@ -680,6 +687,13 @@ export function DeckyCompactAchievementList({
     requestDeckySteamGamepadFocusAfterMount(
       toolFocusRef.current?.querySelector("input") ?? rootRef.current?.querySelector<HTMLElement>("[data-ac-compact-achievement-search] input"),
     );
+  };
+  const goToTop = (event: GamepadEvent): void => {
+    const target = rootRef.current?.querySelector<HTMLElement>("[data-ac-qam-browse-row]");
+    if (!target || !takeDeckySteamGamepadFocus(target)) return;
+    scrollDeckyFocusTargetToTop(target, () => target.matches(".gpfocus"), findDeckyScrollContainerAncestor(target));
+    event.preventDefault();
+    event.stopPropagation();
   };
 
   const rememberFocus = useCallback((target: EventTarget | null, achievementId: string): void => {
@@ -943,10 +957,7 @@ export function DeckyCompactAchievementList({
       {tool === "sort" ? null : visibleRows.length > 0 ? (
         <Focusable data-ac-qam-browse-rows={qam || undefined} noFocusRing tabIndex={-1} flow-children="column"
           style={qam ? undefined : getRowsStyle()}
-          {...(qam ? { onOptionsButton: (event: GamepadEvent) => {
-            if (sortButtonRef.current === null) return;
-            event.preventDefault(); event.stopPropagation(); selectTool("sort", sortButtonRef.current);
-          }, onButtonDown: (event: GamepadEvent) => {
+          {...(qam ? { onOptionsActionDescription: t("qamGoToTop"), onOptionsButton: goToTop, onButtonDown: (event: GamepadEvent) => {
             const button = event.detail.button;
             if (button !== GamepadButton.BUMPER_LEFT && button !== GamepadButton.BUMPER_RIGHT) return;
             const offset = button === GamepadButton.BUMPER_LEFT ? FILTERS.length - 1 : 1;

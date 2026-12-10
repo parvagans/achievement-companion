@@ -8,7 +8,7 @@ import { getDeckyAccountRevision } from "./decky-account-revision";
 /** Only the activity pair/current-game presentation is live. Counts, collections,
  * focus, navigation and the ready dashboard snapshot remain owned by the page. */
 export function useDeckyRetroAchievementsPresence(
-  state: ResourceState<DashboardSnapshot>, visible: boolean, entry: "qam-entry" | "full-screen-entry",
+  state: ResourceState<DashboardSnapshot>, visible: boolean, entry: "qam-entry",
 ): ResourceState<DashboardSnapshot> {
   const version = useSyncExternalStore(deckyRaPresence.subscribe, deckyRaPresence.revision, deckyRaPresence.revision);
   const enabled = state.data?.profile.providerId === "retroachievements";

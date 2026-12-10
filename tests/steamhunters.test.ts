@@ -18,7 +18,7 @@ import {
   type SteamHuntersClient,
 } from "../src/providers/steamhunters";
 import { buildDeckySteamHuntersGameViewModel } from "../src/platform/decky/decky-steam-hunters-view-model";
-import { getSteamFullscreenGameArtworkUrl } from "../src/platform/decky/decky-steam-game-artwork";
+import { getSteamHeaderArtworkUrl } from "../src/platform/decky/decky-steam-game-artwork";
 import {
   buildDeckySteamAchievementGroupSections,
   getDeckySteamAchievementGroupArtworkUrl,
@@ -513,7 +513,7 @@ test("Steam achievement groups retain base, DLC, update, and ungrouped achieveme
 });
 
 test("Steam Update groups use the parent's banner when SteamHunters supplies no group art", () => {
-  const parentBanner = getSteamFullscreenGameArtworkUrl({ appid: 1672970 });
+  const parentBanner = getSteamHeaderArtworkUrl({ appid: 1672970 });
   assert.equal(parentBanner, "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1672970/header.jpg");
   assert.equal(getDeckySteamAchievementGroupArtworkUrl({ kind: "update" }, parentBanner), parentBanner);
   assert.equal(getDeckySteamAchievementGroupArtworkUrl({ kind: "update", bannerUrl: "https://example.test/update.jpg" }, parentBanner), "https://example.test/update.jpg");

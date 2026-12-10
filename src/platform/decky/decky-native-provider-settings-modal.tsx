@@ -1,7 +1,6 @@
 import { DialogButton, DropdownItem, Focusable, Navigation } from "@decky/ui";
 import { useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { clearDeckyRetroAchievementsRelatedGameIndex } from "./decky-app-services";
-import { DeckyFullScreenSettingsPage } from "./decky-full-screen-settings-page";
 import { DeckyModalScroll, DeckyModalTabs } from "./decky-modal-scroll";
 import { readDeckySettings } from "./decky-settings";
 import { openDeckyStandardModal } from "./decky-standard-modal";
@@ -12,6 +11,7 @@ import { DeckyRetroAchievementsCredentialsForm } from "./providers/retroachievem
 import { DeckyRetroAchievementsProviderSettingsPage } from "./providers/retroachievements/provider-settings-page";
 import { writeValidatedDeckySteamProviderConfig } from "./providers/steam/config";
 import { DeckySteamProviderCredentialsForm } from "./providers/steam/credentials-form";
+import { DeckySteamProviderSettingsPage } from "./providers/steam/provider-settings-page";
 import { PsnAccountControls } from "./providers/playstation/shortcut-controls";
 import { nativeSteamText as t } from "./native-localization";
 
@@ -133,9 +133,8 @@ export function DeckyNativeProviderSettingsModalContent({
       </Focusable>}
       {showSettings && <Focusable ref={advancedContent} flow-children="column" {...{ focusable: false }} data-ac-provider-advanced-settings="true">
         {provider === "steam"
-          ? <DeckyFullScreenSettingsPage embeddedAdvanced onOpenExternalUrl={(url) => Navigation.NavigateToExternalWeb(url)} />
-          : <DeckyRetroAchievementsProviderSettingsPage embeddedAdvanced providerId={provider}
-            onBack={backToAccount} onRebuildSubsetIndex={clearDeckyRetroAchievementsRelatedGameIndex} />}
+          ? <DeckySteamProviderSettingsPage onOpenExternalUrl={(url) => Navigation.NavigateToExternalWeb(url)} />
+          : <DeckyRetroAchievementsProviderSettingsPage onRebuildSubsetIndex={clearDeckyRetroAchievementsRelatedGameIndex} />}
       </Focusable>}
     </DeckyModalScroll>
   </>;

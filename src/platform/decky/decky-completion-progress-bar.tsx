@@ -156,9 +156,9 @@ export function getCompletionBarFillStyle(
 
 function getCompletionBarCaptionStyle(compact: boolean, isSteam: boolean): CSSProperties {
   return {
-    ...(isSteam ? steamRecipes.text(compact ? "compact" : "fullscreen", "metadata") : raRecipes.text(compact ? "compact" : "fullscreen", "metadata")),
+    ...(isSteam ? steamRecipes.text(compact ? "compact" : "roomy", "metadata") : raRecipes.text(compact ? "compact" : "roomy", "metadata")),
     color: isSteam ? steamTheme.color.textSecondary : raTheme.color.textSecondary,
-    fontSize: isSteam ? steamTheme.type[compact ? "compact" : "fullscreen"].metadata : compact ? "12px" : "14px",
+    fontSize: isSteam ? steamTheme.type[compact ? "compact" : "roomy"].metadata : compact ? "12px" : "14px",
     fontWeight: 600,
     lineHeight: 1.2,
   };
@@ -203,7 +203,7 @@ export function DeckyCompletionProgressBar({
   const resolvedCaption = caption ?? `${normalizedPercent}% complete`;
 
   return (
-    <div data-ac-steam-theme={isSteam ? (compact ? "compact" : "fullscreen") : undefined} data-ac-ra-theme={!isSteam ? (compact ? "compact" : "fullscreen") : undefined} style={getCompletionBarFrameStyle(compact)}>
+    <div data-ac-steam-theme={isSteam ? (compact ? "compact" : "roomy") : undefined} data-ac-ra-theme={!isSteam ? (compact ? "compact" : "roomy") : undefined} style={getCompletionBarFrameStyle(compact)}>
       {showCaption && captionPlacement === "above" ? (
         <div style={getCompletionBarCaptionStyle(compact, isSteam)}>{resolvedCaption}</div>
       ) : null}

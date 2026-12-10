@@ -197,7 +197,7 @@ export function getRetroAchievementsProfileSystems(
     });
 }
 
-export function buildRetroAchievementsFullScreenProfileModel({
+export function buildRetroAchievementsLibraryModel({
   snapshot,
   completion,
   settings,

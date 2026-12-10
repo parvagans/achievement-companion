@@ -8,7 +8,7 @@ import {
   loadDeckyGamePageAchievementSummary,
   type GamePageAchievementSummary,
 } from "./decky-game-page-achievement-summary";
-import { projectRetroAchievementsFullScreenAchievements } from "./decky-retroachievements-full-screen-achievement-data";
+import { projectRetroAchievementsAchievements } from "./decky-retroachievements-achievement-data";
 import { getRetroAchievementsAvailabilityDate } from "./decky-native-retroachievements-community-model";
 import {
   loadDeckySteamShortcutMetadata,
@@ -123,7 +123,7 @@ export function projectNativeRetroAchievementsDetail(
     return unavailable(appId, "invalid-detail");
   }
 
-  const achievements = projectRetroAchievementsFullScreenAchievements(detail, mode);
+  const achievements = projectRetroAchievementsAchievements(detail, mode);
   if (achievements.length === 0) {
     return unavailable(appId, "invalid-detail");
   }

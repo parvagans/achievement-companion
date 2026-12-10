@@ -16,7 +16,7 @@ function stateHarness(locale: "en" | "de" | "es" | "pl" | "ru" = "en") {
       },
     },
     "./decky-qam-design-icon": { DeckyQamDesignIcon: () => null },
-    "./decky-full-screen-cancel-bridge": {},
+    "./decky-compact-cancel-bridge": {},
     "./decky-steam-gamepad-focus": {},
     "./decky-settings": {},
     "./decky-responsive-surface": {},

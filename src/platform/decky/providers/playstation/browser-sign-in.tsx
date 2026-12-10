@@ -1,34 +1,16 @@
-import { routerHook } from "@decky/api";
-import { DialogButton, Focusable, Navigation, QuickAccessTab } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
 import { beginDeckyCompactPopup } from "../../decky-compact-popup-state";
-import { DeckyFullScreenTerminalBackBridge } from "../../decky-full-screen-terminal-back";
-import { DECKY_COMPACT_ORIGIN_QAM_REOPEN_DELAY_MS } from "../../decky-full-screen-terminal-return";
-import { createDeckyRouteRegistration } from "../../decky-route-registration";
+import { openDeckyStandardModal } from "../../decky-standard-modal";
 import { nativeSteamText as t } from "../../native-localization";
-import { steamTheme } from "../../steam-theme";
 import { beginPsnBrowserSignIn, cancelPsnBrowserSignIn, finishPsnBrowserSignIn, type PsnBrowserSession, type PsnStatus } from "./library";
 
 const callbackProtocol = "com.scee.psxandroid.scecompcall";
 const browserLoginTimeout = 10 * 60_000;
 const pageLoadTimeout = 20_000;
-const routeMountTimeout = 5_000;
-const signInRoute = "/achievement-companion/playstation/sign-in";
 
 type SignInStatus = PsnStatus | "cancelled";
-type SignInRouteExit = "back" | "unmounted" | "dismount";
-interface SignInAttempt {
-  readonly session: PsnBrowserSession;
-  readonly onCode: (code: string) => void;
-  readonly onFailure: () => void;
-  readonly onCancel: () => void;
-  readonly onMount: () => () => void;
-  readonly finish: (status: SignInStatus, exit: SignInRouteExit, code?: string) => void;
-}
-
-let activeAttempt: SignInAttempt | undefined;
+let activeAttempt: (() => void) | undefined;
 let starting = false;
-let cancelPendingQamReturn: (() => void) | undefined;
 
 type SteamBrowserWindow = Window & { SteamClient?: typeof globalThis.SteamClient };
 type BrowserViewApi = typeof globalThis.SteamClient.BrowserView;
@@ -162,51 +144,15 @@ function PsnSignInView({ session, onCode, onFailure, onCancel }: {
   </div>;
 }
 
-function DeckyPlayStationSignInRoute(): JSX.Element {
-  const [attempt] = useState(() => activeAttempt);
-  const close = attempt?.onCancel ?? Navigation.NavigateBack;
-  useEffect(() => attempt?.onMount(), [attempt]);
-  return <Focusable
-    data-ac-psn-sign-in-route=""
-    flow-children="column"
-    onCancel={close}
-    style={{
-      position: "fixed", inset: "var(--steam-top-bar-height, 40px) 0 var(--steam-footer-height, 32px)",
-      display: "flex", flexDirection: "column", background: steamTheme.surface.page,
-      color: steamTheme.color.textPrimary, minHeight: 0,
-    }}
-  >
-    <DeckyFullScreenTerminalBackBridge onBack={close} />
-    <header style={{
-      display: "flex", alignItems: "center", justifyContent: "space-between", gap: steamTheme.space.md,
-      flexShrink: 0, padding: "4px 16px", minHeight: 40,
-    }}>
-      <h1 style={{ margin: 0, fontSize: steamTheme.type.fullscreen.title }}>{t("psnSignIn")}</h1>
-      <DialogButton onClick={close} style={{ width: "auto", minWidth: 100 }}>{t("close")}</DialogButton>
-    </header>
-    {attempt && <PsnSignInView session={attempt.session} onCode={attempt.onCode}
-      onFailure={attempt.onFailure} onCancel={attempt.onCancel} />}
-  </Focusable>;
-}
-
-const routeRegistration = createDeckyRouteRegistration(routerHook, [
-  { path: signInRoute, component: DeckyPlayStationSignInRoute },
-]);
-
-export function registerDeckyPsnSignInRoute(): () => void {
-  routeRegistration.register();
-  return () => {
-    activeAttempt?.finish("cancelled", "dismount");
-    cancelPendingQamReturn?.();
-    routeRegistration.unregister();
-  };
+export function cancelDeckyPsnSignIn(): void {
+  activeAttempt?.();
 }
 
 export async function signInToPlayStation(
   viewer: string, isCurrent: () => boolean, restoreFocus?: () => void, onBrowserOpening?: () => void,
 ): Promise<SignInStatus> {
-  if (!globalThis.SteamClient?.BrowserView || !routeRegistration.isRegistered()) return "unavailable";
-  if (starting || activeAttempt || cancelPendingQamReturn) return "cancelled";
+  if (!globalThis.SteamClient?.BrowserView) return "unavailable";
+  if (starting || activeAttempt) return "cancelled";
   starting = true;
   let session: PsnBrowserSession | undefined;
   try {
@@ -215,63 +161,48 @@ export async function signInToPlayStation(
     starting = false;
   }
   if (!session) return "unavailable";
-  if (!isCurrent() || !routeRegistration.isRegistered()) {
+  if (!isCurrent()) {
     void cancelPsnBrowserSignIn(viewer, session.state);
     return "cancelled";
   }
 
   return new Promise(resolve => {
-    // Keep the expanded PlayStation card and its pending action mounted while QAM is hidden.
     const releaseQam = beginDeckyCompactPopup();
     let settled = false;
-    let mountTimer: ReturnType<typeof setTimeout>;
-    const finish = (status: SignInStatus, exit: SignInRouteExit, code?: string): void => {
+    let close: (() => void) | undefined;
+    const finish = (status: SignInStatus, code?: string): void => {
       if (settled) return;
       settled = true;
       activeAttempt = undefined;
-      clearTimeout(mountTimer);
-      if (exit === "dismount") {
+      try {
+        close?.();
+        if (isCurrent()) restoreFocus?.();
+      } finally {
         releaseQam();
-      } else {
-        if (exit === "back") Navigation.NavigateBack();
-        const timer = setTimeout(() => {
-          cancelPendingQamReturn = undefined;
-          try {
-            Navigation.OpenQuickAccessMenu(QuickAccessTab.Decky);
-            if (isCurrent()) restoreFocus?.();
-          } finally {
-            releaseQam();
-          }
-        }, DECKY_COMPACT_ORIGIN_QAM_REOPEN_DELAY_MS);
-        cancelPendingQamReturn = () => {
-          clearTimeout(timer);
-          cancelPendingQamReturn = undefined;
-          releaseQam();
-        };
       }
-      if (code && isCurrent()) void finishPsnBrowserSignIn(viewer, session.state, code).then(resolve, () => resolve("unavailable"));
-      else {
+      if (code && isCurrent()) {
+        void finishPsnBrowserSignIn(viewer, session.state, code).then(resolve, () => resolve("unavailable"));
+      } else {
         void cancelPsnBrowserSignIn(viewer, session.state);
         resolve(code ? "cancelled" : status);
       }
     };
-    activeAttempt = {
-      session, finish,
-      onCode: code => finish("ok", "back", code),
-      onFailure: () => finish("unavailable", "back"),
-      onCancel: () => finish("cancelled", "back"),
-      onMount: () => {
-        clearTimeout(mountTimer);
-        return () => finish("cancelled", "unmounted");
-      },
-    };
-    mountTimer = setTimeout(() => finish("unavailable", "unmounted"), routeMountTimeout);
+    activeAttempt = () => finish("cancelled");
     try {
       onBrowserOpening?.();
-      Navigation.Navigate(signInRoute);
-      Navigation.CloseSideMenus();
+      openDeckyStandardModal({
+        title: t("psnSignIn"), closeLabel: t("close"), viewportSafe: true, preserveCompactSession: true,
+        onClose: () => finish("cancelled"),
+        renderContent: closeModal => {
+          close = closeModal;
+          return <div style={{ display: "flex", width: "100%", height: "min(63dvh, 30rem)", minHeight: 0 }}>
+            <PsnSignInView session={session} onCode={code => finish("ok", code)}
+              onFailure={() => finish("unavailable")} onCancel={() => finish("cancelled")} />
+          </div>;
+        },
+      });
     } catch {
-      finish("unavailable", "unmounted");
+      finish("unavailable");
     }
   });
 }

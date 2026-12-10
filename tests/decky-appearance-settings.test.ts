@@ -183,7 +183,7 @@ test("native appearance Reset hands off only after successful close and popup re
       useState: () => [false, () => {}], useRef: (current: unknown) => ({ current }),
       resetDeckyAppearanceSettings: async () => { events.push("save"); return true; },
       beginDeckyCompactPopup: () => () => { events.push("release"); },
-      registerDeckyFullscreenPopupCancel: () => () => {},
+      registerDeckyPopupCancel: () => () => {},
       showModal: (element: unknown) => {
         shown = element;
         return { Close: () => { events.push("close"); } };
@@ -205,7 +205,7 @@ test("native reset modal uses compact-session protection and releases ownership 
   let shown: any, registered: (() => void) | undefined;
   const { openAppearanceResetConfirmation } = await components("decky-reset-appearance-button.tsx", ["openAppearanceResetConfirmation"], {
     createElement, t, AppearanceResetConfirmation: "native-confirm-wrapper", beginDeckyCompactPopup: () => () => { releases++; },
-    registerDeckyFullscreenPopupCancel: (callback: () => void) => { registered = callback; return () => { unregisters++; }; },
+    registerDeckyPopupCancel: (callback: () => void) => { registered = callback; return () => { unregisters++; }; },
     showModal: (element: unknown, parent: unknown, options: any) => {
       assert.equal(parent, undefined, "let Steam resolve its native modal window; never pass a button element");
       assert.equal(options.bHideMainWindowForPopouts, false);
@@ -217,7 +217,7 @@ test("native reset modal uses compact-session protection and releases ownership 
   assert.equal(releases, 1); assert.equal(closes, 1); assert.equal(unregisters, 1);
 });
 
-test("reset remains a native button and joins the existing fullscreen control traversal", async () => {
+test("reset remains a native button and joins the settings modal's control traversal", async () => {
   const direction = () => {};
   let opened = 0;
   const { DeckyResetAppearanceButton } = await components("decky-reset-appearance-button.tsx", ["DeckyResetAppearanceButton"], {

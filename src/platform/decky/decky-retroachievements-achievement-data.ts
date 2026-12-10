@@ -2,7 +2,7 @@ import type { GameDetailSnapshot, NormalizedAchievement } from "@core/domain";
 import type { RetroAchievementsAchievementMode } from "@core/settings";
 import { isRetroAchievementsUnlockedInMode } from "./decky-retroachievements-unlock-mode";
 
-export function projectRetroAchievementsFullScreenAchievements(
+export function projectRetroAchievementsAchievements(
   snapshot: GameDetailSnapshot | undefined,
   preference: RetroAchievementsAchievementMode,
 ): readonly NormalizedAchievement[] {

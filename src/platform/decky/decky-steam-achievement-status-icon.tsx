@@ -3,7 +3,7 @@ export interface DeckySteamAchievementStatusIconProps {
   readonly size?: number;
 }
 
-/** Shared Steam achievement state mark for compact and full-screen rows. */
+/** Shared Steam achievement state mark for Quick Access rows and dialogs. */
 export function DeckySteamAchievementStatusIcon({
   isUnlocked,
   size = 28,

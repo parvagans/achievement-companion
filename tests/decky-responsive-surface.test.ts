@@ -10,13 +10,6 @@ test("available Steam space controls layout across handhelds, docked Decks, and 
   assert.equal(layout("qam", 350, 450, "handheld"), "regular");
   assert.equal(layout("qam", 376, 380, "computer"), "compact");
   assert.equal(layout("qam", 376, 450, "handheld"), "expanded");
-  assert.equal(layout("full-screen", 854, 534, "handheld"), "regular");
-  assert.equal(layout("full-screen", 1080, 620, "computer"), "expanded");
-  assert.equal(layout("full-screen", 1080, 620, "handheld"), "regular");
-  assert.equal(layout("full-screen", 1500, 844, "handheld"), "expanded");
-  assert.equal(layout("full-screen", 1500, 844, "unknown"), "expanded");
-  assert.equal(layout("full-screen", 1500, 460, "computer"), "compact");
-  assert.equal(layout("full-screen", 650, 844, "computer"), "compact");
 });
 
 function fixture() {
@@ -84,21 +77,10 @@ test("QAM uses the visible pane height, records cached hardware, and updates in 
   assert.equal(f.attributes.size, 0);
 });
 
-test("full-screen width and height independently constrain the layout and cleanup ignores late hardware", async () => {
+test("QAM layout observer ignores hardware discovered after cleanup", async () => {
   const f = fixture();
-  f.root.clientWidth = 854;
-  f.root.clientHeight = 534;
   const result = Promise.resolve(normalizeDeckySteamHardware({ kind: "steam-deck-oled", isSteamOS: true }));
-  const stop = observeDeckySurfaceLayout(f.element, "full-screen", result);
-  assert.deepEqual(f.observed, [f.root]);
-  assert.equal(f.attributes.get("data-ac-responsive-layout"), "regular");
-  f.root.clientHeight = 450;
-  f.resize();
-  assert.equal(f.attributes.get("data-ac-responsive-layout"), "compact");
-  assert.equal(f.attributes.has("data-ac-responsive-narrow"), false);
-  f.root.clientWidth = 680;
-  f.resize();
-  assert.equal(f.attributes.has("data-ac-responsive-narrow"), true);
+  const stop = observeDeckySurfaceLayout(f.element, "qam", result);
   stop();
   await result;
   assert.equal(f.attributes.size, 0);

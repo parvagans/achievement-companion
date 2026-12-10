@@ -57,7 +57,7 @@ function ModalAction({ label, activate, onFocused, elementRef, preferredFocus = 
   useDeckyVisualFocusState(ref, setFocused);
   return <Focusable ref={(node) => { ref.current = node; elementRef?.(node); }} noFocusRing role="button" tabIndex={0} preferredFocus={preferredFocus} onOKActionDescription={label} onActivate={activate} onClick={activate}
     onGamepadFocus={() => { setFocused(true); onFocused?.(); }} onGamepadBlur={() => setFocused(false)}
-    style={{ minHeight: 38, padding: "0 10px", border: `1px solid ${theme.color.borderSubtle}`, borderRadius: theme.radius.small, background: theme.surface.contentStat, color: theme.color.textPrimary, fontSize: theme.type.fullscreen.metadata, display: "grid", placeItems: "center", ...(focused ? getQamCompactFocusControlStyle() : {}) }}>{label}</Focusable>;
+    style={{ minHeight: 38, padding: "0 10px", border: `1px solid ${theme.color.borderSubtle}`, borderRadius: theme.radius.small, background: theme.surface.contentStat, color: theme.color.textPrimary, fontSize: theme.type.roomy.metadata, display: "grid", placeItems: "center", ...(focused ? getQamCompactFocusControlStyle() : {}) }}>{label}</Focusable>;
 }
 
 function NativeModalAction({ label, activate, elementRef, onFocused }: ModalActionProps): JSX.Element {
@@ -179,7 +179,7 @@ export function PinnedAchievementsContent({ initialProvider, focusGameId, focusC
     else controls.current.delete(`tab:${id}`);
   };
   const Action = native ? NativeModalAction : ModalAction;
-  return <div ref={root} data-ac-pinned-modal data-ac-native-pinned-modal={native || undefined} style={{ ...getDeckyStandardModalContentStyle(), ...(!native ? { fontFamily: theme.type.fontFamily, fontSize: theme.type.fullscreen.body, color: theme.color.textPrimary } : {}) }}>
+  return <div ref={root} data-ac-pinned-modal data-ac-native-pinned-modal={native || undefined} style={{ ...getDeckyStandardModalContentStyle(), ...(!native ? { fontFamily: theme.type.fontFamily, fontSize: theme.type.roomy.body, color: theme.color.textPrimary } : {}) }}>
     {providers.length > 1 && (native
       ? <DeckyModalTabs label={translate("pinnedAchievements")} tabs={tabs} active={active} onSelect={setChosen}
         onFocusTab={setChosen} onDirection={moveFromTab} setButton={setTabButton} />

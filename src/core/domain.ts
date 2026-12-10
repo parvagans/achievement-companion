@@ -132,7 +132,7 @@ export interface NormalizedGame {
   readonly achievementStateIsComplete?: boolean;
 }
 
-/** Provider-owned related game metadata used by full-screen game navigation. */
+/** Provider-owned related game metadata used by game navigation. */
 export interface RelatedGameSummary {
   readonly providerId: ProviderId;
   readonly gameId: string;

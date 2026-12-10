@@ -1,7 +1,7 @@
 import type { GameDetailSnapshot, NormalizedAchievement } from "@core/domain";
 import type { RetroAchievementsAchievementMode } from "@core/settings";
 import { buildAchievementStatus, formatCount, getAchievementDescriptionText, getMetricValue, parseMetricNumber } from "./decky-achievement-detail-helpers";
-import { projectRetroAchievementsFullScreenAchievements } from "./decky-retroachievements-full-screen-achievement-data";
+import { projectRetroAchievementsAchievements } from "./decky-retroachievements-achievement-data";
 import { getSteamHuntersAchievementEnrichment, getSteamHuntersGameEnrichment } from "../../providers/steamhunters";
 import { formatSteamHuntersPercentage, formatSteamHuntersPlayersUnlocked } from "./decky-steam-hunters-presentation";
 export interface DeckyAchievementModalMetric {
@@ -62,7 +62,7 @@ function meaningfulGroupName(name: string | undefined, gameTitle: string): strin
   return trimmed;
 }
 
-/** A provider-sourced view model shared by full-screen, QAM, and saved-link openings. */
+/** A provider-sourced view model shared by QAM and saved-link openings. */
 export function buildDeckyAchievementModalModel(
   snapshot: GameDetailSnapshot,
   achievementId: string,
@@ -70,7 +70,7 @@ export function buildDeckyAchievementModalModel(
   fallbackDescription?: string,
 ): DeckyAchievementModalModel | undefined {
   const isSteamProvider = snapshot.game.providerId === "steam";
-  const projectedAchievement = projectRetroAchievementsFullScreenAchievements(snapshot, mode)
+  const projectedAchievement = projectRetroAchievementsAchievements(snapshot, mode)
     .find((entry) => entry.achievementId === achievementId);
   if (projectedAchievement === undefined) return undefined;
   const selectedModeTimestamp = mode === "hardcore" ? projectedAchievement.hardcoreUnlockedAt

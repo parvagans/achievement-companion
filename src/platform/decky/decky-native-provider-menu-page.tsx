@@ -1,7 +1,7 @@
 import { Field, Focusable, PanelSection } from "@decky/ui";
 import { useLayoutEffect, useRef } from "react";
 import type { DeckyNativeProviderMenuDestination } from "./decky-compact-navigation";
-import { registerCompactProviderCancelCallback } from "./decky-full-screen-cancel-bridge";
+import { registerCompactProviderCancelCallback } from "./decky-compact-cancel-bridge";
 import { DeckyNativeProviderMenuButton } from "./decky-native-provider-menu-button";
 import { TopAlignedScrollViewport } from "./decky-scroll-viewport";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";

@@ -41,7 +41,7 @@ function settingsHarness({ showFails = false } = {}) {
   const formSavers = new Map<Provider, Save>();
   const saves: Array<{ provider: Provider; config: Record<string, unknown>; draft: string }> = [];
   const buttons: Array<{ readonly label: ReactNode; readonly onClick: () => void; readonly selected?: boolean }> = [];
-  const advancedPanels: Array<{ provider: Provider; embeddedAdvanced: boolean }> = [];
+  const advancedPanels: Provider[] = [];
   const focusTarget = { id: "Settings button" } as HTMLDivElement;
   const advancedGroup = { id: "Advanced settings focus group" } as HTMLDivElement;
   const focusRequests: Array<HTMLElement | null | undefined> = [];
@@ -100,8 +100,8 @@ function settingsHarness({ showFails = false } = {}) {
         return () => { calls.push("release"); };
       },
     },
-    "./decky-full-screen-popup-state": {
-      registerDeckyFullscreenPopupCancel() {
+    "./decky-popup-cancel": {
+      registerDeckyPopupCancel() {
         return () => { calls.push("unregister"); };
       },
     },
@@ -163,22 +163,20 @@ function settingsHarness({ showFails = false } = {}) {
     react: { useLayoutEffect, useRef, useState },
     "./decky-modal-scroll": modalScroll,
     "./decky-app-services": { clearDeckyRetroAchievementsRelatedGameIndex },
-    "./decky-full-screen-settings-page": {
-      DeckyFullScreenSettingsPage({ embeddedAdvanced }: { embeddedAdvanced: boolean }) {
-        advancedPanels.push({ provider: "steam", embeddedAdvanced });
+    "./providers/steam/provider-settings-page": {
+      DeckySteamProviderSettingsPage() {
+        advancedPanels.push("steam");
         return createElement("div", null, "Steam advanced");
       },
     },
     "./providers/retroachievements/provider-settings-page": {
       DeckyRetroAchievementsProviderSettingsPage({
-        embeddedAdvanced, providerId, onRebuildSubsetIndex,
+        onRebuildSubsetIndex,
       }: {
-        embeddedAdvanced: boolean;
-        providerId: Provider;
         onRebuildSubsetIndex: () => void;
       }) {
         assert.equal(onRebuildSubsetIndex, clearDeckyRetroAchievementsRelatedGameIndex);
-        advancedPanels.push({ provider: providerId, embeddedAdvanced });
+        advancedPanels.push("retroachievements");
         return createElement("div", null, "RetroAchievements advanced");
       },
     },
@@ -344,14 +342,14 @@ test("Account setup embeds each provider's settings in the same native popup", (
   assert.match(steamAdvanced, /<div hidden="" data-native-child-focus-disabled="true"><div>steam<\/div><\/div>/u);
   assert.match(steamAdvanced, /data-native-advanced-flow="column"/u);
   assert.match(steamAdvanced, /data-native-advanced-focusable="false"/u);
-  assert.deepEqual(harness.advancedPanels, [{ provider: "steam", embeddedAdvanced: true }]);
+  assert.deepEqual(harness.advancedPanels, ["steam"]);
   assert.deepEqual(harness.focusRequests, [harness.advancedGroup]);
 
   harness.dropdowns[0]!.onChange({ data: "retroachievements" });
   harness.render(popup);
   assert.equal(harness.dropdowns[0]?.selectedOption, "retroachievements");
   assert.deepEqual(harness.forms, [{ provider: "retroachievements", native: true }]);
-  assert.deepEqual(harness.advancedPanels, [{ provider: "retroachievements", embeddedAdvanced: true }]);
+  assert.deepEqual(harness.advancedPanels, ["retroachievements"]);
   assert.deepEqual(harness.focusRequests, [harness.advancedGroup, harness.advancedGroup]);
   assert.equal(harness.buttons[0]?.label, "Back to Account");
   assert.equal(harness.shown(), popup);

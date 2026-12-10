@@ -1,17 +1,13 @@
 import { definePlugin } from "@decky/api";
 import { DeckyBootstrap } from "@platform/decky/bootstrap";
 import { DeckyCompactSession } from "@platform/decky/decky-compact-session";
-import { removeDeckyCompactCancelBridges } from "@platform/decky/decky-full-screen-cancel-bridge";
+import { removeDeckyCompactCancelBridges } from "@platform/decky/decky-compact-cancel-bridge";
 import { resetDeckyCompactNavigation } from "@platform/decky/decky-compact-navigation";
 import { resetDeckyCompactAchievementPageState } from "@platform/decky/decky-compact-achievement-page-state";
 import { ensureDeckyGamePageAchievementRoutePatchRegistered } from "@platform/decky/decky-game-page-achievement-bubble";
 import { ensureDeckyNativeSteamAchievementsRegistered } from "@platform/decky/decky-native-steam-achievements";
-import { registerDeckyPsnSignInRoute } from "@platform/decky/providers/playstation/browser-sign-in";
-import {
-  clearDeckyCompactOriginFullScreenSession,
-  openDeckyUpdatesFromNotification,
-  registerDeckyFullScreenRoutes,
-} from "@platform/decky/decky-navigation";
+import { cancelDeckyPsnSignIn } from "@platform/decky/providers/playstation/browser-sign-in";
+import { openDeckyUpdatesFromNotification } from "@platform/decky/decky-navigation";
 import {
   installAchievementCompanionRuntimeDebug,
   removeAchievementCompanionRuntimeDebug,
@@ -55,8 +51,6 @@ export default definePlugin(() => {
   const removeDeckyGamePageAchievementRoutePatch =
     ensureDeckyGamePageAchievementRoutePatchRegistered();
   const removeDeckyNativeSteamAchievements = ensureDeckyNativeSteamAchievementsRegistered();
-  const removeDeckyFullScreenRoutes = registerDeckyFullScreenRoutes();
-  const removeDeckyPsnSignInRoute = registerDeckyPsnSignInRoute();
   const stopDeckyUpdateSystem = initializeDeckyUpdateSystem(openDeckyUpdatesFromNotification);
 
   return {
@@ -77,13 +71,11 @@ export default definePlugin(() => {
     icon: <AchievementCompanionIcon />,
     onDismount() {
       clearAchievementCompanionThemes();
-      removeDeckyPsnSignInRoute();
+      cancelDeckyPsnSignIn();
       stopDeckyUpdateSystem();
       removeDeckyCompactCancelBridges();
       resetDeckyCompactNavigation();
       resetDeckyCompactAchievementPageState();
-      clearDeckyCompactOriginFullScreenSession();
-      removeDeckyFullScreenRoutes();
       removeDeckyNativeSteamAchievements();
       removeDeckyGamePageAchievementRoutePatch();
       removeAchievementCompanionRuntimeDebug();

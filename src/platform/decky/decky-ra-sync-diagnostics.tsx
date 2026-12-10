@@ -64,7 +64,7 @@ export function DeckyRaSyncDiagnostics(): JSX.Element {
     await read();
   };
   return <section data-achievement-companion-ra-sync-diagnostics style={{ display: "flex", flexDirection: "column", gap: 7,
-    paddingTop: 10, borderTop: `1px solid ${steamTheme.color.borderSubtle}`, fontSize: steamTheme.type.fullscreen.metadata }}>
+    paddingTop: 10, borderTop: `1px solid ${steamTheme.color.borderSubtle}`, fontSize: steamTheme.type.roomy.metadata }}>
     <div style={{ color: steamTheme.color.textSecondary, fontWeight: steamTheme.type.weight.strong }}>DATA &amp; SYNC DIAGNOSTICS</div>
     {snapshot ? <>
       <div>Last successful RA sync: {date((snapshot.cache.lastSuccessAt ?? 0) * 1000)}</div>

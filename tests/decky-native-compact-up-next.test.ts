@@ -102,7 +102,7 @@ function renderHarness(providerId: "steam" | "retroachievements") {
         togglePinnedAchievement: (id: string, achievementMode: string) => { events.push(["pin", id, achievementMode]); },
       }),
     },
-    "./decky-full-screen-game-overview-content": {
+    "./decky-overview-controls": {
       DeckyOverviewMenuButton(props: typeof options[number]) { options.push(props); return null; },
     },
     "./decky-compact-session-resources": {

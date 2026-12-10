@@ -47,7 +47,7 @@ export function DeckyCompactCalendarDisclosure({ providerId, weeks, selectedDay,
       preferredFocus={targetProps.preferredFocus} onOKActionDescription={action} onActivate={toggle} onClick={toggle} onCancel={onCancel}
       ref={(node) => { ref.current = node; targetProps.elementRef?.(node); }}
       onGamepadFocus={() => { setFocused(true); if (ref.current) { scrollDeckyFocusTargetIntoView(ref.current); targetProps.onFocused(ref.current); } }} onGamepadBlur={() => setFocused(false)}
-      style={{ minHeight: 38, display: "grid", gridTemplateColumns: designIcons ? "minmax(0, 1fr) minmax(0, auto)" : "minmax(0, 1fr) auto", alignItems: "center", gap: 6, padding: "0 4px", borderRadius: theme.radius.small, border: "1px solid transparent", color: theme.color.accent, boxSizing: "border-box", ...(focused ? getQamCompactFocusControlStyle() : {}) }}>
+      style={{ minHeight: 44, display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", alignItems: "center", gap: 6, padding: "0 8px", borderRadius: theme.radius.small, border: `1px solid ${theme.color.borderSubtle}`, color: theme.color.accent, boxSizing: "border-box", ...(focused ? getQamCompactFocusControlStyle() : {}) }}>
       <span style={{ fontSize: theme.type.compact.heading, fontWeight: quietHeading ? theme.type.weight.strong : 850,
         color: quietHeading ? theme.color.textSecondary : undefined, overflowWrap: "anywhere", whiteSpace: quietHeading ? undefined : "nowrap" }}>
         {title}

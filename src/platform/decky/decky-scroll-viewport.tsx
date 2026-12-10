@@ -61,6 +61,26 @@ export function findDeckyScrollContainerAncestor(anchor: HTMLElement): HTMLEleme
   return null;
 }
 
+/** Locate Decky's sticky title within its scroll pane without inspecting Steam class names. */
+export function getDeckyPinnedHeaderBottom(target: HTMLElement, pane: HTMLElement): number {
+  const owner = target.ownerDocument.defaultView;
+  const paneTop = pane.getBoundingClientRect().top + pane.clientTop;
+  if (owner === null) return paneTop;
+  const bounds = target.getBoundingClientRect();
+  let bottom = paneTop;
+  for (let node: Element | null = target; node !== null && node !== pane; node = node.parentElement) {
+    for (let sibling = node.previousElementSibling; sibling !== null; sibling = sibling.previousElementSibling) {
+      const style = owner.getComputedStyle(sibling);
+      if (style.position !== "sticky" || style.top === "auto") continue;
+      const box = sibling.getBoundingClientRect();
+      if (box.top <= paneTop + Number.parseFloat(style.top) + 1 && box.left < bounds.right && box.right > bounds.left) {
+        bottom = Math.max(bottom, box.bottom);
+      }
+    }
+  }
+  return bottom;
+}
+
 export function findDeckyScrollableAncestor(anchor: HTMLElement): HTMLElement | null {
   let current: HTMLElement | null = anchor.parentElement;
 

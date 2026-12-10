@@ -151,7 +151,7 @@ function getBreakdownContainerStyle(variant: "compact" | "full"): CSSProperties 
     minWidth: 0,
     maxWidth: "100%",
     color: raTheme.color.textSecondary,
-    ...raRecipes.text(variant === "compact" ? "compact" : "fullscreen", "metadata"),
+    ...raRecipes.text(variant === "compact" ? "compact" : "roomy", "metadata"),
     fontWeight: raTheme.type.weight.medium,
     lineHeight: 1.15,
   };

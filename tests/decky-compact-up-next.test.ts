@@ -305,36 +305,11 @@ test("shared QAM card is theme-token driven and exposes controller, touch, and m
   assert.match(source, /preserveCompactSession/u);
 });
 
-test("QAM Game Overview shares one token-driven expandable recommendation surface across providers", () => {
-  const source = readFileSync("src/platform/decky/decky-compact-game-overview-up-next.tsx", "utf8");
-  const actions = readFileSync("src/platform/decky/decky-compact-game-overview-actions.tsx", "utf8");
-  const retro = readFileSync("src/platform/decky/decky-retroachievements-compact-game-overview.tsx", "utf8");
-  const steam = readFileSync("src/platform/decky/decky-steam-compact-game-overview.tsx", "utf8");
-
-  assert.doesNotMatch(source, /#[0-9a-f]{3,8}|rgba?\(|\bcyan\b|\bgreen\b/iu);
-  assert.match(source, /limit: 3/u);
-  assert.match(source, /Show More Suggestions/u);
-  assert.match(source, /Show Less/u);
-  assert.match(source, /useDeckyVisualFocusState\(expandRef, setExpandFocused\)/u);
-  assert.match(source, /expandFocused \? getQamCompactFocusControlStyle\(\) : \{\}/u);
-  assert.match(source, /onSecondaryActionDescription: "Skip"/u);
-  assert.match(source, /onOptionsActionDescription: "List"/u);
-  assert.match(source, /preserveCompactSession/u);
-  assert.match(source, /BEAT GOAL COMPLETE/u);
-  assert.match(source, /MASTER GOAL COMPLETE/u);
-  assert.match(source, /PERFECTED/u);
-  assert.match(actions, /Game Info/u);
-  assert.match(actions, /Open Full-Screen/u);
-  assert.match(actions, /preferredFocus=\{readDeckyCompactGameOverviewState[\s\S]*scrollToTopOnFocus/u);
-  assert.match(retro, /<DeckyCompactGameOverviewUpNext/u);
-  assert.match(steam, /<DeckyCompactGameOverviewUpNext/u);
-});
-
 test("shared QAM card gives game titles the full header width and keeps provider-neutral progress geometry", () => {
   const source = readFileSync("src/platform/decky/decky-compact-up-next-card.tsx", "utf8");
   assert.match(source, /gridTemplateColumns: "46px minmax\(0, 1fr\)"/u);
   assert.doesNotMatch(source, /gridTemplateColumns: "46px minmax\(0, 1fr\) auto"/u);
-  assert.match(source, /<strong title=\{displayedGame\.title\} style=\{\{ \.\.\.lineClamp\(2\), fontSize: theme\.type\.fullscreen\.title/u);
+  assert.match(source, /<strong title=\{displayedGame\.title\} style=\{\{ \.\.\.lineClamp\(2\), fontSize: theme\.type\.roomy\.title/u);
   assert.match(source, /justifyContent: "space-between"/u);
   assert.match(source, /width: "100%", height: 4/u);
   assert.doesNotMatch(source, /richPresence/u);

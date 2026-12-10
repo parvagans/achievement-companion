@@ -2,7 +2,7 @@ import type { GameDetailSnapshot, NormalizedAchievement, RecentlyPlayedGame } fr
 import type { RetroAchievementsAchievementMode } from "@core/settings";
 import type { PinnedAchievement } from "./decky-game-overview-preferences";
 import { getSteamHuntersGameEnrichment } from "../../providers/steamhunters";
-import { projectRetroAchievementsFullScreenAchievements } from "./decky-retroachievements-full-screen-achievement-data";
+import { projectRetroAchievementsAchievements } from "./decky-retroachievements-achievement-data";
 import {
   isGameOverviewGoalComplete,
   selectGameOverviewSuggestions,
@@ -85,7 +85,7 @@ export function buildDeckyCompactUpNextModel(args: {
   readonly achievementMode: RetroAchievementsAchievementMode;
   readonly limit?: number;
 }): DeckyCompactUpNextModel {
-  const achievements = projectRetroAchievementsFullScreenAchievements(args.snapshot, args.achievementMode);
+  const achievements = projectRetroAchievementsAchievements(args.snapshot, args.achievementMode);
   const snapshot = achievements === args.snapshot.achievements
     ? args.snapshot
     : { ...args.snapshot, achievements };

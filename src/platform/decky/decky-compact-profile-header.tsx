@@ -44,8 +44,8 @@ export function DeckyCompactProfileHeader(props: DeckyCompactProfileHeaderProps)
         onFocused={pinnedTargetProps.onFocused}
         onSelect={(target) => { pinnedTargetProps.onActivated(target); onOpenPinned(target); }}
       />
-      <DeckyNativeProviderMenuButton label="Open Profile" ariaLabel={`Open ${providerName} profile full-screen for ${identity.displayName}`}
-        actionDescription="Open Profile" elementRef={targetProps.elementRef} preferredFocus={targetProps.preferredFocus}
+      <DeckyNativeProviderMenuButton label="Open Stats" ariaLabel={`Open ${providerName} stats for ${identity.displayName}`}
+        actionDescription="Open Stats" elementRef={targetProps.elementRef} preferredFocus={targetProps.preferredFocus}
         onFocused={targetProps.onFocused}
         onSelect={(target) => { targetProps.onActivated(target); onActivate(); }}
       />
@@ -91,7 +91,7 @@ function ThemedCompactProfileHeader({
     </div>}
     <Focusable flow-children="left-right" noFocusRing tabIndex={-1} style={{ display: "flex", gap: 4, width: actionsWidth, minWidth: actionsWidth, maxWidth: actionsWidth }}>
     <PinnedShortcut targetProps={pinnedTargetProps} onOpen={onOpenPinned} onCancel={onCancel} quietSection={quietSection} actionSize={actionSize} />
-    <Focusable noFocusRing role="button" tabIndex={0} aria-label={`Open ${providerName} profile full-screen for ${identity.displayName}`} onOKActionDescription="Open Profile"
+    <Focusable noFocusRing role="button" tabIndex={0} aria-label={`Open ${providerName} stats for ${identity.displayName}`} onOKActionDescription="Open Stats"
       data-ac-qam-home-control={homeTitle !== undefined ? "true" : undefined}
       preferredFocus={targetProps.preferredFocus} ref={(node) => { ref.current = node; targetProps.elementRef?.(node); }}
       onActivate={activate} onClick={activate} onCancel={onCancel} onFocus={focus} onGamepadFocus={focus} onBlur={blur} onGamepadBlur={blur}

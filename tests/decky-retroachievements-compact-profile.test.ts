@@ -86,9 +86,7 @@ test("RetroAchievements presentation preferences migrate with useful defaults", 
   assert.equal(migrated.retroAchievementsRankDisplay, "site");
   assert.equal(migrated.retroAchievementsAchievementMode, "both");
   assert.equal(migrated.retroAchievementsCompactActivityCalendarWeeks, 8);
-  assert.equal(migrated.retroAchievementsFullscreenActivityCalendarWeeks, 12);
   assert.equal(normalizeAchievementCompanionSettings({ retroAchievementsCompactActivityCalendarWeeks: 6 }).retroAchievementsCompactActivityCalendarWeeks, 6);
-  assert.equal(normalizeAchievementCompanionSettings({ retroAchievementsFullscreenActivityCalendarWeeks: 10 }).retroAchievementsFullscreenActivityCalendarWeeks, 10);
   assert.equal(normalizeAchievementCompanionSettings({ retroAchievementsCompactActivityCalendarWeeks: 5 }).retroAchievementsCompactActivityCalendarWeeks, 8);
   assert.equal(normalizeAchievementCompanionSettings({ retroAchievementsRankDisplay: "casual" }).retroAchievementsRankDisplay, "casual");
   assert.equal(normalizeAchievementCompanionSettings({ retroAchievementsRankDisplay: "both" }).retroAchievementsRankDisplay, "site");
@@ -310,7 +308,7 @@ test("RA QAM loading, focus scrolling, and calendar controls follow Steam compac
   assert.match(settingsSource, /autoFocus[\s\S]*preferredFocus/u);
   assert.doesNotMatch(settingsSource, /useQuickAccessVisible|requestDeckySteamGamepadFocusAfterMount/u);
   assert.match(profileSource, /scrollIntoView\(\{ block: "center", inline: "nearest" \}\)/u);
-  assert.match(profileSource, /<DeckyCompactProfileHeader[\s\S]*onActivate=\{onOpenProfile\}[\s\S]*targetProps=\{targetProps\(\{ kind: "profile" \}\)\}/u);
+  assert.match(profileSource, /<DeckyCompactProfileHeader[\s\S]*onActivate=\{\(\) => openStats\("profile"\)\}[\s\S]*targetProps=\{targetProps\(\{ kind: "profile" \}\)\}/u);
   assert.match(await readFile("src/platform/decky/decky-compact-profile-header.tsx", "utf8"), /scrollDeckyFocusTargetToTop/u);
   assert.ok(profileSource.includes('aria-label={model === undefined ? localized ? unavailable : "RetroAchievements activity calendar unavailable" : `${title}, ${status}. ${active ? exitLabel : enterLabel}.`}'));
   assert.match(profileSource, /data-ra-activity-calendar-day="true"[\s\S]*onGamepadDirection=\{handleCalendarDirection\}/u);
@@ -328,7 +326,6 @@ test("RA QAM loading, focus scrolling, and calendar controls follow Steam compac
   assert.doesNotMatch(raThemeSource, /from "\.\/steam-theme"/u);
   assert.match(raThemeSource, /getQamFocusStylesCss\("data-ac-ra-theme"\)/u);
   assert.doesNotMatch(raThemeSource, /data-ac-ra-theme="compact"\] \.Panel\.Focusable\.gpfocus/u);
-  assert.match(raThemeSource, /data-ac-ra-theme="fullscreen"\] \.Panel\.Focusable\.gpfocus/u);
   assert.match(raThemeSource, /getQamCompactFocusRingStyle\(focused\)/u);
   assert.match(profileSource, /onCancel=\{active \? exitCalendar : onCancel\}/u);
   assert.match(profileSource, /calendarLegendCell\(level\)/u);
@@ -437,7 +434,7 @@ test("compact primary actions use the standard compact focus ring", () => {
 });
 
 test("generic RA text and cards use shared foundations, with one compact Profile completion panel", () => {
-  for (const density of ["compact", "fullscreen"] as const) {
+  for (const density of ["compact", "roomy"] as const) {
     for (const role of ["hero", "heading", "title", "body", "metadata", "caption"] as const) {
       assert.deepEqual(raRecipes.text(density, role), steamRecipes.text(density, role));
     }

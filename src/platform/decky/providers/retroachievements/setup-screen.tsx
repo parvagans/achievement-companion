@@ -25,7 +25,7 @@ function getPageFrameStyle(): CSSProperties {
 
 function getHeroCardStyle(): CSSProperties {
   return {
-    ...raRecipes.card("fullscreen"),
+    ...raRecipes.card("roomy"),
     display: "flex",
     flexDirection: "column",
     gap: 12,
@@ -87,7 +87,7 @@ function getHeroActionRowStyle(): CSSProperties {
 
 function getHeroKickerStyle(): CSSProperties {
   return {
-    ...raRecipes.text("fullscreen", "caption"),
+    ...raRecipes.text("roomy", "caption"),
     color: raTheme.color.textMuted,
     fontWeight: raTheme.type.weight.strong,
     letterSpacing: "0.1em",
@@ -98,7 +98,7 @@ function getHeroKickerStyle(): CSSProperties {
 
 function getHeroTitleStyle(): CSSProperties {
   return {
-    ...raRecipes.text("fullscreen", "hero"),
+    ...raRecipes.text("roomy", "hero"),
     fontWeight: raTheme.type.weight.strong,
     lineHeight: 1.08,
     minWidth: 0,
@@ -114,7 +114,7 @@ const RETROACHIEVEMENTS_SETUP_HELP_COPY =
 
 function getHeroSupportStyle(): CSSProperties {
   return {
-    ...raRecipes.text("fullscreen", "body"),
+    ...raRecipes.text("roomy", "body"),
     color: raTheme.color.textSecondary,
     lineHeight: 1.4,
     whiteSpace: "pre-wrap",
@@ -138,7 +138,7 @@ export function DeckyRetroAchievementsSetupScreen({
   const providerLabel = getProviderLabel(providerId);
 
   return (
-    <div data-ac-ra-theme="fullscreen" style={getPageFrameStyle()}>
+    <div data-ac-ra-theme="roomy" style={getPageFrameStyle()}>
       <PanelSection title="Provider">
         <PanelSectionRow>
           <div style={getHeroCardStyle()}>
@@ -171,7 +171,6 @@ export function DeckyRetroAchievementsSetupScreen({
           helperCopy={RETROACHIEVEMENTS_SETUP_HELP_COPY}
           statusLabel="Account status"
           saveLabel="Save provider settings"
-          compactSurface
           onSave={(nextConfig, apiKeyDraft) =>
             writeDeckyRetroAchievementsProviderConfig(
               {

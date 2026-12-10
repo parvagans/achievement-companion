@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { NATIVE_QAM_FIELD_INDENT } from "./decky-native-provider-menu-button";
 import { resetDeckyAppearanceSettings } from "./decky-settings";
 import { beginDeckyCompactPopup } from "./decky-compact-popup-state";
-import { registerDeckyFullscreenPopupCancel } from "./decky-full-screen-popup-state";
+import { registerDeckyPopupCancel } from "./decky-popup-cancel";
 import { DECKY_VIEWPORT_DIAGNOSTICS } from "./decky-viewport-diagnostics-build";
 import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
 import { nativeSteamText as t } from "./native-localization";
@@ -54,7 +54,7 @@ export function openAppearanceResetConfirmation(compact: boolean, onReset?: () =
       strTitle: t("qamResetAppearanceQuestion", undefined, compact ? undefined : "en"),
       bHideMainWindowForPopouts: false, bNeverPopOut: true,
     });
-    if (!closed) unregister = registerDeckyFullscreenPopupCancel(close);
+    if (!closed) unregister = registerDeckyPopupCancel(close);
   } catch (error) { close(); throw error; }
 }
 

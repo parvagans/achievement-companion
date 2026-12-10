@@ -1,7 +1,7 @@
 import { ConfirmModal, showModal, type ConfirmModalProps } from "@decky/ui";
 import { createRef, type CSSProperties, type ReactNode } from "react";
 import { steamTheme } from "./steam-theme";
-import { registerDeckyFullscreenPopupCancel } from "./decky-full-screen-popup-state";
+import { registerDeckyPopupCancel } from "./decky-popup-cancel";
 import { beginDeckyCompactPopup } from "./decky-compact-popup-state";
 import { takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
 import { preserveModalAncestorScrollWhileFocused } from "./decky-modal-close-scroll";
@@ -62,7 +62,7 @@ export function getDeckyStandardModalTabStyle(): CSSProperties {
     border: `1px solid ${steamTheme.color.borderSubtle}`,
     borderRadius: steamTheme.radius.pill,
     color: steamTheme.color.textPrimary,
-    fontSize: steamTheme.type.fullscreen.body,
+    fontSize: steamTheme.type.roomy.body,
     fontWeight: steamTheme.type.weight.strong,
     cursor: "pointer",
   };
@@ -157,5 +157,5 @@ export function openDeckyStandardModal({
     releaseCompactPopup = undefined;
     throw error;
   }
-  if (!closed) unregisterPopupCancel = registerDeckyFullscreenPopupCancel(closeModal);
+  if (!closed) unregisterPopupCancel = registerDeckyPopupCancel(closeModal);
 }

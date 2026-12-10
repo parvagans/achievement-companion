@@ -4,22 +4,9 @@ import test from "node:test";
 import type { CompletionProgressSnapshot, DashboardSnapshot, GameDetailSnapshot, NormalizedGame } from "../src/core/domain";
 import { DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS } from "../src/core/settings";
 import {
-  buildFullScreenGameSections,
-  getAdjacentFullScreenGameSectionId,
-} from "../src/platform/decky/decky-full-screen-game-section-navigation";
-import {
-  readFullScreenGameSectionPageState,
-  resetFullScreenGameSectionPageStatesForTests,
-  updateFullScreenGameSectionPageState,
-} from "../src/platform/decky/decky-full-screen-game-section-state";
-import {
-  getAdjacentProviderFullScreenSessionTab,
-  getProviderFullScreenSessionTabs,
-} from "../src/platform/decky/decky-steam-full-screen-session-navigation";
-import {
   hasDistinctRetroAchievementsModes,
-  projectRetroAchievementsFullScreenAchievements,
-} from "../src/platform/decky/decky-retroachievements-full-screen-achievement-data";
+  projectRetroAchievementsAchievements,
+} from "../src/platform/decky/decky-retroachievements-achievement-data";
 import {
   buildRetroAchievementsCommunityInsights,
   buildRetroAchievementsCommunityRarityDistribution,
@@ -30,7 +17,7 @@ import {
   matchesSteamGamesFilter,
   selectSteamGames,
   summarizeSteamGamesDashboard,
-} from "../src/platform/decky/decky-steam-full-screen-games-data";
+} from "../src/platform/decky/decky-steam-games-data";
 import { filterCompletionProgressGamesBySubsetVisibility } from "../src/platform/decky/decky-completion-progress-grouping";
 import { buildRetroAchievementsCompactAchievementListModel } from "../src/platform/decky/decky-compact-achievement-model";
 import {
@@ -38,7 +25,7 @@ import {
   readDeckyRetroAchievementsSubsetDetailStates,
   resetDeckyRetroAchievementsSubsetDetailCacheForTests,
 } from "../src/platform/decky/decky-retroachievements-subset-detail-cache";
-import { buildRetroAchievementsFullScreenProfileModel, filterRetroAchievementsGamesBySystem, getRetroAchievementsProfileSystems } from "../src/platform/decky/decky-retroachievements-full-screen-profile-data";
+import { buildRetroAchievementsLibraryModel, filterRetroAchievementsGamesBySystem, getRetroAchievementsProfileSystems } from "../src/platform/decky/decky-retroachievements-library-data";
 import { getRetroAchievementsModeUnlockedCount } from "../src/platform/decky/decky-retroachievements-mode-progress";
 import { isRetroAchievementsUnlockedInMode } from "../src/platform/decky/decky-retroachievements-unlock-mode";
 import { buildRetroAchievementsSystemsOverview } from "../src/platform/decky/decky-retroachievements-systems-data";
@@ -118,7 +105,7 @@ test("RA mode dashboards leave progress unavailable when a game's mode split is 
     recentlyPlayedGames: [],
   } as DashboardSnapshot;
   const settings = { ...DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS, retroAchievementsAchievementMode: "hardcore" as const };
-  const profileModel = buildRetroAchievementsFullScreenProfileModel({ snapshot: dashboard, completion, settings });
+  const profileModel = buildRetroAchievementsLibraryModel({ snapshot: dashboard, completion, settings });
 
   assert.equal(summarizeSteamGamesDashboard(completion, "hardcore").completionPercent, undefined);
   assert.equal(buildRetroAchievementsSystemsOverview(profile, completion.games, "hardcore").systems, undefined);
@@ -163,26 +150,6 @@ const snapshot: GameDetailSnapshot = {
     },
   ],
 };
-
-test("RA full-screen game keeps mode-aware progress beneath the recorded milestone", async () => {
-  const overview = await readFile(new URL("../src/platform/decky/decky-retroachievements-game-overview.tsx", import.meta.url), "utf8");
-  assert.match(overview, /summary: presentation\.summary/u);
-  assert.match(overview, /achievements, achievementMode \}/u);
-  assert.match(overview, /const award = presentation\.completionStatus/u);
-  assert.match(overview, /headline = mastered \? "MASTERED" : beaten \? "BEATEN"/u);
-  assert.match(overview, /DeckyOverviewProgress headline=\{headline\}/u);
-});
-
-test("provider visit tab order hides Systems from the RA cycle", () => {
-  const steamTabs = getProviderFullScreenSessionTabs("steam");
-  const raTabs = getProviderFullScreenSessionTabs("retroachievements");
-
-  assert.deepEqual(steamTabs, ["profile", "games", "activity", "settings"]);
-  assert.deepEqual(raTabs, ["profile", "games", "activity", "settings"]);
-  assert.equal(getAdjacentProviderFullScreenSessionTab(raTabs, "profile", "previous"), "settings");
-  assert.equal(getAdjacentProviderFullScreenSessionTab(raTabs, "activity", "next"), "settings");
-  assert.equal(getAdjacentProviderFullScreenSessionTab(raTabs, "settings", "next"), "profile");
-});
 
 test("RA Systems overview uses profile totals and only attributed game systems for its breakdown", () => {
   const profile = { summary: { unlockedCount: 975, totalCount: 5_789 } } as Parameters<typeof buildRetroAchievementsSystemsOverview>[0];
@@ -253,7 +220,7 @@ test("RA Profile and Systems count subset achievements toward N64 without treati
     profile, featuredGames: games, recentAchievements: [], recentUnlocks: [], recentlyPlayedGames: [],
   } as unknown as DashboardSnapshot;
   const completion = { games, summary: { unfinishedCount: 2, beatenCount: 0, masteredCount: 0 } } as CompletionProgressSnapshot;
-  const profileModel = buildRetroAchievementsFullScreenProfileModel({
+  const profileModel = buildRetroAchievementsLibraryModel({
     snapshot, completion, settings: DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS,
   });
   const systems = buildRetroAchievementsSystemsOverview(profile, games);
@@ -264,7 +231,7 @@ test("RA Profile and Systems count subset achievements toward N64 without treati
   assert.equal(systems.systems?.gamesWithUnlocks, 1);
   assert.equal(systems.systems?.attributedUnlocks, 256);
   assert.equal(profileModel.completion.gamesWithProgress, 1);
-  assert.equal(buildRetroAchievementsFullScreenProfileModel({ snapshot, settings: DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS }).systems[0]?.unlockedAchievements, 256);
+  assert.equal(buildRetroAchievementsLibraryModel({ snapshot, settings: DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS }).systems[0]?.unlockedAchievements, 256);
 });
 
 test("Profile system keys filter Games and their achievement subsets consistently", () => {
@@ -301,7 +268,7 @@ test("RA achievement mode keeps Profile, Systems, and Games counts aligned", () 
 
   for (const expected of cases) {
     const settings = { ...DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS, retroAchievementsAchievementMode: expected.mode };
-    const profileModel = buildRetroAchievementsFullScreenProfileModel({ snapshot: dashboard, completion, settings });
+    const profileModel = buildRetroAchievementsLibraryModel({ snapshot: dashboard, completion, settings });
     const systems = buildRetroAchievementsSystemsOverview(profile, games, expected.mode);
     const gamesSummary = summarizeSteamGamesDashboard({ ...completion, games: [games[0]!, games[2]!] }, expected.mode, games);
     assert.equal(profileModel.progressByMode[expected.mode]?.unlockedCount, expected.unlocked);
@@ -340,7 +307,7 @@ test("RA Profile shows the latest game for each distinct completion award", () =
   ];
   const dashboard = { profile, featuredGames: games, recentAchievements: [], recentUnlocks: [], recentlyPlayedGames: [] } as unknown as DashboardSnapshot;
   const settings = { ...DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS, retroAchievementsAchievementMode: "hardcore" as const };
-  const model = buildRetroAchievementsFullScreenProfileModel({ snapshot: dashboard, settings });
+  const model = buildRetroAchievementsLibraryModel({ snapshot: dashboard, settings });
 
   assert.deepEqual(model.recentCompletions.map(({ game: completedGame, kind }) => [completedGame.gameId, kind]), [
     ["newer-beaten", "beaten"],
@@ -349,13 +316,13 @@ test("RA Profile shows the latest game for each distinct completion award", () =
   assert.deepEqual(model.completionAwardCounts, { beaten: 2, completed: 0, mastered: 1 });
   assert.equal(model.recentCompletions[1]?.dateKind, "unlock");
 
-  const newerMasteredModel = buildRetroAchievementsFullScreenProfileModel({
+  const newerMasteredModel = buildRetroAchievementsLibraryModel({
     snapshot: { ...dashboard, featuredGames: [awardedGame("beaten", "beaten-hardcore", 100), awardedGame("newest-mastered", "mastered", 400)] },
     settings,
   });
   assert.deepEqual(newerMasteredModel.recentCompletions.map(({ kind }) => kind), ["beaten", "mastered"]);
 
-  const singleMasteredModel = buildRetroAchievementsFullScreenProfileModel({
+  const singleMasteredModel = buildRetroAchievementsLibraryModel({
     snapshot: { ...dashboard, featuredGames: [awardedGame("only-mastered", "mastered", 400)] },
     settings,
   });
@@ -383,105 +350,6 @@ test("RetroAchievements refresh success is represented by a green action label, 
     success: false,
     danger: true,
   });
-});
-
-test("provider settings retain shared controls and Quick Access owns appearance and updates", async () => {
-  const [raSource, steamSource, appearanceSource, sharedSectionSource] = await Promise.all([
-    readFile(new URL("../src/platform/decky/providers/retroachievements/provider-settings-page.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../src/platform/decky/decky-full-screen-settings-page.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../src/platform/decky/decky-plugin-settings-modal.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../src/platform/decky/decky-settings-section.tsx", import.meta.url), "utf8"),
-  ]);
-
-  for (const source of [raSource, steamSource]) {
-    assert.doesNotMatch(source, /data-settings-section-tabs|useDeckySettingsSectionTriggers/u);
-    assert.match(source, /settingsScrollStyle/u);
-    assert.match(source, /handleDeckySettingsDirection\(pageRef\.current, event\)/u);
-  }
-  assert.match(raSource, /<SettingsGroup title="ACCOUNT"[\s\S]*<\/SettingsGroup>\s*\{advancedSettings\}\s*<\/div><\/DeckySettingsSection>/u);
-  assert.match(raSource, /const advancedSettings = <>[\s\S]*<SettingsGroup [^>]*title=\{copy\("qamProfile"\)\}[\s\S]*<SettingsGroup [^>]*title=\{copy\("qamActivity"\)\}[\s\S]*<SettingsGroup [^>]*title=\{copy\("qamDataSync"\)\}/u);
-  assert.match(raSource, /retroAchievementsRankDisplay[\s\S]*retroAchievementsAchievementMode[\s\S]*retroAchievementsFullscreenActivityCalendarWeeks[\s\S]*retroAchievementsCompactActivityCalendarWeeks/u);
-  assert.match(raSource, /title=\{subsetIndexOperation[^\n]*qamSubsetRecheck[^\n]*rebuildSubsetIndex\(\)[\s\S]*\{signOutAction\}/u);
-  assert.match(steamSource, /aria-label="Steam account settings"[\s\S]*<\/section>\s*\{advancedSettings\}\s*<\/div><\/SteamSettingsContent>/u);
-  assert.match(steamSource, /const advancedSettings = <>[\s\S]*label=\{copy\("qamSteamHuntersSettings"\)\}[\s\S]*label=\{copy\("qamActivitySettings"\)\}[\s\S]*label=\{copy\("qamSteamDataSync"\)\}/u);
-  assert.match(steamSource, /steamFullscreenActivityCalendarWeeks[\s\S]*steamCompactActivityCalendarWeeks[\s\S]*qamClearCache[\s\S]*\{resetAction\}/u);
-  assert.match(appearanceSource, /section === "theme"[\s\S]*section === "badge"[\s\S]*section === "updates" && <DeckyUpdateSettingsPanel compact native/u);
-  assert.match(appearanceSource, /gamePageAchievementBadgeStyle[\s\S]*gamePageAchievementBadgeSize[\s\S]*gamePageAchievementBadgePosition[\s\S]*gamePageAchievementBadgeColors/u);
-  assert.match(appearanceSource, /gamePageAchievementBadgeStyle === "classic"/u);
-  assert.match(sharedSectionSource, /width: "100%", boxSizing: "border-box", overflow: "hidden"/u);
-  assert.match(raSource, /<DeckySettingsSection themeVariant="ra"><div[\s\S]*<DeckySettingsGeneralLink onOpen=\{onOpenGeneralSettings\}/u);
-  assert.match(steamSource, /<SteamSettingsContent><div[\s\S]*<DeckySettingsGeneralLink onOpen=\{onOpenGeneralSettings\}/u);
-  assert.match(raSource, /fontFamily: steamTheme\.type\.fontFamily/u);
-  assert.match(steamSource, /fontFamily: steamTheme\.type\.fontFamily/u);
-  assert.match(raSource, /height: viewportHeight \?\? "100vh"[\s\S]*43px\) 12px 50px/u);
-  assert.match(raSource, /<DeckySettingsSection themeVariant="ra">/u);
-  assert.match(raSource, /className="ac-ra-fullscreen-settings-page" data-ac-steam-theme="fullscreen"/u);
-  assert.doesNotMatch(raSource, /className="ac-ra-fullscreen-settings-page" data-ac-ra-theme="fullscreen"/u);
-});
-
-test("RA settings use Steam's native modal dropdown interaction and separate calendar values", async () => {
-  const [dropdownSource, historySource, compactSource] = await Promise.all([
-    readFile(new URL("../src/platform/decky/decky-settings-dropdown.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../src/platform/decky/decky-full-screen-achievement-history-page.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../src/platform/decky/decky-retroachievements-compact-profile.tsx", import.meta.url), "utf8"),
-  ]);
-  assert.match(dropdownSource, /showContextMenu\([\s\S]*<Menu label=\{label\} onCancel=\{closeMenu\}>[\s\S]*<MenuItem[\s\S]*bModal: true, bMatchWidth: true/u);
-  assert.match(dropdownSource, /registerDeckyFullscreenPopupCancel\(closeMenu\)/u);
-  assert.match(dropdownSource, /requestDeckySteamGamepadFocusAfterMount\(triggerRef\.current\)/u);
-  assert.match(historySource, /providerId === RETROACHIEVEMENTS_PROVIDER_ID[\s\S]*settings\.retroAchievementsFullscreenActivityCalendarWeeks[\s\S]*settings\.steamFullscreenActivityCalendarWeeks/u);
-  assert.match(compactSource, /weeks=\{settings\.retroAchievementsCompactActivityCalendarWeeks\}/u);
-});
-
-test("compact RA counts follow saved preferences and settings keep subsets available", async () => {
-  const [compactSource, settingsSource, completionSource] = await Promise.all([
-    readFile(new URL("../src/platform/decky/decky-retroachievements-compact-profile.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../src/platform/decky/providers/retroachievements/provider-settings-page.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../src/platform/decky/decky-full-screen-completion-progress-page.tsx", import.meta.url), "utf8"),
-  ]);
-  assert.match(compactSource, /modeFilteredActivity\.slice\(0, recentAchievementsCount\)/u);
-  assert.match(compactSource, /snapshot\.recentlyPlayedGames\.slice\(0, recentlyPlayedCount\)/u);
-  assert.doesNotMatch(settingsSource, /label="Show subsets"|label="Default Completion Progress filter"/u);
-  assert.match(completionSource, /showSubsets=\{true\}/u);
-});
-
-test("full-screen game tabs keep RA Subsets conditional and before Community", () => {
-  assert.deepEqual(
-    buildFullScreenGameSections({ provider: "retroachievements" }).map((section) => section.label),
-    ["Overview", "Achievements", "Community"],
-  );
-  const withBoth = buildFullScreenGameSections({
-    provider: "retroachievements",
-    hasSubsets: true,
-    hasCommunity: true,
-  });
-  assert.deepEqual(withBoth.map((section) => section.label), ["Overview", "Achievements", "Subsets", "Community"]);
-  assert.equal(getAdjacentFullScreenGameSectionId(withBoth, "community", "next"), "overview");
-  assert.equal(getAdjacentFullScreenGameSectionId(withBoth, "overview", "previous"), "community");
-  assert.deepEqual(
-    buildFullScreenGameSections({ provider: "steam", hasAchievementGroups: true, hasCommunity: true }).map((section) => section.label),
-    ["Overview", "Achievements", "DLC / Groups", "Community"],
-  );
-});
-
-test("subset focus and scroll state are isolated per game and survive child return", () => {
-  resetFullScreenGameSectionPageStatesForTests();
-  updateFullScreenGameSectionPageState("retroachievements", "100", (current) => ({
-    ...current,
-    activeSection: "subsets",
-    subsets: {
-      scrollTop: 480,
-      expandedSubsetIds: ["101"],
-      focusedSubsetId: "101",
-      focusedAchievementId: "achievement-1",
-    },
-  }));
-  assert.deepEqual(readFullScreenGameSectionPageState("retroachievements", "100").subsets, {
-    scrollTop: 480,
-    expandedSubsetIds: ["101"],
-    focusedSubsetId: "101",
-    focusedAchievementId: "achievement-1",
-  });
-  assert.equal(readFullScreenGameSectionPageState("retroachievements", "101").activeSection, "overview");
 });
 
 test("loaded RA subset achievements stay cached while their canonical record is fresh", async () => {
@@ -514,9 +382,9 @@ test("loaded RA subset achievements stay cached while their canonical record is 
 });
 
 test("RA full-screen achievement projection uses the selected mode and retains locked rows", () => {
-  const hardcore = projectRetroAchievementsFullScreenAchievements(snapshot, "hardcore");
-  const softcore = projectRetroAchievementsFullScreenAchievements(snapshot, "softcore");
-  const both = projectRetroAchievementsFullScreenAchievements(snapshot, "both");
+  const hardcore = projectRetroAchievementsAchievements(snapshot, "hardcore");
+  const softcore = projectRetroAchievementsAchievements(snapshot, "softcore");
+  const both = projectRetroAchievementsAchievements(snapshot, "both");
 
   assert.equal(hardcore.find((entry) => entry.achievementId === "hardcore-only")?.isUnlocked, true);
   assert.equal(hardcore.find((entry) => entry.achievementId === "softcore-only")?.isUnlocked, false);
@@ -543,9 +411,9 @@ test("a Softcore achievement upgraded to Hardcore belongs only to Hardcore", () 
   assert.equal(isRetroAchievementsUnlockedInMode(upgraded, "hardcore"), true);
   assert.equal(isRetroAchievementsUnlockedInMode(upgraded, "softcore"), false);
   assert.equal(hasDistinctRetroAchievementsModes([upgraded]), false);
-  assert.equal(projectRetroAchievementsFullScreenAchievements(upgradedSnapshot, "hardcore")[0]?.unlockedAt, 300);
-  assert.equal(projectRetroAchievementsFullScreenAchievements(upgradedSnapshot, "softcore")[0]?.isUnlocked, false);
-  assert.equal(projectRetroAchievementsFullScreenAchievements(upgradedSnapshot, "softcore")[0]?.unlockedAt, undefined);
+  assert.equal(projectRetroAchievementsAchievements(upgradedSnapshot, "hardcore")[0]?.unlockedAt, 300);
+  assert.equal(projectRetroAchievementsAchievements(upgradedSnapshot, "softcore")[0]?.isUnlocked, false);
+  assert.equal(projectRetroAchievementsAchievements(upgradedSnapshot, "softcore")[0]?.unlockedAt, undefined);
   assert.equal(buildRetroAchievementsCompactAchievementListModel(upgradedSnapshot, "softcore").rows[0]?.isUnlocked, false);
 });
 
@@ -586,23 +454,6 @@ test("RA full-screen Games excludes subset rows; parent game pages own subset na
   const visible = filterCompletionProgressGamesBySubsetVisibility([game, subset], false);
   assert.deepEqual(visible.map((entry) => entry.gameId), [game.gameId]);
 });
-
-test("RA full-screen Profile keeps identity compact and uses saved-mode progress", async () => {
-  const source = await readFile(new URL("../src/platform/decky/decky-retroachievements-full-screen-profile-dashboard.tsx", import.meta.url), "utf8");
-  assert.match(source, /"profile profile profile profile profile profile"/u);
-  assert.match(source, /"progress progress" "systems completions"/u);
-  assert.match(source, /width: 64, height: 64/u);
-  assert.match(source, /<header data-ra-dashboard-identity[\s\S]*<h1[\s\S]*<dl[\s\S]*<ProfileStat/u);
-  assert.match(source, /data-ra-profile-completion-kind=\{kind\}/u);
-  assert.match(source, /data-ra-profile-avatar-link="true"/u);
-  assert.doesNotMatch(source, /label="View RA profile"/u);
-  assert.doesNotMatch(source, /Saved mode:/u);
-  assert.match(source, /allowModeSelection=\{model\.initialAchievementMode === "both"\}/u);
-  assert.match(source, /<ModeChip mode="hardcore"[\s\S]*<ModeChip mode="softcore"[\s\S]*<ModeChip mode="both"/u);
-  assert.match(source, /<DeckyCompletionProgressBar percent=\{progress\.completionPercent\} showCaption=\{false\}/u);
-  assert.match(source, /const onOpen = \(\): void => onOpenCompletionProgress\(kind\)/u);
-  assert.match(source, /onClick=\{\(\) => onOpenExternalUrl\(profileUrl\)\}/u);
-});
 test("RA full-screen profile systems aggregate unlocked achievements by console and keep the top three", () => {
   const systems = getRetroAchievementsProfileSystems([
     { ...game, gameId: "nes-1", platformId: "7", platformLabel: "NES", systemIconUrl: "nes.png", summary: { unlockedCount: 200, totalCount: 400 } },
@@ -621,27 +472,6 @@ test("RA full-screen profile systems aggregate unlocked achievements by console 
   assert.equal(systems[2]?.completionPercent, 52);
 });
 
-test("RA Profile shows three compact system links into Games", async () => {
-  const source = await readFile(new URL("../src/platform/decky/decky-retroachievements-full-screen-profile-dashboard.tsx", import.meta.url), "utf8");
-  assert.match(source, /model\.systems\.slice\(0, 3\)\.map/u);
-  assert.match(source, /flow-children="vertical"[\s\S]*style=\{systemsRailStyle\(\)\}/u);
-  assert.match(source, /gridTemplateRows: "repeat\(3, minmax\(0, 1fr\)\)"/u);
-  assert.match(source, /onActivate=\{\(\) => onOpenSystem\(system\)\}/u);
-  assert.match(source, /data-ra-profile-system=\{system\.systemId\}/u);
-  assert.match(source, /querySelector<HTMLElement>\("\[data-ra-profile-system\]"\)/u);
-});
-
-test("RA Profile navigates both card columns vertically and opens completion filters in Games", async () => {
-  const [dashboard, page] = await Promise.all([
-    readFile(new URL("../src/platform/decky/decky-retroachievements-full-screen-profile-dashboard.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../src/platform/decky/decky-full-screen-profile-page.tsx", import.meta.url), "utf8"),
-  ]);
-  assert.match(dashboard, /const moveWithinSystems = [\s\S]*index \+ offset[\s\S]*focusAvatarLinkWithSound\(event\)/u);
-  assert.match(dashboard, /const moveWithinCompletions = [\s\S]*index \+ offset[\s\S]*focusAvatarLinkWithSound\(event\)/u);
-  assert.match(dashboard, /onOpenCompletionProgress\(kind\)/u);
-  assert.match(page, /onOpenCompletionProgress=\{\(filter\) => onOpenCompletionProgress\(profile\.providerId, filter\)\}/u);
-});
-
 test("RA profile system aggregation can return the complete sorted system rail", () => {
   const systems = getRetroAchievementsProfileSystems([
     { ...game, gameId: "nes", platformId: "7", platformLabel: "NES", summary: { unlockedCount: 20, totalCount: 40 } },
@@ -651,55 +481,6 @@ test("RA profile system aggregation can return the complete sorted system rail",
   ]);
 
   assert.deepEqual(systems.map((system) => system.title), ["PlayStation 2", "SNES", "NES", "Game Boy Advance"]);
-});
-
-test("RA Subsets mirrors Steam group expansion with square set art and child achievement rows", async () => {
-  const source = await readFile(
-    new URL("../src/platform/decky/decky-retroachievements-subsets-section.tsx", import.meta.url),
-    "utf8",
-  );
-
-  assert.match(source, /aria-expanded=\{isExpanded\}/u);
-  assert.match(source, /onActivate=\{\(\) => toggleSubset\(subset\.gameId\)\}/u);
-  assert.match(source, /projectRetroAchievementsFullScreenAchievements/u);
-  assert.match(source, /<DeckyFullScreenAchievementRow/u);
-  assert.match(source, /return subset\.coverImageUrl \?\? subset\.boxArtImageUrl/u);
-  assert.match(source, /title=\{subset\.title\}/u);
-  assert.match(source, /getSubsetCountStyle/u);
-  assert.match(source, /\{completionPercent\}%/u);
-  assert.match(source, /Loading subset achievements/u);
-  assert.match(source, /Subset achievements unavailable/u);
-});
-
-test("Steam and RA full-screen achievement rows share the neutral card and collective progress treatment", async () => {
-  const [rowSource, themeSource] = await Promise.all([
-    readFile(new URL("../src/platform/decky/decky-full-screen-achievement-row.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../src/platform/decky/decky-qam-theme.ts", import.meta.url), "utf8"),
-  ]);
-
-  assert.equal((rowSource.match(/<AchievementRowRail/g) ?? []).length, 2);
-  assert.match(rowSource, /const accentColor = achievement\.isUnlocked \? steamTheme\.color\.unlocked : steamTheme\.color\.locked/u);
-  assert.doesNotMatch(rowSource, /achievement\.isUnlocked \? steamTheme\.color\.rewardGold/u);
-  assert.match(rowSource, /achievementCompanionAchievementRowRecipes\.surface\("fullscreen", accentColor\)/u);
-  assert.doesNotMatch(rowSource, /const accentSurface = isHardcore/u);
-  assert.match(rowSource, /const rarityPercent = counts\.unlockRatePercent/u);
-  assert.match(rowSource, /getSteamAchievementCommunityPercent\(achievement, steamHuntersAchievement\)/u);
-  assert.match(rowSource, /achievementCompanionAchievementRowRecipes\.rarity\.fill\(rarityPercent\)/u);
-  assert.match(rowSource, /`\$\{Math\.round\(rarityPercent\)\}% players`/u);
-  assert.match(themeSource, /achievementCompanionAchievementRowRecipes = \{[\s\S]*height: density === "compact" \? 3 : 4[\s\S]*background: achievementCompanionQamTheme\.color\.accent/u);
-});
-
-test("RA full-screen game keeps the loading gate up until subset discovery settles", async () => {
-  const source = await readFile(
-    new URL("../src/platform/decky/decky-full-screen-game-page.tsx", import.meta.url),
-    "utf8",
-  );
-
-  assert.match(source, /isWaitingForRetroAchievementsSubsets/u);
-  assert.match(source, /activeSteamSection === "subsets"[\s\S]*relatedGamesState\.status === "idle"/u);
-  assert.match(source, /relatedGamesState\.status === "idle" \|\| relatedGamesState\.status === "loading"/u);
-  assert.match(source, /title: "Loading game subsets\.\.\."/u);
-  assert.match(source, /isWaitingForSteamHuntersEnrichment \|\| isWaitingForRetroAchievementsSubsets/u);
 });
 
 test("RA Community requires displayable real metrics and rejects sample-only or denominator-free rates", () => {

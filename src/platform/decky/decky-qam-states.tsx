@@ -1,6 +1,6 @@
 import type { AppError } from "@core/errors";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { registerCompactGameDetailCancelCallback } from "./decky-full-screen-cancel-bridge";
+import { registerCompactGameDetailCancelCallback } from "./decky-compact-cancel-bridge";
 import { DeckyQamBrowseButton, DeckyQamBrowseHeader, DeckyQamBrowseStyles } from "./decky-qam-browse-ui";
 import { DeckyQamDesignIcon, type DeckyQamDesignIconName } from "./decky-qam-design-icon";
 import { getDeckyQamProviderPalette } from "./decky-qam-provider-palette";

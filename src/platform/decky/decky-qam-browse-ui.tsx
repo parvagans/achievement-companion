@@ -3,7 +3,7 @@ import type { ReactNode, RefCallback } from "react";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 import { moveDeckyQamHomeFocusToTab } from "./decky-qam-home";
 import { qamProviderFontFaces } from "./decky-qam-provider-fonts";
-import { findDeckyScrollableAncestor } from "./decky-scroll-viewport";
+import { findDeckyScrollContainerAncestor, findDeckyScrollableAncestor, getDeckyPinnedHeaderBottom } from "./decky-scroll-viewport";
 import { takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
 import { qamStateStyles } from "./decky-qam-state-styles";
 
@@ -32,6 +32,25 @@ export function restoreDeckyQamBrowseScrollAfterFocus(target: HTMLElement, scrol
   // Steam may scroll again when committing native gamepad focus.
   target.ownerDocument.defaultView?.requestAnimationFrame(() => {
     if (viewport?.isConnected && target.matches(".gpfocus")) viewport.scrollTop = scrollTop;
+  });
+}
+
+/** Snap within the visible part of Decky's pane after Steam commits focus and the preview updates. */
+export function centerDeckyQamBrowseTarget(target: HTMLElement, focusOwner = target): void {
+  target.ownerDocument.defaultView?.requestAnimationFrame(() => {
+    if (!target.isConnected || (!focusOwner.matches(".gpfocus") && focusOwner.ownerDocument.activeElement !== focusOwner)) {
+      return;
+    }
+    const pane = findDeckyScrollContainerAncestor(target);
+    if (pane === null) return;
+    const paneTop = pane.getBoundingClientRect().top + pane.clientTop;
+    const surface = target.closest<HTMLElement>("[data-ac-qam-browse], [data-ac-qam-home]") ?? target;
+    const top = getDeckyPinnedHeaderBottom(surface, pane);
+    const dock = target.closest("[data-ac-qam-achievements]")?.querySelector("[data-ac-qam-browse-peek]");
+    const bottom = paneTop + pane.clientHeight - (dock?.getBoundingClientRect().height ?? 0);
+    if (bottom <= top) return;
+    const bounds = target.getBoundingClientRect();
+    pane.scrollTop += (bounds.top + bounds.bottom - top - bottom) / 2;
   });
 }
 
@@ -113,6 +132,10 @@ export function DeckyQamBrowseStyles(): JSX.Element {
       box-sizing: border-box; min-height: 3.875rem; padding: .5rem; min-width: 0;
       background: var(--ac-provider-raised); border: 1px solid var(--ac-provider-line); border-radius: .75rem;
     }
+    [data-ac-qam-browse] [data-ac-qam-centered-row]:is(.gpfocus,:focus-visible) {
+      outline: none; box-shadow: none;
+      background: linear-gradient(120deg, color-mix(in srgb, var(--ac-qam-loading-signal) 23%, var(--ac-provider-raised)), var(--ac-provider-focused));
+    }
     [data-ac-qam-browse-art] {
       display: grid; place-items: center; position: relative; overflow: hidden;
       width: 2.75rem; height: 2.75rem; border-radius: .5rem; background: var(--ac-provider-surface);
@@ -142,9 +165,7 @@ export function DeckyQamBrowseStyles(): JSX.Element {
     [data-ac-qam-browse-sheet] [data-ac-qam-browse-button] { justify-content: space-between; text-align: start; }
     [data-ac-qam-browse-sheet] [data-ac-qam-browse-button] small { font-size: .8125rem; color: var(--ac-provider-ink-soft); }
     [data-ac-qam-browse-detail-copy] { min-width: 0; min-height: 2.75rem; border-radius: .875rem; }
-    [data-ac-qam-browse-detail-copy]:is(.gpfocus,:focus-visible) > [data-ac-qam-browse-sheet] {
-      box-shadow: inset 0 0 0 3px var(--ac-provider-ink);
-    }
+    [data-ac-qam-browse-detail-copy]:is(.gpfocus,:focus-visible) { outline: none; box-shadow: none; }
     [data-ac-qam-browse] input { min-height: 2.75rem; box-sizing: border-box; }
     [data-ac-qam-browse-facts] {
       display: grid; margin: 0; background: var(--ac-provider-raised); border: 1px solid var(--ac-provider-line);
@@ -158,6 +179,11 @@ export function DeckyQamBrowseStyles(): JSX.Element {
       position: sticky; bottom: 0; z-index: 2; box-sizing: border-box; min-height: 6rem;
       margin-top: -.25rem; padding: .75rem; display: flex; gap: .625rem; align-items: center;
       border: 1px solid var(--ac-provider-line); border-radius: .75rem; background: var(--ac-provider-ground);
+    }
+    [data-ac-qam-browse-peek]::before {
+      content: ""; position: absolute; z-index: -1; height: 1.125rem;
+      inset-inline: -1px; bottom: calc(100% - 1px); border-radius: .75rem .75rem 0 0; pointer-events: none;
+      background: linear-gradient(to top, color-mix(in srgb, var(--ac-qam-loading-signal) 25%, var(--ac-provider-ground)), transparent);
     }
     [data-ac-qam-browse-peek] [data-ac-qam-browse-copy] > span { -webkit-line-clamp: 2; }
   `}</style>;

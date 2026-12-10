@@ -3,7 +3,7 @@ import test from "node:test";
 import { createRaPresenceCoordinator, type RaObservedSession } from "../src/platform/decky/retroachievements-presence-coordinator";
 import { getRetroAchievementsActiveGameId } from "../src/platform/decky/decky-retroachievements-current-game";
 import { selectDeckyCompactUpNextCandidates } from "../src/platform/decky/decky-compact-up-next-model";
-import { buildRetroAchievementsFullScreenProfileModel } from "../src/platform/decky/decky-retroachievements-full-screen-profile-data";
+import { buildRetroAchievementsLibraryModel } from "../src/platform/decky/decky-retroachievements-library-data";
 import { DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS } from "../src/core/settings";
 import type { DashboardSnapshot, RecentlyPlayedGame } from "../src/core/domain";
 
@@ -29,25 +29,23 @@ function fixture(saved: readonly RaObservedSession[] = []) {
     presence(next: number) { id = next; heartbeat = now; } };
 }
 
-for (const entry of ["qam-entry", "full-screen-entry"] as const) {
-  test(`${entry}: Jetpack exit retains a newer observed session over cached StarCraft without duplicate entries`, async () => {
-    const f = fixture(); await f.coordinator.ensure(entry);
-    assert.equal(getRetroAchievementsActiveGameId(f.coordinator.project(f.snapshot).profile, f.now()), "2");
-    f.advance(1000); f.coordinator.lifecycle("shortcut", false, "2"); await flush();
-    const view = f.coordinator.project(f.snapshot);
-    assert.equal(getRetroAchievementsActiveGameId(view.profile, f.now()), undefined);
-    assert.deepEqual(view.recentlyPlayedGames.map((game) => game.gameId), ["2", "1"]);
-    assert.equal(view.recentlyPlayedGames[0]?.lastPlayedAt, undefined, "no fabricated provider timestamp");
-    assert.equal(view.recentlyPlayedGames[0]?.observedSessionAt, f.now() - 1000);
-    assert.equal(selectDeckyCompactUpNextCandidates({ providerId: "retroachievements", games: view.recentlyPlayedGames })[0]?.gameId, "2");
-    assert.equal(buildRetroAchievementsFullScreenProfileModel({ snapshot: view, settings: DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS }).recentGames[0]?.game.gameId, "2");
-    assert.equal(f.calls().recent, 1);
-    for (let n = 0; n < 5; n++) { f.coordinator.project(f.snapshot); await f.coordinator.ensure(entry); }
-    assert.equal(f.calls().recent, 1, "navigation does not force Recently Played again");
-    assert.equal(view.profile.summary, f.snapshot.profile.summary);
-    assert.deepEqual(f.snapshot.recentlyPlayedGames, [f.old], "retained dashboard remains immutable");
-  });
-}
+test(`QAM entry: Jetpack exit retains a newer observed session over cached StarCraft without duplicate entries`, async () => {
+  const f = fixture(); await f.coordinator.ensure("qam-entry");
+  assert.equal(getRetroAchievementsActiveGameId(f.coordinator.project(f.snapshot).profile, f.now()), "2");
+  f.advance(1000); f.coordinator.lifecycle("shortcut", false, "2"); await flush();
+  const view = f.coordinator.project(f.snapshot);
+  assert.equal(getRetroAchievementsActiveGameId(view.profile, f.now()), undefined);
+  assert.deepEqual(view.recentlyPlayedGames.map((game) => game.gameId), ["2", "1"]);
+  assert.equal(view.recentlyPlayedGames[0]?.lastPlayedAt, undefined, "no fabricated provider timestamp");
+  assert.equal(view.recentlyPlayedGames[0]?.observedSessionAt, f.now() - 1000);
+  assert.equal(selectDeckyCompactUpNextCandidates({ providerId: "retroachievements", games: view.recentlyPlayedGames })[0]?.gameId, "2");
+  assert.equal(buildRetroAchievementsLibraryModel({ snapshot: view, settings: DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS }).recentGames[0]?.game.gameId, "2");
+  assert.equal(f.calls().recent, 1);
+  for (let n = 0; n < 5; n++) { f.coordinator.project(f.snapshot); await f.coordinator.ensure("qam-entry"); }
+  assert.equal(f.calls().recent, 1, "navigation does not force Recently Played again");
+  assert.equal(view.profile.summary, f.snapshot.profile.summary);
+  assert.deepEqual(f.snapshot.recentlyPlayedGames, [f.old], "retained dashboard remains immutable");
+});
 test("authoritative LastPlayed reconciles the observation; newer remote activity legitimately takes priority", async () => {
   const f = fixture(); await f.coordinator.ensure("qam-entry"); f.advance(1000);
   f.coordinator.lifecycle("shortcut", false, "2"); await flush();
@@ -67,7 +65,7 @@ test("429 or Recently Played failure retains the observed session and never retr
 test("plugin restart restores session ordering and old-heartbeat exit suppression from bounded account-scoped evidence", async () => {
   const first = fixture(); await first.coordinator.ensure("qam-entry"); first.advance(1000);
   first.coordinator.lifecycle("shortcut", false, "2"); await flush();
-  const second = fixture(first.stored()); await second.coordinator.ensure("full-screen-entry");
+  const second = fixture(first.stored()); await second.coordinator.ensure("qam-entry");
   const view = second.coordinator.project(second.snapshot);
   assert.equal(getRetroAchievementsActiveGameId(view.profile, second.now()), undefined);
   assert.equal(view.recentlyPlayedGames[0]?.gameId, "2");

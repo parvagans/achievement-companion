@@ -5,20 +5,24 @@ import {
   parseAchievementCompanionSettings,
 } from "../src/core/settings";
 
-test("Steam compact and full-screen calendars preserve independent supported week totals", () => {
+test("QAM calendars preserve provider preferences while dropping retired settings", () => {
   const settings = parseAchievementCompanionSettings(JSON.stringify({
     steamCompactActivityCalendarWeeks: 10,
+    retroAchievementsCompactActivityCalendarWeeks: 6,
     steamFullscreenActivityCalendarWeeks: 6,
+    retroAchievementsFullscreenRecentActivityInterval: "12w",
   }));
 
   assert.equal(settings.steamCompactActivityCalendarWeeks, 10);
-  assert.equal(settings.steamFullscreenActivityCalendarWeeks, 6);
+  assert.equal(settings.retroAchievementsCompactActivityCalendarWeeks, 6);
+  assert.equal("steamFullscreenActivityCalendarWeeks" in settings, false);
+  assert.equal("retroAchievementsFullscreenRecentActivityInterval" in settings, false);
 });
 
 test("Steam calendar settings reject unsupported week totals", () => {
   const settings = parseAchievementCompanionSettings(JSON.stringify({
     steamCompactActivityCalendarWeeks: 5,
-    steamFullscreenActivityCalendarWeeks: 52,
+    retroAchievementsCompactActivityCalendarWeeks: 52,
   }));
 
   assert.equal(
@@ -26,23 +30,7 @@ test("Steam calendar settings reject unsupported week totals", () => {
     DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.steamCompactActivityCalendarWeeks,
   );
   assert.equal(
-    settings.steamFullscreenActivityCalendarWeeks,
-    DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.steamFullscreenActivityCalendarWeeks,
+    settings.retroAchievementsCompactActivityCalendarWeeks,
+    DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.retroAchievementsCompactActivityCalendarWeeks,
   );
-});
-
-test("full-screen Recent Activity intervals persist independently and reject unknown values", () => {
-  const selected = parseAchievementCompanionSettings(JSON.stringify({
-    steamFullscreenRecentActivityInterval: "14d",
-    retroAchievementsFullscreenRecentActivityInterval: "12w",
-  }));
-  assert.equal(selected.steamFullscreenRecentActivityInterval, "14d");
-  assert.equal(selected.retroAchievementsFullscreenRecentActivityInterval, "12w");
-
-  const invalid = parseAchievementCompanionSettings(JSON.stringify({
-    steamFullscreenRecentActivityInterval: "60d",
-    retroAchievementsFullscreenRecentActivityInterval: null,
-  }));
-  assert.equal(invalid.steamFullscreenRecentActivityInterval, "30d");
-  assert.equal(invalid.retroAchievementsFullscreenRecentActivityInterval, "30d");
 });

@@ -413,7 +413,7 @@ export function DeckySteamCompactSettings({
       <section style={getSectionStyle()}>
         <div style={getSectionTitleStyle()}>Steam Settings</div>
         <SteamCompactSettingsAction
-          ariaLabel="Open Steam API settings full-screen"
+          ariaLabel="Open Steam provider settings"
           emphasis="primary"
           isInitialFocusTarget
           onActivate={onOpenApiSettings}

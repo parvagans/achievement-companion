@@ -9,7 +9,7 @@ import { applyAchievementCompanionTheme } from "./decky-theme-palette";
 import { readDeckySettings } from "./decky-settings";
 import { useDeckyGameOverviewPreferences } from "./decky-game-overview-preferences";
 import { isAchievementCompleteForPin } from "./decky-game-overview-recommendations";
-import { DeckyOverviewMenuButton } from "./decky-full-screen-game-overview-content";
+import { DeckyOverviewMenuButton } from "./decky-overview-controls";
 import { achievementCompanionQamTheme as theme } from "./decky-qam-theme";
 import { raRecipes, raTheme } from "./ra-theme";
 import { getSteamHuntersGameEnrichment } from "../../providers/steamhunters";
