@@ -1,9 +1,12 @@
 const headerMarker = "data-ac-native-achievement-hero-replaced";
+export const NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS = "data-ac-native-hidden-achievement-controls";
+const visibleHeroAnchor = "[data-ac-native-achievement-hero-anchor][data-ac-native-achievement-hero-visible]";
 const interactive = "button, a[href], input, select, textarea, [role='button'], [role='link'], [tabindex]:not([tabindex='-1'])";
 export type NativeAchievementHeroSurface = "library" | "overlay";
 
 export const NATIVE_ACHIEVEMENT_HERO_HOST_CSS = `
-[data-ac-native-achievement-hero-anchor][data-ac-native-achievement-hero-visible] + [${headerMarker}] { display: none; }
+${visibleHeroAnchor} + [${headerMarker}],
+${visibleHeroAnchor} + [${NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS}] + [${headerMarker}] { display: none; }
 [data-ac-native-achievement-hero-anchor]:not([data-ac-native-achievement-hero-visible]) { display: none; }
 `;
 
@@ -15,9 +18,15 @@ export interface NativeAchievementHeroHost {
   readonly portrait: boolean;
 }
 
+function nativeAchievementHeaderSibling(anchor: HTMLElement): Element | null {
+  const sibling = anchor.nextElementSibling;
+  // The reveal action can appear after the provider model loads.
+  return sibling?.hasAttribute(NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS) ? sibling.nextElementSibling : sibling;
+}
+
 /** Both Steam headers use named grid slots. The compact overlay omits the summary slot. */
 export function readNativeAchievementHeroHost(anchor: HTMLElement, pane: HTMLElement, surface: NativeAchievementHeroSurface = "library"): NativeAchievementHeroHost | undefined {
-  const header = anchor.nextElementSibling;
+  const header = nativeAchievementHeaderSibling(anchor);
   if (header === null || header.matches(interactive) || header.querySelector(interactive) !== null) return undefined;
   const slots = new Map(Array.from(header.children, (element) => [
     (element as HTMLElement).style?.getPropertyValue("--grid-area").trim(), element,
@@ -60,7 +69,7 @@ export function observeNativeAchievementHeroHost(
   parentObserver.observe(parent, { childList: true });
 
   function update(): void {
-    const header = anchor.nextElementSibling;
+    const header = nativeAchievementHeaderSibling(anchor);
     if (header !== observedHeader) {
       headerObserver.disconnect();
       observedHeader?.removeEventListener("load", update, true);

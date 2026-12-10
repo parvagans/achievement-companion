@@ -5,21 +5,11 @@ import type {
   RecentUnlock,
   RecentlyPlayedGame,
 } from "@core/domain";
-import type {
-  RetroAchievementsAchievementMode,
-  RetroAchievementsRankDisplay,
-} from "@core/settings";
+import type { RetroAchievementsAchievementMode } from "@core/settings";
 import { getRetroAchievementsModeGameProgress } from "./decky-retroachievements-mode-progress";
+import { formatNativeSteamNumber, nativeSteamText, type NativeSteamLocale } from "./native-localization";
 
 type RetroAchievementsProfile = DashboardSnapshot["profile"];
-
-export interface RetroAchievementsRankValue {
-  readonly kind: "site" | "casual";
-  readonly label: "Site Rank" | "Casual Rank";
-  readonly value: string;
-}
-
-const RETROACHIEVEMENTS_CASUAL_RANK_MINIMUM_POINTS = 250;
 
 export interface RetroAchievementsOverviewMetric {
   readonly key: "hardcore-points" | "softcore-points" | "retro-points" | "ratio";
@@ -37,44 +27,16 @@ function findMetric(metrics: readonly NormalizedMetric[], ...keys: string[]): st
   return undefined;
 }
 
-function formatNumeric(value: string | undefined): string | undefined {
+function formatNumeric(value: string | undefined, locale?: NativeSteamLocale): string | undefined {
   if (value === undefined) return undefined;
   const numeric = Number(value);
-  return Number.isFinite(numeric) ? numeric.toLocaleString() : value;
+  return Number.isFinite(numeric) ? (locale === undefined ? numeric.toLocaleString() : formatNativeSteamNumber(numeric, locale)) : value;
 }
 
-function formatCount(value: number | undefined): string | undefined {
-  return value !== undefined && Number.isFinite(value)
-    ? Math.max(0, Math.trunc(value)).toLocaleString()
-    : undefined;
-}
-
-export function getRetroAchievementsProfileRanks(
-  profile: RetroAchievementsProfile,
-  preference: RetroAchievementsRankDisplay,
-): readonly RetroAchievementsRankValue[] {
-  const candidates: Readonly<Record<RetroAchievementsRankValue["kind"], {
-    readonly label: RetroAchievementsRankValue["label"];
-    readonly value: string | undefined;
-  }>> = {
-    site: { label: "Site Rank", value: findMetric(profile.metrics, "site-rank", "Rank") },
-    casual: {
-      label: "Casual Rank",
-      value: findMetric(profile.metrics, "casual-rank", "softcore-rank", "Casual Rank", "Softcore Rank")
-        ?? (() => {
-          const casualPoints = Number(findMetric(profile.metrics, "softcore-points", "Softcore"));
-          return Number.isFinite(casualPoints) && casualPoints < RETROACHIEVEMENTS_CASUAL_RANK_MINIMUM_POINTS
-            ? `Requires ${RETROACHIEVEMENTS_CASUAL_RANK_MINIMUM_POINTS.toLocaleString()} points`
-            : undefined;
-        })(),
-    },
-  };
-
-  const rank = candidates[preference];
-  const value = formatNumeric(rank.value);
-  return value === undefined || value === "0"
-    ? []
-    : [{ kind: preference, label: rank.label, value: /^Requires\s/u.test(value) ? value : `#${value}` }];
+function formatCount(value: number | undefined, locale?: NativeSteamLocale): string | undefined {
+  if (value === undefined || !Number.isFinite(value)) return undefined;
+  const count = Math.max(0, Math.trunc(value));
+  return locale === undefined ? count.toLocaleString() : formatNativeSteamNumber(count, locale);
 }
 
 export function sortRetroAchievementsUnlocksNewestFirst(
@@ -89,6 +51,7 @@ export function sortRetroAchievementsUnlocksNewestFirst(
 export function getRetroAchievementsProfileOverviewMetrics(
   profile: RetroAchievementsProfile,
   preference: RetroAchievementsAchievementMode,
+  locale?: NativeSteamLocale,
 ): readonly RetroAchievementsOverviewMetric[] {
   const metrics: RetroAchievementsOverviewMetric[] = [];
   const modes: readonly ("hardcore" | "softcore")[] = preference === "both"
@@ -100,26 +63,31 @@ export function getRetroAchievementsProfileOverviewMetrics(
       ? findMetric(profile.metrics, "total-points", "Points")
       : findMetric(profile.metrics, "softcore-points", "Softcore");
     const unlockedCount = mode === "hardcore"
-      ? formatCount(profile.hardcoreUnlockedCount)
-      : formatCount(profile.softcoreUnlockedCount);
-    const value = formatNumeric(points);
+      ? formatCount(profile.hardcoreUnlockedCount, locale)
+      : formatCount(profile.softcoreUnlockedCount, locale);
+    const value = formatNumeric(points, locale);
     if (value === undefined) continue;
     metrics.push({
       key: mode === "hardcore" ? "hardcore-points" : "softcore-points",
-      label: mode === "hardcore" ? "Hardcore Points" : "Softcore Points",
+      label: locale === undefined
+        ? mode === "hardcore" ? "Hardcore Points" : "Softcore Points"
+        : nativeSteamText(mode === "hardcore" ? "qamStatsHardcorePoints" : "qamStatsSoftcorePoints", undefined, locale),
       value,
-      ...(unlockedCount !== undefined ? { detail: `${unlockedCount} unlocked` } : {}),
+      ...(unlockedCount !== undefined ? { detail: locale === undefined
+        ? `${unlockedCount} unlocked`
+        : nativeSteamText("qamStatsUnlockedCount", { count: unlockedCount }, locale) } : {}),
       mode,
     });
   }
 
-  const retroPoints = formatNumeric(findMetric(profile.metrics, "true-points", "True", "RetroPoints"));
+  const retroPoints = formatNumeric(findMetric(profile.metrics, "true-points", "True", "RetroPoints"), locale);
   const ratio = findMetric(profile.metrics, "retro-ratio", "RetroRatio", "Ratio");
   if (retroPoints !== undefined) {
     metrics.push({ key: "retro-points", label: "RetroPoints", value: retroPoints });
   }
   if (ratio !== undefined) {
-    metrics.push({ key: "ratio", label: "Ratio", value: ratio });
+    metrics.push({ key: "ratio", label: locale === undefined ? "Ratio" : nativeSteamText("qamStatsRatio", undefined, locale),
+      value: locale === undefined ? ratio : formatNumeric(ratio, locale) ?? ratio });
   }
   return metrics;
 }

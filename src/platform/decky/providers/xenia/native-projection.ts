@@ -3,6 +3,7 @@ import { NATIVE_HIDDEN_ACHIEVEMENT_ICON } from "../../decky-native-steam-achieve
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
 import type { NativeSteamAchievementQueryAdapter } from "../../decky-native-steam-achievement-queries";
 import type { NativeSteamAchievement, NativeSteamAchievements } from "../../decky-native-steam-achievement-types";
+import { withNativeHiddenAchievementDetails } from "../../decky-native-hidden-achievement-data";
 
 const TITLE_ID_PATTERN = /^[0-9A-F]{8}$/u;
 const ACHIEVEMENT_ROW_PATTERN = /^xenia:[0-9A-F]{8}:(0|[1-9][0-9]{0,9})$/u;
@@ -80,7 +81,7 @@ function toNativeAchievement(titleId: string, value: unknown): {
     id,
     iconBytes,
     gamerscore,
-    row: {
+    row: withNativeHiddenAchievementDetails({
       strID: `xenia:${titleId}:${id}`,
       strName: hiddenWhileLocked ? t("hiddenAchievement") : title,
       strDescription: hiddenWhileLocked ? "" : [`${formatNativeSteamNumber(gamerscore)} Gamerscore`, description].filter(Boolean).join(" · "),
@@ -92,7 +93,7 @@ function toNativeAchievement(titleId: string, value: unknown): {
       flMinProgress: 0,
       flCurrentProgress: unlocked ? 1 : 0,
       flMaxProgress: 1,
-    },
+    }, value["hiddenDetails"], typeof iconUrl === "string" ? grayscaleIconUrl(iconUrl) : undefined),
   };
 }
 

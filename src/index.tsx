@@ -2,18 +2,13 @@ import { runDeckyCleanup } from "./platform/decky/decky-cleanup";
 import { definePlugin } from "@decky/api";
 import { DeckyBootstrap } from "@platform/decky/bootstrap";
 import { DeckyCompactSession } from "@platform/decky/decky-compact-session";
-import { removeDeckyCompactCancelBridges } from "@platform/decky/decky-full-screen-cancel-bridge";
+import { removeDeckyCompactCancelBridges } from "@platform/decky/decky-compact-cancel-bridge";
 import { resetDeckyCompactNavigation } from "@platform/decky/decky-compact-navigation";
 import { resetDeckyCompactAchievementPageState } from "@platform/decky/decky-compact-achievement-page-state";
 import { ensureDeckyGamePageAchievementRoutePatchRegistered } from "@platform/decky/decky-game-page-achievement-bubble";
 import { ensureDeckyNativeSteamAchievementsRegistered } from "@platform/decky/decky-native-steam-achievements";
-import { registerDeckyPsnSignInRoute } from "@platform/decky/providers/playstation/browser-sign-in";
-import {
-  closeDeckyFullScreenSettingsOnDismount,
-  clearDeckyCompactOriginFullScreenSession,
-  openDeckyUpdatesFromNotification,
-  registerDeckyFullScreenRoutes,
-} from "@platform/decky/decky-navigation";
+import { cancelDeckyPsnSignIn } from "@platform/decky/providers/playstation/browser-sign-in";
+import { openDeckyUpdatesFromNotification } from "@platform/decky/decky-navigation";
 import {
   installAchievementCompanionRuntimeDebug,
   removeAchievementCompanionRuntimeDebug,
@@ -58,8 +53,6 @@ export default definePlugin(() => {
     () => { installAchievementCompanionRuntimeDebug(); return removeAchievementCompanionRuntimeDebug; },
     ensureDeckyGamePageAchievementRoutePatchRegistered,
     ensureDeckyNativeSteamAchievementsRegistered,
-    registerDeckyFullScreenRoutes,
-    registerDeckyPsnSignInRoute,
     () => initializeDeckyUpdateSystem(openDeckyUpdatesFromNotification),
   ]) {
     try { cleanups.push(register()); }
@@ -88,11 +81,10 @@ export default definePlugin(() => {
       disposed = true;
       runDeckyCleanup([
         clearAchievementCompanionThemes,
-        closeDeckyFullScreenSettingsOnDismount,
+        cancelDeckyPsnSignIn,
         removeDeckyCompactCancelBridges,
         resetDeckyCompactNavigation,
         resetDeckyCompactAchievementPageState,
-        clearDeckyCompactOriginFullScreenSession,
         ...cleanups.reverse(),
       ]);
     },

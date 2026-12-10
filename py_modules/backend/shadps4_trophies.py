@@ -504,6 +504,7 @@ def load_shadps4_shortcut_trophies(
   app_id: str, steam_id64: str, *, home: Path, diagnose: Callable[[str], None] | None = None,
   toast_revision: str | None = None,
   configure_popup: Callable[[Path, str], str] | None = None,
+  allow_shared_popup_mute: bool = False,
 ) -> dict[str, Any]:
   """Read a verified installed PS4 game's local trophies for the selected Steam shortcut."""
   if not re.fullmatch(r"[0-9]{10}", app_id) or not 1 << 31 <= int(app_id) < 1 << 32:
@@ -531,6 +532,9 @@ def load_shadps4_shortcut_trophies(
       if popup is None or _find_shortcut(home, account_id, int(app_id)) != shortcut:
         return {"status": "unavailable"}
       path, kind, disabled = popup
+      # A newly installed nightly can still be launching with old JSON keys.
+      if kind == "shadps4" and allow_shared_popup_mute:
+        return {"status": configure_popup(path, "shadps4-compat")}
       return {"status": "ready" if disabled else configure_popup(path, kind)}
     stage = "game-trophy-set"
     game_sets = _game_trophy_sets(game)

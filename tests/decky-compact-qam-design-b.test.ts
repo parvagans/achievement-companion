@@ -29,6 +29,13 @@ test("short and missing-art recommendations reserve no description or image spac
   }
 });
 
+test("RA Home keeps the recommendation description alongside its art, title and label", () => {
+  const html = renderToStaticMarkup(createElement(DeckyCompactUpNextContent, {
+    homeDensity: true, label: "UP NEXT", achievement: { title: "Win", description: "Finish the race.", badgeImageUrl: "badge.png" },
+  }));
+  assert.match(html, /<strong[^>]*>Win<\/strong><span data-ac-up-next-description[^>]*>Finish the race\.<\/span><\/div><\/div>$/u);
+});
+
 test("unavailable Up Next controls restore to the surviving list without stealing other section focus", () => {
   const saved = { kind: "up-next", gameId: "1", control: "pin" as const };
   assert.equal(shouldRestoreCompactUpNextToAchievements(saved, "1", []), false);
@@ -39,6 +46,8 @@ test("unavailable Up Next controls restore to the surviving list without stealin
     assert.equal(shouldRestoreCompactUpNextToAchievements({ kind }, "1", ["pin", "recommendation"]), false);
   }
   assert.equal(shouldRestoreCompactUpNextToAchievements({ ...saved, control: "options" }, "1", ["pin"]), false);
+  assert.equal(shouldRestoreCompactUpNextToAchievements({ ...saved, control: "game" }, "1", []), false);
+  assert.equal(shouldRestoreCompactUpNextToAchievements({ ...saved, control: "game" }, "2", []), true);
 });
 
 test("both providers keep profile navigation outside the nullable game card", () => {
@@ -47,9 +56,11 @@ test("both providers keep profile navigation outside the nullable game card", ()
     assert.ok(source.indexOf("<DeckyCompactProfileHeader") < source.indexOf("<DeckyCompactUpNextCard"));
     assert.doesNotMatch(source, /function ProfileCard|title="Profile"/u);
     assert.match(source, /shouldRestoreCompactUpNextToAchievements\(saved, gameId, unavailableControls\)/u);
+    assert.match(source, /onOpenGame=\{onOpenGameDetail\}/u);
+    assert.match(source, /\.control === "game"[\s\S]*?initialHomeGameId/u);
   }
   const header = readFileSync("src/platform/decky/decky-compact-profile-header.tsx", "utf8");
-  assert.match(header, /minHeight: 38/u);
+  assert.match(header, /const actionSize = homeTitle === undefined \? 38 : 44/u);
   assert.doesNotMatch(header, /\{identity.displayName\}<\//u);
   const card = readFileSync("src/platform/decky/decky-compact-up-next-card.tsx", "utf8");
   assert.match(card, /recommendationActionable \? Focusable : "div"/u);

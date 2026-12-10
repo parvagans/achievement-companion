@@ -2,7 +2,7 @@ import type { EmulatorToastMode } from "@core/settings";
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
 import { nativeSteamText as t } from "../../native-localization";
 import {
-  isEmulatorTrophyUnlock, startEmulatorAchievementToasts,
+  isEmulatorTrophyUnlock, selectTrophyCollectionCompletion, startEmulatorAchievementToasts,
 } from "../emulator-achievement-toast";
 import { showEmulatorConsoleToast } from "../emulator-toast-styles";
 
@@ -20,6 +20,7 @@ export function startRpcs3TrophyToasts(
     load: (viewer, _launch, revision) => callDeckyBackendMethod("get_rpcs3_achievement_toast_progress", {
       appid: String(appId), steamId64: viewer, useSavedDiscMatch: opticalDisc, revision: revision ?? "",
     }),
-    show: (unlock, isCurrent) => showEmulatorConsoleToast("rpcs3", { ...unlock, art: unlock.iconUrl }, isCurrent, mode),
+    selectCompletion: selectTrophyCollectionCompletion,
+    show: (unlock, isCurrent, completed) => showEmulatorConsoleToast("rpcs3", { ...unlock, art: unlock.iconUrl, completed }, isCurrent, mode),
   });
 }

@@ -15,6 +15,7 @@ import { getDeckyAccountRevision } from "./decky-account-revision";
 import { readDeckyProviderConfigs } from "./providers/provider-config-store";
 import { subscribeDeckyGameDetailPublication } from "./decky-game-detail-publication";
 import { openDeckyStandardModal, getDeckyStandardModalContentStyle, getDeckyStandardModalTabStyle } from "./decky-standard-modal";
+import { DeckyModalScroll, DeckyModalTabs } from "./decky-modal-scroll";
 import { openDeckyAchievementDetailModal } from "./decky-achievement-detail-modal";
 import { buildDeckyAchievementModalModel, type DeckyAchievementModalMetric, type DeckyAchievementModalModel } from "./decky-achievement-detail-modal-model";
 import { DeckyAchievementArtwork } from "./decky-achievement-artwork";
@@ -56,17 +57,13 @@ function ModalAction({ label, activate, onFocused, elementRef, preferredFocus = 
   useDeckyVisualFocusState(ref, setFocused);
   return <Focusable ref={(node) => { ref.current = node; elementRef?.(node); }} noFocusRing role="button" tabIndex={0} preferredFocus={preferredFocus} onOKActionDescription={label} onActivate={activate} onClick={activate}
     onGamepadFocus={() => { setFocused(true); onFocused?.(); }} onGamepadBlur={() => setFocused(false)}
-    style={{ minHeight: 38, padding: "0 10px", border: `1px solid ${theme.color.borderSubtle}`, borderRadius: theme.radius.small, background: theme.surface.contentStat, color: theme.color.textPrimary, fontSize: theme.type.fullscreen.metadata, display: "grid", placeItems: "center", ...(focused ? getQamCompactFocusControlStyle() : {}) }}>{label}</Focusable>;
+    style={{ minHeight: 38, padding: "0 10px", border: `1px solid ${theme.color.borderSubtle}`, borderRadius: theme.radius.small, background: theme.surface.contentStat, color: theme.color.textPrimary, fontSize: theme.type.roomy.metadata, display: "grid", placeItems: "center", ...(focused ? getQamCompactFocusControlStyle() : {}) }}>{label}</Focusable>;
 }
 
 function NativeModalAction({ label, activate, elementRef, onFocused }: ModalActionProps): JSX.Element {
   return <DialogButton ref={elementRef} onClick={activate} onGamepadFocus={() => onFocused?.()} onOKActionDescription={label}
     style={{ flex: "0 0 auto", width: "auto", minWidth: 0, minHeight: 36, padding: "0 12px", whiteSpace: "nowrap" }}>{label}</DialogButton>;
 }
-
-const nativeTabStyle: CSSProperties = {
-  flex: "1 1 0", minHeight: 38, display: "grid", placeItems: "center", padding: "0 8px", textAlign: "center",
-};
 
 export function PinnedAchievementsContent({ initialProvider, focusGameId, focusCloseButton, onDetails, resolveNativeTarget, onOpenNative, native = false, locale = "en" }: {
   initialProvider: string; focusGameId?: string; focusCloseButton: () => boolean;
@@ -94,7 +91,7 @@ export function PinnedAchievementsContent({ initialProvider, focusGameId, focusC
   const metadataRef = useRef(metadata);
   metadataRef.current = metadata;
   const root = useRef<HTMLDivElement>(null);
-  const viewport = useRef<HTMLDivElement>(null);
+  const viewport = useRef<HTMLElement>(null);
   const controls = useRef(new Map<string, HTMLDivElement>());
   const pendingFocus = useRef<string | undefined>(focusGameId);
   const [focusedTab, setFocusedTab] = useState<string>();
@@ -163,25 +160,35 @@ export function PinnedAchievementsContent({ initialProvider, focusGameId, focusC
   const move = (event: GamepadEvent, node: HTMLElement | undefined): void => {
     if (node && takeDeckySteamGamepadFocus(node)) { event.preventDefault(); event.stopPropagation(); }
   };
+  const tabs = providers.map(id => ({
+    id,
+    label: `${id === "steam" ? "Steam" : "RetroAchievements"} (${pins.filter(pin => pin.providerId === id).length})`,
+  }));
+  const moveFromTab = (event: GamepadEvent, index: number): void => {
+    if (event.detail.button === GamepadButton.DIR_LEFT) move(event, controls.current.get(`tab:${providers[index - 1]}`));
+    if (event.detail.button === GamepadButton.DIR_RIGHT) move(event, controls.current.get(`tab:${providers[index + 1]}`));
+    if (event.detail.button === GamepadButton.DIR_DOWN) {
+      if (visible.length) move(event, controls.current.get(entryKey(visible[0]!)));
+      else if (focusCloseButton()) { event.preventDefault(); event.stopPropagation(); }
+    }
+  };
+  const setTabButton = (id: string, button: HTMLDivElement | null): void => {
+    if (button) controls.current.set(`tab:${id}`, button);
+    else controls.current.delete(`tab:${id}`);
+  };
   const Action = native ? NativeModalAction : ModalAction;
-  return <div ref={root} data-ac-pinned-modal data-ac-native-pinned-modal={native || undefined} style={{ ...getDeckyStandardModalContentStyle(), ...(!native ? { fontFamily: theme.type.fontFamily, fontSize: theme.type.fullscreen.body, color: theme.color.textPrimary } : {}) }}>
-    {!native ? <style>{`[data-ac-pinned-modal]:not([data-ac-native-pinned-modal]) [data-ac-pinned-list]::-webkit-scrollbar { width:8px; } [data-ac-pinned-modal]:not([data-ac-native-pinned-modal]) [data-ac-pinned-list]::-webkit-scrollbar-track { background:${theme.surface.progressTrack}; } [data-ac-pinned-modal]:not([data-ac-native-pinned-modal]) [data-ac-pinned-list]::-webkit-scrollbar-thumb { background:${theme.color.accent}; border-radius:${theme.radius.pill}px; }`}</style> : null}
-    {providers.length > 1 ? <Focusable role="tablist" flow-children="left-right" noFocusRing tabIndex={-1} style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-      {providers.map((id, index) => <Focusable key={id} role="tab" aria-selected={active === id} noFocusRing={!native} tabIndex={0} preferredFocus={id === active}
-        ref={(node) => { if (node) controls.current.set(`tab:${id}`, node); }}
+  return <div ref={root} data-ac-pinned-modal data-ac-native-pinned-modal={native || undefined} style={{ ...getDeckyStandardModalContentStyle(), ...(!native ? { fontFamily: theme.type.fontFamily, fontSize: theme.type.roomy.body, color: theme.color.textPrimary } : {}) }}>
+    {providers.length > 1 && (native
+      ? <DeckyModalTabs label={translate("pinnedAchievements")} tabs={tabs} active={active} onSelect={setChosen}
+        onFocusTab={setChosen} onDirection={moveFromTab} setButton={setTabButton} />
+      : <Focusable role="tablist" flow-children="left-right" noFocusRing tabIndex={-1} style={{ display: "flex", gap: "0.5rem", marginBottom: "0.5rem" }}>
+      {tabs.map(({ id, label }, index) => <Focusable key={id} role="tab" aria-selected={active === id} noFocusRing tabIndex={0} preferredFocus={id === active}
+        ref={node => setTabButton(id, node)}
         onActivate={() => setChosen(id)} onClick={() => setChosen(id)} onGamepadFocus={() => { setFocusedTab(id); setChosen(id); }} onGamepadBlur={() => setFocusedTab(undefined)}
-        onGamepadDirection={(event) => {
-          if (event.detail.button === GamepadButton.DIR_LEFT) move(event, controls.current.get(`tab:${providers[index - 1]}`));
-          if (event.detail.button === GamepadButton.DIR_RIGHT) move(event, controls.current.get(`tab:${providers[index + 1]}`));
-          if (event.detail.button === GamepadButton.DIR_DOWN) {
-            if (visible.length) move(event, controls.current.get(entryKey(visible[0]!)));
-            else if (focusCloseButton()) { event.preventDefault(); event.stopPropagation(); }
-          }
-        }}
-        style={native ? { ...nativeTabStyle, background: active === id ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.06)", borderBottom: `2px solid ${active === id ? "currentColor" : "transparent"}` }
-          : { ...getDeckyStandardModalTabStyle(), whiteSpace: "nowrap", background: active === id ? theme.surface.selectedContentStat : theme.surface.contentStat, ...(focusedTab === id ? getQamCompactFocusControlStyle() : {}) }}>{id === "steam" ? "Steam" : "RetroAchievements"} ({pins.filter((pin) => pin.providerId === id).length})</Focusable>)}
-    </Focusable> : null}
-    <div ref={viewport} data-ac-pinned-list role="tabpanel" onScroll={measureVisible} style={{ height: 220, maxHeight: native ? "calc(100vh - 164px)" : undefined, overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain", scrollbarGutter: "stable" }}>
+        onGamepadDirection={event => moveFromTab(event, index)}
+        style={{ ...getDeckyStandardModalTabStyle(), whiteSpace: "nowrap", background: active === id ? theme.surface.selectedContentStat : theme.surface.contentStat, ...(focusedTab === id ? getQamCompactFocusControlStyle() : {}) }}>{label}</Focusable>)}
+    </Focusable>)}
+    <DeckyModalScroll kind="pinned-achievements" viewportRef={viewport} onViewportChange={measureVisible}>
       {active === "steam" && steamIndex?.complete === false && visible.length === 0 ? <div style={{ padding: 12 }}>{translate("loadingSteamPins")}</div>
         : visible.length === 0 ? <div style={{ padding: 12, lineHeight: 1.4 }}><strong>{translate("noPins")}</strong><p>{translate("pinHelp")}</p></div> : visible.map((pin, index) => {
         const state = metadata[key(pin)];
@@ -228,7 +235,7 @@ export function PinnedAchievementsContent({ initialProvider, focusGameId, focusC
           </Focusable>
         } />;
       })}
-    </div>
+    </DeckyModalScroll>
   </div>;
 }
 
@@ -317,7 +324,7 @@ export function openDeckyNativePinnedAchievementsModal(args: OpenArgs & {
   const locale = args.locale ?? readNativeSteamLocale();
   const closeLabel = t("close", undefined, locale);
   let handoff = false;
-  openDeckyStandardModal({ title: t("pinnedAchievements", undefined, locale), closeLabel, viewportSafe: true, stabilizeCloseFocus: true,
+  openDeckyStandardModal({ title: t("pinnedAchievements", undefined, locale), closeLabel, viewportSafe: true, fitSteamContent: true, stabilizeCloseFocus: true,
     renderContent: (closeModal, focusCloseButton) => <PinnedAchievementsContent native locale={locale} initialProvider={args.providerId}
       {...(args.focusGameId ? { focusGameId: args.focusGameId } : {})} focusCloseButton={focusCloseButton}
       resolveNativeTarget={args.resolveNativeTarget}
@@ -350,6 +357,7 @@ export function openDeckyNativePinnedAchievementsModal(args: OpenArgs & {
 }
 
 export function openDeckyPinnedAchievementsModal(args: OpenArgs): void {
+  const locale = readNativeSteamLocale();
   let handoff = false;
   const openGame = (pin: SavedPinnedAchievement, snapshot: GameDetailSnapshot): void => {
     const origin = readDeckyCompactNavigation();
@@ -369,8 +377,9 @@ export function openDeckyPinnedAchievementsModal(args: OpenArgs): void {
     try { setDeckyCompactNavigation({ kind: "game", providerId: pin.providerId, gameId: pin.gameId, gameTitle: snapshot.game.title }); }
     catch (error) { unsubscribe(); throw error; }
   };
-  openDeckyStandardModal({ title: "Pinned Achievements", stabilizeCloseFocus: true, viewportSafe: true, preserveCompactSession: true,
-    renderContent: (closeModal, focusCloseButton) => <PinnedAchievementsContent initialProvider={args.providerId} {...(args.focusGameId ? { focusGameId: args.focusGameId } : {})} focusCloseButton={focusCloseButton}
+  openDeckyStandardModal({ title: t("pinnedAchievements", undefined, locale), closeLabel: t("close", undefined, locale),
+    stabilizeCloseFocus: true, viewportSafe: true, fitSteamContent: true, preserveCompactSession: true,
+    renderContent: (closeModal, focusCloseButton) => <PinnedAchievementsContent native locale={locale} initialProvider={args.providerId} {...(args.focusGameId ? { focusGameId: args.focusGameId } : {})} focusCloseButton={focusCloseButton}
       onDetails={(pin, snapshot) => {
         if (!currentAccount(pin)) return;
         handoff = true;

@@ -12,7 +12,7 @@ test("standard modal exposes its existing native Close action without adding ano
     createElement, createRef, ConfirmModal: "native-confirm",
     takeDeckySteamGamepadFocus: (target: unknown) => { targets.push(target); return target !== undefined; },
     showModal: (element: unknown) => { shown = element; return { Close: () => { closes++; } }; },
-    registerDeckyFullscreenPopupCancel: () => () => { unregisters++; },
+    registerDeckyPopupCancel: () => () => { unregisters++; },
   });
   openDeckyStandardModal({ title: "Pinned Achievements", renderContent: (_close: unknown, focus: () => boolean) => { focusClose = focus; return "notes"; } });
   assert.equal(shown.type, "native-confirm");
@@ -41,4 +41,56 @@ test("achievement details use the shared native modal shell", async () => {
   assert.match(shell, /bHideMainWindowForPopouts: false/u);
   assert.match(shell, /min\(100%, 780px\)/u);
   assert.match(achievement, /openDeckyStandardModal\(/u);
+  const pending: Array<{
+    fitSteamContent: boolean;
+    viewportSafe: boolean;
+    preserveCompactSession: boolean;
+    onClose: () => void;
+    renderContent: (close: () => void, focusClose: () => boolean) => { props: { focusCloseButton: () => boolean; onViewGame?: () => void } };
+  }> = [];
+  const { openDeckyAchievementDetailModal } = await components("decky-achievement-detail-modal.tsx", ["openDeckyAchievementDetailModal"], {
+    createElement, t: (key: string) => key, AchievementModalContent: "details",
+    openDeckyStandardModal: (options: (typeof pending)[number]) => pending.push(options),
+  });
+  const navigation: string[] = [];
+  const args = { providerId: "retroachievements", gameId: "1", achievementId: "2", compactContext: {
+    onDismiss: () => navigation.push("restore"),
+    onViewGame: () => navigation.push("game"),
+  } };
+  openDeckyAchievementDetailModal(args);
+  const [detail] = pending;
+  assert.ok(detail?.fitSteamContent && detail.viewportSafe && detail.preserveCompactSession);
+  detail.onClose();
+  assert.deepEqual(navigation, ["restore"]);
+  openDeckyAchievementDetailModal(args);
+  const next = pending[1]!;
+  const focusClose = () => true;
+  const content = next.renderContent(() => { navigation.push("close"); next.onClose(); }, focusClose);
+  assert.equal(content.props.focusCloseButton, focusClose);
+  content.props.onViewGame?.();
+  content.props.onViewGame?.();
+  assert.deepEqual(navigation, ["restore", "close", "game"]);
+});
+
+test("achievement description scroll hands directional input back at its edges", async () => {
+  let sounds = 0;
+  const { scrollDetailRegion } = await components("decky-achievement-detail-modal.tsx", ["scrollDetailRegion"], {
+    GamepadButton: { DIR_UP: 9, DIR_DOWN: 10 },
+    playDeckySteamNavigationSound: () => { sounds++; },
+  });
+  const viewport = { scrollHeight: 180, clientHeight: 100, scrollTop: 0 };
+  let consumed = 0;
+  const press = (button: number) => scrollDetailRegion({ detail: { button }, preventDefault: () => { consumed++; },
+    stopPropagation: () => {} }, viewport);
+  assert.equal(press(9), false);
+  assert.equal(press(10), true);
+  assert.equal(viewport.scrollTop, 42);
+  assert.equal(press(10), true);
+  assert.equal(viewport.scrollTop, 80);
+  assert.equal(press(10), false);
+  assert.equal(press(9), true);
+  assert.equal(press(9), true);
+  assert.equal(press(9), false);
+  assert.equal(consumed, 4);
+  assert.equal(sounds, 4);
 });

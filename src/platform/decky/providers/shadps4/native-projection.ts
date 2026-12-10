@@ -7,6 +7,7 @@ import type {
   NativeSteamAchievementSet,
 } from "../../decky-native-steam-achievement-queries";
 import type { NativeSteamAchievement, NativeSteamAchievements } from "../../decky-native-steam-achievement-types";
+import { withNativeHiddenAchievementDetails } from "../../decky-native-hidden-achievement-data";
 
 const TITLE_ID_PATTERN = /^CUSA[0-9]{5}$/u;
 const TROPHY_ID_PATTERN = /^NPWR([0-9]{5})_([0-9]{2}):(0|[1-9][0-9]{0,2})$/u;
@@ -75,6 +76,8 @@ function parseTrophy(trophy: unknown) {
     flCurrentProgress: unlocked ? 1 : 0,
     flMaxProgress: 1,
   };
+  withNativeHiddenAchievementDetails(row, trophy["hiddenDetails"], typeof iconUrl === "string" ? iconUrl : undefined,
+    grade === "unknown" ? undefined : grade);
   return { id, row, iconBytes, groupId: groupId ?? BASE_GAME_GROUP_ID, groupTitle, setTitle, platinumEarned: unlocked && grade === "platinum" };
 }
 

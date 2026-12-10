@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { ProviderId } from "@core/domain";
+import type { SteamGamesFilter } from "./decky-steam-games-data";
 
 /**
  * Active-plugin-session navigation for Decky's compact/QAM surface. It deliberately
@@ -14,12 +15,26 @@ export interface DeckyCompactProviderDashboardDestination {
   readonly providerId: ProviderId;
 }
 
-export type DeckyCompactAchievementParent = "provider-dashboard" | "game" | "achievement-list";
+export interface DeckyCompactAllGamesDestination {
+  readonly kind: "all-games";
+  readonly providerId: "steam" | "retroachievements";
+  readonly initialFilter?: SteamGamesFilter;
+  readonly initialPlatform?: string;
+}
+
+export type DeckyCompactAchievementParent = "provider-dashboard" | "game" | "achievement-list" | "achievement-history";
+
+export interface DeckyCompactHistoryDestination {
+  readonly kind: "achievement-history";
+  readonly providerId: ProviderId;
+}
 
 export interface DeckyCompactAchievementReturnDestination {
   readonly achievementId: string;
   readonly parent: DeckyCompactAchievementParent;
   readonly achievementListParent?: "game" | "provider-dashboard";
+  readonly fromAllGames?: true;
+  readonly returnToParentGame?: DeckyCompactGameDestination;
 }
 
 export interface DeckyCompactGameDestination {
@@ -28,11 +43,15 @@ export interface DeckyCompactGameDestination {
   readonly gameId: string;
   /** Presentation metadata from the selected row; it is not a second state owner. */
   readonly gameTitle: string;
+  readonly fromAllGames?: true;
+  readonly returnToParentGame?: DeckyCompactGameDestination;
   /** Preserve the originating achievement detail when its game context is opened. */
   readonly returnToAchievement?: DeckyCompactAchievementReturnDestination;
   /** Preserve the originating achievement list when View Game is used from a modal. */
   readonly returnToAchievementList?: {
     readonly parent: "game" | "provider-dashboard";
+    readonly fromAllGames?: true;
+    readonly returnToParentGame?: DeckyCompactGameDestination;
   };
 }
 
@@ -43,6 +62,8 @@ export interface DeckyCompactAchievementListDestination {
   /** Presentation metadata from the selected game; it is not a second data owner. */
   readonly gameTitle: string;
   readonly parent: "game" | "provider-dashboard";
+  readonly fromAllGames?: true;
+  readonly returnToParentGame?: DeckyCompactGameDestination;
 }
 
 export interface DeckyCompactAchievementDestination {
@@ -53,6 +74,8 @@ export interface DeckyCompactAchievementDestination {
   readonly gameTitle: string;
   readonly parent: DeckyCompactAchievementParent;
   readonly achievementListParent?: "game" | "provider-dashboard";
+  readonly fromAllGames?: true;
+  readonly returnToParentGame?: DeckyCompactGameDestination;
 }
 
 export interface DeckyCompactSettingsDestination {
@@ -60,14 +83,18 @@ export interface DeckyCompactSettingsDestination {
   readonly providerId: ProviderId;
 }
 
-export type DeckyNativeProviderMenuDestination =
-  | { readonly kind: "provider-menu"; readonly page: "hub"; readonly returnFocus?: "appearance" | "updates" }
-  | { readonly kind: "provider-menu"; readonly page: "appearance" | "updates" };
+export type DeckyNativeProviderMenuDestination = {
+  readonly kind: "provider-menu";
+  readonly page: "hub";
+  readonly returnFocus?: "plugin-settings";
+};
 
 export type DeckyCompactNavigationDestination =
   | { readonly kind: "provider-chooser" }
   | DeckyNativeProviderMenuDestination
   | DeckyCompactProviderDashboardDestination
+  | DeckyCompactAllGamesDestination
+  | DeckyCompactHistoryDestination
   | DeckyCompactGameDestination
   | DeckyCompactAchievementListDestination
   | DeckyCompactAchievementDestination
@@ -84,7 +111,8 @@ export function buildDeckyCompactAchievementModalGameDestination(
   const returnToAchievementList = origin.kind === "achievement-list"
     && origin.providerId === target.providerId
     && origin.gameId === target.gameId
-    ? { parent: origin.parent }
+    ? { parent: origin.parent, ...(origin.fromAllGames ? { fromAllGames: true as const } : {}),
+      ...(origin.returnToParentGame ? { returnToParentGame: origin.returnToParentGame } : {}) }
     : undefined;
   return {
     kind: "game",
@@ -132,14 +160,15 @@ export function getDeckyCompactParentDestination(
     case "provider-chooser":
       return undefined;
     case "provider-menu":
-      return destination.page === "hub"
-        ? providerChooser
-        : { kind: "provider-menu", page: "hub", returnFocus: destination.page };
+      return providerChooser;
     case "provider-dashboard":
       return providerChooser;
     case "settings":
+    case "all-games":
+    case "achievement-history":
       return { kind: "provider-dashboard", providerId: destination.providerId };
     case "game":
+      if (destination.returnToParentGame !== undefined) return destination.returnToParentGame;
       if (destination.returnToAchievement !== undefined) {
         return {
           kind: "achievement",
@@ -151,6 +180,8 @@ export function getDeckyCompactParentDestination(
           ...(destination.returnToAchievement.achievementListParent !== undefined
             ? { achievementListParent: destination.returnToAchievement.achievementListParent }
             : {}),
+          ...(destination.returnToAchievement.fromAllGames ? { fromAllGames: true } : {}),
+          ...(destination.returnToAchievement.returnToParentGame ? { returnToParentGame: destination.returnToAchievement.returnToParentGame } : {}),
         };
       }
       if (destination.returnToAchievementList !== undefined) {
@@ -160,7 +191,12 @@ export function getDeckyCompactParentDestination(
           gameId: destination.gameId,
           gameTitle: destination.gameTitle,
           parent: destination.returnToAchievementList.parent,
+          ...(destination.returnToAchievementList.fromAllGames ? { fromAllGames: true } : {}),
+          ...(destination.returnToAchievementList.returnToParentGame ? { returnToParentGame: destination.returnToAchievementList.returnToParentGame } : {}),
         };
+      }
+      if (destination.fromAllGames && (destination.providerId === "steam" || destination.providerId === "retroachievements")) {
+        return { kind: "all-games", providerId: destination.providerId };
       }
       return { kind: "provider-dashboard", providerId: destination.providerId };
     case "achievement-list":
@@ -171,6 +207,8 @@ export function getDeckyCompactParentDestination(
           providerId: destination.providerId,
           gameId: destination.gameId,
           gameTitle: destination.gameTitle,
+          ...(destination.fromAllGames ? { fromAllGames: true } : {}),
+          ...(destination.returnToParentGame ? { returnToParentGame: destination.returnToParentGame } : {}),
         };
     case "achievement":
       if (destination.parent === "provider-dashboard") {
@@ -183,13 +221,20 @@ export function getDeckyCompactParentDestination(
           gameId: destination.gameId,
           gameTitle: destination.gameTitle,
           parent: destination.achievementListParent ?? "game",
+          ...(destination.fromAllGames ? { fromAllGames: true } : {}),
+          ...(destination.returnToParentGame ? { returnToParentGame: destination.returnToParentGame } : {}),
         };
+      }
+      if (destination.parent === "achievement-history") {
+        return { kind: "achievement-history", providerId: destination.providerId };
       }
       return {
         kind: "game",
         providerId: destination.providerId,
         gameId: destination.gameId,
         gameTitle: destination.gameTitle,
+        ...(destination.fromAllGames ? { fromAllGames: true } : {}),
+        ...(destination.returnToParentGame ? { returnToParentGame: destination.returnToParentGame } : {}),
       };
   }
 }
@@ -211,9 +256,9 @@ export function shouldRequestDeckyCompactDashboardFocusRestore(
   previous: DeckyCompactNavigationDestination,
   current: DeckyCompactNavigationDestination,
 ): boolean {
-  return previous.kind === "achievement-list"
-    && previous.parent === "provider-dashboard"
-    && current.kind === "provider-dashboard"
+  return current.kind === "provider-dashboard"
+    && (previous.kind === "all-games" || previous.kind === "game" || previous.kind === "achievement-history"
+      || (previous.kind === "achievement-list" || previous.kind === "achievement") && previous.parent === "provider-dashboard")
     && previous.providerId === current.providerId;
 }
 
@@ -221,7 +266,7 @@ export function shouldRequestDeckyCompactGameFocusRestore(
   previous: DeckyCompactNavigationDestination,
   current: DeckyCompactNavigationDestination,
 ): boolean {
-  return previous.kind === "achievement-list"
+  return (previous.kind === "achievement-list" || previous.kind === "achievement")
     && previous.parent === "game"
     && current.kind === "game"
     && previous.providerId === current.providerId

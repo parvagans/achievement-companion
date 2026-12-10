@@ -34,7 +34,6 @@ import {
   filterRetroAchievementsUnlocksByMode,
   getRetroAchievementsPlayedGameProgress,
   getRetroAchievementsProfileOverviewMetrics,
-  getRetroAchievementsProfileRanks,
   sortRetroAchievementsUnlocksNewestFirst,
 } from "../src/platform/decky/decky-retroachievements-compact-profile-model";
 import {
@@ -83,32 +82,13 @@ function createUnlock(mode: "hardcore" | "softcore", unlockedAt: number): Recent
 
 test("RetroAchievements presentation preferences migrate with useful defaults", () => {
   const migrated = normalizeAchievementCompanionSettings({});
-  assert.equal(migrated.retroAchievementsRankDisplay, "site");
   assert.equal(migrated.retroAchievementsAchievementMode, "both");
   assert.equal(migrated.retroAchievementsCompactActivityCalendarWeeks, 8);
-  assert.equal(migrated.retroAchievementsFullscreenActivityCalendarWeeks, 12);
   assert.equal(normalizeAchievementCompanionSettings({ retroAchievementsCompactActivityCalendarWeeks: 6 }).retroAchievementsCompactActivityCalendarWeeks, 6);
-  assert.equal(normalizeAchievementCompanionSettings({ retroAchievementsFullscreenActivityCalendarWeeks: 10 }).retroAchievementsFullscreenActivityCalendarWeeks, 10);
   assert.equal(normalizeAchievementCompanionSettings({ retroAchievementsCompactActivityCalendarWeeks: 5 }).retroAchievementsCompactActivityCalendarWeeks, 8);
-  assert.equal(normalizeAchievementCompanionSettings({ retroAchievementsRankDisplay: "casual" }).retroAchievementsRankDisplay, "casual");
-  assert.equal(normalizeAchievementCompanionSettings({ retroAchievementsRankDisplay: "both" }).retroAchievementsRankDisplay, "site");
+  assert.equal("retroAchievementsRankDisplay" in normalizeAchievementCompanionSettings({ retroAchievementsRankDisplay: "casual" }), false);
   assert.equal(normalizeAchievementCompanionSettings({ retroAchievementsAchievementMode: "softcore" }).retroAchievementsAchievementMode, "softcore");
   assert.equal(normalizeAchievementCompanionSettings({ retroAchievementsAchievementMode: "none" }).retroAchievementsAchievementMode, "both");
-});
-
-test("profile rank display uses available ranks and reflows for each preference", () => {
-  const profile = createProfile();
-  assert.deepEqual(getRetroAchievementsProfileRanks(profile, "site"), [{ kind: "site", label: "Site Rank", value: `#${Number(12345).toLocaleString()}` }]);
-  assert.deepEqual(getRetroAchievementsProfileRanks(profile, "casual"), [{ kind: "casual", label: "Casual Rank", value: `#${Number(8421).toLocaleString()}` }]);
-  assert.deepEqual(
-    getRetroAchievementsProfileRanks(createProfile(profile.metrics.filter(({ key }) => key !== "casual-rank")), "casual"),
-    [{ kind: "casual", label: "Casual Rank", value: "Requires 250 points" }],
-  );
-  assert.deepEqual(
-    getRetroAchievementsProfileRanks(createProfile(profile.metrics.filter(({ key }) => !["casual-rank", "softcore-points"].includes(key))), "casual"),
-    [],
-  );
-  assert.deepEqual(getRetroAchievementsProfileRanks(profile, "casual").slice(0, 1).map(({ value }) => value), [`#${Number(8421).toLocaleString()}`]);
 });
 
 test("overview metrics honor Hardcore, Softcore, and Both without inventing missing values", () => {
@@ -117,6 +97,25 @@ test("overview metrics honor Hardcore, Softcore, and Both without inventing miss
   assert.deepEqual(getRetroAchievementsProfileOverviewMetrics(profile, "softcore").map(({ key }) => key), ["softcore-points", "retro-points", "ratio"]);
   assert.deepEqual(getRetroAchievementsProfileOverviewMetrics(profile, "both").map(({ key }) => key), ["hardcore-points", "softcore-points", "retro-points", "ratio"]);
   assert.equal(getRetroAchievementsProfileOverviewMetrics(createProfile([{ key: "retro-ratio", label: "Ratio", value: "2.33" }]), "hardcore").length, 1);
+});
+
+test("QAM Stats localizes exact RetroAchievements values and details for each supported locale", () => {
+  const profile = createProfile();
+  for (const locale of ["en", "de", "es", "pl", "ru"] as const) {
+    const [hardcore, softcore, points, ratio] = getRetroAchievementsProfileOverviewMetrics(profile, "both", locale);
+    const number = new Intl.NumberFormat(locale);
+    assert.equal(hardcore?.value, number.format(4817));
+    assert.equal(softcore?.value, number.format(160));
+    assert.ok(hardcore?.detail?.includes(number.format(80)));
+    assert.ok(softcore?.detail?.includes(number.format(20)));
+    assert.equal(points?.label, "RetroPoints");
+    assert.equal(points?.value, number.format(11205));
+    assert.equal(ratio?.value, number.format(2.33));
+    if (locale !== "en") {
+      assert.notEqual(hardcore?.label, "Hardcore points");
+      assert.notEqual(hardcore?.detail, "Unlocked: 80");
+    }
+  }
 });
 
 test("RA compact overview renders points and ratio as text without decorative icons", async () => {
@@ -185,7 +184,7 @@ test("recent activity focus identifies separate unlock events for the same achie
 
 test("RA compact completion label describes achievements, not library ownership", async () => {
   const source = await readFile(new URL("../src/platform/decky/decky-retroachievements-compact-profile.tsx", import.meta.url), "utf8");
-  assert.match(source, /<span style=\{raRecipes\.compactProfile\.progressLabel\}>Achievement Completion<\/span>/u);
+  assert.match(source, /style=\{raRecipes\.compactProfile\.progressLabel\}>\{nativeTheme \? "Achievement Completion" : t\("qamRaAchievementCompletion"\)\}/u);
   assert.doesNotMatch(source, /Library Completion/u);
 });
 
@@ -273,27 +272,23 @@ test("RA QAM loading, focus scrolling, and calendar controls follow Steam compac
   assert.match(bootstrapSource, /if \(forceRefresh\) \{[\s\S]*dashboardForceRefreshNextLoad\.current = true;[\s\S]*activityCalendarForceRefreshNextLoad\.current = true;/u);
   assert.doesNotMatch(bootstrapSource, /loadDeckyActivityCalendarState\(providerId, \{ forceRefresh \}\)/u);
   assert.match(bootstrapSource, /calendar data is hydrated from verified history during profile entry/u);
+  assert.match(profileSource, /<DeckyCompactCalendarSection providerId="retroachievements"/u);
+  assert.match(profileSource, /selectedDateGames\.map\(\(\{ game, unlockCount \}\) => <DeckyQamStatsGameRow/u);
   assert.match(resourcesSource, /export function claimDeckyCompactRetroAchievementsDashboardRefresh\(\)/u);
   assert.match(resourcesSource, /retroAchievementsDashboardRefreshClaimed = false/u);
   assert.match(bootstrapSource, /Loading RetroAchievements profile/u);
   assert.match(bootstrapSource, /isShowingRetroAchievementsCompactSettings=\{compactNavigation\.kind === "settings" && selectedProviderId === "retroachievements"\}/u);
   assert.match(bootstrapSource, /isShowingRetroAchievementsCompactSettings=\{isShowingRetroAchievementsCompactSettings\}/u);
   assert.doesNotMatch(bootstrapSource, /isShowingRetroAchievementsCompactSettings=\{providerId === "retroachievements" && isShowingSteamCompactSettings\}/u);
-  assert.match(settingsSource, /<DropdownItem[\s\S]*menuLabel="Rank Display"[\s\S]*<DropdownItem[\s\S]*menuLabel="Achievement Mode"/u);
-  const rankOptionsSource = settingsSource.slice(
-    settingsSource.indexOf("const RANK_DISPLAY_OPTIONS"),
-    settingsSource.indexOf("const ACHIEVEMENT_MODE_OPTIONS"),
-  );
-  assert.match(rankOptionsSource, /data: "site"/u);
-  assert.match(rankOptionsSource, /data: "casual"/u);
-  assert.doesNotMatch(rankOptionsSource, /data: "both"/u);
+  assert.match(settingsSource, /<DropdownItem[\s\S]*menuLabel=\{t\("qamAchievementMode"\)\}/u);
+  assert.doesNotMatch(settingsSource, /Rank Display|qamRankDisplay/u);
   assert.match(settingsSource, /registerCompactProviderCancelCallback\(surfaceRef\.current, onBack\)/u);
   assert.match(settingsSource, /autoFocus[\s\S]*preferredFocus/u);
   assert.doesNotMatch(settingsSource, /useQuickAccessVisible|requestDeckySteamGamepadFocusAfterMount/u);
   assert.match(profileSource, /scrollIntoView\(\{ block: "center", inline: "nearest" \}\)/u);
-  assert.match(profileSource, /<DeckyCompactProfileHeader[\s\S]*onActivate=\{onOpenProfile\}[\s\S]*targetProps=\{targetProps\(\{ kind: "profile" \}\)\}/u);
+  assert.match(profileSource, /<DeckyCompactProfileHeader[\s\S]*onActivate=\{\(\) => openStats\("profile"\)\}[\s\S]*targetProps=\{targetProps\(\{ kind: "profile" \}\)\}/u);
   assert.match(await readFile("src/platform/decky/decky-compact-profile-header.tsx", "utf8"), /scrollDeckyFocusTargetToTop/u);
-  assert.match(profileSource, /aria-label=\{model === undefined \? "RetroAchievements activity calendar unavailable" : `Activity calendar, \$\{status\}\. \$\{active \? "Press B to exit\." : "Press A to use\."\}`\}/u);
+  assert.ok(profileSource.includes('aria-label={model === undefined ? localized ? unavailable : "RetroAchievements activity calendar unavailable" : `${title}, ${status}. ${active ? exitLabel : enterLabel}.`}'));
   assert.match(profileSource, /data-ra-activity-calendar-day="true"[\s\S]*onGamepadDirection=\{handleCalendarDirection\}/u);
   assert.match(profileSource, /data-ra-activity-calendar-current=\{day === today \? "true" : "false"\}/u);
   assert.match(profileSource, /data-ra-activity-calendar-focused=\{day === focusDay \? "true" : "false"\}/u);
@@ -309,12 +304,11 @@ test("RA QAM loading, focus scrolling, and calendar controls follow Steam compac
   assert.doesNotMatch(raThemeSource, /from "\.\/steam-theme"/u);
   assert.match(raThemeSource, /getQamFocusStylesCss\("data-ac-ra-theme"\)/u);
   assert.doesNotMatch(raThemeSource, /data-ac-ra-theme="compact"\] \.Panel\.Focusable\.gpfocus/u);
-  assert.match(raThemeSource, /data-ac-ra-theme="fullscreen"\] \.Panel\.Focusable\.gpfocus/u);
   assert.match(raThemeSource, /getQamCompactFocusRingStyle\(focused\)/u);
   assert.match(profileSource, /onCancel=\{active \? exitCalendar : onCancel\}/u);
   assert.match(profileSource, /calendarLegendCell\(level\)/u);
   assert.doesNotMatch(profileSource, /calendarCell\(level, false, false\)/u);
-  assert.match(profileSource, /<div style=\{raRecipes\.compactProfile\.footer\}>\{refreshText\}<\/div>/u);
+  assert.match(profileSource, /<div data-ac-qam-home-footer=\{nativeTheme \? undefined : ""\} style=\{raRecipes\.compactProfile\.footer\}>\{refreshText\}<\/div>/u);
   assert.match(profileSource, /sortRetroAchievementsUnlocksNewestFirst\([\s\S]*filterRetroAchievementsUnlocksByMode/u);
   assert.match(profileSource, /wide=\{isSingleModeOverview && metric\.mode !== undefined\}/u);
   assert.match(profileSource, /<DeckyGameStatusIcon kind=\{kind\} size=\{25\}/u);
@@ -326,7 +320,7 @@ test("RA QAM loading, focus scrolling, and calendar controls follow Steam compac
   assert.equal(raRecipes.compactProfile.completionCard.display, "flex");
   assert.equal(raRecipes.gameIcon.frame(40, "mastered").borderRadius, raRecipes.compactProfile.rowArtwork.borderRadius);
   assert.equal(raRecipes.compactProfile.rowArtwork.width, raTheme.density.compact.artwork);
-  assert.match(recentAchievementRowSource, /badgeImageUrl !== undefined[\s\S]*size=\{40\}/u);
+  assert.match(recentAchievementRowSource, /badgeImageUrl !== undefined[\s\S]*size=\{homeDensity \? 44 : 40\}/u);
   assert.match(profileSource, /data-ra-profile-overview-focus="true"/u);
   assert.match(profileSource, /data-ra-profile-beaten-focus="true"/u);
   assert.match(raThemeSource, /@keyframes ac-ra-game-icon-tail/u);
@@ -418,7 +412,7 @@ test("compact primary actions use the standard compact focus ring", () => {
 });
 
 test("generic RA text and cards use shared foundations, with one compact Profile completion panel", () => {
-  for (const density of ["compact", "fullscreen"] as const) {
+  for (const density of ["compact", "roomy"] as const) {
     for (const role of ["hero", "heading", "title", "body", "metadata", "caption"] as const) {
       assert.deepEqual(raRecipes.text(density, role), steamRecipes.text(density, role));
     }

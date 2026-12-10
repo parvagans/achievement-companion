@@ -1,44 +1,179 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
+import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { readCompactCalendarExpanded, saveCompactCalendarExpanded } from "../src/platform/decky/decky-compact-calendar-preference";
 import { createGameOverviewPreferencesStore, enumeratePinnedAchievements } from "../src/platform/decky/decky-game-overview-preferences";
 import { createPinnedMetadataResolver, pinnedGamesNearViewport } from "../src/platform/decky/decky-pinned-achievements-model";
 import { loadLocalComponent } from "./helpers/render-decky-component";
 import type { GameDetailSnapshot } from "../src/core/domain";
 import { pinnedModalHarness } from "./helpers/pinned-modal-render";
+import { components } from "./helpers/decky-component-declarations";
 
-test("calendar is collapsed by default, persists per provider and tolerates unavailable storage", () => {
-  const values = new Map<string, string>();
-  const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
-  assert.equal(readCompactCalendarExpanded("steam", storage), false);
-  saveCompactCalendarExpanded("steam", true, storage);
-  assert.equal(readCompactCalendarExpanded("steam", storage), true);
-  assert.equal(readCompactCalendarExpanded("retroachievements", storage), false);
-  saveCompactCalendarExpanded("steam", false, storage);
-  assert.equal(readCompactCalendarExpanded("steam", storage), false);
-  assert.equal(readCompactCalendarExpanded("steam", { getItem: () => { throw Error(); } }), false);
+test("Quick Access browse rows move vertically and return to the selected filter", async () => {
+  const first = { matches: () => true };
+  const second = { matches: () => true };
+  const selectedFilter = {};
+  const marker = { matches: () => false };
+  const targets: unknown[] = [];
+  const root = { querySelector: (selector: string) => selector.includes("aria-checked") ? selectedFilter : undefined };
+  const { moveDeckyQamBrowseRowFocus } = await components("decky-qam-browse-ui.tsx", ["moveDeckyQamBrowseRowFocus"], {
+    GamepadButton: { DIR_UP: 9, DIR_DOWN: 10, DIR_LEFT: 11 },
+    takeDeckySteamGamepadFocus: (target: unknown) => { targets.push(target); return target !== undefined; },
+    playDeckySteamNavigationSound: () => {},
+    moveDeckyQamHomeFocusToTab: () => targets.push("Quick Access tabs"),
+    playDeckySteamNavigationSound: () => {},
+  });
+  const press = (button: number, siblings: object) => moveDeckyQamBrowseRowFocus({
+    detail: { button }, currentTarget: { ...siblings, closest: () => root }, preventDefault() {}, stopPropagation() {},
+  });
+  press(10, { nextElementSibling: second });
+  press(9, { previousElementSibling: first });
+  press(9, {});
+  press(10, { nextElementSibling: marker });
+  press(11, {});
+  assert.deepEqual(targets, [second, first, selectedFilter, undefined, "Quick Access tabs"]);
 });
 
-test("calendar disclosure preserves hidden selection, exposes clear, and only mounts expanded content", () => {
-  for (const providerId of ["steam", "retroachievements"]) for (const expanded of [false, true]) {
+test("calendar always shows the grid and offers only the date-filter clear action", () => {
+  for (const providerId of ["steam", "retroachievements"]) for (const selectedDay of [undefined, Date.UTC(2026, 9, 25)]) {
     const events: unknown[] = [];
-    const { exports, controls } = loadLocalComponent("src/platform/decky/decky-compact-calendar-disclosure.tsx", {
-      "./decky-compact-calendar-preference": { useCompactCalendarExpanded: () => [expanded, (value: boolean) => events.push(value)] },
-      "./decky-focus-scroll": { scrollDeckyFocusTargetIntoView: () => {} },
+    const { exports, controls } = loadLocalComponent("src/platform/decky/decky-compact-calendar-section.tsx", {
       "./decky-steam-gamepad-focus": { requestDeckySteamGamepadFocusAfterMount: () => events.push("restore") },
+      "./decky-visual-focus-state": { useDeckyVisualFocusState: () => {} },
     });
     const target = { preferredFocus: false, onActivated: () => {}, onFocused: () => {}, elementRef: () => {} };
-    const html = renderToStaticMarkup(createElement(exports.DeckyCompactCalendarDisclosure, { providerId, weeks: 12, selectedDay: new Date(2026, 9, 25).getTime(), onClear: () => events.push("clear"), onCancel: () => events.push("back"), targetProps: target, clearTargetProps: target, children: createElement("div", { "data-calendar": true }, "calendar") }));
-    assert.equal(html.includes("data-calendar="), expanded);
-    assert.ok(html.includes("Filtered:"));
-    assert.ok(html.includes("Clear date filter"));
-    controls[0].onActivate();
-    assert.deepEqual(events, [!expanded, "restore"]);
-    controls[1].onActivate();
-    assert.deepEqual(events.slice(2), ["clear", "restore"]);
-    assert.doesNotMatch(html, /Press A to use/u);
+    const html = renderToStaticMarkup(createElement(exports.DeckyCompactCalendarSection, {
+      providerId, weeks: 12, selectedDay, onClear: () => events.push("clear"), onCancel: () => events.push("back"),
+      clearTargetProps: target, children: createElement("div", { "data-calendar": true }, "calendar"),
+    }));
+    assert.match(html, /data-calendar=/u);
+    assert.doesNotMatch(html, /aria-expanded|Expand|Collapse/u);
+    assert.equal(controls.length, selectedDay === undefined ? 0 : 1);
+    if (selectedDay === undefined) {
+      assert.match(html, /Last 12 weeks/u);
+    } else {
+      assert.match(html, /Filtered:.*Clear date filter/u);
+      controls[0].onActivate();
+      assert.deepEqual(events, ["clear", "restore"]);
+    }
+  }
+});
+
+test("history restores the opened achievement and its exact scroll, then Y returns to the first row", () => {
+  for (const providerId of ["steam", "retroachievements"]) {
+    const entries = ["softcore", "first", "second"].map(achievementId => ({
+      game: { providerId, gameId: "game" }, achievement: {
+        achievementId, title: achievementId, unlockMode: achievementId === "softcore" ? "softcore" : "hardcore",
+      },
+    }));
+    const actions: unknown[] = [];
+    const pane = { scrollTop: 260 };
+    const effects: Array<() => void> = [];
+    const { exports, controls } = loadLocalComponent("src/platform/decky/decky-qam-achievement-history.tsx", {
+      react: { ...React, useLayoutEffect: (effect: () => void) => effects.push(effect) },
+      "./decky-app-services": { getDeckyAchievementHistoryStateForProviderEntryInitial: () => undefined },
+      "./decky-compact-cancel-bridge": { registerCompactGameDetailCancelCallback: () => {} },
+      "./decky-qam-browse-ui": {
+        DeckyQamBrowseArtwork: () => null, DeckyQamBrowseHeader: () => null, DeckyQamBrowseStyles: () => null,
+        restoreDeckyQamBrowseScrollAfterFocus: (row: unknown, top: number) => actions.push(row, top),
+      },
+      "./decky-qam-states": {},
+      "./decky-responsive-surface": {
+        useDeckyResponsiveSurface: (_key: string, ref: { current: unknown }) => (row: unknown) => { ref.current = row; },
+      },
+      "./decky-settings": { useDeckySettings: () => ({ theme: "ac-steam", retroAchievementsAchievementMode: "hardcore" }) },
+      "./decky-steam-gamepad-focus": {
+        requestDeckySteamGamepadFocusAfterMount: (row: unknown) => actions.push(row),
+        takeDeckySteamGamepadFocus: (row: unknown) => { actions.push(row); return true; },
+      },
+      "./decky-focus-scroll": { scrollDeckyFocusTargetToTop: (row: unknown, _isFocused: unknown, viewport: unknown) => actions.push(row, viewport) },
+      "./decky-scroll-viewport": { findDeckyScrollContainerAncestor: () => pane },
+      "./useAsyncResourceState": { useAsyncResourceState: () => ({ data: { entries } }) },
+    });
+    const renderHistory = () => {
+      effects.length = 0;
+      return renderToStaticMarkup(createElement(exports.DeckyQamAchievementHistory, {
+        providerId, onBack: () => {}, onAchievement: () => {},
+      }));
+    };
+    assert.equal(renderHistory().includes(">softcore</strong>"), providerId === "steam");
+    controls.find(control => control["data-ac-qam-achievement-history"] === providerId).attach({});
+    controls.filter(control => control["data-ac-qam-browse-row"] !== undefined)[1].onActivate();
+    controls.length = 0;
+    renderHistory();
+    const [first, second] = controls.filter(control => control["data-ac-qam-browse-row"] !== undefined);
+    const firstElement = { matches: () => false };
+    const secondElement = { matches: () => true };
+    first.attach(firstElement);
+    second.attach(secondElement);
+    pane.scrollTop = 0;
+    effects.forEach(effect => effect());
+    assert.equal(pane.scrollTop, 260);
+    second.onGamepadFocus({ currentTarget: secondElement });
+    assert.deepEqual(actions, [secondElement, secondElement, 260]);
+    actions.length = 0;
+    controls.find(control => control.onOptionsActionDescription === "Go to top").onOptionsButton({
+      preventDefault: () => actions.push("prevent"), stopPropagation: () => actions.push("stop"),
+    });
+    assert.deepEqual(actions, [firstElement, firstElement, pane, "prevent", "stop"]);
+  }
+});
+
+test("Steam and RetroAchievements history automatically reveal every fetched row as controller focus advances", () => {
+  for (const providerId of ["steam", "retroachievements"]) {
+    const entries = Array.from({ length: 55 }, (_, index) => {
+      const achievementId = String(index);
+      return {
+        game: { providerId, gameId: "game" },
+        achievement: { achievementId, title: `Achievement ${achievementId}`, unlockMode: "hardcore" },
+      };
+    });
+    const state: unknown[] = [];
+    let hook = 0;
+    const { exports, controls } = loadLocalComponent("src/platform/decky/decky-qam-achievement-history.tsx", {
+      react: {
+        ...React,
+        useLayoutEffect: () => {},
+        useState<T>(initial: T | (() => T)) {
+          const index = hook++;
+          if (!(index in state)) state[index] = typeof initial === "function" ? (initial as () => T)() : initial;
+          return [state[index] as T, (next: (previous: T) => T) => { state[index] = next(state[index] as T); }];
+        },
+      },
+      "./decky-app-services": { getDeckyAchievementHistoryStateForProviderEntryInitial: () => undefined },
+      "./decky-qam-browse-ui": {
+        centerDeckyQamBrowseTarget: () => {},
+        DeckyQamBrowseArtwork: () => null, DeckyQamBrowseHeader: () => null, DeckyQamBrowseStyles: () => null,
+      },
+      "./decky-qam-states": {},
+      "./decky-responsive-surface": { useDeckyResponsiveSurface: () => undefined },
+      "./decky-settings": { useDeckySettings: () => ({ theme: "ac-steam", retroAchievementsAchievementMode: "hardcore" }) },
+      "./decky-steam-gamepad-focus": {},
+      "./decky-scroll-viewport": {},
+      "./useAsyncResourceState": { useAsyncResourceState: () => ({ data: { entries } }) },
+    });
+    const renderRows = () => {
+      hook = 0;
+      controls.length = 0;
+      const markup = renderToStaticMarkup(createElement(exports.DeckyQamAchievementHistory, {
+        providerId, onBack: () => {}, onAchievement: () => {},
+      }));
+      assert.doesNotMatch(markup, />More</u);
+      return controls.filter(control => control["data-ac-qam-browse-row"] !== undefined);
+    };
+    const event = { currentTarget: {} };
+    let rows = renderRows();
+    assert.equal(rows.length, 24);
+    rows[20].onGamepadFocus(event);
+    rows[21].onGamepadFocus(event);
+    rows = renderRows();
+    assert.equal(rows.length, 48, "events from one rendered batch must not over-append");
+    rows[47].onGamepadFocus(event);
+    rows = renderRows();
+    assert.equal(rows.length, 55);
+    rows[54].onGamepadFocus(event);
+    assert.equal(renderRows().length, 55);
   }
 });
 
@@ -90,7 +225,7 @@ test("pinned viewer shows real provider counts, bounded content, metadata and is
   assert.match(html, /Steam \(1\)/u);
   assert.match(html, /RetroAchievements \(0\)/u);
   assert.ok(html.includes("Game One") && html.includes("Real achievement") && html.includes("Actual description"));
-  assert.match(html, /height:220px;overflow-y:auto/u);
+  assert.match(html, /data-ac-modal-scroll-cue="none" aria-hidden="true" style="height:0;/u);
   assert.doesNotMatch(html, />View in Achievements</u);
   harness.controls.find((control) => control.onOKActionDescription === "Unpin").onActivate();
   assert.deepEqual(harness.removed, [[pin, "a"]]);

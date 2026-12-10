@@ -83,6 +83,16 @@ def _items(payload: dict, key: str) -> list[dict]:
   return rows
 
 
+def _trophy_ids(rows: list[dict]) -> set[int]:
+  ids: set[int] = set()
+  for row in rows:
+    trophy_id = row.get("trophyId")
+    if type(trophy_id) is not int or trophy_id < 0 or trophy_id in ids:
+      raise PlayStationError("invalid-response")
+    ids.add(trophy_id)
+  return ids
+
+
 def _next_offset(payload: dict, offset: int, count: int) -> int | None:
   next_offset = payload.get("nextOffset")
   total = payload.get("totalItemCount")
@@ -270,12 +280,17 @@ class PlayStationNetwork:
       return first, rows
 
     personal, earned = collect(f"/users/me{route}/all/trophies")
+    earned_ids = _trophy_ids(earned)
     version = personal.get("trophySetVersion")
     metadata_key = (npwr, service, lang, str(version))
     metadata = self._metadata.get(metadata_key) if isinstance(version, str) else None
+    if metadata is not None and _trophy_ids(metadata["trophies"]) != earned_ids:
+      self._metadata.pop(metadata_key, None)
+      metadata = None
     if metadata is None:
       definitions, trophies = collect(f"{route}/all/trophies")
-      if version and definitions.get("trophySetVersion") not in (None, version):
+      if (_trophy_ids(trophies) != earned_ids
+          or version and definitions.get("trophySetVersion") not in (None, version)):
         raise PlayStationError("invalid-response")
       groups = _items(request(route, npServiceName=service), "trophyGroups") if definitions.get("hasTrophyGroups") else []
       metadata = {"trophies": trophies, "groups": groups}
@@ -283,9 +298,6 @@ class PlayStationNetwork:
         self._metadata.clear()
       if isinstance(version, str):
         self._metadata[metadata_key] = metadata
-    if len(earned) != len(metadata["trophies"]):
-      self._metadata.pop(metadata_key, None)
-      raise PlayStationError("invalid-response")
     return {**metadata, "earned": earned}
 
   def handle(self, payload: Any) -> dict:

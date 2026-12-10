@@ -1,5 +1,5 @@
 import { type CSSProperties, useEffect, useState } from "react";
-import { DropdownItem, Field, PanelSectionRow, TextField } from "@decky/ui";
+import { DropdownItem, Field, PanelSectionRow } from "@decky/ui";
 import { ACHIEVEMENT_COMPANION_COUNT_OPTIONS, type AchievementCompanionCount } from "@core/settings";
 import type { SteamProviderConfig } from "../../../../providers/steam";
 import type { SteamCredentialSaveResult } from "./connection";
@@ -8,6 +8,7 @@ import {
   getDeckyCredentialTextFieldMaskStyle,
 } from "../../decky-credential-text-field";
 import { DeckyCompactPillActionItem } from "../../decky-compact-pill-action-item";
+import { DeckyTextField as TextField } from "../../decky-text-field";
 import {
   DeckyProviderSettingsActionGroup,
   DeckyProviderSettingsActionRow,
@@ -175,9 +176,6 @@ export function DeckySteamProviderCredentialsForm({
   const [recentAchievementsCount, setRecentAchievementsCount] = useState(
     config?.recentAchievementsCount ?? 5,
   );
-  const [recentlyPlayedCount, setRecentlyPlayedCount] = useState(
-    config?.recentlyPlayedCount ?? 5,
-  );
   const [statusCopy, setStatusCopy] = useState(() => getStatusCopy(config, native));
   const [saving, setSaving] = useState(false);
   const [detectedSteamId64, setDetectedSteamId64] = useState<string | undefined>(undefined);
@@ -199,13 +197,11 @@ export function DeckySteamProviderCredentialsForm({
     setApiKeyDraft("");
     setLanguage(config?.language ?? "english");
     setRecentAchievementsCount(config?.recentAchievementsCount ?? 5);
-    setRecentlyPlayedCount(config?.recentlyPlayedCount ?? 5);
     setStatusCopy(getStatusCopy(config, native));
   }, [
     config?.hasApiKey,
     config?.language,
     config?.recentAchievementsCount,
-    config?.recentlyPlayedCount,
     config?.steamId64,
     native,
   ]);
@@ -237,7 +233,7 @@ export function DeckySteamProviderCredentialsForm({
           steamId64: trimmedSteamId64,
           language: language.trim() || "english",
           recentAchievementsCount,
-          recentlyPlayedCount,
+          recentlyPlayedCount: config?.recentlyPlayedCount ?? 5,
         },
         apiKeyDraft,
       );
@@ -487,14 +483,6 @@ export function DeckySteamProviderCredentialsForm({
         description={`Current: ${String(recentAchievementsCount)}`}
         onClick={() => {
           setRecentAchievementsCount((current) => getNextCountOption(current));
-        }}
-      />
-
-      <DeckyProviderSettingsActionRow
-        label="Recently Played count"
-        description={`Current: ${String(recentlyPlayedCount)}`}
-        onClick={() => {
-          setRecentlyPlayedCount((current) => getNextCountOption(current));
         }}
       />
 

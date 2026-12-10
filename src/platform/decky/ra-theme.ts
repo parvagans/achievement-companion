@@ -73,13 +73,13 @@ export const raTheme = {
   type: {
     weight: qamTheme.type.weight,
     compact: qamTheme.type.compact,
-    fullscreen: qamTheme.type.fullscreen,
+    roomy: qamTheme.type.roomy,
   },
   space: qamTheme.space,
   radius: qamTheme.radius,
   density: {
     compact: { cardPadding: 10, rowGap: 8, artwork: 40, metricMinHeight: 44 },
-    fullscreen: { cardPadding: 16, rowGap: 14, artwork: 72, metricMinHeight: 54 },
+    roomy: { cardPadding: 16, rowGap: 14, artwork: 72, metricMinHeight: 54 },
   },
   iconFilter: {
     primary: qamTheme.decorative.iconFilter,
@@ -101,7 +101,7 @@ export const RA_GAME_ICON_PRESTIGE_MOTION = {
   sweepWidthMultiplier: 1.8,
 } as const;
 
-type RaDensity = "compact" | "fullscreen";
+type RaDensity = "compact" | "roomy";
 type RaTextRole = "hero" | "heading" | "title" | "body" | "metadata" | "caption";
 
 export const raRecipes = {
@@ -217,7 +217,7 @@ export const raRecipes = {
       lineHeight: 1.15,
     };
   },
-  artwork(variant: "compact" | "fullscreen"): CSSProperties {
+  artwork(variant: "compact" | "roomy"): CSSProperties {
     return {
       border: `1px solid ${raTheme.color.borderSubtle}`,
       borderRadius: raTheme.radius[variant === "compact" ? "medium" : "large"],
@@ -668,11 +668,11 @@ export const raRecipes = {
   profileSection: {
     card(variant: "softcore" | "hardcore" | "retroachievements" | "completion" | "default"): CSSProperties {
       const color = variant === "softcore" ? raTheme.color.softcore : variant === "hardcore" ? raTheme.color.hardcore : variant === "default" ? raTheme.color.borderSubtle : raTheme.color.accent;
-      return { ...raRecipes.card("fullscreen", true), gap: 10, padding: 12, borderLeft: `4px solid ${color}` };
+      return { ...raRecipes.card("roomy", true), gap: 10, padding: 12, borderLeft: `4px solid ${color}` };
     },
     title(variant: "softcore" | "hardcore" | "retroachievements" | "completion" | "default"): CSSProperties {
       const color = variant === "softcore" ? raTheme.color.softcore : variant === "hardcore" ? raTheme.color.hardcore : variant === "default" ? raTheme.color.textMuted : raTheme.color.accent;
-      return { color, fontSize: raTheme.type.fullscreen.caption, fontWeight: raTheme.type.weight.strong, letterSpacing: "0.1em", textTransform: "uppercase", lineHeight: 1.2 };
+      return { color, fontSize: raTheme.type.roomy.caption, fontWeight: raTheme.type.weight.strong, letterSpacing: "0.1em", textTransform: "uppercase", lineHeight: 1.2 };
     },
     accent(variant: "softcore" | "hardcore" | "retroachievements" | "completion" | "default"): CSSProperties {
       const color = variant === "softcore" ? raTheme.color.softcore : variant === "hardcore" ? raTheme.color.hardcore : variant === "default" ? raTheme.color.borderSubtle : raTheme.color.accent;
@@ -692,7 +692,6 @@ export function getRaFocusStylesCss(): string {
   const bottomRightDelay = `${-(RA_GAME_ICON_PRESTIGE_MOTION.circuitSeconds * 0.75)}s`;
   const bottomLeftDelay = `${-(RA_GAME_ICON_PRESTIGE_MOTION.circuitSeconds * 0.5)}s`;
   const topLeftDelay = `${-(RA_GAME_ICON_PRESTIGE_MOTION.circuitSeconds * 0.25)}s`;
-  const profileControls = "[data-ra-full-screen-profile-dashboard] :is([data-ra-profile-system], [data-ra-profile-avatar-link], [data-ra-profile-recent-completion-row], [data-ra-profile-mode-chip])";
   return `${getQamFocusStylesCss("data-ac-ra-theme")}
   [data-ac-ra-compact-game][data-ac-responsive-layout="compact"] {
     --ac-ra-qam-cover-size: 68px;
@@ -791,77 +790,10 @@ export function getRaFocusStylesCss(): string {
       display: none;
     }
   }
-  [data-ac-ra-theme="fullscreen"] .Panel.Focusable.gpfocus:not(.achievement-companion-fullscreen-chip):not([data-achievement-companion-focus-target="ra-community-summary"]):not([data-achievement-companion-focus-target="ra-systems-coming-soon"]):not(:where(${profileControls})) {
+  [data-ac-ra-theme="roomy"] .Panel.Focusable.gpfocus {
     border-color: ${raTheme.focus.border} !important;
     background: ${raTheme.surface.focusedContentCard} !important;
     box-shadow: ${raTheme.focus.shadow} !important;
-  }
-  [data-ac-ra-theme="fullscreen"] .Panel.Focusable.gpfocus[data-ra-fullscreen-game-achievement-row="true"] {
-    background: ${raTheme.surface.focusedContentCard} !important;
-  }
-  [data-ac-ra-theme="fullscreen"] .Panel.Focusable.gpfocus[data-steam-activity-row="true"] {
-    background: ${raTheme.surface.focusedContentCard} !important;
-  }
-  [data-ac-ra-theme="fullscreen"] .Panel.Focusable.gpfocus[data-ra-fullscreen-game-achievement-row="true"][data-ra-fullscreen-game-achievement-tone="hardcore"] {
-    border-left-color: ${raTheme.color.hardcore} !important;
-  }
-  [data-ac-ra-theme="fullscreen"] .Panel.Focusable.gpfocus[data-ra-fullscreen-game-achievement-row="true"][data-ra-fullscreen-game-achievement-tone="softcore"] {
-    border-left-color: ${raTheme.color.softcore} !important;
-  }
-  [data-ac-ra-theme="fullscreen"] .Panel.Focusable.gpfocus[data-ra-fullscreen-game-achievement-row="true"][data-ra-fullscreen-game-achievement-tone="locked"] {
-    border-left-color: ${raTheme.color.locked} !important;
-  }
-  /* A selected filter keeps its underline while the shared focus ring is added. */
-  [data-ac-ra-theme="fullscreen"] .Panel.Focusable.gpfocus[data-achievement-companion-steam-filter-control="true"][aria-pressed="true"] {
-    background: ${raTheme.surface.focusedSelectedContentCard} !important;
-    box-shadow: ${raTheme.focus.shadow}, ${qamTheme.selection.compactUnderline} !important;
-  }
-  [data-ac-ra-theme="fullscreen"] .Panel.Focusable.gpfocus[data-achievement-companion-steam-filter-control="true"][data-achievement-filter-selected="true"] {
-    background: ${raTheme.surface.focusedSelectedContentCard} !important;
-    box-shadow: ${raTheme.focus.shadow}, ${qamTheme.selection.compactUnderline} !important;
-  }
-  [data-ra-full-screen-profile-dashboard] [data-ra-dashboard-identity] {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1.15fr);
-    align-items: center;
-    column-gap: ${qamTheme.space.lg}px;
-  }
-  ${profileControls}.Panel.Focusable:is(.gpfocus, :focus-visible) {
-    outline: ${qamPanelFocusRing.outline} !important;
-    outline-offset: ${qamPanelFocusRing.outlineOffset}px;
-    border-color: ${raTheme.color.borderSubtle} !important;
-    border-inline-start-color: var(--ac-ra-profile-award-color, ${raTheme.color.borderSubtle}) !important;
-    background: ${raTheme.surface.focusedContentStat} !important;
-    box-shadow: ${qamPanelFocusRing.boxShadow} !important;
-  }
-  [data-ra-full-screen-profile-dashboard] .Panel.Focusable[data-ra-profile-mode-chip][aria-pressed="true"]:is(.gpfocus, :focus-visible) {
-    background: ${raTheme.surface.focusedSelectedContentCard} !important;
-    box-shadow: ${qamTheme.selection.compactUnderline}, ${qamPanelFocusRing.boxShadow} !important;
-  }
-  [data-ra-full-screen-profile-dashboard] [data-ra-profile-completion-kind="beaten"] { --ac-ra-profile-award-color: ${raTheme.color.beaten}; }
-  [data-ra-full-screen-profile-dashboard] [data-ra-profile-completion-kind="mastered"] { --ac-ra-profile-award-color: ${raTheme.color.mastered}; }
-  [data-ra-full-screen-profile-dashboard] [data-ra-profile-completion-kind="completed"] { --ac-ra-profile-award-color: ${raTheme.color.softcore}; }
-  [data-ra-full-screen-profile-dashboard] [data-ra-profile-completion-kind] {
-    border-inline-start-color: var(--ac-ra-profile-award-color) !important;
-  }
-  [data-ra-full-screen-profile-dashboard][data-ac-responsive-narrow] [data-ra-dashboard-identity] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  [data-ra-full-screen-profile-dashboard][data-ac-responsive-narrow] [data-ra-dashboard-headline-stats] { grid-column: 1 / -1; }
-  [data-ra-full-screen-profile-dashboard][data-ac-responsive-narrow] [data-ra-dashboard-progress-content] {
-    grid-template-columns: minmax(0, 1fr) !important;
-  }
-  [data-ra-full-screen-profile-dashboard][data-ac-responsive-layout="compact"] [data-ra-dashboard-grid] {
-    grid-template-rows: auto minmax(340px, auto) !important;
-    overflow-y: auto !important;
-  }
-  [data-ra-full-screen-profile-dashboard][data-ac-responsive-layout="compact"] [data-ra-dashboard-panels] {
-    grid-template-rows: auto minmax(208px, 1fr) !important;
-  }
-  [data-ra-full-screen-profile-dashboard][data-ac-responsive-layout="expanded"] {
-    --ac-ra-dashboard-gap: 12px;
-    --ac-ra-dashboard-panel-padding: 16px;
-    --ac-ra-dashboard-number-size: 26px;
-    --ac-ra-dashboard-max-width: 1360px;
   }
   [data-ac-ra-theme] .achievement-companion-achievement-filter-option.achievement-companion-achievement-filter-option--selected {
     border-color: ${raTheme.selection.border}; background: ${raTheme.surface.selectedContentCard};

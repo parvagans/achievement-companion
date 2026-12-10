@@ -12,12 +12,6 @@ export const DECKY_FOCUS_ACHIEVEMENT_ROW_CLASS = "achievement-companion-focus-ac
 export const DECKY_FOCUS_PILL_CLASS = "achievement-companion-focus-pill";
 export const DECKY_FOCUS_PILL_ACTIVE_CLASS = "achievement-companion-focus-pill--focused";
 export const DECKY_FOCUS_PILL_ACTIVE_WITHIN_CLASS = "achievement-companion-focus-pill--focus-within";
-export const DECKY_FULLSCREEN_ACTION_ROW_CLASS = "achievement-companion-fullscreen-action-controls";
-export const DECKY_FULLSCREEN_ACTION_ROW_CENTERED_CLASS =
-  "achievement-companion-fullscreen-action-controls--centered";
-export const DECKY_FULLSCREEN_CHIP_CLASS = "achievement-companion-fullscreen-chip";
-export const DECKY_FULLSCREEN_CHIP_SELECTED_CLASS = "achievement-companion-fullscreen-chip--selected";
-export const DECKY_FULLSCREEN_CHIP_FOCUSED_CLASS = "achievement-companion-fullscreen-chip--focused";
 export const DECKY_PROVIDER_SETTINGS_ACTION_ROW_CLASS =
   "achievement-companion-provider-settings-action-row";
 export const DECKY_PROVIDER_SETTINGS_ACTION_ROW_ACTIVE_CLASS =
@@ -38,7 +32,6 @@ export function getDeckyFocusStylesCss(): string {
 [data-ac-responsive-surface="qam"][data-ac-responsive-layout="compact"] {
   --ac-qam-layout-gap: 6px;
   --ac-qam-menu-action-height: 40px;
-  --ac-qam-menu-provider-height: 54px;
   --ac-qam-profile-inset: 12px;
   --ac-qam-profile-section-gap: 8px;
   --ac-qam-profile-metric-height: 52px;
@@ -46,14 +39,9 @@ export function getDeckyFocusStylesCss(): string {
 [data-ac-responsive-surface="qam"][data-ac-responsive-layout="expanded"] {
   --ac-qam-layout-gap: 12px;
   --ac-qam-menu-action-height: 48px;
-  --ac-qam-menu-provider-height: 64px;
   --ac-qam-profile-inset: 20px;
   --ac-qam-profile-section-gap: 16px;
   --ac-qam-profile-metric-height: 60px;
-}
-[data-ac-steam-theme="fullscreen"] .Panel.Focusable[tabindex] {
-  scroll-margin-top: ${DECKY_HEADER_SCROLL_MARGIN_TOP_PX}px;
-  scroll-margin-bottom: ${DECKY_FOOTER_SCROLL_MARGIN_BOTTOM_PX}px;
 }
 .${DECKY_FOCUS_NAV_ROW_CLASS}:focus-visible,
 .${DECKY_FOCUS_NAV_ROW_CLASS}:focus-within {

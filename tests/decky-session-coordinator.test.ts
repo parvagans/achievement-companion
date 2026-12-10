@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createDeckyDashboardRefreshCoordinator } from "../src/platform/decky/decky-dashboard-refresh-coordinator";
-import { createDeckyFullScreenSessionCoordinator } from "../src/platform/decky/decky-full-screen-session-coordinator";
+import { createDeckyProviderSessionCoordinator } from "../src/platform/decky/decky-provider-session-coordinator";
 
-test("rejected full-screen sessions are removed so a retry can succeed", async () => {
-  const coordinator = createDeckyFullScreenSessionCoordinator<string>();
+test("rejected provider sessions are removed so a retry can succeed", async () => {
+  const coordinator = createDeckyProviderSessionCoordinator<string>();
   let calls = 0;
   const loader = async () => { if (++calls === 1) throw new Error("network"); return "ready"; };
   await assert.rejects(coordinator.load("steam", loader), /network/);
@@ -15,7 +15,7 @@ test("rejected full-screen sessions are removed so a retry can succeed", async (
 });
 
 test("invalidated sessions cannot restore late snapshots", async () => {
-  const coordinator = createDeckyFullScreenSessionCoordinator<string>();
+  const coordinator = createDeckyProviderSessionCoordinator<string>();
   let finish!: (value: string) => void;
   const old = coordinator.load("retroachievements", () => new Promise((resolve) => { finish = resolve; }));
   coordinator.invalidate("retroachievements");

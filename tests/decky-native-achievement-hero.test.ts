@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadLocalComponent } from "./helpers/render-decky-component";
 import { observeNativeAchievementHeroLayout, resolveNativeAchievementHeroLayout } from "../src/platform/decky/decky-native-achievement-hero-layout";
-import { readNativeAchievementHeroHost } from "../src/platform/decky/decky-native-achievement-hero-host";
+import {
+  NATIVE_ACHIEVEMENT_HERO_HOST_CSS, NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS,
+  observeNativeAchievementHeroHost, readNativeAchievementHeroHost,
+} from "../src/platform/decky/decky-native-achievement-hero-host";
 import { NATIVE_CONSOLE_FOCUSED_ROW, NATIVE_CONSOLE_HIDDEN_RING } from "../src/platform/decky/decky-native-console-achievement-markers";
 import { observeNativeConsoleAchievementList, readNativePlayStationItem } from "../src/platform/decky/decky-native-playstation-list-style";
 import { formatNativeSteamPercent } from "../src/platform/decky/native-localization";
@@ -48,7 +51,7 @@ test("the hero only replaces the verified passive native header and reuses the a
   });
   const image = { currentSrc: "image.png", naturalWidth: 300, naturalHeight: 450 };
   const header = {
-    matches: () => false, querySelector: () => null as object | null,
+    hasAttribute: () => false, matches: () => false, querySelector: () => null as object | null,
     children: [slot("capsule", image), slot("title", { textContent: " Native title " }), slot("header")],
   };
   const anchor = { nextElementSibling: header } as unknown as HTMLElement;
@@ -66,6 +69,58 @@ test("the hero only replaces the verified passive native header and reuses the a
   assert.equal(readNativeAchievementHeroHost(anchor, pane, "overlay")?.artwork, "image.png");
   header.querySelector = () => ({ interactive: true });
   assert.equal(readNativeAchievementHeroHost(anchor, pane, "overlay"), undefined);
+});
+
+test("the hidden achievement action can mount and unmount between the hero and Steam's header", () => {
+  assert.ok(NATIVE_ACHIEVEMENT_HERO_HOST_CSS.includes(`+ [${NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS}] + [data-ac-native-achievement-hero-replaced]`));
+  for (const surface of ["library", "overlay"] as const) {
+    const callbacks: (() => void)[] = [];
+    const observed: unknown[] = [];
+    const markers = new Set<string>();
+    const slot = (area: string, value?: unknown) => ({
+      style: { getPropertyValue: () => area }, querySelector: () => value,
+    });
+    const header = {
+      hasAttribute: (name: string) => markers.has(name), setAttribute: (name: string) => markers.add(name),
+      removeAttribute: (name: string) => markers.delete(name), matches: () => false, querySelector: () => null,
+      children: [slot("capsule", null), slot("title", { textContent: "Steam game" }), ...(surface === "library" ? [slot("header")] : [])],
+      addEventListener() {}, removeEventListener() {},
+    };
+    const controls = {
+      hasAttribute: (name: string) => name === NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS,
+      nextElementSibling: header,
+    };
+    const unrelated = { ...controls, hasAttribute: () => false, matches: () => true,
+      addEventListener() {}, removeEventListener() {} };
+    const anchor = {
+      nextElementSibling: controls as typeof controls | typeof header,
+      parentElement: {}, ownerDocument: { defaultView: { MutationObserver: class {
+        constructor(update: () => void) { callbacks.push(update); }
+        observe(node: unknown) { observed.push(node); }
+        disconnect() {}
+      } } },
+    };
+    const changes: (string | undefined)[] = [];
+    const stop = observeNativeAchievementHeroHost(anchor as unknown as HTMLElement, {} as HTMLElement,
+      host => changes.push(host?.title), surface);
+    assert.deepEqual(changes, ["Steam game"]);
+    assert.deepEqual(observed, [anchor.parentElement, header]);
+    anchor.nextElementSibling = header;
+    callbacks[1]!();
+    anchor.nextElementSibling = controls;
+    callbacks[1]!();
+    assert.deepEqual(changes, ["Steam game"]);
+    assert.equal(markers.size, 1);
+    anchor.nextElementSibling = unrelated;
+    callbacks[1]!();
+    assert.deepEqual(changes, ["Steam game", undefined]);
+    assert.equal(markers.size, 0);
+    anchor.nextElementSibling = controls;
+    callbacks[1]!();
+    assert.equal(markers.size, 1);
+    stop();
+    assert.equal(markers.size, 0);
+  }
 });
 
 test("hardware adapter makes a single request and exposes only normalized fields", async () => {

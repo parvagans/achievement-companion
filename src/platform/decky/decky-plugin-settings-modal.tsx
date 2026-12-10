@@ -1,0 +1,515 @@
+import { useState, type CSSProperties, type ReactNode } from "react";
+import { DropdownItem, PanelSection, PanelSectionRow, ToggleField } from "@decky/ui";
+import {
+  ACHIEVEMENT_CLIPS_AVAILABLE,
+  ACHIEVEMENT_COMPANION_THEME_OPTIONS,
+  GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_OPTIONS,
+  GAME_PAGE_ACHIEVEMENT_BADGE_POSITION_OPTIONS,
+  GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_OPTIONS,
+  GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_OPTIONS,
+  GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS,
+  NATIVE_STEAM_LANGUAGE_OPTIONS,
+  type AchievementCompanionSettings,
+  type AchievementCompanionTheme,
+  type GamePageAchievementBadgeColor,
+  type GamePageAchievementBadgeColors,
+  type GamePageAchievementBadgePosition,
+  type GamePageAchievementBadgeSize,
+  type GamePageAchievementBadgeStyle,
+  type GamePageUpNextPreview,
+  type NativeSteamLanguage,
+} from "@core/settings";
+import { useDeckyCompactDropdownPopupGuard } from "./decky-compact-dropdown-popup-guard";
+import { readDeckySettings, saveDeckySettings, useDeckySettings } from "./decky-settings";
+import { DeckyEmulatorToastSettings } from "./decky-emulator-toast-settings";
+import { DeckyAchievementClipSettings } from "./decky-achievement-clips-menu";
+import { DeckyAppearanceSettingsRow, renderAppearanceDropdownValue } from "./decky-appearance-settings-row";
+import { DeckyResetAppearanceButton } from "./decky-reset-appearance-button";
+import { DeckyUpdateSettingsPanel } from "./decky-update-settings-panel";
+import { NATIVE_QAM_FIELD_INDENT } from "./decky-native-provider-menu-button";
+import { DeckyModalScroll, DeckyModalTabs } from "./decky-modal-scroll";
+import { openDeckyStandardModal } from "./decky-standard-modal";
+import { getDeckyGamePageAchievementBadgeColorPreview } from "./decky-game-page-achievement-badge-colors";
+import { nativeSteamText as t, type NativeSteamMessage } from "./native-localization";
+import { steamTheme } from "./steam-theme";
+
+const ACHIEVEMENT_COMPANION_THEME_DROPDOWN_OPTIONS = [
+  { data: "ac-arcade", label: "Arcade" },
+  { data: "ac-aurora", label: "Aurora" },
+  { data: "ac-blue", label: "Blue (Default)" },
+  { data: "ac-carbon", label: "Carbon" },
+  // Temporarily hidden; palette and saved-setting support remain available.
+  // { data: "ac-dune", label: "Dune" },
+  { data: "ac-ember", label: "Ember" },
+  { data: "ac-galaxy", label: "Galaxy" },
+  { data: "ac-grove", label: "Grove" },
+  { data: "ac-halloween", label: "Halloween" },
+  { data: "ac-neon", label: "Neon" },
+  { data: "ac-onyx", label: "Onyx" },
+  { data: "ac-paper", label: "Paper" },
+  // { data: "ac-pocket-lcd", label: "Pocket LCD" },
+  { data: "ac-ra-classic", label: "RA Classic" },
+  { data: "ac-rosewood", label: "Rosewood" },
+  { data: "ac-solarized", label: "Solarized" },
+  { data: "ac-steam", label: "Steam" },
+  { data: "ac-steam-decky", label: "Steam/Decky" },
+  { data: "ac-terminal", label: "Terminal" },
+  { data: "ac-velvet", label: "Velvet" },
+];
+
+const GAME_PAGE_ACHIEVEMENT_BADGE_POSITION_LABELS: Readonly<
+  Record<GamePageAchievementBadgePosition, NativeSteamMessage>
+> = {
+  "top-left": "emulatorToastTopLeft",
+  "top-center": "emulatorToastTopCenter",
+  "top-right": "emulatorToastTopRight",
+  "bottom-left": "emulatorToastBottomLeft",
+  "bottom-center": "emulatorToastBottomCenter",
+  "bottom-right": "emulatorToastBottomRight",
+};
+
+const GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_LABELS: Record<GamePageAchievementBadgeSize, NativeSteamMessage> = {
+  small: "emulatorToastSmall", medium: "emulatorToastMedium", large: "emulatorToastLarge",
+};
+const GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_LABELS: Record<GamePageAchievementBadgeStyle, NativeSteamMessage> = {
+  classic: "qamClassic", minimal: "qamMinimal",
+};
+
+const GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_LABELS: Readonly<
+  Record<GamePageAchievementBadgeColor, NativeSteamMessage>
+> = {
+  purple: "qamPurple",
+  blue: "qamBlue",
+  green: "qamGreen",
+  gray: "qamGray",
+  cyan: "qamCyan",
+  gold: "gradeGold",
+  red: "qamRed",
+};
+
+function renderGamePageAchievementBadgeColorOptionLabel(
+  color: GamePageAchievementBadgeColor,
+): ReactNode {
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+      <span
+        aria-hidden="true"
+        style={{
+          width: 12,
+          height: 12,
+          flex: "0 0 12px",
+          border: "1px solid rgba(255,255,255,.76)",
+          borderRadius: 999,
+          background: getDeckyGamePageAchievementBadgeColorPreview(color),
+          boxShadow: `0 0 7px ${getDeckyGamePageAchievementBadgeColorPreview(color)}`,
+        }}
+      />
+      <span>{t(GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_LABELS[color])}</span>
+    </span>
+  );
+}
+
+function isGamePageAchievementBadgePosition(value: unknown): value is GamePageAchievementBadgePosition {
+  return (
+    typeof value === "string" &&
+    GAME_PAGE_ACHIEVEMENT_BADGE_POSITION_OPTIONS.includes(value as GamePageAchievementBadgePosition)
+  );
+}
+
+function isGamePageAchievementBadgeSize(value: unknown): value is GamePageAchievementBadgeSize {
+  return typeof value === "string" &&
+    GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_OPTIONS.includes(value as GamePageAchievementBadgeSize);
+}
+
+function isGamePageAchievementBadgeStyle(value: unknown): value is GamePageAchievementBadgeStyle {
+  return typeof value === "string" &&
+    GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_OPTIONS.includes(value as GamePageAchievementBadgeStyle);
+}
+
+function isGamePageAchievementBadgeColor(value: unknown): value is GamePageAchievementBadgeColor {
+  return (
+    typeof value === "string" &&
+    GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_OPTIONS.includes(value as GamePageAchievementBadgeColor)
+  );
+}
+
+const pluginSettingsTabs = [
+  { id: "theme", text: "qamTheme" },
+  { id: "badge", text: "qamBadgeTab" },
+  { id: "notifications", text: "qamNotificationsTab" },
+  { id: "language", text: "qamLanguage" },
+  { id: "updates", text: "qamUpdates" },
+] as const;
+
+type PluginSettingsSection = (typeof pluginSettingsTabs)[number]["id"];
+
+function PluginSettingsModalContent({ initialSection = "theme" }: { readonly initialSection?: PluginSettingsSection } = {}): JSX.Element {
+  const settings = useDeckySettings();
+  const [section, setSection] = useState<PluginSettingsSection>(initialSection);
+  return <>
+    <DeckyModalTabs label={t("qamPluginSettings")} active={section} onSelect={setSection}
+      tabs={pluginSettingsTabs.map(({ id, text }) => ({ id, label: t(text) }))} />
+    <DeckyModalScroll key={section} kind="plugin-settings">
+      <PanelSection>
+        {section === "theme" && <>
+          <ThemeDropdown selectedTheme={settings.theme} native />
+          <DeckyResetAppearanceButton compact native />
+        </>}
+        {section === "badge" && <GamePageBadgeSettingsFields settings={settings} native />}
+        {section === "notifications" && <>
+          <DeckyEmulatorToastSettings settings={settings} native />
+          {ACHIEVEMENT_CLIPS_AVAILABLE && <DeckyAchievementClipSettings preferences={settings.achievementClips} native />}
+        </>}
+        {section === "language" && <NativeSteamLanguageDropdown value={settings.nativeSteamLanguage} native />}
+        {section === "updates" && <DeckyUpdateSettingsPanel compact native />}
+      </PanelSection>
+    </DeckyModalScroll>
+  </>;
+}
+
+export function openDeckyPluginSettingsModal({ initialSection, onClose }: {
+  readonly initialSection?: PluginSettingsSection;
+  readonly onClose?: () => void;
+} = {}): void {
+  openDeckyStandardModal({
+    title: t("qamPluginSettings"), closeLabel: t("close"), viewportSafe: true, fitSteamContent: true, preserveCompactSession: true,
+    renderContent: () => <PluginSettingsModalContent {...(initialSection === undefined ? {} : { initialSection })} />,
+    ...(onClose === undefined ? {} : { onClose }),
+  });
+}
+
+const nativeSteamLanguageLabels: Record<Exclude<NativeSteamLanguage, "auto">, string> = {
+  en: "English",
+  de: "Deutsch",
+  es: "Español",
+  pl: "Polski",
+  ru: "Русский",
+};
+
+function NativeSteamLanguageDropdown({ value, native = false }: {
+  readonly value: NativeSteamLanguage;
+  readonly native?: boolean;
+}): JSX.Element {
+  const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
+  return <DeckyAppearanceSettingsRow native={native} hint={t("qamLanguageHelp")}>
+    <DropdownItem
+      {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
+      layout="inline"
+      bottomSeparator={native ? "standard" : "none"}
+      childrenContainerWidth="max"
+      label={t("qamLanguage")}
+      selectedOption={value}
+      menuLabel={t("qamLanguage")}
+      onMenuWillOpen={openGuardedMenu}
+      rgOptions={NATIVE_STEAM_LANGUAGE_OPTIONS.map((data) => ({ data, label: data === "auto" ? t("qamFollowSteam") : nativeSteamLanguageLabels[data] }))}
+      onChange={({ data }) => {
+        const nativeSteamLanguage = NATIVE_STEAM_LANGUAGE_OPTIONS.find((option) => option === data);
+        if (nativeSteamLanguage !== undefined && nativeSteamLanguage !== value) {
+          void saveDeckySettings({ ...readDeckySettings(), nativeSteamLanguage });
+        }
+      }}
+    />
+  </DeckyAppearanceSettingsRow>;
+}
+
+function GamePageUpNextDisplayDropdown({ mode, disabled, setting, label, native = false }: {
+  readonly native?: boolean;
+  readonly mode: GamePageUpNextPreview; readonly disabled: boolean;
+  readonly setting: "gamePageUpNextPreview" | "gamePageUpNextDescription"; readonly label: string;
+}): JSX.Element {
+  const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
+  const description = t(setting === "gamePageUpNextPreview" ? "qamUpNextHelp" : "qamAchievementDescriptionHelp");
+  return <DeckyAppearanceSettingsRow native={native} hint={native ? undefined : description}><DropdownItem
+      {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
+      layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
+    label={native ? label : <span style={getGamePageBadgeLabelStyle(disabled)}>{label}</span>}
+    {...(native ? { description } : {})}
+    disabled={disabled} selectedOption={mode} menuLabel={label} onMenuWillOpen={openGuardedMenu}
+    rgOptions={GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS.map((data) => ({ data, label: t(data === "focus" ? "qamOnFocus" : data === "always" ? "qamAlwaysShow" : "qamHidden") }))}
+    onChange={(option) => { if (GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS.includes(option.data as GamePageUpNextPreview)) void saveDeckySettings({ ...readDeckySettings(), [setting]: option.data as GamePageUpNextPreview }); }}
+  /></DeckyAppearanceSettingsRow>;
+}
+
+function GamePageBadgeStyleDropdown({
+  selectedStyle,
+  disabled,
+  onChange,
+  native = false,
+}: {
+  readonly native?: boolean;
+  readonly selectedStyle: GamePageAchievementBadgeStyle;
+  readonly disabled: boolean;
+  readonly onChange: (style: GamePageAchievementBadgeStyle) => void;
+}): JSX.Element {
+  const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
+  return (
+    <DeckyAppearanceSettingsRow native={native}>
+      <DropdownItem
+        {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
+        layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
+        label={native ? t("qamBadgeStyle") : <span style={getGamePageBadgeLabelStyle(disabled)}>{t("qamBadgeStyle")}</span>}
+        disabled={disabled}
+        menuLabel={t("qamBadgeStyleMenu")}
+        onMenuWillOpen={openGuardedMenu}
+        rgOptions={GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_OPTIONS.map(data => ({ data, label: t(GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_LABELS[data]) }))}
+        selectedOption={selectedStyle}
+        onChange={(option) => {
+          if (isGamePageAchievementBadgeStyle(option.data)) onChange(option.data);
+        }}
+      />
+    </DeckyAppearanceSettingsRow>
+  );
+}
+
+function GamePageBadgeSizeDropdown({
+  selectedSize,
+  disabled,
+  onChange,
+  native = false,
+}: {
+  readonly native?: boolean;
+  readonly selectedSize: GamePageAchievementBadgeSize;
+  readonly disabled: boolean;
+  readonly onChange: (size: GamePageAchievementBadgeSize) => void;
+}): JSX.Element {
+  const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
+  return (
+    <DeckyAppearanceSettingsRow native={native}>
+      <DropdownItem
+        {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
+        layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
+        label={native ? t("qamBadgeSize") : <span style={getGamePageBadgeLabelStyle(disabled)}>{t("qamBadgeSize")}</span>}
+        disabled={disabled}
+        menuLabel={t("qamBadgeSizeMenu")}
+        onMenuWillOpen={openGuardedMenu}
+        rgOptions={GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_OPTIONS.map(data => ({ data, label: t(GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_LABELS[data]) }))}
+        selectedOption={selectedSize}
+        onChange={(option) => {
+          if (isGamePageAchievementBadgeSize(option.data)) onChange(option.data);
+        }}
+      />
+    </DeckyAppearanceSettingsRow>
+  );
+}
+
+function ThemeDropdown({ selectedTheme, native = false, onThemeSaved }: {
+  readonly selectedTheme: AchievementCompanionTheme;
+  readonly native?: boolean;
+  readonly onThemeSaved?: (theme: AchievementCompanionTheme) => void;
+}): JSX.Element {
+  const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
+  return (
+    <DeckyAppearanceSettingsRow native={native}><DropdownItem
+      {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
+      layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
+      label={native ? t("qamTheme") : <span style={getGamePageBadgeLabelStyle()}>{t("qamTheme")}</span>}
+      menuLabel={t("qamThemeMenu")}
+      onMenuWillOpen={openGuardedMenu}
+      rgOptions={ACHIEVEMENT_COMPANION_THEME_DROPDOWN_OPTIONS.map(option =>
+        option.data === "ac-blue" ? { ...option, label: t("qamThemeBlue") } : option)}
+      selectedOption={selectedTheme}
+      onChange={async ({ data }) => {
+        const theme = data as AchievementCompanionTheme;
+        if (!ACHIEVEMENT_COMPANION_THEME_OPTIONS.some((option) => option === theme)) return;
+        if (await saveDeckySettings({ ...readDeckySettings(), theme })) onThemeSaved?.(theme);
+      }}
+    /></DeckyAppearanceSettingsRow>
+  );
+}
+
+function getGamePageBadgeLabelStyle(disabled = false): CSSProperties {
+  return {
+    color: disabled ? steamTheme.color.textMuted : steamTheme.color.textPrimary,
+    opacity: disabled ? 0.58 : 1,
+    fontSize: "0.9em",
+    fontWeight: 700,
+    lineHeight: 1.2,
+  };
+}
+
+function GamePageBadgePositionDropdown({
+  selectedPosition,
+  disabled,
+  onChange,
+  native = false,
+}: {
+  readonly native?: boolean;
+  readonly selectedPosition: GamePageAchievementBadgePosition;
+  readonly disabled: boolean;
+  readonly onChange: (position: GamePageAchievementBadgePosition) => void;
+}): JSX.Element {
+  const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
+
+  return (
+    <DeckyAppearanceSettingsRow native={native}>
+      <DropdownItem
+        {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
+        layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
+        label={native ? t("qamBadgePosition") : <span style={getGamePageBadgeLabelStyle(disabled)}>{t("qamBadgePosition")}</span>}
+        disabled={disabled}
+        menuLabel={t("qamBadgePositionMenu")}
+        onMenuWillOpen={openGuardedMenu}
+        rgOptions={GAME_PAGE_ACHIEVEMENT_BADGE_POSITION_OPTIONS.map(data => ({ data, label: t(GAME_PAGE_ACHIEVEMENT_BADGE_POSITION_LABELS[data]) }))}
+        selectedOption={selectedPosition}
+        onChange={(option) => {
+          if (isGamePageAchievementBadgePosition(option.data)) {
+            onChange(option.data);
+          }
+        }}
+      />
+    </DeckyAppearanceSettingsRow>
+  );
+}
+
+function GamePageBadgeColorDropdown({
+  label,
+  description,
+  selectedColor,
+  disabled,
+  onChange,
+  native = false,
+}: {
+  readonly native?: boolean;
+  readonly label: string;
+  readonly description: string;
+  readonly selectedColor: GamePageAchievementBadgeColor;
+  readonly disabled: boolean;
+  readonly onChange: (color: GamePageAchievementBadgeColor) => void;
+}): JSX.Element {
+  const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
+
+  return (
+    <DeckyAppearanceSettingsRow native={native} hint={native ? undefined : description}>
+      <DropdownItem
+        {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
+        layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
+        label={native ? label : <span style={getGamePageBadgeLabelStyle(disabled)}>{label}</span>}
+        {...(native ? { description } : {})}
+        disabled={disabled}
+        menuLabel={t("qamBadgeColorMenu", { label })}
+        onMenuWillOpen={openGuardedMenu}
+        rgOptions={GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_OPTIONS.map(data => ({
+          data, label: native ? t(GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_LABELS[data]) : renderGamePageAchievementBadgeColorOptionLabel(data),
+        }))}
+        selectedOption={selectedColor}
+        onChange={(option) => {
+          if (isGamePageAchievementBadgeColor(option.data)) {
+            onChange(option.data);
+          }
+        }}
+      />
+    </DeckyAppearanceSettingsRow>
+  );
+}
+
+function saveGamePageAchievementBadgeColor(
+  status: keyof GamePageAchievementBadgeColors,
+  color: GamePageAchievementBadgeColor,
+): void {
+  const currentSettings = readDeckySettings();
+  void saveDeckySettings({
+    ...currentSettings,
+    gamePageAchievementBadgeColors: {
+      ...currentSettings.gamePageAchievementBadgeColors,
+      [status]: color,
+    },
+  });
+}
+
+function GamePageBadgeSettingsFields({ settings, native = false }: {
+  readonly settings: AchievementCompanionSettings;
+  readonly native?: boolean;
+}): JSX.Element {
+  return (
+    <>
+    <PanelSectionRow>
+      <DeckyAppearanceSettingsRow native={native} hint={native ? undefined : t("qamShowGameBadgeHelp")}><ToggleField {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : {})} childrenContainerWidth="max" bottomSeparator={native ? "standard" : "none"}
+        label={native ? t("qamShowGameBadge") : <span style={getGamePageBadgeLabelStyle()}>{t("qamShowGameBadge")}</span>}
+        {...(native ? { description: t("qamShowGameBadgeHelp") } : {})}
+        checked={settings.showGamePageAchievementBadge}
+        highlightOnFocus
+        onChange={(showGamePageAchievementBadge) => {
+          void saveDeckySettings({
+            ...readDeckySettings(),
+            showGamePageAchievementBadge,
+          });
+        }}
+      /></DeckyAppearanceSettingsRow>
+    </PanelSectionRow>
+
+    <GamePageUpNextDisplayDropdown label={t("qamUpNextPreview")} setting="gamePageUpNextPreview" native={native} mode={settings.gamePageUpNextPreview} disabled={!settings.showGamePageAchievementBadge} />
+    <GamePageUpNextDisplayDropdown label={t("qamAchievementDescription")} setting="gamePageUpNextDescription" native={native} mode={settings.gamePageUpNextDescription} disabled={!settings.showGamePageAchievementBadge} />
+
+    <GamePageBadgeStyleDropdown
+      native={native}
+      selectedStyle={settings.gamePageAchievementBadgeStyle}
+      disabled={!settings.showGamePageAchievementBadge}
+      onChange={(gamePageAchievementBadgeStyle) => {
+        void saveDeckySettings({
+          ...readDeckySettings(),
+          gamePageAchievementBadgeStyle,
+        });
+      }}
+    />
+
+    <GamePageBadgeSizeDropdown
+      native={native}
+      selectedSize={settings.gamePageAchievementBadgeSize}
+      disabled={!settings.showGamePageAchievementBadge}
+      onChange={(gamePageAchievementBadgeSize) => {
+        void saveDeckySettings({
+          ...readDeckySettings(),
+          gamePageAchievementBadgeSize,
+        });
+      }}
+    />
+
+    <GamePageBadgePositionDropdown
+      native={native}
+      selectedPosition={settings.gamePageAchievementBadgePosition}
+      disabled={!settings.showGamePageAchievementBadge}
+      onChange={(gamePageAchievementBadgePosition) => {
+        void saveDeckySettings({
+          ...readDeckySettings(),
+          gamePageAchievementBadgePosition,
+        });
+      }}
+    />
+
+    {settings.gamePageAchievementBadgeStyle === "classic" ? (<>
+    <GamePageBadgeColorDropdown
+      native={native}
+      label={t("qamPerfectedColor")}
+      description={t("qamPerfectedColorHelp")}
+      selectedColor={settings.gamePageAchievementBadgeColors.perfected}
+      disabled={!settings.showGamePageAchievementBadge}
+      onChange={(color) => saveGamePageAchievementBadgeColor("perfected", color)}
+    />
+    <GamePageBadgeColorDropdown
+      native={native}
+      label={t("qamMasteredColor")}
+      description={t("qamMasteredColorHelp")}
+      selectedColor={settings.gamePageAchievementBadgeColors.mastered}
+      disabled={!settings.showGamePageAchievementBadge}
+      onChange={(color) => saveGamePageAchievementBadgeColor("mastered", color)}
+    />
+    <GamePageBadgeColorDropdown
+      native={native}
+      label={t("qamBeatenColor")}
+      description={t("qamBeatenColorHelp")}
+      selectedColor={settings.gamePageAchievementBadgeColors.beaten}
+      disabled={!settings.showGamePageAchievementBadge}
+      onChange={(color) => saveGamePageAchievementBadgeColor("beaten", color)}
+    />
+    <GamePageBadgeColorDropdown
+      native={native}
+      label={t("qamProgressColor")}
+      description={t("qamProgressColorHelp")}
+      selectedColor={settings.gamePageAchievementBadgeColors.inProgress}
+      disabled={!settings.showGamePageAchievementBadge}
+      onChange={(color) => saveGamePageAchievementBadgeColor("inProgress", color)}
+    />
+    </>) : null}
+    </>
+  );
+}

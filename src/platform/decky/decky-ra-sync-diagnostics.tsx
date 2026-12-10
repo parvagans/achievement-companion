@@ -1,4 +1,5 @@
-import { Focusable, TextField } from "@decky/ui";
+import { Focusable } from "@decky/ui";
+import { DeckyTextField } from "./decky-text-field";
 import { useEffect, useState } from "react";
 import { callDeckyBackendMethod } from "./decky-backend-bridge";
 import { getDeckyRetroAchievementsDataCoordinator } from "./providers/retroachievements/backend-transport";
@@ -63,7 +64,7 @@ export function DeckyRaSyncDiagnostics(): JSX.Element {
     await read();
   };
   return <section data-achievement-companion-ra-sync-diagnostics style={{ display: "flex", flexDirection: "column", gap: 7,
-    paddingTop: 10, borderTop: `1px solid ${steamTheme.color.borderSubtle}`, fontSize: steamTheme.type.fullscreen.metadata }}>
+    paddingTop: 10, borderTop: `1px solid ${steamTheme.color.borderSubtle}`, fontSize: steamTheme.type.roomy.metadata }}>
     <div style={{ color: steamTheme.color.textSecondary, fontWeight: steamTheme.type.weight.strong }}>DATA &amp; SYNC DIAGNOSTICS</div>
     {snapshot ? <>
       <div>Last successful RA sync: {date((snapshot.cache.lastSuccessAt ?? 0) * 1000)}</div>
@@ -82,7 +83,7 @@ export function DeckyRaSyncDiagnostics(): JSX.Element {
       setMessage(result.ok ? `Export saved: ${result.location}` : result.message);
     })}
     {action("Revalidate profile on next entry", () => recover("profile"))}
-    <TextField label="RetroAchievements game ID" value={gameId} onChange={(event) => setGameId(event.currentTarget.value)} />
+    <DeckyTextField label="RetroAchievements game ID" value={gameId} onChange={(event) => setGameId(event.currentTarget.value)} />
     {action("Revalidate game on next entry", () => recover("game"), !/^\d+$/u.test(gameId))}
     {action("Rebuild history coverage checkpoint", () => recover("history-checkpoint"), (snapshot?.historyActive ?? 0) > 0)}
     <div style={{ color: steamTheme.color.textSecondary }}>Open Activity to resume a partial history import. Rebuilding coverage retains verified events and may require importing older ranges again.</div>

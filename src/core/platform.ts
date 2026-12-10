@@ -46,7 +46,6 @@ export interface SteamLibraryScanStore<Overview = unknown, Summary = unknown> {
 
 export interface PlatformCapabilities {
   readonly supportsCompactNavigation: boolean;
-  readonly supportsFullscreenNavigation: boolean;
   readonly supportsPersistentSettings: boolean;
   readonly supportsSecretStorage: boolean;
   readonly supportsAuthenticatedProviderTransport: boolean;
@@ -64,7 +63,7 @@ export type NavigationView =
   | "game"
   | "achievement"
   | "settings";
-export type NavigationSurface = "side-panel" | "full-screen";
+export type NavigationSurface = "side-panel";
 
 export interface NavigationTarget {
   readonly view: NavigationView;

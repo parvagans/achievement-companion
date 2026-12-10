@@ -4,7 +4,9 @@ import { fileURLToPath } from "node:url";
 import deckyPlugin from "@decky/rollup";
 
 const brandAssets = resolve(fileURLToPath(new URL("./src/platform/decky/assets/brand/", import.meta.url)));
-const inlineIconSuffix = "?inline-brand-icon";
+const qamFonts = resolve(fileURLToPath(new URL("./src/platform/decky/assets/qam-fonts/", import.meta.url)));
+const xboxToastSphere = fileURLToPath(new URL("./src/platform/decky/assets/achievement-badge/xbox-360-toast-sphere.png", import.meta.url));
+const inlineAssetSuffix = "?ac-inline-asset";
 
 export default deckyPlugin({
   plugins: [{
@@ -15,21 +17,24 @@ export default deckyPlugin({
       return "export const DECKY_VIEWPORT_DIAGNOSTICS = true;";
     },
   }, {
-    name: "inline-brand-icons",
+    name: "inline-achievement-companion-assets",
     resolveId(source, importer) {
-      if (importer === undefined || !source.startsWith("./") || !source.endsWith(".svg")) return null;
-      const iconPath = resolve(dirname(importer), source);
-      if (dirname(iconPath) !== brandAssets) return null;
-      return iconPath + inlineIconSuffix;
+      if (importer === undefined || !source.startsWith("./")) return null;
+      const assetPath = resolve(dirname(importer), source);
+      if (assetPath === xboxToastSphere || source.endsWith(".svg") && dirname(assetPath) === brandAssets ||
+          source.endsWith(".woff2") && dirname(assetPath) === qamFonts) return assetPath + inlineAssetSuffix;
+      return null;
     },
     load(id) {
-      if (!id.endsWith(inlineIconSuffix)) return null;
+      if (!id.endsWith(inlineAssetSuffix)) return null;
 
-      // Keep support icons available in both Steam windows, independent of Decky's asset server.
-      const iconPath = id.slice(0, -inlineIconSuffix.length);
-      this.addWatchFile(iconPath);
-      const svg = readFileSync(iconPath, "utf8");
-      const url = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+      // These resources also load in Steam windows with a different origin.
+      const assetPath = id.slice(0, -inlineAssetSuffix.length);
+      this.addWatchFile(assetPath);
+      const url = assetPath === xboxToastSphere ? `data:image/png;base64,${readFileSync(assetPath, "base64")}`
+        : assetPath.endsWith(".woff2")
+        ? `data:font/woff2;base64,${readFileSync(assetPath, "base64")}`
+        : `data:image/svg+xml,${encodeURIComponent(readFileSync(assetPath, "utf8"))}`;
       return `export default ${JSON.stringify(url)};`;
     },
   }],

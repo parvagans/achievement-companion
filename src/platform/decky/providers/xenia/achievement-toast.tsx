@@ -1,10 +1,11 @@
 import type { ToastNotification } from "@decky/api";
+import { captureXeniaAchievementClip } from "../../decky-achievement-clips";
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
 import { nativeSteamText as t } from "../../native-localization";
 
 import type { EmulatorToastMode } from "@core/settings";
 import {
-  isUInt32, startEmulatorAchievementToasts,
+  isUInt32, selectFullSetUnlock, startEmulatorAchievementToasts,
   trackEmulatorUnlocks, type EmulatorUnlock,
 } from "../emulator-achievement-toast";
 import { showEmulatorConsoleToast } from "../emulator-toast-styles";
@@ -27,13 +28,23 @@ export function previewXeniaAchievementToast(): Promise<ToastNotification | unde
 
 export function startXeniaAchievementToasts(
   appId: number, currentViewer: () => string | undefined, allowFirstSnapshot: boolean,
-  mode: Exclude<EmulatorToastMode, "off"> = "ac",
+  mode: EmulatorToastMode = "ac", gameTitle?: () => string,
 ): () => void {
   return startEmulatorAchievementToasts({
     appId, currentViewer, allowFirstSnapshot, providerId: "xenia", readRow: isUnlock,
     load: (viewer, launch) => callDeckyBackendMethod("get_xenia_achievement_toast_progress", {
       appid: String(appId), steamId64: viewer, launch,
     }),
-    show: (unlock, isCurrent) => showEmulatorConsoleToast("xenia", unlock, isCurrent, mode),
+    selectCompletion: selectFullSetUnlock,
+    ...(mode === "off" ? {} : {
+      show: (unlock: XeniaUnlock, isCurrent: () => boolean, completed: boolean) =>
+        showEmulatorConsoleToast("xenia", { ...unlock, completed }, isCurrent, mode),
+    }),
+    ...(gameTitle === undefined ? {} : {
+      onUnlock: (unlock: XeniaUnlock, viewer: string, completed: boolean, observedAt: number) => captureXeniaAchievementClip(viewer, {
+        appId, achievementId: unlock.id, title: unlock.title, game: gameTitle(), gamerscore: unlock.gamerscore,
+        unlockedAt: unlock.unlockedAt ? unlock.unlockedAt * 1_000 : observedAt, observedAt, completed, replayToast: mode === "ac",
+      }),
+    }),
   });
 }

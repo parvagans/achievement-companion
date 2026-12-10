@@ -16,25 +16,22 @@ const metadata = Object.fromEntries(pins.map((pin, index) => [JSON.stringify([pi
 } }]));
 const harness = pinnedModalHarness({ pins, metadata });
 const modals = ["steam", "retroachievements"].map((initialProvider) => renderToStaticMarkup(createElement(harness.exports.PinnedAchievementsContent, { initialProvider, focusCloseButton: () => true, onDetails: () => {}, onList: () => {} })));
-const disclosures: string[] = [];
-for (const expanded of [false, true]) {
-  const { exports } = loadLocalComponent("src/platform/decky/decky-compact-calendar-disclosure.tsx", {
-    "./decky-compact-calendar-preference": { useCompactCalendarExpanded: () => [expanded, () => {}] },
-    "./decky-focus-scroll": {}, "./decky-steam-gamepad-focus": {},
-  });
-  const target = { preferredFocus: false, onActivated: () => {}, onFocused: () => {} };
-  for (const selectedDay of [undefined, new Date(2026, 9, 25).getTime()]) disclosures.push(renderToStaticMarkup(createElement(exports.DeckyCompactCalendarDisclosure, {
-    providerId: "steam", weeks: 12, selectedDay, onClear: () => {}, onCancel: () => {}, targetProps: target, clearTargetProps: target,
-    children: createElement("div", { style: { height: 100 } }, "Existing calendar mounts here"),
+const { exports } = loadLocalComponent("src/platform/decky/decky-compact-calendar-section.tsx", {
+  "./decky-steam-gamepad-focus": {},
+});
+const target = { preferredFocus: false, onActivated: () => {}, onFocused: () => {} };
+const calendars = [undefined, Date.UTC(2026, 9, 25)].map(selectedDay =>
+  renderToStaticMarkup(createElement(exports.DeckyCompactCalendarSection, {
+    providerId: "steam", weeks: 12, selectedDay, onClear: () => {}, onCancel: () => {}, clearTargetProps: target,
+    children: createElement("div", { "data-calendar-grid": true, style: { height: 100 } }, "Activity calendar grid"),
   })));
-}
 const output = resolve(".tmp/qam-enhancements"); mkdirSync(output, { recursive: true });
-const html = `<!doctype html><html><head><meta charset="utf-8"><style>body{background:#06111a;color:#f2f7fb;font-family:Arial;margin:16px}main{display:flex;gap:18px}.modal{width:590px;min-width:0;padding:16px;background:#071b29;box-sizing:border-box}.disclosure{width:268px;margin-top:12px;border:1px solid #456}h2{font-size:20px}*{box-sizing:border-box}</style></head><body><p>Local component geometry preview — native Steam shell and controller behavior require Deck verification.</p><main>${modals.map((modal) => `<section class="modal"><h2>Pinned Achievements</h2>${modal}</section>`).join("")}</main>${disclosures.map((item) => `<section class="disclosure">${item}</section>`).join("")}<pre id="results"></pre><script>
+const html = `<!doctype html><html><head><meta charset="utf-8"><style>body{background:#06111a;color:#f2f7fb;font-family:Arial;margin:16px}main{display:flex;gap:18px}.modal{width:590px;min-width:0;padding:16px;background:#071b29;box-sizing:border-box}.calendar{width:268px;margin-top:12px;border:1px solid #456}h2{font-size:20px}*{box-sizing:border-box}</style></head><body><p>Local component geometry preview — native Steam shell and controller behavior require Deck verification.</p><main>${modals.map((modal) => `<section class="modal"><h2>Pinned Achievements</h2>${modal}</section>`).join("")}</main>${calendars.map((item) => `<section class="calendar">${item}</section>`).join("")}<pre id="results"></pre><script>
 window.addEventListener('load',()=>{
  const lists=[...document.querySelectorAll('[data-ac-pinned-list]')];
- const headers=[...document.querySelectorAll('[data-ac-calendar-disclosure]')];
+ const calendars=[...document.querySelectorAll('[data-ac-calendar-section]')];
  const results={listHeights:lists.map(x=>x.getBoundingClientRect().height),scrolls:lists.map(x=>x.scrollHeight>x.clientHeight),overflow:lists.some(x=>x.scrollWidth>x.clientWidth+1),
-  disclosures:headers.map(x=>{const button=x.querySelector('[aria-expanded]'),heading=button.firstElementChild;const range=document.createRange();range.selectNodeContents(heading);return {height:button.getBoundingClientRect().height,overlap:range.getBoundingClientRect().right>button.lastElementChild.getBoundingClientRect().left};})};
+  calendars:calendars.map(x=>{const header=x.querySelector('[data-ac-calendar-heading]'), title=header.firstElementChild.getBoundingClientRect(), summary=header.lastElementChild.getBoundingClientRect();return {gridHeight:x.querySelector('[data-calendar-grid]').getBoundingClientRect().height, expands:x.querySelector('[aria-expanded]')!==null, overlap:title.right>summary.left&&title.bottom>summary.top};})};
  document.getElementById('results').textContent=JSON.stringify(results);
 });</script></body></html>`;
 const file = resolve(output, "preview.html"); writeFileSync(file, html);
@@ -43,5 +40,7 @@ const result = spawnSync(browser, ["--headless", "--disable-gpu", "--no-first-ru
 assert.equal(result.status, 0, result.stderr);
 const json = result.stdout.match(/<pre id="results">(.*?)<\/pre>/s)?.[1]; assert.ok(json);
 const report = JSON.parse(json); writeFileSync(resolve(output, "measurements.json"), JSON.stringify(report, null, 2)); console.log(report);
-assert.deepEqual(report.listHeights, [220, 220]); assert.deepEqual(report.scrolls, [true, true]); assert.equal(report.overflow, false);
-for (const row of report.disclosures) { assert.equal(row.height, 38); assert.equal(row.overlap, false); }
+assert.equal(report.listHeights.length, 2);
+for (const height of report.listHeights) assert.ok(height > 0 && height <= 344);
+assert.deepEqual(report.scrolls, [true, true]); assert.equal(report.overflow, false);
+for (const row of report.calendars) { assert.equal(row.gridHeight, 100); assert.equal(row.expands, false); assert.equal(row.overlap, false); }

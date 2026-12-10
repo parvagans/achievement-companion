@@ -220,6 +220,7 @@ def parse_gpd(
     data: bytes, *, expected_title_id: str,
     read_missing_icons: Callable[[set[int]], dict[int, memoryview]] | None = None,
     include_artwork: bool = True,
+    include_hidden_details: bool = False,
 ) -> dict:
   """Read a verified title's GPD; the caller matches the outer GPD filename."""
   title_id, entries = _title_entries(data, expected_title_id)
@@ -248,11 +249,13 @@ def parse_gpd(
       "hidden": hidden,
       "unlocked": unlocked,
     }
+    if secret and include_hidden_details and name.strip():
+      row["hiddenDetails"] = {"title": name[:256], "description": (locked_description or earned_description)[:1024]}
     if unlocked and filetime >= _UNIX_EPOCH_FILETIME:
       timestamp = (filetime - _UNIX_EPOCH_FILETIME) // _TICKS_PER_SECOND
       if timestamp <= _MAX_UNLOCKED_AT:
         row["unlockedAt"] = timestamp
-    if include_artwork and not secret and image_id != _TITLE_METADATA_ID:
+    if include_artwork and (not secret or "hiddenDetails" in row) and image_id != _TITLE_METADATA_ID:
       artwork_targets.append((row, image_id))
     achievements.append(row)
 

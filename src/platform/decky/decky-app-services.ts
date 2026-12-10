@@ -7,7 +7,7 @@ import { isDeckyDeveloperUpdateModeEnabled } from "./decky-update-developer-mode
 import { classifyDeckyRetroAchievementsFailure } from "./decky-retroachievements-resource-error";
 import { deckyRaPresence } from "./decky-retroachievements-presence";
 import { projectRaPresence, type PresenceTrigger } from "./retroachievements-presence-coordinator";
-import { createDeckyFullScreenSessionCoordinator } from "./decky-full-screen-session-coordinator";
+import { createDeckyProviderSessionCoordinator } from "./decky-provider-session-coordinator";
 import { getDeckyAccountRevision, subscribeDeckyAccountRevision, createDeckyAccountChangedState } from "./decky-account-revision";
 import type { ResourceState } from "@core/cache";
 import type { DashboardRefreshProgressEvent } from "@core/services";
@@ -164,7 +164,6 @@ interface DeckyRecentAchievementDebugGameCandidate {
 
 export const deckyPlatformCapabilities: PlatformCapabilities = {
   supportsCompactNavigation: true,
-  supportsFullscreenNavigation: true,
   supportsPersistentSettings: true,
   supportsSecretStorage: true,
   supportsAuthenticatedProviderTransport: true,
@@ -328,14 +327,14 @@ export function createDeckyAppRuntime(runtimeMode: DeckySmokeTestCacheMode | "li
 
 let liveDeckyAppRuntime: ReturnType<typeof createDeckyAppRuntime> | undefined;
 const deckyDashboardRefreshCoordinator = createDeckyDashboardRefreshCoordinator<ResourceState<DashboardSnapshot>>();
-export interface DeckyProviderFullScreenDataSession {
+export interface DeckyProviderDataSession {
   readonly dashboard: ResourceState<DashboardSnapshot>;
   readonly completionProgress: ResourceState<CompletionProgressSnapshot>;
   readonly achievementHistory: ResourceState<AchievementHistorySnapshot>;
   readonly steamHuntersProfile: ResourceState<SteamHuntersProfile>;
 }
 
-const deckyFullScreenSessionCoordinator = createDeckyFullScreenSessionCoordinator<DeckyProviderFullScreenDataSession>();
+const deckyProviderSessionCoordinator = createDeckyProviderSessionCoordinator<DeckyProviderDataSession>();
 interface DeckySteamHuntersProfileLoadEntry {
   readonly steamId: string;
   readonly promise: Promise<ResourceState<SteamHuntersProfile>>;
@@ -343,7 +342,6 @@ interface DeckySteamHuntersProfileLoadEntry {
   completedWhileDisabled?: boolean;
 }
 const deckySteamHuntersProfileLoadsByProviderId = new Map<ProviderId, DeckySteamHuntersProfileLoadEntry>();
-const deckyProviderFullScreenCompactReturnRefreshSuppressions = new Set<ProviderId>();
 const deckyRetroAchievementsGamePlaytimeRequests = new Map<string, Promise<number | undefined>>();
 let deckyRetroAchievementsGamePlaytimeSessionRevision = 0;
 
@@ -402,10 +400,9 @@ export function loadDeckyRetroAchievementsGamePlaytimeSeconds(gameId: string): P
 function publishDeckyDashboardProgress(providerId: ProviderId, event: DashboardRefreshProgressEvent): void {
   deckyDashboardRefreshCoordinator.publish(providerId, event);
 }
-function subscribeToDeckyDashboardProgress(providerId: ProviderId, listener: (event: DashboardRefreshProgressEvent) => void): () => void {
+export function subscribeToDeckyDashboardProgress(providerId: ProviderId, listener: (event: DashboardRefreshProgressEvent) => void): () => void {
   return deckyDashboardRefreshCoordinator.subscribe(providerId, listener);
 }
-function notifyDeckyProviderFullScreenDataSessionChanged(): void { deckyFullScreenSessionCoordinator.notify(); }
 
 function createIdleState<T>(): ResourceState<T> {
   return {
@@ -464,9 +461,8 @@ export function resetDeckyAppServicesForTests(): void {
   resetDeckyRetroAchievementsTransportForTests();
   liveDeckyAppRuntime = undefined;
   deckyDashboardRefreshCoordinator.reset();
-  deckyFullScreenSessionCoordinator.reset();
+  deckyProviderSessionCoordinator.reset();
   deckySteamHuntersProfileLoadsByProviderId.clear();
-  deckyProviderFullScreenCompactReturnRefreshSuppressions.clear();
   deckySteamHuntersService.clearCache();
 }
 
@@ -569,7 +565,7 @@ export async function refreshDeckySteamHuntersProfileState(
   return loadSharedDeckySteamHuntersProfileState(STEAM_PROVIDER_ID, steamId);
 }
 
-/** Shares the optional personal lookup across compact and full-screen profile entry. */
+/** Shares the optional personal lookup across provider entry and profile refresh. */
 function loadSharedDeckySteamHuntersProfileState(
   providerId: ProviderId,
   steamId: string,
@@ -588,7 +584,7 @@ function loadSharedDeckySteamHuntersProfileState(
     if (deckySteamHuntersProfileLoadsByProviderId.get(providerId) === entry) {
       entry.state = state;
       entry.completedWhileDisabled = !isDeckySteamHuntersPersonalDataEnabled();
-      deckyFullScreenSessionCoordinator.updateSnapshot(providerId, (snapshot) => ({ ...snapshot, steamHuntersProfile: state }));
+      deckyProviderSessionCoordinator.updateSnapshot(providerId, (snapshot) => ({ ...snapshot, steamHuntersProfile: state }));
     }
     return state;
   });
@@ -1291,7 +1287,7 @@ export async function loadDeckyDashboardState(
   providerId: ProviderId,
   options?: {
     readonly forceRefresh?: boolean;
-    /** Full-screen entry renders direct recent data first; history backfill is non-critical. */
+    /** Provider entry renders recent data first. History backfill is non-critical. */
     readonly skipRecentAchievementHistoryBackfill?: boolean;
     readonly onProgress?: (event: DashboardRefreshProgressEvent) => void;
   },
@@ -1625,10 +1621,10 @@ export async function loadDeckyActivityCalendarState(
     () => createDeckyAppServices(runtimeMode).activityCalendar.loadActivityCalendarUnlocks(providerId, options));
 }
 
-export function getDeckyCompletionProgressStateForFullScreenEntryInitial(
+export function getDeckyCompletionProgressStateForProviderEntryInitial(
   providerId: ProviderId | undefined,
 ): ResourceState<CompletionProgressSnapshot> {
-  return getDeckyProviderFullScreenDataSessionSnapshot(providerId)?.completionProgress ??
+  return getDeckyProviderDataSessionSnapshot(providerId)?.completionProgress ??
     initialDeckyCompletionProgressState;
 }
 
@@ -1678,7 +1674,7 @@ export async function runDeckySteamFullLibraryScan(): Promise<DeckySteamFullLibr
   }
 }
 
-function summarizeFullScreenCompletionProgress(
+function summarizeProviderCompletionProgress(
   games: readonly NormalizedGame[],
 ): CompletionProgressSnapshot["summary"] {
   return {
@@ -1702,7 +1698,7 @@ function buildRetroAchievementsCompletionProgressFromDashboard(
     data: {
       providerId: RETROACHIEVEMENTS_PROVIDER_ID,
       games,
-      summary: summarizeFullScreenCompletionProgress(games),
+      summary: summarizeProviderCompletionProgress(games),
       ...(dashboard.data.refreshedAt !== undefined ? { refreshedAt: dashboard.data.refreshedAt } : {}),
     },
     ...(dashboard.error !== undefined ? { error: dashboard.error } : {}),
@@ -1712,9 +1708,9 @@ function buildRetroAchievementsCompletionProgressFromDashboard(
   };
 }
 
-async function createDeckyProviderFullScreenDataSession(
+async function createDeckyProviderDataSession(
   providerId: ProviderId,
-): Promise<DeckyProviderFullScreenDataSession> {
+): Promise<DeckyProviderDataSession> {
   const accountRevision = getDeckyAccountRevision(providerId);
   const assertCurrentAccount = () => {
     if (accountRevision !== getDeckyAccountRevision(providerId)) throw new Error("Account settings changed during loading.");
@@ -1808,9 +1804,8 @@ async function createDeckyProviderFullScreenDataSession(
 
 /** Starts a fresh provider-profile load for each QAM provider entry. */
 export function startDeckyProviderProfileDataSession(providerId: ProviderId): void {
-  deckyFullScreenSessionCoordinator.invalidate(providerId);
+  deckyProviderSessionCoordinator.invalidate(providerId);
   deckySteamHuntersProfileLoadsByProviderId.delete(providerId);
-  deckyProviderFullScreenCompactReturnRefreshSuppressions.delete(providerId);
   if (providerId === RETROACHIEVEMENTS_PROVIDER_ID) {
     resetDeckyRetroAchievementsGamePlaytimeSession();
   }
@@ -1827,7 +1822,7 @@ function stampDashboardSources(snapshot: DashboardSnapshot): void {
 }
 /** A retained presentation is reusable only while all required canonical records are fresh. */
 function isDeckyRetroAchievementsDashboardFresh(): boolean {
-  const session = getDeckyProviderFullScreenDataSessionSnapshot(RETROACHIEVEMENTS_PROVIDER_ID);
+  const session = getDeckyProviderDataSessionSnapshot(RETROACHIEVEMENTS_PROVIDER_ID);
   const config = readDeckyProviderConfigs().retroAchievements;
   if (session?.dashboard.data === undefined || config === undefined) return false;
   const u = config.username;
@@ -1848,66 +1843,28 @@ function isDeckyRetroAchievementsDashboardFresh(): boolean {
 
 export function isDeckyRetroAchievementsProfileFresh(): boolean {
   if (!isDeckyRetroAchievementsDashboardFresh() || !deckyRaPresence.fresh()) return false;
-  const snapshot = getDeckyProviderFullScreenDataSessionSnapshot(RETROACHIEVEMENTS_PROVIDER_ID)?.dashboard.data;
+  const snapshot = getDeckyProviderDataSessionSnapshot(RETROACHIEVEMENTS_PROVIDER_ID)?.dashboard.data;
   if (snapshot === undefined) return false;
   const presented = deckyRaPresence.project(snapshot);
   const gameId = getRetroAchievementsActiveGameId(presented.profile) ?? deckyRaPresence.preferredGameId(presented);
   return gameId === undefined || isDeckyRetroAchievementsGameResourceFresh(gameId);
 }
 
-/** Preserves a QAM-started data session when navigation enters full-screen. */
-export function beginDeckyProviderFullScreenDataSession(providerId: ProviderId): void {
-  if (providerId === RETROACHIEVEMENTS_PROVIDER_ID && !isDeckyRetroAchievementsDashboardFresh()) {
-    deckyFullScreenSessionCoordinator.invalidate(providerId);
-  }
-  if (deckyFullScreenSessionCoordinator.has(providerId)) {
-    return;
-  }
-  if (providerId === STEAM_PROVIDER_ID) {
-    deckySteamHuntersProfileLoadsByProviderId.delete(providerId);
-    deckySteamHuntersService.clearProfileCache();
-  }
-  notifyDeckyProviderFullScreenDataSessionChanged();
+export function loadDeckyProviderDataSession(providerId: ProviderId): Promise<DeckyProviderDataSession> {
+  return deckyProviderSessionCoordinator.load(providerId, createDeckyProviderDataSession);
 }
 
-/** Keeps the loaded data for the compact profile returned to after full-screen. */
-export function endDeckyProviderFullScreenDataSession(providerId: ProviderId): void {
-  deckyProviderFullScreenCompactReturnRefreshSuppressions.add(providerId);
+function getDeckyProviderDataSessionSnapshot(providerId: ProviderId | undefined): DeckyProviderDataSession | undefined {
+  return deckyProviderSessionCoordinator.getSnapshot(providerId);
 }
 
-export function consumeDeckyProviderFullScreenCompactReturnRefreshSuppression(
+export function loadDeckyDashboardStateForProviderEntry(
   providerId: ProviderId,
-): boolean {
-  if (!deckyProviderFullScreenCompactReturnRefreshSuppressions.has(providerId)) {
-    return false;
-  }
-  deckyProviderFullScreenCompactReturnRefreshSuppressions.delete(providerId);
-  return true;
-}
-
-export function subscribeDeckyProviderFullScreenDataSession(listener: () => void): () => void {
-  return deckyFullScreenSessionCoordinator.subscribe(listener);
-}
-
-export function getDeckyProviderFullScreenDataSessionRevision(): number {
-  return deckyFullScreenSessionCoordinator.getRevision();
-}
-
-export function loadDeckyProviderFullScreenDataSession(providerId: ProviderId): Promise<DeckyProviderFullScreenDataSession> {
-  return deckyFullScreenSessionCoordinator.load(providerId, createDeckyProviderFullScreenDataSession);
-}
-
-function getDeckyProviderFullScreenDataSessionSnapshot(providerId: ProviderId | undefined): DeckyProviderFullScreenDataSession | undefined {
-  return deckyFullScreenSessionCoordinator.getSnapshot(providerId);
-}
-
-export function loadDeckyDashboardStateForFullScreenEntry(
-  providerId: ProviderId,
-  presenceTrigger: PresenceTrigger = "full-screen-entry",
+  presenceTrigger: PresenceTrigger = "qam-entry",
 ): Promise<ResourceState<DashboardSnapshot>> {
-  if (providerId === RETROACHIEVEMENTS_PROVIDER_ID && getDeckyProviderFullScreenDataSessionSnapshot(providerId) !== undefined &&
-      !isDeckyRetroAchievementsDashboardFresh()) deckyFullScreenSessionCoordinator.invalidate(providerId);
-  const entry = loadDeckyProviderFullScreenDataSession(providerId).then(async (session) => {
+  if (providerId === RETROACHIEVEMENTS_PROVIDER_ID && getDeckyProviderDataSessionSnapshot(providerId) !== undefined &&
+      !isDeckyRetroAchievementsDashboardFresh()) deckyProviderSessionCoordinator.invalidate(providerId);
+  const entry = loadDeckyProviderDataSession(providerId).then(async (session) => {
     if (providerId !== RETROACHIEVEMENTS_PROVIDER_ID || session.dashboard.data === undefined) return session.dashboard;
     const revision = getDeckyAccountRevision(providerId);
     await deckyRaPresence.ensure(presenceTrigger);
@@ -1952,25 +1909,19 @@ export function loadDeckyDashboardStateForFullScreenEntry(
   return Promise.race([entry, deadline]).finally(() => { if (timer !== undefined) clearTimeout(timer); });
 }
 
-export function getDeckyDashboardStateForFullScreenEntryInitial(
+export function getDeckyDashboardStateForProviderEntryInitial(
   providerId: ProviderId | undefined,
 ): ResourceState<DashboardSnapshot> {
   if (providerId === RETROACHIEVEMENTS_PROVIDER_ID && !isDeckyRetroAchievementsProfileFresh()) return initialDeckyBootstrapState;
-  const state = getDeckyProviderFullScreenDataSessionSnapshot(providerId)?.dashboard ?? initialDeckyBootstrapState;
+  const state = getDeckyProviderDataSessionSnapshot(providerId)?.dashboard ?? initialDeckyBootstrapState;
   return providerId === RETROACHIEVEMENTS_PROVIDER_ID && state.data !== undefined
     ? { ...state, data: deckyRaPresence.project(state.data) } : state;
 }
 
-export function loadDeckyCompletionProgressStateForFullScreenEntry(
-  providerId: ProviderId,
-): Promise<ResourceState<CompletionProgressSnapshot>> {
-  return loadDeckyProviderFullScreenDataSession(providerId).then((session) => session.completionProgress);
-}
-
-export function loadDeckyAchievementHistoryStateForFullScreenEntry(
+export function loadDeckyAchievementHistoryStateForProviderEntry(
   providerId: ProviderId,
 ): Promise<ResourceState<AchievementHistorySnapshot>> {
-  return loadDeckyProviderFullScreenDataSession(providerId).then((session) =>
+  return loadDeckyProviderDataSession(providerId).then((session) =>
     providerId === RETROACHIEVEMENTS_PROVIDER_ID
       ? loadDeckyAchievementHistoryState(providerId, {
           ...(session.dashboard.data !== undefined ? { profile: session.dashboard.data.profile, dashboard: session.dashboard } : {}),
@@ -1978,7 +1929,7 @@ export function loadDeckyAchievementHistoryStateForFullScreenEntry(
       : session.achievementHistory);
 }
 
-export function getDeckySteamHuntersProfileStateForFullScreenEntryInitial(
+export function getDeckySteamHuntersProfileStateForProviderEntryInitial(
   providerId: ProviderId | undefined,
 ): ResourceState<SteamHuntersProfile> {
   if (!isDeckySteamHuntersPersonalDataEnabled()) {
@@ -1986,7 +1937,7 @@ export function getDeckySteamHuntersProfileStateForFullScreenEntryInitial(
   }
   if (providerId !== undefined) {
     const profileLoad = deckySteamHuntersProfileLoadsByProviderId.get(providerId);
-    const session = getDeckyProviderFullScreenDataSessionSnapshot(providerId);
+    const session = getDeckyProviderDataSessionSnapshot(providerId);
     if (profileLoad !== undefined &&
         (session?.dashboard.data === undefined || session.dashboard.data.profile.identity.accountId === profileLoad.steamId)) {
       return profileLoad.completedWhileDisabled === true
@@ -1998,16 +1949,16 @@ export function getDeckySteamHuntersProfileStateForFullScreenEntryInitial(
       return loadingDeckySteamHuntersProfileState;
     }
   }
-  return getDeckyProviderFullScreenDataSessionSnapshot(providerId)?.steamHuntersProfile ?? initialDeckySteamHuntersProfileState;
+  return getDeckyProviderDataSessionSnapshot(providerId)?.steamHuntersProfile ?? initialDeckySteamHuntersProfileState;
 }
 
-export function loadDeckySteamHuntersProfileStateForFullScreenEntry(
+export function loadDeckySteamHuntersProfileStateForProviderEntry(
   providerId: ProviderId,
 ): Promise<ResourceState<SteamHuntersProfile>> {
   if (!isDeckySteamHuntersPersonalDataEnabled()) {
     return Promise.resolve(unavailableDeckySteamHuntersProfileState);
   }
-  return loadDeckyProviderFullScreenDataSession(providerId).then((session) => {
+  return loadDeckyProviderDataSession(providerId).then((session) => {
     if (!isDeckySteamHuntersPersonalDataEnabled()) {
       return unavailableDeckySteamHuntersProfileState;
     }
@@ -2022,7 +1973,7 @@ export function loadDeckySteamHuntersProfileStateForFullScreenEntry(
  * A library scan owns the complete collection and its classifications. The live
  * dashboard owns the exact recently-played set returned by the same bounded
  * refresh used by QAM. Overlay its current fields and project any newly observed
- * recent game into the full-screen Games view without mutating the saved scan.
+ * recent game into Quick Access All Games without mutating the saved scan.
  */
 export function mergeDeckySteamCompletionProgressWithDashboard(
   completionProgress: CompletionProgressSnapshot,
@@ -2198,7 +2149,7 @@ async function loadDeckyAchievementHistoryStateImpl(
         error: { kind: "network", providerId, retryable: true, userMessage: "Showing saved history while the canonical import is unavailable." },
       } : undefined;
     try {
-      const dashboard = options?.dashboard ?? await loadDeckyDashboardStateForFullScreenEntry(providerId);
+      const dashboard = options?.dashboard ?? await loadDeckyDashboardStateForProviderEntry(providerId);
       const profile = options?.profile ?? dashboard.data?.profile;
       if (profile === undefined) return { status: "error", isStale: false, isRefreshing: false,
         error: { kind: "auth", providerId, retryable: false, userMessage: "Open your RetroAchievements profile before importing history." } };
@@ -2316,7 +2267,7 @@ function presentDeckyRaHistory(response: DeckyRaHistoryResponse, profile: Normal
       };
 }
 
-export function getDeckyAchievementHistoryStateForFullScreenEntryInitial(
+export function getDeckyAchievementHistoryStateForProviderEntryInitial(
   providerId: ProviderId | undefined,
 ): ResourceState<AchievementHistorySnapshot> {
   if (providerId === RETROACHIEVEMENTS_PROVIDER_ID) {
@@ -2328,7 +2279,7 @@ export function getDeckyAchievementHistoryStateForFullScreenEntryInitial(
     }
     return initialDeckyAchievementHistoryState;
   }
-  return getDeckyProviderFullScreenDataSessionSnapshot(providerId)?.achievementHistory ??
+  return getDeckyProviderDataSessionSnapshot(providerId)?.achievementHistory ??
     initialDeckyAchievementHistoryState;
 }
 
@@ -2563,7 +2514,7 @@ export async function loadDeckyRetroAchievementsRelatedGames(
     return createIdleState<readonly RelatedGameSummary[]>();
   }
 
-  return logDeckyResourceRefresh({ providerId: RETROACHIEVEMENTS_PROVIDER_ID, resource: "related-games", entryPoint: "full-screen-game", gameId: game.gameId, forceRefresh: options?.forceRefresh === true },
+  return logDeckyResourceRefresh({ providerId: RETROACHIEVEMENTS_PROVIDER_ID, resource: "related-games", entryPoint: "qam-game", gameId: game.gameId, forceRefresh: options?.forceRefresh === true },
     async () => {
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {

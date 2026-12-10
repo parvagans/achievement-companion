@@ -45,21 +45,19 @@ const dashboard: DashboardSnapshot = {
   featuredGames: [], recentlyPlayedGames: [], recentAchievements: [], recentUnlocks: [],
 };
 
-for (const entry of ["qam-entry", "full-screen-entry"] as const) {
-  test(`profile cached two minutes ago cannot suppress presence on ${entry}`, async () => {
-    const f = fixture();
-    await f.coordinator.ensure(entry);
-    await f.advance(120000);
-    f.game(42);
-    const value = await f.coordinator.ensure(entry);
-    assert.equal(f.calls(), 2);
-    assert.equal(getRetroAchievementsActiveGameId(projectRaPresence(dashboard, value).profile, f.now()), "42");
-    assert.equal(dashboard.profile.summary.unlockedCount, 9);
-  });
-}
-test("QAM/full-screen entry share one request and repeated fresh entry sends none", async () => {
+test(`profile cached two minutes ago cannot suppress presence on QAM entry`, async () => {
+  const f = fixture();
+  await f.coordinator.ensure("qam-entry");
+  await f.advance(120000);
+  f.game(42);
+  const value = await f.coordinator.ensure("qam-entry");
+  assert.equal(f.calls(), 2);
+  assert.equal(getRetroAchievementsActiveGameId(projectRaPresence(dashboard, value).profile, f.now()), "42");
+  assert.equal(dashboard.profile.summary.unlockedCount, 9);
+});
+test("Concurrent QAM entries share one request and repeated fresh entry sends none", async () => {
   const f = fixture(); f.game(42);
-  await Promise.all([f.coordinator.ensure("qam-entry"), f.coordinator.ensure("full-screen-entry")]);
+  await Promise.all([f.coordinator.ensure("qam-entry"), f.coordinator.ensure("qam-entry")]);
   await f.advance(30000);
   await f.coordinator.ensure("qam-entry");
   assert.equal(f.calls(), 1);

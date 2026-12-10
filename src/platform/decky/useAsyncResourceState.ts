@@ -19,11 +19,18 @@ export type AsyncResourceLoader<T> = () => Promise<ResourceState<T>>;
 export function useAsyncResourceState<T>(
   loader: AsyncResourceLoader<T>,
   initialState: ResourceState<T>,
+  trackPending = false,
 ): ResourceState<T> {
-  const [state, setState] = useState<ResourceState<T>>(initialState);
+  const [state, setState] = useState<ResourceState<T>>(() => trackPending && initialState.status === "idle"
+    ? { ...initialState, status: "loading" } : initialState);
 
   useEffect(() => {
     let cancelled = false;
+    if (trackPending) {
+      setState(({ error: _previousError, ...current }) => current.data === undefined
+        ? { ...current, status: "loading", isRefreshing: false }
+        : { ...current, isRefreshing: true });
+    }
 
     void loadAsyncResourceState(loader)
       .then((nextState) => {
@@ -32,6 +39,7 @@ export function useAsyncResourceState<T>(
             if (currentState.data !== undefined && nextState.status === "error") {
               return {
                 ...currentState,
+                ...(trackPending ? { isRefreshing: false } : {}),
                 ...(nextState.error !== undefined ? { error: nextState.error } : {}),
               };
             }
@@ -44,7 +52,7 @@ export function useAsyncResourceState<T>(
     return () => {
       cancelled = true;
     };
-  }, [loader]);
+  }, [loader, trackPending]);
 
   return state;
 }

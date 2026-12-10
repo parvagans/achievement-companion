@@ -17,7 +17,7 @@ export const steamTheme = {
   radius: qamTheme.radius,
   density: {
     compact: { gutter: 8, cardPadding: 10, rowGap: 6, controlHeight: 30, iconSize: 18 },
-    fullscreen: { gutter: 16, cardPadding: 16, rowGap: 10, controlHeight: 40, iconSize: 22 },
+    roomy: { gutter: 16, cardPadding: 16, rowGap: 10, controlHeight: 40, iconSize: 22 },
   },
   iconFilter: {
     primary: "brightness(0) invert(1)", muted: "brightness(0) saturate(100%) invert(72%) sepia(12%) saturate(486%) hue-rotate(164deg) brightness(91%) contrast(87%)",
@@ -32,7 +32,7 @@ export const steamTheme = {
   selection: qamTheme.selection,
 } as const;
 
-export type SteamDensity = "compact" | "fullscreen";
+export type SteamDensity = "compact" | "roomy";
 export type SteamSurface = "card" | "raised" | "interactive";
 export type SteamTypographyRole = "hero" | "heading" | "title" | "body" | "metadata" | "caption";
 
@@ -80,15 +80,4 @@ export function getSteamFocusStylesCss(): string {
     border-color: ${steamTheme.focus.border};
     box-shadow: ${steamTheme.focus.shadow};
   }`;
-}
-
-export function getSteamActionStylesCss(): string {
-  const chip = '[data-ac-steam-theme] .achievement-companion-fullscreen-chip';
-  const focused = ':is(.achievement-companion-fullscreen-chip--focused,.gpfocus,.gpfocuswithin,:focus,:focus-within)';
-  return `${chip} { background: ${steamTheme.surface.contentStat} !important; color: ${steamTheme.color.textPrimary} !important; }
-  ${chip}.achievement-companion-fullscreen-chip--selected { background: ${steamTheme.surface.selectedContentStat} !important; }
-  ${chip}.achievement-companion-fullscreen-chip-primary { background: ${steamTheme.surface.primaryAction} !important; }
-  ${chip}${focused} { border-color: ${steamTheme.focus.border} !important; background: ${steamTheme.surface.focusedContentStat} !important; box-shadow: ${steamTheme.focus.shadow} !important; }
-  ${chip}.achievement-companion-fullscreen-chip--selected${focused} { background: ${steamTheme.surface.focusedSelectedContentStat} !important; }
-  ${chip}.achievement-companion-fullscreen-chip-primary${focused} { border-color: ${steamTheme.focus.primaryBorder} !important; background: ${steamTheme.focus.primaryBackground} !important; box-shadow: ${steamTheme.focus.primaryShadow} !important; }`;
 }

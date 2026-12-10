@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { GameDetailSnapshot, NormalizedAchievement } from "../src/core/domain";
-import { buildDeckyAchievementModalModel } from "../src/platform/decky/decky-achievement-detail-modal-model";
+import { buildDeckyAchievementModalModel, buildDeckyQamAchievementModel } from "../src/platform/decky/decky-achievement-detail-modal-model";
 
 function snapshot(providerId: "steam" | "retroachievements"): GameDetailSnapshot {
   return {
@@ -89,6 +89,60 @@ test("Steam achievement modal distinguishes SteamHunters qualified and Steam glo
     { label: "Steam global", value: "42.3%", icon: "community" },
     { label: "Obtainability", value: "Conditionally Obtainable", tone: "warning" },
   ]);
+});
+
+test("Steam QAM details distinguish SteamHunters points and retain a qualified population without the rate", () => {
+  const base = withAchievement(snapshot("steam"), { metrics: [] });
+  const enriched = withSteamHunters(base, { localPercentage: undefined, steamPercentage: 42 });
+  const model = buildDeckyQamAchievementModel(enriched, "achievement", "both")!;
+  assert.deepEqual(model.communityMetrics, [
+    { label: "SteamHunters points", value: "30", icon: "steam-hunters" },
+    { label: "Qualified SteamHunters players", value: "100", icon: "players" },
+    { label: "Steam global unlock rate", value: "42%", icon: "community" },
+  ]);
+  assert.ok(buildDeckyQamAchievementModel(snapshot("steam"), "achievement", "both")!.communityMetrics.some(metric =>
+    metric.label === "Steam global unlock rate" && metric.value === "42.3%"));
+});
+
+test("QAM localizes Steam and RetroAchievements details in the interface language", t => {
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: { navigator: { language: "de-DE" } },
+  });
+  t.after(() => {
+    if (previousWindow === undefined) Reflect.deleteProperty(globalThis, "window");
+    else Object.defineProperty(globalThis, "window", previousWindow);
+  });
+
+  const ra = buildDeckyQamAchievementModel(snapshot("retroachievements"), "achievement", "hardcore")!;
+  assert.equal(ra.unlockHeading, "Freigeschaltet · Hardcore");
+  assert.deepEqual(ra.yourUnlockMetrics, [
+    { label: "Freigeschaltet am", value: new Date(1000).toLocaleString("de"), icon: "date" },
+  ]);
+  assert.deepEqual(ra.metadata, [{ label: "Typ", value: "Verpassbar" }, { label: "Autor", value: "Creator" }]);
+  const community = ra.communityMetrics.find(metric => metric.label === "Freischaltquote");
+  assert.ok(community);
+  assert.match(community.value, /^25,00\s+%$/u);
+  assert.deepEqual(community.progress, { percent: 25, hardcorePercent: 10 });
+
+  const steamLocked = withAchievement(snapshot("steam"), { isUnlocked: false });
+  const steam = buildDeckyQamAchievementModel(withSteamHunters(steamLocked, {
+    points: 1234, localPercentage: 25.5, obtainability: "conditionally-obtainable",
+  }), "achievement", "both")!;
+  assert.equal(steam.unlockHeading, "Gesperrt");
+  assert.deepEqual(steam.yourUnlockMetrics, [
+    { label: "Deine Freischaltung", value: "Noch nicht freigeschaltet", tone: "muted" },
+  ]);
+  assert.deepEqual(steam.communityMetrics.find(metric => metric.label === "SteamHunters-Punkte"), {
+    label: "SteamHunters-Punkte", value: "1.234", icon: "steam-hunters",
+  });
+  assert.match(steam.communityMetrics.find(metric => metric.label === "Freischaltquote unter qualifizierten Spielern")?.value ?? "", /^25,5\s+%$/u);
+  assert.deepEqual(steam.communityMetrics.find(metric => metric.label === "Erreichbarkeit"), {
+    label: "Erreichbarkeit", value: "Unter bestimmten Bedingungen erreichbar", tone: "warning",
+  });
+  assert.equal(steam.title, "Sample Achievement");
+  assert.equal(steam.description, "A complete description");
 });
 
 test("achievement modal omits unavailable community values and honors RA mode", () => {

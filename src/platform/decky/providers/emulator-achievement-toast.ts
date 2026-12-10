@@ -40,6 +40,18 @@ interface EmulatorUnlockSnapshot<T> {
   readonly revision?: string;
 }
 
+export function selectFullSetUnlock<T extends EmulatorUnlock>(
+  snapshot: EmulatorUnlockSnapshot<T>, fresh: readonly T[],
+): T | undefined {
+  return snapshot.achievements.every(row => row.unlocked) ? fresh.at(-1) : undefined;
+}
+
+export function selectTrophyCollectionCompletion<T extends EmulatorTrophyUnlock>(
+  snapshot: EmulatorUnlockSnapshot<T>, fresh: readonly T[],
+): T | undefined {
+  return fresh.some(row => row.grade === "platinum") ? undefined : selectFullSetUnlock(snapshot, fresh);
+}
+
 export function isUInt32(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 0xffff_ffff;
 }
@@ -123,7 +135,7 @@ export function placeEmulatorToast(rules: string): (() => void) | undefined {
 }
 
 export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
-  appId, currentViewer, allowFirstSnapshot, providerId, load, readRow, show,
+  appId, currentViewer, allowFirstSnapshot, providerId, load, readRow, selectCompletion, show, onUnlock,
 }: {
   readonly appId: number;
   readonly currentViewer: () => string | undefined;
@@ -131,7 +143,9 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
   readonly providerId: EmulatorToastConsole;
   readonly load: (viewer: string, launch: string, revision: string | undefined) => Promise<unknown>;
   readonly readRow: (row: EmulatorUnlock) => row is T;
-  readonly show: (unlock: T, isCurrent: () => boolean) => Promise<ToastNotification | undefined>;
+  readonly selectCompletion?: (snapshot: EmulatorUnlockSnapshot<T>, fresh: readonly T[], viewer: string) => T | undefined;
+  readonly show?: (unlock: T, isCurrent: () => boolean, completed: boolean) => Promise<ToastNotification | undefined>;
+  readonly onUnlock?: (unlock: T, viewer: string, completed: boolean, observedAt: number) => void;
 }): () => void {
   const startedAt = Date.now();
   const launch = `${startedAt}:${++sequence}`;
@@ -145,7 +159,7 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
   let nextToast: ReturnType<typeof setTimeout> | undefined;
   let notification: ToastNotification | undefined;
   let showing = false;
-  let queue: T[] = [];
+  let queue: { unlock: T; completed: boolean }[] = [];
 
   function clearQueue() {
     queueRevision++;
@@ -157,14 +171,14 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
   }
 
   function showNext() {
-    if (disposed || showing || viewer !== currentViewer()) return;
-    const unlock = queue.shift();
-    if (unlock === undefined) return;
+    if (show === undefined || disposed || showing || viewer !== currentViewer()) return;
+    const next = queue.shift();
+    if (next === undefined) return;
     showing = true;
     const owner = viewer;
     const revision = queueRevision;
     const isCurrent = () => !disposed && revision === queueRevision && viewer === owner && currentViewer() === owner;
-    void show(unlock, isCurrent).then(shown => {
+    void show(next.unlock, isCurrent, next.completed).then(shown => {
       if (isCurrent()) notification = shown;
       else shown?.dismiss();
     }).catch(() => undefined);
@@ -204,11 +218,16 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
               if (source !== undefined && source !== snapshot.source) clearQueue();
               source = snapshot.source;
               snapshotRevision = snapshot.revision;
-              const unlocks = tracker.observe(snapshot, Date.now());
-              queue.push(...unlocks);
+              const observedAt = Date.now();
+              const unlocks = tracker.observe(snapshot, observedAt);
               if (unlocks.length > 0) {
+                const completed = selectCompletion?.(snapshot, unlocks, owner);
+                if (show !== undefined) queue.push(...unlocks.map(unlock => ({ unlock, completed: unlock === completed })));
+                if (onUnlock !== undefined) {
+                  for (const unlock of unlocks) onUnlock(unlock, owner, unlock === completed, observedAt);
+                }
                 void deckyDiagnosticLogger.record({
-                  event: "resource_refresh_completed", providerId, resource: "achievement-toast",
+                   event: "resource_refresh_completed", providerId, resource: show === undefined ? "achievement-clip" : "achievement-toast",
                   entryPoint: "steam-overlay", appId: String(appId), source: "live",
                 });
               }

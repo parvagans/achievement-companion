@@ -9,6 +9,7 @@ test("rate-limited pinned A keeps its data and still lets B read its own cached 
   const own=(gameId:string)=>({status:"stale",data:{game:{providerId:"retroachievements",gameId,title:"Game "+gameId},achievements:[]},isStale:true,isRefreshing:false});
   const harness=loadLocalComponent("src/platform/decky/decky-pinned-achievements-modal.tsx",{
     "./decky-standard-modal":{getDeckyStandardModalContentStyle:()=>({}),getDeckyStandardModalTabStyle:()=>({})},
+    "./decky-modal-scroll":{DeckyModalScroll:()=>null},
     "./decky-achievement-detail-modal":{},
     "./decky-steam-native-pins":{useDeckySteamPinnedGames:(accountId: string | undefined, enabled: boolean)=>{
       assert.equal(accountId,undefined);

@@ -4,6 +4,7 @@ import { NATIVE_HIDDEN_ACHIEVEMENT_ICON } from "../../decky-native-steam-achieve
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
 import type { NativeSteamAchievementQueryAdapter, NativeSteamAchievementSet } from "../../decky-native-steam-achievement-queries";
 import type { NativeSteamAchievement, NativeSteamAchievements } from "../../decky-native-steam-achievement-types";
+import { withNativeHiddenAchievementDetails } from "../../decky-native-hidden-achievement-data";
 
 const SET_ID_PATTERN = /^NPWR[0-9]{5}_[0-9]{2}$/u;
 const TROPHY_ROW_PATTERN = /^rpcs3:NPWR[0-9]{5}_[0-9]{2}:(0|[1-9][0-9]{0,2})$/u;
@@ -86,7 +87,7 @@ function toNativeTrophyRow(setId: string, trophy: unknown): {
     id,
     iconBytes,
     platinumEarned: unlocked && grade === "platinum",
-    row: {
+    row: withNativeHiddenAchievementDetails({
       strID: `rpcs3:${setId}:${id}`,
       strName: hiddenWhileLocked ? t("hiddenTrophy") : title,
       strDescription: hiddenWhileLocked ? "" : description,
@@ -98,7 +99,7 @@ function toNativeTrophyRow(setId: string, trophy: unknown): {
       flMinProgress: 0,
       flCurrentProgress: unlocked ? 1 : 0,
       flMaxProgress: 1,
-    },
+    }, trophy["hiddenDetails"], typeof iconUrl === "string" ? iconUrl : undefined, grade === "unknown" ? undefined : grade),
   };
 }
 

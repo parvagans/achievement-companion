@@ -5,6 +5,7 @@ import { createElement, forwardRef, type HTMLAttributes } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { setDeckyBackendCallImplementationForTests } from "../src/platform/decky/decky-backend-bridge";
 import { buildAchievementQueries } from "../src/platform/decky/decky-native-steam-achievement-queries";
+import { listRevealableNativeAchievements, readNativeHiddenAchievementDetails } from "../src/platform/decky/decky-native-hidden-achievement-data";
 import {
   loadDeckyXeniaNativeProjection, xeniaNativeAchievementQueryAdapter,
 } from "../src/platform/decky/providers/xenia/native-projection";
@@ -44,7 +45,8 @@ function waitForProjection(): Promise<void> {
 test("verified Xenia progress uses namespaced Steam rows and keeps locked secret details private", async (context) => {
   const calls = mockResponse(context, () => ready([
     achievement,
-    { ...achievement, id: 1, title: "Secret title", description: "Secret task", hidden: true, unlocked: false },
+    { ...achievement, id: 1, title: "Secret Achievement", description: "", hidden: true, unlocked: false,
+      hiddenDetails: { title: "Secret title", description: "Secret task" } },
     { ...achievement, id: 2, title: "Locked achievement", unlocked: false },
     { ...achievement, id: 0xffff_ffff, title: "Revealed title", hidden: true },
   ]));
@@ -73,10 +75,14 @@ test("verified Xenia progress uses namespaced Steam rows and keeps locked secret
   assert.equal(secret.xeniaScore, undefined);
   assert.equal(secret.strImage, NATIVE_HIDDEN_ACHIEVEMENT_ICON);
   assert.equal(secret.rtUnlocked, 0);
+  assert.deepEqual(listRevealableNativeAchievements(model), [secret]);
+  assert.deepEqual(readNativeHiddenAchievementDetails(secret), { title: "Secret title", description: "Secret task", artwork: locked.strImage });
+  assert.equal(readNativeHiddenAchievementDetails(revealed), undefined);
   assert.equal(xeniaNativeAchievementQueryAdapter.achievedIcon(revealed), ICON);
   assert.equal(xeniaNativeAchievementQueryAdapter.unachievedIcon(revealed), NATIVE_HIDDEN_ACHIEVEMENT_ICON);
   assert.equal(xeniaNativeAchievementQueryAdapter.key(revealed), 0x1_0000_0000);
   const queries = buildAchievementQueries(APP_ID, VIEWER, model, [], xeniaNativeAchievementQueryAdapter);
+  assert.doesNotMatch(JSON.stringify({ model, queries }), /Secret title|Secret task|hiddenDetails/);
   assert.deepEqual(queries?.map((entry) => entry.queryKey[2]), ["schema", "user_achievements"]);
   const schema = queries?.[0]?.value as { groups: readonly { achievements: readonly {
     api_name: string; icon_achieved: string; icon_unachieved: string;

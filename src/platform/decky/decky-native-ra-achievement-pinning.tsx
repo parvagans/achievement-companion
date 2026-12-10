@@ -1,12 +1,13 @@
 import { afterPatch, beforePatch, findModuleExport, type Patch } from "@decky/ui";
-import { cloneElement, createElement, Fragment, isValidElement, useEffect, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
-import { pinAchievement, readPinnedAchievement, unpinAchievement, useSavedPinnedAchievements } from "./decky-game-overview-preferences";
+import { cloneElement, createElement, Fragment, isValidElement, useEffect, useState, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
+import { isAchievementPinned, pinAchievement, unpinAchievement, usePinnedAchievementsForAccounts, useSavedPinnedAchievements } from "./decky-game-overview-preferences";
 import { mapNativeChildren, wrapNativeRenderer, type NativeAchievementPinTarget, type NativeAchievementRow } from "./decky-native-achievement-actions";
 import { nativeRaPinSetter } from "./decky-native-achievement-navigation-node";
 import type { NativeRetroAchievementsProjection } from "./decky-native-retroachievements-projection";
 import type { NativeRaAchievementSet } from "./decky-native-ra-achievement-sets";
 import { DECKY_VIEWPORT_DIAGNOSTICS } from "./decky-viewport-diagnostics-build";
 import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
+import type { NativeSteamAchievements } from "./decky-native-steam-achievement-types";
 
 const MY_ACHIEVEMENTS_PATH = "/library/app/:appid/achievements/my";
 const EMPTY_SETS: readonly NativeRaAchievementSet[] = [];
@@ -42,6 +43,8 @@ interface PinningOptions {
     keepGlobalStats?: boolean;
   }[];
   readProjection(appId: number, viewer: string): NativeRetroAchievementsProjection | undefined;
+  readConsoleModel?(appId: number, viewer: string): NativeSteamAchievements | undefined;
+  readConsoleScope?(appId: number, viewer: string): Omit<NativeAchievementPinTarget, "achievementId" | "mode"> | undefined;
   readSubsets?(base: NativeRetroAchievementsProjection): readonly NativeRaAchievementSet[] | undefined;
   onOpen?(base: NativeRetroAchievementsProjection, viewer: string): void;
   resolveTarget(appId: number, row: NativeAchievementRow): NativeAchievementPinTarget | undefined;
@@ -54,62 +57,92 @@ function isReactRouterRoute(value: unknown): value is { prototype: { render(): u
   return source.includes("computedMatch") && source.includes(".Consumer") && source.includes(".Provider");
 }
 
-function createNativeRaPinPanel(options: PinningOptions) {
+function createNativeRaPinPanel(options: PinningOptions, collapseEmptyEditor = false) {
   function RaPinPanel({ panel, appId, viewer }: { panel: Element; appId: number; viewer: string }): ReactElement {
+    const [showEmptyEditor, setShowEmptyEditor] = useState(false);
     const readProjection = () => options.readProjection(appId, viewer);
     const projection = useSyncExternalStore(options.subscribe, readProjection, readProjection);
+    const readConsoleModel = () => options.readConsoleModel?.(appId, viewer);
+    const consoleModel = useSyncExternalStore(options.subscribe, readConsoleModel, readConsoleModel);
+    const consoleScope = consoleModel === undefined ? undefined : options.readConsoleScope?.(appId, viewer);
     const { pins } = useSavedPinnedAchievements();
+    const consolePins = usePinnedAchievementsForAccounts(consoleScope === undefined ? {} : { [consoleScope.providerId]: consoleScope.accountId });
     const readSubsets = () => projection === undefined ? EMPTY_SETS : options.readSubsets?.(projection) ?? EMPTY_SETS;
     const subsets = useSyncExternalStore(options.subscribe, readSubsets, readSubsets);
     const accountRevision = options.readAccountRevision();
     useEffect(() => {
       if (projection !== undefined) options.onOpen?.(projection, viewer);
     }, [projection, viewer]);
-    if (projection === undefined) return panel;
+    if (projection === undefined && (consoleModel === undefined || consoleScope === undefined)) return panel;
 
-    const displayedGameIds = new Set([projection.raGameId, ...subsets.map(set => set.projection.raGameId)]);
-    const relevantPins = pins.filter(pin => pin.providerId === "retroachievements" && displayedGameIds.has(pin.gameId));
+    const displayedGameIds = new Set(projection === undefined ? [] : [projection.raGameId, ...subsets.map(set => set.projection.raGameId)]);
+    const availableConsoleIds = new Set(consoleModel?.vecUnachieved.map(row => row.strID));
+    const resolve = (apiName: string): NativeAchievementPinTarget | undefined => {
+      if (consoleScope !== undefined && availableConsoleIds.has(apiName)) {
+        return { ...consoleScope, achievementId: apiName, mode: "both" };
+      }
+      const target = options.resolveTarget(appId, { strID: apiName, bAchieved: false });
+      return target?.providerId === "retroachievements" && displayedGameIds.has(target.gameId) ? target : undefined;
+    };
+    const relevantPins = consoleScope === undefined
+      ? pins.filter(pin => pin.providerId === "retroachievements" && displayedGameIds.has(pin.gameId))
+      : consolePins.filter(pin => pin.gameId === consoleScope.gameId);
     const displayedPins = new Map<string, NativeAchievementPinTarget>();
     for (const pin of relevantPins) {
-      const apiName = "ra:" + pin.achievementId;
-      const target = options.resolveTarget(appId, { strID: apiName, bAchieved: false });
+      const apiName = pin.providerId === "retroachievements" ? `ra:${pin.achievementId}` : pin.achievementId;
+      const target = resolve(apiName);
       if (target?.providerId === pin.providerId && target.gameId === pin.gameId && target.accountId === pin.accountId) {
         displayedPins.set(apiName, target);
       }
     }
 
     const pinnedNames = Array.from(displayedPins.keys());
-    const setPinnedAchievements = Object.assign((names: readonly string[]) => {
+    const emptyEditor = collapseEmptyEditor && pinnedNames.length === 0;
+    const setNativePinning = panel.props["setShowPinning"] as (value: boolean) => void;
+    const setPinnedAchievements = Object.assign((next: readonly string[] | ((previous: string[]) => readonly string[])) => {
       if (options.readAccountRevision() !== accountRevision || readProjection() !== projection || readSubsets() !== subsets
-        || !Array.isArray(names)) return;
+        || readConsoleModel() !== consoleModel) return;
+      const liveScope = options.readConsoleScope?.(appId, viewer);
+      if (consoleScope !== undefined && (liveScope?.providerId !== consoleScope.providerId
+        || liveScope.accountId !== consoleScope.accountId || liveScope.gameId !== consoleScope.gameId)) return;
 
-      const added = names.filter(name => !displayedPins.has(name));
-      if (added.length === 1 && typeof added[0] === "string") {
-        const target = options.resolveTarget(appId, { strID: added[0], bAchieved: false });
-        if (target?.providerId !== "retroachievements" || !displayedGameIds.has(target.gameId)) return;
-        const expectedPin = relevantPins.find(pin => pin.gameId === target.gameId && pin.accountId === target.accountId);
-        if (readPinnedAchievement(target)?.achievementId === expectedPin?.achievementId) {
-          pinAchievement(target, target.achievementId, target.mode);
-        }
-      } else if (added.length === 0) {
-        const removed = pinnedNames.filter(name => !names.includes(name));
-        const target = removed.length === 1 ? displayedPins.get(removed[0]!) : undefined;
-        if (target !== undefined) unpinAchievement(target, target.achievementId);
+      const current = pinnedNames.filter(name => {
+        const target = displayedPins.get(name)!;
+        return isAchievementPinned(target, target.achievementId);
+      });
+      const names = typeof next === "function" ? next(current) : next;
+      if (!Array.isArray(names) || names.some(name => typeof name !== "string")) return;
+      const requested = new Set(names);
+      const added = Array.from(requested).filter(name => !displayedPins.has(name)).map(name => resolve(name));
+      if (added.some(target => target === undefined)) return;
+      for (const target of added.reverse()) {
+        if (target !== undefined && !isAchievementPinned(target, target.achievementId)) pinAchievement(target, target.achievementId, target.mode);
       }
+      if (emptyEditor && showEmptyEditor && added.length > 0) {
+        setShowEmptyEditor(false);
+        setNativePinning(true);
+      }
+      displayedPins.forEach((target, name) => {
+        if (!requested.has(name) && isAchievementPinned(target, target.achievementId)) unpinAchievement(target, target.achievementId);
+      });
     }, { [nativeRaPinSetter]: true });
-    return cloneElement(panel, { pinnedAchievements: pinnedNames, setPinnedAchievements });
+    return cloneElement(panel, {
+      pinnedAchievements: pinnedNames,
+      setPinnedAchievements,
+      ...(emptyEditor ? { showPinning: showEmptyEditor, setShowPinning: setShowEmptyEditor } : {}),
+    });
   }
 
   return (panel: Element): Element => {
     const { appid, targetsteamid, setPinnedAchievements, setShowPinning } = panel.props;
     if (typeof appid !== "number" || typeof targetsteamid !== "string" || typeof setPinnedAchievements !== "function"
       || typeof setShowPinning !== "function" || !options.isShortcut(appid)) return panel;
-    return <RaPinPanel panel={panel} appId={appid} viewer={targetsteamid} />;
+    return <RaPinPanel key={`${appid}:${targetsteamid}`} panel={panel} appId={appid} viewer={targetsteamid} />;
   };
 }
 
 /** Replace or remove the stats group, preserving the rest of Steam's toolbar. */
-function updateGlobalStatsSlot(rendered: ReactNode, replace?: ReplaceGlobalStats, keepGlobalStats = false): ReactNode {
+function updateGlobalStatsSlot(rendered: ReactNode, replace?: ReplaceGlobalStats, keepGlobalStats = false, extra?: ReactElement): ReactNode {
   if (!isValidElement<Record<string, unknown>>(rendered)) return rendered;
   const children = rendered.props["children"];
   if (!Array.isArray(children) || children.length < 2) return rendered;
@@ -133,27 +166,30 @@ function updateGlobalStatsSlot(rendered: ReactNode, replace?: ReplaceGlobalStats
     ...(keepGlobalStats ? [stats] : []),
     ...(replacement === undefined ? [] : [cloneElement(replacement, { key: keepGlobalStats ? "ac-console-style" : stats.key })]),
     ...leftRest,
+    extra,
   ];
   return cloneElement(rendered, { children: [cloneElement(left, { children: updatedLeft }), ...rest] });
 }
 
 function createConsolePanelWrapper(replace?: ReplaceGlobalStats, keepGlobalStats?: boolean) {
-  const wrapToolbar = wrapNativeRenderer(rendered => updateGlobalStatsSlot(rendered, replace, keepGlobalStats));
-  return wrapNativeRenderer(rendered => mapNativeChildren(rendered, node => {
+  const wrapToolbar = wrapNativeRenderer((rendered, props) => updateGlobalStatsSlot(rendered, replace, keepGlobalStats,
+    props["acHiddenControl"] as ReactElement | undefined));
+  return wrapNativeRenderer((rendered, props) => mapNativeChildren(rendered, node => {
     if (typeof node.props["setTypeFilter"] !== "function" || typeof node.type !== "function") return node;
     const source = String(node.type);
     return source.includes("#Achievements_Toolbar_ShowGlobalStats") && source.includes("setShowGlobalRate")
-      ? wrapToolbar(node) : node;
+      ? wrapToolbar(cloneElement(node, { acHiddenControl: props["acHiddenControl"] })) : node;
   }));
 }
 
 export function installNativeRaAchievementPinning(
   options: PinningOptions,
   renderNativeHeader?: RenderNativeHeader,
+  renderHiddenControl?: RenderNativeHeader,
 ): Patch | undefined {
   const route = findModuleExport(isReactRouterRoute);
   if (!isReactRouterRoute(route)) return undefined;
-  const wrapPinPanel = createNativeRaPinPanel(options);
+  const wrapPinPanel = createNativeRaPinPanel(options, true);
   const wrapConsolePanel = createConsolePanelWrapper();
   const replacements = options.globalStatsReplacements?.map(({ appliesTo, render, keepGlobalStats }) => ({
     appliesTo, keepGlobalStats, wrapPanel: createConsolePanelWrapper(render, keepGlobalStats),
@@ -167,15 +203,18 @@ export function installNativeRaAchievementPinning(
   function wrapConsoleToolbar(panel: Element, appId: number, viewer: string): ReactNode {
     const replacement = replacementFor(appId, viewer);
     if (replacement !== undefined) return replacement.wrapPanel(panel);
-    return options.hideGlobalStats?.(appId, viewer) ? wrapConsolePanel(panel) : panel;
+    return options.hideGlobalStats?.(appId, viewer) ? wrapConsolePanel(panel)
+      : panel.props["acHiddenControl"] !== undefined ? wrapUnmodifiedToolbar(panel) : panel;
   }
+
+  const wrapUnmodifiedToolbar = createConsolePanelWrapper(undefined, true);
 
   function WatchedConsoleToolbar({ panel, appId, viewer }: {
     readonly panel: Element; readonly appId: number; readonly viewer: string;
   }): ReactElement {
     const read = () => replacementFor(appId, viewer);
     const replacement = useSyncExternalStore(options.subscribe, read, read);
-    const toolbar = replacement?.wrapPanel(panel) ?? panel;
+    const toolbar = replacement?.wrapPanel(panel) ?? (panel.props["acHiddenControl"] !== undefined ? wrapUnmodifiedToolbar(panel) : panel);
     return wrapPinPanel(isValidElement<Record<string, unknown>>(toolbar) ? toolbar : panel);
   }
 
@@ -191,11 +230,13 @@ export function installNativeRaAchievementPinning(
       if (!isValidElement<Record<string, unknown>>(panel)) return provider;
       const { appid, targetsteamid } = panel.props;
       const withHeader = appendNativeHeader(panel, "my-achievements", renderNativeHeader);
+      const extra = typeof appid === "number" && typeof targetsteamid === "string" ? renderHiddenControl?.(appid, targetsteamid) : undefined;
+      const withControl = extra === undefined ? withHeader : cloneElement(withHeader, { acHiddenControl: extra });
       if (typeof appid === "number" && typeof targetsteamid === "string" && options.watchGlobalStatsReplacements?.(appid, targetsteamid)) {
-        return cloneElement(provider, { children: <WatchedConsoleToolbar panel={withHeader} appId={appid} viewer={targetsteamid} /> });
+        return cloneElement(provider, { children: <WatchedConsoleToolbar panel={withControl} appId={appid} viewer={targetsteamid} /> });
       }
       const consolePanel = typeof appid === "number" && typeof targetsteamid === "string"
-        ? wrapConsoleToolbar(withHeader, appid, targetsteamid) : withHeader;
+        ? wrapConsoleToolbar(withControl, appid, targetsteamid) : withControl;
       const wrapped = wrapPinPanel(isValidElement<Record<string, unknown>>(consolePanel) ? consolePanel : withHeader);
       return wrapped === panel ? provider : cloneElement(provider, { children: wrapped });
     } });

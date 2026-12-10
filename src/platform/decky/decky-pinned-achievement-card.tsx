@@ -31,7 +31,7 @@ export function DeckyPinnedAchievementCard({ pin, snapshot, loading, actions, na
     : { border: `1px solid ${theme.color.borderSubtle}`, borderRadius: theme.radius.medium, background: theme.surface.contentCard };
   const secondaryColor = native ? undefined : theme.color.textSecondary;
   const titleSize = native ? undefined : theme.type.compact.title;
-  const metadataSize = native ? ".875em" : theme.type.fullscreen.metadata;
+  const metadataSize = native ? ".875em" : theme.type.roomy.metadata;
   return <article data-ac-pin-game={pin.gameId} style={{ padding: 10, marginBottom: 8, ...frameStyle, minWidth: 0 }}>
     <div data-ac-pin-game-identity style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8, minWidth: 0 }}>
       {snapshot ? <DeckyGameArtwork compact size={32} title={snapshot.game.title} frameless={native} {...(snapshot.game.coverImageUrl ? { src: snapshot.game.coverImageUrl } : {})} /> : null}

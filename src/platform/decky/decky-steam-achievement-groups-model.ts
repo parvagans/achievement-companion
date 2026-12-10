@@ -4,7 +4,7 @@ import {
   type SteamHuntersAchievementGroup,
   type SteamHuntersAchievementGroupKind,
 } from "../../providers/steamhunters";
-import { getSteamFullscreenGameArtworkUrl } from "./decky-steam-game-artwork";
+import { getSteamHeaderArtworkUrl } from "./decky-steam-game-artwork";
 
 export interface DeckySteamAchievementGroupSection {
   readonly id: string;
@@ -22,7 +22,7 @@ export function getDeckySteamAchievementGroupArtworkUrl(
 ): string | undefined {
   return section.bannerUrl
     ?? (section.artworkAppId !== undefined
-      ? getSteamFullscreenGameArtworkUrl({ appid: section.artworkAppId })
+      ? getSteamHeaderArtworkUrl({ appid: section.artworkAppId })
       : undefined)
     ?? (section.kind === "base-game" || section.kind === "update" ? gameArtworkUrl : undefined);
 }

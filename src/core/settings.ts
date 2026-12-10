@@ -24,7 +24,6 @@ export function formatRecentActivityInterval(interval: RecentActivityInterval): 
 
 export type CompletionProgressFilter = "all" | "unfinished" | "beaten" | "mastered";
 export type UpdateSourceKind = "production" | "local";
-export type RetroAchievementsRankDisplay = "site" | "casual";
 export type RetroAchievementsAchievementMode = "hardcore" | "softcore" | "both";
 export const GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS = ["focus", "always", "hidden"] as const;
 export type GamePageUpNextPreview = (typeof GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS)[number];
@@ -33,6 +32,20 @@ export const NATIVE_STEAM_LANGUAGE_OPTIONS = ["auto", "en", "de", "es", "pl", "r
 export type NativeSteamLanguage = (typeof NATIVE_STEAM_LANGUAGE_OPTIONS)[number];
 export const EMULATOR_TOAST_MODES = ["off", "ac", "steam"] as const;
 export type EmulatorToastMode = (typeof EMULATOR_TOAST_MODES)[number];
+// Keep the preview hidden and capture suspended while the recorder is being redesigned.
+export const ACHIEVEMENT_CLIPS_AVAILABLE = false;
+export const ACHIEVEMENT_CLIP_MODES = ["off", "all", "completion"] as const;
+export const ACHIEVEMENT_CLIP_BEFORE_SECONDS = [10, 20, 30, 45, 60] as const;
+export const ACHIEVEMENT_CLIP_AFTER_SECONDS = [0, 5, 10, 15] as const;
+export const ACHIEVEMENT_CLIP_STORAGE_MB = [512, 1024, 2048, 4096] as const;
+export interface AchievementClipPreferences {
+  readonly mode: (typeof ACHIEVEMENT_CLIP_MODES)[number];
+  readonly beforeSeconds: (typeof ACHIEVEMENT_CLIP_BEFORE_SECONDS)[number];
+  readonly afterSeconds: (typeof ACHIEVEMENT_CLIP_AFTER_SECONDS)[number];
+  readonly storageMb: (typeof ACHIEVEMENT_CLIP_STORAGE_MB)[number];
+}
+const defaultAchievementClips: AchievementClipPreferences = { mode: "off", beforeSeconds: 20, afterSeconds: 5, storageMb: 1024 };
+
 export const EMULATOR_TOAST_SOUNDS = ["default", "chime", "custom", "silent"] as const;
 export type EmulatorToastSound = (typeof EMULATOR_TOAST_SOUNDS)[number];
 export const ACHIEVEMENT_COMPANION_THEME_OPTIONS = [
@@ -72,6 +85,8 @@ export interface EmulatorToastPreferences {
   readonly position: EmulatorToastPosition;
   readonly size: EmulatorToastSize;
   readonly customSoundName?: string;
+  readonly completionSound?: EmulatorToastSound;
+  readonly completionSoundName?: string;
 }
 
 const defaultEmulatorToastPreferences: EmulatorToastPreferences = { sound: "default", position: "default", size: "medium" };
@@ -111,6 +126,7 @@ export interface AchievementCompanionSettings {
   readonly theme: AchievementCompanionTheme;
   readonly nativeSteamLanguage: NativeSteamLanguage;
   readonly emulatorToastMode: EmulatorToastMode;
+  readonly achievementClips: AchievementClipPreferences;
   readonly allowShadPs4NotificationMute: boolean;
   readonly emulatorToastByConsole: Readonly<Record<EmulatorToastConsole, EmulatorToastPreferences>>;
   readonly recentAchievementsCount: AchievementCompanionCount;
@@ -125,13 +141,8 @@ export interface AchievementCompanionSettings {
   readonly gamePageAchievementBadgePosition: GamePageAchievementBadgePosition;
   readonly gamePageAchievementBadgeColors: GamePageAchievementBadgeColors;
   readonly steamCompactActivityCalendarWeeks: ActivityCalendarWeeks;
-  readonly steamFullscreenActivityCalendarWeeks: ActivityCalendarWeeks;
-  readonly steamFullscreenRecentActivityInterval: RecentActivityInterval;
   readonly steamHuntersPersonalDataEnabled: boolean;
   readonly retroAchievementsCompactActivityCalendarWeeks: ActivityCalendarWeeks;
-  readonly retroAchievementsFullscreenActivityCalendarWeeks: ActivityCalendarWeeks;
-  readonly retroAchievementsFullscreenRecentActivityInterval: RecentActivityInterval;
-  readonly retroAchievementsRankDisplay: RetroAchievementsRankDisplay;
   readonly retroAchievementsAchievementMode: RetroAchievementsAchievementMode;
   readonly automaticUpdateChecks: boolean;
   readonly updateSource: UpdateSourceKind;
@@ -144,6 +155,7 @@ export const DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS: AchievementCompanionSetting
   theme: "ac-blue",
   nativeSteamLanguage: "auto",
   emulatorToastMode: "off",
+  achievementClips: defaultAchievementClips,
   allowShadPs4NotificationMute: false,
   emulatorToastByConsole: {
     xenia: defaultEmulatorToastPreferences, rpcs3: defaultEmulatorToastPreferences, shadps4: defaultEmulatorToastPreferences,
@@ -161,13 +173,8 @@ export const DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS: AchievementCompanionSetting
   gamePageAchievementBadgePosition: "top-left",
   gamePageAchievementBadgeColors: DEFAULT_GAME_PAGE_ACHIEVEMENT_BADGE_COLORS,
   steamCompactActivityCalendarWeeks: 8,
-  steamFullscreenActivityCalendarWeeks: 12,
-  steamFullscreenRecentActivityInterval: "30d",
   steamHuntersPersonalDataEnabled: true,
   retroAchievementsCompactActivityCalendarWeeks: 8,
-  retroAchievementsFullscreenActivityCalendarWeeks: 12,
-  retroAchievementsFullscreenRecentActivityInterval: "30d",
-  retroAchievementsRankDisplay: "site",
   retroAchievementsAchievementMode: "both",
   automaticUpdateChecks: true,
   updateSource: "production",
@@ -212,12 +219,6 @@ function normalizeActivityCalendarWeeks(value: unknown, fallback: ActivityCalend
     : fallback;
 }
 
-function normalizeRecentActivityInterval(value: unknown, fallback: RecentActivityInterval): RecentActivityInterval {
-  return RECENT_ACTIVITY_INTERVAL_OPTIONS.includes(value as RecentActivityInterval)
-    ? value as RecentActivityInterval
-    : fallback;
-}
-
 function normalizeCompletionProgressFilter(
   value: unknown,
   fallback: CompletionProgressFilter,
@@ -229,10 +230,6 @@ function normalizeCompletionProgressFilter(
 
 function normalizeUpdateSource(value: unknown): UpdateSourceKind {
   return value === "local" ? "local" : "production";
-}
-
-function normalizeRetroAchievementsRankDisplay(value: unknown): RetroAchievementsRankDisplay {
-  return value === "casual" ? value : "site";
 }
 
 function normalizeRetroAchievementsAchievementMode(value: unknown): RetroAchievementsAchievementMode {
@@ -305,6 +302,8 @@ function normalizeGamePageAchievementBadgeColors(value: unknown): GamePageAchiev
 function normalizeEmulatorToastPreferences(value: unknown): EmulatorToastPreferences {
   if (!isRecord(value)) return defaultEmulatorToastPreferences;
   const soundName = normalizeOptionalString(value["customSoundName"]);
+  const completionSound = EMULATOR_TOAST_SOUNDS.find(option => option === value["completionSound"]);
+  const completionSoundName = normalizeOptionalString(value["completionSoundName"]);
   const style = EMULATOR_TOAST_CONSOLES.find(option => option === value["style"]);
   return {
     sound: EMULATOR_TOAST_SOUNDS.find(option => option === value["sound"]) ?? defaultEmulatorToastPreferences.sound,
@@ -312,6 +311,8 @@ function normalizeEmulatorToastPreferences(value: unknown): EmulatorToastPrefere
     size: EMULATOR_TOAST_SIZES.find(option => option === value["size"]) ?? defaultEmulatorToastPreferences.size,
     ...(style === undefined ? {} : { style }),
     ...(soundName === undefined ? {} : { customSoundName: soundName.slice(0, 255) }),
+    ...(completionSound === undefined ? {} : { completionSound }),
+    ...(completionSoundName === undefined ? {} : { completionSoundName: completionSoundName.slice(0, 255) }),
   };
 }
 
@@ -325,6 +326,7 @@ export function normalizeAchievementCompanionSettings(
   const lastUpdateCheckedAt = normalizeOptionalTimestamp(value["lastUpdateCheckedAt"]);
   const lastNotifiedUpdateVersion = normalizeOptionalString(value["lastNotifiedUpdateVersion"]);
   const consoleToasts = value["emulatorToastByConsole"];
+  const clips = isRecord(value["achievementClips"]) ? value["achievementClips"] : {};
   const legacyToast = normalizeEmulatorToastPreferences({
     sound: value["emulatorToastSound"],
     position: value["emulatorToastPosition"],
@@ -338,6 +340,12 @@ export function normalizeAchievementCompanionSettings(
       ?? DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.nativeSteamLanguage,
     emulatorToastMode: EMULATOR_TOAST_MODES.find((option) => option === value["emulatorToastMode"])
       ?? DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.emulatorToastMode,
+    achievementClips: {
+      mode: ACHIEVEMENT_CLIP_MODES.find(option => option === clips["mode"]) ?? defaultAchievementClips.mode,
+      beforeSeconds: ACHIEVEMENT_CLIP_BEFORE_SECONDS.find(option => option === clips["beforeSeconds"]) ?? defaultAchievementClips.beforeSeconds,
+      afterSeconds: ACHIEVEMENT_CLIP_AFTER_SECONDS.find(option => option === clips["afterSeconds"]) ?? defaultAchievementClips.afterSeconds,
+      storageMb: ACHIEVEMENT_CLIP_STORAGE_MB.find(option => option === clips["storageMb"]) ?? defaultAchievementClips.storageMb,
+    },
     allowShadPs4NotificationMute: value["allowShadPs4NotificationMute"] === true,
     emulatorToastByConsole: isRecord(consoleToasts) ? {
       xenia: normalizeEmulatorToastPreferences(consoleToasts["xenia"]),
@@ -385,14 +393,6 @@ export function normalizeAchievementCompanionSettings(
       value["steamCompactActivityCalendarWeeks"],
       DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.steamCompactActivityCalendarWeeks,
     ),
-    steamFullscreenActivityCalendarWeeks: normalizeActivityCalendarWeeks(
-      value["steamFullscreenActivityCalendarWeeks"],
-      DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.steamFullscreenActivityCalendarWeeks,
-    ),
-    steamFullscreenRecentActivityInterval: normalizeRecentActivityInterval(
-      value["steamFullscreenRecentActivityInterval"],
-      DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.steamFullscreenRecentActivityInterval,
-    ),
     steamHuntersPersonalDataEnabled:
       typeof value["steamHuntersPersonalDataEnabled"] === "boolean"
         ? value["steamHuntersPersonalDataEnabled"]
@@ -400,17 +400,6 @@ export function normalizeAchievementCompanionSettings(
     retroAchievementsCompactActivityCalendarWeeks: normalizeActivityCalendarWeeks(
       value["retroAchievementsCompactActivityCalendarWeeks"],
       DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.retroAchievementsCompactActivityCalendarWeeks,
-    ),
-    retroAchievementsFullscreenActivityCalendarWeeks: normalizeActivityCalendarWeeks(
-      value["retroAchievementsFullscreenActivityCalendarWeeks"],
-      DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.retroAchievementsFullscreenActivityCalendarWeeks,
-    ),
-    retroAchievementsFullscreenRecentActivityInterval: normalizeRecentActivityInterval(
-      value["retroAchievementsFullscreenRecentActivityInterval"],
-      DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.retroAchievementsFullscreenRecentActivityInterval,
-    ),
-    retroAchievementsRankDisplay: normalizeRetroAchievementsRankDisplay(
-      value["retroAchievementsRankDisplay"],
     ),
     retroAchievementsAchievementMode: normalizeRetroAchievementsAchievementMode(
       value["retroAchievementsAchievementMode"],

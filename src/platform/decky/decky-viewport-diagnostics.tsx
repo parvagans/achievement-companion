@@ -5,7 +5,6 @@ import { NATIVE_CONSOLE_ACHIEVEMENT_PAGE } from "./decky-native-console-achievem
 const surfaces = {
   "library-game": { label: "Steam game page", priority: 1 },
   "my-achievements": { label: "My Achievements", priority: 2 },
-  "full-screen": { label: "AC Full Screen", priority: 3 },
   "quick-access": { label: "AC Quick Access", priority: 6 },
   "in-game-overlay": { label: "Steam in-game Achievements", priority: 5 },
   "dialog": { label: "AC Dialog", priority: 7 },
@@ -28,17 +27,16 @@ export function readDeckyViewportDiagnostic(anchor: HTMLElement, surface: DeckyV
   const themedPane = surface === "my-achievements"
     ? anchor.closest<HTMLElement>(`[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}]`) ?? undefined : undefined;
   const measuredPane = overlay?.pane ?? themedPane ?? findScrollablePane(anchor, owner);
-  const responsiveSurface = surface === "quick-access" ? "qam" : surface === "full-screen" ? "full-screen" : undefined;
+  const responsiveSurface = surface === "quick-access" ? "qam" : undefined;
   const responsive = responsiveSurface === undefined ? null
     : anchor.parentElement.querySelector<HTMLElement>(`[data-ac-responsive-surface="${responsiveSurface}"][data-ac-responsive-layout]`);
-  const fullScreenContent = surface === "full-screen" ? responsive : null;
-  const area = fullScreenContent ?? measuredPane ?? anchor.parentElement;
+  const area = measuredPane ?? anchor.parentElement;
   const layout = responsive?.getAttribute("data-ac-responsive-layout")
     ?? (overlay?.scope ?? themedPane)?.querySelector("[data-ac-native-achievement-hero]")
     ?.getAttribute("data-layout") ?? (surface === "quick-access" || overlay !== undefined ? "compact" : undefined);
   const hardware = responsive?.getAttribute("data-ac-responsive-hardware");
   const dimensions = `Viewport ${owner.innerWidth} × ${owner.innerHeight} CSS px · Scale ${Number(owner.devicePixelRatio.toFixed(3))}×`;
-  const areaLabel = fullScreenContent !== null || measuredPane === undefined ? "Content" : "Pane";
+  const areaLabel = measuredPane === undefined ? "Content" : "Pane";
   const width = surface === "quick-access" && responsive !== null ? responsive.clientWidth : area.clientWidth;
   return {
     area,

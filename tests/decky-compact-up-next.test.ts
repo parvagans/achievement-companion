@@ -66,6 +66,21 @@ function dashboard(providerId: string): DashboardSnapshot {
   };
 }
 
+test("QAM Up Next can target an unpinned achievement without changing Steam pin status", () => {
+  const source = snapshot([achievement("first"), achievement("target"), achievement("pinned")]);
+  const args = { snapshot: source, steamPinIds: ["pinned"], pinnedAchievementIds: ["pinned"], hiddenAchievementIds: [],
+    goal: "master" as const, achievementMode: "both" as const, limit: 3 };
+  assert.equal(buildDeckyCompactUpNextModel(args).suggestions[0]?.achievement.achievementId, "pinned");
+  const custom = buildDeckyCompactUpNextModel({ ...args, qamUpNext: { achievementId: "target", completionMode: "both" } });
+  assert.equal(custom.suggestions[0]?.achievement.achievementId, "target");
+  assert.equal(custom.suggestions[0]?.selectedQamUpNext, true);
+  assert.equal(custom.suggestions[0]?.pinned, false);
+  assert.equal(custom.suggestions.find(suggestion => suggestion.achievement.achievementId === "pinned")?.pinned, true);
+  const cleared = buildDeckyCompactUpNextModel({ ...args, qamUpNext: null });
+  assert.equal(cleared.suggestions[0]?.achievement.achievementId, "first");
+  assert.equal(cleared.suggestions[0]?.selectedQamUpNext, undefined);
+});
+
 test("Steam candidate discovery prefers unfinished recent games and stays bounded", () => {
   const games = [game("complete", 10, 10), ...Array.from({ length: 8 }, (_, index) => game(String(index)))];
   const candidates = selectDeckyCompactUpNextCandidates({ providerId: "steam", games });
@@ -76,6 +91,11 @@ test("Steam candidate discovery prefers unfinished recent games and stays bounde
 test("a reliably active game leads candidate order while duplicate entries stay deduplicated", () => {
   const games = [game("recent"), game("active"), game("active")];
   assert.deepEqual(selectDeckyCompactUpNextCandidates({ providerId: "retroachievements", games, activeGameId: "active" }).map(({ gameId }) => gameId), ["active", "recent"]);
+});
+
+test("Steam Home keeps the confirmed running game as the hero after it is perfected", () => {
+  const games = [game("unfinished"), game("active", 10, 10)];
+  assert.deepEqual(selectDeckyCompactUpNextCandidates({ providerId: "steam", games, activeGameId: "active" }).map(({ gameId }) => gameId), ["active", "unfinished"]);
 });
 
 test("a confirmed current RA game is never replaced by a fallback recommendation candidate", () => {
@@ -234,6 +254,8 @@ test("compact dashboard retains Steam and requires canonical freshness for RA re
 test("Up Next focus keys preserve the control and game without retaining obsolete achievement IDs", () => {
   assert.equal(getDeckySteamCompactFocusTargetKey({ kind: "up-next", control: "recommendation", gameId: "10" }), "up-next:recommendation:10");
   assert.equal(getDeckyRetroAchievementsCompactFocusTargetKey({ kind: "up-next", control: "options", gameId: "20" }), "up-next:options:20");
+  assert.equal(getDeckySteamCompactFocusTargetKey({ kind: "up-next", control: "game", gameId: "10" }), "up-next:game:10");
+  assert.equal(getDeckyRetroAchievementsCompactFocusTargetKey({ kind: "up-next", control: "game", gameId: "20" }), "up-next:game:20");
 });
 
 test("returning from an Up Next achievement list requests dashboard focus restoration", () => {
@@ -287,8 +309,9 @@ test("shared QAM card is theme-token driven and exposes controller, touch, and m
   assert.match(source, /onOptionsButton:/u);
   assert.match(source, /onClick: activateRecommendation/u);
   assert.doesNotMatch(source, /A Details · X Skip · Y Achievements/u);
-  assert.match(source, /onSecondaryActionDescription: "Skip"/u);
-  assert.match(source, /onOptionsActionDescription: "List"/u);
+  assert.match(source, /onSecondaryActionDescription: home && pinAction \? pinAction\.label : "Skip"/u);
+  assert.match(source, /onOptionsActionDescription: onOpenLibrary \? t\("qamHomeAllGames"\) : "List"/u);
+  assert.match(source, /if \(onOpenLibrary\) onOpenLibrary\(\);\s*else openAchievements\(\);/u);
   assert.match(source, /buildRetroAchievementsGoalSettingsMenuItem/u);
   assert.match(source, /globalGoal: preferences\.globalRetroAchievementsGoal/u);
   assert.match(source, /gameGoalOverride: preferences\.retroAchievementsGoalOverride/u);
@@ -299,40 +322,16 @@ test("shared QAM card is theme-token driven and exposes controller, touch, and m
   assert.match(source, /preserveCompactSession/u);
 });
 
-test("QAM Game Overview shares one token-driven expandable recommendation surface across providers", () => {
-  const source = readFileSync("src/platform/decky/decky-compact-game-overview-up-next.tsx", "utf8");
-  const actions = readFileSync("src/platform/decky/decky-compact-game-overview-actions.tsx", "utf8");
-  const retro = readFileSync("src/platform/decky/decky-retroachievements-compact-game-overview.tsx", "utf8");
-  const steam = readFileSync("src/platform/decky/decky-steam-compact-game-overview.tsx", "utf8");
-
-  assert.doesNotMatch(source, /#[0-9a-f]{3,8}|rgba?\(|\bcyan\b|\bgreen\b/iu);
-  assert.match(source, /limit: 3/u);
-  assert.match(source, /Show More Suggestions/u);
-  assert.match(source, /Show Less/u);
-  assert.match(source, /useDeckyVisualFocusState\(expandRef, setExpandFocused\)/u);
-  assert.match(source, /expandFocused \? getQamCompactFocusControlStyle\(\) : \{\}/u);
-  assert.match(source, /onSecondaryActionDescription: "Skip"/u);
-  assert.match(source, /onOptionsActionDescription: "List"/u);
-  assert.match(source, /preserveCompactSession/u);
-  assert.match(source, /BEAT GOAL COMPLETE/u);
-  assert.match(source, /MASTER GOAL COMPLETE/u);
-  assert.match(source, /PERFECTED/u);
-  assert.match(actions, /Game Info/u);
-  assert.match(actions, /Open Full-Screen/u);
-  assert.match(actions, /preferredFocus=\{readDeckyCompactGameOverviewState[\s\S]*scrollToTopOnFocus/u);
-  assert.match(retro, /<DeckyCompactGameOverviewUpNext/u);
-  assert.match(steam, /<DeckyCompactGameOverviewUpNext/u);
-});
-
 test("shared QAM card gives game titles the full header width and keeps provider-neutral progress geometry", () => {
   const source = readFileSync("src/platform/decky/decky-compact-up-next-card.tsx", "utf8");
   assert.match(source, /gridTemplateColumns: "46px minmax\(0, 1fr\)"/u);
   assert.doesNotMatch(source, /gridTemplateColumns: "46px minmax\(0, 1fr\) auto"/u);
-  assert.match(source, /<strong title=\{displayedGame\.title\} style=\{\{ \.\.\.lineClamp\(2\), fontSize: theme\.type\.fullscreen\.title/u);
+  assert.match(source, /<strong title=\{displayedGame\.title\} style=\{\{ \.\.\.lineClamp\(2\), fontSize: theme\.type\.roomy\.title/u);
   assert.match(source, /justifyContent: "space-between"/u);
   assert.match(source, /width: "100%", height: 4/u);
   assert.doesNotMatch(source, /richPresence/u);
-  assert.match(source, /providerId === "retroachievements" && displayedGame\.platformLabel/u);
+  assert.match(source, /const platformLabel = home && providerId === "steam" \? undefined : displayedGame\.platformLabel/u);
+  assert.match(source, /providerId === "retroachievements" && platformLabel/u);
   assert.match(source, /resolveDeckyUpNextLabel\(suggestion, providerId, preferences\.retroAchievementsGoal\)/u);
   assert.match(source, /!recommendationActionable \|\| suggestion === undefined \|\| !recommendationFocused \? \{\} : \{/u);
   assert.match(source, /loadedGameKey === currentGameKey/u);

@@ -1,12 +1,58 @@
 import { ConfirmModal, showModal, type ConfirmModalProps } from "@decky/ui";
 import { createRef, type CSSProperties, type ReactNode } from "react";
 import { steamTheme } from "./steam-theme";
-import { registerDeckyFullscreenPopupCancel } from "./decky-full-screen-popup-state";
+import { registerDeckyPopupCancel } from "./decky-popup-cancel";
 import { beginDeckyCompactPopup } from "./decky-compact-popup-state";
 import { takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
 import { preserveModalAncestorScrollWhileFocused } from "./decky-modal-close-scroll";
 import { DECKY_VIEWPORT_DIAGNOSTICS } from "./decky-viewport-diagnostics-build";
 import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
+
+// Steam already bounds its inner overlay host between the header and footer.
+// Match the native dialog hierarchy so other overlays keep Steam's default layout.
+const steamContentBody = "> .DialogContent_InnerWidth > [role='dialog'] > .DialogBody > .DialogBodyText > [data-ac-steam-content-layout]";
+const steamContentFrame = `.DialogContent:has(${steamContentBody})`;
+const steamContentLayout = `
+  .ModalOverlayContent > :has(> .DialogContent ${steamContentBody}) {
+    padding-block: 12px;
+    justify-content: center;
+  }
+  ${steamContentFrame} {
+    height: min(100%, 640px);
+    min-height: 0;
+    margin-block: 0;
+  }
+  ${steamContentFrame} > .DialogContent_InnerWidth,
+  ${steamContentFrame} > .DialogContent_InnerWidth > [role="dialog"],
+  ${steamContentFrame} .DialogBody {
+    min-height: 0;
+  }
+  ${steamContentFrame} .DialogHeader,
+  ${steamContentFrame} .DialogFooter {
+    flex: none;
+  }
+  ${steamContentFrame}:has([data-ac-modal-scroll-cue]) .DialogFooter {
+    margin-block-start: 2px;
+    padding-block-start: 4px;
+  }
+  .DialogBodyText:has(> [data-ac-steam-content-layout]),
+  .DialogBodyText:has(> [data-ac-steam-content-layout]) > [data-ac-native-pinned-modal] {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .DialogBodyText:has(> [data-ac-steam-content-layout]) {
+    --ac-modal-scroll-flex: 1 1 0%;
+    --ac-modal-scroll-max-height: none;
+  }
+  .DialogBodyText:has(> [data-ac-steam-content-layout]) [data-ac-modal-scroll] {
+    overflow-y: auto;
+  }
+  .DialogBodyText:has(> [data-ac-steam-content-layout]):has([data-ac-modal-scroll-cue]) {
+    margin-block-end: 0;
+  }
+`;
 
 /** The native dialog shell used by Achievement Companion's focused detail modals. */
 export function getDeckyStandardModalContentStyle(): CSSProperties {
@@ -23,7 +69,7 @@ export function getDeckyStandardModalTabStyle(): CSSProperties {
     border: `1px solid ${steamTheme.color.borderSubtle}`,
     borderRadius: steamTheme.radius.pill,
     color: steamTheme.color.textPrimary,
-    fontSize: steamTheme.type.fullscreen.body,
+    fontSize: steamTheme.type.roomy.body,
     fontWeight: steamTheme.type.weight.strong,
     cursor: "pointer",
   };
@@ -44,6 +90,7 @@ export function openDeckyStandardModal({
   onBack,
   parent,
   viewportSafe = false,
+  fitSteamContent = false,
   preserveCompactSession = false,
   stabilizeCloseFocus = false,
 }: {
@@ -55,6 +102,7 @@ export function openDeckyStandardModal({
   readonly onBack?: () => boolean;
   readonly parent?: EventTarget | undefined;
   readonly viewportSafe?: boolean;
+  readonly fitSteamContent?: boolean;
   readonly preserveCompactSession?: boolean;
   readonly stabilizeCloseFocus?: boolean;
 }): void {
@@ -87,7 +135,8 @@ export function openDeckyStandardModal({
     onClose?.();
   };
   try {
-    const content = renderContent(closeModal, focusCloseButton);
+    const body = renderContent(closeModal, focusCloseButton);
+    const content = fitSteamContent ? <><style data-ac-steam-content-layout>{steamContentLayout}</style>{body}</> : body;
     const dialog = <ConfirmModal
       strTitle={renderTitle?.(closeModal) ?? title}
       strOKButtonText={<span ref={closeLabelRef}>{closeLabel}</span>}
@@ -115,5 +164,5 @@ export function openDeckyStandardModal({
     releaseCompactPopup = undefined;
     throw error;
   }
-  if (!closed) unregisterPopupCancel = registerDeckyFullscreenPopupCancel(closeModal);
+  if (!closed) unregisterPopupCancel = registerDeckyPopupCancel(closeModal);
 }

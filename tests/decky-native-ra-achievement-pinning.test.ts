@@ -7,10 +7,18 @@ import { loadLocalComponent } from "./helpers/render-decky-component";
 const MY_ROUTE = "/library/app/:appid/achievements/my";
 const initialProjection = { raGameId: "31" };
 
-function fixture({ install = true, allowRouteDiscovery = true, overlay = false, withSubsets = false, consoleStats = false } = {}) {
+function fixture({ install = true, allowRouteDiscovery = true, overlay = false, withSubsets = false, consoleStats = false, hiddenControl = false, consoleProvider }: {
+  install?: boolean; allowRouteDiscovery?: boolean; overlay?: boolean; withSubsets?: boolean; consoleStats?: boolean;
+  hiddenControl?: boolean; consoleProvider?: string;
+} = {}) {
   const calls: string[] = [];
   const rendered: Record<string, unknown>[] = [];
-  const storedPins = new Map([["first:31", "501"]]);
+  const storedPins = new Map([["first:31", ["501"]]]);
+  const consoleModel = { vecUnachieved: [{ strID: `${consoleProvider}:1` }, { strID: `${consoleProvider}:2` }] };
+  const pinsFor = (providerId: string, accountId: string) => [...storedPins].flatMap(([key, ids]) => {
+    const [owner, gameId] = key.split(":");
+    return owner === accountId ? ids.map(achievementId => ({ accountId, gameId, achievementId, providerId })) : [];
+  });
   let sets = withSubsets ? ["32", "33"].map(raGameId => ({ projection: { raGameId } })) : [];
   let projection: typeof initialProjection | undefined = initialProjection;
   let account = "first";
@@ -119,31 +127,27 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
     },
     "./decky-native-achievement-actions": loadLocalComponent("src/platform/decky/decky-native-achievement-actions.tsx").exports,
     "./decky-game-overview-preferences": {
-      useSavedPinnedAchievements: () => ({
-        pins: [...storedPins].flatMap(([key, achievementId]) => {
-          const [accountId, gameId] = key.split(":");
-          return accountId === account ? [{ accountId, gameId, achievementId, providerId: "retroachievements" }] : [];
-        }),
-      }),
-      readPinnedAchievement: ({ accountId, gameId }: { accountId: string; gameId: string }) => {
-        const achievementId = storedPins.get(accountId + ":" + gameId);
-        return achievementId === undefined ? undefined : { achievementId };
-      },
+      useSavedPinnedAchievements: () => ({ pins: pinsFor("retroachievements", account) }),
+      usePinnedAchievementsForAccounts: (accounts: Record<string, string>) => Object.entries(accounts).flatMap(([provider, owner]) => pinsFor(provider, owner)),
+      isAchievementPinned: ({ accountId, gameId }: { accountId: string; gameId: string }, id: string) =>
+        storedPins.get(accountId + ":" + gameId)?.includes(id) ?? false,
       pinAchievement: (scope: { accountId: string; gameId: string }, id: string, mode: string) => {
         calls.push([scope.accountId, id, mode].join(":"));
-        storedPins.set(scope.accountId + ":" + scope.gameId, id);
+        const key = scope.accountId + ":" + scope.gameId;
+        storedPins.set(key, [id, ...(storedPins.get(key) ?? []).filter(value => value !== id)]);
       },
       unpinAchievement: (scope: { accountId: string; gameId: string }, expected: string) => {
         const key = scope.accountId + ":" + scope.gameId;
-        if (storedPins.get(key) === expected) {
+        const ids = storedPins.get(key);
+        if (ids?.includes(expected)) {
           calls.push(scope.accountId + ":unpin:" + expected);
-          storedPins.delete(key);
+          storedPins.set(key, ids.filter(id => id !== expected));
         }
       },
     },
   });
   const patch = install ? (overlay ? exports.installNativeRaOverlayAchievementPinning : exports.installNativeRaAchievementPinning)({
-    isShortcut: (appId: number) => appId === 7,
+    isShortcut: (appId: number) => appId === 7 || appId === 8 && consoleProvider !== undefined,
     readAccountRevision: () => accountRevision,
     hideGlobalStats: (appId: number, viewer: string) => consoleStats && [8, 9, 10, 11, 12, 13, 14, 15].includes(appId) && viewer === "current",
     globalStatsReplacements: [
@@ -153,6 +157,9 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
       { appliesTo: (appId: number, viewer: string) => appId === 16 && viewer === "current", render: renderPs5StyleToggle, keepGlobalStats: true },
     ],
     readProjection: (appId: number, viewer: string) => appId === 7 && viewer === "current" ? projection : undefined,
+    readConsoleModel: (appId: number, viewer: string) => appId === 8 && viewer === "current" && consoleProvider !== undefined ? consoleModel : undefined,
+    readConsoleScope: (appId: number, viewer: string) => appId === 8 && viewer === "current" && consoleProvider !== undefined
+      ? { providerId: consoleProvider, accountId: "console-account", gameId: "8" } : undefined,
     readSubsets: () => sets,
     resolveTarget: (_appId: number, { strID }: { strID: string }) => {
       const gameId = /^ra:(501|502)$/u.test(strID) ? "31"
@@ -162,7 +169,8 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
       return { providerId: "retroachievements", accountId: account, gameId, achievementId: strID.slice(3), mode: "hardcore" };
     },
     subscribe: () => () => undefined,
-  }) : undefined;
+  }, undefined, hiddenControl ? (appId: number, viewer: string) => appId === 8 && viewer === "current"
+    ? createElement("button", { key: "hidden" }, "Hidden trophies") : undefined : undefined) : undefined;
 
   function render({ appId = 7, viewer = "current", path = MY_ROUTE, hasNativePinning = true } = {}) {
     const panel = createElement(Panel, {
@@ -174,22 +182,22 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
       ? layout.render({ children: createElement("section", null, panel), padForHeader: false, padForFooter: false, scrollable: false } as Parameters<typeof layout.render>[0])
       : new Route({ path, children: panel, computedMatch: true }).render());
     const props = rendered.at(-1)!;
-    return { ...props, setPinnedAchievements: props["setPinnedAchievements"] as ((names: string[]) => void) | undefined };
+    return { ...props, setPinnedAchievements: props["setPinnedAchievements"] as ((next: string[] | ((previous: string[]) => string[])) => void) | undefined };
   }
 
   return {
     calls, render, patch, nativeWrite, nativeToggle, markup: () => markup,
     changeToolbarToggle: (value: boolean) => changeToolbarToggle?.(value),
     stylePreference: () => stylePreference,
-    externalPin: (id: string | undefined) => { if (id === undefined) storedPins.delete(account + ":31"); else storedPins.set(account + ":31", id); },
-    readSavedPin: (gameId: string) => storedPins.get(account + ":" + gameId),
+    externalPin: (id: string | undefined) => { if (id === undefined) storedPins.delete(account + ":31"); else storedPins.set(account + ":31", [id]); },
+    readSavedPin: (gameId: string) => storedPins.get(account + ":" + gameId)?.[0],
     clearSubsets: () => { sets = []; },
     switchAccount: () => { account = "second"; accountRevision++; },
     clearProjection: () => { projection = undefined; },
   };
 }
 
-test("Steam's pinned section reads and updates the same one-per-game RA pin as Up Next", () => {
+test("Steam's pinned section keeps existing RA pins and allows a second pin for the same game", () => {
   const before = fixture({ install: false });
   assert.deepEqual(before.render()["pinnedAchievements"], []);
 
@@ -197,13 +205,13 @@ test("Steam's pinned section reads and updates the same one-per-game RA pin as U
   const first = f.render();
   assert.deepEqual(first["pinnedAchievements"], ["ra:501"]);
   assert.equal(first["setShowPinning"], f.nativeToggle);
-  first.setPinnedAchievements?.(["ra:501", "ra:502"]);
+  first.setPinnedAchievements?.(previous => [...previous, "ra:502"]);
   assert.deepEqual(f.calls, ["first:502:hardcore"]);
   const second = f.render();
-  assert.deepEqual(second["pinnedAchievements"], ["ra:502"]);
-  second.setPinnedAchievements?.([]);
+  assert.deepEqual(second["pinnedAchievements"], ["ra:502", "ra:501"]);
+  second.setPinnedAchievements?.(["ra:501"]);
   assert.deepEqual(f.calls, ["first:502:hardcore", "first:unpin:502"]);
-  assert.deepEqual(f.render()["pinnedAchievements"], []);
+  assert.deepEqual(f.render()["pinnedAchievements"], ["ra:501"]);
   f.externalPin("501");
   assert.deepEqual(f.render()["pinnedAchievements"], ["ra:501"]);
 });
@@ -244,7 +252,34 @@ test("the in-game Steam panel shows and edits the existing RetroAchievements pin
   assert.equal(f.render({ appId: 4 }).setPinnedAchievements, f.nativeWrite);
   f.render().setPinnedAchievements?.(["ra:501", "ra:502"]);
   assert.deepEqual(f.calls, ["first:502:hardcore"]);
-  assert.deepEqual(f.render()["pinnedAchievements"], ["ra:502"]);
+  assert.deepEqual(f.render()["pinnedAchievements"], ["ra:502", "ra:501"]);
+});
+
+test("emulator and PSN lists keep native pin controls and save independent pins", () => {
+  for (const consoleProvider of ["rpcs3", "shadps4", "xenia", "psn"]) {
+    const f = fixture({ consoleProvider });
+    const first = f.render({ appId: 8 });
+    assert.equal(first["showPinning"], false);
+    assert.equal(typeof first["setShowPinning"], "function");
+    assert.deepEqual(f.calls, []);
+    first.setPinnedAchievements?.([`${consoleProvider}:1`, `${consoleProvider}:2`]);
+    const second = f.render({ appId: 8 });
+    assert.deepEqual(second["pinnedAchievements"], [`${consoleProvider}:1`, `${consoleProvider}:2`]);
+    second.setPinnedAchievements?.([`${consoleProvider}:2`]);
+    assert.deepEqual(f.render({ appId: 8 })["pinnedAchievements"], [`${consoleProvider}:2`]);
+    assert.equal(f.render({ appId: 8 })["setShowPinning"], f.nativeToggle);
+    assert.equal(f.render({ appId: 8, viewer: "friend" }).setPinnedAchievements, f.nativeWrite);
+  }
+});
+
+test("the native library opens empty RA pin editors closed without changing Steam's setting", () => {
+  const f = fixture();
+  f.externalPin(undefined);
+  assert.equal(f.render()["showPinning"], false);
+  assert.deepEqual(f.calls, []);
+  const inGame = fixture({ overlay: true });
+  inGame.externalPin(undefined);
+  assert.equal(inGame.render()["showPinning"], true);
 });
 
 test("native subset pins use the child game's scope and preserve the base and sibling pins", () => {
@@ -312,6 +347,14 @@ test("Xbox 360 titles share the saved Blades style through the native stats swit
   assert.equal(f.stylePreference(), "steam");
   f.render({ appId: 8 });
   assert.match(f.markup(), /role="switch" aria-checked="false"/u);
+});
+
+test("the hidden achievement switch stays in the native toolbar beside pinning and search", () => {
+  const f = fixture({ consoleStats: true, hiddenControl: true });
+  f.render({ appId: 8 });
+  assert.match(f.markup(), /Pin Achievements.*Hidden trophies.*placeholder="Search"/u);
+  f.render({ appId: 8, viewer: "friend" });
+  assert.doesNotMatch(f.markup(), /Hidden trophies/u);
 });
 
 test("PS5 style sits alongside the original stats and pin controls", () => {

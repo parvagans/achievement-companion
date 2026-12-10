@@ -37,6 +37,26 @@ function storage(text?: string) {
   let value = text ?? null;
   return { getItem: () => value, setItem: (_key: string, next: string) => { value = next; } };
 }
+
+test("preference writes preserve saved pins when storage is unreadable or has a newer schema", () => {
+  const saved = storage();
+  const original = createGameOverviewPreferencesStore(saved);
+  assert.equal(original.pinAchievement(scope, "original"), true);
+  const before = saved.getItem();
+  const failingRead = createGameOverviewPreferencesStore({
+    ...saved,
+    getItem: () => { throw new Error("Temporary read failure"); },
+  });
+  assert.equal(failingRead.pinAchievement(scope, "replacement"), false);
+  assert.equal(saved.getItem(), before);
+
+  for (const invalid of ['{"version":2,"pinnedAchievements":{}}', '{"version":1,"qamUpNextAchievements":[]}', "{"]) {
+    const disk = storage(invalid);
+    assert.equal(createGameOverviewPreferencesStore(disk).pinAchievement(scope, "replacement"), false);
+    assert.equal(disk.getItem(), invalid);
+  }
+});
+
 function row(id: string, patch: Partial<NormalizedAchievement> = {}): NormalizedAchievement {
   return { providerId: "steam", gameId: "1", achievementId: id, title: id, isUnlocked: false, metrics: [], ...patch };
 }
@@ -252,14 +272,17 @@ test("the native Y handler pins once, unpins once, updates shared state, and ign
   assert.equal(createUpNextPinAction({ achievement: row("complete", { isUnlocked: true }) }, "both", () => assert.fail()), undefined);
 });
 
-test("pins persist across recreation, replace exactly one per provider/game/account, and unpin independently", () => {
+test("pins persist across recreation and additional pins unpin independently", () => {
   const disk = storage(); const store = createGameOverviewPreferencesStore(disk);
   const scopes = [scope, { ...scope, gameId: "2" }, { ...scope, providerId: "retroachievements" }, { ...scope, accountId: "another-account" }];
   for (const [index, identity] of scopes.entries()) assert.equal(store.pinAchievement(identity, String(index + 1), "hardcore"), true);
   assert.equal(store.pinAchievement(scope, "replacement"), true);
   const restarted = createGameOverviewPreferencesStore(disk);
   assert.deepEqual(restarted.readPinnedAchievement(scope), { achievementId: "replacement", completionMode: "both" });
+  assert.deepEqual(restarted.readPinnedAchievements(scope).map(({ achievementId }) => achievementId), ["replacement", "1"]);
   assert.equal(Object.keys(restarted.read().pinnedAchievements).length, 4);
+  restarted.unpinAchievement(scope, "1");
+  assert.deepEqual(restarted.readPinnedAchievements(scope).map(({ achievementId }) => achievementId), ["replacement"]);
   restarted.unpinAchievement(scope, "old-response");
   assert.equal(restarted.readPinnedAchievement(scope)?.achievementId, "replacement", "late completion cannot remove a replacement");
   restarted.unpinAchievement(scope);
@@ -267,11 +290,28 @@ test("pins persist across recreation, replace exactly one per provider/game/acco
   for (const identity of scopes.slice(1)) assert.ok(restarted.readPinnedAchievement(identity));
 });
 
+test("a QAM Up Next target persists separately from pinned achievements and is account-scoped", () => {
+  const disk = storage();
+  const store = createGameOverviewPreferencesStore(disk);
+  const raScope = { ...scope, providerId: "retroachievements" };
+  const target = { achievementId: "next", completionMode: "hardcore" as const };
+  assert.equal(store.setQamUpNext(raScope, target), true);
+  assert.deepEqual(store.readPinnedAchievements(raScope), []);
+  assert.equal(store.pinAchievement(raScope, "pinned"), true);
+  const restarted = createGameOverviewPreferencesStore(disk);
+  assert.deepEqual(restarted.readQamUpNext(raScope), target);
+  assert.equal(restarted.readQamUpNext({ ...raScope, accountId: "other-account" }), undefined);
+  assert.equal(restarted.readQamUpNext(scope), undefined);
+  assert.equal(restarted.setQamUpNext(raScope, null), true);
+  assert.equal(restarted.readQamUpNext(raScope), null);
+  assert.equal(restarted.readPinnedAchievement(raScope)?.achievementId, "pinned");
+});
+
 test("v1 migration and malformed pin records preserve hidden suggestions and Beat/Master overrides", () => {
   const key = gameOverviewPreferenceKey("steam", "1");
   const good = pinnedAchievementPreferenceKey(scope);
   const parsed = parseGameOverviewPreferences(JSON.stringify({ version: 1, globalRetroAchievementsGoal: "beat", retroAchievementsGameGoals: { "1": "master" }, hiddenSuggestions: { [key]: ["manual", "other"] }, pinnedAchievements: { [good]: pin, broken: pin, '["steam","1",""]': pin, '["fake","1","a"]': pin, '["steam","2","a"]': { achievementId: {}, completionMode: "both" }, '["steam","3","a"]': { achievementId: "x", completionMode: "invalid" } } }));
-  assert.deepEqual(Object.values(parsed.pinnedAchievements), [pin]);
+  assert.deepEqual(Object.values(parsed.pinnedAchievements), [[pin]]);
   assert.equal(parsed.globalRetroAchievementsGoal, "beat"); assert.equal(parsed.retroAchievementsGameGoals["1"], "master");
   assert.deepEqual(parsed.hiddenSuggestions[key], ["manual", "other"]);
   assert.deepEqual(parseGameOverviewPreferences('{"version":1}').pinnedAchievements, {});

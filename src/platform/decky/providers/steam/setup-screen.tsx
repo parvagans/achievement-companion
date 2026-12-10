@@ -24,7 +24,7 @@ function getPageFrameStyle(): CSSProperties {
 
 function getHeroCardStyle(): CSSProperties {
   return {
-    ...steamRecipes.card("fullscreen"),
+    ...steamRecipes.card("roomy"),
     display: "flex",
     flexDirection: "column",
     gap: 12,
@@ -98,7 +98,7 @@ function getHeroKickerStyle(): CSSProperties {
 function getHeroTitleStyle(): CSSProperties {
   return {
     color: steamTheme.color.textPrimary,
-    fontSize: steamTheme.type.fullscreen.hero,
+    fontSize: steamTheme.type.roomy.hero,
     fontWeight: 800,
     lineHeight: 1.08,
     minWidth: 0,

@@ -14,19 +14,21 @@ releases/
 *.zip
 .local-update/
 
-# Documentation output
+# Documentation output and local planning notes
 docs/
 !docs/
 docs/*
-!docs/native-steam-localization-plan.md
-!docs/retroachievements-data-reliability.md
-!docs/qam-design-b.md
+/docs/xbox-360-gaming-mode-recording-plan.md
+/docs/qam-popup-layout.md
+/docs/retroachievements-data-reliability.md
+/docs/ai/
+/docs/discussion-drafts/
+/docs/internal/
 !docs/release-notes/
 docs/release-notes/*
 !docs/release-notes/*.md
 !docs/screenshots/
 docs/screenshots/*
-!docs/screenshots/SCREENSHOT_PLAN.md
 !docs/screenshots/0.45.0/
 docs/screenshots/0.45.0/*
 !docs/screenshots/0.45.0/*.png
@@ -35,13 +37,11 @@ docs/screenshots/readme/*
 !docs/screenshots/readme/.gitkeep
 !docs/screenshots/readme/*.png
 !docs/screenshots/readme/*.jpg
-!docs/screenshots/readme/ra-fullscreen-games-activity.png
 !docs/screenshots/ra-forum/
 docs/screenshots/ra-forum/*
 !docs/screenshots/ra-forum/.gitkeep
 !docs/screenshots/ra-forum/*.png
 !docs/screenshots/ra-forum/*.jpg
-!docs/screenshots/ra-forum/ra-fullscreen-games-activity.png
 !docs/screenshots/generated/
 docs/screenshots/generated/*
 !docs/screenshots/generated/.gitkeep

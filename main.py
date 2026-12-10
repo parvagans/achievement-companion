@@ -17,6 +17,7 @@ if _PLUGIN_PY_MODULES_DIR_TEXT not in sys.path:
   sys.path.insert(0, _PLUGIN_PY_MODULES_DIR_TEXT)
 
 import decky
+from backend.achievement_clip_export import compose_clip_export, prepare_clip_export
 from backend.credentials import CredentialTransaction
 from backend.disc_matches import DiscMatchStore, get_disc_shortcut, probe_disc
 from backend.http import ProviderRequestError as _ProviderRequestError
@@ -45,7 +46,9 @@ from backend.secrets import clear_secret_api_key as _provider_clear_secret_api_k
 from backend.secrets import load_secret_api_key as _provider_load_secret_api_key
 from backend.secrets import save_secret_api_key as _provider_save_secret_api_key
 from backend.rpcs3_trophies import load_rpcs3_shortcut_game_info, load_rpcs3_shortcut_trophies
-from backend.emulator_toast_sound import import_emulator_toast_sound, load_emulator_toast_sound, load_rpcs3_unlock_chime
+from backend.emulator_toast_sound import (
+  import_emulator_toast_sound, load_emulator_toast_sound, load_rpcs3_unlock_chime, load_shadps4_unlock_chime,
+)
 from backend.emulator_toast_config import EmulatorToastConfig
 from backend.pcsx2_toasts import Pcsx2ToastReader, resolve_pcsx2_shortcut_config
 from backend.shadps4_trophies import load_shadps4_shortcut_game_info, load_shadps4_shortcut_trophies
@@ -292,6 +295,30 @@ class Plugin:
   async def get_native_steam_hardware(self) -> SteamHardware:
     return get_steam_hardware()
 
+  async def prepare_achievement_clip_export(self, directory: str) -> str | None:
+    if getattr(self, "_achievement_clip_export", None) is not None:
+      return None
+    stage = prepare_clip_export(directory)
+    self._achievement_clip_export = stage
+    return stage.name if stage is not None else None
+
+  async def finish_achievement_clip_export(self, job: str, name: str, png: str, start_ms: int, end_ms: int) -> bool:
+    stage = getattr(self, "_achievement_clip_export", None)
+    if stage is None or stage.name != job or getattr(self, "_achievement_clip_composing", False):
+      return False
+    self._achievement_clip_composing = True
+    try:
+      return await asyncio.to_thread(compose_clip_export, Path(stage.name), name, png, start_ms, end_ms)
+    finally:
+      self._achievement_clip_composing = False
+      await self.cancel_achievement_clip_export(job)
+
+  async def cancel_achievement_clip_export(self, job: str) -> None:
+    stage = getattr(self, "_achievement_clip_export", None)
+    if stage is not None and stage.name == job and not getattr(self, "_achievement_clip_composing", False):
+      self._achievement_clip_export = None
+      stage.cleanup()
+
   async def playstation_network(self, payload: dict[str, Any]) -> dict[str, Any]:
     service = getattr(self, "_playstation_network", None)
     if service is None:
@@ -374,6 +401,9 @@ class Plugin:
           _log("error", "Achievement Companion shutdown step failed", resource=attribute)
     try:
       _cleanup_prepared_update_artifacts()
+      stage = getattr(self, "_achievement_clip_export", None)
+      if stage is not None:
+        await self.cancel_achievement_clip_export(stage.name)
     finally:
       _log("info", "Achievement Companion backend unloaded")
     if failures:
@@ -921,7 +951,7 @@ class Plugin:
       failures: list[str] = []
       result = load_rpcs3_shortcut_trophies(
         app_id, steam_id, home=home, saved_disc_identity=saved, diagnose=failures.append,
-        toast_revision=toast_revision,
+        toast_revision=toast_revision, include_hidden_details=toast_revision is None,
       )
       if failures and re.fullmatch(r"[0-9]{1,10}", app_id):
         _log("info", "RPCS3 shortcut trophy result", appId=app_id,
@@ -942,15 +972,18 @@ class Plugin:
   async def get_xenia_unlock_chime(self) -> str | None:
     return await asyncio.to_thread(load_xenia_unlock_chime, SETTINGS_PATH)
 
-  async def set_emulator_toast_sound(self, path: str, console: str | None = None) -> str | None:
+  async def set_emulator_toast_sound(self, path: str, console: str | None = None, completion: bool = False) -> str | None:
     home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
-    return await asyncio.to_thread(import_emulator_toast_sound, path, home=home, settings=SETTINGS_PATH, console=console)
+    return await asyncio.to_thread(import_emulator_toast_sound, path, home=home, settings=SETTINGS_PATH, console=console, completion=completion is True)
 
-  async def get_emulator_toast_sound(self, console: str | None = None) -> str | None:
-    return await asyncio.to_thread(load_emulator_toast_sound, SETTINGS_PATH, console)
+  async def get_emulator_toast_sound(self, console: str | None = None, completion: bool = False) -> str | None:
+    return await asyncio.to_thread(load_emulator_toast_sound, SETTINGS_PATH, console, completion is True)
 
   async def get_rpcs3_unlock_chime(self) -> str | None:
     return await asyncio.to_thread(load_rpcs3_unlock_chime, SETTINGS_PATH)
+
+  async def get_shadps4_unlock_chime(self) -> str | None:
+    return await asyncio.to_thread(load_shadps4_unlock_chime, SETTINGS_PATH)
 
   @staticmethod
   def _pcsx2_retroachievements_username() -> str:
@@ -975,7 +1008,9 @@ class Plugin:
       if provider == "rpcs3":
         return load_rpcs3_shortcut_trophies(app_id, steam_id, home=home, configure_popup=disable)
       if provider == "shadps4":
-        return load_shadps4_shortcut_trophies(app_id, steam_id, home=home, configure_popup=disable)
+        return load_shadps4_shortcut_trophies(
+          app_id, steam_id, home=home, configure_popup=disable, allow_shared_popup_mute=allow_ps4,
+        )
       config = load_xenia_shortcut_popup_config(app_id, steam_id, home=home)
       path = config.get("path")
       if config.get("status") == "needs-edit" and isinstance(path, str):

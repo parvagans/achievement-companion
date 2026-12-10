@@ -61,6 +61,26 @@ export function findDeckyScrollContainerAncestor(anchor: HTMLElement): HTMLEleme
   return null;
 }
 
+/** Locate Decky's sticky title within its scroll pane without inspecting Steam class names. */
+export function getDeckyPinnedHeaderBottom(target: HTMLElement, pane: HTMLElement): number {
+  const owner = target.ownerDocument.defaultView;
+  const paneTop = pane.getBoundingClientRect().top + pane.clientTop;
+  if (owner === null) return paneTop;
+  const bounds = target.getBoundingClientRect();
+  let bottom = paneTop;
+  for (let node: Element | null = target; node !== null && node !== pane; node = node.parentElement) {
+    for (let sibling = node.previousElementSibling; sibling !== null; sibling = sibling.previousElementSibling) {
+      const style = owner.getComputedStyle(sibling);
+      if (style.position !== "sticky" || style.top === "auto") continue;
+      const box = sibling.getBoundingClientRect();
+      if (box.top <= paneTop + Number.parseFloat(style.top) + 1 && box.left < bounds.right && box.right > bounds.left) {
+        bottom = Math.max(bottom, box.bottom);
+      }
+    }
+  }
+  return bottom;
+}
+
 export function findDeckyScrollableAncestor(anchor: HTMLElement): HTMLElement | null {
   let current: HTMLElement | null = anchor.parentElement;
 
@@ -80,7 +100,7 @@ export function findDeckyScrollableAncestor(anchor: HTMLElement): HTMLElement | 
   return document.documentElement;
 }
 
-function resetScrollPosition(target: HTMLElement): void {
+function resetScrollPosition(target: HTMLElement): () => void {
   target.scrollTop = 0;
   target.scrollLeft = 0;
 
@@ -93,16 +113,16 @@ function resetScrollPosition(target: HTMLElement): void {
     target.scrollLeft = 0;
   });
 
-  void resetFrame;
+  return () => globalThis.cancelAnimationFrame(resetFrame);
 }
 
-function resetRealDeckyScrollContainer(anchor: HTMLElement): void {
+function resetRealDeckyScrollContainer(anchor: HTMLElement): (() => void) | undefined {
   const target = findDeckyScrollableAncestor(anchor);
   if (target === null) {
     return;
   }
 
-  resetScrollPosition(target);
+  return resetScrollPosition(target);
 }
 
 function configureDeckyScrollInsets(anchor: HTMLElement): () => void {
@@ -144,6 +164,7 @@ export interface TopAlignedScrollViewportProps {
   readonly restoreAfterLayout?: boolean;
   readonly restoreScrollTop?: number | undefined;
   readonly resetNonce?: number;
+  readonly resetOnEntry?: boolean;
   readonly scrollKey: string;
 }
 
@@ -154,6 +175,7 @@ export function TopAlignedScrollViewport({
   restoreAfterLayout = false,
   restoreScrollTop,
   resetNonce = 0,
+  resetOnEntry = true,
   scrollKey,
 }: TopAlignedScrollViewportProps): JSX.Element {
   const anchorRef = useRef<HTMLDivElement>(null);
@@ -165,7 +187,7 @@ export function TopAlignedScrollViewport({
 
   useLayoutEffect(() => {
     const anchor = anchorRef.current;
-    if (anchor === null) {
+    if (anchor === null || !resetOnEntry) {
       return;
     }
 
@@ -173,8 +195,8 @@ export function TopAlignedScrollViewport({
       return;
     }
 
-    resetRealDeckyScrollContainer(anchor);
-  }, [resetNonce, restoreAfterLayout, restoreScrollTop, scrollKey]);
+    return resetRealDeckyScrollContainer(anchor);
+  }, [resetNonce, resetOnEntry, restoreAfterLayout, restoreScrollTop, scrollKey]);
 
   useLayoutEffect(() => {
     const anchor = anchorRef.current;

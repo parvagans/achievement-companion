@@ -7,7 +7,7 @@ import { PS2_CRYSTAL_ART } from "../decky-native-ps2-crystals";
 import { nativeTrophyGradeIcon } from "../decky-native-trophy-grade-icon";
 import type { NativeTrophyGrade } from "../decky-native-steam-achievement-types";
 import { readDeckySettings } from "../decky-settings";
-import { formatNativeSteamNumber, nativeSteamText as t } from "../native-localization";
+import { formatNativeSteamNumber, formatNativeSteamPercent, nativeSteamText as t } from "../native-localization";
 import { emulatorToastDurationMs as duration, emulatorToastGapMs } from "./emulator-achievement-toast";
 import {
   createEmulatorToastPlayback, EmulatorToastHeading, emulatorToastSoundOptions,
@@ -235,6 +235,7 @@ interface ToastContent {
   readonly gamerscore?: number | undefined;
   readonly points?: number | undefined;
   readonly raMode?: "hardcore" | "softcore" | undefined;
+  readonly completed?: boolean;
 }
 
 const common = { duration, showToast: true } as const;
@@ -243,10 +244,14 @@ const common = { duration, showToast: true } as const;
 export async function showEmulatorConsoleToast(
   source: EmulatorToastConsole, unlock: ToastContent, isCurrent: () => boolean,
   mode: Exclude<EmulatorToastMode, "off">,
-  heading = t(source === "rpcs3" || source === "shadps4" ? "rpcs3TrophyUnlocked" : "xeniaAchievementUnlocked"),
+  customHeading?: string,
 ): Promise<ToastNotification | undefined> {
   const { toaster } = await import("@decky/api");
   if (!isCurrent()) return undefined;
+  const special = unlock.grade === "platinum" || unlock.completed === true;
+  const heading = customHeading ?? (unlock.grade === "platinum" ? t("emulatorToastPlatinumEarned")
+    : unlock.completed ? t("emulatorToastCompleted", { percent: formatNativeSteamPercent(1) })
+      : t(source === "rpcs3" || source === "shadps4" ? "rpcs3TrophyUnlocked" : "xeniaAchievementUnlocked"));
   const grade = unlock.grade === undefined || unlock.grade === "unknown" ? undefined : nativeTrophyGradeIcon(unlock.grade);
   const art = unlock.art ?? grade?.src;
   const score = unlock.gamerscore === undefined ? undefined : `${formatNativeSteamNumber(unlock.gamerscore)}G`;
@@ -265,7 +270,7 @@ export async function showEmulatorConsoleToast(
 
   const preferences = readDeckySettings().emulatorToastByConsole[source];
   const style = preferences.style ?? source;
-  const sound = await resolveEmulatorToastSound(source, preferences.sound);
+  const sound = await resolveEmulatorToastSound(source, special ? preferences.completionSound ?? "default" : preferences.sound, special);
   if (!isCurrent()) return undefined;
   const headingProps = {
     layout: getEmulatorToastLayout(style, preferences, source),
@@ -273,6 +278,11 @@ export async function showEmulatorConsoleToast(
   };
   const options = { ...common, expiration: duration + emulatorToastGapMs,
     ...emulatorToastSoundOptions(sound), showNewIndicator: false };
+  const popupClass = (name: string) => special ? `${name} ac-emulator-completion-toast` : name;
+  const popupCss = (popup: string, css: string) => special ? `${css}\n${popup}.ac-emulator-completion-toast {
+    border-color: #e6ecfa;
+    box-shadow: inset 0 1px 3px #ffffff42, 0 0 12px #9caee94d;
+  }` : css;
   const points = unlock.points === undefined ? undefined : t("emulatorToastPoints", { points: unlock.points });
   const raMode = unlock.raMode === undefined ? undefined
     : t(unlock.raMode === "hardcore" ? "emulatorToastHardcore" : "emulatorToastSoftcore");
@@ -281,8 +291,8 @@ export async function showEmulatorConsoleToast(
 
   switch (style) {
     case "xenia":
-      return toaster.toast({ ...options, className: "ac-xenia-unlock-toast", contentClassName: "ac-xenia-unlock-copy",
-        title: <EmulatorToastHeading {...headingProps} title={heading} className="ac-xenia-unlock-heading" popup={xeniaPopup} css={xeniaCss} />,
+      return toaster.toast({ ...options, className: popupClass("ac-xenia-unlock-toast"), contentClassName: "ac-xenia-unlock-copy",
+        title: <EmulatorToastHeading {...headingProps} title={heading} className="ac-xenia-unlock-heading" popup={xeniaPopup} css={popupCss(xeniaPopup, xeniaCss)} />,
         body: <span className="ac-xenia-unlock-message">
           {grade && <img className="ac-xenia-unlock-grade" {...grade} />}
           {detail && <><strong className="ac-xenia-unlock-score">{detail}</strong> · </>}{unlock.title}
@@ -290,24 +300,24 @@ export async function showEmulatorConsoleToast(
         logo: <span className="ac-xenia-unlock-mark" aria-hidden="true" />,
       });
     case "rpcs3":
-      return toaster.toast({ ...options, ...logo("ac-rpcs3-trophy-art"), className: "ac-rpcs3-trophy-toast", contentClassName: "ac-rpcs3-trophy-copy",
-        title: <EmulatorToastHeading {...headingProps} title={heading} popup={rpcs3Popup} css={rpcs3Css} />,
+      return toaster.toast({ ...options, ...logo("ac-rpcs3-trophy-art"), className: popupClass("ac-rpcs3-trophy-toast"), contentClassName: "ac-rpcs3-trophy-copy",
+        title: <EmulatorToastHeading {...headingProps} title={heading} popup={rpcs3Popup} css={popupCss(rpcs3Popup, rpcs3Css)} />,
         body: <span className="ac-rpcs3-trophy-name">
           {grade && <img className="ac-rpcs3-trophy-grade" {...grade} />}
           <span>{unlock.title}{detail && ` · ${detail}`}</span>
         </span>,
       });
     case "shadps4":
-      return toaster.toast({ ...options, ...logo("ac-shadps4-trophy-art"), className: "ac-shadps4-trophy-toast", contentClassName: "ac-shadps4-trophy-copy",
-        title: <EmulatorToastHeading {...headingProps} title={unlock.title} className="ac-shadps4-trophy-title" popup={shadps4Popup} css={shadps4Css} />,
+      return toaster.toast({ ...options, ...logo("ac-shadps4-trophy-art"), className: popupClass("ac-shadps4-trophy-toast"), contentClassName: "ac-shadps4-trophy-copy",
+        title: <EmulatorToastHeading {...headingProps} title={unlock.title} className="ac-shadps4-trophy-title" popup={shadps4Popup} css={popupCss(shadps4Popup, shadps4Css)} />,
         body: <span className="ac-shadps4-trophy-caption">
           {grade && <img className="ac-shadps4-trophy-grade" {...grade} />}
           <span>{heading}{detail && ` · ${detail}`}</span>
         </span>,
       });
     case "pcsx2":
-      return toaster.toast({ ...options, ...logo("ac-pcsx2-art", "ac-pcsx2-mark"), className: "ac-pcsx2-achievement-toast", contentClassName: "ac-pcsx2-copy",
-        title: <EmulatorToastHeading {...headingProps} title={unlock.title} className="ac-pcsx2-title" popup={pcsx2Popup} css={pcsx2Css} />,
+      return toaster.toast({ ...options, ...logo("ac-pcsx2-art", "ac-pcsx2-mark"), className: popupClass("ac-pcsx2-achievement-toast"), contentClassName: "ac-pcsx2-copy",
+        title: <EmulatorToastHeading {...headingProps} title={unlock.title} className="ac-pcsx2-title" popup={pcsx2Popup} css={popupCss(pcsx2Popup, pcsx2Css)} />,
         body: <span className="ac-pcsx2-caption">
           {grade && <img className="ac-pcsx2-grade" {...grade} />}
           <span>{heading}</span>

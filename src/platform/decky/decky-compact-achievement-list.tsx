@@ -1,5 +1,7 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FocusEventHandler } from "react";
-import { Focusable, useQuickAccessVisible, type FocusableProps } from "@decky/ui";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FocusEventHandler, type ReactNode } from "react";
+import { Focusable, GamepadButton, useQuickAccessVisible, type FocusableProps, type GamepadEvent } from "@decky/ui";
+import { DeckyTextField } from "./decky-text-field";
+import type { GameDetailSnapshot } from "@core/domain";
 import checkCircleIconUrl from "./assets/check-circle.svg";
 import { DeckyGameArtwork } from "./decky-game-artwork";
 import { DeckyAchievementTypeBadge } from "./decky-achievement-type-badge";
@@ -10,9 +12,9 @@ import {
   DECKY_ACHIEVEMENT_FILTER_OPTION_SELECTED_CLASS,
   DECKY_FOCUS_ACHIEVEMENT_ROW_CLASS,
 } from "./decky-focus-styles";
-import { scrollDeckyFocusTargetIntoView } from "./decky-focus-scroll";
+import { scrollDeckyFocusTargetIntoView, scrollDeckyFocusTargetToTop } from "./decky-focus-scroll";
 import { findDeckyScrollContainerAncestor } from "./decky-scroll-viewport";
-import { registerCompactAchievementCancelCallback } from "./decky-full-screen-cancel-bridge";
+import { registerCompactAchievementCancelCallback } from "./decky-compact-cancel-bridge";
 import { getSteamCompactAchievementFilterStyle } from "./decky-steam-compact-action-styles";
 import {
   getCompactAchievementFilterCounts,
@@ -38,7 +40,7 @@ import {
   type DeckyCompactAchievementPageState,
 } from "./decky-compact-achievement-page-state";
 import { DeckyCompactAchievementBrowserControls } from "./decky-compact-achievement-browser-controls";
-import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
+import { requestDeckySteamGamepadFocusAfterMount, takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
 import {
   readDeckyCompactFocusRestoreRequest,
   subscribeToDeckyCompactFocusRestore,
@@ -52,6 +54,15 @@ import {
 } from "./decky-qam-theme";
 import { steamRecipes, steamTheme } from "./steam-theme";
 import { raRecipes, raTheme } from "./ra-theme";
+import { centerDeckyQamBrowseTarget, DeckyQamBrowseArtwork, DeckyQamBrowseButton, DeckyQamBrowseHeader, DeckyQamBrowseStyles, moveDeckyQamBrowseRowFocus } from "./decky-qam-browse-ui";
+import { DeckyQamStateCard } from "./decky-qam-states";
+import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
+import { getDeckyQamProviderPalette } from "./decky-qam-provider-palette";
+import { useDeckyResponsiveSurface } from "./decky-responsive-surface";
+import { useDeckySettings } from "./decky-settings";
+import { useDeckyGameOverviewPreferences } from "./decky-game-overview-preferences";
+import { isAchievementCompleteForPin } from "./decky-game-overview-recommendations";
+import { formatNativeSteamNumber, nativeSteamText as t, type NativeSteamMessage } from "./native-localization";
 
 type DeckyGamepadFocusHandler = NonNullable<FocusableProps["onGamepadFocus"]>;
 
@@ -61,10 +72,16 @@ export interface DeckyCompactAchievementListProps {
   readonly model: CompactAchievementListViewModel;
   readonly onBack: () => void;
   readonly onOpenAchievement: (achievementId: string) => void;
+  readonly qamSnapshot?: GameDetailSnapshot;
+  readonly statusNotice?: ReactNode;
 }
 
 const FILTERS: readonly CompactAchievementFilter[] = ["all", "unlocked", "locked"];
 const MODE_FILTERS: readonly CompactAchievementModeFilter[] = ["all", "hardcore", "softcore"];
+const qamSortLabels: Partial<Record<CompactAchievementSort, NativeSteamMessage>> = {
+  default: "qamAchievementSortDefault", "rarity-asc": "qamAchievementSortRare",
+  "recently-unlocked": "qamAchievementSortRecent", "points-desc": "qamAchievementSortPoints",
+};
 
 function getRootStyle(embedded: boolean): CSSProperties {
   return {
@@ -389,28 +406,65 @@ function CompactAchievementRow({
   isSteam,
   onBack,
   onFocusRow,
+  onBlurRow,
   onOpen,
   preferredFocus,
+  qam = false,
+  pinned = false,
+  onTogglePin,
 }: {
   readonly displayMode: CompactAchievementDisplayMode;
   readonly model: CompactAchievementRowViewModel;
   readonly isSteam: boolean;
   readonly onBack: () => void;
   readonly onFocusRow: (target: EventTarget | null, achievementId: string) => void;
+  readonly onBlurRow: (achievementId: string) => void;
   readonly onOpen: (target: EventTarget | null) => void;
   readonly preferredFocus: boolean;
+  readonly qam?: boolean;
+  readonly pinned?: boolean;
+  readonly onTogglePin?: (() => void) | undefined;
 }): JSX.Element {
   const [isFocused, setIsFocused] = useState(false);
   const handleFocus: FocusEventHandler<HTMLElement> = (event) => {
-    setIsFocused(true);
-    scrollDeckyFocusTargetIntoView(event.currentTarget);
+    if (qam) centerDeckyQamBrowseTarget(event.currentTarget);
+    else {
+      setIsFocused(true);
+      scrollDeckyFocusTargetIntoView(event.currentTarget);
+    }
     onFocusRow(event.currentTarget, model.achievementId);
   };
   const handleGamepadFocus: DeckyGamepadFocusHandler = (event) => {
-    setIsFocused(true);
-    scrollDeckyFocusTargetIntoView(event.currentTarget);
+    if (qam) centerDeckyQamBrowseTarget(event.currentTarget as HTMLElement);
+    else {
+      setIsFocused(true);
+      scrollDeckyFocusTargetIntoView(event.currentTarget);
+    }
     onFocusRow(event.currentTarget, model.achievementId);
   };
+
+  if (qam) {
+    const handleBlur = (): void => onBlurRow(model.achievementId);
+    const meta = [model.isUnlocked ? model.timestampText ?? model.statusText : t("qamGamesLocked"),
+      ...model.metadata.map(item => item.value)].join(" · ");
+    return <Focusable data-ac-qam-browse-row data-ac-qam-centered-row data-achievement-companion-compact-achievement-id={model.achievementId}
+      role="button" tabIndex={0} noFocusRing aria-label={`${model.title}, ${meta}${pinned ? `, ${t("pinned")}` : ""}`}
+      {...{ scrollOnFocus: false }}
+      preferredFocus={preferredFocus} onCancel={onBack} onClick={event => onOpen(event.currentTarget)}
+      onActivate={event => onOpen(event.currentTarget)} onFocus={handleFocus} onGamepadFocus={handleGamepadFocus}
+      onBlur={handleBlur} onGamepadBlur={handleBlur}
+      onGamepadDirection={moveDeckyQamBrowseRowFocus}
+      {...(onTogglePin === undefined ? {} : {
+        onSecondaryActionDescription: t(pinned ? (isSteam ? "unpin" : "removeNext") : (isSteam ? "pin" : "setNext")),
+        onSecondaryButton: (event: GamepadEvent) => { if (!event.detail.is_repeat) onTogglePin(); event.preventDefault(); event.stopPropagation(); },
+      })}>
+      <DeckyQamBrowseArtwork src={model.iconUrl} dimmed={!model.isUnlocked} />
+      <span data-ac-qam-browse-copy>
+        <strong>{model.title}{pinned ? <DeckyQamDesignIcon name="pin" size="sm" /> : null}</strong>
+        <span>{meta}</span>
+      </span>
+    </Focusable>;
+  }
 
   return (
     <Focusable
@@ -508,8 +562,14 @@ export function DeckyCompactAchievementList({
   model,
   onBack,
   onOpenAchievement,
+  qamSnapshot,
+  statusNotice,
 }: DeckyCompactAchievementListProps): JSX.Element {
   const rootRef = useRef<HTMLElement>(null);
+  const responsiveRef = useDeckyResponsiveSurface("qam", rootRef);
+  const qam = qamSnapshot !== undefined;
+  const settings = useDeckySettings();
+  const preferences = useDeckyGameOverviewPreferences(model.providerId, model.gameId);
   const isQuickAccessVisible = useQuickAccessVisible();
   const restorationRequest = useSyncExternalStore(
     subscribeToDeckyCompactFocusRestore,
@@ -520,6 +580,7 @@ export function DeckyCompactAchievementList({
   const [pageState, setPageState] = useState<DeckyCompactAchievementPageState>(() => ({
     ...readDeckyCompactAchievementPageState(model.providerId, model.gameId, model.initialVisibleCount),
     visibleCount: model.rows.length,
+    ...(qam ? { modeFilter: "all" as const } : {}),
   }));
   const revealRequestRef = useRef(readDeckyCompactAchievementRevealRequest(model.providerId, model.gameId));
   const pageStateRef = useRef(pageState);
@@ -527,6 +588,12 @@ export function DeckyCompactAchievementList({
     revealRequestRef.current?.achievementId ?? pageState.focusedAchievementId,
   );
   const [focusedControl, setFocusedControl] = useState<string | undefined>();
+  const [peekId, setPeekId] = useState<string>();
+  const [tool, setTool] = useState<"search" | "sort">();
+  const toolButtonRef = useRef<HTMLDivElement | null>(null);
+  const searchButtonRef = useRef<HTMLDivElement | null>(null);
+  const sortButtonRef = useRef<HTMLDivElement | null>(null);
+  const toolFocusRef = useRef<HTMLDivElement>(null);
   const isSteam = model.providerId === "steam";
   const refined = true;
   const revealTarget = revealRequestRef.current === undefined
@@ -557,8 +624,8 @@ export function DeckyCompactAchievementList({
     [modeScopedRows, pageState.filter, pageState.searchQuery],
   );
   const supportedSorts = useMemo(
-    () => getSupportedCompactAchievementSorts(modeScopedRows, pageState.modeFilter),
-    [modeScopedRows, pageState.modeFilter],
+    () => getSupportedCompactAchievementSorts(modeScopedRows, pageState.modeFilter).filter(sort => !qam || qamSortLabels[sort] !== undefined),
+    [modeScopedRows, pageState.modeFilter, qam],
   );
   const activeSort: CompactAchievementSort = supportedSorts.includes(pageState.sort)
     ? pageState.sort
@@ -568,6 +635,8 @@ export function DeckyCompactAchievementList({
     [activeSort, filteredRows, pageState.modeFilter],
   );
   const visibleRows = revealOverrideActive && revealTarget !== undefined ? [revealTarget] : sortedRows;
+  const peekRow = peekId === undefined ? undefined : visibleRows.find(row => row.achievementId === peekId);
+  const achievementsById = useMemo(() => new Map(qamSnapshot?.achievements.map(achievement => [achievement.achievementId, achievement])), [qamSnapshot]);
 
   const commitPageState = useCallback((
     update: (current: DeckyCompactAchievementPageState) => DeckyCompactAchievementPageState,
@@ -588,11 +657,47 @@ export function DeckyCompactAchievementList({
   }, [model.gameId, model.providerId]);
 
   const handleBack = useCallback((): void => {
+    if (tool !== undefined) {
+      setTool(undefined);
+      requestDeckySteamGamepadFocusAfterMount(toolButtonRef.current);
+      return;
+    }
     dismissRevealRequest();
     onBack();
-  }, [dismissRevealRequest, onBack]);
+  }, [dismissRevealRequest, onBack, tool]);
+
+  useLayoutEffect(() => {
+    if (tool === undefined) return;
+    const target = toolFocusRef.current?.querySelector<HTMLElement>(tool === "search" ? "input" : "[aria-checked='true']");
+    return requestDeckySteamGamepadFocusAfterMount(target);
+  }, [tool]);
+
+  const selectTool = (next: "sort" | "search", target: HTMLDivElement): void => {
+    if (tool === next) { handleBack(); return; }
+    toolButtonRef.current = target;
+    setTool(next);
+  };
+  const applyFilter = (filter: CompactAchievementFilter): void => {
+    dismissRevealRequest();
+    commitPageState(current => ({ ...current, filter, focusedAchievementId: undefined, scrollTop: 0 }));
+  };
+  const clearSearch = (): void => {
+    dismissRevealRequest();
+    commitPageState(current => ({ ...current, searchQuery: "", focusedAchievementId: undefined, scrollTop: 0 }));
+    requestDeckySteamGamepadFocusAfterMount(
+      toolFocusRef.current?.querySelector("input") ?? rootRef.current?.querySelector<HTMLElement>("[data-ac-compact-achievement-search] input"),
+    );
+  };
+  const goToTop = (event: GamepadEvent): void => {
+    const target = rootRef.current?.querySelector<HTMLElement>("[data-ac-qam-browse-row]");
+    if (!target || !takeDeckySteamGamepadFocus(target)) return;
+    scrollDeckyFocusTargetToTop(target, () => target.matches(".gpfocus"), findDeckyScrollContainerAncestor(target));
+    event.preventDefault();
+    event.stopPropagation();
+  };
 
   const rememberFocus = useCallback((target: EventTarget | null, achievementId: string): void => {
+    if (qam) setPeekId(achievementId);
     restoreAchievementIdRef.current = achievementId;
     if (revealRequestRef.current?.achievementId === achievementId) return;
     dismissRevealRequest();
@@ -601,7 +706,10 @@ export function DeckyCompactAchievementList({
       focusedAchievementId: achievementId,
       scrollTop: refined ? readSteamScrollTop(target, current.scrollTop) : readScrollTop(target, current.scrollTop),
     }));
-  }, [commitPageState, dismissRevealRequest, refined]);
+  }, [commitPageState, dismissRevealRequest, refined, qam]);
+  const clearPreview = useCallback((achievementId: string): void => {
+    setPeekId(current => current === achievementId ? undefined : current);
+  }, []);
 
   useLayoutEffect(() => {
     if (pageState.sort === activeSort) return;
@@ -623,10 +731,12 @@ export function DeckyCompactAchievementList({
   }, [embedded, focusRestorationReady, model.gameId, model.providerId]);
 
   useLayoutEffect(() => {
-    if (embedded || !focusRestorationReady || restoreAchievementIdRef.current !== undefined || isSteam) return;
-    const target = rootRef.current?.querySelector<HTMLElement>("[data-ac-compact-filter-selected='true']");
+    if (embedded || !focusRestorationReady || restoreAchievementIdRef.current !== undefined || (isSteam && !qam)) return;
+    const firstRow = qam ? rootRef.current?.querySelector<HTMLElement>("[data-ac-qam-browse-row]") : undefined;
+    if (qam && !firstRow) return;
+    const target = firstRow ?? rootRef.current?.querySelector<HTMLElement>("[data-ac-compact-filter-selected='true']");
     return requestDeckySteamGamepadFocusAfterMount(target);
-  }, [embedded, focusRestorationReady, isSteam, model.gameId, model.providerId]);
+  }, [embedded, focusRestorationReady, isSteam, model.gameId, model.providerId, qam]);
 
   useLayoutEffect(() => {
     if (
@@ -657,11 +767,39 @@ export function DeckyCompactAchievementList({
   }, [embedded, handleBack]);
 
   return (
-      <section aria-label={`${model.gameTitle} achievements`} data-ac-ra-achievement-list={isSteam ? undefined : "true"} data-ac-steam-theme={isSteam ? "compact" : undefined} data-ac-ra-theme={!isSteam ? "compact" : undefined} ref={rootRef} style={getRootStyle(embedded)}>
-      {!embedded ? <h2 style={getHeadingStyle(isSteam)}>Achievements</h2> : null}
-      {!embedded ? <div aria-label={`Game: ${model.gameTitle}`} title={model.gameTitle} style={getGameTitleStyle(isSteam)}>{model.gameTitle}</div> : null}
+      <section aria-label={`${model.gameTitle} achievements`} data-ac-qam-browse={qam || undefined} data-ac-qam-achievements={qam || undefined}
+        data-ac-ra-achievement-list={isSteam ? undefined : "true"} data-ac-steam-theme={isSteam ? "compact" : undefined} data-ac-ra-theme={!isSteam ? "compact" : undefined}
+        ref={qam ? responsiveRef : rootRef}
+        style={qam ? getDeckyQamProviderPalette(settings.theme === "ac-steam-decky" ? "ac-steam" : settings.theme) : getRootStyle(embedded)}>
+      {qam ? <><DeckyQamBrowseStyles /><DeckyQamBrowseHeader eyebrow={model.gameTitle} title={t("achievements")}>
+        <DeckyQamBrowseButton aria-label={t("qamAchievementSearch")} elementRef={node => { searchButtonRef.current = node; }}
+          onSelect={target => selectTool("search", target)}>
+          <DeckyQamDesignIcon name="search" />
+        </DeckyQamBrowseButton>
+        <DeckyQamBrowseButton aria-label={t("qamGamesSort")} elementRef={node => { sortButtonRef.current = node; }}
+          onSelect={target => selectTool("sort", target)}>
+          <DeckyQamDesignIcon name="sliders-horizontal" />
+        </DeckyQamBrowseButton>
+      </DeckyQamBrowseHeader></> : null}
+      {statusNotice}
+      {!embedded && !qam ? <h2 style={getHeadingStyle(isSteam)}>Achievements</h2> : null}
+      {!embedded && !qam ? <div aria-label={`Game: ${model.gameTitle}`} title={model.gameTitle} style={getGameTitleStyle(isSteam)}>{model.gameTitle}</div> : null}
 
-      {model.supportsModeFilter ? (
+      {qam && tool === "sort" ? <div ref={toolFocusRef} data-ac-qam-browse-sheet aria-label={t("qamGamesSort")}>
+        {supportedSorts.filter(sort => qamSortLabels[sort] !== undefined).map(sort => <DeckyQamBrowseButton key={sort}
+          role="radio" aria-checked={activeSort === sort} onSelect={() => {
+            commitPageState(current => ({ ...current, sort }));
+            handleBack();
+          }}>{t(qamSortLabels[sort]!)}</DeckyQamBrowseButton>)}
+      </div> : null}
+      {qam && tool === "search" ? <div ref={toolFocusRef} data-ac-compact-achievement-search="true">
+        <DeckyTextField label={t("qamAchievementSearch")} value={pageState.searchQuery} onChange={event => {
+          const searchQuery = event.currentTarget.value;
+          dismissRevealRequest();
+          commitPageState(current => ({ ...current, searchQuery, focusedAchievementId: undefined, scrollTop: 0 }));
+        }} />
+      </div> : null}
+      {model.supportsModeFilter && !qam ? (
         <Focusable
           aria-label="Achievement mode filters"
           style={{ display: "flex", gap: 5, width: "100%", minWidth: 0 }}
@@ -710,10 +848,11 @@ export function DeckyCompactAchievementList({
         </Focusable>
       ) : null}
 
-      <Focusable
+      {tool === undefined ? <Focusable
         aria-label="Achievement filters"
+        data-ac-qam-browse-segments={qam || undefined}
         className={refined ? undefined : DECKY_ACHIEVEMENT_FILTER_GROUP_CLASS}
-        style={refined ? { display: "flex", gap: 5, width: "100%", minWidth: 0 } : undefined}
+        style={refined && !qam ? { display: "flex", gap: 5, width: "100%", minWidth: 0 } : undefined}
         flow-children="left-right"
         role="radiogroup"
       >
@@ -723,10 +862,12 @@ export function DeckyCompactAchievementList({
             DECKY_ACHIEVEMENT_FILTER_OPTION_CLASS,
             active ? DECKY_ACHIEVEMENT_FILTER_OPTION_SELECTED_CLASS : undefined,
           ].filter((value): value is string => value !== undefined).join(" ");
-          const label = formatFilterLabel(filter, counts);
+          const label = qam ? `${t(filter === "all" ? "qamGamesAll" : filter === "unlocked" ? "qamHomeUnlocked" : "qamGamesLocked")} (${formatNativeSteamNumber(counts[filter])})`
+            : formatFilterLabel(filter, counts);
           return (
             <Focusable
               data-ac-compact-filter-selected={active ? "true" : undefined}
+              data-ac-qam-browse-button={qam ? "secondary" : undefined}
               aria-checked={active}
               aria-label={label}
               className={refined ? undefined : className}
@@ -769,7 +910,7 @@ export function DeckyCompactAchievementList({
               }}
               onBlur={() => setFocusedControl(undefined)}
               role="radio"
-              style={isSteam
+              style={qam ? undefined : isSteam
                 ? getSteamCompactAchievementFilterStyle(active, focusedControl === filter)
                 : raRecipes.filter(active, focusedControl === filter)}
             >
@@ -777,9 +918,9 @@ export function DeckyCompactAchievementList({
             </Focusable>
           );
         })}
-      </Focusable>
+      </Focusable> : null}
 
-      <DeckyCompactAchievementBrowserControls
+      {!qam ? <DeckyCompactAchievementBrowserControls
         displayMode={pageState.displayMode}
         onBack={handleBack}
         onChangeDisplayMode={(displayMode) => commitPageState((current) => ({
@@ -803,26 +944,43 @@ export function DeckyCompactAchievementList({
         query={pageState.searchQuery}
         sort={activeSort}
         supportedSorts={supportedSorts}
-      />
+      /> : null}
 
       {revealOverrideActive && revealTarget !== undefined ? (
         <div aria-live="polite" style={getSearchSummaryStyle(isSteam)}>Showing selected achievement</div>
-      ) : normalizedQuery.length > 0 ? (
+      ) : normalizedQuery.length > 0 && (!qam || visibleRows.length > 0) ? (
         <div aria-live="polite" style={getSearchSummaryStyle(isSteam)}>
           {`${visibleRows.length.toLocaleString()} matching ${visibleRows.length === 1 ? "achievement" : "achievements"}`}
         </div>
       ) : null}
 
-      {visibleRows.length > 0 ? (
-        <div style={getRowsStyle()}>
+      {tool === "sort" ? null : visibleRows.length > 0 ? (
+        <Focusable data-ac-qam-browse-rows={qam || undefined} noFocusRing tabIndex={-1} flow-children="column"
+          style={qam ? undefined : getRowsStyle()}
+          {...(qam ? { onOptionsActionDescription: t("qamGoToTop"), onOptionsButton: goToTop, onButtonDown: (event: GamepadEvent) => {
+            const button = event.detail.button;
+            if (button !== GamepadButton.BUMPER_LEFT && button !== GamepadButton.BUMPER_RIGHT) return;
+            const offset = button === GamepadButton.BUMPER_LEFT ? FILTERS.length - 1 : 1;
+            applyFilter(FILTERS[(FILTERS.indexOf(pageState.filter) + offset) % FILTERS.length]!);
+            event.preventDefault(); event.stopPropagation();
+          }} : {})}>
           {visibleRows.map((row) => (
             <CompactAchievementRow
               displayMode={pageState.displayMode}
               key={row.achievementId}
               model={row}
               isSteam={isSteam}
+              qam={qam}
+              pinned={qam && preferences.pinnedAchievementIds.includes(row.achievementId)}
+              onTogglePin={(() => {
+                const achievement = achievementsById.get(row.achievementId);
+                const mode = settings.retroAchievementsAchievementMode;
+                return !qam || !preferences.canPin || achievement === undefined || isAchievementCompleteForPin(achievement, mode)
+                  ? undefined : () => { void preferences.togglePinnedAchievement(row.achievementId, mode); };
+              })()}
               onBack={handleBack}
               onFocusRow={rememberFocus}
+              onBlurRow={clearPreview}
               onOpen={(target) => {
                 restoreAchievementIdRef.current = row.achievementId;
                 if (revealRequestRef.current?.achievementId !== row.achievementId) {
@@ -843,33 +1001,38 @@ export function DeckyCompactAchievementList({
               }
             />
           ))}
-        </div>
+        </Focusable>
+      ) : qam ? (
+        <DeckyQamStateCard kind="empty" icon={normalizedQuery ? "search" : "trophy"}
+          title={t(normalizedQuery ? "qamStateNoAchievementMatches" : pageState.filter === "all" ? "qamStateNoGameAchievements" : "qamStateNoAchievementFilter")}
+          focusAction={tool !== "search"}
+          action={normalizedQuery
+            ? { label: t("qamStateClearSearch"), icon: "x", onSelect: () => {
+                if (tool !== "search" && searchButtonRef.current !== null) selectTool("search", searchButtonRef.current);
+                clearSearch();
+              } }
+            : pageState.filter === "all"
+              ? { label: t("qamGamesBack"), onSelect: handleBack }
+              : { label: t("qamStateChangeFilters"), onSelect: () => {
+                  applyFilter("all");
+                  requestDeckySteamGamepadFocusAfterMount(rootRef.current?.querySelector<HTMLElement>("[data-ac-qam-browse-segments] [role=radio]"));
+                } }} />
       ) : (
         <div style={{ ...getEmptyStyle(isSteam), display: "flex", flexDirection: "column", gap: 10 }}>
           {normalizedQuery.length > 0 ? (
             <>
               <span>No achievements match your search.</span>
-              <CompactClearSearchAction
-                onBack={handleBack}
-                onClear={() => {
-                  dismissRevealRequest();
-                  commitPageState((current) => ({
-                    ...current,
-                    searchQuery: "",
-                    focusedAchievementId: undefined,
-                    scrollTop: 0,
-                  }));
-                  requestDeckySteamGamepadFocusAfterMount(
-                    rootRef.current?.querySelector<HTMLElement>("[data-ac-compact-achievement-search] input"),
-                  );
-                }}
-              />
+              <CompactClearSearchAction onBack={handleBack} onClear={clearSearch} />
             </>
           ) : pageState.filter === "all"
             ? "No achievements were returned for this game."
             : `No ${pageState.filter} achievements match this filter.`}
         </div>
       )}
+      {qam && tool !== "sort" && peekRow !== undefined ? <aside data-ac-qam-browse-peek aria-label={peekRow.title}>
+        <DeckyQamBrowseArtwork src={peekRow.iconUrl} dimmed={!peekRow.isUnlocked} />
+        <span data-ac-qam-browse-copy><strong>{peekRow.title}</strong><span>{peekRow.description}</span></span>
+      </aside> : null}
     </section>
   );
 }

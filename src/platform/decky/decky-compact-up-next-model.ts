@@ -1,8 +1,8 @@
 import type { GameDetailSnapshot, NormalizedAchievement, RecentlyPlayedGame } from "@core/domain";
 import type { RetroAchievementsAchievementMode } from "@core/settings";
-import type { PinnedAchievement } from "./decky-game-overview-preferences";
+import type { PinnedAchievement, QamUpNextAchievement } from "./decky-game-overview-preferences";
 import { getSteamHuntersGameEnrichment } from "../../providers/steamhunters";
-import { projectRetroAchievementsFullScreenAchievements } from "./decky-retroachievements-full-screen-achievement-data";
+import { projectRetroAchievementsAchievements } from "./decky-retroachievements-achievement-data";
 import {
   isGameOverviewGoalComplete,
   selectGameOverviewSuggestions,
@@ -62,7 +62,7 @@ export function selectDeckyCompactUpNextCandidates(args: {
   for (const game of args.games) unique.set(game.gameId, game);
   const ordered = [...unique.values()];
   const eligible = args.providerId === "steam"
-    ? ordered.filter((game) => !isSteamGameCompleted(game))
+    ? ordered.filter((game) => game === active || !isSteamGameCompleted(game))
     : ordered;
   return (eligible.length > 0 ? eligible : ordered.slice(0, 1)).slice(0, limit);
 }
@@ -79,13 +79,15 @@ function getSteamHuntersSelectionData(snapshot: GameDetailSnapshot) {
 export function buildDeckyCompactUpNextModel(args: {
   readonly pinnedAchievement?: PinnedAchievement | undefined;
   readonly steamPinIds?: readonly string[] | undefined;
+  readonly pinnedAchievementIds?: readonly string[];
+  readonly qamUpNext?: QamUpNextAchievement | null | undefined;
   readonly snapshot: GameDetailSnapshot;
   readonly hiddenAchievementIds: readonly string[];
   readonly goal: RetroAchievementsGameGoal;
   readonly achievementMode: RetroAchievementsAchievementMode;
   readonly limit?: number;
 }): DeckyCompactUpNextModel {
-  const achievements = projectRetroAchievementsFullScreenAchievements(args.snapshot, args.achievementMode);
+  const achievements = projectRetroAchievementsAchievements(args.snapshot, args.achievementMode);
   const snapshot = achievements === args.snapshot.achievements
     ? args.snapshot
     : { ...args.snapshot, achievements };
@@ -94,8 +96,8 @@ export function buildDeckyCompactUpNextModel(args: {
     : undefined;
   const selection = {
     snapshot,
-    pinnedAchievement: args.pinnedAchievement,
-    steamPinIds: args.steamPinIds,
+    pinnedAchievement: args.qamUpNext === undefined ? args.pinnedAchievement : args.qamUpNext ?? undefined,
+    steamPinIds: args.qamUpNext === undefined ? args.steamPinIds : undefined,
     goal: args.goal,
     achievementMode: args.achievementMode,
     limit: Math.max(1, Math.trunc(args.limit ?? 1)),
@@ -105,6 +107,11 @@ export function buildDeckyCompactUpNextModel(args: {
   const visibleSuggestions = selectGameOverviewSuggestions({
     ...selection,
     hiddenAchievementIds: args.hiddenAchievementIds,
+  }).map(suggestion => {
+    if (args.qamUpNext === undefined) return suggestion;
+    const pinned = (args.pinnedAchievementIds ?? args.steamPinIds)?.includes(suggestion.achievement.achievementId) === true;
+    const selected = suggestion.achievement.achievementId === args.qamUpNext?.achievementId;
+    return { ...suggestion, pinned, ...(selected ? { selectedQamUpNext: true as const } : {}) };
   });
   const hidden = new Set(args.hiddenAchievementIds);
   const hiddenAchievements = achievements.filter((achievement) =>

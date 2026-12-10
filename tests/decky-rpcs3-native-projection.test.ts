@@ -209,6 +209,23 @@ test("PlayStation styles scope the native scroll surface and clean up retained r
   assert.equal(attributes.has(marker), false);
   assert.equal(exports.attachNativeConsoleAchievementPage({ ...anchor, parentElement: body }, "ps3"), undefined);
   assert.equal(exports.attachNativeConsoleAchievementPage({ ...anchor, isConnected: false }, "ps2"), undefined);
+
+  const nativeBackdrop = {
+    position: "absolute",
+    setAttribute: (attribute: string, value: string) => attributes.set(attribute, value),
+    removeAttribute: (attribute: string) => attributes.delete(attribute),
+  };
+  const frame = { matches: () => true, firstElementChild: nativeBackdrop,
+    setAttribute: scrollPane.setAttribute, removeAttribute: scrollPane.removeAttribute };
+  const framedPane = { ...scrollPane, parentElement: {
+    parentElement: frame, previousElementSibling: nativeBackdrop,
+  } };
+  const framedAnchor = { ...anchor, parentElement: framedPane };
+  const releaseFrame = exports.attachNativeConsoleAchievementPage(framedAnchor, "ps4");
+  assert.equal(attributes.get("data-ac-console-achievement-native-backdrop"), "");
+  assert.match(exports.NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS, /\[data-ac-console-achievement-native-backdrop\]\s*\{\s*z-index: 0/u);
+  releaseFrame();
+  assert.equal(attributes.size, 0);
 });
 
 test("RPCS3 rejects malformed trophy payloads without exposing partial progress", async (context) => {

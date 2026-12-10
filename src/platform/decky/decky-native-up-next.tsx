@@ -8,7 +8,7 @@ import type { NativeRetroAchievementsProjection } from "./decky-native-retroachi
 import { useDeckyGameOverviewPreferences } from "./decky-game-overview-preferences";
 import { isGameOverviewGoalComplete, selectGameOverviewSuggestions } from "./decky-game-overview-recommendations";
 import { buildDeckyManageSuggestionsMenuItems, buildRetroAchievementsGoalSettingsMenuItem, type DeckyGameOverviewActions, type DeckyOverviewMenuItem } from "./decky-overview-menu-model";
-import { DeckyOverviewMenuButton } from "./decky-full-screen-game-overview-content";
+import { DeckyOverviewMenuButton } from "./decky-overview-controls";
 import { openNativeSteamAchievements, readNativeAchievementJumpReturn, restoreNativeAchievementJumpReturn } from "./decky-native-achievement-jump";
 import { DeckyNativeAchievementTypeLabel, getNativeAchievementTypeLabel, getAchievementTypeBadgeDescriptor } from "./decky-achievement-type-badge";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";

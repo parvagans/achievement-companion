@@ -279,7 +279,7 @@ class XeniaBackendTests(unittest.TestCase):
     self.assertEqual([achievement["unlocked"] for achievement in result["achievements"]], [False, True])
     self.assertNotIn(PROFILE_B, str(result))
 
-  def test_disc_art_fills_missing_icons_but_profile_owns_unlocks_and_secrets(self) -> None:
+  def test_disc_art_fills_icons_for_visible_and_revealable_achievements(self) -> None:
     icon = _png()
     self.game_a.write_bytes(xex_with_title_resource(_container([
       (2, 1, b"invalid duplicate of earned icon"),
@@ -301,8 +301,13 @@ class XeniaBackendTests(unittest.TestCase):
     self.assertEqual(earned["iconUrl"], expected_icon)
     self.assertFalse(locked["unlocked"])
     self.assertEqual(locked["iconUrl"], expected_icon)
+    self.assertTrue(secret["hidden"])
+    self.assertFalse(secret["unlocked"])
     self.assertEqual(secret["title"], "Secret Achievement")
-    self.assertNotIn("iconUrl", secret)
+    self.assertEqual(secret["description"], "")
+    self.assertEqual(secret["hiddenDetails"], {"title": "Example 🎮", "description": "Locked hint"})
+    # My Achievements keeps this artwork off the concealed row and uses it on reveal.
+    self.assertEqual(secret["iconUrl"], expected_icon)
     self.assertEqual(gpd.read_bytes(), before)
 
     self.game_a.write_bytes(xex_with_title_resource(b"Invalid XDBF payload"))

@@ -267,7 +267,6 @@ test("non-decky runtime composes app services with mock in-memory adapters", asy
       steamLibraryScanStore,
       platformCapabilities: {
         supportsCompactNavigation: false,
-        supportsFullscreenNavigation: false,
         supportsPersistentSettings: false,
         supportsSecretStorage: false,
         supportsAuthenticatedProviderTransport: false,

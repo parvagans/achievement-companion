@@ -1,4 +1,5 @@
-import { ButtonItem, Field, Focusable, TextField, ToggleField, type GamepadEvent } from "@decky/ui";
+import { ButtonItem, Field, Focusable, ToggleField, type GamepadEvent } from "@decky/ui";
+import { DeckyTextField } from "./decky-text-field";
 import { useEffect, useState, type CSSProperties } from "react";
 import { APP_VERSION } from "../../generated/version";
 import { readDeckySettings, saveDeckySettings, useDeckySettings } from "./decky-settings";
@@ -11,7 +12,7 @@ import {
 import { getDeckyUpdateStatusText } from "./decky-update-status-text";
 import { DeckySettingsToggleRow } from "./decky-settings-controls";
 import { steamRecipes, steamTheme } from "./steam-theme";
-import { DeckyCompactPillActionItem } from "./decky-compact-pill-action-item";
+import { DeckyAppearanceSettingsRow } from "./decky-appearance-settings-row";
 import { scrollDeckyFocusTargetIntoView } from "./decky-focus-scroll";
 import { NATIVE_QAM_FIELD_INDENT } from "./decky-native-provider-menu-button";
 import { DeckyRaSyncDiagnostics } from "./decky-ra-sync-diagnostics";
@@ -23,7 +24,7 @@ export interface DeckyUpdateSettingsPanelProps {
   readonly native?: boolean;
 }
 
-const cardStyle: CSSProperties = { ...steamRecipes.card("fullscreen"), padding: 14 };
+const cardStyle: CSSProperties = { ...steamRecipes.card("roomy"), padding: 14 };
 
 function formatLastChecked(timestamp: number | undefined, locale?: NativeSteamLocale): string {
   if (timestamp === undefined) return locale ? t("qamNever", undefined, locale) : "Never";
@@ -50,8 +51,10 @@ function UpdateAction({
   readonly compact?: boolean;
   readonly native?: boolean;
 }): JSX.Element {
-  if (native) return <ButtonItem layout="below" indentLevel={NATIVE_QAM_FIELD_INDENT} disabled={disabled} onClick={onActivate}>{label}</ButtonItem>;
-  if (compact) return <DeckyCompactPillActionItem label={label} disabled={disabled} onClick={onActivate} stretch />;
+  if (compact || native) return <ButtonItem layout="below"
+    {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : {})} disabled={disabled} onClick={onActivate}>
+    {label}
+  </ButtonItem>;
   return <Focusable
     className="ac-settings-action"
     noFocusRing
@@ -70,7 +73,7 @@ function UpdateAction({
       borderRadius: steamTheme.radius.small,
       background: steamTheme.surface.contentStat,
       color: steamTheme.color.textPrimary,
-      fontSize: steamTheme.type.fullscreen.body,
+      fontSize: steamTheme.type.roomy.body,
       fontWeight: steamTheme.type.weight.strong,
       opacity: disabled ? .55 : 1,
       scrollMargin: "20px 0 55px",
@@ -96,11 +99,9 @@ function UpdateToggle({
   readonly native?: boolean;
 }): JSX.Element {
   if (native) return <ToggleField indentLevel={NATIVE_QAM_FIELD_INDENT} label={label} description={description} checked={checked} onChange={onChange} />;
-  if (compact) return <ToggleField
-    label={<span style={{ color: steamTheme.color.textPrimary, fontSize: steamTheme.type.compact.body, fontWeight: steamTheme.type.weight.strong }}>{label}</span>}
-    description={<span style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.compact.metadata }}>{description}</span>}
-    checked={checked} onChange={onChange}
-  />;
+  if (compact) return <DeckyAppearanceSettingsRow hint={description}>
+    <ToggleField label={label} checked={checked} onChange={onChange} />
+  </DeckyAppearanceSettingsRow>;
   return <DeckySettingsToggleRow label={label} description={description} checked={checked} onChange={onChange} {...(onGamepadDirection !== undefined ? { onGamepadDirection } : {})} />;
 }
 
@@ -119,14 +120,14 @@ export function DeckyUpdateSettingsPanel({ onGamepadDirection, compact = false, 
   const updateSource = translate(developerMode && settings.updateSource === "local" ? "qamLocalFeed" : "qamStable");
   const lastChecked = translate("qamLastChecked", { date: formatLastChecked(state.lastCheckedAt ?? settings.lastUpdateCheckedAt, locale) });
   const availableTitle = available === undefined ? undefined : translate("qamUpdateAvailable", { version: available.version });
-  const metadataSize = compact ? steamTheme.type.compact.metadata : steamTheme.type.fullscreen.metadata;
+  const metadataSize = compact ? steamTheme.type.compact.metadata : steamTheme.type.roomy.metadata;
 
   return <section
     onFocusCapture={compact ? (event) => scrollDeckyFocusTargetIntoView(event.target as HTMLElement) : undefined}
     style={native ? undefined : { ...(compact ? { padding: 0, color: steamTheme.color.textPrimary } : cardStyle), display: "flex", flex: "0 0 auto", flexDirection: "column", gap: 9, minWidth: 0 }} data-achievement-companion-update-settings>
     {native ? <Field indentLevel={NATIVE_QAM_FIELD_INDENT} label={translate("qamVersion", { version: APP_VERSION })} description={`${updateSource} · ${lastChecked}`} /> : <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap", gap: "3px 12px" }}>
       {!compact ? <div style={{ color: steamTheme.color.textSecondary, fontSize: metadataSize, fontWeight: steamTheme.type.weight.strong, letterSpacing: ".1em" }}>UPDATES</div> : null}
-      <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6, color: steamTheme.color.textSecondary, fontSize: metadataSize }}>
+      <div data-ac-qam-settings-status={compact || undefined} style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6, color: steamTheme.color.textSecondary, fontSize: metadataSize }}>
         <span style={{ color: steamTheme.color.textPrimary, fontWeight: steamTheme.type.weight.strong }}>v{APP_VERSION}</span>
         <span aria-hidden="true">·</span><span>{updateSource}</span>
         <span aria-hidden="true">·</span><span>{lastChecked}</span>
@@ -158,12 +159,13 @@ export function DeckyUpdateSettingsPanel({ onGamepadDirection, compact = false, 
         <div role="status" style={{ color: state.status === "error" ? steamTheme.color.danger : state.status === "unsupported" ? steamTheme.color.warning : steamTheme.color.textSecondary, fontSize: metadataSize, lineHeight: 1.3, overflowWrap: "anywhere" }}>{statusText}</div>
       )}
     </div>
-    <div data-achievement-companion-update-actions style={native ? undefined : { display: "grid", gridTemplateColumns: "1fr", gap: 6 }}>
+    <div data-achievement-companion-update-actions data-ac-qam-settings-actions={compact && !native || undefined}
+      style={compact || native ? undefined : { display: "grid", gridTemplateColumns: "1fr", gap: 6 }}>
       <UpdateAction compact={compact} native={native} disabled={busy} label={translate(state.status === "checking" ? "qamChecking" : "qamCheckUpdates")} {...(onGamepadDirection !== undefined ? { onGamepadDirection } : {})} onActivate={() => { void checkForDeckyUpdateManually(); }} />
       {state.available !== undefined ? <UpdateAction compact={compact} native={native} disabled={busy} label={translate(state.status === "downloading" ? "qamDownloading" : state.status === "verifying" ? "qamVerifying" : state.status === "installing" ? "qamInstalling" : "qamUpdate")} {...(onGamepadDirection !== undefined ? { onGamepadDirection } : {})} onActivate={() => { void verifyAndInstallDeckyUpdate(); }} /> : null}
     </div>
     {developerMode && !compact ? <div style={{ display: "flex", flexDirection: "column", gap: 7, paddingTop: 10, borderTop: `1px solid ${steamTheme.color.borderSubtle}` }}>
-      <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.fullscreen.metadata, fontWeight: steamTheme.type.weight.strong, letterSpacing: ".1em" }}>DEVELOPER UPDATES</div>
+      <div style={{ color: steamTheme.color.textSecondary, fontSize: steamTheme.type.roomy.metadata, fontWeight: steamTheme.type.weight.strong, letterSpacing: ".1em" }}>DEVELOPER UPDATES</div>
       <UpdateToggle
         label="Local update source"
         description={settings.updateSource === "local" ? "Using the local manifest URL below." : "Using the production stable feed."}
@@ -174,7 +176,7 @@ export function DeckyUpdateSettingsPanel({ onGamepadDirection, compact = false, 
         }}
       />
       {settings.updateSource === "local" ? <div className="ac-steam-settings-input" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <TextField
+        <DeckyTextField
           label="Local manifest URL"
           description="Use the development PC's LAN address, not localhost."
           value={localUrl}

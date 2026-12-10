@@ -9,7 +9,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "py_modules"))
 
-from backend.emulator_toast_sound import import_emulator_toast_sound, load_emulator_toast_sound, load_rpcs3_unlock_chime
+from backend.emulator_toast_sound import (
+  import_emulator_toast_sound, load_emulator_toast_sound, load_rpcs3_unlock_chime, load_shadps4_unlock_chime,
+)
 
 
 class EmulatorToastSoundTests(unittest.TestCase):
@@ -83,10 +85,35 @@ class EmulatorToastSoundTests(unittest.TestCase):
     self.assertTrue(load_emulator_toast_sound(self.settings, "shadps4").startswith("data:audio/mpeg;"))
     self.assertIsNone(load_emulator_toast_sound(self.settings, "../xenia"))
 
+  def test_completion_audio_is_separate_from_console_and_legacy_unlock_clips(self):
+    wave_path = self.home / "unlock.wav"
+    wave_path.write_bytes(self.wave)
+    fanfare = self.home / "fanfare.mp3"
+    fanfare.write_bytes(b"ID3\x04")
+    self.assertEqual(self.import_clip(wave_path), wave_path.name)
+    self.assertIsNone(load_emulator_toast_sound(self.settings, "xenia", completion=True))
+    self.assertEqual(import_emulator_toast_sound(str(fanfare), home=self.home, settings=self.settings,
+                                                 console="xenia", completion=True), fanfare.name)
+    self.assertEqual(load_emulator_toast_sound(self.settings, "xenia", completion=True), "data:audio/mpeg;base64,SUQzBA==")
+    self.assertTrue(load_emulator_toast_sound(self.settings, "xenia").startswith("data:audio/wav;"))
+    self.assertIsNone(load_emulator_toast_sound(self.settings, "pcsx2", completion=True))
+
   def test_ps3_console_default_uses_a_local_mp3_if_available(self):
     self.assertIsNone(load_rpcs3_unlock_chime(self.settings))
     path = self.settings / "ps3-trophy-sound-effect.mp3"
     path.write_bytes(b"not audio")
     self.assertIsNone(load_rpcs3_unlock_chime(self.settings))
     path.write_bytes(b"ID3\x04")
+    self.assertEqual(load_rpcs3_unlock_chime(self.settings), "data:audio/mpeg;base64,SUQzBA==")
+
+  def test_ps4_console_default_prefers_its_own_clip_and_can_use_the_shared_chime(self):
+    ps3 = self.settings / "ps3-trophy-sound-effect.mp3"
+    ps4 = self.settings / "ps4-trophy-sound-effect.mp3"
+    self.assertIsNone(load_shadps4_unlock_chime(self.settings))
+    ps3.write_bytes(b"ID3\x04")
+    self.assertEqual(load_shadps4_unlock_chime(self.settings), "data:audio/mpeg;base64,SUQzBA==")
+    ps4.write_bytes(b"not audio")
+    self.assertEqual(load_shadps4_unlock_chime(self.settings), "data:audio/mpeg;base64,SUQzBA==")
+    ps4.write_bytes(b"ID3\x05")
+    self.assertEqual(load_shadps4_unlock_chime(self.settings), "data:audio/mpeg;base64,SUQzBQ==")
     self.assertEqual(load_rpcs3_unlock_chime(self.settings), "data:audio/mpeg;base64,SUQzBA==")

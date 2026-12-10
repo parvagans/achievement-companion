@@ -9,11 +9,13 @@ import { loadLocalComponent } from "./helpers/render-decky-component";
 
 const gameId = "42";
 const achievementId = "first-locked";
+const directions = { DIR_DOWN: "down", DIR_UP: "up", DIR_LEFT: "left", DIR_RIGHT: "right" };
 
-function renderHarness(providerId: "steam" | "retroachievements") {
+function renderHarness(providerId: "steam" | "retroachievements", { native = true, openGame = false } = {}) {
   const game: RecentlyPlayedGame = {
     providerId, gameId, title: "Fixture Game",
     ...(providerId === "retroachievements" ? { platformLabel: "SNES" } : {}),
+    ...(openGame ? { coverImageUrl: "/fixture-cover.png" } : {}),
     summary: { unlockedCount: 1, totalCount: 2 },
   };
   const suggestion: NormalizedAchievement = {
@@ -57,16 +59,26 @@ function renderHarness(providerId: "steam" | "retroachievements") {
   }).exports;
   const { exports } = loadLocalComponent("src/platform/decky/decky-compact-up-next-card.tsx", {
     "@decky/ui": {
-      Focusable(props: Record<string, any>) {
-        controls.set("up-next-group", props);
+      Focusable: forwardRef<HTMLDivElement, Record<string, any>>((props, ref) => {
+        const label = props["aria-label"];
+        const key = label ?? (props["data-ac-native-compact-up-next"] ? "up-next-group" : "content");
+        const target = prototypeNodes.get(key) ?? { id: key, matches: () => true } as HTMLDivElement;
+        prototypeNodes.set(key, target);
+        if (typeof ref === "function") ref(target);
+        else if (ref) ref.current = target;
+        controls.set(key, { ...props, target });
         return createElement("div", {
+          role: props.role,
+          "aria-label": label,
+          "data-ac-qam-home-hero-identity": props["data-ac-qam-home-hero-identity"] === undefined ? undefined : "",
           "data-ac-native-compact-up-next": props["data-ac-native-compact-up-next"],
           "data-flow": props["flow-children"],
         }, props.children);
+      }),
+      Field({ label, description, icon, children }: { label?: string; description?: string; icon?: ReactNode; children?: ReactNode }) {
+        return createElement("div", null, icon, label, description, children);
       },
-      Field({ label, description, children }: { label?: string; description?: string; children?: ReactNode }) {
-        return createElement("div", null, label, description, children);
-      },
+      GamepadButton: directions,
       PanelSection({ title, children }: { title?: string; children?: ReactNode }) {
         return createElement("section", null, createElement("h2", null, title), children);
       },
@@ -91,17 +103,29 @@ function renderHarness(providerId: "steam" | "retroachievements") {
     "./decky-up-next-snapshot": { useDeckyUpNextSnapshot: (snapshot?: GameDetailSnapshot) => snapshot },
     "./decky-visual-focus-state": { useDeckyVisualFocusState: () => {} },
     "./decky-steam-gamepad-focus": { requestDeckySteamGamepadFocusAfterMount: () => {} },
-    "./decky-focus-scroll": { scrollDeckyFocusTargetIntoView },
-    "./decky-game-artwork": { DeckyGameArtwork: () => null },
+    "./decky-qam-home": {
+      moveDeckyQamHomeFocus: (event: { preventDefault(): void; stopPropagation(): void }, target?: HTMLElement | null) => {
+        if (!target) return false;
+        events.push(["move", target.id]);
+        event.preventDefault();
+        event.stopPropagation();
+        return true;
+      },
+    },
+    "./decky-focus-scroll": { scrollDeckyFocusTargetIntoView, scrollDeckyFocusTargetToTop: () => {} },
+    "./decky-game-artwork": {
+      DeckyGameArtwork: ({ src, size, fit }: { src: string; size: number; fit: string }) =>
+        createElement("img", { src, alt: "", "data-size": size, "data-fit": fit }),
+    },
     "./decky-game-overview-preferences": {
       useDeckyGameOverviewPreferences: () => ({
         canPin: true, hiddenAchievementIds: [], steamPinIds: [],
         retroAchievementsGoal: "master", globalRetroAchievementsGoal: "master",
         hideSuggestion: (id: string) => { events.push(["skip", id]); },
-        togglePinnedAchievement: (id: string, achievementMode: string) => { events.push(["pin", id, achievementMode]); },
+        toggleQamPinnedAchievement: (id: string, achievementMode: string) => { events.push(["pin", id, achievementMode]); },
       }),
     },
-    "./decky-full-screen-game-overview-content": {
+    "./decky-overview-controls": {
       DeckyOverviewMenuButton(props: typeof options[number]) { options.push(props); return null; },
     },
     "./decky-compact-session-resources": {
@@ -124,14 +148,15 @@ function renderHarness(providerId: "steam" | "retroachievements") {
       options.length = 0;
       stateIndex = 0;
       const markup = renderToStaticMarkup(createElement(exports.DeckyCompactUpNextCard, {
-        native: true, providerId, games: [game], activeGameId: gameId, achievementMode: mode,
+        native, home: !native, providerId, games: [game], activeGameId: gameId, achievementMode: mode,
+        ...(openGame ? { onOpenGame: (target: RecentlyPlayedGame) => { events.push(["game", target.providerId, target.gameId]); } } : {}),
         onOpenAchievementDetail: (details: unknown) => { events.push(["details", details]); },
         onOpenAchievements: (target: RecentlyPlayedGame, id: string) => { events.push(["list", target.providerId, target.gameId, id]); },
         onCancel: () => { events.push(["back"]); },
         getFocusTargetProps: (control: DeckyCompactUpNextControl, id: string) => {
           assert.equal(id, gameId);
           return {
-            preferredFocus: control === "achievements",
+            preferredFocus: control === (openGame ? "game" : "achievements"),
             onActivated: (target: HTMLElement) => { events.push(["activated", control, target]); },
             onFocused: (target: HTMLElement) => { events.push(["focused", control, target]); },
           };
@@ -146,15 +171,52 @@ function renderHarness(providerId: "steam" | "retroachievements") {
   };
 }
 
-function assertConsumed(handler: (event: unknown) => void, isRepeat = false): void {
+function assertConsumed(handler: (event: unknown) => void, isRepeat = false, button?: string): void {
   const calls: string[] = [];
   handler({
     preventDefault: () => { calls.push("prevent default"); },
     stopPropagation: () => { calls.push("stop propagation"); },
-    detail: { is_repeat: isRepeat },
+    detail: { is_repeat: isRepeat, button },
   });
   assert.deepEqual(calls, ["prevent default", "stop propagation"]);
 }
+
+test("QAM game identity records its own focus and opens the game in both Home themes", () => {
+  for (const providerId of ["steam", "retroachievements"] as const) {
+    for (const native of [true, false]) {
+      const harness = renderHarness(providerId, { native, openGame: true });
+      harness.render();
+      const markup = harness.render();
+      assert.match(markup, /role="button" aria-label="Now playing · Fixture Game" data-ac-qam-home-hero-identity/u);
+      assert.match(markup.replaceAll("&quot;", '"'), /\[data-ac-qam-home-hero-identity\]\[role="button"\]:is\(\.gpfocus, :focus-visible\) \[data-ac-qam-home-hero-art\] :is\(img, svg, \[data-ac-game-artwork-fallback\]\) \{\s*outline: 2px solid/u);
+      assert.match(markup, /\[data-ac-qam-home-hero-art\] img \{\s*width: auto !important;\s*height: auto !important;\s*max-width: 100%;\s*max-height: 100%;/u);
+      assert.match(markup, /<span data-ac-qam-home-hero-art="true" aria-hidden="true"><img src="\/fixture-cover\.png" alt="" data-size="52" data-fit="contain"/u);
+      const identity = harness.controls.get("Now playing · Fixture Game")!;
+      assert.equal(identity.noFocusRing, true);
+      assert.equal(identity["data-ac-qam-home-control"], undefined);
+      assert.equal(identity.preferredFocus, true);
+      assert.equal(identity.onOKActionDescription, "Game");
+      identity.onGamepadFocus();
+      identity.onActivate();
+      assert.deepEqual(harness.events, [
+        ["focused", "game", identity.target],
+        ["activated", "game", identity.target],
+        ["game", providerId, gameId],
+      ]);
+      if (!native) {
+        const recommendation = harness.controls.get("Find the secret. Open the hidden door.")!;
+        assertConsumed(recommendation.onGamepadDirection, false, directions.DIR_UP);
+        assertConsumed(identity.onGamepadDirection, false, directions.DIR_DOWN);
+        assertConsumed(recommendation.onGamepadDirection, false, directions.DIR_DOWN);
+        assert.deepEqual(harness.events.slice(3), [
+          ["move", identity.target.id],
+          ["move", recommendation.target.id],
+          ["move", "View achievements for Fixture Game"],
+        ]);
+      }
+    }
+  }
+});
 
 test("native Up Next renders the cached Steam and RetroAchievements game and preserves its actions", () => {
   for (const providerId of ["steam", "retroachievements"] as const) {
