@@ -37,6 +37,26 @@ function storage(text?: string) {
   let value = text ?? null;
   return { getItem: () => value, setItem: (_key: string, next: string) => { value = next; } };
 }
+
+test("preference writes preserve saved pins when storage is unreadable or has a newer schema", () => {
+  const saved = storage();
+  const original = createGameOverviewPreferencesStore(saved);
+  assert.equal(original.pinAchievement(scope, "original"), true);
+  const before = saved.getItem();
+  const failingRead = createGameOverviewPreferencesStore({
+    ...saved,
+    getItem: () => { throw new Error("Temporary read failure"); },
+  });
+  assert.equal(failingRead.pinAchievement(scope, "replacement"), false);
+  assert.equal(saved.getItem(), before);
+
+  for (const invalid of ['{"version":2,"pinnedAchievements":{}}', '{"version":1,"qamUpNextAchievements":[]}', "{"]) {
+    const disk = storage(invalid);
+    assert.equal(createGameOverviewPreferencesStore(disk).pinAchievement(scope, "replacement"), false);
+    assert.equal(disk.getItem(), invalid);
+  }
+});
+
 function row(id: string, patch: Partial<NormalizedAchievement> = {}): NormalizedAchievement {
   return { providerId: "steam", gameId: "1", achievementId: id, title: id, isUnlocked: false, metrics: [], ...patch };
 }

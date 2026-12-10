@@ -22,6 +22,7 @@ class PlayStationTests(unittest.TestCase):
     self.calls = []
     self.logs = []
     self.fail_refresh = False
+    self.trophy_ids = (0, 1)
     self.clock = patch("backend.playstation.time.time", side_effect=lambda: self.time)
     self.clock.start()
     self.addCleanup(self.clock.stop)
@@ -61,8 +62,9 @@ class PlayStationTests(unittest.TestCase):
     if path.endswith("/trophyGroups/all/trophies"):
       self.assertEqual(query["npServiceName"], ["trophy"])
       offset = int(query.get("offset", ["0"])[0])
-      row = ({"trophyId": offset, "earned": offset == 1} if "/users/me/" in path
-             else {"trophyId": offset, "trophyGroupId": "001" if offset == 1 else "default"})
+      trophy_id = self.trophy_ids[offset]
+      row = ({"trophyId": trophy_id, "earned": offset == 1} if "/users/me/" in path
+             else {"trophyId": trophy_id, "trophyGroupId": "001" if offset == 1 else "default"})
       return {"trophySetVersion": "01.00", "hasTrophyGroups": True, "trophies": [row], "totalItemCount": 2}
     raise AssertionError(path)
 
@@ -108,6 +110,23 @@ class PlayStationTests(unittest.TestCase):
     self.assertTrue(result["data"]["earned"][1]["earned"])
     start = len(self.calls)
     self.assertEqual(self.call("trophies", **payload), result)
+    self.assertEqual(len(self.calls) - start, 2)
+    self.assertTrue(all("/users/me/" in path for path, _ in self.calls[start:]))
+
+  def test_cached_definitions_refresh_when_trophy_ids_change_without_a_version_change(self):
+    self.connect()
+    payload = {"account": "12345", "npwr": "NPWR00001_00", "service": "trophy"}
+    initial = self.call("trophies", **payload)
+    self.assertEqual([row["trophyId"] for row in initial["data"]["trophies"]], [0, 1])
+
+    self.trophy_ids = (0, 2)
+    refreshed = self.call("trophies", **payload)
+    self.assertEqual(refreshed["status"], "ok")
+    self.assertEqual([row["trophyId"] for row in refreshed["data"]["trophies"]], [0, 2])
+    self.assertEqual([row["trophyId"] for row in refreshed["data"]["earned"]], [0, 2])
+
+    start = len(self.calls)
+    self.assertEqual(self.call("trophies", **payload), refreshed)
     self.assertEqual(len(self.calls) - start, 2)
     self.assertTrue(all("/users/me/" in path for path, _ in self.calls[start:]))
 

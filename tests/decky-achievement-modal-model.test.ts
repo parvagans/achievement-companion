@@ -104,6 +104,47 @@ test("Steam QAM details distinguish SteamHunters points and retain a qualified p
     metric.label === "Steam global unlock rate" && metric.value === "42.3%"));
 });
 
+test("QAM localizes Steam and RetroAchievements details in the interface language", t => {
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: { navigator: { language: "de-DE" } },
+  });
+  t.after(() => {
+    if (previousWindow === undefined) Reflect.deleteProperty(globalThis, "window");
+    else Object.defineProperty(globalThis, "window", previousWindow);
+  });
+
+  const ra = buildDeckyQamAchievementModel(snapshot("retroachievements"), "achievement", "hardcore")!;
+  assert.equal(ra.unlockHeading, "Freigeschaltet · Hardcore");
+  assert.deepEqual(ra.yourUnlockMetrics, [
+    { label: "Freigeschaltet am", value: new Date(1000).toLocaleString("de"), icon: "date" },
+  ]);
+  assert.deepEqual(ra.metadata, [{ label: "Typ", value: "Verpassbar" }, { label: "Autor", value: "Creator" }]);
+  const community = ra.communityMetrics.find(metric => metric.label === "Freischaltquote");
+  assert.ok(community);
+  assert.match(community.value, /^25,00\s+%$/u);
+  assert.deepEqual(community.progress, { percent: 25, hardcorePercent: 10 });
+
+  const steamLocked = withAchievement(snapshot("steam"), { isUnlocked: false });
+  const steam = buildDeckyQamAchievementModel(withSteamHunters(steamLocked, {
+    points: 1234, localPercentage: 25.5, obtainability: "conditionally-obtainable",
+  }), "achievement", "both")!;
+  assert.equal(steam.unlockHeading, "Gesperrt");
+  assert.deepEqual(steam.yourUnlockMetrics, [
+    { label: "Deine Freischaltung", value: "Noch nicht freigeschaltet", tone: "muted" },
+  ]);
+  assert.deepEqual(steam.communityMetrics.find(metric => metric.label === "SteamHunters-Punkte"), {
+    label: "SteamHunters-Punkte", value: "1.234", icon: "steam-hunters",
+  });
+  assert.match(steam.communityMetrics.find(metric => metric.label === "Freischaltquote unter qualifizierten Spielern")?.value ?? "", /^25,5\s+%$/u);
+  assert.deepEqual(steam.communityMetrics.find(metric => metric.label === "Erreichbarkeit"), {
+    label: "Erreichbarkeit", value: "Unter bestimmten Bedingungen erreichbar", tone: "warning",
+  });
+  assert.equal(steam.title, "Sample Achievement");
+  assert.equal(steam.description, "A complete description");
+});
+
 test("achievement modal omits unavailable community values and honors RA mode", () => {
   const base = snapshot("retroachievements");
   const bare = { ...base, achievements: [{ ...base.achievements[0]!, metrics: [], points: undefined, classification: undefined, hardcoreUnlockedAt: undefined, unlockMode: "softcore" }] } as GameDetailSnapshot;

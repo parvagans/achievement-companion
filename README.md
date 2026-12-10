@@ -52,13 +52,15 @@ The 0.46.0 release brings console styles into Steam’s in-game achievement pane
 2. On the non-Steam game’s library page, select the PlayStation logo beside **Play** and confirm the title and platform from your trophy history.
 3. Open **My Achievements** or the in-game **STEAM → Achievements** panel. Confirmed PS5 titles also offer **PS5 style**, which puts tracked progress along the bottom of the trophy row.
 
-Saved trophies remain available after sleep or restart. Achievement Companion checks for newly synced trophies while the list is open. Use **Refresh trophies** to check on demand or **Disconnect PlayStation account** to remove the saved session and links for your Steam profile.
+Saved trophies remain available after sleep or restart. Achievement Companion checks for newly synced trophies while the list is open. Use **Refresh trophies** to check on demand or **Disconnect PlayStation account** to remove the saved session and links for your Steam profile. [PS5 trophy progress in My Achievements](docs/screenshots/readme/native-psn-trophy-progress.png)
 
 ### Local console trophies and achievements
 
 Local progress works offline once the emulator has created its records. Achievement Companion can follow EmuDeck shortcuts or verified direct shortcuts. RPCS3 supports disc images, extracted discs, and supported installed games. shadPS4 uses the selected local user’s trophy records. For direct Xenia Canary shortcuts, Steam’s **Target**, **Start In**, and **Launch Options** help locate the active profile and configuration.
 
-For supported PCSX2 and RPCS3 physical discs, create a separate Steam shortcut for each game with the optical drive path in its launch options. Insert the disc, choose **Disc Match** beside **Play**, and save the verified match. **My Achievements** stays available from the library after you eject the disc. PCSX2 uses your RetroAchievements account for achievement progress. [Disc Match button](docs/screenshots/readme/disc-match-play-row.png) · [Save Match dialog](docs/screenshots/readme/disc-match-confirmation.png) · [My Achievements](docs/screenshots/readme/disc-my-achievements.png)
+For supported PCSX2 and RPCS3 physical discs, create a separate Steam shortcut for each game with the optical drive path in its launch options. Insert the disc, choose **Disc Match** beside **Play**, and save the verified match. **My Achievements** stays available from the library after you eject the disc. Insert the matching disc before launching to check achievements in-game. PCSX2 uses your RetroAchievements account for achievement progress.
+
+A simulated disc read on Steam Deck shows the three steps with existing RPCS3 trophy data. [Disc Match button](docs/screenshots/readme/disc-match-play-row.png) · [Save Match dialog](docs/screenshots/readme/disc-match-confirmation.png) · [My Achievements](docs/screenshots/readme/disc-my-achievements.png)
 
 ## In-game emulator achievement toasts
 
@@ -98,7 +100,7 @@ Choose **English, German, Spanish, Polish, or Russian** under **Plugin Settings 
 
 1. Install [Decky Loader](https://decky.xyz/) on your SteamOS device and open Game Mode.
 2. Install Achievement Companion through [Decky Extended Plugins](https://decky-extended-plugins.beallio.com/) if it is configured. For a manual install, download the ZIP from [GitHub Releases](https://github.com/parvagans/achievement-companion/releases/latest), enable **Developer Mode** in Decky’s settings, then choose **Developer → Browse for ZIP file**.
-3. Open Achievement Companion in Quick Access and select **Add provider**. For RetroAchievements, enter your username and the Web API key from **Settings → Authentication**. For Steam, enter a Steam Web API key and, if account detection needs it, your SteamID64. Local RPCS3, shadPS4, and Xenia Canary progress reads use your emulator profile.
+3. Open Achievement Companion in Quick Access and select **Add provider**. For RetroAchievements, enter your username and the Web API key from **Keys** in your account settings. For Steam, enter a Steam Web API key and, if account detection needs it, your SteamID64. Local RPCS3, shadPS4, and Xenia Canary progress reads use your emulator profile. [RetroAchievements Web API key setup](https://api-docs.retroachievements.org/getting-started.html#get-your-web-api-key)
 
 Check for updates under **Plugin Settings → Updates**. Decky asks you to confirm installation.
 

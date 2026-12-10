@@ -88,6 +88,10 @@ export function gameOverviewPreferenceKey(providerId: string, gameId: string): s
 export function parseGameOverviewPreferences(text: string | null | undefined): GameOverviewPreferences {
   let value: unknown;
   try { value = text ? JSON.parse(text) : undefined; } catch { value = undefined; }
+  return normalizeGameOverviewPreferences(value);
+}
+
+function normalizeGameOverviewPreferences(value: unknown): GameOverviewPreferences {
   const source = record(value) && value["version"] === 1 ? value : {};
   const retroAchievementsGameGoals: Record<string, RetroAchievementsGameGoal> = {};
   const hiddenSuggestions: Record<string, readonly string[]> = {};
@@ -157,7 +161,15 @@ export function createGameOverviewPreferencesStore(storage: GameOverviewPreferen
   const update = (change: (current: GameOverviewPreferences) => GameOverviewPreferences): boolean => {
     if (storage === undefined) return false;
     try {
-      const value = change(read());
+      const text = storage.getItem(GAME_OVERVIEW_PREFERENCES_STORAGE_KEY);
+      const stored: unknown = text === null ? undefined : JSON.parse(text);
+      if (text !== null) {
+        if (!record(stored) || stored["version"] !== 1) return false;
+        for (const key of ["retroAchievementsGameGoals", "hiddenSuggestions", "pinnedAchievements", "qamUpNextAchievements"]) {
+          if (stored[key] !== undefined && !record(stored[key])) return false;
+        }
+      }
+      const value = change(normalizeGameOverviewPreferences(stored));
       const pinnedAchievements = Object.fromEntries(Object.entries(value.pinnedAchievements)
         .map(([key, pins]) => [key, pins.length === 1 ? pins[0] : pins]));
       storage.setItem(GAME_OVERVIEW_PREFERENCES_STORAGE_KEY, JSON.stringify({ ...value, pinnedAchievements }));

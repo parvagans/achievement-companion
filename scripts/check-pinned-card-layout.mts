@@ -33,7 +33,16 @@ window.addEventListener('load',()=>{
   const r=e=>e.getBoundingClientRect(),view=r(list),box=r(first);
   const overflow=list.scrollWidth>list.clientWidth+1;
   const outside=buttons.some(b=>r(b).left<box.left||r(b).right>box.right||r(b).bottom>box.bottom);
-  return {name:sample.dataset.name,phase:sample.dataset.phase,height:box.height,viewport:view.height,completeCards:cards.filter(c=>r(c).bottom<=view.bottom+.1).length,overflow,outside,targetHeights:buttons.map(b=>r(b).height),sideBySide:info&&actions ? r(actions).left>=r(info).right-1 && r(actions).top<r(info).bottom : null};
+  const completeCards=cards.filter(c=>r(c).bottom<=view.bottom+.1).length;
+  const scrolls=list.scrollHeight>list.clientHeight+1;
+  const inlineStyle=list.getAttribute('style');
+  Object.assign(list.style,{height:'auto',minHeight:'0',maxHeight:'none'});
+  const contentHeight=r(list).height;
+  list.setAttribute('style',inlineStyle);
+  list.scrollTop=list.scrollHeight;
+  const lastCardVisible=r(cards.at(-1)).bottom<=view.bottom+1;
+  list.scrollTop=0;
+  return {name:sample.dataset.name,phase:sample.dataset.phase,height:box.height,viewport:view.height,contentHeight,completeCards,scrolls,lastCardVisible,overflow,outside,targetHeights:buttons.map(b=>r(b).height),sideBySide:info&&actions ? r(actions).left>=r(info).right-1 && r(actions).top<r(info).bottom : null};
  });document.getElementById('results').textContent=JSON.stringify(rows);
 });</script></body></html>`;
 const file = resolve(output, "comparison.html"); writeFileSync(file, html);
@@ -42,8 +51,17 @@ assert.equal(result.status, 0, result.stderr);
 const payload = result.stdout.match(/<pre id="results">(.*?)<\/pre>/s)?.[1]; assert.ok(payload);
 const rows = JSON.parse(payload); writeFileSync(resolve(output, "measurements.json"), JSON.stringify(rows, null, 2));
 const after = rows.filter((row: any) => row.phase === "after");
+assert.equal(after.length, 48);
+assert.ok(after.some((row: any) => row.scrolls), "The matrix exercises list overflow");
+assert.ok(after.some((row: any) => !row.scrolls), "The matrix exercises naturally sized lists");
 for (const row of after) {
-  assert.equal(row.viewport, 220); assert.equal(row.overflow, false, row.name); assert.equal(row.outside, false, row.name);
+  // This fixture omits the native shell. At its 800px viewport the fallback
+  // lets short lists fit their content and caps taller lists at 344px.
+  assert.ok(Math.abs(row.viewport - Math.min(row.contentHeight, 344)) <= 1, row.name);
+  assert.ok(row.completeCards >= 1, row.name);
+  assert.equal(row.lastCardVisible, true, row.name);
+  assert.equal(row.overflow, false, row.name);
+  assert.equal(row.outside, false, row.name);
   assert.ok(row.targetHeights.every((height: number) => height >= 38), row.name);
   assert.equal(row.sideBySide, !row.name.includes('/320/'), row.name);
 }

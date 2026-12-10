@@ -23,6 +23,7 @@ docs/*
 /docs/retroachievements-data-reliability.md
 /docs/ai/
 /docs/discussion-drafts/
+/docs/internal/
 !docs/release-notes/
 docs/release-notes/*
 !docs/release-notes/*.md

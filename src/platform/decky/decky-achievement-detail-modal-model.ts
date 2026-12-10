@@ -4,7 +4,7 @@ import { buildAchievementStatus, formatCount, getAchievementDescriptionText, get
 import { projectRetroAchievementsAchievements } from "./decky-retroachievements-achievement-data";
 import { getSteamHuntersAchievementEnrichment, getSteamHuntersGameEnrichment } from "../../providers/steamhunters";
 import { formatSteamHuntersPercentage, formatSteamHuntersPlayersUnlocked } from "./decky-steam-hunters-presentation";
-import { formatNativeSteamNumber, formatNativeSteamPercent, nativeSteamText as t } from "./native-localization";
+import { formatNativeSteamDate, formatNativeSteamNumber, formatNativeSteamPercent, nativeSteamText as t, readNativeSteamLocale, type NativeSteamMessage } from "./native-localization";
 export interface DeckyAchievementModalMetric {
   readonly label: string;
   readonly value: string;
@@ -47,14 +47,6 @@ function validPercentage(value: number | undefined): number | undefined {
   return value !== undefined && Number.isFinite(value) && value >= 0 && value <= 100 ? value : undefined;
 }
 
-function addUnlockDateMetrics(metrics: DeckyAchievementModalMetric[], isUnlocked: boolean, timestamp: number | undefined): void {
-  if (isUnlocked && timestamp !== undefined && Number.isFinite(new Date(timestamp).getTime())) {
-    metrics.push({ label: "Unlocked on", value: new Date(timestamp).toLocaleString(), icon: "date" });
-  } else {
-    addMetric(metrics, "Your unlock", isUnlocked ? "Date not recorded" : "Not yet unlocked", "muted");
-  }
-}
-
 function meaningfulGroupName(name: string | undefined, gameTitle: string): string | undefined {
   const trimmed = name?.trim();
   const normalized = trimmed?.toLocaleLowerCase().replace(/[\s_-]+/gu, " ");
@@ -70,6 +62,29 @@ export function buildDeckyAchievementModalModel(
   mode: RetroAchievementsAchievementMode,
   fallbackDescription?: string,
 ): DeckyAchievementModalModel | undefined {
+  return buildAchievementDetailModel(snapshot, achievementId, mode, "modal", fallbackDescription);
+}
+
+export function buildDeckyQamAchievementModel(
+  snapshot: GameDetailSnapshot,
+  achievementId: string,
+  mode: RetroAchievementsAchievementMode,
+): DeckyAchievementModalModel | undefined {
+  return buildAchievementDetailModel(snapshot, achievementId, mode, "qam");
+}
+
+function buildAchievementDetailModel(
+  snapshot: GameDetailSnapshot,
+  achievementId: string,
+  mode: RetroAchievementsAchievementMode,
+  surface: "modal" | "qam",
+  fallbackDescription?: string,
+): DeckyAchievementModalModel | undefined {
+  const qam = surface === "qam";
+  const locale = qam ? readNativeSteamLocale() : "en";
+  const message = (key: NativeSteamMessage): string => t(key, undefined, locale);
+  const count = (value: number): string => qam ? formatNativeSteamNumber(value, locale) : formatCount(value);
+  const steamRate = (value: number): string => qam ? formatNativeSteamPercent(value / 100, locale) : formatSteamHuntersPercentage(value);
   const isSteamProvider = snapshot.game.providerId === "steam";
   const projectedAchievement = projectRetroAchievementsAchievements(snapshot, mode)
     .find((entry) => entry.achievementId === achievementId);
@@ -85,27 +100,34 @@ export function buildDeckyAchievementModalModel(
   const yourUnlockMetrics: DeckyAchievementModalMetric[] = [];
   const metadata: DeckyAchievementModalMetric[] = [];
   const status = buildAchievementStatus(achievement).value;
-  let unlockHeading: string | undefined;
-  if (isSteamProvider) {
-    unlockHeading = achievement.isUnlocked ? "Unlocked" : "Locked";
-    addUnlockDateMetrics(yourUnlockMetrics, achievement.isUnlocked, achievement.unlockedAt);
-  } else {
+  let unlockHeading = message(achievement.isUnlocked ? "qamHomeUnlocked" : "qamGamesLocked");
+  let unlockedAt = achievement.unlockedAt;
+  if (!isSteamProvider) {
     // In Both, Hardcore takes precedence: RA also records its timestamp in the
     // Softcore field. That is one earned unlock, not two different modes.
     const earnedMode = achievement.unlockMode ?? (achievement.hardcoreUnlockedAt !== undefined ? "hardcore"
       : achievement.softcoreUnlockedAt !== undefined ? "softcore" : undefined);
-    unlockHeading = achievement.isUnlocked
-      ? `Unlocked${earnedMode === undefined ? "" : ` · ${earnedMode === "hardcore" ? "Hardcore" : "Softcore"}`}`
-      : `Locked${mode === "both" ? "" : ` · ${mode === "hardcore" ? "Hardcore" : "Softcore"}`}`;
+    const displayedMode = achievement.isUnlocked ? earnedMode : mode === "both" ? undefined : mode;
+    if (displayedMode !== undefined) unlockHeading += ` · ${message(displayedMode === "hardcore" ? "emulatorToastHardcore" : "emulatorToastSoftcore")}`;
     const source = snapshot.achievements.find((entry) => entry.achievementId === achievementId)!;
     const recordedDate = earnedMode === "hardcore" ? achievement.hardcoreUnlockedAt
       : earnedMode === "softcore" ? achievement.softcoreUnlockedAt : undefined;
-    const timestamp = recordedDate ?? achievement.unlockedAt ?? (source.unlockMode === earnedMode ? source.unlockedAt : undefined);
-    addUnlockDateMetrics(yourUnlockMetrics, achievement.isUnlocked, timestamp);
+    unlockedAt = recordedDate ?? achievement.unlockedAt ?? (source.unlockMode === earnedMode ? source.unlockedAt : undefined);
     if (achievement.classification !== undefined) {
-      addMetric(metadata, "Type", achievement.classification === "win-condition" ? "Win Condition" : achievement.classification === "missable" ? "Missable" : "Progression");
+      addMetric(metadata, message("type"), message(achievement.classification === "win-condition" ? "winCondition"
+        : achievement.classification === "missable" ? "missable" : "progression"));
     }
-    addMetric(metadata, "Author", getMetricValue(achievement.metrics, "author"));
+    addMetric(metadata, message("author"), getMetricValue(achievement.metrics, "author"));
+  }
+  const unlockDate = unlockedAt === undefined ? undefined : new Date(unlockedAt);
+  if (achievement.isUnlocked && unlockDate !== undefined && Number.isFinite(unlockDate.getTime())) {
+    const value = qam ? formatNativeSteamDate(unlockDate, {
+      year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric",
+    }, locale) : unlockDate.toLocaleString();
+    yourUnlockMetrics.push({ label: message("detailUnlockedOn"), value, icon: "date" });
+  } else {
+    addMetric(yourUnlockMetrics, qam ? message("detailYourUnlock") : "Your unlock",
+      message(achievement.isUnlocked ? "detailDateNotRecorded" : "detailNotYetUnlocked"), "muted");
   }
 
   const communityMetrics: DeckyAchievementModalMetric[] = [];
@@ -113,42 +135,54 @@ export function buildDeckyAchievementModalModel(
   if (isSteamProvider) {
     const enrichment = getSteamHuntersGameEnrichment(snapshot);
     const hunter = getSteamHuntersAchievementEnrichment(snapshot, achievementId);
-    if (hunter?.points !== undefined) communityMetrics.push({ label: "Points", value: formatCount(hunter.points), icon: "steam-hunters" });
+    if (hunter?.points !== undefined) communityMetrics.push({ label: message(qam ? "qamAchievementSteamHuntersPoints" : "points"), value: count(hunter.points), icon: "steam-hunters" });
     const qualifiedRate = validPercentage(hunter?.localPercentage);
     const qualifiedPlayers = validCount(enrichment?.app.playersQualifiedCount);
     if (qualifiedRate !== undefined) {
-      communityMetrics.push({ label: "Community", value: formatSteamHuntersPercentage(qualifiedRate), icon: "community" });
+      communityMetrics.push({ label: message(qam ? "qualifiedUnlockRate" : "community"), value: steamRate(qualifiedRate), icon: "community" });
       if (qualifiedPlayers !== undefined && qualifiedPlayers > 0) {
-        communityMetrics.push({ label: "Players unlocked", value: formatSteamHuntersPlayersUnlocked(qualifiedRate, qualifiedPlayers), icon: "players" });
+        const value = qam ? `${count(Math.round(qualifiedPlayers * qualifiedRate / 100))} / ${count(qualifiedPlayers)}`
+          : formatSteamHuntersPlayersUnlocked(qualifiedRate, qualifiedPlayers);
+        communityMetrics.push({ label: message("playersUnlocked"), value, icon: "players" });
       }
+    } else if (qam && qualifiedPlayers !== undefined && qualifiedPlayers > 0) {
+      communityMetrics.push({ label: message("qamAchievementSteamHuntersPlayers"), value: count(qualifiedPlayers), icon: "players" });
     }
-    const globalPercent = validPercentage(parseMetricNumber(achievement.metrics, "global-percent"));
+    const obtainability = hunter?.obtainability;
+    const exceptionalObtainability = obtainability !== undefined && obtainability !== "unknown" && obtainability !== "obtainable";
+    const hasHuntersMetrics = communityMetrics.length > 0 || exceptionalObtainability;
+    const globalPercent = validPercentage(parseMetricNumber(achievement.metrics, "global-percent"))
+      ?? (qam ? validPercentage(hunter?.steamPercentage) : undefined);
     // Keep Steam's global population explicitly separate from the qualified
     // SteamHunters population, even when their percentages happen to match.
-    if (globalPercent !== undefined) communityMetrics.push({ label: "Steam global", value: formatSteamHuntersPercentage(globalPercent), icon: "community" });
-    if (hunter?.obtainability !== undefined && hunter.obtainability !== "unknown" && hunter.obtainability !== "obtainable") {
-      addMetric(communityMetrics, "Obtainability", hunter.obtainability.split("-").map((word) => word[0]?.toUpperCase() + word.slice(1)).join(" "), hunter.obtainability === "unobtainable" ? "danger" : "warning");
+    if (globalPercent !== undefined) communityMetrics.push({ label: qam ? message("steamUnlockRate") : "Steam global", value: steamRate(globalPercent), icon: "community" });
+    if (exceptionalObtainability) {
+      const restriction = obtainability === "unobtainable" ? "unobtainable" : obtainability === "conditionally-obtainable"
+        ? "detailConditional" : "detailBrokenButObtainable";
+      addMetric(communityMetrics, message("obtainability"), message(restriction), obtainability === "unobtainable" ? "danger" : "warning");
     }
-    const hasHuntersMetrics = communityMetrics.some((metric) => metric.label !== "Steam global");
     communityTitle = hasHuntersMetrics ? globalPercent !== undefined ? "SteamHunters · Steam" : "SteamHunters" : "Steam";
     const group = enrichment?.achievementGroupsBySteamAchievementId[achievementId];
-    addMetric(metadata, group?.dlcAppName !== undefined ? "DLC" : "Group", meaningfulGroupName(group?.dlcAppName ?? group?.name, snapshot.game.title));
+    addMetric(metadata, message(group?.dlcAppName !== undefined ? "detailDlc" : "group"), meaningfulGroupName(group?.dlcAppName ?? group?.name, snapshot.game.title));
   } else {
     const totalUnlockCount = countMetric(achievement, "unlocked-count");
     const totalPlayers = validCount(parseMetricNumber(snapshot.game.metrics, "total-players", "Total Players"));
-    if (achievement.points !== undefined) communityMetrics.push({ label: "Points", value: formatCount(achievement.points), valueTone: "points" });
+    if (achievement.points !== undefined) communityMetrics.push({ label: message("points"), value: count(achievement.points), valueTone: "points" });
     const retroPoints = getMetricValue(achievement.metrics, "true-ratio");
     if (retroPoints !== undefined) communityMetrics.push({ label: "RetroPoints", value: retroPoints, valueTone: "retro-points" });
     const hardcore = countMetric(achievement, "hardcore-unlocked-count");
     const softcoreOnly = countMetric(achievement, "softcore-unlocked-count");
     if (totalUnlockCount !== undefined) {
       const rate = totalPlayers !== undefined && totalPlayers > 0 ? validPercentage(totalUnlockCount / totalPlayers * 100) : undefined;
-      if (rate !== undefined) communityMetrics.push({ label: "Community", value: `${rate.toFixed(2)}%`, icon: "community",
-        progress: { percent: rate, ...(hardcore !== undefined && hardcore <= totalUnlockCount ? { hardcorePercent: hardcore / totalPlayers! * 100 } : {}) } });
-      communityMetrics.push({ label: "Players unlocked", value: formatCount(totalUnlockCount), icon: "players" });
+      if (rate !== undefined) {
+        const value = qam ? new Intl.NumberFormat(locale, { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(rate / 100) : `${rate.toFixed(2)}%`;
+        communityMetrics.push({ label: message(qam ? "unlockRate" : "community"), value, icon: "community",
+          progress: { percent: rate, ...(hardcore !== undefined && hardcore <= totalUnlockCount ? { hardcorePercent: hardcore / totalPlayers! * 100 } : {}) } });
+      }
+      communityMetrics.push({ label: message("playersUnlocked"), value: count(totalUnlockCount), icon: "players" });
     }
-    if (hardcore !== undefined && (totalUnlockCount === undefined || hardcore <= totalUnlockCount)) communityMetrics.push({ label: "Hardcore unlocks", value: formatCount(hardcore), icon: "players", tone: "hardcore" });
-    if (softcoreOnly !== undefined && (totalUnlockCount === undefined || softcoreOnly <= totalUnlockCount)) communityMetrics.push({ label: "Softcore-only", value: formatCount(softcoreOnly), icon: "players", tone: "softcore" });
+    if (hardcore !== undefined && (totalUnlockCount === undefined || hardcore <= totalUnlockCount)) communityMetrics.push({ label: message("hardcoreUnlocks"), value: count(hardcore), icon: "players", tone: "hardcore" });
+    if (softcoreOnly !== undefined && (totalUnlockCount === undefined || softcoreOnly <= totalUnlockCount)) communityMetrics.push({ label: message("softcoreOnly"), value: count(softcoreOnly), icon: "players", tone: "softcore" });
   }
 
   return {
@@ -159,50 +193,11 @@ export function buildDeckyAchievementModalModel(
     isUnlocked: achievement.isUnlocked,
     isSteamProvider,
     status,
-    ...(unlockHeading !== undefined ? { unlockHeading } : {}),
+    unlockHeading,
     metadata,
     yourUnlockMetrics,
     communityTitle,
     communityMetrics,
   };
-}
-
-export function buildDeckyQamAchievementModel(
-  snapshot: GameDetailSnapshot,
-  achievementId: string,
-  mode: RetroAchievementsAchievementMode,
-): DeckyAchievementModalModel | undefined {
-  const model = buildDeckyAchievementModalModel(snapshot, achievementId, mode);
-  if (!model?.isSteamProvider) return model;
-
-  const hunter = getSteamHuntersAchievementEnrichment(snapshot, achievementId);
-  const qualifiedRate = validPercentage(hunter?.localPercentage);
-  const qualifiedPlayers = validCount(getSteamHuntersGameEnrichment(snapshot)?.app.playersQualifiedCount);
-  const sourceRate = validPercentage(hunter?.steamPercentage);
-  const metrics = model.communityMetrics.map(metric => {
-    switch (metric.label) {
-      case "Points":
-        return { ...metric, label: t("qamAchievementSteamHuntersPoints"),
-          value: hunter?.points === undefined ? metric.value : formatNativeSteamNumber(hunter.points) };
-      case "Community":
-        return { ...metric, label: t("qualifiedUnlockRate"),
-          value: qualifiedRate === undefined ? metric.value : formatNativeSteamPercent(qualifiedRate / 100) };
-      case "Players unlocked":
-        return { ...metric, label: t("playersUnlocked") };
-      case "Steam global":
-        return { ...metric, label: t("steamUnlockRate") };
-      case "Obtainability":
-        return { ...metric, label: t("obtainability") };
-      default:
-        return metric;
-    }
-  });
-  if (qualifiedRate === undefined && qualifiedPlayers !== undefined && qualifiedPlayers > 0) {
-    metrics.push({ label: t("qamAchievementSteamHuntersPlayers"), value: formatNativeSteamNumber(qualifiedPlayers), icon: "players" });
-  }
-  if (sourceRate !== undefined && !model.communityMetrics.some(metric => metric.label === "Steam global")) {
-    metrics.push({ label: t("steamUnlockRate"), value: formatNativeSteamPercent(sourceRate / 100), icon: "community" });
-  }
-  return { ...model, communityMetrics: metrics };
 }
 
