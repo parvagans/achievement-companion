@@ -22,6 +22,7 @@ docs/*
 /docs/qam-popup-layout.md
 /docs/retroachievements-data-reliability.md
 /docs/ai/
+/docs/discussion-drafts/
 !docs/release-notes/
 docs/release-notes/*
 !docs/release-notes/*.md

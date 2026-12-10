@@ -2,17 +2,18 @@
 
 [![Decky Loader](https://img.shields.io/badge/Decky_Loader-Plugin-1b6593)](#installation)
 [![Native Steam](https://img.shields.io/badge/Steam-My_Achievements_%2B_In--game-1b2838)](#native-steam-integration)
+[![Custom achievement toasts](https://img.shields.io/badge/Custom_Toasts-PS2_%7C_PS3_%7C_PS4_%7C_Xbox_360-315b43)](#in-game-emulator-achievement-toasts)
 [![Quick Access](https://img.shields.io/badge/Quick_Access-Steam_%2B_RetroAchievements-126a83)](#quick-access-menu)
-[![Languages for native Steam and Quick Access](https://img.shields.io/badge/Native_Steam_%2B_QAM-EN_%7C_DE_%7C_ES_%7C_PL_%7C_RU-345b87)](#languages)
+[![Achievement Companion languages](https://img.shields.io/badge/AC_Languages-EN_%7C_DE_%7C_ES_%7C_PL_%7C_RU-345b87)](#languages)
 
 [![PS3 trophies](https://img.shields.io/badge/PS3-RPCS3_trophies-24334f?logo=playstation)](#local-console-trophies-and-achievements)
 [![PS4 trophies](https://img.shields.io/badge/PS4-shadPS4_trophies-1659a4?logo=playstation)](#local-console-trophies-and-achievements)
 [![PlayStation Network trophies](https://img.shields.io/badge/PSN-Linked_trophies-0053be?logo=playstation)](#playstation-network-trophies)
 [![Xbox 360 achievements](https://img.shields.io/badge/Xbox_360-Xenia_achievements-437722?logo=xbox)](#local-console-trophies-and-achievements)
 
-Achievement Companion is a Decky Loader plugin for Steam Deck, Steam Machine, and compatible SteamOS systems. See **RetroAchievements**, PS3 and PS4 trophies, Xbox 360 achievements, and PlayStation Network trophies directly in Steam’s native **My Achievements** and in-game **STEAM → Achievements**. Browse your Steam and RetroAchievements libraries from **Quick Access**.
+Achievement Companion is a Decky Loader plugin for Steam Deck, Steam Machine, and compatible SteamOS systems. See **RetroAchievements**, PS3 and PS4 trophies, Xbox 360 achievements, and PlayStation Network trophies directly in Steam’s native **My Achievements** and in-game **STEAM → Achievements**. Get **custom unlock and completion toasts** for PS2, PS3, PS4, and Xbox 360, and browse your Steam and RetroAchievements libraries from **Quick Access**.
 
-[Install](#installation) · [Native Steam achievements](#native-steam-integration) · [Quick Access](#quick-access-menu) · [Latest release](https://github.com/parvagans/achievement-companion/releases/latest)
+[Install](#installation) · [Native Steam achievements](#native-steam-integration) · [Custom toasts](#in-game-emulator-achievement-toasts) · [Quick Access](#quick-access-menu) · [Latest release](https://github.com/parvagans/achievement-companion/releases/latest)
 
 ## Native Steam integration
 
@@ -59,14 +60,18 @@ Local progress works offline once the emulator has created its records. Achievem
 
 For supported PCSX2 and RPCS3 physical discs, create a separate Steam shortcut for each game with the optical drive path in its launch options. Insert the disc, choose **Disc Match** beside **Play**, and save the verified match. PCSX2 uses your RetroAchievements account for achievement progress.
 
-### In-game emulator achievement toasts
+## In-game emulator achievement toasts
 
 Open **Plugin Settings → Notifications**. **Off** leaves notifications to the emulator and is the default. Choose **AC toast** for a console-styled notification or **Steam toast** for Steam’s standard notification. Supported shortcuts include PCSX2, RPCS3, shadPS4, and Xenia Canary.
 
-- AC toast settings save per console. Choose the style, size, position, unlock sound, and separate completion sound. Preview the selected setup from Quick Access. Custom MP3, WAV, and Ogg clips up to 1 MB are supported.
+- AC toast settings save per console. Choose the style, size, position, unlock sound, and separate completion sound. **Use another console** can show the Xbox 360 toast for PS4 trophies while retaining your PS4 sound and position. Preview both AC and Steam toasts from Quick Access. Custom MP3, WAV, and Ogg clips up to 1 MB are supported.
 - AC toasts celebrate a PlayStation Platinum or full trophy collection, or 100% achievement completion on Xbox 360 and PS2. For PS2, use the same RetroAchievements account in AC and PCSX2, enable PCSX2 file logging, and launch the Steam shortcut.
 - AC toast can mute emulator notifications for supported configurations. Enable **Mute shadPS4 popups** for shadPS4’s shared notification switch. For **Steam toast**, turn off the emulator’s own popups and unlock sounds.
 - To use local audio as **Console default**, place your own MP3 in Achievement Companion’s Decky settings folder. Use `ps3-trophy-sound-effect.mp3` for PS3, `ps4-trophy-sound-effect.mp3` for PS4, or `xbox-360-unlock.mp3` for Xbox 360. PS4 can use the PS3 sound if its own file is unavailable. [Xbox Wire’s personal-use Xbox 360 chime](https://news.xbox.com/en-us/2011/10/07/download-the-achievement-unlocked-sound/)
+
+<a href="docs/screenshots/0.45.0/xbox-360-mw2-toast.png"><img src="docs/screenshots/0.45.0/xbox-360-mw2-toast.png" alt="Xbox 360 AC toast in Modern Warfare 2 showing Back in the Saddle and 15 Gamerscore" width="640"></a>
+
+In-game toast previews · [PS2, Ghost Recon 2](docs/screenshots/0.45.0/ps2-ghost-recon-2-toast.png) · [PS3, The Last of Us](docs/screenshots/0.45.0/ps3-the-last-of-us-toast.png) · [PS4, Bloodborne](docs/screenshots/0.45.0/ps4-bloodborne-toast.png)
 
 ## Quick Access Menu
 
@@ -85,9 +90,9 @@ Open **Plugin Settings → Notifications**. **Off** leaves notifications to the 
 - **Stats and Achievement History** show provider progress and unlocks. The activity calendar is always visible in Stats. History loads more rows as you scroll. Press **Y** to return to the top. SteamHunters adds optional Steam insights when data is available.
 - **Provider Settings** manages connected providers, refreshes, recent unlock counts, and RetroAchievements’ Hardcore and Softcore modes. **Plugin Settings** includes appearance, game badges, notifications, language, and updates. **What’s New** opens the latest release on GitHub.
 
-### Languages
+## Languages
 
-Achievement Companion’s text in Quick Access and native Steam supports English, German, Spanish, Polish, and Russian. Open **Plugin Settings → Language** to choose a language or follow Steam.
+Choose **English, German, Spanish, Polish, or Russian** under **Plugin Settings → Language**, or have Achievement Companion follow Steam. The five languages are supported across Quick Access, settings, dialogs, game-page badges, native **My Achievements**, the in-game **STEAM → Achievements** panel, and Achievement Companion’s text in AC and Steam-style toasts. Game and achievement names and descriptions come from Steam, the emulator, or the connected provider.
 
 ## Installation
 
