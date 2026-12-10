@@ -1,4 +1,4 @@
-import { Focusable, PanelSection } from "@decky/ui";
+import { Field, Focusable, PanelSection } from "@decky/ui";
 import { useLayoutEffect, useRef } from "react";
 import type { DeckyNativeProviderMenuDestination } from "./decky-compact-navigation";
 import { registerCompactProviderCancelCallback } from "./decky-full-screen-cancel-bridge";
@@ -16,11 +16,12 @@ interface DeckyNativeProviderMenuPageProps {
   readonly onOpenLatestRelease: () => void;
   readonly onOpenGitHub: () => void;
   readonly onOpenKoFi: () => void;
+  readonly onOpenIssueTracker: () => void;
 }
 
 export function DeckyNativeProviderMenuPage({
   destination, onBack, onProviderSettings, onPluginSettings,
-  onOpenLatestRelease, onOpenGitHub, onOpenKoFi,
+  onOpenLatestRelease, onOpenGitHub, onOpenKoFi, onOpenIssueTracker,
 }: DeckyNativeProviderMenuPageProps): JSX.Element {
   const surface = useRef<HTMLDivElement | null>(null);
   const layoutRef = useDeckyResponsiveSurface("qam", surface);
@@ -47,6 +48,8 @@ export function DeckyNativeProviderMenuPage({
         <DeckyNativeProviderMenuButton label={t("qamWhatsNew")} link onSelect={onOpenLatestRelease} />
         <DeckyNativeProviderMenuButton label={t("qamStarGitHub")} link onSelect={onOpenGitHub} />
         <DeckyNativeProviderMenuButton label={t("qamSupportKoFi")} link onSelect={onOpenKoFi} />
+        <DeckyNativeProviderMenuButton label={t("qamReportIssue")} link onSelect={onOpenIssueTracker} />
+        <Field description={t("qamSupportContact")} />
       </PanelSection>
       <PanelSection>
         <DeckyNativeProviderMenuButton label={t("qamBackProviders")} onSelect={onBack} />

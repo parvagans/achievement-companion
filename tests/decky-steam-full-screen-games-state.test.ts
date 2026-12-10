@@ -182,13 +182,12 @@ test("Profile collection shortcut clears an RA system while retaining the saved 
   assert.equal(next.query, "");
 });
 
-test("session Games profile presets are one-shot and ordinary tab visits restore saved controls", async () => {
+test("full-screen profile shortcuts seed QAM All Games without mounting a Games tab", async () => {
   const source = await readFile(new URL("../src/platform/decky/decky-navigation.tsx", import.meta.url), "utf8");
   const openGames = source.slice(source.indexOf("const openGames ="), source.indexOf("const openSystemGames ="));
-  assert.match(openGames, /if \(initialFilter !== undefined && providerId !== undefined\)/u);
-  assert.match(openGames, /rememberDeckyGamesProfileShortcut\(providerId, initialFilter === "subsets" \? "all" : initialFilter\)/u);
-  assert.doesNotMatch(openGames, /rememberDeckyGamesSystem|setGamesInitialFilter/u);
-  assert.doesNotMatch(source, /initialFilter=\{gamesInitialFilter\}/u);
+  assert.match(openGames, /openQamAllGames\(providerId, initialFilter\)/u);
+  assert.match(source, /initialFilter: initialFilter === "subsets" \? "all" : initialFilter/u);
+  assert.doesNotMatch(source, /<DeckyFullScreenCompletionProgressPage/u);
 });
 
 test("Steam Games reveals batches on Down or scrolling and transfers native focus only for Down", async () => {

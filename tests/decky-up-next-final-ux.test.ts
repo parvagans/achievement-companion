@@ -153,10 +153,9 @@ test("three actual fullscreen rows omit source labels and keep their native focu
   assert.deepEqual(focused, ["0", "0", "1", "1", "2", "2"]);
 });
 
-test("both existing appearance surfaces expose the reactive description setting directly after preview", async () => {
-  const [shared, bootstrap, preview, placement] = await Promise.all(["decky-shared-appearance-settings.tsx", "bootstrap.tsx", "decky-native-up-next-preview.tsx", "decky-native-badge-companion-placement.ts"].map((file) => readFile(new URL(`../src/platform/decky/${file}`, import.meta.url), "utf8")));
-  assert.match(shared, /label="Up Next Preview"[^\n]+\n\s*<DeckySettingsDropdown appearance label="Achievement Description"[^\n]+value=\{settings.gamePageUpNextDescription\}/);
-  assert.match(bootstrap, /label=\{t\("qamUpNextPreview"\)\}[^\n]+\n\s*<GamePageUpNextDisplayDropdown label=\{t\("qamAchievementDescription"\)\} setting="gamePageUpNextDescription"/);
+test("Plugin Settings exposes the reactive description setting directly after preview", async () => {
+  const [settings, preview, placement] = await Promise.all(["decky-plugin-settings-modal.tsx", "decky-native-up-next-preview.tsx", "decky-native-badge-companion-placement.ts"].map((file) => readFile(new URL(`../src/platform/decky/${file}`, import.meta.url), "utf8")));
+  assert.match(settings, /label=\{t\("qamUpNextPreview"\)\}[^\n]+\n\s*<GamePageUpNextDisplayDropdown label=\{t\("qamAchievementDescription"\)\} setting="gamePageUpNextDescription"/);
   assert.match(preview, /nativeUpNextPresentation\(settings.gamePageUpNextDescription, focused, hovered\)/);
   assert.match(preview, /useNativeBadgeCompanionPlacement\(badge, active && target !== undefined, target\?\.achievement, presentation\)/);
   assert.match(placement, /\[active, badge, content, layout, settings\.gamePageAchievementBadgePosition,/);

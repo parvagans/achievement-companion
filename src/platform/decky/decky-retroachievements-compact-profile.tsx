@@ -30,6 +30,8 @@ import {
   buildCompactActivityGamesForDay,
   filterCompactActivityEntriesForDay,
   formatCompactActivityDate,
+  formatCompactActivityRange,
+  formatCompactActivityWeekdays,
 } from "./decky-compact-activity-model";
 import {
   getDeckyRetroAchievementsCompactAchievementFocusTarget,
@@ -71,13 +73,15 @@ import chevronRightIconUrl from "./assets/chevron-right.svg";
 import { useDeckyResponsiveSurface } from "./decky-responsive-surface";
 import { getDeckyQamProviderPalette } from "./decky-qam-provider-palette";
 import { DeckyQamHomeStyles } from "./decky-qam-home-styles";
+import { DeckyQamStateCard } from "./decky-qam-states";
 import { DeckyQamHomeAllGamesTile, DeckyQamHomeCoverRail, DeckyQamHomeSection, DeckyQamHomeStat, moveDeckyQamHomeFocus, moveDeckyQamHomeFocusToTab } from "./decky-qam-home";
 import { getDeckyQamHomeRailState } from "./decky-qam-home-rail-state";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
-import { nativeSteamText as t } from "./native-localization";
+import { formatNativeSteamNumber, formatNativeSteamPercent, nativeSteamText as t, readNativeSteamLocale, type NativeSteamLocale } from "./native-localization";
 import { openDeckyNativeProviderSettingsModal } from "./decky-native-provider-settings-modal";
 
 export interface DeckyRetroAchievementsCompactProfileProps {
+  readonly statusNotice?: ReactNode;
   readonly snapshot: DashboardSnapshot;
   readonly upNextCandidateGames?: readonly RecentlyPlayedGame[];
   readonly activityCalendarUnlocks?: readonly RecentUnlock[];
@@ -271,27 +275,24 @@ function CompletionCard({
   count,
   onCancel,
   targetProps,
-  readOnly = false,
 }: {
   readonly kind: "beaten" | "mastered";
   readonly label: string;
   readonly count: number | undefined;
   readonly onCancel?: () => void;
   readonly targetProps?: CompactFocusTargetProps;
-  readonly readOnly?: boolean;
 }): JSX.Element {
   const [focused, setFocused] = useState(false);
   const content = (
     <>
-      {readOnly ? <DeckyQamDesignIcon name={kind === "mastered" ? "medal" : "circle-check"} color="var(--ac-qam-home-signal)" />
-        : <DeckyGameStatusIcon kind={kind} size={25} color={kind === "mastered" ? raTheme.color.mastered : raTheme.color.beatenFlagWhite} accentColor={kind === "mastered" ? raTheme.color.hardcore : raTheme.color.beatenFlagBlack} />}
+      <DeckyGameStatusIcon kind={kind} size={25} color={kind === "mastered" ? raTheme.color.mastered : raTheme.color.beatenFlagWhite} accentColor={kind === "mastered" ? raTheme.color.hardcore : raTheme.color.beatenFlagBlack} />
       <div style={raRecipes.compactProfile.completionText}>
         <span data-ac-qam-stats-caption style={raRecipes.compactProfile.completionLabel(kind)}>{label}</span>
         <span style={raRecipes.compactProfile.completionValue}>{count?.toLocaleString() ?? "—"}</span>
       </div>
     </>
   );
-  if (readOnly || kind === "mastered") return <div style={raRecipes.compactProfile.completionCard}>{content}</div>;
+  if (kind === "mastered") return <div style={raRecipes.compactProfile.completionCard}>{content}</div>;
   const focus = (element: HTMLElement): void => {
     setFocused(true);
     element.scrollIntoView({ block: "center", inline: "nearest" });
@@ -328,6 +329,7 @@ function ActivityCalendar({
   onCancel,
   entryTargetProps,
   targetProps,
+  locale,
 }: {
   readonly entries: readonly RecentUnlock[] | undefined;
   readonly mode: Parameters<typeof buildRetroAchievementsActivityCalendarModel>[0]["achievementMode"];
@@ -337,6 +339,7 @@ function ActivityCalendar({
   readonly onCancel: () => void;
   readonly entryTargetProps: CompactFocusTargetProps;
   readonly targetProps: (day: number) => CompactFocusTargetProps;
+  readonly locale?: NativeSteamLocale | undefined;
 }): JSX.Element {
   const [active, setActive] = useState(() => readDeckyRetroAchievementsCompactFocusTarget().kind === "calendar-day");
   const [focused, setFocused] = useState(false);
@@ -350,7 +353,8 @@ function ActivityCalendar({
     () => entries === undefined ? undefined : buildRetroAchievementsActivityCalendarModel({ entries, achievementMode: mode, weeks }),
     [entries, mode, weeks],
   );
-  const labels = ["M", "T", "W", "T", "F", "S", "S"];
+  const localized = locale !== undefined;
+  const labels = formatCompactActivityWeekdays(locale);
   const today = getLocalActivityCalendarDayTimestamp(Date.now());
   const start = model?.days[0]?.day ?? 0;
   const focusDay = selectedDay !== undefined && model?.days.some(({ day }) => day === selectedDay)
@@ -360,8 +364,12 @@ function ActivityCalendar({
       : today;
   const selectedDateLabel = selectedDay === undefined
     ? undefined
-    : new Date(selectedDay).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
-  const status = model === undefined ? "Activity data unavailable" : selectedDateLabel ?? `Last ${weeks} weeks`;
+    : formatCompactActivityDate(selectedDay, locale);
+  const unavailable = localized ? t("qamStatsCalendarUnavailable") : "Activity data unavailable";
+  const status = model === undefined ? unavailable : selectedDateLabel ?? formatCompactActivityRange(weeks, localized);
+  const title = localized ? t("qamCalendar") : "Activity calendar";
+  const enterLabel = localized ? t("qamStatsCalendarEnter") : "Press A to use";
+  const exitLabel = localized ? t("qamStatsCalendarExit") : "Press B to exit";
   const enterCalendar = (): void => {
     if (model === undefined) return;
     if (entryRef.current !== null) entryTargetProps.onActivated(entryRef.current);
@@ -419,7 +427,7 @@ function ActivityCalendar({
       noFocusRing
       role="button"
       tabIndex={0}
-      aria-label={model === undefined ? "RetroAchievements activity calendar unavailable" : `Activity calendar, ${status}. ${active ? "Press B to exit." : "Press A to use."}`}
+      aria-label={model === undefined ? localized ? unavailable : "RetroAchievements activity calendar unavailable" : `${title}, ${status}. ${active ? exitLabel : enterLabel}.`}
       aria-expanded={active}
       data-ra-compact-activity-calendar="true"
       data-ra-compact-activity-calendar-active={active ? "true" : "false"}
@@ -451,14 +459,15 @@ function ActivityCalendar({
       onBlur={() => setFocused(false)}
       style={raRecipes.compactProfile.calendar(focused && !active)}
     >
-      <div style={{ display: "flex", justifyContent: "flex-end", minHeight: 11 }}>
-        <span style={{ ...raRecipes.text("compact", "caption"), color: selectedDay === undefined ? raTheme.color.textMuted : raTheme.color.accent, fontWeight: selectedDay === undefined ? 600 : 800 }}>{status}</span>
-      </div>
+      {(!localized || model === undefined) && <div style={{ display: "flex", justifyContent: "flex-end", minHeight: 11 }}>
+        <span data-ac-qam-stats-calendar-caption={localized || undefined} style={{ ...raRecipes.text("compact", "caption"), color: selectedDay === undefined ? raTheme.color.textMuted : raTheme.color.accent, fontWeight: selectedDay === undefined ? 600 : 800 }}>{status}</span>
+      </div>}
       {model !== undefined ? (
         <div style={raRecipes.compactProfile.calendarGrid(weeks)}>
-          {labels.map((label, row) => <span key={`${label}:${row}`} style={{ gridColumn: 1, gridRow: row + 1, alignSelf: "center", ...raRecipes.text("compact", "caption"), color: raTheme.color.textMuted, fontSize: 8 }}>{label}</span>)}
+          {labels.map((label, row) => <span key={`${label}:${row}`} data-ac-qam-stats-calendar-caption={localized || undefined} style={{ gridColumn: 1, gridRow: row + 1, alignSelf: "center", ...raRecipes.text("compact", "caption"), color: raTheme.color.textMuted, fontSize: 8 }}>{label}</span>)}
           {model.days.map(({ day, count, intensity }) => {
-            const dateLabel = new Date(day).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+            const dateLabel = formatCompactActivityDate(day, locale);
+            const dayUnlocks = locale === undefined ? `${count} unlock${count === 1 ? "" : "s"}` : t("qamStatsUnlockedCount", { count }, locale);
             const offset = Math.floor((day - start) / 86_400_000);
             const isSelected = day === selectedDay;
             return (
@@ -474,7 +483,7 @@ function ActivityCalendar({
                     noFocusRing
                     role="button"
                     tabIndex={0}
-                    aria-label={`${dateLabel}, ${count} unlock${count === 1 ? "" : "s"}`}
+                    aria-label={`${dateLabel}, ${dayUnlocks}`}
                     aria-pressed={isSelected}
                     preferredFocus={targetProps(day).preferredFocus}
                     data-ra-activity-calendar-day="true"
@@ -491,19 +500,19 @@ function ActivityCalendar({
                     style={raRecipes.compactProfile.calendarCell(intensity, isSelected, false)}
                   >{null}</Focusable>
                 ) : (
-                  <span aria-hidden="true" title={`${dateLabel}: ${count} unlock${count === 1 ? "" : "s"}`} style={raRecipes.compactProfile.calendarCell(intensity, isSelected, false)} />
+                  <span aria-hidden="true" title={`${dateLabel}: ${dayUnlocks}`} style={raRecipes.compactProfile.calendarCell(intensity, isSelected, false)} />
                 )}
               </div>
             );
           })}
         </div>
       ) : null}
-      <div style={raRecipes.compactProfile.calendarLegend}>
-        <span>Less</span>
+      <div data-ac-qam-stats-calendar-caption={localized || undefined} style={raRecipes.compactProfile.calendarLegend}>
+        <span>{localized ? t("qamStatsLess") : "Less"}</span>
         {([0, 1, 2, 3, 4] as const).map((level) => <span key={level} style={raRecipes.compactProfile.calendarLegendCell(level)} />)}
-        <span>More</span>
+        <span>{localized ? t("qamStatsMore") : "More"}</span>
       </div>
-      {active ? <div style={{ marginTop: 4, ...raRecipes.text("compact", "caption"), color: raTheme.color.textMuted, textAlign: "center" }}>Press B to exit</div> : null}
+      {active ? <div data-ac-qam-stats-calendar-caption={localized || undefined} style={{ marginTop: 4, ...raRecipes.text("compact", "caption"), color: raTheme.color.textMuted, textAlign: "center" }}>{exitLabel}</div> : null}
     </Focusable>
   );
 }
@@ -621,6 +630,7 @@ function getMetricNumber(profile: DashboardSnapshot["profile"], key: string): nu
 }
 
 export function DeckyRetroAchievementsCompactProfile({
+  statusNotice,
   snapshot: originalSnapshot,
   upNextCandidateGames,
   activityCalendarUnlocks,
@@ -761,17 +771,18 @@ export function DeckyRetroAchievementsCompactProfile({
     () => new Map(selectedDateGames?.map(({ game, unlockCount }) => [game.gameId, unlockCount]) ?? []),
     [selectedDateGames],
   );
+  const statsLocale = showStats ? readNativeSteamLocale() : undefined;
   const selectedActivityDateLabel = selectedActivityDay === undefined
     ? undefined
-    : formatCompactActivityDate(selectedActivityDay);
+    : formatCompactActivityDate(selectedActivityDay, statsLocale);
   const overview = useMemo(
-    () => getRetroAchievementsProfileOverviewMetrics(profile, settings.retroAchievementsAchievementMode),
-    [profile, settings.retroAchievementsAchievementMode],
+    () => getRetroAchievementsProfileOverviewMetrics(profile, settings.retroAchievementsAchievementMode, statsLocale),
+    [profile, settings.retroAchievementsAchievementMode, statsLocale],
   );
   const isSingleModeOverview = settings.retroAchievementsAchievementMode !== "both";
   const firstModeMetricKey = overview.find((metric) => metric.mode !== undefined)?.key;
   const refreshedLabel = nativeTheme ? "RetroAchievements refreshed" : t("qamRaRefreshed");
-  const refreshText = refreshedAt === undefined ? refreshedLabel : `${refreshedLabel} ${new Date(refreshedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
+  const refreshText = refreshedAt === undefined ? refreshedLabel : `${refreshedLabel} ${new Date(refreshedAt).toLocaleTimeString(statsLocale, { hour: "numeric", minute: "2-digit" })}`;
   const connectionMessage = connectionState === undefined ? undefined : getRetroAchievementsConnectionBanner(connectionState);
   const achievementMode = settings.retroAchievementsAchievementMode;
   const beaten = achievementMode === "hardcore"
@@ -915,13 +926,15 @@ export function DeckyRetroAchievementsCompactProfile({
       data-ac-ra-qam-home={nativeTheme ? undefined : "true"}
       data-ac-qam-home={nativeTheme ? undefined : "retroachievements"}
       data-ac-ra-qam-view={nativeTheme ? undefined : showStats ? "stats" : "home"}
+      lang={statsLocale}
       {...(nativeTheme ? {} : { "flow-children": "column" })}
       navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD}
       preferredFocus
       style={nativeTheme ? raRecipes.compactProfile.root : { ...raRecipes.compactProfile.root, ...getDeckyQamProviderPalette(settings.theme) }}
     >
       {!nativeTheme ? <DeckyQamHomeStyles /> : null}
-      {connectionMessage !== undefined ? (
+      {statusNotice}
+      {statusNotice === undefined && connectionMessage !== undefined ? (
         <div style={{ ...raRecipes.card("compact", true), color: raTheme.color.danger, borderColor: raTheme.color.danger, display: "flex", flexDirection: "column", gap: 7 }}>
           <span style={raRecipes.text("compact", "metadata")}>{connectionMessage}</span>
           {connectionState?.status === "authentication-required" && onUpdateCredentials !== undefined ? (
@@ -957,7 +970,7 @@ export function DeckyRetroAchievementsCompactProfile({
         </Section>
         <Section home title={t("qamHomeRecentUnlocks")}>
           {homeUnlocks.length > 0 ? homeUnlocks.map((unlock, index) => renderUnlock(unlock, true, index))
-            : <p data-ac-qam-home-empty>{t("qamHomeNoUnlocks")}</p>}
+            : <DeckyQamStateCard kind="empty" title={t("qamHomeNoUnlocks")} inline />}
         </Section>
         <Section home title={t("qamHomeGoTo")}>
           <Focusable data-ac-qam-home-links flow-children="column" tabIndex={-1} noFocusRing>
@@ -997,9 +1010,15 @@ export function DeckyRetroAchievementsCompactProfile({
       </> : null}
 
       {nativeTheme || showStats ? <>
-      <Section home={!nativeTheme} title={nativeTheme ? "RA Overview" : t("qamRaOverview")}>
-        <div data-ac-qam-home-overview={showStats ? "" : undefined} style={raRecipes.compactProfile.metricGrid(overview.length)}>
-          {overview.map((metric) => (
+      {nativeTheme || overview.length > 0 ? <Section home={!nativeTheme} title={nativeTheme ? "RA Overview" : t("qamRaOverview")}>
+        <div data-ac-qam-stats-grid={showStats || undefined} style={showStats ? undefined : raRecipes.compactProfile.metricGrid(overview.length)}>
+          {overview.map((metric) => showStats ? <DeckyQamHomeStat
+            key={metric.key}
+            icon={metric.key === "ratio" ? "chart-column" : metric.key === "retro-points" ? "star" : "trophy"}
+            label={metric.label} value={metric.value}
+            {...(metric.detail === undefined ? {} : { detail: metric.detail })}
+            wide={isSingleModeOverview && metric.mode !== undefined}
+          /> : (
             <OverviewMetric
               key={metric.key}
               metric={metric}
@@ -1010,19 +1029,25 @@ export function DeckyRetroAchievementsCompactProfile({
             />
           ))}
         </div>
-      </Section>
+      </Section> : null}
 
       <Section home={!nativeTheme} title={nativeTheme ? "Game Completion" : t("qamRaGameCompletion")}>
-        <div data-ac-qam-home-completion={showStats ? "" : undefined} style={raRecipes.compactProfile.completionPanel}>
-          <div style={raRecipes.compactProfile.completionGrid}>
-            <CompletionCard kind="beaten" label={nativeTheme ? "Beaten" : t("qamRaBeaten")} count={beaten} onCancel={onCancel} targetProps={targetProps({ kind: "beaten" })} readOnly={showStats} />
-            <CompletionCard kind="mastered" label={nativeTheme ? "Mastered" : t("qamRaMastered")} count={mastered} />
+        <div data-ac-qam-home-completion={showStats ? "" : undefined}
+          style={showStats ? { display: "grid", gap: 8 } : raRecipes.compactProfile.completionPanel}>
+          <div data-ac-qam-stats-grid={showStats || undefined} style={showStats ? undefined : raRecipes.compactProfile.completionGrid}>
+            {showStats ? <>
+              <DeckyQamHomeStat icon="circle-check" label={t("qamRaBeaten")} value={beaten === undefined ? "—" : formatNativeSteamNumber(beaten)} />
+              <DeckyQamHomeStat icon="medal" label={t("qamRaMastered")} value={mastered === undefined ? "—" : formatNativeSteamNumber(mastered)} />
+            </> : <>
+              <CompletionCard kind="beaten" label="Beaten" count={beaten} onCancel={onCancel} targetProps={targetProps({ kind: "beaten" })} />
+              <CompletionCard kind="mastered" label="Mastered" count={mastered} />
+            </>}
           </div>
           {completion !== undefined ? (
             <div style={raRecipes.compactProfile.progressCard}>
               <div style={raRecipes.compactProfile.progressHeader}>
                 <span data-ac-qam-stats-caption style={raRecipes.compactProfile.progressLabel}>{nativeTheme ? "Achievement Completion" : t("qamRaAchievementCompletion")}</span>
-                <span data-ac-qam-stats-caption style={raRecipes.compactProfile.progressValue}>{completion}%</span>
+                <span data-ac-qam-stats-caption style={raRecipes.compactProfile.progressValue}>{showStats ? formatNativeSteamPercent(completion / 100) : `${completion}%`}</span>
               </div>
               <DeckyCompletionProgressBar compact percent={completion} showCaption={false} />
             </div>
@@ -1034,6 +1059,7 @@ export function DeckyRetroAchievementsCompactProfile({
         onClear={() => { setSelectedActivityDay(undefined); setDeckyRetroAchievementsCompactActivityDay(undefined); }} onCancel={onCancel}
         targetProps={targetProps({ kind: "calendar-toggle" })} clearTargetProps={targetProps({ kind: "calendar-clear" })}>
         <ActivityCalendar
+          locale={statsLocale}
           entries={activityCalendarUnlocks ?? snapshot.activityCalendarUnlocks}
           mode={settings.retroAchievementsAchievementMode}
           weeks={settings.retroAchievementsCompactActivityCalendarWeeks}
@@ -1053,13 +1079,14 @@ export function DeckyRetroAchievementsCompactProfile({
         <div style={raRecipes.compactProfile.listCard}>
           <div style={raRecipes.compactProfile.listRows}>
             {remainingActivity.length > 0 ? remainingActivity.map((unlock) => renderUnlock(unlock, !nativeTheme))
-              : <div style={{ ...raRecipes.state("empty"), padding: 8, textAlign: "left" }}>No recent achievements yet.</div>}
+              : showStats ? <DeckyQamStateCard kind="empty" title={t("qamStatsNoDailyUnlocks")} inline />
+                : <div style={{ ...raRecipes.state("empty"), padding: 8, textAlign: "left" }}>No recent achievements yet.</div>}
           </div>
           {nativeTheme ? <ViewAll label="achievements" onActivate={onOpenAchievementHistory} onCancel={onCancel} dataAttribute="recent-activity" targetProps={targetProps({ kind: "activity" })} /> : null}
         </div>
       </Section> : null}
 
-      {nativeTheme || remainingGames.length > 0 ? <Section home={!nativeTheme} title="Recently Played">
+      {nativeTheme || remainingGames.length > 0 ? <Section home={!nativeTheme} title={showStats ? t("qamRecentlyPlayed") : "Recently Played"}>
         <div style={raRecipes.compactProfile.listCard}>
           <div style={raRecipes.compactProfile.listRows}>
             {remainingGames.length > 0 ? remainingGames.map((game) => renderGame(game))

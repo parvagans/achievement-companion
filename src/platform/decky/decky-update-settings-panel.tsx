@@ -1,4 +1,5 @@
-import { ButtonItem, Field, Focusable, TextField, ToggleField, type GamepadEvent } from "@decky/ui";
+import { ButtonItem, Field, Focusable, ToggleField, type GamepadEvent } from "@decky/ui";
+import { DeckyTextField } from "./decky-text-field";
 import { useEffect, useState, type CSSProperties } from "react";
 import { APP_VERSION } from "../../generated/version";
 import { readDeckySettings, saveDeckySettings, useDeckySettings } from "./decky-settings";
@@ -175,7 +176,7 @@ export function DeckyUpdateSettingsPanel({ onGamepadDirection, compact = false, 
         }}
       />
       {settings.updateSource === "local" ? <div className="ac-steam-settings-input" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <TextField
+        <DeckyTextField
           label="Local manifest URL"
           description="Use the development PC's LAN address, not localhost."
           value={localUrl}

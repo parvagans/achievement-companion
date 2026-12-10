@@ -8,6 +8,45 @@ import { preserveModalAncestorScrollWhileFocused } from "./decky-modal-close-scr
 import { DECKY_VIEWPORT_DIAGNOSTICS } from "./decky-viewport-diagnostics-build";
 import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
 
+// Steam already bounds its inner overlay host between the header and footer.
+// Match the native dialog hierarchy so other overlays keep Steam's default layout.
+const steamContentBody = "> .DialogContent_InnerWidth > [role='dialog'] > .DialogBody > .DialogBodyText > [data-ac-steam-content-layout]";
+const steamContentFrame = `.DialogContent:has(${steamContentBody})`;
+const steamContentLayout = `
+  .ModalOverlayContent > :has(> .DialogContent ${steamContentBody}) {
+    padding-block: 12px;
+    justify-content: center;
+  }
+  ${steamContentFrame} {
+    height: min(100%, 640px);
+    min-height: 0;
+    margin-block: 0;
+  }
+  ${steamContentFrame} > .DialogContent_InnerWidth,
+  ${steamContentFrame} > .DialogContent_InnerWidth > [role="dialog"],
+  ${steamContentFrame} .DialogBody {
+    min-height: 0;
+  }
+  ${steamContentFrame} .DialogHeader,
+  ${steamContentFrame} .DialogFooter {
+    flex: none;
+  }
+  .DialogBodyText:has(> [data-ac-steam-content-layout]),
+  .DialogBodyText:has(> [data-ac-steam-content-layout]) > [data-ac-native-pinned-modal] {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .DialogBodyText:has(> [data-ac-steam-content-layout]) {
+    --ac-modal-scroll-flex: 1 1 0%;
+    --ac-modal-scroll-max-height: none;
+  }
+  .DialogBodyText:has(> [data-ac-steam-content-layout]) [data-ac-modal-scroll] {
+    overflow-y: auto;
+  }
+`;
+
 /** The native dialog shell used by Achievement Companion's focused detail modals. */
 export function getDeckyStandardModalContentStyle(): CSSProperties {
   return { width: "min(100%, 780px)" };
@@ -44,6 +83,7 @@ export function openDeckyStandardModal({
   onBack,
   parent,
   viewportSafe = false,
+  fitSteamContent = false,
   preserveCompactSession = false,
   stabilizeCloseFocus = false,
 }: {
@@ -55,6 +95,7 @@ export function openDeckyStandardModal({
   readonly onBack?: () => boolean;
   readonly parent?: EventTarget | undefined;
   readonly viewportSafe?: boolean;
+  readonly fitSteamContent?: boolean;
   readonly preserveCompactSession?: boolean;
   readonly stabilizeCloseFocus?: boolean;
 }): void {
@@ -87,7 +128,8 @@ export function openDeckyStandardModal({
     onClose?.();
   };
   try {
-    const content = renderContent(closeModal, focusCloseButton);
+    const body = renderContent(closeModal, focusCloseButton);
+    const content = fitSteamContent ? <><style data-ac-steam-content-layout>{steamContentLayout}</style>{body}</> : body;
     const dialog = <ConfirmModal
       strTitle={renderTitle?.(closeModal) ?? title}
       strOKButtonText={<span ref={closeLabelRef}>{closeLabel}</span>}

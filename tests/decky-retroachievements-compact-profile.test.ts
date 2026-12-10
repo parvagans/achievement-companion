@@ -119,6 +119,25 @@ test("overview metrics honor Hardcore, Softcore, and Both without inventing miss
   assert.equal(getRetroAchievementsProfileOverviewMetrics(createProfile([{ key: "retro-ratio", label: "Ratio", value: "2.33" }]), "hardcore").length, 1);
 });
 
+test("QAM Stats localizes exact RetroAchievements values and details for each supported locale", () => {
+  const profile = createProfile();
+  for (const locale of ["en", "de", "es", "pl", "ru"] as const) {
+    const [hardcore, softcore, points, ratio] = getRetroAchievementsProfileOverviewMetrics(profile, "both", locale);
+    const number = new Intl.NumberFormat(locale);
+    assert.equal(hardcore?.value, number.format(4817));
+    assert.equal(softcore?.value, number.format(160));
+    assert.ok(hardcore?.detail?.includes(number.format(80)));
+    assert.ok(softcore?.detail?.includes(number.format(20)));
+    assert.equal(points?.label, "RetroPoints");
+    assert.equal(points?.value, number.format(11205));
+    assert.equal(ratio?.value, number.format(2.33));
+    if (locale !== "en") {
+      assert.notEqual(hardcore?.label, "Hardcore points");
+      assert.notEqual(hardcore?.detail, "Unlocked: 80");
+    }
+  }
+});
+
 test("RA compact overview renders points and ratio as text without decorative icons", async () => {
   const { OverviewMetric } = await components("decky-retroachievements-compact-profile.tsx", ["OverviewMetric"], {
     createElement,
@@ -293,7 +312,7 @@ test("RA QAM loading, focus scrolling, and calendar controls follow Steam compac
   assert.match(profileSource, /scrollIntoView\(\{ block: "center", inline: "nearest" \}\)/u);
   assert.match(profileSource, /<DeckyCompactProfileHeader[\s\S]*onActivate=\{onOpenProfile\}[\s\S]*targetProps=\{targetProps\(\{ kind: "profile" \}\)\}/u);
   assert.match(await readFile("src/platform/decky/decky-compact-profile-header.tsx", "utf8"), /scrollDeckyFocusTargetToTop/u);
-  assert.match(profileSource, /aria-label=\{model === undefined \? "RetroAchievements activity calendar unavailable" : `Activity calendar, \$\{status\}\. \$\{active \? "Press B to exit\." : "Press A to use\."\}`\}/u);
+  assert.ok(profileSource.includes('aria-label={model === undefined ? localized ? unavailable : "RetroAchievements activity calendar unavailable" : `${title}, ${status}. ${active ? exitLabel : enterLabel}.`}'));
   assert.match(profileSource, /data-ra-activity-calendar-day="true"[\s\S]*onGamepadDirection=\{handleCalendarDirection\}/u);
   assert.match(profileSource, /data-ra-activity-calendar-current=\{day === today \? "true" : "false"\}/u);
   assert.match(profileSource, /data-ra-activity-calendar-focused=\{day === focusDay \? "true" : "false"\}/u);

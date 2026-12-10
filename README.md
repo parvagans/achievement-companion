@@ -75,7 +75,7 @@ More console styles · [PS1 – Spyro the Dragon](docs/screenshots/0.45.0/ps1-sp
   <tr>
     <td><img src="docs/screenshots/readme/native-rpcs3-the-last-of-us-ps3-style.png" alt="PS3 style in The Last of Us, with the Trophy Collection banner and counts by trophy grade" width="100%"></td>
     <td><img src="docs/screenshots/readme/native-shadps4-bloodborne-ps4-style.png" alt="PS4 style in Bloodborne, with separate progress for the base game and The Old Hunters" width="100%"></td>
-    <td><img src="docs/screenshots/readme/native-xenia-gears-of-war-blades-style.png" alt="Blades style in Gears of War showing 30 out of 1,000 Gamerscore and the focused Completed Act 1 on Casual row" width="100%"></td>
+    <td><img src="docs/screenshots/readme/native-xenia-gears-of-war-blades-style.png" alt="Blades style in Gears of War showing 30 out of 1,000 Gamerscore and the unlocked achievement list" width="100%"></td>
   </tr>
 </table>
 
@@ -301,7 +301,7 @@ The separate **Achievement Description** setting uses the same three options and
 
 1. [Install Achievement Companion](#installation) through Decky Extended Plugins or from the latest GitHub release.
 2. Open it in Game Mode and connect RetroAchievements, Steam, or both. These providers use separate API keys. See [Requirements](#requirements).
-3. Check **Current Game** or **Continue Playing** in Quick Access for your next goal, or open a full-screen game page to explore your progress.
+3. Check **Current Game** or **Continue Playing** in Quick Access for your next goal, or open **All Games** to browse your library.
 
 For [local console progress](#local-console-trophies-and-achievements), open a supported emulator shortcut directly from your Steam library. To link trophies from your PlayStation account, follow [PlayStation Network setup](#playstation-network-trophies).
 
@@ -318,7 +318,7 @@ Achievement Companion is an independent community project, not affiliated with o
 
 RetroAchievements and Steam keep their own progression rules. Choosing a RetroAchievements Beat or Master goal changes recommendations and presentation, not the recorded accomplishment.
 
-**Explore:** [Native Steam integration](#native-steam-integration) · [Data synchronization](#retroachievements-data-synchronization) · [Quick Access](#quick-access-menu) · [Pinned achievements](#pinned-achievements) · [RetroAchievements inside Steam](#retroachievements-inside-steam) · [Full-screen game pages](#full-screen-game-pages) · [Game-page badges](#native-game-page-status-badges) · [Privacy](#privacy) · [Credits](#credits-and-acknowledgements)
+**Explore:** [Native Steam integration](#native-steam-integration) · [Data synchronization](#retroachievements-data-synchronization) · [Quick Access](#quick-access-menu) · [Pinned achievements](#pinned-achievements) · [RetroAchievements inside Steam](#retroachievements-inside-steam) · [Quick Access Game and All Games](#quick-access-game-and-all-games) · [Game-page badges](#native-game-page-status-badges) · [Privacy](#privacy) · [Credits](#credits-and-acknowledgements)
 
 ## Requirements
 
@@ -355,11 +355,13 @@ The game comes first, with compact shortcuts beside the heading: the **header th
 
 The provider menu, RetroAchievements profile, and game overview adapt to the space Steam makes available. **What's New** opens the latest release on GitHub.
 
+Provider Settings, Plugin Settings, and Pinned Achievements share a Steam-native popup layout. [Quick Access popup design and controller behavior](docs/qam-popup-layout.md)
+
 ### Up Next
 
 Quick Access shows a **Current Game** or **Continue Playing** card for each connected provider, with progress and one Up Next recommendation. Open its details, skip it, or browse the game's achievements. Larger game titles and descriptions beneath the achievement artwork/title row keep the recommendation readable. Automatic RetroAchievements suggestions follow the selected global or per-game Beat or Master goal; Steam prioritizes unfinished recent games with eligible achievements.
 
-Use the **thumbtack in the game card’s action row** to pin or unpin the current recommendation. A filled thumbtack marks your manual target, which takes priority over automatic suggestions without changing your Beat/Master goal. Pins are saved separately for each account and game and shared across Quick Access, full-screen Overview, and supported native Steam views. Removing or completing a pin restores automatic selection; RetroAchievements pins respect the completion mode selected when pinned. **Set as Up Next** and **Remove from Up Next** also remain available in the existing suggestion and achievement-detail menus.
+Press **X** on the Up Next recommendation or use its options menu to pin or unpin it. A pin takes priority over automatic suggestions and preserves the Beat/Master goal. Pins are saved separately for each account and game and shared across Quick Access and supported native Steam views. Removing or completing a pin restores automatic selection. RetroAchievements pins respect the completion mode selected when pinned.
 
 Open a game for up to three recommendations and a complete achievement browser. Search titles and descriptions, filter and sort results, or choose Detailed or Compact rows. **Actions** opens Game Info, goal and suggestion controls, and the full-screen page. After viewing achievement details, you return where you left off.
 
@@ -421,27 +423,18 @@ Expand the calendar to select a date and filter Recent Activity and the associat
   </tr>
 </table>
 
-### Games, Activity, and Analytics
+### Activity and Analytics
 
-Both providers include Analytics alongside Activity; use LT/RT to switch between them. The Games view combines its existing search and filters with **Sort & View** and Detailed or Compact layouts.
+Both providers include Analytics alongside Activity. Use LT/RT to switch between them.
 
 <table>
   <tr>
-    <th width="50%">RetroAchievements Games</th>
     <th width="50%">RetroAchievements Activity</th>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/readme/ra-fullscreen-games.png" alt="RetroAchievements full-screen Games view" width="100%"></td>
-    <td width="50%"><img src="docs/screenshots/readme/ra-fullscreen-activity.png" alt="RetroAchievements full-screen Activity view" width="100%"></td>
-  </tr>
-  <tr>
-    <th width="50%">Steam Games</th>
     <th width="50%">Steam Activity</th>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/readme/steam-fullscreen-games.png" alt="Steam full-screen Games view" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/readme/ra-fullscreen-activity.png" alt="RetroAchievements full-screen Activity view" width="100%"></td>
     <td width="50%"><img src="docs/screenshots/readme/steam-fullscreen-activity.png" alt="Steam full-screen Activity view" width="100%"></td>
-
   </tr>
   <tr>
     <th width="50%">RetroAchievements Analytics</th>
@@ -453,60 +446,13 @@ Both providers include Analytics alongside Activity; use LT/RT to switch between
   </tr>
 </table>
 
-## Full-screen game pages
+## Quick Access Game and All Games
 
-The Overview puts personal progress, the latest unlock, provider metrics, and up to three Up Next recommendations on one screen. The three achievement cards share equal height and consistent spacing; descriptions use two-line summaries, with complete text available in achievement details. Without an active manual pin, a completed goal replaces recommendations with a Beaten, Mastered, or Perfected milestone showcase.
+Open **All Games** from the last tile in the Continue rail on Steam or RetroAchievements Home. Search by game title, use the quick filters, or open **Sort and filter** for more choices. RetroAchievements also supports filtering by platform. Back from a game returns to the same list with its filters and focus restored.
 
-Pin or unpin a recommendation with its adjacent **thumbtack**. The filled icon identifies the active manual target without repeating pinned or goal labels inside the card. Your target stays shared with Quick Access and supported native Steam views, and choosing one preserves the game's Beat/Master goal.
+The **Game** screen shows player progress, the current Up Next recommendation, and provider facts. Open **Achievements** to browse compact rows with a preview of the focused description. Open a row for the full description and available stats. Press X on an eligible locked achievement to toggle its pin. Verified RetroAchievements subsets open from their parent game.
 
-RetroAchievements keeps Hardcore and Softcore distinct. Its Beat goal favors Progression and Win Condition achievements; Master works toward the remaining set. Steam adds SteamHunters groups, DLC and obtainability filters, and community completion insights. Returning from details or Game Info takes you back to the originating menu and focused item.
-
-The Achievements section adds title and description search to each provider's filters. Use **Sort & View** to switch between Detailed and Compact rows; returning from details or another section restores your filters, query, sorting, display mode, focus, and scroll position.
-
-Eligible RetroAchievements games offer Community before optional statistics load. Missing provider medians remain omitted; the page does not invent values to fill its layout. Subsets appears only when at least one parent-child relationship has been verified, and saved discovery checkpoints allow unfinished verification to continue.
-
-Controls stay consistent: A selects, L1/R1 changes sections, and B follows the current menu or dialog before leaving the page. Move Right from an Up Next achievement to its thumbtack and Left to return; A on the thumbtack pins or unpins without leaving Overview. X hides a focused Up Next suggestion; Y finds it in Achievements or returns to the top of that list. Footer positions stay stable when an action is unavailable.
-
-<table>
-  <tr>
-    <th width="50%">Steam Overview</th>
-    <th width="50%">Steam Achievements</th>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/readme/steam-fullscreen-game-overview-tab.png" alt="Steam full-screen Overview with Personal Progress, three Up Next achievements, SteamHunters metrics, and fixed X and Y footer actions" width="100%"></td>
-    <td width="50%"><img src="docs/screenshots/readme/steam-fullscreen-game-achievements-tab.png" alt="Steam full-screen Achievements with group and availability filters, rarity data, and Y Top in the fixed footer" width="100%"></td>
-  </tr>
-  <tr>
-    <th width="50%">Steam DLC / Groups</th>
-    <th width="50%">SteamHunters Community</th>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/readme/steam-fullscreen-game-dlc-tab.png" alt="Steam full-screen DLC and achievement groups with completion progress" width="100%"></td>
-    <td width="50%"><img src="docs/screenshots/readme/steam-fullscreen-game-community-tab.png" alt="SteamHunters community completion metrics and achievement rarity distribution" width="100%"></td>
-  </tr>
-  <tr>
-    <th width="50%">RetroAchievements Goal: Beat</th>
-    <th width="50%">RetroAchievements Goal: Master</th>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/readme/ra-fullscreen-game-overview-goal-beat.png" alt="RetroAchievements full-screen Overview with Goal Beat and three classified progression recommendations" width="100%"></td>
-    <td width="50%"><img src="docs/screenshots/readme/ra-fullscreen-game-overview-goal-master.png" alt="RetroAchievements full-screen Overview with Goal Master and three remaining-set recommendations" width="100%"></td>
-  </tr>
-  <tr>
-    <th width="50%">RetroAchievements Mastered</th>
-    <th width="50%">RetroAchievements Achievements</th>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/readme/ra-fullscreen-game-overview-tab.png" alt="RetroAchievements Mastered milestone showcase with crown and laurel watermark, recorded Hardcore award, and latest unlock" width="100%"></td>
-    <td width="50%"><img src="docs/screenshots/readme/ra-fullscreen-game-achievements-tab.png" alt="RetroAchievements full-screen Achievements with type and missable filters, Hardcore status, points, and community rarity" width="100%"></td>
-  </tr>
-  <tr>
-    <th colspan="2">RetroAchievements Community</th>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><img src="docs/screenshots/readme/ra-fullscreen-game-community-tab.png" alt="RetroAchievements community player, mastery, median completion, and achievement rarity insights" width="50%"></td>
-  </tr>
-</table>
+Steam’s native My Achievements remains available from Steam’s own game page.
 
 ## RetroAchievements data synchronization
 

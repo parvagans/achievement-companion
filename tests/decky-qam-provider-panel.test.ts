@@ -21,10 +21,11 @@ test("the launcher only shows configured accounts and starts on Add provider for
 
 test("the disabled clips preview hides both menu paths and prevents capture with a saved preference", () => {
   const launcher = readFileSync("src/platform/decky/bootstrap.tsx", "utf8");
+  const pluginSettings = readFileSync("src/platform/decky/decky-plugin-settings-modal.tsx", "utf8");
   const capture = readFileSync("src/platform/decky/decky-native-steam-achievements.ts", "utf8");
   assert.equal(ACHIEVEMENT_CLIPS_AVAILABLE, false);
   assert.match(launcher, /ACHIEVEMENT_CLIPS_AVAILABLE && <DeckyAchievementClipsButton native \/>/u);
-  assert.match(launcher, /<DeckyModalScroll kind="plugin-settings">[\s\S]*ACHIEVEMENT_CLIPS_AVAILABLE && <DeckyAchievementClipSettings[^>]* native \/>/u);
+  assert.match(pluginSettings, /<DeckyModalScroll key=\{section\} kind="plugin-settings">[\s\S]*ACHIEVEMENT_CLIPS_AVAILABLE && <DeckyAchievementClipSettings[^>]* native \/>/u);
   assert.match(launcher, /\{ACHIEVEMENT_CLIPS_AVAILABLE && <>\s*<DeckyQamMenuDivider \/>\s*<DeckyQamProviderGroup label=\{t\("clipsTitle"\)\}[^>]*>\s*<DeckyAchievementClipsButton \/>\s*<DeckyAchievementClipSettings[^>]*\/>\s*<\/DeckyQamProviderGroup>\s*<\/>\}\s*<DeckyQamMenuDivider \/>/u);
   assert.match(capture, /clipCaptureEnabled = ACHIEVEMENT_CLIPS_AVAILABLE && readDeckySettings\(\)\.achievementClips\.mode !== "off"/u);
   assert.match(capture, /nextClipCaptureEnabled = ACHIEVEMENT_CLIPS_AVAILABLE && settings\.achievementClips\.mode !== "off"/u);
@@ -60,6 +61,28 @@ test("the native Steam theme retains its own provider layout", () => {
     createElement("button", null, "Steam"),
   ));
   assert.equal(markup, "<button>Steam</button>");
+});
+
+test("the grouped Go to rows use the provider menu's rounded inset focus ring", () => {
+  const { exports: home } = loadLocalComponent("src/platform/decky/decky-qam-home-styles.tsx", {
+    "./decky-qam-provider-fonts": { qamProviderFontFaces: "" },
+  });
+  const { exports: panel } = loadLocalComponent(providerMenu, {
+    "./decky-qam-provider-fonts": { qamProviderFontFaces: "" },
+    "@decky/ui": { gamepadDialogClasses: { Field: "field", FieldLabel: "label", FieldDescription: "description" } },
+  });
+  const focusRules = (css: string, row: string) => {
+    const selector = `${row}:is(.gpfocus, :focus-visible)`;
+    const start = css.indexOf(`${selector} {`);
+    const ring = css.indexOf(`${selector}::after {`);
+    assert.ok(start >= 0 && ring > start);
+    return css.slice(start, css.indexOf("}", ring) + 1).replaceAll(selector, "");
+  };
+  const homeFocus = focusRules(home.DeckyQamHomeStyles().props.children,
+    ":is([data-ac-qam-home], [data-ac-qam-game]) [data-ac-qam-home-links] > [data-ac-qam-home-control]");
+  assert.equal(homeFocus, focusRules(panel.DeckyQamProviderMenuStyles().props.children,
+    "[data-ac-qam-provider-settings] [data-ac-qam-provider-list] > [data-ac-qam-provider-menu-row]"));
+  assert.match(homeFocus, /inset: 0.125rem;[\s\S]*border-radius: 0.75rem;/u);
 });
 
 function luminance(color: string): number {

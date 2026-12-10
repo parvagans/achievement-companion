@@ -61,7 +61,7 @@ import {
   getSteamActivityLocalDayTimestamp,
   STEAM_COMPACT_ACTIVITY_CALENDAR_WEEKS,
 } from "./decky-steam-compact-activity-data";
-import { formatCompactActivityDate } from "./decky-compact-activity-model";
+import { formatCompactActivityDate, formatCompactActivityRange, formatCompactActivityWeekdays } from "./decky-compact-activity-model";
 import {
   readDeckySteamCompactActivityDay,
   setDeckySteamCompactActivityDay,
@@ -79,10 +79,11 @@ import { DeckyQamHomeAllGamesTile, DeckyQamHomeCoverRail, DeckyQamHomeSection, D
 import { getDeckyQamHomeRailState } from "./decky-qam-home-rail-state";
 import { DeckyQamDesignIcon, type DeckyQamDesignIconName } from "./decky-qam-design-icon";
 import { DeckyQamHomeStyles } from "./decky-qam-home-styles";
+import { DeckyQamStateCard } from "./decky-qam-states";
 import { getDeckyQamProviderPalette } from "./decky-qam-provider-palette";
 import { useDeckyResponsiveSurface } from "./decky-responsive-surface";
 import { openDeckyNativeProviderSettingsModal } from "./decky-native-provider-settings-modal";
-import { formatNativeSteamNumber, nativeSteamText as t } from "./native-localization";
+import { formatNativeSteamNumber, formatNativeSteamPercent, nativeSteamText as t, readNativeSteamLocale, type NativeSteamLocale } from "./native-localization";
 
 export type { DeckySteamCompactActionTone } from "./decky-steam-compact-action-styles";
 type SteamCompactIconTone = "blue" | "gold" | "purple";
@@ -94,6 +95,7 @@ interface CompactTargetProps {
 }
 
 export interface DeckySteamCompactProfileProps {
+  readonly statusNotice?: ReactNode;
   readonly profile: DashboardSnapshot["profile"];
   readonly steamHuntersProfile: SteamHuntersProfile | undefined;
   readonly steamLibraryAchievementScanSummary?: SteamLibraryAchievementScanOverview;
@@ -324,7 +326,7 @@ function handleCompactCalendarDirection(event: GamepadEvent): void {
   moveCompactCalendarFocus(event, target);
 }
 
-function CompactActivityCalendarDay({ day, count, intensity, current, selected, onSelect, onCancel, targetProps }: {
+function CompactActivityCalendarDay({ day, count, intensity, current, selected, onSelect, onCancel, targetProps, locale }: {
   readonly day: number;
   readonly count: number;
   readonly intensity: SteamActivityCalendarIntensity;
@@ -333,9 +335,10 @@ function CompactActivityCalendarDay({ day, count, intensity, current, selected, 
   readonly onSelect: () => void;
   readonly onCancel: () => void;
   readonly targetProps: CompactTargetProps;
+  readonly locale?: NativeSteamLocale | undefined;
 }): JSX.Element {
   const elementRef = useRef<HTMLDivElement | null>(null);
-  const dateLabel = new Date(day).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const dateLabel = new Date(day).toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   const activate = (): void => {
     if (elementRef.current !== null) targetProps.onActivated(elementRef.current);
     onSelect();
@@ -345,7 +348,7 @@ function CompactActivityCalendarDay({ day, count, intensity, current, selected, 
       noFocusRing
       role="button"
       tabIndex={0}
-      aria-label={`${dateLabel}, ${count} unlock${count === 1 ? "" : "s"}`}
+      aria-label={`${dateLabel}, ${locale === undefined ? `${count} unlock${count === 1 ? "" : "s"}` : t("qamStatsUnlockedCount", { count }, locale)}`}
       aria-pressed={selected}
       ref={(node) => { elementRef.current = node; targetProps.elementRef?.(node); }}
       preferredFocus={targetProps.preferredFocus}
@@ -445,8 +448,11 @@ function SteamProfileMetric({
   readonly homeIcon?: DeckyQamDesignIconName;
 }): JSX.Element {
   const [focused, setFocused] = useState(false);
-  if (homeDensity) return <DeckyQamHomeStat icon={homeIcon} label={label}
-    value={`${rankTrend === "up" ? "↑ " : rankTrend === "down" ? "↓ " : ""}${value}`} />;
+  if (homeDensity) return <DeckyQamHomeStat icon={homeIcon} label={label} value={value}
+    wide={value.includes(" / ")}
+    {...(rankTrend === "up" || rankTrend === "down"
+      ? { trend: { direction: rankTrend, label: t(rankTrend === "up" ? "qamStatsRankUp" : "qamStatsRankDown") } }
+      : {})} />;
   const content = (
     <>
       {icon ?? (iconUrl !== undefined ? <img alt="" src={iconUrl} style={getIconStyle(27, tone)} /> : null)}
@@ -569,12 +575,12 @@ function getPlaytimeStyle(): CSSProperties {
   };
 }
 
-function formatCount(value: number | undefined): string {
-  return value === undefined ? "—" : value.toLocaleString();
+function formatCount(value: number | undefined, locale?: NativeSteamLocale): string {
+  return value === undefined ? "—" : locale === undefined ? value.toLocaleString() : formatNativeSteamNumber(value, locale);
 }
 
-function formatRank(value: number | undefined): string {
-  return value === undefined ? "—" : `#${value.toLocaleString()}`;
+function formatRank(value: number | undefined, locale?: NativeSteamLocale): string {
+  return value === undefined ? "—" : `#${formatCount(value, locale)}`;
 }
 
 function formatRelativeTime(epochMs: number | undefined): string | undefined {
@@ -616,12 +622,12 @@ function formatGamePlaytime(game: RecentlyPlayedGame): string | undefined {
   );
 }
 
-function formatRefreshTime(epochMs: number | undefined): string | undefined {
+function formatRefreshTime(epochMs: number | undefined, locale?: NativeSteamLocale): string | undefined {
   if (epochMs === undefined || !Number.isFinite(epochMs)) {
     return undefined;
   }
 
-  return new Date(epochMs).toLocaleTimeString(undefined, {
+  return new Date(epochMs).toLocaleTimeString(locale, {
     hour: "numeric",
     minute: "2-digit",
   });
@@ -657,7 +663,7 @@ function SectionHeader({ title, home = false }: { readonly title: string; readon
   );
 }
 
-function CompactActivityCalendar({ dayCounts, weeks, selectedDay, onSelectDay, onCancel, entryTargetProps, targetProps }: {
+function CompactActivityCalendar({ dayCounts, weeks, selectedDay, onSelectDay, onCancel, entryTargetProps, targetProps, locale }: {
   readonly dayCounts: ReadonlyMap<number, number>;
   readonly weeks: SteamActivityCalendarWeeks;
   readonly selectedDay: number | undefined;
@@ -665,6 +671,7 @@ function CompactActivityCalendar({ dayCounts, weeks, selectedDay, onSelectDay, o
   readonly onCancel: () => void;
   readonly entryTargetProps: CompactTargetProps;
   readonly targetProps: (day: number) => CompactTargetProps;
+  readonly locale?: NativeSteamLocale | undefined;
 }): JSX.Element {
   const [active, setActive] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -678,10 +685,14 @@ function CompactActivityCalendar({ dayCounts, weeks, selectedDay, onSelectDay, o
   const focusDay = selectedDay !== undefined && model.days.some(({ day }) => day === selectedDay)
     ? selectedDay
     : today;
-  const labels = ["M", "T", "W", "T", "F", "S", "S"];
+  const localized = locale !== undefined;
+  const labels = formatCompactActivityWeekdays(locale);
   const status = selectedDay === undefined
-    ? `Last ${weeks} weeks`
-    : new Date(selectedDay).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+    ? formatCompactActivityRange(weeks, localized)
+    : formatCompactActivityDate(selectedDay, locale);
+  const title = localized ? t("qamCalendar") : "Activity calendar";
+  const enterLabel = localized ? t("qamStatsCalendarEnter") : "Press A to use";
+  const exitLabel = localized ? t("qamStatsCalendarExit") : "Press B to exit";
   const enterCalendar = (): void => {
     if (entryRef.current !== null) entryTargetProps.onActivated(entryRef.current);
     pendingFocus.current = "day";
@@ -706,7 +717,7 @@ function CompactActivityCalendar({ dayCounts, weeks, selectedDay, onSelectDay, o
       noFocusRing
       role="button"
       tabIndex={0}
-      aria-label={`Activity calendar, ${status}. ${active ? "Press B to exit." : "Press A to use."}`}
+      aria-label={`${title}, ${status}. ${active ? exitLabel : enterLabel}.`}
       aria-expanded={active}
       data-steam-compact-activity-calendar
       data-steam-compact-activity-calendar-weeks={weeks}
@@ -742,11 +753,11 @@ function CompactActivityCalendar({ dayCounts, weeks, selectedDay, onSelectDay, o
         ...(focused && !active ? { boxShadow: steamTheme.focus.compactShadow, borderColor: steamTheme.focus.border } : {}),
       }}
     >
-      <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", minHeight: 11 }}>
+      {!localized && <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", minHeight: 11 }}>
         <span style={{ color: selectedDay === undefined ? steamTheme.color.textMuted : steamTheme.color.accent, fontSize: 9, fontWeight: selectedDay === undefined ? 600 : 800 }}>{status}</span>
-      </div>
+      </div>}
       <div style={{ display: "grid", gridTemplateColumns: `18px repeat(${weeks}, minmax(0, 1fr))`, gridTemplateRows: "repeat(7, minmax(0, 1fr))", width: "100%", height: 172, gap: 3, marginTop: 7 }}>
-        {labels.map((label, row) => <span key={`${label}:${row}`} style={{ gridColumn: 1, gridRow: row + 1, alignSelf: "center", color: steamTheme.color.textMuted, fontSize: 8 }}>{label}</span>)}
+        {labels.map((label, row) => <span key={`${label}:${row}`} data-ac-qam-stats-calendar-caption={localized || undefined} style={{ gridColumn: 1, gridRow: row + 1, alignSelf: "center", color: steamTheme.color.textMuted, fontSize: 8 }}>{label}</span>)}
         {model.days.map(({ day, count, intensity }) => {
           const offset = Math.floor((day - start) / 86_400_000);
           const dayTargetProps = targetProps(day);
@@ -758,6 +769,7 @@ function CompactActivityCalendar({ dayCounts, weeks, selectedDay, onSelectDay, o
                 intensity={intensity}
                 current={day === today}
                 selected={day === selectedDay}
+                locale={locale}
                 onSelect={() => onSelectDay(day)}
                 onCancel={exitCalendar}
                 targetProps={{
@@ -769,12 +781,12 @@ function CompactActivityCalendar({ dayCounts, weeks, selectedDay, onSelectDay, o
           );
         })}
       </div>
-      <div style={getQamActivityCalendarLegendStyle()}>
-        <span>Less</span>
+      <div data-ac-qam-stats-calendar-caption={localized || undefined} style={getQamActivityCalendarLegendStyle()}>
+        <span>{localized ? t("qamStatsLess") : "Less"}</span>
         {([0, 1, 2, 3, 4] as const).map((level) => <span key={level} style={getQamActivityCalendarLegendCellStyle(level)} />)}
-        <span>More</span>
+        <span>{localized ? t("qamStatsMore") : "More"}</span>
       </div>
-      {active ? <div style={{ marginTop: 4, color: steamTheme.color.textMuted, fontSize: 8, textAlign: "center" }}>Press B to exit</div> : null}
+      {active ? <div data-ac-qam-stats-calendar-caption={localized || undefined} style={{ marginTop: 4, color: steamTheme.color.textMuted, fontSize: 8, textAlign: "center" }}>{exitLabel}</div> : null}
     </Focusable>
   );
 }
@@ -927,6 +939,7 @@ function EmptyListRow({ label }: { readonly label: string }): JSX.Element {
 }
 
 export function DeckySteamCompactProfile({
+  statusNotice,
   profile,
   steamHuntersProfile,
   steamLibraryAchievementScanSummary,
@@ -953,6 +966,7 @@ export function DeckySteamCompactProfile({
     return target.kind === "stats-back" || target.kind.startsWith("calendar") || ("fromStats" in target && target.fromStats === true);
   });
   const showStats = !nativeTheme && statsOpen;
+  const statsLocale = showStats ? readNativeSteamLocale() : undefined;
   const onCancel = showStats ? () => {
     setDeckySteamCompactFocusTarget({ kind: "stats" });
     setStatsOpen(false);
@@ -1012,7 +1026,7 @@ export function DeckySteamCompactProfile({
   }
   const restorationKey = getDeckySteamCompactFocusTargetKey((!readCompactCalendarExpanded("steam") && ["calendar", "calendar-entry"].includes(restorationTarget.kind) || restorationTarget.kind === "calendar-clear" && readDeckySteamCompactActivityDay() === undefined) ? { kind: "calendar-toggle" } : restorationTarget);
   const focusTargetsRef = useRef(new Map<string, HTMLDivElement>());
-  const refreshTime = formatRefreshTime(refreshedAt);
+  const refreshTime = formatRefreshTime(refreshedAt, statsLocale);
   const [selectedActivityDay, setSelectedActivityDay] = useState(readDeckySteamCompactActivityDay);
   const activityStats = useMemo(() => buildSteamActivityStats(activityEntries), [activityEntries]);
   const visibleAchievements = useMemo(
@@ -1034,7 +1048,7 @@ export function DeckySteamCompactProfile({
   );
   const selectedActivityDateLabel = selectedActivityDay === undefined
     ? undefined
-    : formatCompactActivityDate(selectedActivityDay);
+    : formatCompactActivityDate(selectedActivityDay, statsLocale);
   const selectActivityDay = (day: number): void => {
     const nextDay = selectedActivityDay === day ? undefined : day;
     setSelectedActivityDay(nextDay);
@@ -1176,12 +1190,14 @@ export function DeckySteamCompactProfile({
       data-achievement-companion-steam-compact-profile
       data-ac-qam-home={nativeTheme ? undefined : "steam"}
       data-ac-qam-view={nativeTheme ? undefined : showStats ? "stats" : "home"}
+      lang={statsLocale}
       {...(nativeTheme ? {} : { "flow-children": "column" })}
       navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD}
       preferredFocus
       style={nativeTheme ? getRootStyle() : { ...getRootStyle(), ...getDeckyQamProviderPalette(settings.theme) }}
     >
       {nativeTheme ? null : <DeckyQamHomeStyles />}
+      {statusNotice}
       {showStats ? <div data-ac-qam-home-stats-header>
         <div data-ac-qam-home-heading><span>Steam</span><h2>{t("qamHomeStats")}</h2></div>
         <DeckySteamCompactAction ariaLabel={t("qamHomeTitle")} onActivate={onCancel} onCancel={onCancel} scrollToTopOnFocus
@@ -1254,7 +1270,7 @@ export function DeckySteamCompactProfile({
           </DeckyQamHomeCoverRail>
         </DeckyQamHomeSection>
         <DeckyQamHomeSection title={t("qamHomeRecentUnlocks")}>
-          {homeUnlocks.length ? homeUnlocks.map(renderUnlock) : <p data-ac-qam-home-empty>{t("qamHomeNoUnlocks")}</p>}
+          {homeUnlocks.length ? homeUnlocks.map(renderUnlock) : <DeckyQamStateCard kind="empty" title={t("qamHomeNoUnlocks")} inline />}
         </DeckyQamHomeSection>
         <DeckyQamHomeSection title={t("qamHomeGoTo")}>
           <Focusable data-ac-qam-home-links flow-children="column" tabIndex={-1} noFocusRing>
@@ -1274,65 +1290,66 @@ export function DeckySteamCompactProfile({
 
       {nativeTheme || showStats ? <>
       {showSteamHuntersProfile ? <section style={getSectionStyle()}>
-        <SectionHeader title="SteamHunters Profile" home={showStats} />
-        <div style={getMetricsGridStyle()}>
+        <SectionHeader title={showStats ? t("qamStatsSteamHunters") : "SteamHunters Profile"} home={showStats} />
+        <div data-ac-qam-stats-grid={showStats || undefined} style={showStats ? undefined : getMetricsGridStyle()}>
           <SteamProfileMetric
             icon={<DeckySteamHuntersIcon color={steamTheme.color.accent} size={showStats ? 16 : 27} />}
-            label="Points"
+            label={showStats ? t("points") : "Points"}
             tone="gold"
-            value={formatCount(steamHuntersProfile?.points)}
+            value={formatCount(steamHuntersProfile?.points, statsLocale)}
             onCancel={onCancel}
             {...(showStats ? { homeDensity: true } : { targetProps: targetProps({ kind: "steamhunters-points" }) })}
           />
           <SteamProfileMetric
             iconUrl={rankPointsIconUrl}
-            label="Points Rank"
+            label={showStats ? t("qamStatsPointsRank") : "Points Rank"}
             tone="blue"
-            value={formatRank(steamHuntersProfile?.globalPointsRank)}
+            value={formatRank(steamHuntersProfile?.globalPointsRank, statsLocale)}
             rankTrend={steamHuntersProfile?.globalPointsRankTrend}
             homeDensity={showStats}
             homeIcon="chart-column"
           />
           <SteamProfileMetric
             iconUrl={masteredIconUrl}
-            label="Legendary Unlocks"
+            label={showStats ? t("qamStatsLegendary") : "Legendary Unlocks"}
             tone="gold"
-            value={formatCount(steamHuntersProfile?.legendaryAchievements)}
+            value={formatCount(steamHuntersProfile?.legendaryAchievements, statsLocale)}
             homeDensity={showStats}
             homeIcon="star"
           />
           <SteamProfileMetric
             iconUrl={starIconUrl}
-            label="Completed Games"
+            label={showStats ? t("qamHomeCompletedGames") : "Completed Games"}
             tone="gold"
-            value={formatCount(steamHuntersProfile?.completedGames)}
+            value={formatCount(steamHuntersProfile?.completedGames, statsLocale)}
             homeDensity={showStats}
             homeIcon="medal"
           />
         </div>
       </section> : showSteamLibraryFallback ? <section style={getSectionStyle()}>
-        <SectionHeader title="Steam Library Scan" home={showStats} />
-        <div style={getMetricsGridStyle()}>
+        <SectionHeader title={showStats ? t("qamStatsLibraryScan") : "Steam Library Scan"} home={showStats} />
+        <div data-ac-qam-stats-grid={showStats || undefined} style={showStats ? undefined : getMetricsGridStyle()}>
           {scannedAchievements ? <SteamProfileMetric
             iconUrl={trophyIconUrl}
-            label="Achievements"
+            label={showStats ? t("achievements") : "Achievements"}
             tone="blue"
-            value={`${formatCount(steamLibraryAchievementScanSummary?.unlockedAchievements)} / ${formatCount(steamLibraryAchievementScanSummary?.totalAchievements)}`}
+            value={`${formatCount(steamLibraryAchievementScanSummary?.unlockedAchievements, statsLocale)} / ${formatCount(steamLibraryAchievementScanSummary?.totalAchievements, statsLocale)}`}
             onCancel={onCancel}
             {...(showStats ? { homeDensity: true } : { targetProps: targetProps({ kind: "steam-profile-metric" }) })}
           /> : hasOwnedGames ? <SteamProfileMetric
             iconUrl={starIconUrl}
-            label="Owned Games"
+            label={showStats ? t("qamHomeOwnedGames") : "Owned Games"}
             tone="blue"
-            value={formatCount(steamLibraryAchievementScanSummary?.ownedGameCount)}
+            value={formatCount(steamLibraryAchievementScanSummary?.ownedGameCount, statsLocale)}
             onCancel={onCancel}
             {...(showStats ? { homeDensity: true } : { targetProps: targetProps({ kind: "steam-profile-metric" }) })}
           /> : null}
           {scannedAchievements ? <>
-            <SteamProfileMetric iconUrl={masteredIconUrl} label="Perfect Games" tone="gold" value={formatCount(steamLibraryAchievementScanSummary?.perfectGames)} homeDensity={showStats} homeIcon="medal" />
-            <SteamProfileMetric iconUrl={trophyIconUrl} label="Completion" tone="blue" value={`${steamLibraryAchievementScanSummary!.completionPercent}%`} homeDensity={showStats} homeIcon="target" />
+            <SteamProfileMetric iconUrl={masteredIconUrl} label={showStats ? t("qamStatsPerfect") : "Perfect Games"} tone="gold" value={formatCount(steamLibraryAchievementScanSummary?.perfectGames, statsLocale)} homeDensity={showStats} homeIcon="medal" />
+            <SteamProfileMetric iconUrl={trophyIconUrl} label={showStats ? t("qamStatsCompletion") : "Completion"} tone="blue"
+              value={showStats ? formatNativeSteamPercent(steamLibraryAchievementScanSummary!.completionPercent / 100) : `${steamLibraryAchievementScanSummary!.completionPercent}%`} homeDensity={showStats} homeIcon="target" />
           </> : null}
-          {scannedAchievements && hasOwnedGames ? <SteamProfileMetric iconUrl={starIconUrl} label="Owned Games" tone="blue" value={formatCount(steamLibraryAchievementScanSummary?.ownedGameCount)} homeDensity={showStats} /> : null}
+          {scannedAchievements && hasOwnedGames ? <SteamProfileMetric iconUrl={starIconUrl} label={showStats ? t("qamHomeOwnedGames") : "Owned Games"} tone="blue" value={formatCount(steamLibraryAchievementScanSummary?.ownedGameCount, statsLocale)} homeDensity={showStats} /> : null}
         </div>
       </section> : null}
 
@@ -1340,6 +1357,7 @@ export function DeckySteamCompactProfile({
         onClear={() => { setSelectedActivityDay(undefined); setDeckySteamCompactActivityDay(undefined); }} onCancel={onCancel}
         targetProps={targetProps({ kind: "calendar-toggle" })} clearTargetProps={targetProps({ kind: "calendar-clear" })}>
         <CompactActivityCalendar
+          locale={statsLocale}
           dayCounts={activityStats.dayCounts}
           weeks={effectiveActivityCalendarWeeks}
           selectedDay={selectedActivityDay}
@@ -1354,7 +1372,9 @@ export function DeckySteamCompactProfile({
         <SectionHeader title={showStats ? t("qamHomeRecentUnlocks") : "Recent Activity"} home={showStats} />
         <div style={getQamCompactProfileListCardStyle()}>
           <div data-steam-compact-recent-activity-count={visibleAchievements.length} style={getListStyle()}>
-            {visibleAchievements.length > 0 ? visibleAchievements.map((unlock) => renderUnlock(unlock)) : <EmptyListRow label={selectedActivityDay === undefined ? "No recent achievements yet." : "No achievements unlocked on this date."} />}
+            {visibleAchievements.length > 0 ? visibleAchievements.map((unlock) => renderUnlock(unlock))
+              : showStats ? <DeckyQamStateCard kind="empty" title={t("qamStatsNoDailyUnlocks")} inline />
+                : <EmptyListRow label={selectedActivityDay === undefined ? "No recent achievements yet." : "No achievements unlocked on this date."} />}
           </div>
           {nativeTheme ? <ViewAllAction
             ariaLabel="View all recent Steam achievements"
@@ -1383,7 +1403,7 @@ export function DeckySteamCompactProfile({
                 onCancel={onCancel}
                 {...targetProps({ kind: "game", gameId: game.gameId, ...(showStats ? { fromStats: true } : {}) })}
               />
-            )) : <EmptyListRow label={selectedActivityDay === undefined ? "No recently played games yet." : "No games with achievements on this date."} />}
+            )) : <EmptyListRow label={showStats ? t("qamStatsNoDailyGames") : selectedActivityDay === undefined ? "No recently played games yet." : "No games with achievements on this date."} />}
           </div>
           {nativeTheme ? <ViewAllAction
             ariaLabel="View all Steam games"

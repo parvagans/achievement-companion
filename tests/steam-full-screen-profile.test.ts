@@ -661,7 +661,7 @@ test("shared compact and full-screen loading mark keeps the provider icon while 
   assert.match(source, /knownProvider === "retroachievements"\s*\? retroAchievementsIconUrl/u);
 });
 
-test("Games footer moves directly between Profile and Activity without a Perfected tab", async () => {
+test("provider footer leaves Games and Settings to Quick Access", async () => {
   const [dashboardSource, completionSource, navigationSource, footerSource] = await Promise.all([
     readFile(new URL("../src/platform/decky/decky-steam-full-screen-games-dashboard.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/platform/decky/decky-full-screen-completion-progress-page.tsx", import.meta.url), "utf8"),
@@ -672,7 +672,8 @@ test("Games footer moves directly between Profile and Activity without a Perfect
   assert.match(dashboardSource, /onNextNavigationItem=\{onOpenActivity\}[\s\S]*onPreviousNavigationItem=\{onOpenProfile\}/u);
   assert.match(completionSource, /onNextNavigationItem=\{onOpenActivity\}[\s\S]*onPreviousNavigationItem=\{onOpenProfile\}/u);
   assert.doesNotMatch(footerSource, /\{ id: "perfected", label: "Perfected" \}/u);
-  assert.match(navigationSource, /<DeckyFullScreenCompletionProgressPage[\s\S]*onOpenProfile=\{\(\) => \{[\s\S]*buildFullScreenProfileRoute/u);
+  assert.match(navigationSource, /getProviderFullScreenSessionTabs\(providerId\)\s*\.filter\(tab => tab === "profile" \|\| tab === "activity"\)/u);
+  assert.doesNotMatch(navigationSource, /<DeckyFullScreenCompletionProgressPage/u);
 });
 
 test("provider full-screen tabs share one session while details retain route history", async () => {
@@ -689,11 +690,9 @@ test("provider full-screen tabs share one session while details retain route his
   assert.ok(sessionStart >= 0, "providers must render their footer tabs inside one session shell");
   assert.match(navigationSource, /type ProviderFullScreenSessionTab,[\s\S]*decky-steam-full-screen-session-navigation/u);
   assert.match(sessionSource, /onOpenProfile=\{\(\) => selectTab\("profile"\)\}/u);
-  assert.match(sessionSource, /onOpenActivity=\{\(\) => selectTab\("activity"\)\}/u);
-  assert.match(sessionSource, /providerId === STEAM_PROVIDER_ID \|\| providerId === RETROACHIEVEMENTS_PROVIDER_ID[\s\S]*selectTab\("settings"\)/u);
-  assert.match(sessionSource, /activeTab === "settings" && providerId === RETROACHIEVEMENTS_PROVIDER_ID[\s\S]*DeckyRetroAchievementsProviderSettingsPage/u);
+  assert.match(sessionSource, /onOpenAchievementHistory=\{\(\) => selectTab\("activity"\)\}/u);
+  assert.match(sessionSource, /onOpenSettings=\{\(\) => openQamSettings\(providerId\)\}/u);
   assert.doesNotMatch(sessionSource, /activeTab === "about"/u);
-  assert.match(sessionSource, /retroAchievementsSettingsRootRef[\s\S]*takeDeckySteamGamepadFocus\(firstControl\)/u);
   assert.match(sessionSource, /onBack=\{exitSession\}/u);
   assert.match(sessionSource, /resetDeckyProviderFullScreenSessionState\(providerId\);[\s\S]*onBack\(\);/u);
   assert.match(
@@ -701,15 +700,16 @@ test("provider full-screen tabs share one session while details retain route his
     /return \(\) => \{\s*unsubscribe\(\);[\s\S]*activeProviderFullScreenSessionId = undefined;[\s\S]*\};/u,
     "child-route unmounts must preserve the active provider tab",
   );
-  assert.match(sessionSource, /navigateToFullScreenGame\(providerId, gameId\)/u);
+  assert.match(sessionSource, /openQamGame\(profileProviderId, gameId\)/u);
   assert.match(sessionSource, /navigateToFullScreenAchievement\(providerId, gameId, achievementId\)/u);
   assert.doesNotMatch(sessionSource, /DeckyNavigation\.Navigate\(.*completion-progress/u);
   assert.doesNotMatch(sessionSource, /DeckyNavigation\.Navigate\(.*achievement-history/u);
   assert.doesNotMatch(sessionSource, /visitedTabs|display: activeTab/u);
-  assert.match(sessionSource, /activeTab === "profile"[\s\S]*activeTab === "games"[\s\S]*activeTab === "activity"[\s\S]*activeTab === "settings"/u);
+  assert.match(sessionSource, /activeTab === "profile"[\s\S]*activeTab === "activity"/u);
+  assert.doesNotMatch(sessionSource, /activeTab === "(games|settings)"/u);
   assert.match(sessionSource, /isActive=\{activeTab === "activity"\}/u);
   assert.match(sessionSource, /showSteamProfileFooter=\{false\}[\s\S]*activeNavigationItemId=\{activeTab\}/u);
-  assert.match(sessionSource, /activeTab === "games" \|\| activeTab === "activity"[\s\S]*secondaryActionLabel: "Top"[\s\S]*jumpDeckySteamProfileTabToTop/u);
+  assert.match(sessionSource, /activeTab === "activity"[\s\S]*secondaryActionLabel: "Top"[\s\S]*jumpDeckySteamProfileTabToTop/u);
   assert.match(footerSource, /DECKY_FULLSCREEN_FOOTER_TOP_BUTTON[\s\S]*onSecondaryActionRef\.current\(ownerWindow\.document\)/u);
   assert.equal(
     (sessionSource.match(/<DeckyFullScreenFooterOverlay/gu) ?? []).length,
@@ -749,14 +749,13 @@ test("compact dashboard Profile navigation uses the native route before closing 
   );
 });
 
-test("Steam settings keep account, activity, and data controls in one scroll pane", async () => {
-  const [source, updateSource, footerSource, navigationSource, generalSource, appearanceSource, controlsSource] = await Promise.all([
+test("Steam settings keep their activity and data controls available in Quick Access", async () => {
+  const [source, updateSource, footerSource, navigationSource, appearanceSource, controlsSource] = await Promise.all([
     readFile(new URL("../src/platform/decky/decky-full-screen-settings-page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/platform/decky/decky-update-settings-panel.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/platform/decky/decky-full-screen-footer-overlay.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/platform/decky/decky-navigation.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../src/platform/decky/decky-full-screen-about-page.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../src/platform/decky/decky-shared-appearance-settings.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/platform/decky/decky-plugin-settings-modal.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/platform/decky/decky-settings-controls.tsx", import.meta.url), "utf8"),
   ]);
 
@@ -778,20 +777,15 @@ test("Steam settings keep account, activity, and data controls in one scroll pan
   assert.match(source, /useDeckyFullscreenOnScreenKeyboardLifecycle\(pageRef\)/u);
   assert.match(source, /handleDeckySettingsDirection\(pageRef\.current, event\)/u);
   assert.match(source, /showSteamProfileFooter \|\| reserveSteamProfileFooter \? 50 : 10/u);
-  assert.match(navigationSource, /<DeckyFullScreenSettingsPage[\s\S]*reserveSteamProfileFooter/u);
-  assert.match(navigationSource, /const openGeneralSettings = \(\): void => \{[\s\S]*nextFullScreenSettingsProvider = "about";[\s\S]*DeckyNavigation\.Navigate\(buildDeckyFullScreenSettingsRoute\(\)\)/u);
-  assert.match(navigationSource, /onOpenGeneralSettings=\{openGeneralSettings\}/u);
+  assert.match(navigationSource, /onOpenSettings=\{\(\) => openQamSettings\(providerId\)\}/u);
+  assert.doesNotMatch(navigationSource, /<DeckyFullScreenSettingsPage/u);
   assert.match(source, /<DeckySettingsGeneralLink onOpen=\{onOpenGeneralSettings\}/u);
   assert.match(controlsSource, /data-settings-general-link="true"/u);
   assert.match(controlsSource, /<Toggle value=\{checked\} onChange=\{onChange\}/u);
   assert.match(source, /if \(native\) return <ToggleField[\s\S]*return <DeckySettingsToggleRow/u);
   assert.match(updateSource, /if \(compact\) return <DeckyAppearanceSettingsRow[^>]*>\s*<ToggleField[\s\S]*return <DeckySettingsToggleRow/u);
   assert.match(updateSource, /if \(compact \|\| native\) return <ButtonItem/u);
-  assert.doesNotMatch(appearanceSource, /ToggleField/u);
-
-  assert.match(navigationSource, /id: "about", label: "General"/u);
-  assert.match(generalSource, /DeckySharedAppearanceSettings[\s\S]*DeckyUpdateSettingsPanel[\s\S]*AboutLink title="Changelog"/u);
-  assert.match(generalSource, /addEventListener\("popstate", restore\)[\s\S]*addEventListener\("visibilitychange", restore\)/u);
+  assert.match(appearanceSource, /section === "updates" && <DeckyUpdateSettingsPanel compact native/u);
   assert.match(appearanceSource, /showGamePageAchievementBadge[\s\S]*gamePageAchievementBadgeStyle[\s\S]*gamePageAchievementBadgeSize[\s\S]*gamePageAchievementBadgePosition/u);
   assert.match(appearanceSource, /gamePageAchievementBadgeStyle === "classic"/u);
   assert.match(updateSource, /automaticUpdateChecks[\s\S]*qamCheckUpdates[\s\S]*DEVELOPER UPDATES/u);
@@ -818,37 +812,23 @@ test("full-screen text entry yields the first B to Steam, then returns normal Ba
   assert.equal(consumeDeckyFullscreenTransientCancel({} as Event, document), false);
 });
 
-test("QAM Provider Settings uses RA, Steam, General footer tabs without shrinking settings under the keyboard", async () => {
-  const [navigationSource, steamSource, retroSource, credentialsSource] = await Promise.all([
+test("QAM Provider Settings uses the shared native dialog for Steam and RetroAchievements", async () => {
+  const [navigationSource, providerSettings, retroSource, credentialsSource] = await Promise.all([
     readFile(new URL("../src/platform/decky/decky-navigation.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../src/platform/decky/decky-full-screen-settings-page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/platform/decky/decky-native-provider-settings-modal.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/platform/decky/providers/retroachievements/provider-settings-page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/platform/decky/providers/retroachievements/credentials-form.tsx", import.meta.url), "utf8"),
   ]);
 
-  assert.match(navigationSource, /type ProviderSettingsTab = "retroachievements" \| "steam"/u);
-  assert.match(navigationSource, /id: "retroachievements", label: "RetroAchievements"[\s\S]*id: "steam", label: "Steam"[\s\S]*id: "about", label: "General"/u);
-  assert.match(navigationSource, /type ProviderSettingsFooterTab = ProviderSettingsTab \| "about"/u);
-  assert.match(navigationSource, /let nextFullScreenSettingsProvider: ProviderSettingsFooterTab = "retroachievements"/u);
-  assert.match(navigationSource, /const initialProvider = nextFullScreenSettingsProvider[\s\S]*nextFullScreenSettingsProvider = "retroachievements"[\s\S]*return initialProvider/u);
-  assert.match(navigationSource, /nextFullScreenSettingsProvider = target\.providerId === STEAM_PROVIDER_ID[\s\S]*\? "steam"[\s\S]*: "retroachievements"/u);
-  assert.match(navigationSource, /useDeckyFullscreenOnScreenKeyboardLifecycle\(keyboardAnchorRef\)/u);
-  assert.match(navigationSource, /reserveSteamProfileFooter[\s\S]*inProviderSwitcher[\s\S]*<DeckyFullScreenFooterOverlay/u);
-  assert.match(
-    navigationSource,
-    /activeProvider === "about" \? <DeckyFullScreenAboutPage onOpenExternalUrl=\{\(url\) => \{[\s\S]*nextFullScreenSettingsProvider = "about";[\s\S]*DeckyNavigation\.NavigateToExternalWeb\(url\);[\s\S]*\}\} \/>/u,
-  );
-  assert.match(navigationSource, /activeNavigationItemId=\{activeProvider\}[\s\S]*onPreviousNavigationItem=\{\(\) => selectFooterTab[\s\S]*onNextNavigationItem=\{\(\) => selectFooterTab/u);
-  assert.match(steamSource, /height: pageHeight \?\? "100vh", flexShrink: 0/u);
-  assert.match(retroSource, /!inProviderSwitcher \? <PanelSection title="Navigation">/u);
-  assert.match(retroSource, /inProviderSwitcher \? 62 : 12/u);
-  assert.match(retroSource, /height: viewportHeight \?\? "100vh"[\s\S]*overflow: "hidden"/u);
-  assert.match(retroSource, /<DeckySettingsSection themeVariant="ra"><div style=\{\{ \.\.\.settingsScrollStyle, display: "flex", flexDirection: "column" \}\}>/u);
+  assert.match(navigationSource, /openDeckyNativeProviderSettingsModal\(\{ settingsProviders: \[providerId\] \}\)/u);
+  assert.match(providerSettings, /<DeckyModalTabs[\s\S]*settingsProviders\.includes\(data\)/u);
+  assert.match(providerSettings, /embeddedAdvanced[\s\S]*<DeckyRetroAchievementsProviderSettingsPage embeddedAdvanced/u);
+  assert.match(providerSettings, /viewportSafe: true,\s*fitSteamContent: true/u);
   assert.match(retroSource, /useSharedFullscreenFooter=\{inProviderSwitcher\}/u);
   assert.match(credentialsSource, /useSharedFullscreenFooter\) markDeckyFullscreenOnScreenKeyboardOpen\(event\.currentTarget\.ownerDocument\)/u);
 });
 
-test("update notifications open the General tab of shared Provider Settings", async () => {
+test("update notifications open Plugin Settings directly on Updates", async () => {
   const [indexSource, navigationSource] = await Promise.all([
     readFile(new URL("../src/index.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/platform/decky/decky-navigation.tsx", import.meta.url), "utf8"),
@@ -857,11 +837,7 @@ test("update notifications open the General tab of shared Provider Settings", as
   assert.match(indexSource, /initializeDeckyUpdateSystem\(openDeckyUpdatesFromNotification\)/u);
   assert.match(
     navigationSource,
-    /export function openDeckyUpdatesFromNotification\(\): void \{[\s\S]*if \(selectActiveFullScreenSettingsTab !== undefined\) \{[\s\S]*selectActiveFullScreenSettingsTab\("about"\);[\s\S]*return;[\s\S]*nextFullScreenSettingsProvider = "about";[\s\S]*DeckyNavigation\.Navigate\(buildDeckyFullScreenSettingsRoute\(\)\);/u,
-  );
-  assert.match(
-    navigationSource,
-    /selectActiveFullScreenSettingsTab = selectFooterTab;[\s\S]*selectActiveFullScreenSettingsTab = undefined;/u,
+    /export function openDeckyUpdatesFromNotification\(\): void \{\s*openDeckyPluginSettingsModal\(\{ initialSection: "updates" \}\);/u,
   );
 });
 

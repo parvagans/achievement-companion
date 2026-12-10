@@ -12,35 +12,19 @@ import {
   type RefCallback,
 } from "react";
 import {
-  DropdownItem,
   Focusable,
   Navigation as DeckyNavigation,
   NavEntryPositionPreferences,
   PanelSection,
   PanelSectionRow,
-  ToggleField,
 } from "@decky/ui";
 import {
   ACHIEVEMENT_CLIPS_AVAILABLE,
-  GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_OPTIONS,
-  GAME_PAGE_ACHIEVEMENT_BADGE_POSITION_OPTIONS,
-  GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_OPTIONS,
-  GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_OPTIONS,
-  GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS,
-  NATIVE_STEAM_LANGUAGE_OPTIONS,
-  type NativeSteamLanguage,
-  type GamePageUpNextPreview,
-  type AchievementCompanionSettings,
-  ACHIEVEMENT_COMPANION_THEME_OPTIONS,
   type AchievementCompanionTheme,
-  type GamePageAchievementBadgeColor,
-  type GamePageAchievementBadgeColors,
-  type GamePageAchievementBadgePosition,
-  type GamePageAchievementBadgeSize,
-  type GamePageAchievementBadgeStyle,
 } from "@core/settings";
 import type { ResourceState } from "@core/cache";
 import type { DashboardSnapshot, GameDetailSnapshot, ProviderId } from "@core/domain";
+import type { DashboardRefreshProgressEvent } from "@core/services";
 import { PlaceholderState } from "@ui/PlaceholderState";
 import { createDeckyNavigationPort } from "./decky-navigation";
 import { deckyDiagnosticLogger } from "./decky-diagnostic-logger";
@@ -60,6 +44,7 @@ import {
   loadDeckyGameDetailState,
   loadDeckySteamHuntersProfileStateForFullScreenEntry,
   startDeckyProviderProfileDataSession,
+  subscribeToDeckyDashboardProgress,
 } from "./decky-app-services";
 import { DeckyAchievementDetailView } from "./decky-achievement-detail-view";
 import { openDeckyAchievementDetailModal } from "./decky-achievement-detail-modal";
@@ -78,27 +63,18 @@ import {
 import { readDeckyCompactGameOverviewState } from "./decky-compact-game-overview-state";
 import { requestDeckyCompactFocusRestore } from "./decky-compact-focus-restore";
 import { DeckyDashboardView } from "./decky-dashboard-view";
-import { useDeckyCompactDropdownPopupGuard } from "./decky-compact-dropdown-popup-guard";
 import { DeckyCompactLoadingState } from "./decky-compact-loading-state";
 import { DeckyGameDetailView } from "./decky-game-detail-view";
+import { DeckyQamGame, DeckyQamGameAchievement } from "./decky-qam-game";
+import { DeckyQamAllGames, resetDeckyQamAllGamesState } from "./decky-qam-all-games";
+import { DeckyQamFailureState, DeckyQamInlineSync, DeckyQamResourceScreen } from "./decky-qam-states";
 import { DeckyFocusStyles } from "./decky-focus-styles";
 import { shouldRefreshDashboardOnEntry } from "./dashboard-refresh";
 import { useRetroAchievementsConnectionState } from "./providers/retroachievements/connection";
 import { useSteamConnectionState } from "./providers/steam/connection";
-import { readDeckySettings, saveDeckySettings, useDeckySettings } from "./decky-settings";
-import { DeckyEmulatorToastSettingsDisclosure } from "./decky-emulator-toast-settings";
+import { readDeckySettings, useDeckySettings } from "./decky-settings";
 import { DeckyAchievementClipsButton, DeckyAchievementClipSettings } from "./decky-achievement-clips-menu";
-import { nativeSteamText as t, type NativeSteamMessage } from "./native-localization";
-import { DeckyAppearanceSettingsDisclosure, DeckyAppearanceSettingsRow, renderAppearanceDropdownValue } from "./decky-appearance-settings-row";
-import { DeckyResetAppearanceButton } from "./decky-reset-appearance-button";
-import {
-  readDeckyThemeSettingsExpanded,
-  writeDeckyThemeSettingsExpanded,
-  readDeckyGamePageBadgeSettingsExpanded,
-  writeDeckyGamePageBadgeSettingsExpanded,
-  readDeckyLanguageSettingsExpanded,
-  writeDeckyLanguageSettingsExpanded,
-} from "./decky-provider-menu-session-state";
+import { nativeSteamText as t } from "./native-localization";
 import {
   DeckyCompactPillActionGroup,
   DeckyCompactPillActionItem,
@@ -152,9 +128,7 @@ import {
   requestDeckyProviderInitialFocus,
   shouldRequestDeckyProviderInitialFocus,
 } from "./decky-provider-initial-focus";
-import { steamTheme } from "./steam-theme";
-import { DeckyUpdateSettingsPanel } from "./decky-update-settings-panel";
-import { DeckyNativeProviderMenuButton, NATIVE_QAM_FIELD_INDENT } from "./decky-native-provider-menu-button";
+import { DeckyNativeProviderMenuButton } from "./decky-native-provider-menu-button";
 import { DeckyNativeProviderMenuPage } from "./decky-native-provider-menu-page";
 import { DeckyQamMenuDivider, DeckyQamProviderGroup, DeckyQamProviderMenuRow, DeckyQamProviderMenuStyles } from "./decky-qam-provider-menu-row";
 import { useDeckyResponsiveSurface } from "./decky-responsive-surface";
@@ -162,13 +136,12 @@ import { PsnPlayStationSymbol } from "./providers/playstation/shortcut-controls"
 import { loadPsnAccountStatus, psnNeedsReconnect, readPsnAccount, subscribePsnAccount } from "./providers/playstation/library";
 import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
 import { openDeckyNativeProviderSettingsModal, type SettingsProvider } from "./decky-native-provider-settings-modal";
-import { DeckyModalScroll } from "./decky-modal-scroll";
-import { openDeckyStandardModal } from "./decky-standard-modal";
+import { openDeckyPluginSettingsModal } from "./decky-plugin-settings-modal";
 import { achievementCompanionThemeUsesDarkText } from "./decky-theme-palette";
-import { getDeckyGamePageAchievementBadgeColorPreview } from "./decky-game-page-achievement-badge-colors";
 import githubInvertocatBlackUrl from "./assets/brand/github-invertocat-black.svg";
 import githubInvertocatWhiteUrl from "./assets/brand/github-invertocat-white.svg";
 import kofiSymbolUrl from "./assets/brand/kofi-symbol.svg";
+import infoIconUrl from "./assets/info.svg";
 interface SteamLibraryScanActionState {
   readonly status: "idle" | "scanning" | "success" | "error";
   readonly message?: string;
@@ -181,104 +154,8 @@ function openDeckyLatestRelease(): void {
   DeckyNavigation.NavigateToExternalWeb(`${ACHIEVEMENT_COMPANION_GITHUB_URL}/releases/latest`);
 }
 
-const ACHIEVEMENT_COMPANION_THEME_DROPDOWN_OPTIONS = [
-  { data: "ac-arcade", label: "Arcade" },
-  { data: "ac-aurora", label: "Aurora" },
-  { data: "ac-blue", label: "Blue (Default)" },
-  { data: "ac-carbon", label: "Carbon" },
-  // Temporarily hidden; palette and saved-setting support remain available.
-  // { data: "ac-dune", label: "Dune" },
-  { data: "ac-ember", label: "Ember" },
-  { data: "ac-galaxy", label: "Galaxy" },
-  { data: "ac-grove", label: "Grove" },
-  { data: "ac-halloween", label: "Halloween" },
-  { data: "ac-neon", label: "Neon" },
-  { data: "ac-onyx", label: "Onyx" },
-  { data: "ac-paper", label: "Paper" },
-  // { data: "ac-pocket-lcd", label: "Pocket LCD" },
-  { data: "ac-ra-classic", label: "RA Classic" },
-  { data: "ac-rosewood", label: "Rosewood" },
-  { data: "ac-solarized", label: "Solarized" },
-  { data: "ac-steam", label: "Steam" },
-  // { data: "ac-steam-decky", label: "Steam/Decky" },
-  { data: "ac-terminal", label: "Terminal" },
-  { data: "ac-velvet", label: "Velvet" },
-];
-
-const GAME_PAGE_ACHIEVEMENT_BADGE_POSITION_LABELS: Readonly<
-  Record<GamePageAchievementBadgePosition, NativeSteamMessage>
-> = {
-  "top-left": "emulatorToastTopLeft",
-  "top-center": "emulatorToastTopCenter",
-  "top-right": "emulatorToastTopRight",
-  "bottom-left": "emulatorToastBottomLeft",
-  "bottom-center": "emulatorToastBottomCenter",
-  "bottom-right": "emulatorToastBottomRight",
-};
-
-const GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_LABELS: Record<GamePageAchievementBadgeSize, NativeSteamMessage> = {
-  small: "emulatorToastSmall", medium: "emulatorToastMedium", large: "emulatorToastLarge",
-};
-const GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_LABELS: Record<GamePageAchievementBadgeStyle, NativeSteamMessage> = {
-  classic: "qamClassic", minimal: "qamMinimal",
-};
-
-const GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_LABELS: Readonly<
-  Record<GamePageAchievementBadgeColor, NativeSteamMessage>
-> = {
-  purple: "qamPurple",
-  blue: "qamBlue",
-  green: "qamGreen",
-  gray: "qamGray",
-  cyan: "qamCyan",
-  gold: "gradeGold",
-  red: "qamRed",
-};
-
-function renderGamePageAchievementBadgeColorOptionLabel(
-  color: GamePageAchievementBadgeColor,
-): ReactNode {
-  return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-      <span
-        aria-hidden="true"
-        style={{
-          width: 12,
-          height: 12,
-          flex: "0 0 12px",
-          border: "1px solid rgba(255,255,255,.76)",
-          borderRadius: 999,
-          background: getDeckyGamePageAchievementBadgeColorPreview(color),
-          boxShadow: `0 0 7px ${getDeckyGamePageAchievementBadgeColorPreview(color)}`,
-        }}
-      />
-      <span>{t(GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_LABELS[color])}</span>
-    </span>
-  );
-}
-
-function isGamePageAchievementBadgePosition(value: unknown): value is GamePageAchievementBadgePosition {
-  return (
-    typeof value === "string" &&
-    GAME_PAGE_ACHIEVEMENT_BADGE_POSITION_OPTIONS.includes(value as GamePageAchievementBadgePosition)
-  );
-}
-
-function isGamePageAchievementBadgeSize(value: unknown): value is GamePageAchievementBadgeSize {
-  return typeof value === "string" &&
-    GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_OPTIONS.includes(value as GamePageAchievementBadgeSize);
-}
-
-function isGamePageAchievementBadgeStyle(value: unknown): value is GamePageAchievementBadgeStyle {
-  return typeof value === "string" &&
-    GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_OPTIONS.includes(value as GamePageAchievementBadgeStyle);
-}
-
-function isGamePageAchievementBadgeColor(value: unknown): value is GamePageAchievementBadgeColor {
-  return (
-    typeof value === "string" &&
-    GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_OPTIONS.includes(value as GamePageAchievementBadgeColor)
-  );
+function openDeckyIssueTracker(): void {
+  DeckyNavigation.NavigateToExternalWeb(`${ACHIEVEMENT_COMPANION_GITHUB_URL}/issues`);
 }
 
 function getChooserActionRowStyle(): CSSProperties {
@@ -303,280 +180,11 @@ function getChooserPillGroupStyle(): CSSProperties {
   };
 }
 
-function PluginSettingsModalContent(): JSX.Element {
-  const settings = useDeckySettings();
-  return <DeckyModalScroll kind="plugin-settings">
-    <PanelSection>
-      <DeckyAppearanceSettingsDisclosure native label={t("qamThemeSettings")}
-        readExpanded={readDeckyThemeSettingsExpanded} writeExpanded={writeDeckyThemeSettingsExpanded}>
-        <ThemeDropdown selectedTheme={settings.theme} native />
-        <DeckyResetAppearanceButton compact native />
-      </DeckyAppearanceSettingsDisclosure>
-      <DeckyAppearanceSettingsDisclosure native label={t("qamBadgeSettings")}
-        readExpanded={readDeckyGamePageBadgeSettingsExpanded} writeExpanded={writeDeckyGamePageBadgeSettingsExpanded}>
-        <GamePageBadgeSettingsFields settings={settings} native />
-      </DeckyAppearanceSettingsDisclosure>
-      <DeckyEmulatorToastSettingsDisclosure settings={settings} native />
-      {ACHIEVEMENT_CLIPS_AVAILABLE && <DeckyAchievementClipSettings preferences={settings.achievementClips} native />}
-      <NativeSteamLanguageSettings value={settings.nativeSteamLanguage} native />
-    </PanelSection>
-    <PanelSection title={t("qamUpdates")}><DeckyUpdateSettingsPanel compact native /></PanelSection>
-  </DeckyModalScroll>;
-}
-
 function QamSettingsMenuIcon(): JSX.Element {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M10 3h4l.6 2.4 2 .9 2.2-1.2 2 3.5-1.7 1.8v2.3l1.7 1.8-2 3.5-2.2-1.2-2 .9L14 21h-4l-.6-2.4-2-.9-2.2 1.2-2-3.5 1.7-1.8v-2.3L3.2 9.5l2-3.5 2.2 1.2 2-.9Z" />
     <circle cx="12" cy="12" r="3" />
   </svg>;
-}
-
-const nativeSteamLanguageLabels: Record<Exclude<NativeSteamLanguage, "auto">, string> = {
-  en: "English",
-  de: "Deutsch",
-  es: "Español",
-  pl: "Polski",
-  ru: "Русский",
-};
-
-function NativeSteamLanguageDropdown({ value, native = false }: {
-  readonly value: NativeSteamLanguage;
-  readonly native?: boolean;
-}): JSX.Element {
-  const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
-  return <DeckyAppearanceSettingsRow native={native} hint={t("qamLanguageHelp")}>
-    <DropdownItem
-      {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
-      layout="inline"
-      bottomSeparator={native ? "standard" : "none"}
-      childrenContainerWidth="max"
-      label={t("qamLanguage")}
-      selectedOption={value}
-      menuLabel={t("qamLanguage")}
-      onMenuWillOpen={openGuardedMenu}
-      rgOptions={NATIVE_STEAM_LANGUAGE_OPTIONS.map((data) => ({ data, label: data === "auto" ? t("qamFollowSteam") : nativeSteamLanguageLabels[data] }))}
-      onChange={({ data }) => {
-        const nativeSteamLanguage = NATIVE_STEAM_LANGUAGE_OPTIONS.find((option) => option === data);
-        if (nativeSteamLanguage !== undefined && nativeSteamLanguage !== value) {
-          void saveDeckySettings({ ...readDeckySettings(), nativeSteamLanguage });
-        }
-      }}
-    />
-  </DeckyAppearanceSettingsRow>;
-}
-
-function NativeSteamLanguageSettings({ value, native = false }: {
-  readonly value: NativeSteamLanguage;
-  readonly native?: boolean;
-}): JSX.Element {
-  return <DeckyAppearanceSettingsDisclosure label={t("qamLanguage")} native={native}
-    readExpanded={readDeckyLanguageSettingsExpanded} writeExpanded={writeDeckyLanguageSettingsExpanded}>
-    <NativeSteamLanguageDropdown value={value} native={native} />
-  </DeckyAppearanceSettingsDisclosure>;
-}
-
-function GamePageUpNextDisplayDropdown({ mode, disabled, setting, label, native = false }: {
-  readonly native?: boolean;
-  readonly mode: GamePageUpNextPreview; readonly disabled: boolean;
-  readonly setting: "gamePageUpNextPreview" | "gamePageUpNextDescription"; readonly label: string;
-}): JSX.Element {
-  const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
-  const description = t(setting === "gamePageUpNextPreview" ? "qamUpNextHelp" : "qamAchievementDescriptionHelp");
-  return <DeckyAppearanceSettingsRow native={native} hint={native ? undefined : description}><DropdownItem
-      {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
-      layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
-    label={native ? label : <span style={getGamePageBadgeLabelStyle(disabled)}>{label}</span>}
-    {...(native ? { description } : {})}
-    disabled={disabled} selectedOption={mode} menuLabel={label} onMenuWillOpen={openGuardedMenu}
-    rgOptions={GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS.map((data) => ({ data, label: t(data === "focus" ? "qamOnFocus" : data === "always" ? "qamAlwaysShow" : "qamHidden") }))}
-    onChange={(option) => { if (GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS.includes(option.data as GamePageUpNextPreview)) void saveDeckySettings({ ...readDeckySettings(), [setting]: option.data as GamePageUpNextPreview }); }}
-  /></DeckyAppearanceSettingsRow>;
-}
-
-function GamePageBadgeStyleDropdown({
-  selectedStyle,
-  disabled,
-  onChange,
-  native = false,
-}: {
-  readonly native?: boolean;
-  readonly selectedStyle: GamePageAchievementBadgeStyle;
-  readonly disabled: boolean;
-  readonly onChange: (style: GamePageAchievementBadgeStyle) => void;
-}): JSX.Element {
-  const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
-  return (
-    <DeckyAppearanceSettingsRow native={native}>
-      <DropdownItem
-        {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
-        layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
-        label={native ? t("qamBadgeStyle") : <span style={getGamePageBadgeLabelStyle(disabled)}>{t("qamBadgeStyle")}</span>}
-        disabled={disabled}
-        menuLabel={t("qamBadgeStyleMenu")}
-        onMenuWillOpen={openGuardedMenu}
-        rgOptions={GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_OPTIONS.map(data => ({ data, label: t(GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_LABELS[data]) }))}
-        selectedOption={selectedStyle}
-        onChange={(option) => {
-          if (isGamePageAchievementBadgeStyle(option.data)) onChange(option.data);
-        }}
-      />
-    </DeckyAppearanceSettingsRow>
-  );
-}
-
-function GamePageBadgeSizeDropdown({
-  selectedSize,
-  disabled,
-  onChange,
-  native = false,
-}: {
-  readonly native?: boolean;
-  readonly selectedSize: GamePageAchievementBadgeSize;
-  readonly disabled: boolean;
-  readonly onChange: (size: GamePageAchievementBadgeSize) => void;
-}): JSX.Element {
-  const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
-  return (
-    <DeckyAppearanceSettingsRow native={native}>
-      <DropdownItem
-        {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
-        layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
-        label={native ? t("qamBadgeSize") : <span style={getGamePageBadgeLabelStyle(disabled)}>{t("qamBadgeSize")}</span>}
-        disabled={disabled}
-        menuLabel={t("qamBadgeSizeMenu")}
-        onMenuWillOpen={openGuardedMenu}
-        rgOptions={GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_OPTIONS.map(data => ({ data, label: t(GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_LABELS[data]) }))}
-        selectedOption={selectedSize}
-        onChange={(option) => {
-          if (isGamePageAchievementBadgeSize(option.data)) onChange(option.data);
-        }}
-      />
-    </DeckyAppearanceSettingsRow>
-  );
-}
-
-function ThemeDropdown({ selectedTheme, native = false, onThemeSaved }: {
-  readonly selectedTheme: AchievementCompanionTheme;
-  readonly native?: boolean;
-  readonly onThemeSaved?: (theme: AchievementCompanionTheme) => void;
-}): JSX.Element {
-  const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
-  return (
-    <DeckyAppearanceSettingsRow native={native}><DropdownItem
-      {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
-      layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
-      label={native ? t("qamTheme") : <span style={getGamePageBadgeLabelStyle()}>{t("qamTheme")}</span>}
-      menuLabel={t("qamThemeMenu")}
-      onMenuWillOpen={openGuardedMenu}
-      rgOptions={ACHIEVEMENT_COMPANION_THEME_DROPDOWN_OPTIONS.map(option =>
-        option.data === "ac-blue" ? { ...option, label: t("qamThemeBlue") } : option)}
-      selectedOption={selectedTheme}
-      onChange={async ({ data }) => {
-        const theme = data as AchievementCompanionTheme;
-        if (!ACHIEVEMENT_COMPANION_THEME_OPTIONS.some((option) => option === theme)) return;
-        if (await saveDeckySettings({ ...readDeckySettings(), theme })) onThemeSaved?.(theme);
-      }}
-    /></DeckyAppearanceSettingsRow>
-  );
-}
-
-function getGamePageBadgeLabelStyle(disabled = false): CSSProperties {
-  return {
-    color: disabled ? steamTheme.color.textMuted : steamTheme.color.textPrimary,
-    opacity: disabled ? 0.58 : 1,
-    fontSize: "0.9em",
-    fontWeight: 700,
-    lineHeight: 1.2,
-  };
-}
-
-function GamePageBadgePositionDropdown({
-  selectedPosition,
-  disabled,
-  onChange,
-  native = false,
-}: {
-  readonly native?: boolean;
-  readonly selectedPosition: GamePageAchievementBadgePosition;
-  readonly disabled: boolean;
-  readonly onChange: (position: GamePageAchievementBadgePosition) => void;
-}): JSX.Element {
-  const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
-
-  return (
-    <DeckyAppearanceSettingsRow native={native}>
-      <DropdownItem
-        {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
-        layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
-        label={native ? t("qamBadgePosition") : <span style={getGamePageBadgeLabelStyle(disabled)}>{t("qamBadgePosition")}</span>}
-        disabled={disabled}
-        menuLabel={t("qamBadgePositionMenu")}
-        onMenuWillOpen={openGuardedMenu}
-        rgOptions={GAME_PAGE_ACHIEVEMENT_BADGE_POSITION_OPTIONS.map(data => ({ data, label: t(GAME_PAGE_ACHIEVEMENT_BADGE_POSITION_LABELS[data]) }))}
-        selectedOption={selectedPosition}
-        onChange={(option) => {
-          if (isGamePageAchievementBadgePosition(option.data)) {
-            onChange(option.data);
-          }
-        }}
-      />
-    </DeckyAppearanceSettingsRow>
-  );
-}
-
-function GamePageBadgeColorDropdown({
-  label,
-  description,
-  selectedColor,
-  disabled,
-  onChange,
-  native = false,
-}: {
-  readonly native?: boolean;
-  readonly label: string;
-  readonly description: string;
-  readonly selectedColor: GamePageAchievementBadgeColor;
-  readonly disabled: boolean;
-  readonly onChange: (color: GamePageAchievementBadgeColor) => void;
-}): JSX.Element {
-  const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
-
-  return (
-    <DeckyAppearanceSettingsRow native={native} hint={native ? undefined : description}>
-      <DropdownItem
-        {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
-        layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
-        label={native ? label : <span style={getGamePageBadgeLabelStyle(disabled)}>{label}</span>}
-        {...(native ? { description } : {})}
-        disabled={disabled}
-        menuLabel={t("qamBadgeColorMenu", { label })}
-        onMenuWillOpen={openGuardedMenu}
-        rgOptions={GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_OPTIONS.map(data => ({
-          data, label: native ? t(GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_LABELS[data]) : renderGamePageAchievementBadgeColorOptionLabel(data),
-        }))}
-        selectedOption={selectedColor}
-        onChange={(option) => {
-          if (isGamePageAchievementBadgeColor(option.data)) {
-            onChange(option.data);
-          }
-        }}
-      />
-    </DeckyAppearanceSettingsRow>
-  );
-}
-
-function saveGamePageAchievementBadgeColor(
-  status: keyof GamePageAchievementBadgeColors,
-  color: GamePageAchievementBadgeColor,
-): void {
-  const currentSettings = readDeckySettings();
-  void saveDeckySettings({
-    ...currentSettings,
-    gamePageAchievementBadgeColors: {
-      ...currentSettings.gamePageAchievementBadgeColors,
-      [status]: color,
-    },
-  });
 }
 
 function ProviderLauncherCard({
@@ -632,6 +240,8 @@ function QamSupportActions({ theme }: { readonly theme: AchievementCompanionThem
       onSelect={() => DeckyNavigation.NavigateToExternalWeb(ACHIEVEMENT_COMPANION_GITHUB_URL)} />
     <DeckyQamProviderMenuRow link label={t("qamSupportKoFi")} icon={<img alt="" src={kofiSymbolUrl} />}
       onSelect={() => DeckyNavigation.NavigateToExternalWeb(ACHIEVEMENT_COMPANION_KOFI_URL)} />
+    <DeckyQamProviderMenuRow link label={t("qamReportIssue")} icon={<img alt="" src={infoIconUrl} />} onSelect={openDeckyIssueTracker} />
+    <div style={{ padding: "4px 10px", fontSize: 13, overflowWrap: "anywhere" }}>{t("qamSupportContact")}</div>
   </>;
 }
 
@@ -689,6 +299,13 @@ function isRenderableGameDetailState(
   return (state.status === "success" || state.status === "stale") && state.data !== undefined;
 }
 
+function openQamAccount(provider: "steam" | "retroachievements", target: HTMLDivElement): void {
+  openDeckyNativeProviderSettingsModal({
+    initialProvider: provider,
+    onClose: () => requestDeckySteamGamepadFocusAfterMount(target),
+  });
+}
+
 function DashboardScreen({
   providerId,
   onOpenGameDetail,
@@ -719,17 +336,28 @@ function DashboardScreen({
   readonly onCloseRetroAchievementsCompactSettings: () => void;
 }): JSX.Element {
   const settings = useDeckySettings();
+  const qamHome = settings.theme !== "ac-steam-decky" && (providerId === "steam" || providerId === "retroachievements");
+  const providerName = providerId === "steam" ? "Steam" : "RetroAchievements";
   const providerConfig = useDeckyProviderConfig(providerId);
   const retroAchievementsConnectionState = useRetroAchievementsConnectionState();
   const steamConnectionState = useSteamConnectionState();
   const [dashboardRefreshNonce, setDashboardRefreshNonce] = useState(0);
+  const [dashboardProgress, setDashboardProgress] = useState<number>();
+  useEffect(() => {
+    if (!qamHome) return;
+    const finished = new Set<DashboardRefreshProgressEvent["stepId"]>();
+    setDashboardProgress(undefined);
+    return subscribeToDeckyDashboardProgress(providerId, ({ stepId, status }) => {
+      if (status === "complete") finished.add(stepId);
+      setDashboardProgress(finished.size);
+    });
+  }, [providerId, qamHome, dashboardRefreshNonce]);
+  const progress = dashboardProgress === undefined ? undefined : { count: dashboardProgress, total: 4 };
   const [steamLibraryScanState, setSteamLibraryScanState] = useState<SteamLibraryScanActionState>({
     status: "idle",
   });
-  // A compact Steam visit mirrors the full-screen profile's fresh account
-  // boundary. Cached dashboard data remains available to other surfaces, but
-  // this view waits for Steam and, when enabled, the personal SteamHunters
-  // lookup to settle before showing the profile.
+  // Keep the existing fresh-account check when entering Steam from Quick Access.
+  // The custom Home can render cached profile data while the check finishes.
   const initialProviderRefresh = useRef<boolean | undefined>(undefined);
   if (initialProviderRefresh.current === undefined) {
     initialProviderRefresh.current = providerId === STEAM_PROVIDER_ID
@@ -791,7 +419,7 @@ function DashboardScreen({
   );
   const initialDashboardState = readDeckyCompactDashboardState(providerId)
     ?? (providerId === "retroachievements" ? getDeckyDashboardStateForFullScreenEntryInitial(providerId) : initialDeckyBootstrapState);
-  const state = useAsyncResourceState(dashboardLoader, initialDashboardState);
+  const state = useAsyncResourceState(dashboardLoader, initialDashboardState, qamHome);
   const activityCalendarLoader = useMemo(
     () => () => {
       activityCalendarForceRefreshNextLoad.current = false;
@@ -930,9 +558,22 @@ function DashboardScreen({
             : "Scan full Steam library"
       : undefined;
 
-  return isRenderableDashboardState(visibleState) && !isCompactProfileLoading ? (
+  const connection = providerId === "steam" ? steamConnectionState.status : retroAchievementsConnectionState.status;
+  const accountIssue = connection === "privacy-restricted" ? "privacy"
+    : connection === "authentication-required" || connection === "account-invalid" ? "auth" : undefined;
+  const retryProfile = (): void => requestDashboardReload(true);
+  const notice = qamHome && isRenderableDashboardState(visibleState) ? state.isRefreshing
+    ? progress !== undefined || dashboardRefreshNonce > 0
+      ? <DeckyQamInlineSync title={t("qamStateSyncing", { provider: providerName })} progress={progress} />
+      : undefined
+    : state.error !== undefined || accountIssue !== undefined || connection === "temporarily-unavailable"
+      ? <DeckyQamFailureState provider={providerName} error={state.error} accountIssue={accountIssue} onSignIn={onOpenSettings} onRetry={retryProfile} cached />
+      : undefined
+    : undefined;
+  return isRenderableDashboardState(visibleState) && (!isCompactProfileLoading || qamHome) ? (
     <DeckyDashboardView
       state={visibleState}
+      {...(notice === undefined ? {} : { statusNotice: notice })}
       {...(state.data !== undefined ? { upNextCandidateGames: state.data.recentlyPlayedGames } : {})}
       {...(providerId === STEAM_PROVIDER_ID && state.data !== undefined
         ? {
@@ -987,6 +628,12 @@ function DashboardScreen({
           }
         : {})}
     />
+  ) : qamHome ? (
+    <DeckyQamResourceScreen provider={providerName} title={t("qamHomeTitle")} loading="qamStateLoadingHome"
+      progress={progress} error={state.status === "error" ? state.error : undefined}
+      missing={state.status === "error" && state.error === undefined ? t("qamStateFailed", { provider: providerName }) : undefined}
+      accountIssue={state.status === "loading" && dashboardRefreshNonce > 0 ? undefined : accountIssue}
+      onRetry={retryProfile} onSignIn={onOpenSettings} onBack={onBackToProviders} />
   ) : providerId === STEAM_PROVIDER_ID ? (
     <DeckyCompactLoadingState
       steamTheme
@@ -1034,24 +681,29 @@ function DashboardScreen({
 
 function GameDetailScreen({
   game,
-  onOpenFullScreenGame,
   onOpenCompactAchievements,
+  onOpenLibrary,
   onBackToDashboard,
   onOpenAchievementDetail,
-  onRequestScrollReset,
-  scrollResetNonce,
+  onRelatedGame,
 }: {
   readonly game: DeckyCompactGameDestination;
-  readonly onOpenFullScreenGame: (game: DeckyCompactGameDestination) => void;
   readonly onOpenCompactAchievements: (game: DeckyCompactGameDestination, achievementId?: string) => void;
+  readonly onOpenLibrary: () => void;
   readonly onBackToDashboard: () => void;
   readonly onOpenAchievementDetail: (achievementId: string, onClose?: () => void) => void;
-  readonly onRequestScrollReset: () => void;
-  readonly scrollResetNonce: number;
+  readonly onRelatedGame: (game: import("@core/domain").RelatedGameSummary) => void;
 }): JSX.Element {
   const achievementMode = useDeckySettings().retroAchievementsAchievementMode;
+  const qamProvider = game.providerId === "steam" || game.providerId === "retroachievements" ? game.providerId : undefined;
+  const providerName = qamProvider === "steam" ? "Steam" : "RetroAchievements";
+  const [refresh, setRefresh] = useState(0);
+  const retryGame = (): void => setRefresh(value => value + 1);
   const loadSelectedGameDetail = useMemo(
-    () => () => game.providerId === STEAM_PROVIDER_ID
+    () => () => refresh > 0
+      ? loadDeckyCompactGameState(game.providerId, game.gameId,
+        () => loadDeckyGameDetailState(game.providerId, game.gameId, { entryPoint: "qam-game", forceRefresh: true }), true)
+      : game.providerId === STEAM_PROVIDER_ID
       ? loadDeckyCompactSteamGameState(
         game.gameId,
         () => resolveDeckyCompactAchievementResource(game.providerId, game.gameId),
@@ -1061,36 +713,42 @@ function GameDetailScreen({
         game.gameId,
         () => loadGameDetailState(game.providerId, game.gameId),
       ),
-    [game.gameId, game.providerId],
+    [game.gameId, game.providerId, refresh],
   );
   const initialGameDetailState = game.providerId === STEAM_PROVIDER_ID
     ? readDeckyCompactSteamGameState(game.gameId) ?? initialDeckyGameDetailState
     : readDeckyCompactGameState(game.providerId, game.gameId) ?? initialDeckyGameDetailState;
-  const loader = useAsyncResourceState(loadSelectedGameDetail, initialGameDetailState);
+  const loader = useAsyncResourceState(loadSelectedGameDetail, initialGameDetailState, qamProvider !== undefined);
   const overviewState = readDeckyCompactGameOverviewState(game.providerId, game.gameId);
   return (
     <TopAlignedScrollViewport
       restoreAfterLayout={overviewState.scrollTop !== undefined && overviewState.scrollTop > 0}
       restoreScrollTop={overviewState.scrollTop}
-      resetNonce={scrollResetNonce}
       scrollKey={`game-detail:${game.providerId}:${game.gameId}`}
     >
-      {isRenderableGameDetailState(loader) ? (
+      {isRenderableGameDetailState(loader) ? (game.providerId === "steam" || game.providerId === "retroachievements"
+        ? <DeckyQamGame snapshot={loader.data} onBack={onBackToDashboard} onAchievements={() => onOpenCompactAchievements(game)}
+          onLibrary={onOpenLibrary}
+          onDetails={onOpenAchievementDetail} refreshing={loader.isRefreshing} onRefresh={retryGame}
+          statusNotice={refresh > 0 && loader.isRefreshing
+            ? <DeckyQamInlineSync title={t("qamStateSyncing", { provider: providerName })} />
+            : loader.error === undefined ? undefined
+              : <DeckyQamFailureState provider={providerName} error={loader.error} cached onRetry={retryGame}
+                onSignIn={qamProvider === undefined ? undefined : target => openQamAccount(qamProvider, target)} />}
+          onRelatedGame={onRelatedGame} />
+        : (
         <DeckyGameDetailView
           achievementMode={achievementMode}
           onBackToDashboard={onBackToDashboard}
           onOpenAchievementDetail={onOpenAchievementDetail}
-          onOpenFullScreenPage={
-            platform.navigation !== undefined
-              ? () => {
-                  onRequestScrollReset();
-                  onOpenFullScreenGame(game);
-                }
-              : undefined
-          }
+          onOpenFullScreenPage={undefined}
           onOpenCompactAchievements={(achievementId) => onOpenCompactAchievements(game, achievementId)}
           state={loader}
         />
+      )) : qamProvider !== undefined ? (
+        <DeckyQamResourceScreen provider={providerName} eyebrow={game.gameTitle} title={t("qamGameTitle")} loading="qamStateLoadingGame"
+          error={loader.error} missing={loader.status === "error" && loader.error === undefined ? t("qamGamesUnavailable") : undefined}
+          onRetry={retryGame} onSignIn={target => openQamAccount(qamProvider, target)} onBack={onBackToDashboard} />
       ) : game.providerId === STEAM_PROVIDER_ID ? (
         <DeckyCompactLoadingState
           steamTheme
@@ -1121,8 +779,14 @@ function CompactAchievementListScreen({
   readonly onOpenAchievement: (achievementId: string) => void;
 }): JSX.Element {
   const achievementMode = useDeckySettings().retroAchievementsAchievementMode;
+  const qamProvider = destination.providerId === "steam" || destination.providerId === "retroachievements" ? destination.providerId : undefined;
+  const providerName = qamProvider === "steam" ? "Steam" : "RetroAchievements";
+  const [revision, retry] = useState(0);
   const loadAchievementList = useMemo(
-    () => () => destination.providerId === STEAM_PROVIDER_ID
+    () => () => revision > 0
+      ? loadDeckyCompactGameState(destination.providerId, destination.gameId,
+        () => loadDeckyGameDetailState(destination.providerId, destination.gameId, { entryPoint: "qam-game", forceRefresh: true }), true)
+      : destination.providerId === STEAM_PROVIDER_ID
       ? loadDeckyCompactSteamGameState(
         destination.gameId,
         () => resolveDeckyCompactAchievementResource(destination.providerId, destination.gameId),
@@ -1132,12 +796,12 @@ function CompactAchievementListScreen({
         destination.gameId,
         () => resolveDeckyCompactAchievementResource(destination.providerId, destination.gameId),
       ),
-    [destination.gameId, destination.providerId],
+    [destination.gameId, destination.providerId, revision],
   );
   const initialGameDetailState = destination.providerId === STEAM_PROVIDER_ID
     ? readDeckyCompactSteamGameState(destination.gameId) ?? initialDeckyGameDetailState
     : readDeckyCompactGameState(destination.providerId, destination.gameId) ?? initialDeckyGameDetailState;
-  const loader = useAsyncResourceState(loadAchievementList, initialGameDetailState);
+  const loader = useAsyncResourceState(loadAchievementList, initialGameDetailState, qamProvider !== undefined);
   const model = isRenderableGameDetailState(loader)
     ? buildCompactAchievementListModel(loader.data, achievementMode)
     : undefined;
@@ -1166,9 +830,18 @@ function CompactAchievementListScreen({
           embedded={false}
           focusRestorationReady={focusRestorationReady}
           model={model}
+          {...((destination.providerId === "steam" || destination.providerId === "retroachievements") && isRenderableGameDetailState(loader) ? { qamSnapshot: loader.data } : {})}
           onBack={handleBack}
           onOpenAchievement={onOpenAchievement}
+          statusNotice={qamProvider === undefined || loader.error === undefined ? undefined
+            : <DeckyQamFailureState provider={providerName} error={loader.error} cached onRetry={() => retry(value => value + 1)}
+              onSignIn={target => openQamAccount(qamProvider, target)} />}
         />
+      ) : qamProvider !== undefined ? (
+        <DeckyQamResourceScreen provider={providerName} eyebrow={destination.gameTitle} title={t("achievements")}
+          loading="qamStateLoadingAchievements" skeleton error={loader.error}
+          missing={loader.status === "error" && loader.error === undefined ? t("qamGamesUnavailable") : undefined}
+          onRetry={() => retry(value => value + 1)} onSignIn={target => openQamAccount(qamProvider, target)} onBack={handleBack} />
       ) : (
         <DeckyCompactLoadingState
           steamTheme={destination.providerId === STEAM_PROVIDER_ID}
@@ -1223,16 +896,20 @@ function CompactAchievementDetailScreen({
   destination,
   onBack,
   onOpenCompactGame,
-  onOpenFullScreenGame,
 }: {
   readonly destination: DeckyCompactAchievementDestination;
   readonly onBack: () => void;
   readonly onOpenCompactGame: () => void;
-  readonly onOpenFullScreenGame: () => void;
 }): JSX.Element {
   const achievementMode = useDeckySettings().retroAchievementsAchievementMode;
+  const qamProvider = destination.providerId === "steam" || destination.providerId === "retroachievements" ? destination.providerId : undefined;
+  const providerName = qamProvider === "steam" ? "Steam" : "RetroAchievements";
+  const [revision, retry] = useState(0);
   const loadAchievementGameDetail = useMemo(
-    () => () => destination.providerId === STEAM_PROVIDER_ID
+    () => () => revision > 0
+      ? loadDeckyCompactGameState(destination.providerId, destination.gameId,
+        () => loadDeckyGameDetailState(destination.providerId, destination.gameId, { entryPoint: "qam-game", forceRefresh: true }), true)
+      : destination.providerId === STEAM_PROVIDER_ID
       ? loadDeckyCompactSteamGameState(
         destination.gameId,
         () => resolveDeckyCompactAchievementResource(destination.providerId, destination.gameId),
@@ -1242,12 +919,12 @@ function CompactAchievementDetailScreen({
         destination.gameId,
         () => resolveDeckyCompactAchievementResource(destination.providerId, destination.gameId),
       ),
-    [destination.gameId, destination.providerId],
+    [destination.gameId, destination.providerId, revision],
   );
   const initialGameDetailState = destination.providerId === STEAM_PROVIDER_ID
     ? readDeckyCompactSteamGameState(destination.gameId) ?? initialDeckyGameDetailState
     : readDeckyCompactGameState(destination.providerId, destination.gameId) ?? initialDeckyGameDetailState;
-  const loader = useAsyncResourceState(loadAchievementGameDetail, initialGameDetailState);
+  const loader = useAsyncResourceState(loadAchievementGameDetail, initialGameDetailState, qamProvider !== undefined);
   const model = isRenderableGameDetailState(loader)
     ? buildCompactAchievementDetailModel(loader.data, destination.achievementId, achievementMode)
     : undefined;
@@ -1257,9 +934,7 @@ function CompactAchievementDetailScreen({
       model={model}
       onBack={onBack}
       onOpenCompactGame={onOpenCompactGame}
-      onOpenFullScreenGame={
-        model.showLegacyActions && platform.navigation !== undefined ? onOpenFullScreenGame : undefined
-      }
+      onOpenFullScreenGame={undefined}
     />
   );
 
@@ -1268,10 +943,18 @@ function CompactAchievementDetailScreen({
       key={`achievement:${destination.providerId}:${destination.gameId}:${destination.achievementId}`}
       scrollKey={`achievement:${destination.providerId}:${destination.gameId}:${destination.achievementId}`}
     >
-      {model !== undefined ? (
+      {model !== undefined ? (destination.providerId === "steam" || destination.providerId === "retroachievements") && isRenderableGameDetailState(loader)
+        ? <DeckyQamGameAchievement snapshot={loader.data} achievementId={destination.achievementId} onBack={onBack} />
+        : (
         <DeckySteamCompactAchievementDetailSurface>
           {detailContent}
         </DeckySteamCompactAchievementDetailSurface>
+      ) : qamProvider !== undefined ? (
+        <DeckyQamResourceScreen provider={providerName} eyebrow={destination.gameTitle} title={t("achievementDetails")}
+          loading="qamStateLoadingDetails" error={loader.error}
+          missing={loader.error === undefined && (loader.status === "error" || isRenderableGameDetailState(loader)) ? t("detailUnavailable") : undefined}
+          onRetry={isRenderableGameDetailState(loader) ? undefined : () => retry(value => value + 1)}
+          onSignIn={target => openQamAccount(qamProvider, target)} onBack={onBack} />
       ) : (
         <DeckyCompactLoadingState
           steamTheme={destination.providerId === STEAM_PROVIDER_ID}
@@ -1288,104 +971,6 @@ function CompactAchievementDetailScreen({
         />
       )}
     </TopAlignedScrollViewport>
-  );
-}
-
-function GamePageBadgeSettingsFields({ settings, native = false }: {
-  readonly settings: AchievementCompanionSettings;
-  readonly native?: boolean;
-}): JSX.Element {
-  return (
-    <>
-    <PanelSectionRow>
-      <DeckyAppearanceSettingsRow native={native} hint={native ? undefined : t("qamShowGameBadgeHelp")}><ToggleField {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : {})} childrenContainerWidth="max" bottomSeparator={native ? "standard" : "none"}
-        label={native ? t("qamShowGameBadge") : <span style={getGamePageBadgeLabelStyle()}>{t("qamShowGameBadge")}</span>}
-        {...(native ? { description: t("qamShowGameBadgeHelp") } : {})}
-        checked={settings.showGamePageAchievementBadge}
-        highlightOnFocus
-        onChange={(showGamePageAchievementBadge) => {
-          void saveDeckySettings({
-            ...readDeckySettings(),
-            showGamePageAchievementBadge,
-          });
-        }}
-      /></DeckyAppearanceSettingsRow>
-    </PanelSectionRow>
-
-    <GamePageUpNextDisplayDropdown label={t("qamUpNextPreview")} setting="gamePageUpNextPreview" native={native} mode={settings.gamePageUpNextPreview} disabled={!settings.showGamePageAchievementBadge} />
-    <GamePageUpNextDisplayDropdown label={t("qamAchievementDescription")} setting="gamePageUpNextDescription" native={native} mode={settings.gamePageUpNextDescription} disabled={!settings.showGamePageAchievementBadge} />
-
-    <GamePageBadgeStyleDropdown
-      native={native}
-      selectedStyle={settings.gamePageAchievementBadgeStyle}
-      disabled={!settings.showGamePageAchievementBadge}
-      onChange={(gamePageAchievementBadgeStyle) => {
-        void saveDeckySettings({
-          ...readDeckySettings(),
-          gamePageAchievementBadgeStyle,
-        });
-      }}
-    />
-
-    <GamePageBadgeSizeDropdown
-      native={native}
-      selectedSize={settings.gamePageAchievementBadgeSize}
-      disabled={!settings.showGamePageAchievementBadge}
-      onChange={(gamePageAchievementBadgeSize) => {
-        void saveDeckySettings({
-          ...readDeckySettings(),
-          gamePageAchievementBadgeSize,
-        });
-      }}
-    />
-
-    <GamePageBadgePositionDropdown
-      native={native}
-      selectedPosition={settings.gamePageAchievementBadgePosition}
-      disabled={!settings.showGamePageAchievementBadge}
-      onChange={(gamePageAchievementBadgePosition) => {
-        void saveDeckySettings({
-          ...readDeckySettings(),
-          gamePageAchievementBadgePosition,
-        });
-      }}
-    />
-
-    {settings.gamePageAchievementBadgeStyle === "classic" ? (<>
-    <GamePageBadgeColorDropdown
-      native={native}
-      label={t("qamPerfectedColor")}
-      description={t("qamPerfectedColorHelp")}
-      selectedColor={settings.gamePageAchievementBadgeColors.perfected}
-      disabled={!settings.showGamePageAchievementBadge}
-      onChange={(color) => saveGamePageAchievementBadgeColor("perfected", color)}
-    />
-    <GamePageBadgeColorDropdown
-      native={native}
-      label={t("qamMasteredColor")}
-      description={t("qamMasteredColorHelp")}
-      selectedColor={settings.gamePageAchievementBadgeColors.mastered}
-      disabled={!settings.showGamePageAchievementBadge}
-      onChange={(color) => saveGamePageAchievementBadgeColor("mastered", color)}
-    />
-    <GamePageBadgeColorDropdown
-      native={native}
-      label={t("qamBeatenColor")}
-      description={t("qamBeatenColorHelp")}
-      selectedColor={settings.gamePageAchievementBadgeColors.beaten}
-      disabled={!settings.showGamePageAchievementBadge}
-      onChange={(color) => saveGamePageAchievementBadgeColor("beaten", color)}
-    />
-    <GamePageBadgeColorDropdown
-      native={native}
-      label={t("qamProgressColor")}
-      description={t("qamProgressColorHelp")}
-      selectedColor={settings.gamePageAchievementBadgeColors.inProgress}
-      disabled={!settings.showGamePageAchievementBadge}
-      onChange={(color) => saveGamePageAchievementBadgeColor("inProgress", color)}
-    />
-    </>) : null}
-    </>
   );
 }
 
@@ -1482,7 +1067,6 @@ function DeckyBootstrapStateBridge(): JSX.Element {
       },
     });
   }, [compactNavigation]);
-  const [detailScrollResetNonce, setDetailScrollResetNonce] = useState(0);
   const [providerListHasReceivedFocus, setProviderListHasReceivedFocus] = useState(false);
   const providerInitialFocusTargetRef = useRef<HTMLElement | null>(null);
   const providerConfigsSignature = `${providerConfigs.retroAchievements?.username ?? ""}:${providerConfigs.retroAchievements?.hasApiKey ? 1 : 0}:${providerConfigs.steam?.steamId64 ?? ""}:${providerConfigs.steam?.hasApiKey ? 1 : 0}`;
@@ -1499,9 +1083,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
     openDeckyNativeProviderSettingsModal({ settingsProviders, onClose });
   };
   const openPluginSettings = (restoreLauncher: () => void): void => {
-    openDeckyStandardModal({
-      title: t("qamPluginSettings"), closeLabel: t("close"), viewportSafe: true, preserveCompactSession: true,
-      renderContent: () => <PluginSettingsModalContent />,
+    openDeckyPluginSettingsModal({
       onClose: () => {
         const isNative = readDeckySettings().theme === "ac-steam-decky";
         if (nativeProviderMenu === isNative) restoreLauncher();
@@ -1520,6 +1102,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
     ? compactNavigation.providerId
     : undefined;
   const selectedGame = compactNavigation.kind === "game" ? compactNavigation : undefined;
+  const selectedAllGames = compactNavigation.kind === "all-games" ? compactNavigation : undefined;
   const selectedAchievementList = compactNavigation.kind === "achievement-list" ? compactNavigation : undefined;
   const selectedAchievement = compactNavigation.kind === "achievement" ? compactNavigation : undefined;
   const selectedProviderConfig =
@@ -1574,6 +1157,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
     }
 
     resetDeckyCompactAchievementPageState();
+    resetDeckyQamAllGamesState();
     const destination = readDeckyCompactNavigation();
     // Saving an account from the modal must keep its chooser or hub button mounted.
     if (destination.kind !== "provider-menu" && destination.kind !== "provider-chooser") {
@@ -1609,15 +1193,9 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                 ...(selectedAchievement.achievementListParent !== undefined
                   ? { achievementListParent: selectedAchievement.achievementListParent }
                   : {}),
+                ...(selectedAchievement.fromAllGames ? { fromAllGames: true } : {}),
+                ...(selectedAchievement.returnToParentGame ? { returnToParentGame: selectedAchievement.returnToParentGame } : {}),
               },
-            });
-          }}
-          onOpenFullScreenGame={() => {
-            void platform.navigation?.go({
-              view: "game",
-              providerId: selectedAchievement.providerId,
-              gameId: selectedAchievement.gameId,
-              surface: "full-screen",
             });
           }}
         />
@@ -1628,26 +1206,34 @@ function DeckyBootstrapStateBridge(): JSX.Element {
             returnFromCompactDestination();
           }}
           onOpenAchievement={(achievementId) => {
-            openCompactAchievementModal({
+              setDeckyCompactNavigation({
+                kind: "achievement",
               providerId: selectedAchievementList.providerId,
               gameId: selectedAchievementList.gameId,
               gameTitle: selectedAchievementList.gameTitle,
               achievementId,
+                parent: "achievement-list",
+                achievementListParent: selectedAchievementList.parent,
+                ...(selectedAchievementList.fromAllGames ? { fromAllGames: true } : {}),
+                ...(selectedAchievementList.returnToParentGame ? { returnToParentGame: selectedAchievementList.returnToParentGame } : {}),
             });
           }}
         />
+      ) : selectedAllGames !== undefined ? (
+        <DeckyQamAllGames key={selectedAllGames.providerId} providerId={selectedAllGames.providerId}
+          {...(selectedAllGames.initialFilter === undefined ? {} : { initialFilter: selectedAllGames.initialFilter })}
+          {...(selectedAllGames.initialPlatform === undefined ? {} : { initialPlatform: selectedAllGames.initialPlatform })}
+          onBack={returnFromCompactDestination}
+          onGame={(gameId, gameTitle) => setDeckyCompactNavigation({ kind: "game", providerId: selectedAllGames.providerId, gameId, gameTitle, fromAllGames: true })} />
       ) : selectedGame !== undefined ? (
         <>
           <GameDetailScreen
             key={`${selectedGame.providerId}:${selectedGame.gameId}`}
             game={selectedGame}
-            onOpenFullScreenGame={(game) => {
-              void platform.navigation?.go({
-                view: "game",
-                providerId: game.providerId,
-                gameId: game.gameId,
-                surface: "full-screen",
-              });
+            onOpenLibrary={() => {
+              if (selectedGame.providerId === STEAM_PROVIDER_ID || selectedGame.providerId === "retroachievements") {
+                setDeckyCompactNavigation({ kind: "all-games", providerId: selectedGame.providerId });
+              }
             }}
             onOpenCompactAchievements={(game, achievementId) => {
               if (achievementId === undefined) {
@@ -1661,11 +1247,15 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                 gameId: game.gameId,
                 gameTitle: game.gameTitle,
                 parent: "game",
+                ...(game.fromAllGames ? { fromAllGames: true } : {}),
+                ...(game.returnToParentGame ? { returnToParentGame: game.returnToParentGame } : {}),
               });
             }}
             onBackToDashboard={() => {
               returnFromCompactDestination();
             }}
+            onRelatedGame={related => setDeckyCompactNavigation({ kind: "game", providerId: related.providerId, gameId: related.gameId,
+              gameTitle: related.title, returnToParentGame: selectedGame })}
             onOpenAchievementDetail={(achievementId, onClose) => {
               openCompactAchievementModal({
                 providerId: selectedGame.providerId,
@@ -1675,10 +1265,6 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                 ...(onClose !== undefined ? { onDismiss: onClose } : {}),
               });
             }}
-            onRequestScrollReset={() => {
-              setDetailScrollResetNonce((value) => value + 1);
-            }}
-            scrollResetNonce={detailScrollResetNonce}
           />
         </>
   ) : (
@@ -1690,6 +1276,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
               onOpenLatestRelease={openDeckyLatestRelease}
               onOpenGitHub={() => DeckyNavigation.NavigateToExternalWeb(ACHIEVEMENT_COMPANION_GITHUB_URL)}
               onOpenKoFi={() => DeckyNavigation.NavigateToExternalWeb(ACHIEVEMENT_COMPANION_KOFI_URL)}
+              onOpenIssueTracker={openDeckyIssueTracker}
             />
           ) : selectedProviderId === undefined ? (
             <TopAlignedScrollViewport scrollKey="providers">
@@ -1824,7 +1411,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                 onOpenSettings={() => {
                   void platform.navigation?.go({
                     view: "settings",
-                    surface: "full-screen",
+                    surface: "side-panel",
                     providerId: selectedProviderId,
                   });
                 }}
@@ -1873,7 +1460,9 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                   openProviderFullScreenView(providerId, "achievement-history");
                 }}
                 onOpenCompletionProgress={(providerId) => {
-                  openProviderFullScreenView(providerId, "completion-progress");
+                  if (providerId === "steam" || providerId === "retroachievements") {
+                    setDeckyCompactNavigation({ kind: "all-games", providerId });
+                  }
                 }}
               />
             </TopAlignedScrollViewport>

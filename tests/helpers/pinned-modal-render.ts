@@ -13,7 +13,11 @@ export function pinnedModalHarness({ pins = [], accounts = { steam: "current", r
     "./decky-steam-gamepad-focus": { takeDeckySteamGamepadFocus: () => true },
   }).exports;
   const modalScroll = loadLocalComponent("src/platform/decky/decky-modal-scroll.tsx", {
-    "@decky/ui": { ScrollPanel: ({ children }: { children?: React.ReactNode }) => React.createElement("div", null, children) },
+    "@decky/ui": {
+      ScrollPanel: ({ children }: { children?: React.ReactNode }) => React.createElement("div", null, children),
+      Focusable: ({ children }: { children?: React.ReactNode }) => React.createElement("div", null, children),
+      DialogButton: React.forwardRef<HTMLDivElement, { children?: React.ReactNode }>(({ children }) => React.createElement("button", null, children)),
+    },
   }).exports;
   const loaded = loadLocalComponent("src/platform/decky/decky-pinned-achievements-modal.tsx", {
     react: { ...React, useLayoutEffect: () => {}, useState: (initial: unknown) => React.useState(typeof initial === "object" && initial !== null && !Array.isArray(initial) ? metadata : typeof initial === "boolean" && focusedAction && booleanState++ === 0 ? true : initial) },

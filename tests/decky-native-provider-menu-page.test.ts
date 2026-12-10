@@ -31,7 +31,7 @@ function renderProviderMenu(destination: DeckyNativeProviderMenuDestination) {
     },
   );
   const { exports } = loadLocalComponent("src/platform/decky/decky-native-provider-menu-page.tsx", {
-    "@decky/ui": { PanelSection, Focusable },
+    "@decky/ui": { PanelSection, Focusable, Field: ({ description }: { description: string }) => createElement("p", null, description) },
     react: { useLayoutEffect: () => {}, useRef },
     "./decky-scroll-viewport": { TopAlignedScrollViewport: ({ children }: { readonly children?: ReactNode }) => children },
     "./decky-steam-gamepad-focus": {
@@ -59,6 +59,7 @@ function renderProviderMenu(destination: DeckyNativeProviderMenuDestination) {
     onOpenLatestRelease: () => calls.push("latest-release"),
     onOpenGitHub: () => calls.push("github"),
     onOpenKoFi: () => calls.push("kofi"),
+    onOpenIssueTracker: () => calls.push("issues"),
   }));
 
   return { markup, actions, calls, focusRequests, cancelActions,
@@ -73,10 +74,12 @@ test("Steam/Decky settings hub keeps every action reachable without inline discl
     "What's New",
     "Star on GitHub",
     "Support on Ko-fi",
+    "Report an issue",
     "Back to providers",
   ]);
   assert.ok(actions.every(({ expanded }) => expanded === undefined));
   assert.match(markup, /<h2>Settings<\/h2>.*<h2>About<\/h2>/u);
+  assert.match(markup, /Contact: achievement-companion@proton\.me/u);
   assert.doesNotMatch(markup, /Appearance controls|Update controls/u);
   const settingsRow = {} as HTMLDivElement;
   const pluginRow = { id: "plugin-settings" } as HTMLDivElement;
@@ -84,7 +87,7 @@ test("Steam/Decky settings hub keeps every action reachable without inline discl
   actions.find(({ label }) => label === "Plugin Settings")?.elementRef?.(pluginRow);
   assert.equal(actions.find(({ label }) => label === "What's New")?.link, true);
   for (const action of actions) action.onSelect();
-  assert.deepEqual(calls, ["provider-settings", "plugin-settings", "latest-release", "github", "kofi", "back"]);
+  assert.deepEqual(calls, ["provider-settings", "plugin-settings", "latest-release", "github", "kofi", "issues", "back"]);
   closeProviderSettings();
   closePluginSettings();
   assert.deepEqual(focusRequests, [settingsRow, pluginRow]);

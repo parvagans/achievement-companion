@@ -8,7 +8,6 @@ import { ensureDeckyGamePageAchievementRoutePatchRegistered } from "@platform/de
 import { ensureDeckyNativeSteamAchievementsRegistered } from "@platform/decky/decky-native-steam-achievements";
 import { registerDeckyPsnSignInRoute } from "@platform/decky/providers/playstation/browser-sign-in";
 import {
-  closeDeckyFullScreenSettingsOnDismount,
   clearDeckyCompactOriginFullScreenSession,
   openDeckyUpdatesFromNotification,
   registerDeckyFullScreenRoutes,
@@ -78,7 +77,6 @@ export default definePlugin(() => {
     icon: <AchievementCompanionIcon />,
     onDismount() {
       clearAchievementCompanionThemes();
-      closeDeckyFullScreenSettingsOnDismount();
       removeDeckyPsnSignInRoute();
       stopDeckyUpdateSystem();
       removeDeckyCompactCancelBridges();

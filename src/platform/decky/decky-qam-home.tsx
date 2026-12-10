@@ -1,5 +1,5 @@
 import { Focusable, type GamepadEvent } from "@decky/ui";
-import { useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type ReactNode } from "react";
 import { playDeckySteamNavigationSound } from "./decky-steam-navigation-sound";
 import { takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
 import { DeckyQamDesignIcon, type DeckyQamDesignIconName } from "./decky-qam-design-icon";
@@ -50,12 +50,23 @@ export function DeckyQamHomeCoverRail({ provider, children }: {
   </div>;
 }
 
-export function DeckyQamHomeStat({ icon, label, value }: {
+export function DeckyQamHomeStat({ icon, label, value, detail, trend, wide = false }: {
   readonly icon: DeckyQamDesignIconName; readonly label: string; readonly value: string;
+  readonly detail?: string;
+  readonly trend?: { readonly direction: "up" | "down"; readonly label: string };
+  readonly wide?: boolean;
 }): JSX.Element {
-  return <div data-ac-qam-home-stat data-ac-qam-home-stat-wide={value.includes(" / ") ? "true" : undefined}>
+  const displayLength = value.length + (trend ? 2 : 0);
+  return <div data-ac-qam-home-stat data-ac-qam-home-stat-wide={wide || displayLength > 11 || undefined}>
     <DeckyQamDesignIcon name={icon} size="lg" />
-    <div data-ac-qam-home-stat-copy><span>{label}</span><strong title={value}>{value}</strong></div>
+    <div data-ac-qam-home-stat-copy>
+      <span data-ac-qam-stat-label>{label}</span>
+      <strong title={value} style={{ "--ac-stat-value-length": Math.max(1, displayLength) } as CSSProperties}>
+        {trend && <span role="img" aria-label={trend.label} title={trend.label} data-ac-qam-stat-trend={trend.direction}>{trend.direction === "up" ? "↑" : "↓"}</span>}
+        {value}
+      </strong>
+      {detail !== undefined && <span data-ac-qam-stat-detail>{detail}</span>}
+    </div>
   </div>;
 }
 

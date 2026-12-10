@@ -1,4 +1,4 @@
-import { useCallback, type CSSProperties } from "react";
+import { useCallback, type CSSProperties, type ReactNode } from "react";
 import type { ResourceState } from "@core/cache";
 import type { DashboardSnapshot, RecentUnlock, RecentlyPlayedGame } from "@core/domain";
 import type { RetroAchievementsConnectionState } from "./providers/retroachievements/connection";
@@ -97,6 +97,7 @@ export interface DeckyDashboardViewProps {
   readonly onUpdateRetroAchievementsCredentials?: () => void;
   readonly steamConnectionState?: SteamConnectionState;
   readonly onUpdateSteamCredentials?: () => void;
+  readonly statusNotice?: ReactNode;
 }
 
 function formatCount(value: number): string {
@@ -1402,6 +1403,7 @@ export function DeckyDashboardView({
   onUpdateRetroAchievementsCredentials,
   steamConnectionState,
   onUpdateSteamCredentials,
+  statusNotice,
 }: DeckyDashboardViewProps): JSX.Element {
   const compactProviderBackButtonRef = useCallback((node: HTMLDivElement | null) => {
     ensureCompactProviderCancelBridgeRegisteredForBackButtonElement(node);
@@ -1478,13 +1480,14 @@ export function DeckyDashboardView({
 
     return (
       <>
-        {steamConnectionState !== undefined && getSteamConnectionBanner(steamConnectionState) !== undefined ? (
+        {statusNotice === undefined && steamConnectionState !== undefined && getSteamConnectionBanner(steamConnectionState) !== undefined ? (
           <PanelSection title={steamConnectionState.status === "authentication-required" ? "Authentication required" : steamConnectionState.status === "account-invalid" ? "Steam account needs attention" : steamConnectionState.status === "privacy-restricted" ? "Steam data restricted" : "Steam unavailable"}>
             <PanelSectionRow><div style={getOverviewProgressBlockStyle()}><div style={getProfileMetaStyle()}>{getSteamConnectionBanner(steamConnectionState)}</div>{(steamConnectionState.status === "authentication-required" || steamConnectionState.status === "account-invalid") && onUpdateSteamCredentials !== undefined ? <div style={getOverviewPrimaryActionRowStyle()}><DeckyCompactPillActionItem emphasis="primary" label="Update credentials" onClick={onUpdateSteamCredentials} stretch /></div> : null}</div></PanelSectionRow>
           </PanelSection>
         ) : null}
         <DeckySteamCompactProfile
           profile={profile}
+          statusNotice={statusNotice}
           steamHuntersProfile={steamHuntersProfile}
           {...(steamLibraryAchievementScanSummary !== undefined ? { steamLibraryAchievementScanSummary } : {})}
           activityEntries={steamActivityEntries ?? recentAchievements}
@@ -1522,6 +1525,7 @@ export function DeckyDashboardView({
     return (
       <DeckyRetroAchievementsCompactProfile
         snapshot={snapshot}
+        statusNotice={statusNotice}
         {...(upNextCandidateGames !== undefined ? { upNextCandidateGames } : {})}
         {...(retroAchievementsActivityCalendarUnlocks !== undefined ? { activityCalendarUnlocks: retroAchievementsActivityCalendarUnlocks } : {})}
         refreshedAt={refreshedAt}

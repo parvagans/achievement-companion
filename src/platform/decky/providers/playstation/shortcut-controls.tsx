@@ -1,8 +1,9 @@
 import { toaster } from "@decky/api";
-import { ButtonItem, PanelSection, PanelSectionRow, ScrollPanel, TextField } from "@decky/ui";
+import { ButtonItem, PanelSection, PanelSectionRow, ScrollPanel } from "@decky/ui";
 import { useEffect, useState, type ReactElement } from "react";
 import { openNativeSteamAchievements } from "../../decky-native-achievement-jump";
 import { openDeckyStandardModal } from "../../decky-standard-modal";
+import { DeckyTextField } from "../../decky-text-field";
 import playStationLogo from "../../assets/achievement-badge/playstation.svg";
 import { readDeckySteamShortcutViewer } from "../../decky-steam-shortcut-metadata";
 import { formatNativeSteamNumber, nativeSteamText as t, type NativeSteamMessage } from "../../native-localization";
@@ -176,7 +177,7 @@ function PsnTitleMatchDialog({ shortcut, isCurrent, close }: {
         </PanelSectionRow>
       </>}
       <PanelSectionRow>
-        <TextField label={t("psnGameTitle")} value={title} disabled={busy}
+        <DeckyTextField label={t("psnGameTitle")} value={title} disabled={busy}
           onChange={event => { setTitle(event.currentTarget.value); setResults([]); setMessage(undefined); }} />
       </PanelSectionRow>
       <PanelSectionRow>

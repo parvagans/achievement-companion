@@ -22,6 +22,7 @@ docs/*
 !docs/native-steam-localization-plan.md
 !docs/retroachievements-data-reliability.md
 !docs/qam-design-b.md
+!docs/qam-popup-layout.md
 !docs/release-notes/
 docs/release-notes/*
 !docs/release-notes/*.md

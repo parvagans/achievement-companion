@@ -8,7 +8,6 @@ import {
   MenuItem,
   MenuSeparator,
   NavEntryPositionPreferences,
-  TextField,
   showContextMenu,
   type GamepadEvent,
 } from "@decky/ui";
@@ -20,12 +19,11 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentProps,
   type CSSProperties,
-  type FC,
   type RefCallback,
 } from "react";
 import type { CompletionProgressSelectionFilter } from "./decky-completion-progress-summary-card-data";
+import { DeckyTextField as SteamGamesSearchField } from "./decky-text-field";
 import {
   DeckyFullScreenFooterOverlay,
   clearDeckyFullscreenOnScreenKeyboardOpen,
@@ -103,10 +101,6 @@ const STEAM_GAMES_ICON_FILTERS = {
   gold: steamTheme.iconFilter.reward,
   light: steamTheme.iconFilter.primary,
 } as const;
-const SteamGamesSearchField = TextField as unknown as FC<
-  ComponentProps<typeof TextField> & { readonly placeholder?: string }
->;
-
 const STEAM_GAMES_SORT_OPTIONS: readonly { readonly value: SteamGamesSort; readonly label: string }[] = [
   { value: "recent", label: "Last Played — Newest First" },
   { value: "oldest", label: "Last Played — Oldest First" },

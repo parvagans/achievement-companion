@@ -9,7 +9,7 @@ import { APPEARANCE_SETTING_KEYS, ACHIEVEMENT_COMPANION_THEME_OPTIONS, ACHIEVEME
 import { createDeckySettingsStore, loadDeckySettings, readDeckySettings, resetDeckyAppearanceSettings } from "../src/platform/decky/decky-settings";
 import { subscribeDeckyRaNativeAchievementInvalidation } from "../src/platform/decky/decky-ra-native-achievement-invalidation";
 import { getAppearanceSettingsRowStyle, getCompactAppearanceValueLabel, getNativeAppearanceSettingsRowsCss } from "../src/platform/decky/decky-appearance-settings-layout";
-import { achievementCompanionQamTheme, qamPanelFocusRing } from "../src/platform/decky/decky-qam-theme";
+import { achievementCompanionQamTheme, getQamGroupedRowFocusCss, qamPanelFocusRing } from "../src/platform/decky/decky-qam-theme";
 import { components } from "./helpers/decky-component-declarations";
 import { nativeSteamText as t } from "../src/platform/decky/native-localization";
 
@@ -102,16 +102,15 @@ test("the existing store notifies mounted settings subscribers after a reset wit
   stop(); await store.resetDeckyAppearanceSettings(); assert.equal(notifications, 1);
 });
 
-test("native appearance dropdowns and toggles retain their primitives, guard and existing accordion hierarchy", async () => {
-  const [bootstrap, shared] = await Promise.all(["bootstrap.tsx", "decky-shared-appearance-settings.tsx"].map((file) => readFile(new URL(`../src/platform/decky/${file}`, import.meta.url), "utf8")));
-  assert.match(bootstrap, /label=\{t\("qamThemeSettings"\)\}[\s\S]*label=\{t\("qamBadgeSettings"\)\}/);
-  assert.match(bootstrap, /<DeckyAppearanceSettingsRow native=\{native\} hint=\{[^\n]+><ToggleField/);
-  assert.match(bootstrap, /<DeckyModalScroll kind="plugin-settings">[\s\S]*readExpanded=\{readDeckyThemeSettingsExpanded\}[^>]*>\s*<ThemeDropdown[^>]* native \/>\s*<DeckyResetAppearanceButton compact native \/>/u);
-  assert.doesNotMatch(bootstrap, /width: 124px|<select/);
-  assert.match(shared, /<DeckySettingsDropdown appearance/);
+test("native appearance dropdowns and toggles retain their primitives and guard inside the settings tabs", async () => {
+  const modal = await readFile(new URL("../src/platform/decky/decky-plugin-settings-modal.tsx", import.meta.url), "utf8");
+  assert.match(modal, /<DeckyModalTabs label=\{t\("qamPluginSettings"\)\}/u);
+  assert.match(modal, /<DeckyAppearanceSettingsRow native=\{native\} hint=\{[^\n]+><ToggleField/);
+  assert.match(modal, /section === "theme" && <>\s*<ThemeDropdown[^>]* native \/>\s*<DeckyResetAppearanceButton compact native \/>/u);
+  assert.doesNotMatch(modal, /width: 124px|<select/);
   let guardCalls = 0;
   const guard = () => { guardCalls++; };
-  const { GamePageUpNextDisplayDropdown } = await components("bootstrap.tsx", ["GamePageUpNextDisplayDropdown", "getGamePageBadgeLabelStyle"], {
+  const { GamePageUpNextDisplayDropdown } = await components("decky-plugin-settings-modal.tsx", ["GamePageUpNextDisplayDropdown", "getGamePageBadgeLabelStyle"], {
     createElement, t, DeckyAppearanceSettingsRow: "appearance-row", DropdownItem: "native-dropdown-item", renderAppearanceDropdownValue: (value: unknown) => value,
     useDeckyCompactDropdownPopupGuard: () => guard, NATIVE_QAM_FIELD_INDENT: 0.5, steamTheme: { color: {} }, GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS: ["focus", "always", "hidden"],
   });
@@ -139,7 +138,7 @@ test("the native theme picker hands off only after the new theme is saved", asyn
   const events: string[] = [];
   const savedTheme = "ac-steam-decky";
   let confirmWrite: (saved: boolean) => void = () => assert.fail("a write was not started");
-  const { ThemeDropdown } = await components("bootstrap.tsx", ["ThemeDropdown"], {
+  const { ThemeDropdown } = await components("decky-plugin-settings-modal.tsx", ["ThemeDropdown"], {
     createElement, t,
     DeckyAppearanceSettingsRow: "appearance-row",
     DropdownItem: "native-dropdown-item",
@@ -235,7 +234,7 @@ test("reset remains a native button and joins the existing fullscreen control tr
 test("responsive native appearance rows align controls and show full selected values without overflow", { skip: !process.env.AC_LAYOUT_BROWSER }, async () => {
   const output = resolve(".tmp/up-next-pins/appearance-layout"); await mkdir(output, { recursive: true });
   const { DeckyQamProviderMenuStyles } = await components("decky-qam-provider-menu-row.tsx", ["DeckyQamProviderMenuStyles"], {
-    createElement, theme: achievementCompanionQamTheme, qamPanelFocusRing,
+    createElement, theme: achievementCompanionQamTheme, qamPanelFocusRing, getQamGroupedRowFocusCss, qamProviderFontFaces: "",
     gamepadDialogClasses: { Field: "native-field", FieldLabel: "native-label", FieldDescription: "native-description" },
   });
   const menuStyles = DeckyQamProviderMenuStyles().props.children;

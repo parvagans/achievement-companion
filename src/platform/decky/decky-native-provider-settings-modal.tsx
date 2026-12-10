@@ -1,8 +1,8 @@
-import { DialogButton, DropdownItem, Focusable, Navigation, ScrollPanel } from "@decky/ui";
-import { useLayoutEffect, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
+import { DialogButton, DropdownItem, Focusable, Navigation } from "@decky/ui";
+import { useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { clearDeckyRetroAchievementsRelatedGameIndex } from "./decky-app-services";
 import { DeckyFullScreenSettingsPage } from "./decky-full-screen-settings-page";
-import { DeckyModalScroll, deckyModalScrollNavigationProps, getDeckyModalTabStyle } from "./decky-modal-scroll";
+import { DeckyModalScroll, DeckyModalTabs } from "./decky-modal-scroll";
 import { readDeckySettings } from "./decky-settings";
 import { openDeckyStandardModal } from "./decky-standard-modal";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
@@ -16,12 +16,6 @@ import { PsnAccountControls } from "./providers/playstation/shortcut-controls";
 import { nativeSteamText as t } from "./native-localization";
 
 export type SettingsProvider = "retroachievements" | "steam" | "playstation";
-
-// Leave room for Steam’s overlay padding, dialog title, and fixed Close action.
-const accountScrollProps = {
-  ...deckyModalScrollNavigationProps,
-  style: { minHeight: 0, maxHeight: "clamp(100px, calc(100dvh - 290px), 360px)" } satisfies CSSProperties,
-};
 
 const providerOptions = [
   { data: "retroachievements", label: "RetroAchievements" },
@@ -92,26 +86,21 @@ export function DeckyNativeProviderSettingsModalContent({
   }, [advanced, provider]);
 
   if (provider === undefined) {
-    return <ScrollPanel {...accountScrollProps} data-ac-add-provider-chooser>
-      <div data-ac-add-provider-rows style={{ display: "grid", gap: "0.5rem", minWidth: 0 }}>
+    return <DeckyModalScroll kind="provider-settings">
+      <div data-ac-add-provider-chooser data-ac-add-provider-rows style={{ display: "grid", gap: "0.5rem", minWidth: 0 }}>
         {providerOptions.map(({ data, label }, index) => <DialogButton
           key={data} focusable preferredFocus={index === 0}
           style={{ margin: 0, minHeight: "2.75rem", padding: "0.5rem 1rem", whiteSpace: "normal" }}
           ref={element => { if (element) chooserButtons.current.set(data, element); else chooserButtons.current.delete(data); }}
           onClick={() => setProvider(data)}>{label}</DialogButton>)}
       </div>
-    </ScrollPanel>;
+    </DeckyModalScroll>;
   }
 
   const showSettings = (providerTabs || advanced) && provider !== "playstation";
   return <>
-    {providerTabs ? <Focusable flow-children="row" role="group" aria-label={t("qamProvider")} {...{ focusable: false }}
-      data-ac-provider-settings-tabs style={{ display: "flex", gap: "0.5rem", marginBottom: "0.5rem" }}>
-      {providerOptions.filter(({ data }) => settingsProviders.includes(data)).map(({ data, label }) => <DialogButton
-        key={data} focusable preferredFocus={data === initialProvider} aria-pressed={data === provider}
-        style={getDeckyModalTabStyle(data === provider)}
-        onClick={() => setProvider(data)}>{label}</DialogButton>)}
-    </Focusable> : null}
+    {providerTabs ? <DeckyModalTabs label={t("qamProvider")} active={provider} onSelect={setProvider}
+      tabs={providerOptions.filter(({ data }) => settingsProviders.includes(data)).map(({ data, label }) => ({ id: data, label }))} /> : null}
     <DeckyModalScroll key={providerTabs ? provider : undefined} kind="provider-settings" showCue={showScrollCue}>
       {providerTabs ? null : chooseProvider ? <>
         <h3>{providerOptions.find(option => option.data === provider)?.label}</h3>
@@ -153,10 +142,10 @@ export function DeckyNativeProviderSettingsModalContent({
 }
 
 export function openDeckyNativeProviderSettingsModal({
-  initialProvider, settingsProviders, onClose, chooseProvider = false,
+  initialProvider, settingsProviders, onClose = () => undefined, chooseProvider = false,
 }: {
   readonly initialProvider?: SettingsProvider;
-  readonly onClose: () => void;
+  readonly onClose?: () => void;
   readonly chooseProvider?: boolean;
   readonly settingsProviders?: readonly SettingsProvider[];
 }): void {
@@ -167,6 +156,7 @@ export function openDeckyNativeProviderSettingsModal({
     title: t(launchChooser ? "qamChooseProvider" : "qamProviderSettings"),
     closeLabel: t("close"),
     viewportSafe: true,
+    fitSteamContent: true,
     preserveCompactSession: true,
     onClose,
     onBack: () => {

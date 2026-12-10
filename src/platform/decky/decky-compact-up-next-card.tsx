@@ -66,6 +66,7 @@ export interface DeckyCompactUpNextFocusTargetProps {
   readonly onActivated: (element: HTMLElement) => void;
   readonly onFocused: (element: HTMLElement) => void;
   readonly preferredFocus: boolean;
+  readonly scrollOnFocus?: boolean;
 }
 
 export interface DeckyCompactUpNextCardProps {
@@ -80,6 +81,8 @@ export interface DeckyCompactUpNextCardProps {
   readonly onCancel: () => void;
   readonly onHomeActionDirection?: (event: GamepadEvent) => void;
   readonly onHomeGameChange?: (gameId: string | undefined) => void;
+  readonly onOpenGameInfo?: (onClose: () => void) => void;
+  readonly onOpenLibrary?: () => void;
   readonly getFocusTargetProps: (
     control: DeckyCompactUpNextControl,
     gameId: string,
@@ -127,7 +130,7 @@ function SecondaryAction({ label, children, onActivate, onCancel, onGamepadDirec
     onGamepadFocus={() => {
       setFocused(true);
       if (ref.current !== null) {
-        scrollDeckyFocusTargetIntoView(ref.current);
+        if (targetProps.scrollOnFocus !== false) scrollDeckyFocusTargetIntoView(ref.current);
         targetProps.onFocused(ref.current);
       }
     }} onGamepadBlur={() => setFocused(false)}
@@ -138,7 +141,7 @@ function SecondaryAction({ label, children, onActivate, onCancel, onGamepadDirec
 
 export function DeckyCompactUpNextCard({
   providerId, native = false, home = false, games, activeGameId, achievementMode,
-  onOpenAchievementDetail, onOpenAchievements, onCancel, getFocusTargetProps, onHomeActionDirection, onHomeGameChange,
+  onOpenAchievementDetail, onOpenAchievements, onCancel, getFocusTargetProps, onHomeActionDirection, onHomeGameChange, onOpenGameInfo, onOpenLibrary,
 }: DeckyCompactUpNextCardProps): JSX.Element | null {
   const candidates = useMemo(() => selectDeckyCompactUpNextCandidates({ providerId, games, ...(activeGameId !== undefined ? { activeGameId } : {}) }), [activeGameId, games, providerId]);
   const candidateSignature = candidates.map((game) => game.gameId).join("\u0000");
@@ -327,6 +330,8 @@ export function DeckyCompactUpNextCard({
       : [{ key: "none", label: "No hidden suggestions" }] },
     { key: "restore-all", label: "Restore All Suggestions", tone: "positive", onSelect: () => preferences.restoreAllSuggestions() },
     ...(suggestion === undefined ? [] : [{ key: "skip", label: "Skip Current Suggestion", tone: "destructive" as const, onSelect: skip }]),
+    ...(onOpenGameInfo === undefined ? [] : [{ key: "game-info", label: t("qamGameInfo"),
+      onSelect: (navigation: Parameters<NonNullable<DeckyOverviewMenuItem["onSelect"]>>[0]) => onOpenGameInfo(() => navigation.restoreCurrent("game-info")) }]),
   ];
   const artworkUrl = displayedGame.coverImageUrl ?? displayedGame.boxArtImageUrl ?? displayedGame.systemIconUrl;
   const homeArtwork = providerId === "steam" ? getSteamQamCoverArtworkSources(displayedGame)
@@ -340,7 +345,7 @@ export function DeckyCompactUpNextCard({
 
   const recommendationFooterActions = !recommendationActionable || suggestion === undefined || !recommendationFocused ? {} : {
           onSecondaryActionDescription: home && pinAction ? pinAction.label : "Skip",
-          onOptionsActionDescription: "List",
+          onOptionsActionDescription: onOpenLibrary ? t("qamHomeAllGames") : "List",
           onSecondaryButton: (event: GamepadEvent) => {
             event.preventDefault(); event.stopPropagation();
             if (!event.detail.is_repeat) {
@@ -353,7 +358,8 @@ export function DeckyCompactUpNextCard({
             event.stopPropagation();
             if (!event.detail.is_repeat) {
               if (recommendationRef.current !== null) recommendationTargetProps.onActivated(recommendationRef.current);
-              openAchievements();
+              if (onOpenLibrary) onOpenLibrary();
+              else openAchievements();
             }
           },
         };
@@ -421,6 +427,7 @@ export function DeckyCompactUpNextCard({
 
   const RecommendationContainer = recommendationActionable ? Focusable : "div";
   const platformLabel = home && providerId === "steam" ? undefined : displayedGame.platformLabel;
+  const platformLines = providerId === "retroachievements" && onOpenGameInfo !== undefined ? 2 : 1;
   return <section data-ac-compact-up-next={providerId} data-ac-qam-home-hero={home ? "" : undefined} style={{ display: "flex", flexDirection: "column", gap: theme.compactProfileSpacing.content, minWidth: 0 }}>
     <div data-ac-qam-home-hero-surface={home ? "" : undefined} style={{ width: "100%", minWidth: 0, padding: 10, display: "flex", flexDirection: "column", gap: 8, boxSizing: "border-box", borderRadius: theme.radius.medium,
       border: `1px solid ${theme.color.borderSubtle}`, background: theme.surface.contentCard, color: theme.color.textPrimary }}>
@@ -429,12 +436,13 @@ export function DeckyCompactUpNextCard({
           {homeArtwork.src ? <DeckyGameArtwork compact fluid frameless size={48} title={displayedGame.title} src={homeArtwork.src} fallbackSrc={homeArtwork.fallbackSrc} /> : <DeckyQamDesignIcon name="gamepad-2" size="lg" />}
         </div> : displayArtwork}
         <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
-          {home ? <span data-ac-qam-home-hero-eyebrow>{activeGameId === displayedGame.gameId ? t("qamHomeNowPlaying") : t("qamHomeLastPlayed")}</span> : null}
+          {home && onOpenGameInfo === undefined ? <span data-ac-qam-home-hero-eyebrow>{activeGameId === displayedGame.gameId ? t("qamHomeNowPlaying") : t("qamHomeLastPlayed")}</span> : null}
           <strong title={displayedGame.title} style={{ ...lineClamp(2), fontSize: theme.type.fullscreen.title, fontWeight: 800, lineHeight: 1.2 }}>{displayedGame.title}</strong>
-          {home || providerId === "retroachievements" && platformLabel ? <span data-ac-qam-home-hero-platform={home ? "" : undefined} style={{ ...lineClamp(1), color: theme.color.textMuted, fontSize: theme.type.compact.metadata, lineHeight: 1.2 }}>
+          {home || providerId === "retroachievements" && platformLabel ? <span data-ac-qam-home-hero-platform={home ? "" : undefined}
+            style={{ ...lineClamp(platformLines), overflowWrap: "anywhere", color: theme.color.textMuted, fontSize: theme.type.compact.metadata, lineHeight: 1.2 }}>
             {platformLabel ?? (home && progress.totalCount !== undefined
-              ? `${formatNativeSteamNumber(progress.unlockedCount)} / ${formatNativeSteamNumber(progress.totalCount)}`
-              : formatCount(progress.unlockedCount, progress.totalCount))}
+                ? `${formatNativeSteamNumber(progress.unlockedCount)} / ${formatNativeSteamNumber(progress.totalCount)}`
+                : formatCount(progress.unlockedCount, progress.totalCount))}
           </span> : null}
         </div>
         {home && completionPercent !== undefined ? <div data-ac-qam-home-hero-ring role="progressbar"
@@ -459,8 +467,10 @@ export function DeckyCompactUpNextCard({
         {...(recommendationActionable ? { onGamepadFocus: () => {
           setRecommendationFocused(true);
           if (recommendationRef.current !== null) {
-            if (home) scrollDeckyFocusTargetToTop(recommendationRef.current, () => recommendationRef.current?.matches(".gpfocus, :focus") === true);
-            else scrollDeckyFocusTargetIntoView(recommendationRef.current);
+            if (recommendationTargetProps.scrollOnFocus !== false) {
+              if (home) scrollDeckyFocusTargetToTop(recommendationRef.current, () => recommendationRef.current?.matches(".gpfocus, :focus") === true);
+              else scrollDeckyFocusTargetIntoView(recommendationRef.current);
+            }
             recommendationTargetProps.onFocused(recommendationRef.current);
           }
         }, onGamepadBlur: () => setRecommendationFocused(false) } : {})}

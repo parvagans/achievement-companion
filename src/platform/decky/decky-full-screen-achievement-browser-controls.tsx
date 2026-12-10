@@ -4,10 +4,9 @@ import {
   MenuGroup,
   MenuItem,
   MenuSeparator,
-  TextField,
   showContextMenu,
 } from "@decky/ui";
-import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type FC } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import caretDownIconUrl from "./assets/caret-down.svg";
 import searchIconUrl from "./assets/search.svg";
 import {
@@ -25,12 +24,9 @@ import {
 import { registerDeckyFullscreenPopupCancel } from "./decky-full-screen-popup-state";
 import { scrollDeckyFocusTargetIntoView } from "./decky-focus-scroll";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
+import { DeckyTextField as FullScreenAchievementSearchField } from "./decky-text-field";
 import { raTheme } from "./ra-theme";
 import { steamTheme } from "./steam-theme";
-
-const FullScreenAchievementSearchField = TextField as unknown as FC<
-  ComponentProps<typeof TextField> & { readonly placeholder?: string }
->;
 
 function getToolbarStyle(): CSSProperties {
   return { display: "grid", gridTemplateColumns: "minmax(260px, 1fr) minmax(180px, 0.38fr)", gap: 8, width: "100%", minWidth: 0 };

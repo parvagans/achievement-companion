@@ -293,7 +293,8 @@ test("shared QAM card is theme-token driven and exposes controller, touch, and m
   assert.match(source, /onClick: activateRecommendation/u);
   assert.doesNotMatch(source, /A Details · X Skip · Y Achievements/u);
   assert.match(source, /onSecondaryActionDescription: home && pinAction \? pinAction\.label : "Skip"/u);
-  assert.match(source, /onOptionsActionDescription: "List"/u);
+  assert.match(source, /onOptionsActionDescription: onOpenLibrary \? t\("qamHomeAllGames"\) : "List"/u);
+  assert.match(source, /if \(onOpenLibrary\) onOpenLibrary\(\);\s*else openAchievements\(\);/u);
   assert.match(source, /buildRetroAchievementsGoalSettingsMenuItem/u);
   assert.match(source, /globalGoal: preferences\.globalRetroAchievementsGoal/u);
   assert.match(source, /gameGoalOverride: preferences\.retroAchievementsGoalOverride/u);

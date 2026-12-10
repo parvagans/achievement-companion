@@ -2,7 +2,7 @@ import { Focusable, gamepadDialogClasses } from "@decky/ui";
 import type { ReactNode, RefCallback } from "react";
 import type { AchievementCompanionTheme } from "@core/settings";
 import { scrollDeckyFocusTargetIntoView } from "./decky-focus-scroll";
-import { achievementCompanionQamTheme as theme, qamPanelFocusRing } from "./decky-qam-theme";
+import { achievementCompanionQamTheme as theme, getQamGroupedRowFocusCss, qamPanelFocusRing } from "./decky-qam-theme";
 import { qamProviderFontFaces } from "./decky-qam-provider-fonts";
 import { getDeckyQamProviderPalette } from "./decky-qam-provider-palette";
 
@@ -227,20 +227,7 @@ export function DeckyQamProviderMenuStyles(): JSX.Element {
     ${menu} [data-ac-qam-provider-list] > [data-ac-qam-provider-menu-row] + [data-ac-qam-provider-menu-row] {
       border-top: 1px solid var(--ac-provider-line);
     }
-    ${menu} [data-ac-qam-provider-list] > [data-ac-qam-provider-menu-row]:is(.gpfocus, :focus-visible) {
-      outline: none;
-      box-shadow: none;
-      background: var(--ac-provider-focused);
-    }
-    ${menu} [data-ac-qam-provider-list] > [data-ac-qam-provider-menu-row]:is(.gpfocus, :focus-visible)::after {
-      content: "";
-      position: absolute;
-      inset: 0.125rem;
-      border: 0.1875rem solid var(--ac-provider-ink);
-      border-radius: 0.75rem;
-      box-shadow: inset 0 0 0 0.125rem var(--ac-provider-ground);
-      pointer-events: none;
-    }
+    ${getQamGroupedRowFocusCss(`${menu} [data-ac-qam-provider-list] > [data-ac-qam-provider-menu-row]`)}
     ${menu} [data-ac-qam-menu-divider] {
       flex: none;
       height: 1px;

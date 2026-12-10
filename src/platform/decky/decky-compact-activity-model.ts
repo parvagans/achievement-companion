@@ -1,12 +1,23 @@
 import type { RecentUnlock, RecentlyPlayedGame } from "@core/domain";
 import { getLocalActivityCalendarDayTimestamp } from "./decky-activity-calendar-model";
+import { formatQamDuration, nativeSteamText, type NativeSteamLocale } from "./native-localization";
 
-export function formatCompactActivityDate(day: number): string {
-  return new Date(day).toLocaleDateString(undefined, {
+export function formatCompactActivityDate(day: number, locale?: NativeSteamLocale): string {
+  return new Date(day).toLocaleDateString(locale, {
     month: "short",
     day: "numeric",
     timeZone: "UTC",
   });
+}
+
+export function formatCompactActivityRange(weeks: number, localized: boolean): string {
+  return localized ? nativeSteamText("qamStatsLastPeriod", { period: formatQamDuration(weeks, "week") }) : `Last ${weeks} weeks`;
+}
+
+export function formatCompactActivityWeekdays(locale?: NativeSteamLocale): readonly string[] {
+  if (locale === undefined) return ["M", "T", "W", "T", "F", "S", "S"];
+  const weekdays = new Intl.DateTimeFormat(locale, { weekday: "narrow", timeZone: "UTC" });
+  return Array.from({ length: 7 }, (_, index) => weekdays.format(Date.UTC(2024, 0, index + 1)));
 }
 
 export function filterCompactActivityEntriesForDay(

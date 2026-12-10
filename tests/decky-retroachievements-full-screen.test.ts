@@ -385,12 +385,11 @@ test("RetroAchievements refresh success is represented by a green action label, 
   });
 });
 
-test("full-screen provider settings keep every control in one navigable pane", async () => {
-  const [raSource, steamSource, generalSource, appearanceSource, sharedSectionSource] = await Promise.all([
+test("provider settings retain shared controls and Quick Access owns appearance and updates", async () => {
+  const [raSource, steamSource, appearanceSource, sharedSectionSource] = await Promise.all([
     readFile(new URL("../src/platform/decky/providers/retroachievements/provider-settings-page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/platform/decky/decky-full-screen-settings-page.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../src/platform/decky/decky-full-screen-about-page.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../src/platform/decky/decky-shared-appearance-settings.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/platform/decky/decky-plugin-settings-modal.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/platform/decky/decky-settings-section.tsx", import.meta.url), "utf8"),
   ]);
 
@@ -406,7 +405,7 @@ test("full-screen provider settings keep every control in one navigable pane", a
   assert.match(steamSource, /aria-label="Steam account settings"[\s\S]*<\/section>\s*\{advancedSettings\}\s*<\/div><\/SteamSettingsContent>/u);
   assert.match(steamSource, /const advancedSettings = <>[\s\S]*label=\{copy\("qamSteamHuntersSettings"\)\}[\s\S]*label=\{copy\("qamActivitySettings"\)\}[\s\S]*label=\{copy\("qamSteamDataSync"\)\}/u);
   assert.match(steamSource, /steamFullscreenActivityCalendarWeeks[\s\S]*steamCompactActivityCalendarWeeks[\s\S]*qamClearCache[\s\S]*\{resetAction\}/u);
-  assert.match(generalSource, /DeckySharedAppearanceSettings[\s\S]*DeckyUpdateSettingsPanel[\s\S]*AboutLink title="Changelog"/u);
+  assert.match(appearanceSource, /section === "theme"[\s\S]*section === "badge"[\s\S]*section === "updates" && <DeckyUpdateSettingsPanel compact native/u);
   assert.match(appearanceSource, /gamePageAchievementBadgeStyle[\s\S]*gamePageAchievementBadgeSize[\s\S]*gamePageAchievementBadgePosition[\s\S]*gamePageAchievementBadgeColors/u);
   assert.match(appearanceSource, /gamePageAchievementBadgeStyle === "classic"/u);
   assert.match(sharedSectionSource, /width: "100%", boxSizing: "border-box", overflow: "hidden"/u);
@@ -433,19 +432,16 @@ test("RA settings use Steam's native modal dropdown interaction and separate cal
   assert.match(compactSource, /weeks=\{settings\.retroAchievementsCompactActivityCalendarWeeks\}/u);
 });
 
-test("compact RA counts follow saved preferences and settings no longer hide subsets", async () => {
-  const [compactSource, settingsSource, completionSource, aboutSource] = await Promise.all([
+test("compact RA counts follow saved preferences and settings keep subsets available", async () => {
+  const [compactSource, settingsSource, completionSource] = await Promise.all([
     readFile(new URL("../src/platform/decky/decky-retroachievements-compact-profile.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/platform/decky/providers/retroachievements/provider-settings-page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/platform/decky/decky-full-screen-completion-progress-page.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../src/platform/decky/decky-full-screen-about-page.tsx", import.meta.url), "utf8"),
   ]);
   assert.match(compactSource, /modeFilteredActivity\.slice\(0, recentAchievementsCount\)/u);
   assert.match(compactSource, /snapshot\.recentlyPlayedGames\.slice\(0, recentlyPlayedCount\)/u);
   assert.doesNotMatch(settingsSource, /label="Show subsets"|label="Default Completion Progress filter"/u);
   assert.match(completionSource, /showSubsets=\{true\}/u);
-  assert.match(aboutSource, /GENERAL SETTINGS[\s\S]*APPEARANCE · SHARED[\s\S]*HELP &amp; LINKS/u);
-  assert.doesNotMatch(aboutSource, /AC_decky_compact_logo\.png/u);
 });
 
 test("full-screen game tabs keep RA Subsets conditional and before Community", () => {

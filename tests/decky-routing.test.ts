@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { getDeckyQamHomeRailState } from "../src/platform/decky/decky-qam-home-rail-state";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { components } from "./helpers/decky-component-declarations";
 import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
@@ -35,6 +36,7 @@ import {
   consumeDeckyCompactOriginFullScreenSession,
 } from "../src/platform/decky/decky-full-screen-session";
 import {
+  getDeckyCompactParentDestination,
   readDeckyCompactNavigation,
   resetDeckyCompactNavigationForTests,
   setDeckyCompactNavigation,
@@ -65,6 +67,25 @@ import {
 } from "../src/platform/decky/decky-full-screen-terminal-return";
 
 const EmptyRoute: ComponentType = () => null;
+
+test("Quick Access keeps the library origin through Game, achievements and detail for both providers", () => {
+  for (const providerId of ["steam", "retroachievements"] as const) {
+    const game = { kind: "game" as const, gameId: "10", gameTitle: "Example", providerId, fromAllGames: true as const };
+    const list = { ...game, kind: "achievement-list" as const, parent: "game" as const };
+    const detail = { ...game, kind: "achievement" as const, achievementId: "2", parent: "achievement-list" as const,
+      achievementListParent: "game" as const };
+    assert.deepEqual(getDeckyCompactParentDestination(detail), list);
+    assert.deepEqual(getDeckyCompactParentDestination(list), game);
+    const library = { kind: "all-games" as const, providerId };
+    assert.deepEqual(getDeckyCompactParentDestination(game), library);
+    assert.deepEqual(getDeckyCompactParentDestination(library), { kind: "provider-dashboard", providerId });
+  }
+  const parent = { kind: "game" as const, gameId: "10", gameTitle: "Base set", providerId: "retroachievements", fromAllGames: true as const };
+  const subset = { kind: "game" as const, gameId: "11", gameTitle: "Subset", providerId: parent.providerId, returnToParentGame: parent };
+  const subsetList = { ...subset, kind: "achievement-list" as const, parent: "game" as const };
+  assert.deepEqual(getDeckyCompactParentDestination(subsetList), subset);
+  assert.equal(getDeckyCompactParentDestination(subset), parent);
+});
 
 function CompactRootProbe(): JSX.Element {
   const destination = useDeckyCompactNavigation();
@@ -286,6 +307,42 @@ test("Decky route registration is idempotent, symmetrical, and reusable", () => 
   ]);
 });
 
+test("settings entry points and old URLs open the Quick Access popups", async () => {
+  const calls: unknown[] = [];
+  let routeProvider: string | undefined = "steam";
+  const navigation = await components("decky-navigation.tsx", [
+    "openDeckyProviderSettingsFromQam", "openQamSettings", "openDeckyUpdatesFromNotification",
+    "DeckyLegacySettingsRoute", "DeckyLegacyProviderSettingsRoute", "createDeckyNavigationPort",
+  ], {
+    STEAM_PROVIDER_ID: "steam",
+    RETROACHIEVEMENTS_PROVIDER_ID: "retroachievements",
+    openDeckyNativeProviderSettingsModal: (options: unknown) => calls.push(["provider", options]),
+    openDeckyPluginSettingsModal: (options?: unknown) => calls.push(["plugin", options]),
+    useEffect: (run: () => void) => run(),
+    useParams: () => ({ providerId: routeProvider }),
+    DeckyNavigation: {
+      NavigateBack: () => calls.push(["back"]),
+      Navigate: () => assert.fail("Settings must stay out of full-screen navigation"),
+    },
+  });
+  const port = navigation.createDeckyNavigationPort();
+  port.go({ view: "settings", surface: "full-screen", providerId: "retroachievements" });
+  port.go({ view: "settings", surface: "side-panel" });
+  navigation.openDeckyUpdatesFromNotification();
+  navigation.DeckyLegacySettingsRoute();
+  navigation.DeckyLegacyProviderSettingsRoute();
+  routeProvider = undefined;
+  navigation.DeckyLegacyProviderSettingsRoute();
+  assert.deepEqual(calls, [
+    ["provider", { settingsProviders: ["retroachievements"] }],
+    ["plugin", undefined],
+    ["plugin", { initialSection: "updates" }],
+    ["back"], ["plugin", undefined],
+    ["back"], ["provider", { initialProvider: "steam" }],
+    ["back"], ["plugin", undefined],
+  ]);
+});
+
 test("full-screen route builders produce stable URL-safe paths", () => {
   assert.equal(
     buildDeckyFullScreenProfileRoute("steam community"),
@@ -478,9 +535,7 @@ test("compact-to-full-screen navigation enters the route before closing QAM", ()
 
   for (const routeVariable of [
     "profileRoute",
-    "completionProgressRoute",
     "achievementHistoryRoute",
-    "settingsRoute",
   ]) {
     assert.match(
       navigationPortSource,
@@ -503,7 +558,7 @@ test("achievement launch from QAM leaves its source panel open beneath the modal
   assert.doesNotMatch(achievementBranch, /CloseSideMenus|DeckyNavigation\.Navigate\(/u);
 });
 
-test("achievement modal leaves the source route mounted and keeps native game Back", () => {
+test("legacy achievement links close to the matching Quick Access Game", () => {
   const navigationSource = readFileSync(
     "src/platform/decky/decky-navigation.tsx",
     "utf8",
@@ -522,7 +577,7 @@ test("achievement modal leaves the source route mounted and keeps native game Ba
     navigationSource.indexOf("function DeckyFullScreenAchievementHistoryRoute"),
   );
   assert.match(achievementRouteSource, /openDeckyAchievementDetailModal/u);
-  assert.match(achievementRouteSource, /DeckyFullScreenGameRouteContent/u);
+  assert.match(achievementRouteSource, /DeckyNavigation\.NavigateBack\(\);[\s\S]*openQamGame\(params\.providerId!, params\.gameId!\)/u);
   assert.doesNotMatch(achievementRouteSource, /DeckyFullScreenAchievementPage|vgp_oncancel/u);
   assert.match(navigationSource, /function DeckyFullScreenGameRoute[\s\S]*DeckyNavigation\.NavigateBack\(\)/u);
   assert.doesNotMatch(stateSource, /fullScreenGameRouteBackBehaviors|achievementReturnTarget/u);
@@ -586,7 +641,7 @@ test("provider profile routing keeps Steam and RA tabs local and routes other de
   );
   assert.match(
     navigationSource,
-    /onOpenCompletionProgress=[\s\S]*buildDeckyFullScreenCompletionProgressRoute/u,
+    /onOpenCompletionProgress=[\s\S]*openQamAllGames\(profileProviderId, initialFilter\)/u,
   );
   assert.doesNotMatch(cancelBridgeSource, /fullscreen-back|handleFullscreenCancelBridge/u);
 });

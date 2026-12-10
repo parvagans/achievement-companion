@@ -402,7 +402,7 @@ export function loadDeckyRetroAchievementsGamePlaytimeSeconds(gameId: string): P
 function publishDeckyDashboardProgress(providerId: ProviderId, event: DashboardRefreshProgressEvent): void {
   deckyDashboardRefreshCoordinator.publish(providerId, event);
 }
-function subscribeToDeckyDashboardProgress(providerId: ProviderId, listener: (event: DashboardRefreshProgressEvent) => void): () => void {
+export function subscribeToDeckyDashboardProgress(providerId: ProviderId, listener: (event: DashboardRefreshProgressEvent) => void): () => void {
   return deckyDashboardRefreshCoordinator.subscribe(providerId, listener);
 }
 function notifyDeckyProviderFullScreenDataSessionChanged(): void { deckyFullScreenSessionCoordinator.notify(); }

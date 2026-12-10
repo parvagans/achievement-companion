@@ -35,6 +35,7 @@ test("shared list keeps legacy RA styling and uses native Steam focus without cu
   assert.match(list, /getSteamCompactAchievementFilterStyle\(active, focusedControl === filter\)/u);
   assert.match(list, /model\.supportsModeFilter/u);
   assert.match(list, /pageStateRef\.current = next;[\s\S]*writeDeckyCompactAchievementPageState[\s\S]*setPageState\(next\)/u);
-  assert.doesNotMatch(list, /onGamepadDirection|new Audio|Search achievements/u);
+  assert.match(list, /onGamepadDirection=\{moveDeckyQamBrowseRowFocus\}/u);
+  assert.doesNotMatch(list, /new Audio/u);
   assert.equal((list.match(/role="img"/gu) ?? []).length, 1);
 });

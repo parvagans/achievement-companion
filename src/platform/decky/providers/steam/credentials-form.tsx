@@ -1,5 +1,5 @@
 import { type CSSProperties, useEffect, useState } from "react";
-import { DropdownItem, Field, PanelSectionRow, TextField } from "@decky/ui";
+import { DropdownItem, Field, PanelSectionRow } from "@decky/ui";
 import { ACHIEVEMENT_COMPANION_COUNT_OPTIONS, type AchievementCompanionCount } from "@core/settings";
 import type { SteamProviderConfig } from "../../../../providers/steam";
 import type { SteamCredentialSaveResult } from "./connection";
@@ -8,6 +8,7 @@ import {
   getDeckyCredentialTextFieldMaskStyle,
 } from "../../decky-credential-text-field";
 import { DeckyCompactPillActionItem } from "../../decky-compact-pill-action-item";
+import { DeckyTextField as TextField } from "../../decky-text-field";
 import {
   DeckyProviderSettingsActionGroup,
   DeckyProviderSettingsActionRow,

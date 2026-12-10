@@ -11,12 +11,11 @@ import {
   type EmulatorToastConsole,
   type EmulatorToastPreferences,
 } from "@core/settings";
-import { DeckyAppearanceSettingsDisclosure, DeckyAppearanceSettingsRow } from "./decky-appearance-settings-row";
+import { DeckyAppearanceSettingsRow } from "./decky-appearance-settings-row";
 import { callDeckyBackendMethod } from "./decky-backend-bridge";
 import { useDeckyCompactDropdownPopupGuard } from "./decky-compact-dropdown-popup-guard";
 import { beginDeckyCompactPopup } from "./decky-compact-popup-state";
 import { NATIVE_QAM_FIELD_INDENT } from "./decky-native-provider-menu-button";
-import { readDeckyEmulatorToastSettingsExpanded, writeDeckyEmulatorToastSettingsExpanded } from "./decky-provider-menu-session-state";
 import { readDeckySettings, saveDeckySettings } from "./decky-settings";
 import { nativeSteamText, type NativeSteamMessage } from "./native-localization";
 import { emulatorToastDurationMs, emulatorToastGapMs } from "./providers/emulator-achievement-toast";
@@ -69,21 +68,11 @@ function ToastDropdown<T extends string>({ native, label, hint, value, options, 
   </DeckyAppearanceSettingsRow>;
 }
 
-export function DeckyEmulatorToastSettingsDisclosure({ settings, native = false }: {
-  readonly settings: AchievementCompanionSettings;
-  readonly native?: boolean;
-}): JSX.Element {
-  return <DeckyAppearanceSettingsDisclosure label={nativeSteamText("emulatorToastSettings")} native={native}
-    readExpanded={readDeckyEmulatorToastSettingsExpanded} writeExpanded={writeDeckyEmulatorToastSettingsExpanded}>
-    <DeckyEmulatorToastSettings settings={settings} native={native} />
-  </DeckyAppearanceSettingsDisclosure>;
-}
-
 const modeHints = {
   off: "emulatorToastOffHelp", ac: "emulatorToastAcHelp", steam: "emulatorToastSteamHelp",
 } as const;
 
-function DeckyEmulatorToastSettings({ settings, native }: {
+export function DeckyEmulatorToastSettings({ settings, native }: {
   readonly settings: AchievementCompanionSettings;
   readonly native: boolean;
 }): JSX.Element {

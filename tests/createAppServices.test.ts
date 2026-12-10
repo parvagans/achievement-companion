@@ -1538,22 +1538,23 @@ test("legacy compact achievement details remain available while the shared modal
   assert.match(compactSource, /DeckyAchievementTypeBadge classification=\{model\.classification\}/u);
 
   assert.match(modalSource, /openDeckyStandardModal/u);
-  assert.match(modalSource, /textAlign: "center"/u);
+  assert.match(modalSource, /fitSteamContent: true/u);
   assert.match(shellSource, /<ConfirmModal/u);
   assert.match(shellSource, /bAlertDialog/u);
   assert.match(shellSource, /bHideMainWindowForPopouts: false/u);
   assert.match(shellSource, /registerDeckyFullscreenPopupCancel\(closeModal\)/u);
   assert.doesNotMatch(modalSource, /GameArtwork|getSteamFullscreenGameArtworkUrl|ScrollPanel/u);
-  assert.match(modalSource, /identityExpanded \? ACHIEVEMENT_MODAL_EXPANDED_CONTENT_HEIGHT_PX : ACHIEVEMENT_MODAL_CONTENT_HEIGHT_PX/u);
-  assert.match(modalSource, /handleIdentityScroll/u);
+  assert.match(modalSource, /<DeckyModalScroll kind="achievement-details">/u);
+  assert.match(modalSource, /scrollDetailRegion\(event, identityContentRef\.current\)/u);
+  assert.match(modalSource, /scrollDetailRegion\(event, metricsViewport\.current\)/u);
   assert.match(modalSource, /overflowY: identityExpanded \? "auto" : "hidden"/u);
   assert.match(modalSource, /whiteSpace: "pre-wrap"/u);
-  assert.match(modalSource, />\s*View Game\s*</u);
-  assert.match(modalSource, /aria-label="Achievement details and actions" flow-children="left-right"/u);
-  assert.match(modalSource, /gridTemplateColumns: `repeat\(\$\{\(onViewGame === undefined \? 2 : 3\) \+ \(pinItems\.length > 0 \? 1 : 0\)\}, minmax\(0, 1fr\)\)`/u);
-  assert.match(modalSource, /pinItems\.length > 0 \? <DeckyOverviewMenuButton label="Up Next"/u);
-  assert.match(modalSource, /requestDeckySteamGamepadFocusAfterMount\(initialActionRef\.current\)/u);
-  assert.match(modalSource, /ref=\{index === 0 \? initialActionRef : undefined\}/u);
+  assert.match(modalSource, /onClick=\{onViewGame\} style=\{getDeckyModalTabStyle\(false\)\}>\{t\("detailViewGame"\)\}/u);
+  assert.match(modalSource, /<DeckyModalTabs [\s\S]*actions=\{actions\}/u);
+  assert.match(modalSource, /pinItems\.length > 0 \? <DeckyOverviewMenuButton label=\{t\("upNext"\)\} items=\{pinItems\} deckyDialogButton/u);
+  assert.match(modalSource, /requestDeckySteamGamepadFocusAfterMount\(actionButtons\.current\.get\("your-unlock"\)\)/u);
+  assert.match(modalSource, /if \(up && canExpandIdentity\)[\s\S]*?moveDetailFocus\(event, identityActionRef\.current\)/u);
+  assert.match(modalSource, /if \(down\) moveDetailFocus\(event, previousAction\)/u);
   assert.doesNotMatch(modalSource, /<div role="tablist"/u);
   assert.doesNotMatch(modalSource, /flex: "0 0 auto", minWidth: 92/u);
   assert.match(shellSource, /preserveCompactSession \? beginDeckyCompactPopup\(\) : undefined/u);
@@ -2891,7 +2892,7 @@ test("provider setup, credential fields, and current compact profile routes stay
   );
   assert.match(
     compactAchievementListSource,
-    /\{model\.supportsModeFilter \? \([\s\S]*MODE_FILTERS\.map/u,
+    /\{model\.supportsModeFilter && !qam \? \([\s\S]*MODE_FILTERS\.map/u,
   );
   assert.match(compactAchievementListSource, /matchesCompactAchievementModeFilter\(row, pageState\.modeFilter\)/u);
   assert.match(compactAchievementListSource, /matchesCompactAchievementFilter\(row, pageState\.filter\)/u);
@@ -3042,8 +3043,8 @@ test("provider setup, credential fields, and current compact profile routes stay
   assert.match(achievementModalModelSource, /getSteamHuntersAchievementEnrichment/u);
   assert.match(achievementModalModelSource, /hardcoreUnlockedAt/u);
   assert.match(achievementModalModelSource, /getAchievementDescriptionText/u);
-  assert.match(achievementModalSource, /Your Unlock/u);
-  assert.match(achievementModalSource, /Community/u);
+  assert.match(achievementModalSource, /t\("detailYourUnlock"\)/u);
+  assert.match(achievementModalSource, /t\("community"\)/u);
   assert.doesNotMatch(achievementModalSource, /GameArtwork|getSteamFullscreenGameArtworkUrl|ScrollPanel/u);
   assert.match(deckyNavigationSource, /function DeckyFullScreenAchievementRoute/u);
   assert.match(deckyNavigationSource, /openDeckyAchievementDetailModal/u);
@@ -3476,7 +3477,8 @@ test("provider setup, credential fields, and current compact profile routes stay
 });
 
 test("compact provider menu opens native plugin settings and retains native controls", () => {
-  const source = readFileSync("src/platform/decky/bootstrap.tsx", "utf8");
+  const source = ["bootstrap.tsx", "decky-plugin-settings-modal.tsx"]
+    .map(file => readFileSync(`src/platform/decky/${file}`, "utf8")).join("\n");
   const popupGuardSource = readFileSync("src/platform/decky/decky-compact-dropdown-popup-guard.ts", "utf8");
 
   assert.match(source, /openDeckyStandardModal\(\{\s*title: t\("qamPluginSettings"\)[\s\S]*preserveCompactSession: true[\s\S]*renderContent: \(\) => <PluginSettingsModalContent/u);
@@ -3490,7 +3492,7 @@ test("compact provider menu opens native plugin settings and retains native cont
   const providerMenuRow = readFileSync("src/platform/decky/decky-qam-provider-menu-row.tsx", "utf8");
   assert.match(providerMenuRow, /data-ac-qam-menu-divider role="separator" aria-orientation="horizontal"/u);
   assert.match(providerMenuRow, /aria-expanded=\{expanded\}/u);
-  assert.match(source, /<DeckyModalScroll kind="plugin-settings">[\s\S]*label=\{t\("qamThemeSettings"\)\}[\s\S]*label=\{t\("qamBadgeSettings"\)\}[\s\S]*<DeckyUpdateSettingsPanel compact native/u);
+  assert.match(source, /<DeckyModalTabs label=\{t\("qamPluginSettings"\)\}[\s\S]*<DeckyModalScroll key=\{section\} kind="plugin-settings">[\s\S]*<DeckyUpdateSettingsPanel compact native/u);
   const themeDropdownSource = source.slice(source.indexOf("function ThemeDropdown"), source.indexOf("function getGamePageBadgeLabelStyle"));
   assert.doesNotMatch(themeDropdownSource, /description=/u);
   assert.match(themeDropdownSource, /childrenContainerWidth="max"/u);
@@ -3500,18 +3502,17 @@ test("compact provider menu opens native plugin settings and retains native cont
     ["ac-carbon", "Carbon"], ["ac-ember", "Ember"], ["ac-galaxy", "Galaxy"],
     ["ac-grove", "Grove"], ["ac-halloween", "Halloween"], ["ac-neon", "Neon"], ["ac-onyx", "Onyx"],
     ["ac-paper", "Paper"], ["ac-ra-classic", "RA Classic"],
-    ["ac-rosewood", "Rosewood"], ["ac-solarized", "Solarized"], ["ac-steam", "Steam"],
+    ["ac-rosewood", "Rosewood"], ["ac-solarized", "Solarized"], ["ac-steam", "Steam"], ["ac-steam-decky", "Steam/Decky"],
     ["ac-terminal", "Terminal"], ["ac-velvet", "Velvet"],
   ]) {
     assert.match(source, new RegExp(`\\{ data: "${id}", label: "${label.replace(/[()]/gu, "\\$&")}" \\}`, "u"));
   }
   assert.match(source, /\/\/ \{ data: "ac-dune", label: "Dune" \}/u);
   assert.match(source, /\/\/ \{ data: "ac-pocket-lcd", label: "Pocket LCD" \}/u);
-  assert.match(source, /\/\/ \{ data: "ac-steam-decky", label: "Steam\/Decky" \}/u);
   assert.match(providerMenuRow, /const settingsGroup = `\$\{menu\} \[data-ac-qam-settings-group\]`/u);
   assert.match(providerMenuRow, /data-achievement-companion-plugin-settings-disclosure=\{marker === "settings"/u);
-  assert.match(source, /<DeckyEmulatorToastSettingsDisclosure settings=\{settings\}/u);
-  assert.match(source, /<NativeSteamLanguageSettings value=\{settings\.nativeSteamLanguage\}/u);
+  assert.match(source, /<DeckyEmulatorToastSettings settings=\{settings\}/u);
+  assert.match(source, /<NativeSteamLanguageDropdown value=\{settings\.nativeSteamLanguage\}/u);
   assert.match(
     source,
     /<DeckyQamMenuDivider \/>\s*<DeckyQamProviderGroup label=\{t\("qamAbout"\)\}[\s\S]*label=\{t\("qamWhatsNew"\)\}[\s\S]*onClick=\{openDeckyLatestRelease\}[\s\S]*<QamSupportActions theme=\{settings\.theme\} \/>\s*<\/DeckyQamProviderGroup>/u,
@@ -3525,7 +3526,7 @@ test("compact provider menu opens native plugin settings and retains native cont
     source,
     /function getGamePageBadgeLabelStyle\(disabled = false\)[\s\S]*steamTheme\.color\.textPrimary/u,
   );
-  assert.match(source, /readExpanded=\{readDeckyGamePageBadgeSettingsExpanded\}[\s\S]*<GamePageBadgeSettingsFields settings=\{settings\} native/u);
+  assert.match(source, /section === "badge" && <GamePageBadgeSettingsFields settings=\{settings\} native/u);
   assert.match(source, /function GamePageBadgeSettingsFields[\s\S]*qamShowGameBadge/u);
   assert.match(
     source,
@@ -3737,8 +3738,8 @@ test("provider setup and current settings actions use focusable controls", () =>
     "src/platform/decky/decky-full-screen-settings-page.tsx",
     "utf8",
   );
-  const fullscreenAboutSource = readFileSync(
-    "src/platform/decky/decky-full-screen-about-page.tsx",
+  const pluginSettingsSource = readFileSync(
+    "src/platform/decky/decky-plugin-settings-modal.tsx",
     "utf8",
   );
   const providerSettingsActionRowSource = readFileSync(
@@ -3814,7 +3815,7 @@ test("provider setup and current settings actions use focusable controls", () =>
   );
   assert.match(fullscreenActionControlsSource, /import \{[^}]*\bFocusable\b[^}]*\btype FocusableProps\b[^}]*\} from "@decky\/ui"/u);
   assert.doesNotMatch(fullscreenSettingsSource, /<SteamSettingsSectionPill title="Updates"/u);
-  assert.match(fullscreenAboutSource, /<DeckyUpdateSettingsPanel onGamepadDirection=\{handleCardDirection\} \/>/u);
+  assert.match(pluginSettingsSource, /<DeckyUpdateSettingsPanel compact native \/>/u);
   assert.doesNotMatch(fullscreenSettingsSource, /DeckyActionButtonItem/);
   assert.match(fullscreenSettingsSource, /if \(native\) \{[\s\S]*return <ButtonItem[\s\S]*return <Focusable/u);
   assert.match(
@@ -11791,7 +11792,7 @@ test("steam badge normalization preserves badge details defensively", () => {
   assert.equal(normalized.steamBadges?.[1]?.completedAt, undefined);
 });
 
-test("fullscreen settings uses native route history without an origin side channel", () => {
+test("settings use Quick Access popups without adding full-screen navigation", () => {
   const bootstrapSource = readFileSync(join("src", "platform", "decky", "bootstrap.tsx"), "utf8");
   const navigationSource = readFileSync(
     join("src", "platform", "decky", "decky-navigation.tsx"),
@@ -11806,7 +11807,9 @@ test("fullscreen settings uses native route history without an origin side chann
     `${bootstrapSource}\n${navigationSource}\n${navigationStateSource}`,
     /FullScreenSettingsBackTarget|markNextFullScreenSettingsBackTarget|peekNextFullScreenSettingsBackTarget/u,
   );
-  assert.match(navigationSource, /function DeckyFullScreenSettingsRoute/u);
+  assert.match(navigationSource, /if \(target\.view === "settings"\) \{\s*openQamSettings\(target\.providerId\);\s*return;/u);
+  assert.match(navigationSource, /function DeckyLegacySettingsRoute\(\): null[\s\S]*?DeckyNavigation\.NavigateBack\(\);\s*openDeckyPluginSettingsModal\(\);/u);
+  assert.doesNotMatch(navigationSource, /<DeckyFullScreenSettingsPage|<DeckyFullScreenAboutPage/u);
   assert.doesNotMatch(navigationSource, /openedFromCompactPanel|showSteamProfileFooter=\{!/u);
 });
 

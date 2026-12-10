@@ -294,15 +294,15 @@ test("ordinary icon, avatar, progress, footer, and loading chrome use centralize
   }
 });
 
-test("achievement details and community panels use the selected palette", () => {
+test("achievement details preserve semantic palette colors in a native popup", () => {
   const compactDetail = readFileSync("src/platform/decky/decky-achievement-detail-view.tsx", "utf8");
   const fullscreenDetail = readFileSync("src/platform/decky/decky-achievement-detail-modal.tsx", "utf8");
   const steamProfile = readFileSync("src/platform/decky/decky-steam-compact-profile.tsx", "utf8");
   const community = readFileSync("src/platform/decky/decky-full-screen-game-community-layout.tsx", "utf8");
 
   assert.match(compactDetail, /filter: achievementCompanionQamTheme\.decorative\.iconFilter/u);
-  assert.match(fullscreenDetail, /theme\.surface\.contentStat/u);
-  assert.match(fullscreenDetail, /theme\.color\.textPrimary/u);
+  assert.match(fullscreenDetail, /background: "rgba\(255, 255, 255, \.06\)"/u);
+  assert.match(fullscreenDetail, /raTheme\.color\.points[\s\S]*raTheme\.color\.retroPoints/u);
   assert.match(steamProfile, /color: steamTheme\.color\.accent/u);
   assert.match(community, /qamActivityCalendarColors\[1\]/u);
   assert.match(community, /qamActivityCalendarColors\[4\]/u);

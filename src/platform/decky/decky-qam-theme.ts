@@ -240,6 +240,30 @@ export const qamPanelFocusRing = {
   boxShadow: `inset 0 0 0 4px ${achievementCompanionQamTheme.color.background}`,
 } satisfies CSSProperties;
 
+/**
+ * Use this inset, rounded ring for rows in clipped QAM groups, including the
+ * provider menu and Home's Go to list. The row supplies positioning for the ring.
+ */
+export function getQamGroupedRowFocusCss(row: string): string {
+  const focusedRow = `${row}:is(.gpfocus, :focus-visible)`;
+  return `
+    ${focusedRow} {
+      outline: none;
+      box-shadow: none;
+      background: var(--ac-provider-focused) !important;
+    }
+    ${focusedRow}::after {
+      content: "";
+      position: absolute;
+      inset: 0.125rem;
+      border: 0.1875rem solid var(--ac-provider-ink);
+      border-radius: 0.75rem;
+      box-shadow: inset 0 0 0 0.125rem var(--ac-provider-ground);
+      pointer-events: none;
+    }
+  `;
+}
+
 /** A focus glow for controls whose own background and semantic border must remain visible. */
 export function getQamCompactFocusRingStyle(focused: boolean): CSSProperties {
   return { boxShadow: focused ? achievementCompanionQamTheme.focus.compactShadow : "none" };

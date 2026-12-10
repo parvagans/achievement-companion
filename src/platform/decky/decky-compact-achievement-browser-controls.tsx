@@ -4,21 +4,19 @@ import {
   MenuGroup,
   MenuItem,
   MenuSeparator,
-  TextField,
   showContextMenu,
 } from "@decky/ui";
 import {
   useEffect,
   useRef,
   useState,
-  type ComponentProps,
   type CSSProperties,
-  type FC,
 } from "react";
 import caretDownIconUrl from "./assets/caret-down.svg";
 import searchIconUrl from "./assets/search.svg";
 import { beginDeckyCompactPopup } from "./decky-compact-popup-state";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
+import { DeckyTextField as CompactAchievementSearchField } from "./decky-text-field";
 import {
   achievementCompanionQamTheme as qamTheme,
   getQamCompactFocusControlStyle,
@@ -33,10 +31,6 @@ import {
   formatAchievementBrowserDisplayLabel,
   formatAchievementBrowserSortLabel,
 } from "./decky-achievement-browser-options";
-
-const CompactAchievementSearchField = TextField as unknown as FC<
-  ComponentProps<typeof TextField> & { readonly placeholder?: string }
->;
 
 export function formatCompactAchievementSortLabel(sort: CompactAchievementSort): string {
   return formatAchievementBrowserSortLabel(sort);

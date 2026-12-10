@@ -199,9 +199,10 @@ function DeckyOverviewMenuPopup({ rootLabel, getItems, trigger, initialPath, ini
 }
 
 /** Native menu and native return focus, shared by Actions, goals, and suggestions. */
-export function DeckyOverviewMenuButton({ label, displayLabel, items, compact = false, deckyDialogButton = false, preserveCompactSession = false, preferredFocus = false, elementRef, onActivated, onFocused, onCancel, onGamepadDirection, minHeight, scrollToTopOnFocus = false }: {
+export function DeckyOverviewMenuButton({ label, displayLabel, items, compact = false, deckyDialogButton = false, dialogButtonStyle, preserveCompactSession = false, preferredFocus = false, elementRef, onActivated, onFocused, onCancel, onGamepadDirection, minHeight, scrollToTopOnFocus = false }: {
   readonly label: string; readonly items: readonly DeckyOverviewMenuItem[]; readonly compact?: boolean;
   readonly deckyDialogButton?: boolean;
+  readonly dialogButtonStyle?: CSSProperties;
   readonly displayLabel?: ReactNode;
   readonly preserveCompactSession?: boolean;
   readonly preferredFocus?: boolean;
@@ -290,7 +291,7 @@ export function DeckyOverviewMenuButton({ label, displayLabel, items, compact = 
     onSelect={openMenu}
   />;
   if (deckyDialogButton) return <DialogButton ref={(node) => { triggerRef.current = node; elementRef?.(node); }} onClick={openMenu}
-    style={{ flex: "0 0 160px", fontSize: 15, height: 40, minWidth: 160, padding: "0 12px", width: 160 }}>
+    style={dialogButtonStyle ?? { flex: "0 0 160px", fontSize: 15, height: 40, minWidth: 160, padding: "0 12px", width: 160 }}>
     {displayLabel ?? label}
   </DialogButton>;
   return <Focusable ref={(node) => { triggerRef.current = node; elementRef?.(node); }} role="button" aria-label={label} noFocusRing preferredFocus={preferredFocus} onActivate={openMenu} onClick={openMenu} {...(onCancel !== undefined ? { onCancel } : {})}

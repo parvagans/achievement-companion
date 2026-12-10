@@ -37,7 +37,7 @@ test("Steam icon attribution remains documented without adding an in-app setting
   const notice = normalizeLineEndings(readFileSync("THIRD_PARTY_NOTICES.md", "utf8"));
   const readme = normalizeLineEndings(readFileSync("README.md", "utf8"));
   const steamIcon = normalizeLineEndings(readFileSync("src/platform/decky/assets/steam.svg", "utf8"));
-  const aboutPage = normalizeLineEndings(readFileSync("src/platform/decky/decky-full-screen-about-page.tsx", "utf8"));
+  const aboutPage = normalizeLineEndings(readFileSync("src/platform/decky/decky-native-provider-menu-page.tsx", "utf8"));
 
   assert.match(notice, /Streamline.*https:\/\/streamlinehq\.com\//u);
   assert.match(readme, /Steam provider uses an icon from \[Streamline\]\(https:\/\/streamlinehq\.com\/\)/u);

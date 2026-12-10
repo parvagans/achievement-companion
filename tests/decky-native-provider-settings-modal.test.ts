@@ -124,19 +124,25 @@ function settingsHarness({ showFails = false } = {}) {
       "data-native-scroll-height": props.style?.maxHeight,
       "data-native-scroll-flow": props["flow-children"],
     }, props.children);
-  const modalScroll = loadLocalComponent("src/platform/decky/decky-modal-scroll.tsx", { "@decky/ui": { ScrollPanel } }).exports;
+  const DialogButton = forwardRef<HTMLDivElement, {
+    readonly children: ReactNode;
+    readonly onClick: () => void;
+    readonly "aria-selected"?: boolean;
+  }>((props) => {
+    const label = props.children as ReactElement<{ children: ReactNode }> & {
+      ref?: { current: { closest: () => HTMLElement } };
+    };
+    if (label.ref) label.ref.current = { closest: () => focusTarget };
+    buttons.push({ label: typeof label === "string" ? label : label.props.children, onClick: props.onClick,
+      ...(props["aria-selected"] === undefined ? {} : { selected: props["aria-selected"] }) });
+    return createElement("button", null, props.children);
+  });
+  const modalScroll = loadLocalComponent("src/platform/decky/decky-modal-scroll.tsx", {
+    "@decky/ui": { ScrollPanel, DialogButton, Focusable: ({ children }: FocusableProps) => createElement("div", null, children) },
+  }).exports;
   const { exports } = loadLocalComponent("src/platform/decky/decky-native-provider-settings-modal.tsx", {
     "@decky/ui": {
-      DialogButton(props: { readonly children: ReactNode; readonly onClick: () => void; readonly "aria-pressed"?: boolean }) {
-        const label = props.children as ReactElement<{ children: ReactNode }> & {
-          ref?: { current: { closest: () => HTMLElement } };
-        };
-        if (label.ref) label.ref.current = { closest: () => focusTarget };
-        buttons.push({ label: typeof label === "string" ? label : label.props.children, onClick: props.onClick,
-          ...(props["aria-pressed"] === undefined ? {} : { selected: props["aria-pressed"] }) });
-        return createElement("button", null, props.children);
-      },
-      ScrollPanel,
+      DialogButton,
       Focusable: forwardRef<HTMLDivElement, FocusableProps>((props, ref) => {
         if (props["data-ac-provider-advanced-settings"]) {
           if (typeof ref === "function") ref(advancedGroup);
@@ -226,10 +232,12 @@ test("Provider Settings uses a native modal and preserves Quick Access until Bac
   const opened = harness.offered[0]!;
   assert.equal(opened.title, "Provider Settings");
   assert.equal(opened.viewportSafe, true);
+  assert.equal(opened.fitSteamContent, true);
   assert.equal(opened.preserveCompactSession, true);
   const shown = harness.shown()!;
   assert.equal(shown.props.strTitle, "Provider Settings");
-  assert.equal(shown.props.children.props.initialProvider, "retroachievements");
+  assert.equal((opened.renderContent(() => {}, () => false) as ConfirmProps["children"]).props.initialProvider, "retroachievements");
+  assert.match(harness.render(shown), /data-ac-steam-content-layout/u);
   assert.equal(harness.displayOptions()?.bNeverPopOut, true);
   shown.props.onCancel();
   shown.props.onOK();
@@ -281,7 +289,7 @@ test("Provider Settings opens configured providers' settings directly in one nat
   assert.equal(popup.props.strTitle, "Provider Settings");
   const steamSettings = harness.render(popup);
   assert.match(steamSettings, /Steam advanced/u);
-  assert.match(steamSettings, /data-native-scroll-height="clamp\(72px, calc\(100dvh - 340px\), 344px\)"/u);
+  assert.match(steamSettings, /data-native-scroll-height="var\(--ac-modal-scroll-max-height, clamp\(72px, calc\(100dvh - 340px\), 344px\)\)"/u);
   assert.match(steamSettings, /data-ac-modal-scroll-cue="none" aria-hidden="true"/u);
   assert.deepEqual(harness.forms, []);
   assert.deepEqual(harness.dropdowns, []);
@@ -320,9 +328,9 @@ test("Account setup embeds each provider's settings in the same native popup", (
   const harness = settingsHarness();
   harness.exports.openDeckyNativeProviderSettingsModal({ initialProvider: "steam", onClose: () => harness.calls.push("restore focus") });
   const popup = harness.shown()!;
-  assert.equal(popup.props.children.props.initialProvider, "steam");
+  assert.equal((harness.offered[0]!.renderContent(() => {}, () => false) as ConfirmProps["children"]).props.initialProvider, "steam");
   const dialog = harness.render(popup);
-  assert.match(dialog, /data-native-scroll-height="clamp\(100px, calc\(100dvh - 290px\), 360px\)"/u);
+  assert.match(dialog, /data-native-scroll-height="var\(--ac-modal-scroll-max-height, clamp\(100px, calc\(100dvh - 290px\), 360px\)\)"/u);
   assert.match(dialog, /data-native-scroll-flow="column"/u);
   assert.deepEqual(harness.focusRequests, []);
   assert.deepEqual(harness.forms, [{ provider: "steam", native: true }]);

@@ -1,4 +1,5 @@
-import { Focusable, TextField } from "@decky/ui";
+import { Focusable } from "@decky/ui";
+import { DeckyTextField } from "./decky-text-field";
 import { useEffect, useState } from "react";
 import { callDeckyBackendMethod } from "./decky-backend-bridge";
 import { getDeckyRetroAchievementsDataCoordinator } from "./providers/retroachievements/backend-transport";
@@ -82,7 +83,7 @@ export function DeckyRaSyncDiagnostics(): JSX.Element {
       setMessage(result.ok ? `Export saved: ${result.location}` : result.message);
     })}
     {action("Revalidate profile on next entry", () => recover("profile"))}
-    <TextField label="RetroAchievements game ID" value={gameId} onChange={(event) => setGameId(event.currentTarget.value)} />
+    <DeckyTextField label="RetroAchievements game ID" value={gameId} onChange={(event) => setGameId(event.currentTarget.value)} />
     {action("Revalidate game on next entry", () => recover("game"), !/^\d+$/u.test(gameId))}
     {action("Rebuild history coverage checkpoint", () => recover("history-checkpoint"), (snapshot?.historyActive ?? 0) > 0)}
     <div style={{ color: steamTheme.color.textSecondary }}>Open Activity to resume a partial history import. Rebuilding coverage retains verified events and may require importing older ranges again.</div>

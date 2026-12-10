@@ -24,7 +24,23 @@ const palettes = {
   "ac-velvet": { "ground": "#140b12", "surface": "#21131d", "raised": "#321d2b", "focused": "#47323e", "line": "#563242", "ink": "#fff1e9", "ink-soft": "#e2cdcd", "ink-quiet": "#bea2aa", "success": "#63e9c1", "warning": "#ffd34d" },
 } as const satisfies Record<Exclude<AchievementCompanionTheme, "ac-steam-decky">, Record<string, string>>;
 
+const designLoadingPalettes: Partial<Record<keyof typeof palettes, readonly [string, string, string]>> = {
+  "ac-blue": ["#2bc3f2", "#25bfff", "#9aabb7"],
+  "ac-ember": ["#ff956c", "#ffc05a", "#adaba8"],
+  "ac-onyx": ["#d9b66e", "#c0ab87", "#aca79f"],
+  "ac-solarized": ["#e1d099", "#aad9d6", "#bcc5c8"],
+  "ac-aurora": ["#52e0c4", "#c4b0f6", "#a0b4b7"],
+};
+
 export function getDeckyQamProviderPalette(theme: keyof typeof palettes): CSSProperties {
   const palette = palettes[theme];
-  return Object.fromEntries(Object.entries(palette).map(([role, value]) => [`--ac-provider-${role}`, value])) as CSSProperties;
+  const [signal, accent, border] = designLoadingPalettes[theme] ?? [
+    "var(--ac-accent, #2bc3f2)", "var(--ac-accent-strong, #25bfff)", palette["ink-quiet"],
+  ];
+  return {
+    ...Object.fromEntries(Object.entries(palette).map(([role, value]) => [`--ac-provider-${role}`, value])),
+    "--ac-qam-loading-signal": signal,
+    "--ac-qam-loading-accent": accent,
+    "--ac-qam-loading-border": border,
+  } as CSSProperties;
 }

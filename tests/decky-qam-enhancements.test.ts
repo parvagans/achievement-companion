@@ -8,6 +8,30 @@ import { createPinnedMetadataResolver, pinnedGamesNearViewport } from "../src/pl
 import { loadLocalComponent } from "./helpers/render-decky-component";
 import type { GameDetailSnapshot } from "../src/core/domain";
 import { pinnedModalHarness } from "./helpers/pinned-modal-render";
+import { components } from "./helpers/decky-component-declarations";
+
+test("Quick Access browse rows move vertically and return to the selected filter", async () => {
+  const first = { matches: () => true };
+  const second = { matches: () => true };
+  const selectedFilter = {};
+  const marker = { matches: () => false };
+  const targets: unknown[] = [];
+  const root = { querySelector: (selector: string) => selector.includes("aria-checked") ? selectedFilter : undefined };
+  const { moveDeckyQamBrowseRowFocus } = await components("decky-qam-browse-ui.tsx", ["moveDeckyQamBrowseRowFocus"], {
+    GamepadButton: { DIR_UP: 9, DIR_DOWN: 10, DIR_LEFT: 11 },
+    takeDeckySteamGamepadFocus: (target: unknown) => { targets.push(target); return target !== undefined; },
+    moveDeckyQamHomeFocusToTab: () => targets.push("Quick Access tabs"),
+  });
+  const press = (button: number, siblings: object) => moveDeckyQamBrowseRowFocus({
+    detail: { button }, currentTarget: { ...siblings, closest: () => root }, preventDefault() {}, stopPropagation() {},
+  });
+  press(10, { nextElementSibling: second });
+  press(9, { previousElementSibling: first });
+  press(9, {});
+  press(10, { nextElementSibling: marker });
+  press(11, {});
+  assert.deepEqual(targets, [second, first, selectedFilter, undefined, "Quick Access tabs"]);
+});
 
 test("calendar is collapsed by default, persists per provider and tolerates unavailable storage", () => {
   const values = new Map<string, string>();
