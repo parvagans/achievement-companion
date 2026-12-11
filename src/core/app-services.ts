@@ -31,6 +31,7 @@ import type { AchievementProvider, ProviderRegistry } from "./ports";
 import type { PlatformServices } from "./platform";
 import type { AppServices } from "./services";
 import { redactFrontendLogText } from "./redaction";
+import { DASHBOARD_RECENTLY_PLAYED_LIMIT } from "./provider-dashboard-preferences";
 
 type ResourceCapability = "profileSummary" | "completionProgress" | "gameProgress" | "achievementHistory";
 type ResourceLabel = "dashboard" | "activity calendar" | "achievement history" | "completion progress" | "game detail" | "related games";
@@ -45,8 +46,6 @@ export interface AppServiceBootstrapOptions {
 
 // Assumption: the compact dashboard only needs enough entries to cover the user-configurable maximum.
 const DASHBOARD_RECENT_ACHIEVEMENT_LIMIT = 10;
-// Assumption: recently played only needs enough entries to cover the user-configurable maximum.
-const DASHBOARD_RECENTLY_PLAYED_LIMIT = 10;
 // Covers eight complete Monday-aligned weeks, including the partial current week.
 const DASHBOARD_ACTIVITY_CALENDAR_LOOKBACK_MS = 64 * 24 * 60 * 60 * 1000;
 // Assumption: normalized dashboard snapshots stay fresh for 15 minutes in cache.
@@ -383,7 +382,8 @@ async function loadDashboardSnapshot(
 ): Promise<DashboardSnapshot> {
   // Retain enough data for every supported compact display count. The view owns
   // the selected slice, so changing a count never requires a provider reload.
-  const recentAchievementLimit = DASHBOARD_RECENT_ACHIEVEMENT_LIMIT;
+  // Steam shares its recent-game load when these two request limits match.
+  const recentAchievementLimit = provider.id === "steam" ? DASHBOARD_RECENTLY_PLAYED_LIMIT : DASHBOARD_RECENT_ACHIEVEMENT_LIMIT;
   const recentlyPlayedLimit = DASHBOARD_RECENTLY_PLAYED_LIMIT;
 
   const loadStep = async <Value,>(

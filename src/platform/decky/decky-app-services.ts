@@ -1,4 +1,4 @@
-import { getDeckyRetroAchievementsProfileResourceRevision } from "./providers/retroachievements/backend-transport";
+import { getDeckyRetroAchievementsProfileResourceRevision, getDeckyRetroAchievementsRecentGamesRequest } from "./providers/retroachievements/backend-transport";
 import { publishDeckyGameDetail } from "./decky-game-detail-publication";
 import { redactFrontendLogText } from "@core/redaction";
 import { createDeckyDashboardRefreshCoordinator } from "./decky-dashboard-refresh-coordinator";
@@ -1350,7 +1350,7 @@ export async function loadDeckyDashboardState(
           { path: "API_GetUserProfile.php", query: { u } },
           { path: "API_GetUserSummary.php", query: { u, a: 0, g: 0 } },
           { path: "API_GetUserRecentAchievements.php", query: { u, m: 1440 } },
-          { path: "API_GetUserRecentlyPlayedGames.php", query: { u, c: 10 } },
+          getDeckyRetroAchievementsRecentGamesRequest(u),
           { path: "API_GetUserCompletionProgress.php", query: { u, c: 500, o: 0 } },
         ].map((request) => coordinator.refreshResource(request, { revision: accountRevision, entryPoint: "profile-manual-refresh" })));
       }
@@ -1428,7 +1428,7 @@ export async function loadDeckyDashboardState(
       { path: "API_GetUserProfile.php", query: { u: raUsername } },
       { path: "API_GetUserSummary.php", query: { u: raUsername, a: 0, g: 0 } },
       { path: "API_GetUserRecentAchievements.php", query: { u: raUsername, m: 1440 } },
-      { path: "API_GetUserRecentlyPlayedGames.php", query: { u: raUsername, c: 10 } },
+      getDeckyRetroAchievementsRecentGamesRequest(raUsername),
       { path: "API_GetUserCompletionProgress.php", query: { u: raUsername, c: 500, o: 0 } },
     ].map((request) => getDeckyRetroAchievementsDataCoordinator().getResource(request));
     const raDegraded = raResources.some((resource) => resource?.cacheState === "stale");
@@ -1809,7 +1809,7 @@ function isDeckyRetroAchievementsDashboardFresh(): boolean {
   const requests = [
     { path: "API_GetUserProfile.php", query: { u } },
     { path: "API_GetUserRecentAchievements.php", query: { u, m: 1440 } },
-    { path: "API_GetUserRecentlyPlayedGames.php", query: { u, c: 10 } },
+    getDeckyRetroAchievementsRecentGamesRequest(u),
     { path: "API_GetUserCompletionProgress.php", query: { u, c: 500, o: 0 } },
   ];
   const coordinator = getDeckyRetroAchievementsDataCoordinator();

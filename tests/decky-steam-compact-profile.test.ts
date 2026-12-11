@@ -59,6 +59,16 @@ test("Steam and RA QAM Recent Activity share the achievement-row treatment", () 
   assert.doesNotMatch(compactRecentAchievementRowSource, /DeckyRetroAchievementsPointsIcon/u);
 });
 
+test("Steam and RetroAchievements Home apply the provider's Recently Played limit to the Continue rail", () => {
+  assert.match(compactProfileSource, /useDeckySteamProviderConfig\(STEAM_PROVIDER_ID\)/u);
+  assert.match(raCompactProfileSource, /useDeckyProviderConfig\(RETROACHIEVEMENTS_PROVIDER_ID\)/u);
+  for (const source of [compactProfileSource, raCompactProfileSource]) {
+    assert.match(source, /const recentlyPlayedCount = providerConfig\?\.recentlyPlayedCount \?\? settings\.recentlyPlayedCount/u);
+    assert.match(source, /const homeGames = (?:snapshot\.)?recentlyPlayedGames\.filter\(\(game\) => game\.gameId !== heroGameId\)\.slice\(0, recentlyPlayedCount\)/u);
+    assert.match(source, /title=\{t\("qamHomeContinue"\)\}>[\s\S]*?homeGames\.map/u);
+  }
+});
+
 test("Steam compact profile matches the refined controller-first information hierarchy", () => {
   assert.match(compactProfileSource, /data-achievement-companion-steam-compact-profile/u);
   assert.match(compactProfileSource, /width: "100%"/u);
