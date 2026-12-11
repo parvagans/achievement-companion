@@ -104,6 +104,15 @@ Choose **English, German, Spanish, Polish, or Russian** under **Plugin Settings 
 
 Check for updates under **Plugin Settings → Updates**. Decky asks you to confirm installation.
 
+## Discussions and guides
+
+- [Welcome to Achievement Companion Discussions](https://github.com/parvagans/achievement-companion/discussions/3)
+- [RetroAchievements setup from start to finish](https://github.com/parvagans/achievement-companion/discussions/12)
+- [Connect PlayStation Network trophies](https://github.com/parvagans/achievement-companion/discussions/11)
+- [Set up local PS3, PS4, and Xbox 360 achievements](https://github.com/parvagans/achievement-companion/discussions/10)
+- [Match physical PS2 and PS3 discs](https://github.com/parvagans/achievement-companion/discussions/8)
+- [Set up custom achievement toasts](https://github.com/parvagans/achievement-companion/discussions/9)
+
 ## Privacy and support
 
 Provider requests go directly to the connected services. Decky stores credentials locally, and validated achievement snapshots stay on your device. PlayStation sign-in runs on Sony’s page in the Steam browser.
