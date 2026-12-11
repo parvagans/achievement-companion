@@ -750,7 +750,7 @@ export function DeckyRetroAchievementsCompactProfile({
   const heroGame = displayedUpNextGames[0];
   const [displayedHeroGameId, setDisplayedHeroGameId] = useState(heroGame?.gameId);
   const heroGameId = displayedHeroGameId ?? heroGame?.gameId;
-  const homeGames = snapshot.recentlyPlayedGames.filter((game) => game.gameId !== heroGameId).slice(0, 4);
+  const homeGames = snapshot.recentlyPlayedGames.filter((game) => game.gameId !== heroGameId).slice(0, recentlyPlayedCount);
   const homeUnlocks = modeFilteredActivity.slice(0, recentAchievementsCount);
   const savedTarget = readDeckyRetroAchievementsCompactFocusTarget();
   let restorationTarget = savedTarget;

@@ -5,6 +5,9 @@ import {
   type AchievementCompanionSettings,
 } from "./settings";
 
+// Keep one extra game for Quick Access Home's featured game.
+export const DASHBOARD_RECENTLY_PLAYED_LIMIT = Math.max(...ACHIEVEMENT_COMPANION_COUNT_OPTIONS) + 1;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }

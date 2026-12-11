@@ -1,10 +1,7 @@
 import { ButtonItem, DialogControlsSection, DialogControlsSectionHeader, Field } from "@decky/ui";
 import { useState } from "react";
-import {
-  ACHIEVEMENT_COMPANION_COUNT_OPTIONS,
-  ACTIVITY_CALENDAR_WEEK_OPTIONS,
-  type AchievementCompanionCount,
-} from "@core/settings";
+import { ACHIEVEMENT_COMPANION_COUNT_OPTIONS, ACTIVITY_CALENDAR_WEEK_OPTIONS } from "@core/settings";
+import type { ProviderDashboardPreferences } from "@core/provider-dashboard-preferences";
 import { RETROACHIEVEMENTS_PROVIDER_ID } from "../../../../providers/retroachievements";
 import { loadDeckyDashboardState } from "../../decky-app-services";
 import { useDeckyGameOverviewPreferences } from "../../decky-game-overview-preferences";
@@ -28,21 +25,23 @@ export function DeckyRetroAchievementsProviderSettingsPage({ onRebuildSubsetInde
   const [countOperation, setCountOperation] = useState<AsyncOperation>("idle");
   const [signOutArmed, setSignOutArmed] = useState(false);
   const recentAchievementsCount = config?.recentAchievementsCount ?? settings.recentAchievementsCount;
+  const recentlyPlayedCount = config?.recentlyPlayedCount ?? settings.recentlyPlayedCount;
 
-  const saveRecentAchievementsCount = async (count: AchievementCompanionCount): Promise<void> => {
+  const saveActivityCounts = async (changes: Partial<ProviderDashboardPreferences>): Promise<void> => {
     if (countOperation === "running") return;
     setCountOperation("running");
     try {
       if (config?.hasApiKey) {
         const saved = await writeDeckyProviderConfig({
           username: config.username,
-          recentAchievementsCount: count,
-          recentlyPlayedCount: config.recentlyPlayedCount ?? settings.recentlyPlayedCount,
+          recentAchievementsCount,
+          recentlyPlayedCount,
+          ...changes,
         }, "");
         setCountOperation(saved ? "done" : "error");
       } else {
-        await saveDeckySettings({ ...readDeckySettings(), recentAchievementsCount: count });
-        setCountOperation("done");
+        const saved = await saveDeckySettings({ ...readDeckySettings(), ...changes });
+        setCountOperation(saved ? "done" : "error");
       }
     } catch {
       setCountOperation("error");
@@ -97,7 +96,10 @@ export function DeckyRetroAchievementsProviderSettingsPage({ onRebuildSubsetInde
       <DialogControlsSectionHeader>{t("qamActivity")}</DialogControlsSectionHeader>
       <DeckySettingsDropdown label={t("qamRecentActivity")} description={t("qamRecentCountHelp")}
         value={recentAchievementsCount} options={ACHIEVEMENT_COMPANION_COUNT_OPTIONS} disabled={countOperation === "running"}
-        onChange={(count) => { void saveRecentAchievementsCount(count); }} />
+        onChange={(count) => { void saveActivityCounts({ recentAchievementsCount: count }); }} />
+      <DeckySettingsDropdown label={t("qamRecentlyPlayed")} description={t("qamPlayedCountHelp")}
+        value={recentlyPlayedCount} options={ACHIEVEMENT_COMPANION_COUNT_OPTIONS} disabled={countOperation === "running"}
+        onChange={(count) => { void saveActivityCounts({ recentlyPlayedCount: count }); }} />
       <DeckySettingsDropdown label={t("qamCalendar")} description={t("qamCompactCalendarHelp")}
         value={settings.retroAchievementsCompactActivityCalendarWeeks} options={ACTIVITY_CALENDAR_WEEK_OPTIONS}
         formatOption={(weeks) => formatQamDuration(weeks, "week")} onChange={(retroAchievementsCompactActivityCalendarWeeks) => {

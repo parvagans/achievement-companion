@@ -4432,8 +4432,8 @@ test("dashboard retains maximum recent collections so display counts can change 
       return Array.from({ length: 8 }, (_value, index) => createRecentUnlock(index + 1));
     },
     async loadRecentlyPlayedGames(_config: unknown, options?: { readonly count?: number }) {
-      assert.equal(options?.count, 10);
-      return Array.from({ length: 8 }, (_value, index) => ({
+      assert.equal(options?.count, 11);
+      return Array.from({ length: options.count }, (_value, index) => ({
         providerId: PROVIDER_ID,
         gameId: `game-${index + 1}`,
         title: `Game ${index + 1}`,
@@ -4471,7 +4471,7 @@ test("dashboard retains maximum recent collections so display counts can change 
   assert.equal(state.status, "success");
   assert.equal(state.data?.recentAchievements.length, 8);
   assert.equal(state.data?.recentUnlocks.length, 8);
-  assert.equal(state.data?.recentlyPlayedGames.length, 8);
+  assert.equal(state.data?.recentlyPlayedGames.length, 11);
 });
 
 test("dashboard reentry retries stale, error, and mismatched provider states", () => {

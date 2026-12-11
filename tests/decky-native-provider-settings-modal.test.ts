@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS } from "../src/core/settings";
 import { resolveProviderDashboardPreferences } from "../src/core/provider-dashboard-preferences";
 import type { openDeckyStandardModal } from "../src/platform/decky/decky-standard-modal";
+import type { RetroAchievementsProviderConfig } from "../src/providers/retroachievements/config";
 import type { SteamProviderConfig } from "../src/providers/steam/config";
 import { loadLocalComponent } from "./helpers/render-decky-component";
 
@@ -38,54 +39,95 @@ interface FocusableProps {
   readonly role?: string;
 }
 
-test("Steam Recent Activity persists the Home unlock count without changing the saved games count", async () => {
+test("Steam and RetroAchievements save independent Home unlock and Recently Played counts", async () => {
   const settings = DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS;
-  const selections: { label: string; value: number; onChange: (selection: number) => void }[] = [];
-  let config: SteamProviderConfig = {
+  const steamConfig: SteamProviderConfig = {
     steamId64: "76561198000000000",
     hasApiKey: true,
     language: "english",
     recentAchievementsCount: 3,
     recentlyPlayedCount: 7,
   };
+  const retroConfig: RetroAchievementsProviderConfig = {
+    username: "test-player",
+    hasApiKey: true,
+    recentAchievementsCount: 3,
+    recentlyPlayedCount: 7,
+  };
+  const providers = [
+    { folder: "steam", component: "DeckySteamProviderSettingsPage", config: steamConfig, props: { onOpenExternalUrl() {} } },
+    { folder: "retroachievements", component: "DeckyRetroAchievementsProviderSettingsPage", config: retroConfig, props: { onRebuildSubsetIndex() {} } },
+  ] as const;
   const Panel = ({ children }: { children?: ReactNode }) => createElement("div", null, children);
-  const { exports } = loadLocalComponent("src/platform/decky/providers/steam/provider-settings-page.tsx", {
-    "@decky/ui": { ButtonItem: Panel, DialogControlsSection: Panel, DialogControlsSectionHeader: Panel, Field: Panel, ToggleField: Panel },
-    "../../decky-app-services": {},
-    "../../decky-dashboard-snapshot-cache": {},
-    "../../decky-settings": { useDeckySettings: () => settings },
-    "../../decky-settings-dropdown": {
-      DeckySettingsDropdown(props: (typeof selections)[number]) {
-        selections.push(props);
-        return null;
+  for (const provider of providers) {
+    const selections: {
+      label: string; value: number; options: readonly number[]; onChange: (selection: number) => void;
+    }[] = [];
+    let config: SteamProviderConfig | RetroAchievementsProviderConfig = provider.config;
+    const readConfig = () => config;
+    const saveFields = (
+      fields: Omit<SteamProviderConfig, "hasApiKey"> | Omit<RetroAchievementsProviderConfig, "hasApiKey">,
+      apiKeyDraft: string,
+    ) => {
+      assert.equal(apiKeyDraft, "");
+      config = { ...fields, hasApiKey: true };
+    };
+    const { exports } = loadLocalComponent(`src/platform/decky/providers/${provider.folder}/provider-settings-page.tsx`, {
+      "@decky/ui": { ButtonItem: Panel, DialogControlsSection: Panel, DialogControlsSectionHeader: Panel, Field: Panel, ToggleField: Panel },
+      "../../decky-app-services": {},
+      "../../decky-dashboard-snapshot-cache": {},
+      "../../decky-game-overview-preferences": { useDeckyGameOverviewPreferences: () => ({ globalRetroAchievementsGoal: "beat" }) },
+      "../../decky-settings": { readDeckySettings: () => settings, useDeckySettings: () => settings },
+      "../../decky-settings-dropdown": {
+        DeckySettingsDropdown(props: (typeof selections)[number]) {
+          selections.push(props);
+          return null;
+        },
       },
-    },
-    "../../decky-steam-full-library-scan-state": { useSteamFullLibraryScanState: () => "idle" },
-    "../../decky-steam-game-detail-cache": {},
-    "../../native-localization": {
-      nativeSteamText: (key: string) => key,
-    },
-    "../../storage": {},
-    "./config": {
-      readDeckyProviderConfig: () => config,
-      useDeckyProviderConfig: () => config,
-      useDeckySteamLibraryAchievementScanSummary: () => undefined,
-      async writeValidatedDeckySteamProviderConfig(fields: Omit<SteamProviderConfig, "hasApiKey">, apiKey: string) {
-        assert.equal(apiKey, "");
-        config = { ...fields, hasApiKey: true };
-        return { saved: true };
+      "../../decky-steam-full-library-scan-state": { useSteamFullLibraryScanState: () => "idle" },
+      "../../decky-steam-game-detail-cache": {},
+      "../../native-localization": { nativeSteamText: (key: string) => key },
+      "../../storage": {},
+      "./config": {
+        readDeckyProviderConfig: readConfig,
+        useDeckyProviderConfig: readConfig,
+        useDeckySteamLibraryAchievementScanSummary: () => undefined,
+        async writeValidatedDeckySteamProviderConfig(fields: Omit<SteamProviderConfig, "hasApiKey">, apiKeyDraft: string) {
+          saveFields(fields, apiKeyDraft);
+          return { saved: true };
+        },
+        async writeDeckyProviderConfig(fields: Omit<RetroAchievementsProviderConfig, "hasApiKey">, apiKeyDraft: string) {
+          saveFields(fields, apiKeyDraft);
+          return true;
+        },
       },
-    },
-  });
-  renderToStaticMarkup(createElement(exports.DeckySteamProviderSettingsPage, { onOpenExternalUrl() {} }));
-  const recent = selections.find((field) => field.label === "qamRecentActivity");
-  assert.ok(recent);
-  assert.equal(recent.value, 3);
-  recent.onChange(10);
-  await Promise.resolve();
-  assert.ok(!selections.some((field) => field.label === "qamRecentlyPlayed"));
-  assert.equal(resolveProviderDashboardPreferences(config, settings).recentAchievementsCount, 10);
-  assert.equal(config.recentlyPlayedCount, 7);
+    });
+    const renderActivityFields = () => {
+      selections.length = 0;
+      renderToStaticMarkup(createElement(exports[provider.component], provider.props));
+      const recentActivityIndex = selections.findIndex(field => field.label === "qamRecentActivity");
+      assert.ok(recentActivityIndex >= 0);
+      const unlocked = selections[recentActivityIndex]!;
+      const played = selections[recentActivityIndex + 1]!;
+      assert.equal(played.label, "qamRecentlyPlayed");
+      assert.deepEqual(played.options, [3, 5, 7, 10]);
+      return { unlocked, played };
+    };
+
+    const initial = renderActivityFields();
+    assert.equal(initial.unlocked.value, 3);
+    assert.equal(initial.played.value, 7);
+    initial.unlocked.onChange(10);
+    await Promise.resolve();
+    assert.deepEqual(resolveProviderDashboardPreferences(config, settings), { recentAchievementsCount: 10, recentlyPlayedCount: 7 });
+
+    const updated = renderActivityFields();
+    assert.equal(updated.unlocked.value, 10);
+    updated.played.onChange(5);
+    await Promise.resolve();
+    assert.deepEqual(config, { ...provider.config, recentAchievementsCount: 10, recentlyPlayedCount: 5 });
+    assert.deepEqual(resolveProviderDashboardPreferences(config, settings), { recentAchievementsCount: 10, recentlyPlayedCount: 5 });
+  }
 });
 
 function settingsHarness({ showFails = false } = {}) {

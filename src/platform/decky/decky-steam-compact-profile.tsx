@@ -14,7 +14,9 @@ import {
   type ReactNode,
 } from "react";
 import { hasMeaningfulSteamHuntersProfile, type SteamHuntersProfile } from "../../providers/steamhunters";
+import { STEAM_PROVIDER_ID } from "../../providers/steam/config";
 import type { SteamLibraryAchievementScanOverview } from "./providers/steam";
+import { useDeckySteamProviderConfig } from "./providers/steam/config";
 import { steamRecipes, steamTheme } from "./steam-theme";
 import {
   achievementCompanionQamTheme as qamTheme,
@@ -957,6 +959,8 @@ export function DeckySteamCompactProfile({
   onCancel: onCloseProfile,
 }: DeckySteamCompactProfileProps): JSX.Element {
   const settings = useDeckySettings();
+  const providerConfig = useDeckySteamProviderConfig(STEAM_PROVIDER_ID);
+  const recentlyPlayedCount = providerConfig?.recentlyPlayedCount ?? settings.recentlyPlayedCount;
   const nativeTheme = settings.theme === "ac-steam-decky";
   const responsiveRef = useDeckyResponsiveSurface<HTMLDivElement>("qam");
   const [statsOpen, setStatsOpen] = useState(() => {
@@ -979,7 +983,7 @@ export function DeckySteamCompactProfile({
   })[0];
   const [displayedHeroGameId, setDisplayedHeroGameId] = useState(firstCandidate?.gameId);
   const heroGameId = displayedHeroGameId ?? firstCandidate?.gameId;
-  const homeGames = recentlyPlayedGames.filter((game) => game.gameId !== heroGameId).slice(0, 4);
+  const homeGames = recentlyPlayedGames.filter((game) => game.gameId !== heroGameId).slice(0, recentlyPlayedCount);
   const homeUnlocks = recentAchievements;
   const showSteamHuntersProfile = settings.steamHuntersPersonalDataEnabled
     && hasMeaningfulSteamHuntersProfile(steamHuntersProfile)

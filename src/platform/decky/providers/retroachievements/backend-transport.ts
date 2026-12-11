@@ -1,3 +1,4 @@
+import { DASHBOARD_RECENTLY_PLAYED_LIMIT } from "@core/provider-dashboard-preferences";
 import { getDeckyAccountRevision, subscribeDeckyAccountRevision } from "../../decky-account-revision";
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
 import { createRetroAchievementsDataCoordinator } from "../../retroachievements-data-coordinator";
@@ -75,12 +76,16 @@ export function isDeckyRetroAchievementsResourceFresh(path: string, query: Reado
   const resource = coordinator.getResource({ path, query });
   return resource !== undefined && resource.cacheState !== "stale" && resource.fetchedAt <= Date.now() && Date.now() < resource.freshUntil;
 }
+export function getDeckyRetroAchievementsRecentGamesRequest(username: string) {
+  return { path: "API_GetUserRecentlyPlayedGames.php", query: { u: username, c: DASHBOARD_RECENTLY_PLAYED_LIMIT } };
+}
+
 export function areDeckyRetroAchievementsProfileResourcesFresh(username: string, gameId?: string): boolean {
   return [
     { path: "API_GetUserProfile.php", query: { u: username } },
     { path: "API_GetUserSummary.php", query: { u: username, a: 0, g: 0 } },
     { path: "API_GetUserRecentAchievements.php", query: { u: username, m: 1440 } },
-    { path: "API_GetUserRecentlyPlayedGames.php", query: { u: username, c: 10 } },
+    getDeckyRetroAchievementsRecentGamesRequest(username),
     { path: "API_GetUserCompletionProgress.php", query: { u: username, c: 500, o: 0 } },
   ].every((request) => isDeckyRetroAchievementsResourceFresh(request.path, request.query)) &&
     (gameId === undefined || isDeckyRetroAchievementsGameResourceFresh(gameId));
@@ -146,7 +151,7 @@ export function getDeckyRetroAchievementsProfileResourceRevision(username: strin
   const requests = [
     { path: "API_GetUserProfile.php", query: { u: username } },
     { path: "API_GetUserRecentAchievements.php", query: { u: username, m: 1440 } },
-    { path: "API_GetUserRecentlyPlayedGames.php", query: { u: username, c: 10 } },
+    getDeckyRetroAchievementsRecentGamesRequest(username),
     { path: "API_GetUserCompletionProgress.php", query: { u: username, c: 500, o: 0 } },
   ];
   const revisions = requests.map((request) => coordinator.getResource(request) === undefined ? undefined : coordinator.getResource(request)?.sourceRevision);

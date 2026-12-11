@@ -206,6 +206,36 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
         createElement(NativeAchievementRail, { key: "first", achievements: [], onRequestPriority() {} }),
         createElement(NativeAchievementRail, { key: "second", achievements: [], onRequestPriority() {} })),
     };
+    const queryYourStuff = (appId, railAppId = appId) => renderToStaticMarkup(createElement(NativeCommunitySection, {
+      highlight: createElement(NativeQueryProgress, { appid: appId, summary: { achievable: { total: 2 } } }),
+      children: createElement(NativeCommunityBody, null,
+        createElement(NativeAchievementRail, { key: "unlocked", appid: railAppId, achievements: [], onRequestPriority() {} }),
+        createElement(NativeAchievementRail, { key: "locked", appid: railAppId, achievements: [], onRequestPriority() {} })),
+    }));
+    const legacyYourStuff = details => renderToStaticMarkup(achievementSection.type({ details }));
+    const trophyCaption = "data-ac-native-playstation-trophies";
+    function assertTrophyCaption(appId, details, earnedGrades, privateText) {
+      for (const [markup, progress] of [
+        [legacyYourStuff(details), "data-fixture-progress"],
+        [queryYourStuff(appId), "Native query progress"],
+      ]) {
+        assert.equal(markup.split(trophyCaption).length - 1, 1);
+        const start = markup.indexOf(trophyCaption);
+        const end = markup.indexOf("data-fixture-rail");
+        assert.ok(markup.indexOf(progress) < start && start < end, "trophies occupy the native Gamerscore slot");
+        assert.equal(markup.match(/data-fixture-rail/gu)?.length, 2);
+        const caption = markup.slice(start, end);
+        for (const [grade, label] of [["platinum", "Platinum"], ["gold", "Gold"], ["silver", "Silver"], ["bronze", "Bronze"]]) {
+          const marker = 'data-trophy-grade="' + grade + '"';
+          const position = caption.indexOf(marker);
+          assert.ok(position >= 0, "missing " + grade + " counter");
+          const gradeMarkup = caption.slice(position).split(" data-trophy-grade=")[0];
+          assert.ok(gradeMarkup.includes('alt="' + label + '"'));
+          assert.match(gradeMarkup, new RegExp("<span(?:\\s[^>]*)?>" + (earnedGrades[grade] ?? 0) + "</span>", "u"));
+        }
+        if (privateText !== undefined) assert.doesNotMatch(caption, privateText, "unearned or hidden trophy details stay private");
+      }
+    }
     const remainder = Object.assign(() => {}, {
       toString: () => "function({nRemaining}){return css().RemainderContainer}",
     });
@@ -808,6 +838,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     window.location.pathname = "/library/app/" + ps3Id;
     const raLoadsBefore = projectionLoads.length;
     assert.deepEqual([...ps3Page.GetSections(ps3, ps3Details)], ["notes"], "wait for local identity verification");
+    assert.ok(!queryYourStuff(ps3Id).includes(trophyCaption), "pending RPCS3 data cannot render a caption");
     const rpcs3Selections = [];
     const rpcs3TabProps = { ...consoleTabProps, onShowTab: (id) => rpcs3Selections.push(id) };
     const filteredRpcs3Tabs = tabsPrimitive.type(rpcs3TabProps);
@@ -851,6 +882,10 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.equal(model.vecHighlight[0].strID, "rpcs3:NPWR12345_00:0");
     assert.equal(model.vecHighlight[0].rtUnlocked, 1760000000);
     assert.equal(model.vecUnachieved[0].strName, "Hidden Trophy");
+    assertTrophyCaption(ps3Id, ps3Details, { platinum: 1 }, /Secret boss|Spoiler|Find supplies/u);
+    assert.ok(!queryYourStuff(620).includes(trophyCaption), "ordinary Steam games keep their own progress");
+    assert.ok(!legacyYourStuff({ unAppID: 620 }).includes(trophyCaption));
+    assert.ok(!queryYourStuff(ps3Id, 620).includes(trophyCaption), "the caption cannot attach to another game’s rail");
     assert.deepEqual(personalStore.GetGlobalAchievements(ps3Id), { data: {} });
     assert.equal(progressCache.BGameHasAchievements(ps3Id), true);
     assert.equal(progressCache.GetAchievementProgress(ps3Id), 1 / 3 * 100);
@@ -860,6 +895,8 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     const ownerA = steamViewer;
     assert.equal(readRpcs3("user_achievements", ownerA).achievements[1].unlocked, true);
     window.location.pathname += "/achievements/my/individual";
+    assert.ok(!queryYourStuff(ps3Id).includes(trophyCaption), "the caption belongs to Your Stuff");
+    assert.ok(!legacyYourStuff(ps3Details).includes(trophyCaption));
     assert.equal(playBarEligible(ps3Id), false, "the shortcut belongs to the game page");
     const ps3FullList = renderNativeMyAchievements(ps3Id, ownerA);
     assert.match(ps3FullList, /data-ac-native-achievement-hero-anchor="ps3"/u);
@@ -877,6 +914,8 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     rpcs3Response = () => new Promise(resolve => { finishOldOwner = resolve; });
     window.location.pathname = "/library/app/" + ps3Id;
     steamViewer = "76561198000000001";
+    assert.ok(!queryYourStuff(ps3Id).includes(trophyCaption), "a new viewer cannot see the previous viewer’s trophy counts");
+    assert.ok(!legacyYourStuff(ps3Details).includes(trophyCaption));
     assert.deepEqual(tabsPrimitive.type(rpcs3TabProps).tabs.map(tab => tab.id), consoleTabIds, "a Steam account change preserves the native library tabs");
     assert.equal(playBarEligible(ps3Id), false, "the Play bar action is cleared for a Steam account change");
     assert.equal(detailsStore.GetAchievements(ps3Id), "original-details-" + ps3Id, "a new viewer cannot see cached owner progress");
@@ -957,14 +996,9 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.equal(xeniaModel.vecHighlight[0].strID, "xenia:4D53085B:0");
     assert.equal(xeniaModel.vecUnachieved[0].strDescription, "");
     assert.equal(progressCache.GetAchievementProgress(xeniaId), 50);
-    const queryYourStuff = (appId, railAppId = appId) => renderToStaticMarkup(createElement(NativeCommunitySection, {
-      highlight: createElement(NativeQueryProgress, { appid: appId, summary: { achievable: { total: 2 } } }),
-      children: createElement(NativeCommunityBody, null,
-        createElement(NativeAchievementRail, { key: "unlocked", appid: railAppId, achievements: [], onRequestPriority() {} }),
-        createElement(NativeAchievementRail, { key: "locked", appid: railAppId, achievements: [], onRequestPriority() {} })),
-    }));
     const currentYourStuff = queryYourStuff(xeniaId);
     assert.match(currentYourStuff, /10 \/ 30 G/u);
+    assert.ok(!currentYourStuff.includes(trophyCaption));
     assert.equal(currentYourStuff.match(/data-ac-native-xenia-gamerscore/gu)?.length, 1);
     assert.ok(currentYourStuff.indexOf("Native query progress") < currentYourStuff.indexOf("data-ac-native-xenia-gamerscore"));
     assert.ok(currentYourStuff.indexOf("data-ac-native-xenia-gamerscore") < currentYourStuff.indexOf("data-fixture-rail"));
@@ -1058,6 +1092,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.equal(ps4Model.vecHighlight[0].strID, "shadps4:NPWR00111_00:0");
     assert.equal(ps4Model.vecUnachieved[0].strName, "Hidden Trophy");
     assert.equal(ps4Model.vecUnachieved[0].strDescription, "");
+    assertTrophyCaption(ps4Id, ps4Details, { platinum: 1 }, /A spoiler|Keep this hidden|Another trophy|Another set/u);
     assert.equal(progressCache.GetAchievementProgress(ps4Id), 25);
     const ps4Schema = queryClient.getQueryData(["achievements", ps4Id, "schema"]);
     assert.deepEqual(ps4Schema.groups.map(group => [group.id, group.name, group.achievements.length]),
@@ -1245,6 +1280,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       await new Promise(resolve => setImmediate(resolve));
       assert.equal(detailsStore.GetAchievements(cloudId).nAchieved, 1);
       assert.equal(cloudPage.GetSections(cloud, cloudDetails).has("achievements"), true);
+      assertTrophyCaption(cloudId, cloudDetails, { bronze: 1 });
       assert.equal(queryClient.getQueryData(["achievements", cloudId, "schema"]).groups[0].achievements[0].api_name, "psn:0");
       const verifiedCloudSchema = queryClient.getQueryData(["achievements", cloudId, "schema"]);
       window.location.pathname += "/achievements/my/individual";
