@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import * as React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
   getSupportedCompactAchievementSorts,
   matchesCompactAchievementFilter,
@@ -10,6 +12,8 @@ import {
   sortCompactAchievementRows,
   type CompactAchievementRowViewModel,
 } from "../src/platform/decky/decky-compact-achievement-model";
+import * as pageState from "../src/platform/decky/decky-compact-achievement-page-state";
+import { loadLocalComponent } from "./helpers/render-decky-component";
 
 const controlsSource = readFileSync(
   "src/platform/decky/decky-compact-achievement-browser-controls.tsx",
@@ -42,6 +46,94 @@ function row(
     ...overrides,
   };
 }
+
+test("Quick Access mounts achievement rows in batches as controller focus advances", () => {
+  for (const providerId of ["steam", "retroachievements"] as const) {
+    const entries = Array.from({ length: 55 }, (_, index) => row(String(index), `Achievement ${index}`));
+    const state: unknown[] = [];
+    let hook = 0;
+    const { exports, controls } = loadLocalComponent("src/platform/decky/decky-compact-achievement-list.tsx", {
+      react: {
+        ...React,
+        useLayoutEffect: () => {},
+        useEffect: () => {},
+        useRef<T>(initial: T) {
+          const index = hook++;
+          if (!(index in state)) state[index] = { current: initial };
+          return state[index] as { current: T };
+        },
+        useState<T>(initial: T | (() => T)) {
+          const index = hook++;
+          if (!(index in state)) state[index] = typeof initial === "function" ? (initial as () => T)() : initial;
+          return [state[index] as T, (next: T | ((previous: T) => T)) => {
+            state[index] = typeof next === "function" ? (next as (previous: T) => T)(state[index] as T) : next;
+          }];
+        },
+      },
+      "./assets/check-circle.svg": "",
+      "./decky-text-field": {},
+      "./decky-game-artwork": {},
+      "./decky-achievement-type-badge": {},
+      "./decky-focus-scroll": {},
+      "./decky-compact-achievement-browser-controls": {},
+      "./decky-compact-achievement-page-state": pageState,
+      "./decky-steam-gamepad-focus": {},
+      "./decky-steam-achievement-status-icon": {},
+      "./decky-steam-icons": {},
+      "./decky-qam-browse-ui": {
+        centerDeckyQamBrowseTarget: () => {},
+        DeckyQamBrowseArtwork: () => null,
+        DeckyQamBrowseButton: () => null,
+        DeckyQamBrowseHeader: () => null,
+        DeckyQamBrowseStyles: () => null,
+      },
+      "./decky-qam-states": {},
+      "./decky-qam-design-icon": { DeckyQamDesignIcon: () => null },
+      "./decky-responsive-surface": { useDeckyResponsiveSurface: () => undefined },
+      "./decky-game-overview-preferences": { useDeckyGameOverviewPreferences: () => ({ canPin: false, pinnedAchievementIds: [] }) },
+      "./decky-settings": { useDeckySettings: () => ({ theme: "ac-steam" }) },
+      "./native-localization": { nativeSteamText: (key: string) => key, formatNativeSteamNumber: String },
+    });
+
+    const renderRows = () => {
+      hook = 0;
+      controls.length = 0;
+      const markup = renderToStaticMarkup(React.createElement(exports.DeckyCompactAchievementList, {
+        embedded: false,
+        model: {
+          providerId, gameId: "paging-test", gameTitle: "Paging test", rows: entries,
+          supportsModeFilter: providerId === "retroachievements", initialVisibleCount: 55,
+        },
+        onBack: () => {}, onOpenAchievement: () => {}, qamSnapshot: { achievements: [] },
+      }));
+      assert.match(markup, /qamGamesAll \(55\)/u);
+      return controls.filter(control => control["data-ac-qam-browse-row"] !== undefined);
+    };
+
+    const event = { currentTarget: null };
+    let rows = renderRows();
+    assert.equal(rows.length, 24);
+    rows[20].onGamepadFocus(event);
+    rows[21].onGamepadFocus(event);
+    rows = renderRows();
+    assert.equal(rows.length, 48, "focus events from the same rendered batch append only one page");
+    rows[47].onGamepadFocus(event);
+    rows = renderRows();
+    assert.deepEqual(rows.map(control => control["data-achievement-companion-compact-achievement-id"]), entries.map(entry => entry.achievementId));
+    rows[54].onGamepadFocus(event);
+    assert.equal(renderRows().length, 55);
+    state.length = 0;
+    assert.equal(renderRows()[54]["data-achievement-companion-compact-achievement-id"], "54", "the saved row is mounted on return");
+
+    state.length = 0;
+    pageState.resetDeckyCompactAchievementPageState();
+    pageState.requestDeckyCompactAchievementReveal(providerId, "paging-test", "34");
+    rows = renderRows();
+    assert.equal(rows.length, 48, "a deep link opens the batch containing its target");
+    assert.equal(rows[34]["data-achievement-companion-compact-achievement-id"], "34");
+  }
+  pageState.resetDeckyCompactAchievementPageState();
+});
 
 test("QAM achievement browser uses one native search and Sort & View toolbar", () => {
   assert.match(controlsSource, /TextField/u);
