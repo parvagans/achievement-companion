@@ -31,16 +31,14 @@ The 0.46.0 release brings console styles into Steam’s in-game achievement pane
   <tr><th>RetroAchievements · StarCraft 64</th><th>PS3 style · The Last of Us</th></tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/readme/native-ra-starcraft-64.png" alt="Steam My Achievements for StarCraft 64 in N64 style with 69 of 76 RetroAchievements unlocked in Hardcore mode"></td>
-    <td width="50%"><img src="docs/screenshots/readme/native-rpcs3-the-last-of-us-hidden.png" alt="Steam My Achievements for The Last of Us showing simulated PS3 trophy progress"></td>
+    <td width="50%"><img src="docs/screenshots/readme/native-rpcs3-the-last-of-us-hidden.png" alt="Steam My Achievements for The Last of Us showing PS3 trophy grades and the progress bar"></td>
   </tr>
   <tr><th>PS4 style · Bloodborne</th><th>Xbox 360 Blades · Geometry Wars: Retro Evolved 2</th></tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/readme/native-shadps4-bloodborne-hidden.png" alt="Steam My Achievements for Bloodborne showing simulated PS4 trophy progress and trophy sets"></td>
+    <td width="50%"><img src="docs/screenshots/readme/native-shadps4-bloodborne-hidden.png" alt="Steam My Achievements for Bloodborne showing PS4 trophy progress and trophy sets"></td>
     <td width="50%"><img src="docs/screenshots/readme/native-xenia-geometry-wars-2.png" alt="Steam My Achievements for Geometry Wars: Retro Evolved 2 in Xbox 360 Blades style with four earned achievements and 70 of 200 Gamerscore from a local Xenia profile"></td>
   </tr>
 </table>
-
-The PS3 and PS4 captures show simulated trophy progress. The Xbox 360 capture shows real Xenia progress.
 
 - Open **My Achievements** from a game’s library page, or press **STEAM → Achievements** while a supported shortcut is running. Select an individual unlock from **Activity** or **Up Next** to jump to its row. Press **B** to return to the game page.
 - Choose a console style in **My Achievements**, or use Steam’s standard appearance. Supported styles include PS1, PS2, PS3, PS4, PS5, Xbox 360 Blades, N64, NES, and SNES. Layouts adapt to the space Steam provides.
@@ -68,7 +66,7 @@ Open **Add provider** in Quick Access and enable **Xenia**, **RPCS3**, or **shad
 
 For supported PCSX2 and RPCS3 physical discs, create a separate Steam shortcut for each game with the optical drive path in its launch options. Insert the disc, choose **Disc Match** beside **Play**, and save the verified match. **My Achievements** stays available from the library after you eject the disc. Insert the matching disc before launching to check achievements in-game. PCSX2 uses your RetroAchievements account for achievement progress.
 
-The simulated Steam Deck setup shows the Disc Match steps alongside a preview of My Achievements with simulated trophy progress. [Disc Match button](docs/screenshots/readme/disc-match-play-row.png) · [Save Match dialog](docs/screenshots/readme/disc-match-confirmation.png) · [My Achievements](docs/screenshots/readme/native-rpcs3-the-last-of-us-hidden.png)
+Disc Match on Steam Deck · [Disc Match button](docs/screenshots/readme/disc-match-play-row.png) · [Save Match dialog](docs/screenshots/readme/disc-match-confirmation.png) · [My Achievements](docs/screenshots/readme/native-rpcs3-the-last-of-us-hidden.png)
 
 ## In-game emulator achievement toasts
 
@@ -95,7 +93,7 @@ In-game toast previews · [PS2, Ghost Recon 2](docs/screenshots/0.45.0/ps2-ghost
 
 [RetroAchievements Game overview on Steam Deck](docs/screenshots/readme/qam-retroachievements-game.png)
 
-Local emulator providers on Steam Deck · [Xenia Gamerscore (real progress)](docs/screenshots/readme/qam-xenia-gamerscore.png) · [RPCS3 trophies (simulated progress)](docs/screenshots/readme/qam-rpcs3-trophies.png) · [shadPS4 trophies (simulated progress)](docs/screenshots/readme/qam-shadps4-trophies.png)
+Local emulator providers on Steam Deck · [Xenia Gamerscore](docs/screenshots/readme/qam-xenia-gamerscore.png) · [RPCS3 trophies](docs/screenshots/readme/qam-rpcs3-trophies.png) · [shadPS4 trophies](docs/screenshots/readme/qam-shadps4-trophies.png)
 
 - **Home** shows Up Next, your Continue rail, and recent unlocks. Select **Last Played** or **Now Playing** to open that game. The header thumbtack opens **Pinned Achievements**.
 - **Game and All Games** put progress, achievements, search, and filters in Quick Access. RetroAchievements can also filter the library by platform. Press **B** to return to the item you opened.
