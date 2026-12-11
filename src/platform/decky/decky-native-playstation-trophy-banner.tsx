@@ -63,6 +63,7 @@ export function renderPs5StyleToggle(renderToggle: RenderNativeAchievementToggle
 }
 
 const grades = ["bronze", "silver", "gold", "platinum"] as const;
+const highestGradeFirst = [...grades].reverse();
 const style = [
   NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS,
   NATIVE_ACHIEVEMENT_HERO_HOST_CSS,
@@ -70,6 +71,34 @@ const style = [
   NATIVE_ACHIEVEMENT_HERO_SET_CSS,
   NATIVE_PLAYSTATION_HERO_STYLE,
 ].join("\n");
+
+function countEarnedTrophyGrades(model: NativeSteamAchievements) {
+  const counts = { bronze: 0, silver: 0, gold: 0, platinum: 0 };
+  for (const rows of [model.vecHighlight, model.vecAchievedHidden]) {
+    for (const row of rows) {
+      if (row.bAchieved && row.trophyGrade !== undefined) counts[row.trophyGrade]++;
+    }
+  }
+  return { counts, unknownGrades: model.nAchieved - grades.reduce((sum, grade) => sum + counts[grade], 0) };
+}
+
+export function PlayStationYourStuffTrophySummary({ model }: { model: NativeSteamAchievements }): ReactElement {
+  const { counts, unknownGrades } = countEarnedTrophyGrades(model);
+  const locale = readNativeSteamLocale();
+  return <div data-ac-native-playstation-trophies
+    style={{
+      display: "flex", flexWrap: "wrap", justifyContent: "end", alignItems: "center",
+      columnGap: "0.65em", rowGap: "0.25em", marginBlock: "0.375em", marginInline: "1em",
+    }}>
+    <span>{t("playStationTrophyCollection", undefined, locale)}</span>
+    {highestGradeFirst.map(grade => <span key={grade} data-trophy-grade={grade}
+      style={{ display: "inline-flex", alignItems: "center", gap: "0.2em", whiteSpace: "nowrap" }}>
+      <img {...nativeTrophyGradeIcon(grade)} style={{ width: "1.1em", height: "1.1em" }} />
+      <span>{formatNativeSteamNumber(counts[grade], locale)}</span>
+    </span>)}
+    {unknownGrades > 0 && <span>{t("playStationUnknownTrophyGrades", { count: unknownGrades }, locale)}</span>}
+  </div>;
+}
 
 function readSetPlatinum({ model }: NativeSteamAchievementSet): { src: string; label: string } | undefined {
   const earnedPlatinum = (row: NativeSteamAchievements["vecHighlight"][number]) => row.bAchieved && row.trophyGrade === "platinum";
@@ -93,12 +122,7 @@ export function PlayStationHeroContent({ platform, projection, steamDetails, hos
 } & NativeAchievementHeroView): ReactElement {
   const { logoUrl, consoleName, width, height } = styles[platform];
   const { model, queryBase, querySubsets, baseTrophySetTitle } = projection;
-  const counts = { bronze: 0, silver: 0, gold: 0, platinum: 0 };
-  for (const row of [...model.vecHighlight, ...model.vecAchievedHidden]) {
-    if (!row.bAchieved) continue;
-    if (row.trophyGrade !== undefined) counts[row.trophyGrade]++;
-  }
-  const unknownGrades = model.nAchieved - grades.reduce((sum, grade) => sum + counts[grade], 0);
+  const { counts, unknownGrades } = countEarnedTrophyGrades(model);
   const sets = querySubsets?.length ? [
     ...(queryBase !== undefined && queryBase.nTotal > 0
       ? [{ id: 0, name: baseTrophySetTitle ?? t("baseTrophySet"), model: queryBase }] : []),

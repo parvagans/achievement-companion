@@ -74,7 +74,7 @@ import { cancelNativeAchievementJump, readNativeAchievementJumpReturn, registerN
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
 import { observeNativeAchievementClassifications } from "./decky-native-achievement-classifications";
 import { observeNativeTrophyGrades } from "./decky-native-trophy-grades";
-import { PlayStationTrophyBanner, renderPs5StyleToggle, renderRpcs3StyleToggle, renderShadPs4StyleToggle } from "./decky-native-playstation-trophy-banner";
+import { PlayStationTrophyBanner, PlayStationYourStuffTrophySummary, renderPs5StyleToggle, renderRpcs3StyleToggle, renderShadPs4StyleToggle } from "./decky-native-playstation-trophy-banner";
 import type { NativeAchievementHeroSteamDetails } from "./decky-native-achievement-hero";
 import { readNativeOverlayAchievementLayout } from "./decky-native-achievement-hero-host";
 import { NativePs2AchievementSummary, isNativePs2AchievementPlatform, renderPs2StyleToggle } from "./decky-native-ps2-achievements";
@@ -971,12 +971,28 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     });
   }
 
-  function renderXeniaGamerscore(appId: number): ReactElement | undefined {
-    if (disposed || activePage?.appId !== appId || activePage.trophySource !== "xenia" || !isCurrentLibraryRootPage(appId)) {
-      return undefined;
+  function renderYourStuffSummary(appId: number): ReactElement | undefined {
+    const page = activePage;
+    if (disposed || page?.appId !== appId || !isCurrentLibraryRootPage(appId)) return undefined;
+    const viewer = currentSteamViewer();
+    if (viewer === undefined || viewer !== localViewer) return undefined;
+
+    const source = page.trophySource;
+    if (source === "xenia") {
+      const score = readDeckyXeniaLibraryProjection(appId)?.gamerscore;
+      return score === undefined ? undefined : renderXeniaScore(score);
     }
-    const score = readDeckyXeniaLibraryProjection(appId)?.gamerscore;
-    return score === undefined ? undefined : renderXeniaScore(score);
+    if (source === "retroachievements") return undefined;
+    if (source === "psn") {
+      const binding = readPsnBinding(appId, viewer);
+      const platforms = binding?.selectedPlatform === undefined ? binding?.platforms : [binding.selectedPlatform];
+      if (!platforms?.some(platform => platform === "PS3" || platform === "PS4" || platform === "PS5")) {
+        return undefined;
+      }
+    }
+    const model = readLocalLibraryModel(page);
+    return model !== undefined && model.nTotal > 0
+      ? createElement(PlayStationYourStuffTrophySummary, { model }) : undefined;
   }
 
   function renderXeniaScore(score: DeckyXeniaNativeProjection["gamerscore"]): ReactElement {
@@ -991,7 +1007,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   function installYourStuffActions(): void {
     if (!yourStuffActionsPatched) {
       try {
-        const installed = installNativeYourStuffAchievementActions(resolveNativePinTarget, renderXeniaGamerscore);
+        const installed = installNativeYourStuffAchievementActions(resolveNativePinTarget, renderYourStuffSummary);
         patches.push(...installed);
         yourStuffActionsPatched = installed.length > 0;
       } catch {
@@ -1000,7 +1016,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     }
     if (queryYourStuffSummaryPatched) return;
     try {
-      const patch = installNativeQueryYourStuffSummary(findSteamCommunitySectionPrimitives()?.Section, renderXeniaGamerscore, resolveNativePinTarget);
+      const patch = installNativeQueryYourStuffSummary(findSteamCommunitySectionPrimitives()?.Section, renderYourStuffSummary, resolveNativePinTarget);
       if (patch === undefined) return;
       patches.push(patch);
       queryYourStuffSummaryPatched = true;
