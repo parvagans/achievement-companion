@@ -120,15 +120,19 @@ function TrophyGradeTotals({ counts }: { readonly counts: LocalEmulatorTrophyCou
   </div>;
 }
 
-function XeniaProfileCard({ name, earned, total, games }: {
+function LocalEmulatorProfileCard({ kind, name, earned, total, games, trophyCounts }: {
+  readonly kind: LocalEmulatorProviderKind;
   readonly name: string | undefined;
   readonly earned: number;
   readonly total: number;
   readonly games: number;
+  readonly trophyCounts?: LocalEmulatorTrophyCounts;
 }): JSX.Element {
+  const isXenia = kind === "xenia";
   const fraction = total > 0 ? earned / total : 0;
   const percentage = formatNativeSteamPercent(earned < total ? Math.min(fraction, .999) : fraction);
-  return <section data-ac-xenia-gamerscore aria-label={t("xeniaProviderTotalGamerscore")}
+  return <section data-ac-xenia-gamerscore={isXenia || undefined} data-ac-emulator-profile-card={kind}
+    aria-label={t(isXenia ? "xeniaProviderTotalGamerscore" : "localTrophyProviderTotal")}
     style={{
       display: "grid", gridTemplateColumns: "3.25rem minmax(0, 1fr)", gap: ".625rem", alignItems: "center",
       padding: ".75rem", borderRadius: ".875rem",
@@ -139,7 +143,7 @@ function XeniaProfileCard({ name, earned, total, games }: {
       display: "grid", placeItems: "center", width: "3.25rem", height: "3.25rem",
       borderRadius: ".75rem", background: "var(--ac-provider-surface)",
     }}>
-      <DeckyLocalEmulatorProviderIcon kind="xenia" size={40} />
+      <DeckyLocalEmulatorProviderIcon kind={kind} size={40} />
     </div>
     <div style={{ display: "grid", gap: ".3rem", minWidth: 0 }}>
       <strong title={name} dir="auto" style={{
@@ -147,7 +151,7 @@ function XeniaProfileCard({ name, earned, total, games }: {
       }}>{name ?? t("xeniaProviderProfile")}</strong>
       <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "baseline", gap: ".2rem .5rem" }}>
         <strong style={{ fontSize: "1.125rem", overflowWrap: "anywhere", fontVariantNumeric: "tabular-nums" }}>
-          {number(earned)} / {number(total)} G
+          {number(earned)} / {number(total)}{isXenia && " G"}
         </strong>
         <span style={{ fontSize: ".8125rem", fontWeight: 700, color: "var(--ac-provider-success)" }}>{percentage}</span>
       </div>
@@ -156,6 +160,7 @@ function XeniaProfileCard({ name, earned, total, games }: {
       }}>
         <div style={{ width: `${fraction * 100}%`, height: "100%", background: "var(--ac-provider-success)" }} />
       </div>
+      {trophyCounts !== undefined && <TrophyGradeTotals counts={trophyCounts} />}
       <span style={{ fontSize: ".8125rem", color: "var(--ac-provider-ink-soft)" }}>
         {t("xeniaProviderGamesTracked")}: {number(games)}
       </span>
@@ -205,9 +210,11 @@ export function DeckyLocalEmulatorProviderOverview({
   const values = { provider: label };
   const trophies = { platinum: 0, gold: 0, silver: 0, bronze: 0 };
   let trophiesEarned = 0;
+  let trophiesAvailable = 0;
   for (const game of games ?? []) {
     if ("trophyCounts" in game) {
       trophiesEarned += game.unlocked;
+      trophiesAvailable += game.totalAchievements;
       for (const grade of trophyGrades) trophies[grade] += game.trophyCounts[grade];
     }
   }
@@ -283,17 +290,9 @@ export function DeckyLocalEmulatorProviderOverview({
       </DeckyQamBrowseHeader>
       {(state.saveFailed || navigationFailed) && <DeckyQamStateCard inline kind="error" title={t("qamOperationFailed")} />}
       {games !== undefined ? <>
-        {isXenia ? <XeniaProfileCard name={profileName} games={games.length}
-          {...getXeniaProviderGamerscore(games.filter(game => "earned" in game))} />
-          : <div data-ac-qam-browse-row style={{ cursor: "default", alignItems: "center" }}>
-            <DeckyLocalEmulatorProviderIcon kind={kind} size={44} />
-            <div data-ac-qam-browse-copy>
-              {profileName && <span title={profileName} dir="auto">{profileName}</span>}
-              <strong>{number(trophiesEarned)}</strong>
-              <TrophyGradeTotals counts={trophies} />
-              <span>{t("xeniaProviderGamesTracked")}: {number(games.length)}</span>
-            </div>
-          </div>}
+        <LocalEmulatorProfileCard kind={kind} name={profileName} games={games.length}
+          {...(isXenia ? getXeniaProviderGamerscore(games.filter(game => "earned" in game))
+            : { earned: trophiesEarned, total: trophiesAvailable, trophyCounts: trophies })} />
         {games.length === 0 ? <DeckyQamStateCard kind="empty"
           title={t(allGamesHidden ? "xeniaProviderAllGamesHidden" : isXenia ? "xeniaProviderNoGames" : "localTrophyProviderNoGames")}
           description={allGamesHidden ? t(isXenia ? "xeniaProviderRestoreGamesHelp" : "localTrophyProviderRestoreGamesHelp", values) : undefined} /> :

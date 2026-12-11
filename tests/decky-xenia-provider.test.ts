@@ -202,7 +202,8 @@ test("emulator views keep totals passive and expose actions only on the correct 
       requestDeckySteamGamepadFocusAfterMount: (target: unknown) => focusRequests.push(target),
     },
     "../../native-localization": {
-      nativeSteamText: (key: string) => key, formatNativeSteamNumber: String,
+      nativeSteamText: (key: string) => key,
+      formatNativeSteamNumber: (value: number) => new Intl.NumberFormat("de-DE").format(value),
       formatNativeSteamPercent: (value: number) => new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 1 }).format(value),
     },
     "../../decky-settings-dropdown": { DeckySettingsDropdown: (props: (typeof dropdowns)[number]) => { dropdowns.push(props); return null; } },
@@ -252,7 +253,7 @@ test("emulator views keep totals passive and expose actions only on the correct 
     rows.length = 0;
     const shortcutAppId = "2147483650";
     const linkedTrophies = { ...game, shortcutAppId };
-    const unlinkedTrophies = { ...game, titleId: "NPWR12345_01", title: "Unlinked title", unlocked: 0,
+    const unlinkedTrophies = { ...game, titleId: "NPWR12345_01", title: "Unlinked title", unlocked: 1,
       trophyCounts: { platinum: 0, gold: 0, silver: 0, bronze: 0 } };
     const hiddenTrophies = { ...game, titleId: "NPWR12345_00", title: "Hidden title" };
     const opened: Array<[string, string, number]> = [];
@@ -265,11 +266,12 @@ test("emulator views keep totals passive and expose actions only on the correct 
       onOpenAchievements(appId: string, titleId: string, scrollTop: number) { opened.push([appId, titleId, scrollTop]); return true; },
     }));
     assert.match(trophyOverview, /localTrophyProviderGameTrophies/u);
-    assert.match(trophyOverview, /<strong>7<\/strong>/u);
+    assert.ok(trophyOverview.includes(`<section data-ac-emulator-profile-card="${kind}" aria-label="localTrophyProviderTotal"`));
+    assert.match(trophyOverview, kind === "rpcs3" ? /8 \/ 24<\/strong>.*33,3\s%/u : /8 \/ 2\.048<\/strong>.*0,4\s%/u);
     for (const [grade, count] of Object.entries(game.trophyCounts)) {
       assert.match(trophyOverview, new RegExp(`alt="${grade}"[^>]+/>${count}</span>`, "u"));
     }
-    assert.doesNotMatch(trophyOverview, /Hidden title| G<\/span>/u);
+    assert.doesNotMatch(trophyOverview, /Hidden title| G<\/strong>/u);
     const [linked, unlinked] = rows;
     assert.equal(linked?.onOKActionDescription, "myAchievements");
     assert.equal(linked?.onSecondaryActionDescription, "xeniaProviderHideGame");
