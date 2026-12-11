@@ -82,13 +82,22 @@ export function clearDeckyXeniaLibraryProjection(): void {
 export function loadDeckyXeniaLibraryProjection(
   scope: LibraryScope,
   onReady: (projection: DeckyXeniaNativeProjection) => void,
+  preparedProjection?: DeckyXeniaNativeProjection,
 ): void {
+  if (preparedProjection !== undefined && !scope.isCurrent()) return;
   if (current?.appId === scope.appId && current.identity === scope.identity
-    && current.viewer === scope.viewer && current.isCurrent()) return;
+    && current.viewer === scope.viewer && current.isCurrent()
+    && (preparedProjection === undefined || typeof current.snapshot === "object")) return;
 
-  const entry: LibraryEntry = { ...scope, snapshot: "pending" };
+  const entry: LibraryEntry = { ...scope, snapshot: preparedProjection ?? "pending" };
   current = entry;
   notify();
+  if (preparedProjection !== undefined) {
+    queueMicrotask(() => {
+      if (current === entry && entry.isCurrent()) onReady(preparedProjection);
+    });
+    return;
+  }
   let notice: DeckyXeniaNotice | undefined;
   void loadDeckyXeniaNativeProjection(scope.appId, scope.viewer, result => { notice = result; }).then((projection) => {
     if (current !== entry) return;

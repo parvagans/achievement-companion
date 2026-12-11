@@ -1,5 +1,6 @@
 const headerMarker = "data-ac-native-achievement-hero-replaced";
 export const NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS = "data-ac-native-hidden-achievement-controls";
+export const NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR = "data-ac-native-overlay-achievement-anchor";
 const visibleHeroAnchor = "[data-ac-native-achievement-hero-anchor][data-ac-native-achievement-hero-visible]";
 const interactive = "button, a[href], input, select, textarea, [role='button'], [role='link'], [tabindex]:not([tabindex='-1'])";
 export type NativeAchievementHeroSurface = "library" | "overlay";
@@ -50,6 +51,17 @@ export function readNativeOverlayAchievementLayout(anchor: HTMLElement): { scope
   if (scope == null || scope.childElementCount !== 2 || pane == null || view == null || !(pane instanceof view.HTMLElement)) return undefined;
   const { overflowY } = view.getComputedStyle(pane);
   return overflowY === "auto" || overflowY === "scroll" ? { scope, pane } : undefined;
+}
+
+/** Locate the verified list from an inline toolbar control, even if Steam fixes the toolbar outside the list. */
+export function findNativeOverlayAchievementPane(control: HTMLElement): HTMLElement | undefined {
+  for (let scope = control.parentElement; scope !== null && scope !== control.ownerDocument.body; scope = scope.parentElement) {
+    if (scope.childElementCount !== 2) continue;
+    const anchor = scope.firstElementChild?.querySelector<HTMLElement>(`[${NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR}]`);
+    const layout = anchor == null ? undefined : readNativeOverlayAchievementLayout(anchor);
+    if (layout?.scope === scope) return layout.pane;
+  }
+  return undefined;
 }
 
 export function observeNativeAchievementHeroHost(

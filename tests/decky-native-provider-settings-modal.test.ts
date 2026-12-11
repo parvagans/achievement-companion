@@ -310,6 +310,12 @@ function settingsHarness({ showFails = false } = {}) {
     "./providers/retroachievements/credentials-form": { DeckyRetroAchievementsCredentialsForm: form("retroachievements") },
     "./providers/steam/credentials-form": { DeckySteamProviderCredentialsForm: form("steam") },
     "./providers/playstation/shortcut-controls": { PsnAccountControls: () => createElement("div", null, "PlayStation account controls") },
+    "./providers/xenia/provider-views": {
+      DeckyLocalEmulatorProviderSettings: ({ kind }: { kind: string }) => createElement("div", null, "Setup " + kind),
+      localEmulatorProviderPresentation: {
+        xenia: { label: "Xenia" }, rpcs3: { label: "RPCS3" }, shadps4: { label: "shadPS4" },
+      },
+    },
   });
 
   const Panel = ({ children }: { children?: ReactNode }) => createElement("div", null, children);
@@ -380,22 +386,36 @@ test("Provider Settings releases popup ownership if the Steam host cannot open i
   assert.deepEqual(harness.calls, ["preserve", "release"]);
 });
 
-test("Add provider opens a three-provider chooser and Back returns one step before closing", () => {
+test("Add provider offers Xenia alongside account providers and Back returns one step before closing", () => {
   const harness = settingsHarness();
   harness.exports.openDeckyNativeProviderSettingsModal({ chooseProvider: true, onClose: () => harness.calls.push("restore focus") });
   const popup = harness.shown()!;
   assert.equal(popup.props.strTitle, "Choose a provider");
   assert.match(harness.render(popup), /data-ac-add-provider-rows="true"[^>]*style="display:grid;gap:0.5rem;min-width:0"/u);
-  assert.deepEqual(harness.buttons.map(button => button.label), ["RetroAchievements", "Steam", "PlayStation"]);
+  assert.deepEqual(harness.buttons.map(button => button.label), ["RetroAchievements", "Steam", "PlayStation", "Xenia", "RPCS3", "shadPS4"]);
+  assert.doesNotMatch(harness.render(popup), /<img\b/u);
   assert.deepEqual(harness.forms, []);
+  for (const [index, provider] of [[3, "xenia"], [4, "rpcs3"], [5, "shadps4"]] as const) {
+    harness.buttons[index]!.onClick();
+    const setup = harness.render(popup);
+    assert.ok(setup.includes(`data-ac-local-emulator-setup-heading="${provider}"`));
+    assert.ok(setup.includes(`Setup ${provider}`));
+    assert.match(setup, /data-ac-modal-scroll-cue="none" aria-hidden="true"/u);
+    assert.deepEqual(harness.forms, []);
+    popup.props.onCancel();
+    harness.render(popup);
+    assert.deepEqual(harness.calls, ["preserve"]);
+  }
   harness.buttons[2]!.onClick();
-  assert.match(harness.render(popup), /PlayStation account controls/u);
+  const playStationSetup = harness.render(popup);
+  assert.match(playStationSetup, /PlayStation account controls/u);
+  assert.match(playStationSetup, /data-ac-modal-scroll-cue="none" aria-hidden="true"/u);
   assert.deepEqual(harness.forms, []);
   popup.props.onCancel();
   harness.render(popup);
   assert.deepEqual(harness.calls, ["preserve"]);
   harness.buttons[1]!.onClick();
-  harness.render(popup);
+  assert.match(harness.render(popup), /data-ac-modal-scroll-cue="none" aria-hidden="true"/u);
   assert.deepEqual(harness.forms, [{ provider: "steam", native: true }]);
   popup.props.onCancel();
   harness.render(popup);
@@ -476,7 +496,7 @@ test("Provider Settings offers account setup when no provider is configured", ()
   const popup = harness.shown()!;
   assert.equal(popup.props.strTitle, "Choose a provider");
   assert.match(harness.render(popup), /data-ac-add-provider-rows/u);
-  assert.deepEqual(harness.buttons.map(button => button.label), ["RetroAchievements", "Steam", "PlayStation"]);
+  assert.deepEqual(harness.buttons.map(button => button.label), ["RetroAchievements", "Steam", "PlayStation", "Xenia", "RPCS3", "shadPS4"]);
 });
 
 test("Account setup embeds each provider's settings in the same native popup", () => {
@@ -485,13 +505,14 @@ test("Account setup embeds each provider's settings in the same native popup", (
   const popup = harness.shown()!;
   assert.equal((harness.offered[0]!.renderContent(() => {}, () => false) as ConfirmProps["children"]).props.initialProvider, "steam");
   const dialog = harness.render(popup);
-  assert.match(dialog, /data-native-scroll-height="var\(--ac-modal-scroll-max-height, clamp\(100px, calc\(100dvh - 290px\), 360px\)\)"/u);
+  assert.match(dialog, /data-native-scroll-height="var\(--ac-modal-scroll-max-height, clamp\(72px, calc\(100dvh - 340px\), 344px\)\)"/u);
   assert.match(dialog, /data-native-scroll-flow="column"/u);
+  assert.match(dialog, /data-ac-modal-scroll-cue="none" aria-hidden="true"/u);
   assert.deepEqual(harness.focusRequests, []);
   assert.deepEqual(harness.forms, [{ provider: "steam", native: true }]);
   const selector = harness.dropdowns[0]!;
   assert.equal(selector.selectedOption, "steam");
-  assert.deepEqual(selector.rgOptions.map(option => option.data).sort(), ["playstation", "retroachievements", "steam"]);
+  assert.deepEqual(selector.rgOptions.map(option => option.data).sort(), ["playstation", "retroachievements", "rpcs3", "shadps4", "steam", "xenia"]);
 
   assert.equal(harness.buttons[0]?.label, "Settings");
   harness.buttons[0]!.onClick();

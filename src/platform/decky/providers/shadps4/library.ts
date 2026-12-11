@@ -54,12 +54,29 @@ export function clearDeckyShadPs4LibraryProjection(): void {
 export function loadDeckyShadPs4LibraryProjection(
   scope: LibraryScope,
   onReady: (projection: DeckyShadPs4NativeProjection) => void,
+  preparedProjection?: DeckyShadPs4NativeProjection,
+  hydratePrepared?: () => Promise<DeckyShadPs4NativeProjection | undefined>,
 ): void {
+  if (preparedProjection !== undefined && !scope.isCurrent()) return;
   if (current?.appId === scope.appId && current.identity === scope.identity
-    && current.viewer === scope.viewer && current.isCurrent()) return;
-  const entry: LibraryEntry = { ...scope, snapshot: "pending" };
+    && current.viewer === scope.viewer && current.isCurrent()
+    && (preparedProjection === undefined || typeof current.snapshot === "object")) return;
+  const entry: LibraryEntry = { ...scope, snapshot: preparedProjection ?? "pending" };
   current = entry;
   notify();
+  if (preparedProjection !== undefined) {
+    queueMicrotask(async () => {
+      if (current !== entry || !entry.isCurrent()) return;
+      onReady(preparedProjection);
+      if (hydratePrepared === undefined) return;
+      const projection = await Promise.resolve().then(hydratePrepared).catch(() => undefined);
+      if (current !== entry || !entry.isCurrent() || projection?.titleId !== preparedProjection.titleId) return;
+      entry.snapshot = projection;
+      notify();
+      onReady(projection);
+    });
+    return;
+  }
   let needsInitialization = false;
   void loadDeckyShadPs4NativeProjection(scope.appId, scope.viewer, () => {
     needsInitialization = true;

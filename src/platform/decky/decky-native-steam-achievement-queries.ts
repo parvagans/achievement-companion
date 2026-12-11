@@ -179,11 +179,13 @@ export function createSteamAchievementQueryProjection() {
     isCurrent: () => boolean,
     subsets?: readonly NativeSteamAchievementSet[],
     adapter?: NativeSteamAchievementQueryAdapter,
+    retainMatchingQueries = false,
   ) {
     const entries = buildAchievementQueries(appId, viewer, model, subsets, adapter);
     if (entries === undefined || !isCurrent()) return false;
     const previous = current;
-    const expandingSameQueries = subsets !== undefined && previous?.client === client
+    const updatingSameQueries = (subsets !== undefined || retainMatchingQueries) && previous?.client === client
+      && previous.appId === appId && previous.viewer === viewer
       && entries.length === previous.entries.length && entries.every((entry, index) => {
         const existing = previous.entries[index];
         return existing?.installed !== undefined
@@ -191,8 +193,8 @@ export function createSteamAchievementQueryProjection() {
           && existing.queryKey.every((part, position) => part === entry.queryKey[position])
           && client.getQueryData(entry.queryKey) === existing.installed;
       });
-    if (expandingSameQueries) {
-      // Keep the rendered base rows available while replacing their in-memory queries.
+    if (updatingSameQueries) {
+      // Keep the rendered rows available while adding sets or artwork.
       previous.unsubscribe?.();
       for (const [index, entry] of entries.entries()) entry.installed = previous.entries[index]?.installed;
     } else {

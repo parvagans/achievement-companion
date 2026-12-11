@@ -92,6 +92,17 @@ test("RPCS3 projects only local trophies, with a Steam-compatible key for trophy
   assert.equal(adapter.includeGlobalPercentages, false);
 });
 
+test("RPCS3 sends the verified game serial independently from the trophy set ID", async (context) => {
+  const expectedTitleId = "BCUS98174";
+  const calls = mockResponse(context, () => ready([trophy]));
+  const projection = await loadDeckyRpcs3NativeProjection(APP_ID, VIEWER, false, false, expectedTitleId, false);
+  assert.ok(projection && typeof projection === "object" && "setId" in projection);
+  assert.equal(projection.setId, SET_ID);
+  assert.deepEqual(calls, [["get_rpcs3_shortcut_trophies", {
+    appid: String(APP_ID), steamId64: VIEWER, expectedTitleId, includeArtwork: false,
+  }]]);
+});
+
 test("RPCS3 retains separate identities across sets and reports only an explicit Platinum unlock", async (context) => {
   let response = ready([trophy]);
   mockResponse(context, () => response);

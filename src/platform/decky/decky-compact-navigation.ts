@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { ProviderId } from "@core/domain";
 import type { SteamGamesFilter } from "./decky-steam-games-data";
+import type { LocalEmulatorProviderKind } from "./providers/xenia/provider-state";
 
 /**
  * Active-plugin-session navigation for Decky's compact/QAM surface. It deliberately
@@ -91,6 +92,11 @@ export type DeckyNativeProviderMenuDestination = {
 
 export type DeckyCompactNavigationDestination =
   | { readonly kind: "provider-chooser" }
+  | {
+      readonly kind: "local-emulator-provider";
+      readonly provider: LocalEmulatorProviderKind;
+      readonly returnToGame?: { readonly titleId: string; readonly scrollTop: number };
+    }
   | DeckyNativeProviderMenuDestination
   | DeckyCompactProviderDashboardDestination
   | DeckyCompactAllGamesDestination
@@ -160,8 +166,8 @@ export function getDeckyCompactParentDestination(
     case "provider-chooser":
       return undefined;
     case "provider-menu":
-      return providerChooser;
     case "provider-dashboard":
+    case "local-emulator-provider":
       return providerChooser;
     case "settings":
     case "all-games":

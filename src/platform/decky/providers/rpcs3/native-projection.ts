@@ -183,6 +183,8 @@ export async function loadDeckyRpcs3NativeProjection(
   viewer: string,
   useSavedDiscMatch = false,
   verifyRunningDisc = false,
+  expectedTitleId?: string,
+  includeArtwork = true,
 ): Promise<DeckyRpcs3NativeProjection | DeckyRpcs3TrophyNotice | DeckyRpcs3IncompleteProgress | undefined> {
   if (!Number.isInteger(appId) || appId < 1 || appId > 0xffff_ffff
     || typeof viewer !== "string" || !/^[1-9][0-9]{16}$/u.test(viewer)) {
@@ -193,6 +195,8 @@ export async function loadDeckyRpcs3NativeProjection(
       appid: String(appId), steamId64: viewer,
       ...(useSavedDiscMatch ? { useSavedDiscMatch: true } : {}),
       ...(verifyRunningDisc ? { verifyRunningDisc: true } : {}),
+      ...(expectedTitleId === undefined ? {} : { expectedTitleId }),
+      ...(includeArtwork ? {} : { includeArtwork: false }),
     });
     if (isRecord(response) && response["status"] === "unavailable") {
       const reason = response["reason"];

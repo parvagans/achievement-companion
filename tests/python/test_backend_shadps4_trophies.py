@@ -68,7 +68,7 @@ class ShadPs4ShortcutTests(unittest.TestCase):
     self.install_trophy_set(_FIRST_SET)
 
   def configure_users(self, primary: int, *, both_primary: bool = False) -> None:
-    users = [{"user_id": user_id, "player_index": 1 if user_id == primary or both_primary else 2}
+    users = [{"user_id": user_id, "user_name": f"Player {user_id}", "player_index": 1 if user_id == primary or both_primary else 2}
              for user_id in (1000, 1001)]
     (self.root / "users.json").write_text(json.dumps({"Users": {"user": users}}), encoding="utf-8")
 
@@ -119,6 +119,83 @@ class ShadPs4ShortcutTests(unittest.TestCase):
 
   def load(self, account_id: int = 1234) -> dict:
     return shadps4.load_shadps4_shortcut_trophies(str(_APP_ID), str(_STEAM_BASE + account_id), home=self.home)
+
+  def test_native_rpc_can_verify_title_and_load_rows_before_artwork(self) -> None:
+    from test_backend_runtime import load_main_module
+
+    self.shortcut()
+    icons = self.root / "trophy" / _FIRST_SET / "Icons"
+    icons.mkdir()
+    (icons / "TROP000.PNG").write_bytes(_png())
+    module = load_main_module(self.home / "decky-test-settings")
+    plugin = module.Plugin()
+
+    def read(**options):
+      return asyncio.run(plugin.get_shadps4_shortcut_trophies({
+        "appid": str(_APP_ID), "steamId64": str(_STEAM_BASE + 1234), **options,
+      }))
+
+    with patch.object(module.decky, "DECKY_USER_HOME", str(self.home), create=True):
+      full = read(expectedTitleId="CUSA00123")
+      self.assertEqual(full["status"], "matched")
+      self.assertIn("iconUrl", full["trophies"][0])
+      self.assertEqual(read(includeArtwork=False), full)
+      quick = read(expectedTitleId="CUSA00123", includeArtwork=False)
+      self.assertEqual(quick, {**full, "trophies": [
+        {key: value for key, value in row.items() if key != "iconUrl"} for row in full["trophies"]
+      ]})
+      with patch.object(shadps4, "read_shadps4_trophy_sets", side_effect=AssertionError("Unexpected wrong-game read")):
+        self.assertEqual(read(expectedTitleId="CUSA00124"), {"status": "unmatched"})
+        self.assertEqual(read(expectedTitleId="cusa00123"), {"status": "unavailable"})
+        self.assertEqual(read(expectedTitleId=None), {"status": "unavailable"})
+
+  def test_provider_can_select_another_local_profile_without_changing_the_native_reader(self) -> None:
+    self.shortcut()
+    viewer = str(_STEAM_BASE + 1234)
+    shortcut = shadps4._find_shortcut(self.home, 1234, _APP_ID)
+    primary, secondary = shadps4.discover_shadps4_provider_profiles(shortcut, self.home)
+    self.assertEqual(primary[1:], ("Player 1000", True))
+    self.assertEqual(secondary[1:], ("Player 1001", False))
+    self.assertRegex(primary[0], r"^[0-9a-f]{64}$")
+    self.assertRegex(secondary[0], r"^[0-9a-f]{64}$")
+    self.assertNotEqual(primary[0], secondary[0])
+
+    def selected(profile_id):
+      return shadps4.load_shadps4_shortcut_trophies(
+        str(_APP_ID), viewer, home=self.home, provider_profile_id=profile_id, include_artwork=False,
+      )
+
+    self.assertEqual(1, self.load()["unlocked"])
+    self.assertEqual(0, selected(secondary[0])["unlocked"])
+    self.assertEqual("unavailable", selected("invalid profile selection")["status"])
+    self.configure_users(1000, both_primary=True)
+    self.assertEqual([False, False], [row[2] for row in shadps4.discover_shadps4_provider_profiles(shortcut, self.home)])
+    self.assertEqual("unavailable", self.load()["status"])
+    self.assertEqual(0, selected(secondary[0])["unlocked"])
+
+  def test_provider_recognizes_uninitialized_profiles_and_scopes_tokens_to_the_install(self) -> None:
+    self.shortcut()
+    shortcut = shadps4._find_shortcut(self.home, 1234, _APP_ID)
+    [primary, _] = shadps4.discover_shadps4_provider_profiles(shortcut, self.home)
+    (self.root / "home/1000/trophy" / (_FIRST_SET + ".xml")).unlink()
+    (self.root / "home/1000/trophy").rmdir()
+    self.assertIn(primary, shadps4.discover_shadps4_provider_profiles(shortcut, self.home))
+    result = shadps4.load_shadps4_shortcut_trophies(
+      str(_APP_ID), str(_STEAM_BASE + 1234), home=self.home, provider_profile_id=primary[0], include_artwork=False,
+    )
+    self.assertEqual({"status": "unavailable", "reason": "needs-initialization"}, result)
+
+    portable = self.home / "portable"
+    portable_root = portable / "user"
+    portable_root.mkdir(parents=True)
+    for settings in ("users.json", "config.json"):
+      (portable_root / settings).write_bytes((self.root / settings).read_bytes())
+    profiles = shadps4.discover_shadps4_provider_profiles({**shortcut, "StartDir": str(portable)}, self.home)
+    self.assertTrue(profiles)
+    self.assertNotIn(primary[0], [profile[0] for profile in profiles])
+    (portable_root / "users.json").unlink()
+    self.assertEqual([], shadps4.discover_shadps4_provider_profiles({**shortcut, "StartDir": str(portable)}, self.home))
+    self.assertIsNone(shadps4.discover_shadps4_provider_profiles({}, self.home))
 
   def test_toasts_check_popup_settings_then_read_only_new_progress(self) -> None:
     self.shortcut()
@@ -493,6 +570,22 @@ class ShadPs4ShortcutTests(unittest.TestCase):
     (update / "param.sfo").write_bytes(_sfo("CUSA98989", "Unrelated update", "02.21"))
     self.assertEqual({"status": "unavailable"}, self.load_game_info())
 
+  def test_provider_game_info_can_read_slightly_larger_valid_icons(self) -> None:
+    self.shortcut()
+    path = self.game.parent / "sce_sys/icon0.png"
+    icon = _png(padding=520 * 1024)
+    path.write_bytes(icon)
+    self.assertNotIn("artwork", self.load_game_info())
+
+    def provider_info() -> dict:
+      return shadps4.load_shadps4_shortcut_game_info(
+        str(_APP_ID), str(_STEAM_BASE + 1234), home=self.home, provider_icon=True,
+      )
+
+    self.assertEqual(provider_info()["artwork"], "data:image/png;base64," + base64.b64encode(icon).decode("ascii"))
+    path.write_bytes(_png(padding=576 * 1024))
+    self.assertNotIn("artwork", provider_info())
+
   def test_game_info_uses_same_steam_shortcut_and_discards_late_edits(self) -> None:
     second_game = self.make_game("CUSA00124", "Another game", _SECOND_SET)
     self.shortcut()
@@ -501,7 +594,7 @@ class ShadPs4ShortcutTests(unittest.TestCase):
     self.assertEqual("CUSA00124", self.load_game_info(5678)["titleId"])
     self.assertEqual({"status": "unmatched"}, self.load_game_info(9876))
 
-    def retargeted(_):
+    def retargeted(_, *, byte_limit):
       self.shortcut(options=f'-g "{second_game.as_posix()}"')
       return None
 

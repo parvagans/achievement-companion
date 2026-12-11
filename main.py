@@ -45,13 +45,17 @@ from backend.secrets import clear_secret_api_key as _provider_clear_secret_api_k
 from backend.secrets import load_secret_api_key as _provider_load_secret_api_key
 from backend.secrets import save_secret_api_key as _provider_save_secret_api_key
 from backend.rpcs3_trophies import load_rpcs3_shortcut_game_info, load_rpcs3_shortcut_trophies
+from backend.local_trophy_profiles import load_local_trophy_profile_summary
 from backend.emulator_toast_sound import (
   import_emulator_toast_sound, load_emulator_toast_sound, load_rpcs3_unlock_chime, load_shadps4_unlock_chime,
 )
 from backend.emulator_toast_config import EmulatorToastConfig
 from backend.pcsx2_toasts import Pcsx2ToastReader, resolve_pcsx2_shortcut_config
 from backend.shadps4_trophies import load_shadps4_shortcut_game_info, load_shadps4_shortcut_trophies
-from backend.xenia_achievements import XeniaToastReader, load_xenia_shortcut_achievements, load_xenia_shortcut_game_info, load_xenia_shortcut_popup_config, load_xenia_unlock_chime
+from backend.xenia_achievements import (
+  XeniaToastReader, load_xenia_profile_summary, load_xenia_shortcut_achievements,
+  load_xenia_shortcut_game_info, load_xenia_shortcut_popup_config, load_xenia_unlock_chime,
+)
 from backend.steam_shortcuts import load_steam_account_shortcut, load_steam_shortcut_metadata as _load_steam_shortcut_metadata
 from backend.steam_hardware import SteamHardware, get_steam_hardware
 from backend.ra_hash import load_steam_shortcut_rom_hash as _load_steam_shortcut_rom_hash
@@ -924,7 +928,9 @@ class Plugin:
     use_disc = isinstance(payload, dict) and payload.get("useSavedDiscMatch") is True
     verify_running_disc = use_disc and (payload.get("verifyRunningDisc") is True or toast_revision == "")
 
-    def load(app_id: str, steam_id: str, *, home: Path) -> dict[str, Any]:
+    def load(
+      app_id: str, steam_id: str, *, home: Path, expected_title_id: str | None = None, include_artwork: bool = True,
+    ) -> dict[str, Any]:
       saved = None
       shortcut = get_disc_shortcut(app_id, steam_id, home=home) if use_disc else None
       if use_disc and (shortcut is None or shortcut.provider != "rpcs3"):
@@ -944,7 +950,8 @@ class Plugin:
       failures: list[str] = []
       result = load_rpcs3_shortcut_trophies(
         app_id, steam_id, home=home, saved_disc_identity=saved, diagnose=failures.append,
-        toast_revision=toast_revision, include_hidden_details=toast_revision is None,
+        toast_revision=toast_revision, include_hidden_details=toast_revision is None, expected_title_id=expected_title_id,
+        include_artwork=include_artwork,
       )
       if failures and re.fullmatch(r"[0-9]{1,10}", app_id):
         _log("info", "RPCS3 shortcut trophy result", appId=app_id,
@@ -962,8 +969,26 @@ class Plugin:
   async def get_xenia_shortcut_achievements(self, payload: dict[str, Any]) -> dict[str, Any]:
     return await self._get_local_shortcut_data(payload, load_xenia_shortcut_achievements, provider="xenia")
 
+  async def get_xenia_profile_summary(self, payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, dict) or not isinstance(payload.get("steamId64"), str):
+      return {"status": "unavailable"}
+    profile_id = payload.get("profileId")
+    if profile_id is not None and not isinstance(profile_id, str):
+      return {"status": "unavailable"}
+    home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
+    return await asyncio.to_thread(load_xenia_profile_summary, payload["steamId64"], profile_id, home=home)
+
   async def get_xenia_unlock_chime(self) -> str | None:
     return await asyncio.to_thread(load_xenia_unlock_chime, SETTINGS_PATH)
+
+  async def get_local_trophy_profile_summary(self, payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, dict) or not isinstance(payload.get("steamId64"), str):
+      return {"status": "unavailable"}
+    provider, profile_id = payload.get("provider"), payload.get("profileId")
+    if provider not in ("rpcs3", "shadps4") or (profile_id is not None and not isinstance(profile_id, str)):
+      return {"status": "unavailable"}
+    home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
+    return await asyncio.to_thread(load_local_trophy_profile_summary, provider, payload["steamId64"], profile_id, home=home)
 
   async def set_emulator_toast_sound(self, path: str, console: str | None = None, completion: bool = False) -> str | None:
     home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
@@ -1048,9 +1073,14 @@ class Plugin:
     return await asyncio.to_thread(reader.read, app_id, viewer, launch, home=home)
 
   async def get_shadps4_shortcut_trophies(self, payload: dict[str, Any]) -> dict[str, Any]:
-    def load(app_id: str, steam_id: str, *, home: Path) -> dict[str, Any]:
+    def load(
+      app_id: str, steam_id: str, *, home: Path, expected_title_id: str | None = None, include_artwork: bool = True,
+    ) -> dict[str, Any]:
       failures: list[str] = []
-      result = load_shadps4_shortcut_trophies(app_id, steam_id, home=home, diagnose=failures.append)
+      result = load_shadps4_shortcut_trophies(
+        app_id, steam_id, home=home, diagnose=failures.append, expected_title_id=expected_title_id,
+        include_artwork=include_artwork,
+      )
       _log("info", "shadPS4 shortcut trophy result", engine="ac-shadps4-trophies", appId=app_id,
            outcome=result.get("status"), stage=failures[0] if failures else "complete",
            total=result.get("total"))
@@ -1083,6 +1113,14 @@ class Plugin:
   ) -> dict[str, Any]:
     if not isinstance(payload, dict):
       return {"status": "unavailable"}
+    read_options: dict[str, Any] = {}
+    if resource == "achievements" and "expectedTitleId" in payload:
+      title = payload["expectedTitleId"]
+      if not isinstance(title, str):
+        return {"status": "unavailable"}
+      read_options["expected_title_id"] = title
+      if provider in ("rpcs3", "shadps4") and payload.get("includeArtwork") is False:
+        read_options["include_artwork"] = False
     app_id = _coerce_string(payload.get("appid"))
     steam_id = _coerce_string(payload.get("steamId64"))
     if app_id is None or not re.fullmatch(r"[0-9]{10}", app_id) or not (1 << 31) <= int(app_id) < (1 << 32):
@@ -1105,7 +1143,7 @@ class Plugin:
       if before is None:
         return reject("steam-shortcut-owner", failures[0] if failures else "shortcut-unavailable")
       try:
-        result = load(app_id, steam_id, home=home)
+        result = load(app_id, steam_id, home=home, **read_options)
       except (OSError, ValueError, RuntimeError):
         return reject("local-emulator-data", "reader-failed")
       after = load_steam_account_shortcut(app_id, steam_id, home=home, diagnose=failures.append)

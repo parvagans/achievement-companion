@@ -1,7 +1,7 @@
 import { GamepadButton, Toggle, type GamepadEvent } from "@decky/ui";
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { findNativeConsoleAchievementPane } from "./decky-native-console-achievement-backdrop";
-import { NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS, readNativeOverlayAchievementLayout } from "./decky-native-achievement-hero-host";
+import { findNativeOverlayAchievementPane, NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS } from "./decky-native-achievement-hero-host";
 import { nativeAchievementId } from "./decky-native-achievement-jump";
 import { readNativeRowNavigationNode } from "./decky-native-achievement-navigation-node";
 import { nativeHiddenRowPresentation } from "./decky-native-hidden-achievement-data";
@@ -43,7 +43,7 @@ export function NativeHiddenAchievementsToggle({ appId, viewer, overlay = false,
       ...row, bHidden: false, strName: details.title, strDescription: details.description, trophyGrade: details.grade,
     }]);
     if (trophies.length === 0) return;
-    const pane = overlay ? readNativeOverlayAchievementLayout(element)?.pane : findNativeConsoleAchievementPane(element);
+    const pane = overlay ? findNativeOverlayAchievementPane(element) : findNativeConsoleAchievementPane(element);
     if (pane === undefined) return;
     return observeNativeTrophyGrades(element.ownerDocument, () => ({
       model: { ...model, vecHighlight: [], vecAchievedHidden: [], vecUnachieved: trophies }, isList: true,
@@ -53,7 +53,7 @@ export function NativeHiddenAchievementsToggle({ appId, viewer, overlay = false,
   useLayoutEffect(() => {
     const element = anchor.current;
     if (!present || element === null) return;
-    const pane = overlay ? readNativeOverlayAchievementLayout(element)?.pane : findNativeConsoleAchievementPane(element);
+    const pane = overlay ? findNativeOverlayAchievementPane(element) : findNativeConsoleAchievementPane(element);
     const owner = element.ownerDocument.defaultView as (Window & typeof globalThis) | null;
     if (pane === undefined || owner === null) return;
 
@@ -120,7 +120,7 @@ export function NativeHiddenAchievementsToggle({ appId, viewer, overlay = false,
   if (!present) return null;
   const label = t("showHiddenAchievements");
   return <div ref={anchor} {...{ [NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS]: "" }} role="group" aria-label={label}
-    style={{ display: "flex", width: "fit-content", maxWidth: "100%", marginInlineStart: overlay ? "auto" : undefined,
+    style={{ display: "flex", width: "fit-content", maxWidth: "100%",
       alignItems: "center", gap: ".45em", fontSize: ".85em" }}>
     <span title={label}>{t("hiddenAchievementsToggle")}</span>
     <Toggle value={all} onChange={value => { setRevealed(new Set()); setAll(value); }} />

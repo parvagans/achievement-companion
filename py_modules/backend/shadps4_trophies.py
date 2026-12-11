@@ -8,6 +8,7 @@ import shlex
 import stat
 import struct
 import subprocess
+from collections import Counter
 from dataclasses import dataclass
 from itertools import islice
 from pathlib import Path
@@ -22,6 +23,7 @@ _STEAM_INDIVIDUAL_ID_BASE = 76561197960265728
 _MAX_SHORTCUT_BYTES = 8 * 1024 * 1024
 _MAX_METADATA_BYTES = 256 * 1024
 _MAX_GAME_ICON_BYTES = 512 * 1024
+_MAX_PROVIDER_GAME_ICON_BYTES = 576 * 1024
 _MAX_INSTALL_DIRS = 64
 _MAX_SEARCH_ENTRIES = 4_096
 _CORE_SEARCH_DEPTH = 5
@@ -432,26 +434,102 @@ def _serial_game(serial: str, cwd: Path, home: Path, *, core: bool) -> Path:
   return game
 
 
-def _profile(cwd: Path, home: Path) -> tuple[Path, Path, int | None]:
-  data_root = _data_root(cwd, home)
+def _profile_entries(data_root: Path) -> list[Any]:
   users = _json_object(data_root, "users.json").get("Users", {})
   entries = users.get("user") if isinstance(users, dict) else None
   if not isinstance(entries, list) or not 1 <= len(entries) <= 64:
     raise ValueError("No shadPS4 users.")
-  active = [user.get("user_id") for user in entries if isinstance(user, dict)
-            and type(user.get("player_index")) is int and user["player_index"] == 1]
-  if len(active) != 1 or type(active[0]) is not int or not 0 < active[0] <= 0x7fffffff:
-    raise ValueError("No unique shadPS4 primary local user.")
-  if sum(isinstance(user, dict) and user.get("user_id") == active[0] for user in entries) != 1:
-    raise ValueError("Duplicate shadPS4 user.")
+  return entries
+
+
+def _primary_users(entries: list[Any]) -> list[Any]:
+  return [user.get("user_id") for user in entries if isinstance(user, dict)
+          and type(user.get("player_index")) is int and user["player_index"] == 1]
+
+
+def _profile_home(data_root: Path, home: Path, *, allow_uninitialized: bool = False) -> tuple[Path, int | None]:
   general = _general_settings(data_root)
   configured = general.get("home_dir", "")
   if not isinstance(configured, str):
     raise ValueError("Invalid shadPS4 home setting.")
-  user_home = _local_path(Path(configured), home) if configured else _plain_dir(data_root / "home")
-  trophy_root = _plain_dir(user_home / str(active[0]) / "trophy")
+  user_home = _local_path(Path(configured), home) if configured else data_root / "home"
+  if not allow_uninitialized or user_home.exists() or user_home.is_symlink():
+    user_home = _plain_dir(user_home)
   language = general.get("console_language")
-  return data_root, trophy_root, language if type(language) is int and 0 <= language <= 30 else None
+  return user_home, language if type(language) is int and 0 <= language <= 30 else None
+
+
+@dataclass(frozen=True)
+class _ProviderProfile:
+  profile_id: str
+  name: str | None
+  is_primary: bool
+  trophy_root: Path
+
+
+def _provider_profiles(data_root: Path, user_home: Path, entries: list[Any]) -> list[_ProviderProfile]:
+  users = [(user["user_id"], user) for user in entries if isinstance(user, dict)
+           and type(user.get("user_id")) is int and 0 < user["user_id"] <= 0x7fffffff]
+  id_counts = Counter(user_id for user_id, _ in users)
+  active = _primary_users(entries)
+  primary = active[0] if len(active) == 1 and type(active[0]) is int else None
+  profiles = []
+  for user_id, user in users:
+    if id_counts[user_id] != 1:
+      continue
+    directory = user_home / str(user_id) / "trophy"
+    try:
+      if directory.resolve() != directory or (directory.exists() and not directory.is_dir()):
+        continue
+    except (OSError, RuntimeError):
+      continue
+    digest = hashlib.sha256(json.dumps((str(data_root), str(directory)), ensure_ascii=True).encode("ascii")).hexdigest()
+    name = user.get("user_name")
+    name = name.strip() if isinstance(name, str) else ""
+    profiles.append(_ProviderProfile(digest, name if 0 < len(name) <= 96 and name.isprintable() else None,
+                                     user_id == primary, directory))
+  return profiles
+
+
+def discover_shadps4_provider_profiles(
+  shortcut: Mapping[str, Any], home: Path,
+) -> list[tuple[str, str | None, bool]] | None:
+  """Return local profiles reachable through a verified shadPS4 Steam shortcut."""
+  try:
+    home = home.resolve(strict=True)
+    launch = _launch(shortcut, home)
+  except (OSError, ValueError, RuntimeError):
+    return None
+  if launch is None:
+    return None
+  try:
+    data_root = _data_root(launch.cwd, home)
+    entries = _profile_entries(data_root)
+    user_home, _ = _profile_home(data_root, home, allow_uninitialized=True)
+    return [(profile.profile_id, profile.name, profile.is_primary)
+            for profile in _provider_profiles(data_root, user_home, entries)]
+  except (OSError, ValueError, RuntimeError):
+    return []
+
+
+def _profile(cwd: Path, home: Path, provider_profile_id: str | None = None) -> tuple[Path, Path, int | None]:
+  data_root = _data_root(cwd, home)
+  entries = _profile_entries(data_root)
+  if provider_profile_id is not None:
+    user_home, language = _profile_home(data_root, home, allow_uninitialized=True)
+    for profile in _provider_profiles(data_root, user_home, entries):
+      if profile.profile_id == provider_profile_id:
+        return data_root, _plain_dir(profile.trophy_root), language
+    raise ValueError("The shadPS4 provider profile is outside this installation.")
+
+  active = _primary_users(entries)
+  if len(active) != 1 or type(active[0]) is not int or not 0 < active[0] <= 0x7fffffff:
+    raise ValueError("No unique shadPS4 primary local user.")
+  if sum(isinstance(user, dict) and user.get("user_id") == active[0] for user in entries) != 1:
+    raise ValueError("Duplicate shadPS4 user.")
+  user_home, language = _profile_home(data_root, home)
+  trophy_root = _plain_dir(user_home / str(active[0]) / "trophy")
+  return data_root, trophy_root, language
 
 
 def _trophy_popup_config(data_root: Path, title_id: str, config_mode: str) -> tuple[Path, str, bool] | None:
@@ -505,8 +583,13 @@ def load_shadps4_shortcut_trophies(
   toast_revision: str | None = None,
   configure_popup: Callable[[Path, str], str] | None = None,
   allow_shared_popup_mute: bool = False,
+  include_artwork: bool = True,
+  provider_profile_id: str | None = None,
+  expected_title_id: str | None = None,
 ) -> dict[str, Any]:
   """Read a verified installed PS4 game's local trophies for the selected Steam shortcut."""
+  if expected_title_id is not None and not _TITLE_ID.fullmatch(expected_title_id):
+    return {"status": "unavailable"}
   if not re.fullmatch(r"[0-9]{10}", app_id) or not 1 << 31 <= int(app_id) < 1 << 32:
     return {"status": "unmatched"}
   if not re.fullmatch(r"[0-9]{17}", steam_id64):
@@ -527,6 +610,8 @@ def load_shadps4_shortcut_trophies(
     media, cwd = launch.media, launch.cwd
     stage = "installed-game"
     game = _installed_game(media)
+    if expected_title_id is not None and game.title_id != expected_title_id:
+      return {"status": "unmatched"}
     if configure_popup is not None:
       popup = _trophy_popup_config(_data_root(cwd, home), game.title_id, launch.config_mode)
       if popup is None or _find_shortcut(home, account_id, int(app_id)) != shortcut:
@@ -540,7 +625,7 @@ def load_shadps4_shortcut_trophies(
     game_sets = _game_trophy_sets(game)
     try:
       stage = "active-emulator-profile"
-      profile = _profile(cwd, home)
+      profile = _profile(cwd, home, provider_profile_id)
       data_root, user_trophy_root, language = profile
       identity = None
       if toast_revision is not None:
@@ -554,7 +639,7 @@ def load_shadps4_shortcut_trophies(
       stage = "local-trophy-data"
       sets = read_shadps4_trophy_sets(
         trophy_root=_plain_dir(data_root / "trophy"), user_trophy_root=user_trophy_root,
-        set_ids=game_sets, language=language,
+        set_ids=game_sets, language=language, include_artwork=include_artwork,
       )
     except FileNotFoundError:
       if diagnose is not None:
@@ -562,7 +647,7 @@ def load_shadps4_shortcut_trophies(
       return {"status": "unavailable", "reason": "needs-initialization"}
     stage = "identity-recheck"
     if (_find_shortcut(home, account_id, int(app_id)) != shortcut or _launch(shortcut, home) != launch
-        or _profile(cwd, home) != profile
+        or _profile(cwd, home, provider_profile_id) != profile
         or _installed_game(media) != game or _game_trophy_sets(game) != game_sets):
       if diagnose is not None:
         diagnose(stage)
@@ -598,10 +683,10 @@ def load_shadps4_shortcut_trophies(
     return {"status": "unavailable"}
 
 
-def _game_icon(game: _InstalledGame) -> str | None:
+def _game_icon(game: _InstalledGame, *, byte_limit: int) -> str | None:
   for root in game.roots:
     try:
-      icon = read_shadps4_file(root / "sce_sys/icon0.png", _MAX_GAME_ICON_BYTES)
+      icon = read_shadps4_file(root / "sce_sys/icon0.png", byte_limit)
     except (OSError, ValueError):
       continue
     if _png_is_valid(icon):
@@ -609,7 +694,9 @@ def _game_icon(game: _InstalledGame) -> str | None:
   return None
 
 
-def load_shadps4_shortcut_game_info(app_id: str, steam_id64: str, *, home: Path) -> dict[str, Any]:
+def load_shadps4_shortcut_game_info(
+  app_id: str, steam_id64: str, *, home: Path, provider_icon: bool = False,
+) -> dict[str, Any]:
   """Read local PS4 game metadata independently from trophy and profile files."""
   if not re.fullmatch(r"[0-9]{10}", app_id) or not 1 << 31 <= int(app_id) < 1 << 32:
     return {"status": "unmatched"}
@@ -626,7 +713,8 @@ def load_shadps4_shortcut_game_info(app_id: str, steam_id64: str, *, home: Path)
       return {"status": "unmatched"}
     media = launch.media
     game = _installed_game(media)
-    icon = _game_icon(game)
+    icon_limit = _MAX_PROVIDER_GAME_ICON_BYTES if provider_icon else _MAX_GAME_ICON_BYTES
+    icon = _game_icon(game, byte_limit=icon_limit)
     if (_find_shortcut(home, account_id, int(app_id)) != shortcut or _launch(shortcut, home) != launch
         or _installed_game(media) != game):
       return {"status": "unavailable"}

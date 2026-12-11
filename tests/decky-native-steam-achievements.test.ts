@@ -100,10 +100,12 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     const tabsPrimitive = { type(props) { return props; } };
     const queries = new Map();
     const queryListeners = new Set();
+    let queryCancellation;
+    let followNativeNavigation = false;
     const queryClient = {
       getQueryData: (key) => queries.get(JSON.stringify(key)),
       setQueryData(key, value) { queries.set(JSON.stringify(key), value); return value; },
-      async cancelQueries() {},
+      async cancelQueries() { await queryCancellation; },
       async resetQueries({ queryKey }) { queries.delete(JSON.stringify(queryKey)); },
       getQueryCache() { return { subscribe(listener) {
         queryListeners.add(listener);
@@ -295,8 +297,13 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     const queuedProjectionLoads = [];
     const projectionInvalidations = [];
     let projectionDisposals = 0;
+    const nativeEvents = new EventTarget();
     globalThis.window = {
       location: { pathname: "/library/app/620" },
+      history: { state: { key: "library" } },
+      navigation: new EventTarget(),
+      addEventListener: nativeEvents.addEventListener.bind(nativeEvents),
+      removeEventListener: nativeEvents.removeEventListener.bind(nativeEvents),
       appStore: { GetAppOverviewByAppID: (appId) => overviews.get(appId) ?? null },
       appDetailsStore: detailsStore,
       appAchievementProgressCache: progressCache,
@@ -366,7 +373,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
         ConfirmModal: () => null,
         showModal: () => ({ Close() {} }),
         GamepadButton: { OK: 1, OPTIONS: 4 },
-        Navigation: { Navigate() {} },
+        Navigation: { Navigate(pathname) { if (followNativeNavigation) window.location.pathname = pathname; } },
         afterPatch: (target, name, handler) => patch(target, name, handler, "after"),
         beforePatch: (target, name, handler) => patch(target, name, handler, "before"),
         replacePatch: (target, name, handler) => patch(target, name, handler, "replace"),
@@ -460,7 +467,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       return { status: "success", data: projectionFor(String(ps2DiscId)) };
     } } });
 
-    const { ensureDeckyNativeSteamAchievementsRegistered, registerDeckyNativeGamePageBackBoundary,
+    const { ensureDeckyNativeSteamAchievementsRegistered, openDeckyLocalEmulatorAchievements, registerDeckyNativeGamePageBackBoundary,
       readPsnShortcutContext } = await import("./src/platform/decky/decky-native-steam-achievements.ts");
     const { publishDeckyRaNativeAchievementInvalidation } = await import("./src/platform/decky/decky-ra-native-achievement-invalidation.ts");
 
@@ -1338,6 +1345,120 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       Date.now = now;
       cleanupCloud();
       psnBackend = undefined;
+      if (priorStorage) Object.defineProperty(globalThis, "localStorage", priorStorage);
+      else delete globalThis.localStorage;
+    }
+
+    xeniaResponse = { status: "ready", titleId: "4D53085B", title: xbox.display_name, achievements: [
+      { id: 0, title: "Finished a level", description: "Complete a level.", gamerscore: 10, hidden: false, unlocked: true },
+      { id: 1, title: "Find the collectibles", description: "", gamerscore: 20, hidden: false, unlocked: false },
+    ] };
+    rpcs3Response = fixture;
+    ps4Response = ps4Fixture;
+    const coldLibraries = [
+      [xeniaId, xeniaDetails, xeniaRequests, "xenia", "xenia:4D53085B:0", 2],
+      [ps3Id, ps3Details, rpcs3Requests, "rpcs3", "rpcs3:NPWR12345_00:0", 3],
+      [ps4Id, ps4Details, ps4Requests, "shadps4", "shadps4:NPWR00111_00:0", 4],
+    ];
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true, value: {
+        getItem: key => coldLibraries.some(([, , , provider]) => key === "ac-" + provider + "-native-achievement-style")
+          ? "steam" : null,
+      },
+    });
+    const cleanupColdLibraries = ensureDeckyNativeSteamAchievementsRegistered();
+    try {
+      const raRequestsBeforeCold = projectionLoads.length;
+      for (const [appId, launchDetails, requests, provider, achievementKey, count] of coldLibraries) {
+        appDetails.set(appId, launchDetails);
+        window.location.pathname = "/routes/library/app/" + appId + "/achievements/my/individual";
+        const schemaKey = ["achievements", appId, "schema"];
+        const progressKey = ["achievements", appId, "user_achievements", steamViewer];
+        const requestCount = requests.length;
+        assert.equal(queryClient.getQueryData(schemaKey), undefined);
+        renderNativeMyAchievements(appId, "76561198000000003");
+        renderNativeMyAchievements(appId, steamViewer, "/library/app/:appid/achievements/global");
+        assert.equal(requests.length, requestCount, provider + " does not load through a different viewer or route renderer");
+        renderNativeMyAchievements(appId, steamViewer);
+        await new Promise(resolve => setImmediate(resolve));
+        assert.deepEqual(requests.slice(requestCount), [{ appid: String(appId), steamId64: steamViewer }]);
+        const schema = queryClient.getQueryData(schemaKey);
+        assert.equal(schema.groups.flatMap(group => group.achievements).length, count);
+        assert.equal(schema.groups[0].achievements[0].api_name, achievementKey);
+        const achievement = schema.groups[0].achievements[0];
+        assert.equal(queryClient.getQueryData(progressKey).achievements[achievement.internal_key].unlocked, true);
+        assert.equal(detailsStore.GetAchievements(appId).nAchieved, 1);
+        assert.equal(detailsStore.GetAchievements(appId).nTotal, count);
+        const markup = renderNativeMyAchievements(appId, steamViewer);
+        assert.doesNotMatch(markup, /data-ac-native-achievement-hero-anchor/u,
+          provider + " publishes native achievements with the console style disabled");
+        assert.equal(markup.includes("data-ac-local-trophy-grade-anchor"), provider !== "xenia",
+          "PS3 and PS4 direct routes mount the grade decorator with console styles disabled");
+      }
+      assert.equal(projectionLoads.length, raRequestsBeforeCold);
+
+      followNativeNavigation = true;
+      globalThis.location = window.location;
+      window.location.pathname = "/routes/library/home";
+      const navigateHistory = (path, key, type) => {
+        window.location.pathname = path;
+        window.history.state = { key };
+        window.navigation.dispatchEvent(Object.assign(new Event("currententrychange"), { navigationType: type }));
+        if (type === "traverse") nativeEvents.dispatchEvent(new Event("popstate"));
+      };
+      let restoredVisits = 0;
+      const requestCount = xeniaRequests.length;
+      const request = {
+        provider: "xenia", appId: xeniaId, titleId: "4D53085B", isCurrent: () => true,
+        onReturn: () => { restoredVisits += 1; },
+      };
+      assert.equal(await openDeckyLocalEmulatorAchievements({ ...request, titleId: "11111111" }), false);
+      assert.equal(window.location.pathname, "/routes/library/home", "a stale game match cannot open a native page");
+      let releaseQueries;
+      queryCancellation = new Promise(resolve => { releaseQueries = resolve; });
+      appDetails.delete(xeniaId);
+      assert.equal(await openDeckyLocalEmulatorAchievements(request), true);
+      assert.equal(window.location.pathname, "/library/app/" + xeniaId + "/achievements/my/individual");
+      renderNativeMyAchievements(xeniaId, steamViewer);
+      appDetails.set(xeniaId, xeniaDetails);
+      assert.match(renderNativeMyAchievements(xeniaId, steamViewer), /data-ac-native-local-list-loading/u,
+        "the prepared result survives a cold app-details read and uses the shared loading mark while Steam prepares");
+      releaseQueries();
+      queryCancellation = undefined;
+      await new Promise(resolve => setImmediate(resolve));
+      assert.doesNotMatch(renderNativeMyAchievements(xeniaId, steamViewer), /data-ac-native-local-list-loading/u);
+      assert.equal(detailsStore.GetAchievements(xeniaId).nAchieved, 1);
+      assert.equal(queryClient.getQueryData(["achievements", xeniaId, "schema"]).groups[0].achievements.length, 2);
+      assert.deepEqual(xeniaRequests.slice(requestCount), [
+        { appid: String(xeniaId), steamId64: steamViewer, expectedTitleId: "11111111" },
+        { appid: String(xeniaId), steamId64: steamViewer, expectedTitleId: request.titleId },
+      ], "the verified result is used without a second successful request");
+      assert.equal(restoredVisits, 0, "the native launch does not reopen Quick Access");
+      navigateHistory("/routes/library/home", "library", "traverse");
+      await Promise.resolve();
+      assert.equal(restoredVisits, 1, "Back to the originating history entry restores Quick Access once");
+      nativeEvents.dispatchEvent(new Event("popstate"));
+      await Promise.resolve();
+      assert.equal(restoredVisits, 1, "the consumed return does not reopen Quick Access again");
+
+      const psRequestCount = ps4Requests.length;
+      assert.equal(await openDeckyLocalEmulatorAchievements({
+        ...request, provider: "shadps4", appId: ps4Id, titleId: ps4Fixture.titleId,
+      }), true);
+      await new Promise(resolve => setImmediate(resolve));
+      const psPayload = { appid: String(ps4Id), steamId64: steamViewer, expectedTitleId: ps4Fixture.titleId };
+      assert.deepEqual(ps4Requests.slice(psRequestCount), [{ ...psPayload, includeArtwork: false }, psPayload],
+        "the verified PS4 row query is followed by one artwork request");
+      assert.equal(detailsStore.GetAchievements(ps4Id).nTotal, 4);
+      navigateHistory("/routes/library/app/620", "unrelated", "push");
+      navigateHistory("/routes/library/home", "library", "traverse");
+      await Promise.resolve();
+      assert.equal(restoredVisits, 1, "leaving the native list for another Steam page cancels its Quick Access return");
+    } finally {
+      followNativeNavigation = false;
+      delete globalThis.location;
+      queryCancellation = undefined;
+      cleanupColdLibraries();
       if (priorStorage) Object.defineProperty(globalThis, "localStorage", priorStorage);
       else delete globalThis.localStorage;
     }

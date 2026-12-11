@@ -149,16 +149,21 @@ export async function loadDeckyShadPs4NativeProjection(
   appId: number,
   viewer: string,
   reportUninitialized?: () => void,
+  expectedTitleId?: string,
+  includeArtwork = true,
 ): Promise<DeckyShadPs4NativeProjection | undefined> {
   if (!isIntegerInRange(appId, 0x8000_0000, 0xffff_ffff) || !/^[1-9][0-9]{16}$/u.test(viewer)) return undefined;
   try {
     const response = await callDeckyBackendMethod<unknown>("get_shadps4_shortcut_trophies", {
       appid: String(appId), steamId64: viewer,
+      ...(expectedTitleId === undefined ? {} : { expectedTitleId }),
+      ...(includeArtwork ? {} : { includeArtwork: false }),
     });
     if (isRecord(response) && response["status"] === "unavailable" && response["reason"] === "needs-initialization") {
       reportUninitialized?.();
     }
-    return readProjection(response, appId);
+    const projection = readProjection(response, appId);
+    return expectedTitleId === undefined || projection?.titleId === expectedTitleId ? projection : undefined;
   } catch {
     return undefined;
   }
