@@ -3,7 +3,7 @@
 [![Decky Loader](https://img.shields.io/badge/Decky_Loader-Plugin-1b6593)](#installation)
 [![Native Steam](https://img.shields.io/badge/Steam-My_Achievements_%2B_In--game-1b2838)](#native-steam-integration)
 [![Custom achievement toasts](https://img.shields.io/badge/Custom_Toasts-PS2_%7C_PS3_%7C_PS4_%7C_Xbox_360-315b43)](#in-game-emulator-achievement-toasts)
-[![Quick Access](https://img.shields.io/badge/Quick_Access-Steam_%2B_RetroAchievements-126a83)](#quick-access-menu)
+[![Quick Access](https://img.shields.io/badge/Quick_Access-Steam_%7C_RetroAchievements_%7C_Emulators-126a83)](#quick-access-menu)
 [![Achievement Companion languages](https://img.shields.io/badge/AC_Languages-EN_%7C_DE_%7C_ES_%7C_PL_%7C_RU-345b87)](#languages)
 
 [![PS3 trophies](https://img.shields.io/badge/PS3-RPCS3_trophies-24334f?logo=playstation)](#local-console-trophies-and-achievements)
@@ -11,7 +11,7 @@
 [![PlayStation Network trophies](https://img.shields.io/badge/PSN-Linked_trophies-0053be?logo=playstation)](#playstation-network-trophies)
 [![Xbox 360 achievements](https://img.shields.io/badge/Xbox_360-Xenia_achievements-437722?logo=xbox)](#local-console-trophies-and-achievements)
 
-Achievement Companion is a Decky Loader plugin for Steam Deck, Steam Machine, and compatible SteamOS systems. See **RetroAchievements**, PS3 and PS4 trophies, Xbox 360 achievements, and PlayStation Network trophies directly in Steam’s native **My Achievements** and in-game **STEAM → Achievements**. Get **custom unlock and completion toasts** for PS2, PS3, PS4, and Xbox 360, and browse your Steam and RetroAchievements libraries from **Quick Access**.
+Achievement Companion is a Decky Loader plugin for Steam Deck, Steam Machine, and compatible SteamOS systems. See **RetroAchievements**, PS3 and PS4 trophies, Xbox 360 achievements, and PlayStation Network trophies directly in Steam’s native **My Achievements** and in-game **STEAM → Achievements**. Get **custom unlock and completion toasts** for PS2, PS3, PS4, and Xbox 360. Use **Quick Access** to browse Steam and RetroAchievements or check your local trophy and Gamerscore totals.
 
 [Install](#installation) · [Native Steam achievements](#native-steam-integration) · [Custom toasts](#in-game-emulator-achievement-toasts) · [Quick Access](#quick-access-menu) · [Latest release](https://github.com/parvagans/achievement-companion/releases/latest)
 
@@ -22,23 +22,25 @@ The 0.46.0 release brings console styles into Steam’s in-game achievement pane
 | Source | What you can see in Steam | Setup |
 | --- | --- | --- |
 | RetroAchievements | Hardcore and Softcore progress, badges, unlock dates, and verified subsets | Connect your RetroAchievements account and open a matched non-Steam shortcut |
-| PS3 · RPCS3 | Local trophy grades, artwork, unlock dates, and trophy sets | Launch the game once with the RPCS3 profile you use |
-| PS4 · shadPS4 | Local trophy grades, artwork, unlock dates, and trophy groups | Launch the game once with the shadPS4 profile you use |
-| Xbox 360 · Xenia Canary | Local achievements, unlock dates, and earned and available Gamerscore | Launch the game once with the Xenia profile you use |
+| PS3 · RPCS3 | Local trophy grades, artwork, unlock dates, and trophy sets. Optional Quick Access trophy totals | Launch the game once with your RPCS3 profile. Enable **RPCS3** under **Add provider** for totals |
+| PS4 · shadPS4 | Local trophy grades, artwork, unlock dates, and trophy groups. Optional Quick Access trophy totals | Launch the game once with your shadPS4 profile. Enable **shadPS4** under **Add provider** for totals |
+| Xbox 360 · Xenia Canary | Local achievements, unlock dates, and Gamerscore. Optional Quick Access totals and a game-by-game breakdown | Launch a Steam shortcut once in Xenia. For the breakdown, open **Add provider → Xenia** and enable it |
 | PlayStation Network | Linked trophies, sets, artwork, unlock dates, and individual progress when available | [Sign in and match a shortcut](#playstation-network-trophies) |
 
 <table>
   <tr><th>RetroAchievements · StarCraft 64</th><th>PS3 style · The Last of Us</th></tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/readme/native-ra-starcraft-64.png" alt="Steam My Achievements for StarCraft 64 in N64 style with 69 of 76 RetroAchievements unlocked in Hardcore mode"></td>
-    <td width="50%"><img src="docs/screenshots/readme/native-rpcs3-the-last-of-us-hidden.png" alt="Steam My Achievements for The Last of Us showing PS3 style, trophy grades, and the Hidden switch"></td>
+    <td width="50%"><img src="docs/screenshots/readme/native-rpcs3-the-last-of-us-hidden.png" alt="Steam My Achievements for The Last of Us showing simulated PS3 trophy progress"></td>
   </tr>
   <tr><th>PS4 style · Bloodborne</th><th>Xbox 360 Blades · Geometry Wars: Retro Evolved 2</th></tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/readme/native-shadps4-bloodborne-hidden.png" alt="Steam My Achievements for Bloodborne showing PS4 style, trophy sets, and the Hidden switch"></td>
-    <td width="50%"><img src="docs/screenshots/readme/native-xenia-geometry-wars-2.png" alt="Steam My Achievements for Geometry Wars: Retro Evolved 2 in Xbox 360 Blades style with four achievements and 70 of 200 Gamerscore"></td>
+    <td width="50%"><img src="docs/screenshots/readme/native-shadps4-bloodborne-hidden.png" alt="Steam My Achievements for Bloodborne showing simulated PS4 trophy progress and trophy sets"></td>
+    <td width="50%"><img src="docs/screenshots/readme/native-xenia-geometry-wars-2.png" alt="Steam My Achievements for Geometry Wars: Retro Evolved 2 in Xbox 360 Blades style with four earned achievements and 70 of 200 Gamerscore from a local Xenia profile"></td>
   </tr>
 </table>
+
+The PS3 and PS4 captures show simulated trophy progress. The Xbox 360 capture shows real Xenia progress.
 
 - Open **My Achievements** from a game’s library page, or press **STEAM → Achievements** while a supported shortcut is running. Select an individual unlock from **Activity** or **Up Next** to jump to its row. Press **B** to return to the game page.
 - Choose a console style in **My Achievements**, or use Steam’s standard appearance. Supported styles include PS1, PS2, PS3, PS4, PS5, Xbox 360 Blades, N64, NES, and SNES. Layouts adapt to the space Steam provides.
@@ -58,9 +60,15 @@ Saved trophies remain available after sleep or restart. Achievement Companion ch
 
 Local progress works offline once the emulator has created its records. Achievement Companion can follow EmuDeck shortcuts or verified direct shortcuts. RPCS3 supports disc images, extracted discs, and supported installed games. shadPS4 uses the selected local user’s trophy records. For direct Xenia Canary shortcuts, Steam’s **Target**, **Start In**, and **Launch Options** help locate the active profile and configuration.
 
+Open **Add provider** in Quick Access and enable **Xenia**, **RPCS3**, or **shadPS4**. Launch a game once to initialize local progress. If Achievement Companion finds several emulator profiles, choose one under **Local profile** in that emulator’s **Provider Settings**.
+
+- **Xenia** shows your local gamertag when available, earned and available Gamerscore, completion percentage, and games tracked. A shortcut’s native achievement page uses the profile configured for that shortcut.
+- **RPCS3** and **shadPS4** show Platinum, Gold, Silver, and Bronze totals and per-game progress for initialized trophies on recognized Steam shortcuts. Each visible trophy in **My Achievements** shows its grade when available. Open a game from Quick Access to see the trophy list and counts while the artwork loads.
+- Press **A** on a game with a verified Steam shortcut to open native **My Achievements**. Quick Access shows a loading indicator while the list opens. Press **B** to return to the same game row and scroll position. Press **X** to hide a game from the provider breakdown and totals, or use **Restore hidden game** in that emulator’s **Provider Settings**.
+
 For supported PCSX2 and RPCS3 physical discs, create a separate Steam shortcut for each game with the optical drive path in its launch options. Insert the disc, choose **Disc Match** beside **Play**, and save the verified match. **My Achievements** stays available from the library after you eject the disc. Insert the matching disc before launching to check achievements in-game. PCSX2 uses your RetroAchievements account for achievement progress.
 
-A simulated disc read on Steam Deck shows the three steps with existing RPCS3 trophy data. [Disc Match button](docs/screenshots/readme/disc-match-play-row.png) · [Save Match dialog](docs/screenshots/readme/disc-match-confirmation.png) · [My Achievements](docs/screenshots/readme/disc-my-achievements.png)
+The simulated Steam Deck setup shows the Disc Match steps alongside a preview of My Achievements with simulated trophy progress. [Disc Match button](docs/screenshots/readme/disc-match-play-row.png) · [Save Match dialog](docs/screenshots/readme/disc-match-confirmation.png) · [My Achievements](docs/screenshots/readme/native-rpcs3-the-last-of-us-hidden.png)
 
 ## In-game emulator achievement toasts
 
@@ -87,10 +95,12 @@ In-game toast previews · [PS2, Ghost Recon 2](docs/screenshots/0.45.0/ps2-ghost
 
 [RetroAchievements Game overview on Steam Deck](docs/screenshots/readme/qam-retroachievements-game.png)
 
+Local emulator providers on Steam Deck · [Xenia Gamerscore (real progress)](docs/screenshots/readme/qam-xenia-gamerscore.png) · [RPCS3 trophies (simulated progress)](docs/screenshots/readme/qam-rpcs3-trophies.png) · [shadPS4 trophies (simulated progress)](docs/screenshots/readme/qam-shadps4-trophies.png)
+
 - **Home** shows Up Next, your Continue rail, and recent unlocks. Select **Last Played** or **Now Playing** to open that game. The header thumbtack opens **Pinned Achievements**.
 - **Game and All Games** put progress, achievements, search, and filters in Quick Access. RetroAchievements can also filter the library by platform. Press **B** to return to the item you opened.
 - **Stats and Achievement History** show provider progress and unlocks. The activity calendar is always visible in Stats. History loads more rows as you scroll. Press **Y** to return to the top. SteamHunters adds optional Steam insights when data is available.
-- **Provider Settings** manages connected providers, refreshes, recent unlock counts, and RetroAchievements’ Hardcore and Softcore modes. **Plugin Settings** includes appearance, game badges, notifications, language, and updates. **What’s New** opens the latest release on GitHub.
+- **Provider Settings** manages connected providers, refreshes, recent unlock counts, and RetroAchievements’ Hardcore and Softcore modes. **Plugin Settings** includes appearance, game badges, notifications, language, and updates. The **Add provider** setup panel uses the same scroll arrows as the settings dialogs. **What’s New** opens the latest release on GitHub.
 
 ## Languages
 
@@ -130,6 +140,7 @@ Thanks to **@fajerblade** for testing console achievements and PlayStation troph
 - Decky Loader and `@decky/ui` provide the plugin host and Game Mode controls. [Decky Loader](https://decky.xyz/) · [Decky frontend library](https://github.com/SteamDeckHomebrew/decky-frontend-lib)
 - RetroAchievements provides achievements, and rcheevos provides ROM hashing. nod, libchdr, and LZ4 support disc formats and compression. [RetroAchievements](https://retroachievements.org/) · [rcheevos](https://github.com/RetroAchievements/rcheevos) · [Third-Party Notices](THIRD_PARTY_NOTICES.md)
 - PCSX2, RPCS3, shadPS4, and Xenia Canary support local emulator workflows. EmuDeck provides compatible launcher shortcuts. [PCSX2](https://pcsx2.net/) · [RPCS3](https://github.com/RPCS3/rpcs3) · [shadPS4](https://github.com/shadps4-emu/shadPS4) · [Xenia Canary](https://github.com/xenia-canary/xenia-canary) · [EmuDeck](https://www.emudeck.com/)
+- The Providers menu uses official RPCS3, shadPS4, and Xenia app icons. Their Quick Access profile pages use the corresponding PS3, PS4, and Xbox 360 logos. [Artwork credits and licenses](THIRD_PARTY_NOTICES.md#branding--trademark-notices)
 - Steam and PlayStation Network provide library and trophy data. SteamHunters adds optional Steam insights. [Steam Web API](https://steamcommunity.com/dev) · [PlayStation](https://www.playstation.com/) · [SteamHunters](https://steamhunters.com/)
 - The Steam provider uses an icon from [Streamline](https://streamlinehq.com/).
 
