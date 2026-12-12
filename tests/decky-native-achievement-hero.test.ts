@@ -3,8 +3,8 @@ import test from "node:test";
 import { loadLocalComponent } from "./helpers/render-decky-component";
 import { observeNativeAchievementHeroLayout, resolveNativeAchievementHeroLayout } from "../src/platform/decky/decky-native-achievement-hero-layout";
 import {
-  NATIVE_ACHIEVEMENT_HERO_HOST_CSS, NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS,
-  observeNativeAchievementHeroHost, readNativeAchievementHeroHost,
+  findNativeOverlayAchievementPane, NATIVE_ACHIEVEMENT_HERO_HOST_CSS, NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS,
+  NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR, observeNativeAchievementHeroHost, readNativeAchievementHeroHost,
 } from "../src/platform/decky/decky-native-achievement-hero-host";
 import { NATIVE_CONSOLE_FOCUSED_ROW, NATIVE_CONSOLE_HIDDEN_RING } from "../src/platform/decky/decky-native-console-achievement-markers";
 import { observeNativeConsoleAchievementList, readNativePlayStationItem } from "../src/platform/decky/decky-native-playstation-list-style";
@@ -69,6 +69,46 @@ test("the hero only replaces the verified passive native header and reuses the a
   assert.equal(readNativeAchievementHeroHost(anchor, pane, "overlay")?.artwork, "image.png");
   header.querySelector = () => ({ interactive: true });
   assert.equal(readNativeAchievementHeroHost(anchor, pane, "overlay"), undefined);
+});
+
+test("the overlay resolves its achievement list from Hidden in either a scrolling or fixed toolbar", () => {
+  class Element {
+    childElementCount = 0;
+    parentElement: Element | null = null;
+    nextElementSibling: Element | null = null;
+    firstElementChild: Element | null = null;
+    overflowY = "visible";
+    querySelector(_selector: string): Element | null { return null; }
+    ownerDocument = ownerDocument;
+  }
+  const ownerDocument = {
+    body: null as Element | null,
+    defaultView: { HTMLElement: Element, getComputedStyle: (element: Element) => ({ overflowY: element.overflowY }) },
+  };
+  ownerDocument.body = new Element();
+  const scope = new Element();
+  const header = new Element();
+  const pane = new Element();
+  const anchor = new Element();
+  const wrapper = new Element();
+  const toolbar = new Element();
+  scope.parentElement = ownerDocument.body;
+  scope.childElementCount = 2;
+  scope.firstElementChild = header;
+  header.parentElement = scope;
+  header.querySelector = selector => selector === `[${NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR}]` ? anchor : null;
+  header.nextElementSibling = pane;
+  pane.parentElement = scope;
+  pane.overflowY = "auto";
+  wrapper.parentElement = header;
+  anchor.parentElement = wrapper;
+  toolbar.parentElement = pane;
+  const control = toolbar as unknown as HTMLElement;
+  assert.equal(findNativeOverlayAchievementPane(control), pane);
+  toolbar.parentElement = header;
+  assert.equal(findNativeOverlayAchievementPane(control), pane);
+  pane.overflowY = "visible";
+  assert.equal(findNativeOverlayAchievementPane(control), undefined);
 });
 
 test("the hidden achievement action can mount and unmount between the hero and Steam's header", () => {

@@ -139,6 +139,33 @@ test("Xenia rejects unverified or malformed snapshots before native publication"
   }
 });
 
+test("a verified Xenia snapshot is reused on the native visit without another backend read", async (context) => {
+  const calls = mockResponse(context, () => ready([achievement]));
+  context.after(clearDeckyXeniaLibraryProjection);
+  const prepared = await loadDeckyXeniaNativeProjection(APP_ID, VIEWER, undefined, TITLE_ID);
+  assert.ok(prepared);
+  assert.equal(await loadDeckyXeniaNativeProjection(APP_ID, VIEWER, undefined, "58410DED"), undefined);
+
+  let isCurrent = true;
+  const scope = { appId: APP_ID, identity: "shortcut signature", viewer: VIEWER, isCurrent: () => isCurrent };
+  loadDeckyXeniaLibraryProjection(scope, () => assert.fail("departed visit published"), prepared);
+  assert.equal(readDeckyXeniaLibraryProjection(APP_ID), prepared);
+  isCurrent = false;
+  await Promise.resolve();
+  assert.equal(readDeckyXeniaLibraryProjection(APP_ID), undefined);
+
+  isCurrent = true;
+  const published: unknown[] = [];
+  loadDeckyXeniaLibraryProjection({ ...scope, identity: "new visit signature" }, model => published.push(model), prepared);
+  assert.equal(readDeckyXeniaLibraryProjection(APP_ID), prepared);
+  assert.deepEqual(published, []);
+  await Promise.resolve();
+  assert.deepEqual(published, [prepared]);
+  assert.deepEqual(calls, [TITLE_ID, "58410DED"].map(expectedTitleId => ["get_xenia_shortcut_achievements", {
+    appid: String(APP_ID), steamId64: VIEWER, expectedTitleId,
+  }]));
+});
+
 test("the Xenia badge opens the matching native list only while its verified library visit is current", async (context) => {
   const script = '"/run/media/deck/SD Card/Emulation/tools/launchers/xenia.sh"';
   assert.equal(isDeckyXeniaShortcutCandidate({ strShortcutExe: script }), true);

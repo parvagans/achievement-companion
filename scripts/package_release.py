@@ -54,6 +54,7 @@ REQUIRED_RELATIVE_PATHS: tuple[Path, ...] = (
   Path("py_modules/backend/achievement_clip_export.py"),
   Path("py_modules/backend/pcsx2_toasts.py"),
   Path("py_modules/backend/rpcs3_trophies.py"),
+  Path("py_modules/backend/local_trophy_profiles.py"),
   Path("py_modules/backend/shadps4_trophies.py"),
   Path("py_modules/backend/ac_shadps4_trophies.py"),
   Path("py_modules/backend/ac_trophy_artwork.py"),
@@ -90,6 +91,7 @@ REQUIRED_RELATIVE_PATHS: tuple[Path, ...] = (
   Path("licenses/OFL-Chakra-Petch.txt"),
   Path("licenses/OFL-IBM-Plex-Sans.txt"),
   Path("licenses/ISC-MIT-Lucide.txt"),
+  Path("licenses/GPL-2.0-Emulator-Icons.txt"),
 )
 RELEASE_PACKAGE_JSON_ALLOWED_FIELDS: tuple[str, ...] = (
   "name",

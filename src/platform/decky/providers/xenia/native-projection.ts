@@ -144,18 +144,21 @@ export async function loadDeckyXeniaNativeProjection(
   appId: number,
   viewer: string,
   reportNotice?: (notice: DeckyXeniaNotice) => void,
+  expectedTitleId?: string,
 ): Promise<DeckyXeniaNativeProjection | undefined> {
   if (!isUnsignedInteger(appId) || appId < 0x8000_0000
     || typeof viewer !== "string" || !/^[1-9][0-9]{16}$/u.test(viewer)) return undefined;
   try {
     const response = await callDeckyBackendMethod<unknown>("get_xenia_shortcut_achievements", {
       appid: String(appId), steamId64: viewer,
+      ...(expectedTitleId === undefined ? {} : { expectedTitleId }),
     });
     if (isRecord(response) && response["status"] === "unavailable"
       && (response["reason"] === "needs-profile" || response["reason"] === "needs-initialization")) {
       reportNotice?.(response["reason"]);
     }
-    return readProjection(response);
+    const projection = readProjection(response);
+    return expectedTitleId === undefined || projection?.titleId === expectedTitleId ? projection : undefined;
   } catch {
     return undefined;
   }

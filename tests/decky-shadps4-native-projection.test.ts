@@ -56,6 +56,52 @@ test("PS4 projection uses selected verified data, earned art, and unique group k
   }
 });
 
+test("shadPS4 requests and accepts only the expected game title", async (context) => {
+  const calls: unknown[] = [];
+  setDeckyBackendCallImplementationForTests(async <T>(method: string, params: unknown) => {
+    calls.push([method, params]);
+    return matched([platinum]) as T;
+  });
+  context.after(() => setDeckyBackendCallImplementationForTests(undefined));
+  const expectedTitleId = "CUSA98765";
+  assert.equal((await loadDeckyShadPs4NativeProjection(appId, viewer, undefined, expectedTitleId))?.titleId, expectedTitleId);
+  assert.equal(await loadDeckyShadPs4NativeProjection(appId, viewer, undefined, "CUSA98764"), undefined);
+  assert.deepEqual(calls, [expectedTitleId, "CUSA98764"].map(expectedTitleId => ["get_shadps4_shortcut_trophies", {
+    appid: String(appId), steamId64: viewer, expectedTitleId,
+  }]));
+});
+
+test("the PS4 native list publishes prepared rows before enriching their icons", async (context) => {
+  const calls: unknown[] = [];
+  setDeckyBackendCallImplementationForTests(async <T>(method: string, params: { includeArtwork?: boolean }) => {
+    calls.push([method, params]);
+    return matched([params.includeArtwork === false ? { ...platinum, iconUrl: undefined } : platinum]) as T;
+  });
+  context.after(() => setDeckyBackendCallImplementationForTests(undefined));
+  const { exports } = loadLocalComponent("src/platform/decky/providers/shadps4/library.ts", {
+    "@decky/ui": { Navigation: {} },
+    "../../decky-steam-gamepad-focus": {},
+    "./native-projection": { loadDeckyShadPs4NativeProjection: () => assert.fail("native visit fetched rows again") },
+  });
+  const expectedTitleId = "CUSA98765";
+  const prepared = await loadDeckyShadPs4NativeProjection(appId, viewer, undefined, expectedTitleId, false);
+  assert.ok(prepared);
+  assert.notEqual(prepared.model.vecHighlight[0]?.strImage, png);
+  const changes: Array<typeof prepared> = [];
+  const scope = { appId, viewer, identity: "PS4 shortcut", isCurrent: () => true };
+  exports.loadDeckyShadPs4LibraryProjection(scope, (projection: typeof prepared) => changes.push(projection),
+    prepared, () => loadDeckyShadPs4NativeProjection(appId, viewer, undefined, expectedTitleId));
+  assert.equal(exports.readDeckyShadPs4LibraryProjection(appId), prepared);
+  assert.deepEqual(changes, []);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(changes[0], prepared);
+  assert.equal(changes[1]?.model.vecHighlight[0]?.strImage, png);
+  assert.equal(exports.readDeckyShadPs4LibraryProjection(appId), changes[1]);
+  assert.deepEqual(calls, [{ includeArtwork: false }, {}].map(extra => ["get_shadps4_shortcut_trophies", {
+    appid: String(appId), steamId64: viewer, expectedTitleId, ...extra,
+  }]));
+});
+
 test("a hidden PS4 trophy has native padlock art until the same trophy unlocks", async (context) => {
   const trophy = { ...platinum, hidden: true, unlocked: false, unlockedAt: undefined };
   let payload = matched([trophy]);

@@ -13,14 +13,19 @@ import { writeValidatedDeckySteamProviderConfig } from "./providers/steam/config
 import { DeckySteamProviderCredentialsForm } from "./providers/steam/credentials-form";
 import { DeckySteamProviderSettingsPage } from "./providers/steam/provider-settings-page";
 import { PsnAccountControls } from "./providers/playstation/shortcut-controls";
+import { DeckyLocalEmulatorProviderSettings, localEmulatorProviderPresentation } from "./providers/xenia/provider-views";
+import type { LocalEmulatorProviderKind } from "./providers/xenia/provider-state";
 import { nativeSteamText as t } from "./native-localization";
 
-export type SettingsProvider = "retroachievements" | "steam" | "playstation";
+export type SettingsProvider = "retroachievements" | "steam" | "playstation" | LocalEmulatorProviderKind;
 
 const providerOptions = [
   { data: "retroachievements", label: "RetroAchievements" },
   { data: "steam", label: "Steam" },
   { data: "playstation", label: "PlayStation" },
+  { data: "xenia", label: localEmulatorProviderPresentation.xenia.label },
+  { data: "rpcs3", label: localEmulatorProviderPresentation.rpcs3.label },
+  { data: "shadps4", label: localEmulatorProviderPresentation.shadps4.label },
 ] as const;
 
 export function DeckyNativeProviderSettingsModalContent({
@@ -43,7 +48,6 @@ export function DeckyNativeProviderSettingsModalContent({
   const previousProvider = useRef<SettingsProvider>();
   const configs = useDeckyProviderConfigs();
   const providerTabs = settingsProviders !== undefined && settingsProviders.length > 0;
-  const showScrollCue = providerTabs || advanced;
 
   const backToAccount = (): void => {
     restoreToggleFocus.current = true;
@@ -97,12 +101,19 @@ export function DeckyNativeProviderSettingsModalContent({
     </DeckyModalScroll>;
   }
 
-  const showSettings = (providerTabs || advanced) && provider !== "playstation";
+  const hasSeparateSettings = provider === "retroachievements" || provider === "steam";
+  const localEmulator = provider === "xenia" || provider === "rpcs3" || provider === "shadps4" ? provider : undefined;
+  const showSettings = (providerTabs || advanced) && hasSeparateSettings;
   return <>
     {providerTabs ? <DeckyModalTabs label={t("qamProvider")} active={provider} onSelect={setProvider}
       tabs={providerOptions.filter(({ data }) => settingsProviders.includes(data)).map(({ data, label }) => ({ id: data, label }))} /> : null}
-    <DeckyModalScroll key={providerTabs ? provider : undefined} kind="provider-settings" showCue={showScrollCue}>
-      {providerTabs ? null : chooseProvider ? <>
+    <DeckyModalScroll key={providerTabs ? provider : undefined} kind="provider-settings">
+      {providerTabs ? null : chooseProvider && localEmulator !== undefined ? <div data-ac-local-emulator-setup-heading={localEmulator}
+        style={{ display: "grid", gap: ".5rem", marginBlockEnd: ".5rem", minWidth: 0 }}>
+        <h3 style={{ margin: 0 }}>{localEmulatorProviderPresentation[localEmulator].label}</h3>
+        <DialogButton ref={chooserBackButton} focusable onClick={backToChooser}
+          style={{ margin: 0, minHeight: "2.75rem" }}>{t("qamChooseProvider")}</DialogButton>
+      </div> : chooseProvider ? <>
         <h3>{providerOptions.find(option => option.data === provider)?.label}</h3>
         {!advanced && <DialogButton ref={chooserBackButton} focusable onClick={backToChooser}>{t("qamChooseProvider")}</DialogButton>}
       </> :
@@ -112,11 +123,12 @@ export function DeckyNativeProviderSettingsModalContent({
           if (selected) setProvider(selected.data);
         }}
       />}
-      {!providerTabs && provider !== "playstation" && <DialogButton style={{ marginBlock: 8 }} onClick={advanced ? backToAccount : () => setAdvanced(true)}>
+      {!providerTabs && hasSeparateSettings && <DialogButton style={{ marginBlock: 8 }} onClick={advanced ? backToAccount : () => setAdvanced(true)}>
         <span ref={toggleLabel}>{t(advanced ? "qamBackAccount" : "qamSettings")}</span>
       </DialogButton>}
       {(!providerTabs || !showSettings) && <Focusable hidden={advanced} flow-children="column" {...{ childFocusDisabled: advanced, focusable: false }}>
-        {provider === "playstation" ? <PsnAccountControls closeAccountDialog={close} restoreLauncher={restoreLauncher} />
+        {localEmulator !== undefined ? <DeckyLocalEmulatorProviderSettings kind={localEmulator} />
+          : provider === "playstation" ? <PsnAccountControls closeAccountDialog={close} restoreLauncher={restoreLauncher} />
           : provider === "steam" ? <DeckySteamProviderCredentialsForm native config={configs.steam}
             statusLabel={t("qamAccountStatus")} saveLabel={t("qamSaveAccount")} onSave={writeValidatedDeckySteamProviderConfig}
           /> : <DeckyRetroAchievementsCredentialsForm native config={configs.retroAchievements}
@@ -149,6 +161,8 @@ export function openDeckyNativeProviderSettingsModal({
   readonly settingsProviders?: readonly SettingsProvider[];
 }): void {
   const firstConfigured = providerOptions.find(({ data }) => settingsProviders?.includes(data))?.data;
+  const startingProvider = settingsProviders === undefined || (initialProvider !== undefined && settingsProviders.includes(initialProvider))
+    ? initialProvider : firstConfigured;
   const launchChooser = chooseProvider || (settingsProviders !== undefined && firstConfigured === undefined);
   const advancedBack: MutableRefObject<(() => void) | undefined> = { current: undefined };
   openDeckyStandardModal({
@@ -163,7 +177,7 @@ export function openDeckyNativeProviderSettingsModal({
       advancedBack.current();
       return true;
     },
-    renderContent: close => <DeckyNativeProviderSettingsModalContent initialProvider={firstConfigured ?? initialProvider ?? "retroachievements"}
+    renderContent: close => <DeckyNativeProviderSettingsModalContent initialProvider={startingProvider ?? "retroachievements"}
       advancedBack={advancedBack} chooseProvider={launchChooser} {...(!launchChooser && settingsProviders !== undefined ? { settingsProviders } : {})}
       close={close} restoreLauncher={onClose} />,
   });

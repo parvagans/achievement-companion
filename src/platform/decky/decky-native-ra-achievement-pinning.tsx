@@ -8,6 +8,10 @@ import type { NativeRaAchievementSet } from "./decky-native-ra-achievement-sets"
 import { DECKY_VIEWPORT_DIAGNOSTICS } from "./decky-viewport-diagnostics-build";
 import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
 import type { NativeSteamAchievements } from "./decky-native-steam-achievement-types";
+import { nativeSteamText } from "./native-localization";
+import { getDeckyQamProviderPalette } from "./decky-qam-provider-palette";
+import { DeckyAchievementLoadingMark } from "./decky-achievement-loading-mark";
+import { qamStateStyles } from "./decky-qam-state-styles";
 
 const MY_ACHIEVEMENTS_PATH = "/library/app/:appid/achievements/my";
 const EMPTY_SETS: readonly NativeRaAchievementSet[] = [];
@@ -35,6 +39,7 @@ function appendNativeHeader(panel: Element, surface: "my-achievements" | "in-gam
 interface PinningOptions {
   isShortcut(appId: number): boolean;
   readAccountRevision(): number;
+  readPreparedLocalList?(appId: number, viewer: string): "pending" | "ready" | undefined;
   hideGlobalStats?(appId: number, viewer: string): boolean;
   watchGlobalStatsReplacements?(appId: number, viewer: string): boolean;
   globalStatsReplacements?: readonly {
@@ -149,6 +154,12 @@ function updateGlobalStatsSlot(rendered: ReactNode, replace?: ReplaceGlobalStats
   const [left, ...rest] = children;
   if (!isValidElement<Record<string, unknown>>(left) || left.props["minWidth"] !== "max-content") return rendered;
   const leftChildren = left.props["children"];
+  if (keepGlobalStats && replace === undefined && extra !== undefined) {
+    // The compact overlay can omit the global statistics switch. Add Hidden
+    // to the verified native group without assuming any particular switches.
+    const controls = Array.isArray(leftChildren) ? leftChildren : [leftChildren as ReactNode];
+    return cloneElement(rendered, { children: [cloneElement(left, { children: [...controls, extra] }), ...rest] });
+  }
   if (!Array.isArray(leftChildren)) return rendered;
   const [stats, ...leftRest] = leftChildren;
   if (!isValidElement<Record<string, unknown>>(stats)) return rendered;
@@ -218,6 +229,19 @@ export function installNativeRaAchievementPinning(
     return wrapPinPanel(isValidElement<Record<string, unknown>>(toolbar) ? toolbar : panel);
   }
 
+  function PreparedLocalList({ panel, appId, viewer }: {
+    readonly panel: ReactNode; readonly appId: number; readonly viewer: string;
+  }): ReactElement {
+    const read = () => options.readPreparedLocalList?.(appId, viewer);
+    const loading = useSyncExternalStore(options.subscribe, read, read) === "pending";
+    return loading
+      ? <div data-ac-native-local-list-loading data-ac-qam-loading-region style={getDeckyQamProviderPalette("ac-blue")}>
+          <style>{qamStateStyles}</style>
+          <DeckyAchievementLoadingMark title={nativeSteamText("qamStateLoadingAchievements")} />
+        </div>
+      : <>{panel}</>;
+  }
+
   return afterPatch(route.prototype, "render", function (this: { props?: { path?: unknown } }, _args, consumer: unknown) {
     if (this.props?.path !== MY_ACHIEVEMENTS_PATH || !isValidElement<Record<string, unknown>>(consumer)) return consumer;
     const renderRoute = consumer.props["children"];
@@ -238,6 +262,9 @@ export function installNativeRaAchievementPinning(
       const consolePanel = typeof appid === "number" && typeof targetsteamid === "string"
         ? wrapConsoleToolbar(withControl, appid, targetsteamid) : withControl;
       const wrapped = wrapPinPanel(isValidElement<Record<string, unknown>>(consolePanel) ? consolePanel : withHeader);
+      if (typeof appid === "number" && typeof targetsteamid === "string" && options.readPreparedLocalList?.(appid, targetsteamid) !== undefined) {
+        return cloneElement(provider, { children: <PreparedLocalList appId={appid} viewer={targetsteamid} panel={wrapped} /> });
+      }
       return wrapped === panel ? provider : cloneElement(provider, { children: wrapped });
     } });
   });
@@ -253,15 +280,24 @@ function isSteamOverlayPage(value: unknown): value is { render: (...args: unknow
 }
 
 /** Steam's in-game page passes the compact achievement panel through its native layout. */
-export function installNativeRaOverlayAchievementPinning(options: PinningOptions, renderNativeHeader?: RenderNativeHeader): Patch | undefined {
+export function installNativeRaOverlayAchievementPinning(
+  options: PinningOptions,
+  renderNativeHeader?: RenderNativeHeader,
+  renderHiddenControl?: RenderNativeHeader,
+): Patch | undefined {
   const layout = findModuleExport(isSteamOverlayPage);
   if (!isSteamOverlayPage(layout)) return undefined;
   const wrapPinPanel = createNativeRaPinPanel(options);
+  const wrapToolbar = createConsolePanelWrapper(undefined, true);
 
   function wrapOverlayPanel(node: ReactNode, depth = 0): ReactNode {
     if (depth > 6 || !isValidElement<Record<string, unknown>>(node)) return node;
     if (node.props["asPanel"] === true && node.props["headerVariant"] === "compact") {
-      return wrapPinPanel(appendNativeHeader(node, "in-game-overlay", renderNativeHeader));
+      const { appid, targetsteamid } = node.props;
+      const withHeader = appendNativeHeader(node, "in-game-overlay", renderNativeHeader);
+      const hidden = typeof appid === "number" && typeof targetsteamid === "string" ? renderHiddenControl?.(appid, targetsteamid) : undefined;
+      const wrapped = hidden === undefined ? withHeader : wrapToolbar(cloneElement(withHeader, { acHiddenControl: hidden }));
+      return wrapPinPanel(isValidElement<Record<string, unknown>>(wrapped) ? wrapped : withHeader);
     }
     const children = node.props["children"] as ReactNode;
     const wrapped = wrapOverlayPanel(children, depth + 1);

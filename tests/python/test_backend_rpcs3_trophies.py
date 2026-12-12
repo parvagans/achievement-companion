@@ -18,7 +18,9 @@ from unittest.mock import patch
 
 import _test_support  # noqa: F401
 from backend import disc_matches, optical_device, rpcs3_trophies
-from backend.rpcs3_trophies import load_rpcs3_shortcut_game_info, load_rpcs3_shortcut_trophies
+from backend.rpcs3_trophies import (
+  discover_rpcs3_provider_profiles, load_rpcs3_shortcut_game_info, load_rpcs3_shortcut_trophies,
+)
 from test_backend_runtime import load_main_module
 
 
@@ -229,6 +231,29 @@ class Rpcs3TrophyTests(unittest.TestCase):
 
   def load(self, steam_id=_STEAM_USER, app_id=_APP_ID):
     return load_rpcs3_shortcut_trophies(str(app_id), steam_id, home=self.home)
+
+  def test_native_rpc_can_verify_title_and_load_rows_before_artwork(self):
+    module = load_main_module(self.home / "decky-test-settings")
+    plugin = module.Plugin()
+
+    def read(**options):
+      return asyncio.run(plugin.get_rpcs3_shortcut_trophies({
+        "appid": str(_APP_ID), "steamId64": _STEAM_USER, **options,
+      }))
+
+    with patch.object(module.decky, "DECKY_USER_HOME", str(self.home), create=True):
+      full = read(expectedTitleId=_SERIAL)
+      self.assertEqual(full["status"], "ready")
+      self.assertIn("iconUrl", full["trophies"][0])
+      self.assertEqual(read(includeArtwork=False), full)
+      with patch.object(rpcs3_trophies, "_trophy_icons", side_effect=AssertionError("Unexpected trophy artwork read")):
+        quick = read(expectedTitleId=_SERIAL, includeArtwork=False)
+        self.assertEqual(quick, {**full, "trophies": [
+          {key: value for key, value in row.items() if key != "iconUrl"} for row in full["trophies"]
+        ]})
+        self.assertEqual(read(expectedTitleId=_OTHER_SERIAL), {"status": "unmatched"})
+        self.assertEqual(read(expectedTitleId=_SERIAL.lower()), {"status": "unavailable"})
+        self.assertEqual(read(expectedTitleId=None), {"status": "unavailable"})
 
   def test_toast_setup_targets_the_verified_per_game_config(self):
     general = self.config / "config.yml"
@@ -916,6 +941,44 @@ class Rpcs3TrophyTests(unittest.TestCase):
     self.assertEqual(self.load(), {"status": "unavailable"})
     self.gui_settings.unlink()
     self.assertEqual(self.load(), {"status": "unavailable"})
+
+  def test_provider_discovers_local_profile_names_and_supports_explicit_scope_without_loading_trophy_artwork(self):
+    other = self.create_trophies("00000002", title="Other profile", states=(False, True, False))
+    for path, name in ((self.trophies, "The default user"), (other, "Second player")):
+      (path.parent.parent / "localusername").write_text(name, encoding="utf-8")
+    shortcut = rpcs3_trophies._find_shortcut(self.home, _APP_ID, 41)
+    first, second = discover_rpcs3_provider_profiles(shortcut, self.home)
+    self.assertRegex(first[0], r"^[0-9a-f]{64}$")
+    self.assertNotEqual(first[0], second[0])
+    self.assertEqual(first[1:], ("The default user", True))
+    self.assertEqual(second[1:], ("Second player", False))
+    with patch.object(rpcs3_trophies, "_trophy_icons", side_effect=AssertionError("Provider stats loaded badge artwork")):
+      result = load_rpcs3_shortcut_trophies(str(_APP_ID), _STEAM_USER, home=self.home,
+                                           include_artwork=False, provider_profile_id=second[0])
+    self.assertEqual(result["title"], "Other profile")
+    self.assertEqual(result["titleId"], _SERIAL)
+    self.assertEqual([row["unlocked"] for row in result["trophies"]], [False, True, False])
+    self.assertTrue(all("iconUrl" not in row for row in result["trophies"]))
+    native = self.load()
+    self.assertEqual(native["title"], "Fixture game")
+    self.assertNotIn("titleId", native)
+
+    self.gui_settings.unlink()
+    self.assertEqual([row[2] for row in discover_rpcs3_provider_profiles(shortcut, self.home)], [False, False])
+    self.set_shortcut(self.app, f'--user-id=00000002 "{self.game.as_posix()}"')
+    shortcut = rpcs3_trophies._find_shortcut(self.home, _APP_ID, 41)
+    self.assertEqual(discover_rpcs3_provider_profiles(shortcut, self.home), [(second[0], "Second player", True)])
+    self.assertEqual(load_rpcs3_shortcut_trophies(str(_APP_ID), _STEAM_USER, home=self.home,
+                                               include_artwork=False, provider_profile_id=first[0]),
+                     {"status": "unavailable"})
+
+  def test_provider_game_art_prefers_icon_without_changing_native_artwork(self):
+    (self.game / "PIC1.PNG").write_bytes(_trophy_png(side=1))
+    (self.game / "ICON0.PNG").write_bytes(_trophy_png(side=1))
+    standard = load_rpcs3_shortcut_game_info(str(_APP_ID), _STEAM_USER, home=self.home)
+    provider = load_rpcs3_shortcut_game_info(str(_APP_ID), _STEAM_USER, home=self.home, prefer_icon=True)
+    self.assertEqual(standard["artworkType"], "background")
+    self.assertEqual(provider["artworkType"], "icon")
 
   def test_refuses_linked_steam_and_rpcs3_user_directories(self):
     shortcut = self.set_shortcut(self.app, f'"{self.game.as_posix()}"', steam_account=42)

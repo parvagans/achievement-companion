@@ -242,7 +242,7 @@ def _attach_trophy_artwork(
 
 def _read_trophy_sets(
   trophy_root: Path, user_trophy_root: Path, set_ids: tuple[str, ...], language: int | None,
-  *, compact_artwork: bool = False,
+  *, compact_artwork: bool = False, include_artwork: bool = True,
 ) -> list[dict[str, Any]]:
   sets = []
   icons_to_read = []
@@ -288,7 +288,7 @@ def _read_trophy_sets(
       if unlocked and re.fullmatch(r"[0-9]{1,10}", timestamp) and 0 < int(timestamp) <= _MAX_UNLOCK_TIMESTAMP:
         row["unlockedAt"] = int(timestamp)
       rows.append(row)
-      if not secret or "hiddenDetails" in row:
+      if include_artwork and (not secret or "hiddenDetails" in row):
         icons_to_read.append((row, set_root / "Icons" / f"TROP{trophy_id:03d}.PNG"))
 
     sets.append({
@@ -315,11 +315,12 @@ def _validate_selection(set_ids: tuple[str, ...], language: int | None) -> None:
 
 def read_shadps4_trophy_sets(
   *, trophy_root: Path, user_trophy_root: Path, set_ids: tuple[str, ...], language: int | None = None,
+  include_artwork: bool = True,
 ) -> list[dict[str, Any]]:
   """Read shadPS4's extracted trophies for the independently verified game and profile."""
   _validate_selection(set_ids, language)
   try:
-    return _read_trophy_sets(trophy_root, user_trophy_root, set_ids, language)
+    return _read_trophy_sets(trophy_root, user_trophy_root, set_ids, language, include_artwork=include_artwork)
   except _ArtworkCompactionNeeded as fallback:
     try:
       return _read_trophy_sets_with_system_python(trophy_root, user_trophy_root, set_ids, language)
@@ -327,11 +328,12 @@ def read_shadps4_trophy_sets(
       return fallback.sets
   except ImportError:
     # Frozen Decky deployments can omit the stdlib XML extensions.
-    return _read_trophy_sets_with_system_python(trophy_root, user_trophy_root, set_ids, language)
+    return _read_trophy_sets_with_system_python(trophy_root, user_trophy_root, set_ids, language, include_artwork=include_artwork)
 
 
 def _read_trophy_sets_with_system_python(
   trophy_root: Path, user_trophy_root: Path, set_ids: tuple[str, ...], language: int | None,
+  *, include_artwork: bool = True,
 ) -> list[dict[str, Any]]:
   from .tls import sanitize_backend_runtime_environment
 
@@ -343,7 +345,8 @@ def _read_trophy_sets_with_system_python(
     result = subprocess.run(
       [
         str(interpreter), "-I", "-B", str(Path(__file__).resolve()), str(trophy_root),
-        str(user_trophy_root), str(language) if language is not None else "-", *set_ids,
+        str(user_trophy_root), str(language) if language is not None else "-",
+        *(() if include_artwork else ("--without-artwork",)), *set_ids,
       ],
       stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False, timeout=4,
     )
@@ -362,9 +365,11 @@ def _run_as_system_reader() -> int:
   try:
     trophy_root, user_trophy_root = map(Path, sys.argv[1:3])
     language = int(sys.argv[3]) if sys.argv[3] != "-" else None
-    set_ids = tuple(sys.argv[4:])
+    include_artwork = sys.argv[4] != "--without-artwork"
+    set_ids = tuple(sys.argv[4:] if include_artwork else sys.argv[5:])
     _validate_selection(set_ids, language)
-    result = _read_trophy_sets(trophy_root, user_trophy_root, set_ids, language, compact_artwork=True)
+    result = _read_trophy_sets(trophy_root, user_trophy_root, set_ids, language, compact_artwork=True,
+                              include_artwork=include_artwork)
     result_bytes = json.dumps(result, ensure_ascii=False).encode("utf-8")
     if len(result_bytes) > _MAX_RESPONSE_BYTES:
       return 1

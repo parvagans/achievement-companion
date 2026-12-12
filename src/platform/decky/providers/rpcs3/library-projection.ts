@@ -81,11 +81,31 @@ export function clearDeckyRpcs3LibraryProjection(): void {
 export function loadDeckyRpcs3LibraryProjection(
   scope: LibraryScope,
   onReady: (projection: DeckyRpcs3NativeProjection) => void,
+  preparedProjection?: DeckyRpcs3NativeProjection,
+  hydratePrepared?: () => Promise<DeckyRpcs3NativeProjection | undefined>,
 ): void {
+  if (preparedProjection !== undefined && !scope.isCurrent()) return;
   if (current?.appId === scope.appId && current.identity === scope.identity
-    && current.viewer === scope.viewer && current.isCurrent()) return;
+    && current.viewer === scope.viewer && current.isCurrent()
+    && (preparedProjection === undefined || current.status === "ready")) return;
 
   clearTimeout(current?.retryTimer);
+  if (preparedProjection !== undefined) {
+    const entry: LibraryEntry = { ...scope, status: "ready", projection: preparedProjection };
+    current = entry;
+    notify();
+    queueMicrotask(async () => {
+      if (current !== entry || !entry.isCurrent()) return;
+      onReady(preparedProjection);
+      if (hydratePrepared === undefined) return;
+      const projection = await Promise.resolve().then(hydratePrepared).catch(() => undefined);
+      if (current !== entry || !entry.isCurrent() || projection?.setId !== preparedProjection.setId) return;
+      entry.projection = projection;
+      notify();
+      onReady(projection);
+    });
+    return;
+  }
   const entry: LibraryEntry = { ...scope, status: "pending" };
   current = entry;
   notify();

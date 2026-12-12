@@ -131,6 +131,17 @@ class ShadPs4TrophyDataTests(unittest.TestCase):
     self.assertEqual(len(rows), 50)
     self.assertTrue(all(base64.b64decode(row["iconUrl"].split(",")[1]) == icon for row in rows))
 
+  def test_profile_summary_reads_progress_without_opening_trophy_artwork(self) -> None:
+    self.write_set()
+    with patch.object(shadps4, "_open_regular_path", wraps=shadps4._open_regular_path) as open_path:
+      [result] = read_shadps4_trophy_sets(
+        trophy_root=self.trophy_root, user_trophy_root=self.current_user, set_ids=(_SET_ID,), include_artwork=False,
+      )
+    self.assertFalse(any("Icons" in call.args[0].parts for call in open_path.call_args_list))
+    self.assertEqual(4, len(result["trophies"]))
+    self.assertSetEqual({"bronze", "silver"}, {row["grade"] for row in result["trophies"] if row["unlocked"]})
+    self.assertTrue(all("iconUrl" not in row for row in result["trophies"]))
+
   def test_compacts_oversized_art_and_shares_budget_across_visible_trophies(self) -> None:
     count = 44
     definitions = "".join(

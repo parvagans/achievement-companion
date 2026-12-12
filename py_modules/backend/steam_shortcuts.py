@@ -269,6 +269,42 @@ def iter_steam_shortcuts_files(
       yield resolved_path
 
 
+def iter_steam_account_shortcut_rows(home: Path, account_id: int) -> Iterable[Mapping[str, Any]]:
+  """Read only the specified account’s stable local shortcut snapshot."""
+  seen: set[Path] = set()
+  for parts in _STEAM_USERDATA_ROOT_CANDIDATES:
+    try:
+      root = home.joinpath(*parts).resolve(strict=True)
+      if not root.is_relative_to(home):
+        raise ValueError("Steam userdata leaves the local home.")
+      expected = root / str(account_id) / "config/shortcuts.vdf"
+      file = expected.resolve(strict=True)
+    except FileNotFoundError:
+      continue
+    if file != expected:
+      raise ValueError("Steam shortcut data is linked.")
+    if file in seen:
+      continue
+    seen.add(file)
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    with os.fdopen(os.open(file, flags), "rb") as stream:
+      initial = os.fstat(stream.fileno())
+      if not stat.S_ISREG(initial.st_mode) or initial.st_size > _MAX_ACCOUNT_SHORTCUTS_BYTES:
+        raise ValueError("Unsupported Steam shortcuts file.")
+      data = stream.read(_MAX_ACCOUNT_SHORTCUTS_BYTES + 1)
+      latest = os.open(file, flags)
+      try:
+        current = os.fstat(latest)
+      finally:
+        os.close(latest)
+      def stamp(info: os.stat_result) -> tuple[int, int, int, int, int]:
+        return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+      if (len(data) != initial.st_size or stamp(current) != stamp(initial)
+          or stamp(os.fstat(stream.fileno())) != stamp(initial)):
+        raise ValueError("Steam rewrote the shortcuts during the read.")
+    yield from parse_steam_shortcuts_vdf(data).values()
+
+
 def load_steam_account_shortcut(
   app_id: str,
   steam_id64: str,

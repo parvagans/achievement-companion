@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read local metadata and achievements for one verified Xenia shortcut."""
+"""Read local Xenia achievements and profile totals from verified installations."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ import stat
 import sys
 import tomllib
 from pathlib import Path
+from time import monotonic
 from typing import NamedTuple
 
 
@@ -23,8 +24,30 @@ is_local_emulator_storage = runpy.run_path(str(
 
 _MAX_CONFIG_SIZE = 256 * 1024
 _MAX_GPD_SIZE = 16 * 1024 * 1024
+_MAX_PROFILE_REQUEST_BYTES = 2 * 1024 * 1024
+_MAX_PROFILE_LAUNCHES = 128
+_MAX_PROFILE_CHOICES = 32
+_MAX_DIRECTORY_ENTRIES = 4096
+_MAX_PROFILE_TITLES = 1024
+_MAX_PROFILE_GPD_BYTES = 256 * 1024 * 1024
+_MAX_PROFILE_MEDIA_CANDIDATES = 256
+_MAX_PROFILE_ARTWORK_CHARS = 2 * 1024 * 1024
+_PROFILE_LOG_WINDOW = 256 * 1024
 _PROFILE_ID = re.compile(r"[0-9A-Fa-f]{16}\Z")
+_PROFILE_CHOICE_ID = re.compile(r"[0-9a-f]{64}\Z")
+_PROFILE_LOGIN = re.compile(
+  rb"(?m)^i> (?:f:[0-9A-Fa-f]{7,16} )?[0-9A-Fa-f]{8} "
+  rb"Loaded ([A-Za-z][A-Za-z0-9 ]{0,14}) \(GUID: ([0-9A-Fa-f]{16})\) to slot [0-3]\r?\n",
+)
+_TITLE_FILE = re.compile(r"([0-9A-Fa-f]{8})\.gpd\Z", re.IGNORECASE)
 _XENIA_EXES = {"xenia-canary", "xenia_canary", "xenia-canary.exe", "xenia_canary.exe"}
+
+
+class _Installation(NamedTuple):
+  home: Path
+  root: Path
+  config: Path
+  watches: tuple[Path, ...]
 
 
 class _Launch(NamedTuple):
@@ -112,7 +135,7 @@ def _storage_path(value: str, relative_to: Path, home: Path) -> Path:
   return path
 
 
-def _verified_launch(home: Path, launcher: Path, media: Path, options: dict) -> _Launch:
+def _verified_installation(home: Path, launcher: Path, options: dict) -> _Installation:
   home = home.resolve(strict=True)
   name = launcher.name.casefold()
   launcher = _local_path(launcher, home)
@@ -138,10 +161,16 @@ def _verified_launch(home: Path, launcher: Path, media: Path, options: dict) -> 
     watches.append(explicit)
     if explicit.exists():
       config = explicit
-  return _Launch(home, root, _local_path(media, home), config, tuple(watches))
+  return _Installation(home, root, config, tuple(watches))
 
 
-def _content_directory(launch: _Launch, document: dict, options: dict) -> Path:
+def _verified_launch(home: Path, launcher: Path, media: Path, options: dict) -> _Launch:
+  installation = _verified_installation(home, launcher, options)
+  return _Launch(installation.home, installation.root, _local_path(media, installation.home),
+                 installation.config, installation.watches)
+
+
+def _content_directory(launch: _Launch | _Installation, document: dict, options: dict) -> Path:
   storage = document.get("Storage", {})
   if not isinstance(storage, dict):
     raise ValueError("Invalid Xenia storage settings.")
@@ -167,6 +196,223 @@ def _profile_gpd(home: Path, content: Path, profile: str, title_id: str) -> byte
   if progress != expected:
     raise ValueError("Linked Xenia profile data is unsupported.")
   return _stable_read(progress, _MAX_GPD_SIZE)
+
+
+def _directory_entries(path: Path):
+  with os.scandir(path) as entries:
+    for index, entry in enumerate(entries):
+      if index >= _MAX_DIRECTORY_ENTRIES:
+        raise ValueError("Xenia directory exceeds the profile scan limit.")
+      yield entry
+
+
+def _logged_profile_names(log: Path, home: Path) -> dict[str, str]:
+  # Xenia Canary logs each successful sign-in with its local profile ID.
+  # Read bounded windows so even a long play session cannot make the scan unbounded.
+  try:
+    if _local_path(log, home) != log:
+      return {}
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    with os.fdopen(os.open(log, flags), "rb") as stream:
+      before = os.fstat(stream.fileno())
+      if not stat.S_ISREG(before.st_mode):
+        return {}
+      beginning = stream.read(_PROFILE_LOG_WINDOW)
+      ending = b""
+      if before.st_size > _PROFILE_LOG_WINDOW:
+        stream.seek(max(_PROFILE_LOG_WINDOW, before.st_size - _PROFILE_LOG_WINDOW))
+        ending = stream.read(_PROFILE_LOG_WINDOW).partition(b"\n")[2]
+      if _stamp(os.fstat(stream.fileno())) != _stamp(before) or _stamp(log.lstat()) != _stamp(before):
+        return {}
+  except (OSError, ValueError, RuntimeError):
+    return {}
+  names = {}
+  for window in (beginning, ending):
+    for name, profile in _PROFILE_LOGIN.findall(window):
+      display_name = name.decode("ascii")
+      if all(display_name.split(" ")):
+        names[profile.decode("ascii").upper()] = display_name
+  return names
+
+
+def _profile_title_files(directory: Path) -> dict[str, Path]:
+  files: dict[str, Path] = {}
+  for entry in _directory_entries(directory):
+    match = _TITLE_FILE.fullmatch(entry.name)
+    if match is None or not entry.is_file(follow_symlinks=False):
+      continue
+    title_id = match[1].upper()
+    if title_id in ("00000000", "FFFE07D1"):
+      continue
+    # Prefer the canonical filename, then resolve aliases consistently.
+    previous = files.get(title_id)
+    if (previous is None or entry.name == f"{title_id}.gpd"
+        or (previous.name != f"{title_id}.gpd" and entry.name < previous.name)):
+      files[title_id] = Path(entry.path)
+    if len(files) > _MAX_PROFILE_TITLES:
+      raise ValueError("Xenia profile exceeds the title scan limit.")
+  return files
+
+
+def _profile_installed_titles(home: Path, media_shortcuts: list[tuple[int, str]], title_ids: set[str]) -> dict[str, int]:
+  read_title = runpy.run_path(str(Path(__file__).resolve().with_name("ac-xenia-media.py")))["read_title_id"]
+  installed: dict[str, int] = {}
+  visited = set()
+  deadline = monotonic() + 1.5
+  # Resolve aliases deterministically to the lowest verified shortcut ID.
+  for app_id, path in sorted(media_shortcuts):
+    if monotonic() >= deadline or len(installed) == len(title_ids):
+      break
+    try:
+      media = _local_path(Path(path), home)
+      if media in visited:
+        continue
+      visited.add(media)
+      title = read_title(media)
+      if title in title_ids:
+        installed.setdefault(title, app_id)
+    except (OSError, ValueError, RuntimeError):
+      # Optional artwork must never block access to the profile's progress.
+      continue
+  return installed
+
+
+def _profile_games(home: Path, files: dict[str, Path], installed: dict[str, int]) -> list[dict]:
+  reader = runpy.run_path(str(Path(__file__).resolve().with_name("ac-xenia-gpd.py")))
+  games = []
+  remaining = _MAX_PROFILE_GPD_BYTES
+  artwork_remaining = _MAX_PROFILE_ARTWORK_CHARS
+  for title_id, path in sorted(files.items()):
+    if _local_path(path, home) != path:
+      continue
+    data = _stable_read(path, _MAX_GPD_SIZE)
+    remaining -= len(data)
+    if remaining < 0:
+      raise ValueError("Xenia profile exceeds the progress data scan limit.")
+    try:
+      model = reader["parse_gpd"](data, expected_title_id=title_id, include_artwork=False)
+    except (ValueError, UnicodeError):
+      continue
+    achievements = model["achievements"]
+    if not achievements:
+      continue
+    earned = [row for row in achievements if row["unlocked"]]
+    game = {
+      "titleId": title_id, "title": model["title"],
+      "earned": sum(row["gamerscore"] for row in earned),
+      "total": sum(row["gamerscore"] for row in achievements),
+      "unlocked": len(earned), "totalAchievements": len(achievements),
+    }
+    shortcut_app_id = installed.get(title_id)
+    if shortcut_app_id is not None:
+      game["shortcutAppId"] = str(shortcut_app_id)
+    if shortcut_app_id is not None and artwork_remaining > 0:
+      icon = reader["parse_gpd_game_info"](data, expected_title_id=title_id).get("artwork")
+      if icon and len(icon) <= artwork_remaining:
+        game["iconUrl"] = icon
+        artwork_remaining -= len(icon)
+    games.append(game)
+  return sorted(games, key=lambda game: (game["title"].casefold(), game["titleId"]))
+
+
+def _read_profile_summary(home: Path, request: dict) -> dict:
+  launches = request.get("launches")
+  selection = request.get("profileId")
+  if (not isinstance(launches, list) or not 1 <= len(launches) <= _MAX_PROFILE_LAUNCHES
+      or (selection is not None and (not isinstance(selection, str) or not _PROFILE_CHOICE_ID.fullmatch(selection)))):
+    raise ValueError("Invalid Xenia profile request.")
+
+  home = home.resolve(strict=True)
+  content_roots: dict[Path, set[str]] = {}
+  media_shortcuts: list[tuple[int, str]] = []
+  profile_logs: dict[Path, set[Path]] = {}
+  watched_paths = {}
+  for launch in launches:
+    if not isinstance(launch, dict) or not isinstance(launch.get("launcher"), str) or not isinstance(launch.get("options"), dict):
+      raise ValueError("Invalid Xenia installation candidate.")
+    media = launch.get("media", [])
+    if not isinstance(media, list) or len(media) > _MAX_PROFILE_MEDIA_CANDIDATES:
+      raise ValueError("Invalid Xenia media candidates.")
+    shortcuts = []
+    for candidate in media:
+      if not isinstance(candidate, dict) or not isinstance(candidate.get("path"), str):
+        raise ValueError("Invalid Xenia media candidate.")
+      app_id = candidate.get("appId")
+      if type(app_id) is not int or not (1 << 31) <= app_id < (1 << 32):
+        raise ValueError("Invalid Xenia shortcut ID.")
+      shortcuts.append((app_id, candidate["path"]))
+    options = launch["options"]
+    try:
+      installation = _verified_installation(home, Path(launch["launcher"]), options)
+      watches = {path: _watch_stamp(path) for path in (*installation.watches, installation.config)}
+      _, document = _profile_config(installation.config, home)
+      content = _content_directory(installation, document, options)
+      active = _selected_profile(document, options)
+    except (OSError, ValueError, RuntimeError):
+      continue
+    for path, stamp in watches.items():
+      if watched_paths.setdefault(path, stamp) != stamp:
+        return {"status": "unavailable"}
+    profiles = content_roots.setdefault(content, set())
+    media_shortcuts.extend(shortcuts[:_MAX_PROFILE_MEDIA_CANDIDATES - len(media_shortcuts)])
+    launcher = installation.watches[0]
+    log_root = installation.root if launcher.name == "xenia.sh" else launcher.parent
+    profile_logs.setdefault(content, set()).add(log_root / "xenia.log")
+    if active is not None:
+      profiles.add(active)
+
+  candidates: dict[str, dict[str, Path]] = {}
+  profiles = []
+  active_ids: set[str] = set()
+  for content, active_profiles in sorted(content_roots.items()):
+    watched_paths[content] = _watch_stamp(content)
+    if not content.is_dir():
+      continue
+    logged_names: dict[str, set[str]] = {}
+    for log in profile_logs[content]:
+      for profile_id, name in _logged_profile_names(log, home).items():
+        logged_names.setdefault(profile_id, set()).add(name)
+    for entry in sorted(_directory_entries(content), key=lambda entry: entry.name.casefold()):
+      if (not _PROFILE_ID.fullmatch(entry.name) or entry.name == "0000000000000000"
+          or not entry.is_dir(follow_symlinks=False)):
+        continue
+      profile = entry.name
+      directory = content / profile / "FFFE07D1" / "00010000" / profile
+      try:
+        if _local_path(directory, home) != directory or not directory.is_dir():
+          continue
+      except (OSError, ValueError, RuntimeError):
+        continue
+      choice_id = hashlib.sha256(f"{content}\0{profile}".encode()).hexdigest()
+      watched_paths[directory] = _watch_stamp(directory)
+      candidates[choice_id] = _profile_title_files(directory)
+      candidate = {"id": choice_id, "gamesCount": len(candidates[choice_id])}
+      names = logged_names.get(profile.upper(), set())
+      if len(names) == 1:
+        candidate["name"] = next(iter(names))
+      profiles.append(candidate)
+      if len(candidates) > _MAX_PROFILE_CHOICES:
+        raise ValueError("Xenia installation exceeds the profile scan limit.")
+      if profile.upper() in active_profiles:
+        active_ids.add(choice_id)
+
+  if not candidates:
+    return {"status": "no-profile"}
+  if selection is None:
+    if len(active_ids) == 1:
+      selection = next(iter(active_ids))
+    elif len(candidates) == 1:
+      selection = next(iter(candidates))
+  if selection not in candidates:
+    result = {"status": "choose-profile", "profiles": profiles}
+  else:
+    files = candidates[selection]
+    installed = _profile_installed_titles(home, media_shortcuts, set(files))
+    result = {"status": "ready", "profiles": profiles, "profileId": selection,
+              "games": _profile_games(home, files, installed)}
+  if any(_watch_stamp(path) != stamp for path, stamp in watched_paths.items()):
+    return {"status": "unavailable"}
+  return result
 
 
 def _read_achievements(home: Path, launcher: Path, media: Path, options: dict) -> dict:
@@ -315,6 +561,22 @@ def _read_game_info(home: Path, launcher: Path, media: Path, options: dict) -> d
 
 
 def _main() -> int:
+  if sys.argv[1:2] == ["--profile-summary"]:
+    if len(sys.argv) != 3:
+      return 2
+    try:
+      data = sys.stdin.buffer.read(_MAX_PROFILE_REQUEST_BYTES + 1)
+      if len(data) > _MAX_PROFILE_REQUEST_BYTES:
+        raise ValueError("Xenia profile request is too large.")
+      request = json.loads(data)
+      if not isinstance(request, dict):
+        raise ValueError("Invalid Xenia profile request.")
+      result = _read_profile_summary(Path(sys.argv[2]), request)
+    except (OSError, ValueError, RuntimeError):
+      result = {"status": "unavailable"}
+    print(json.dumps(result, ensure_ascii=True, separators=(",", ":")))
+    return 0
+
   args = sys.argv[4:]
   if args[:1] == ["--game-info"]:
     read = _read_game_info

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { registerCompactGameDetailCancelCallback } from "./decky-compact-cancel-bridge";
 import { DeckyQamBrowseButton, DeckyQamBrowseHeader, DeckyQamBrowseStyles } from "./decky-qam-browse-ui";
 import { DeckyQamDesignIcon, type DeckyQamDesignIconName } from "./decky-qam-design-icon";
+import { DeckyAchievementLoadingMark } from "./decky-achievement-loading-mark";
 import { getDeckyQamProviderPalette } from "./decky-qam-provider-palette";
 import { useDeckyResponsiveSurface } from "./decky-responsive-surface";
 import { findDeckyScrollContainerAncestor } from "./decky-scroll-viewport";
@@ -89,19 +90,10 @@ export function DeckyQamLoadingMark({ title, progress }: {
   }, []);
 
   return <div ref={region} data-ac-qam-loading-region>
-    <div data-ac-qam-loading-mark role="status">
-      <div data-ac-qam-loading-emblem aria-hidden="true">
-        <svg data-ac-qam-loading-ring viewBox="0 0 120 120" focusable="false">
-          {[0, 1, 2, 3].map(arc => <circle key={arc} cx="60" cy="60" r="50" strokeDashoffset={-78.54 * arc} />)}
-        </svg>
-        <span data-ac-qam-loading-core><DeckyQamDesignIcon name={progress === undefined ? "trophy" : "refresh-cw"} size="lg" /></span>
-      </div>
-      <div data-ac-qam-loading-copy>
-        <strong>{title}</strong>
-        {progress !== undefined && <p>{t("qamStateSyncSteps", { count: progress.count, total: progress.total })}</p>}
-      </div>
+    <DeckyAchievementLoadingMark title={title} syncing={progress !== undefined}
+      detail={progress === undefined ? undefined : t("qamStateSyncSteps", { count: progress.count, total: progress.total })}>
       {progress !== undefined && <LoadingProgressBar {...progress} />}
-    </div>
+    </DeckyAchievementLoadingMark>
   </div>;
 }
 

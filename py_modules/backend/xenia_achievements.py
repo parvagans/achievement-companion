@@ -12,15 +12,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
-from .steam_shortcuts import _STEAM_USERDATA_ROOT_CANDIDATES, parse_steam_shortcuts_vdf
+from .steam_shortcuts import _STEAM_USERDATA_ROOT_CANDIDATES, iter_steam_account_shortcut_rows
 from .tls import sanitize_backend_runtime_environment
 
 
 _STEAM_INDIVIDUAL_ID_BASE = 76561197960265728
 _SYSTEM_PYTHON = Path("/usr/bin/python3")
 _HELPER = Path(__file__).resolve().parents[2] / "bin/ac-xenia"
-_MAX_SHORTCUT_BYTES = 8 * 1024 * 1024
 _MAX_RESPONSE_BYTES = 8 * 1024 * 1024
+_MAX_PROFILE_REQUEST_BYTES = 2 * 1024 * 1024
+_MAX_PROFILE_LAUNCHES = 128
+_MAX_PROFILE_MEDIA_CANDIDATES = 256
 _XENIA_EXES = {"xenia-canary", "xenia_canary", "xenia-canary.exe", "xenia_canary.exe"}
 _WINE_COMMANDS = {"wine", "wine64", "wine-staging"}
 _PATH_OPTIONS = {"config", "storage_root", "content_root", "target"}
@@ -60,40 +62,11 @@ def load_xenia_unlock_chime(settings: Path) -> str | None:
 
 def _find_shortcut(home: Path, account_id: int, app_id: int) -> Mapping[str, Any] | None:
   found = None
-  seen = set()
-  for parts in _STEAM_USERDATA_ROOT_CANDIDATES:
-    try:
-      root = home.joinpath(*parts).resolve(strict=True)
-      if not root.is_relative_to(home):
-        raise ValueError("Steam userdata leaves the local home.")
-      expected = root / str(account_id) / "config/shortcuts.vdf"
-      file = expected.resolve(strict=True)
-    except FileNotFoundError:
-      continue
-    if file != expected:
-      raise ValueError("Steam shortcut data is linked.")
-    if file in seen:
-      continue
-    seen.add(file)
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
-    with os.fdopen(os.open(file, flags), "rb") as stream:
-      initial = os.fstat(stream.fileno())
-      if not stat.S_ISREG(initial.st_mode) or initial.st_size > _MAX_SHORTCUT_BYTES:
-        raise ValueError("Unsupported Steam shortcuts file.")
-      data = stream.read(_MAX_SHORTCUT_BYTES + 1)
-      latest = os.open(file, flags)
-      try:
-        current = os.fstat(latest)
-      finally:
-        os.close(latest)
-      if (len(data) != initial.st_size or _file_stamp(current) != _file_stamp(initial)
-          or _file_stamp(os.fstat(stream.fileno())) != _file_stamp(initial)):
-        raise ValueError("Steam rewrote the shortcuts during the read.")
-    for row in parse_steam_shortcuts_vdf(data).values():
-      if row.get("appid") == app_id:
-        if found is not None:
-          raise ValueError("Steam shortcut is ambiguous.")
-        found = row
+  for row in iter_steam_account_shortcut_rows(home, account_id):
+    if row.get("appid") == app_id:
+      if found is not None:
+        raise ValueError("Steam shortcut is ambiguous.")
+      found = row
   return found
 
 
@@ -199,13 +172,28 @@ def _shortcut_launch(shortcut: Mapping[str, Any]) -> _XeniaLaunch | None:
   return _XeniaLaunch(launcher, media, options)
 
 
+def _xenia_helper_command() -> list[str]:
+  interpreter = _SYSTEM_PYTHON.resolve(strict=True)
+  if not interpreter.is_relative_to(_SYSTEM_PYTHON.parent.resolve(strict=True)):
+    raise ValueError("Unexpected system Python path.")
+  if _HELPER.resolve(strict=True) != _HELPER or not _HELPER.is_file():
+    raise ValueError("Unsupported Xenia progress reader.")
+  sanitize_backend_runtime_environment()
+  return [str(interpreter), "-I", "-B", str(_HELPER)]
+
+
+def _steam_account_id(steam_id64: str) -> int | None:
+  if not re.fullmatch(r"[0-9]{17}", steam_id64):
+    return None
+  account_id = int(steam_id64) - _STEAM_INDIVIDUAL_ID_BASE
+  return account_id if 0 < account_id < (1 << 32) else None
+
+
 def _load_xenia_shortcut(app_id: str, steam_id64: str, *, home: Path, option: str = "") -> dict[str, Any]:
   if not re.fullmatch(r"[0-9]{10}", app_id) or not (1 << 31) <= int(app_id) < (1 << 32):
     return {"status": "unmatched"}
-  if not re.fullmatch(r"[0-9]{17}", steam_id64):
-    return {"status": "unavailable"}
-  account_id = int(steam_id64) - _STEAM_INDIVIDUAL_ID_BASE
-  if not 0 < account_id < (1 << 32):
+  account_id = _steam_account_id(steam_id64)
+  if account_id is None:
     return {"status": "unavailable"}
 
   try:
@@ -214,13 +202,7 @@ def _load_xenia_shortcut(app_id: str, steam_id64: str, *, home: Path, option: st
     launch = _shortcut_launch(shortcut) if shortcut is not None else None
     if launch is None:
       return {"status": "unmatched"}
-    interpreter = _SYSTEM_PYTHON.resolve(strict=True)
-    if not interpreter.is_relative_to(_SYSTEM_PYTHON.parent.resolve(strict=True)):
-      raise ValueError("Unexpected system Python path.")
-    if _HELPER.resolve(strict=True) != _HELPER or not _HELPER.is_file():
-      return {"status": "unavailable"}
-    sanitize_backend_runtime_environment()
-    command = [str(interpreter), "-I", "-B", str(_HELPER), str(home), str(launch.launcher), str(launch.media)]
+    command = [*_xenia_helper_command(), str(home), str(launch.launcher), str(launch.media)]
     if option:
       command.append(option)
     if launch.options:
@@ -245,9 +227,74 @@ def _load_xenia_shortcut(app_id: str, steam_id64: str, *, home: Path, option: st
     return {"status": "unavailable"}
 
 
-def load_xenia_shortcut_achievements(app_id: str, steam_id64: str, *, home: Path) -> dict[str, Any]:
+def load_xenia_shortcut_achievements(
+  app_id: str, steam_id64: str, *, home: Path, expected_title_id: str | None = None,
+) -> dict[str, Any]:
   """Read the local progress for a verified shortcut of the requested Steam account."""
-  return _load_xenia_shortcut(app_id, steam_id64, home=home)
+  if expected_title_id is not None and not re.fullmatch(r"[0-9A-F]{8}", expected_title_id):
+    return {"status": "unavailable"}
+  result = _load_xenia_shortcut(app_id, steam_id64, home=home)
+  if expected_title_id is not None and result.get("status") == "ready" and result.get("titleId") != expected_title_id:
+    return {"status": "unmatched"}
+  return result
+
+
+def _profile_installations(home: Path, account_id: int) -> list[dict[str, Any]]:
+  shortcuts: dict[int, Mapping[str, Any] | None] = {}
+  for row in iter_steam_account_shortcut_rows(home, account_id):
+    app_id = row.get("appid")
+    if isinstance(app_id, int) and (1 << 31) <= app_id < (1 << 32):
+      shortcuts[app_id] = None if app_id in shortcuts else row
+
+  installations = {}
+  media_occurrences = set()
+  for app_id, row in sorted(shortcuts.items()):
+    if row is None:
+      continue
+    try:
+      launch = _shortcut_launch(row)
+    except ValueError:
+      continue
+    if launch is None:
+      continue
+    options = {name: value for name, value in launch.options.items()
+               if name != "show_achievement_notification"}
+    key = (str(launch.launcher), tuple(sorted(options.items())))
+    installation = installations.setdefault(key, {"launcher": str(launch.launcher), "options": options, "media": []})
+    if len(installations) > _MAX_PROFILE_LAUNCHES:
+      raise ValueError("Too many distinct Xenia shortcut launch settings.")
+    occurrence = (key, launch.media)
+    if occurrence not in media_occurrences and len(media_occurrences) < _MAX_PROFILE_MEDIA_CANDIDATES:
+      media_occurrences.add(occurrence)
+      installation["media"].append({"path": str(launch.media), "appId": app_id})
+  return list(installations.values())
+
+
+def load_xenia_profile_summary(steam_id64: str, profile_id: str | None = None, *, home: Path) -> dict[str, Any]:
+  """Summarize verified local titles for one Xenia profile in this Steam account."""
+  account_id = _steam_account_id(steam_id64)
+  if account_id is None or (profile_id is not None and not re.fullmatch(r"[0-9a-f]{64}", profile_id)):
+    return {"status": "unavailable"}
+  try:
+    home = home.resolve(strict=True)
+    installations = _profile_installations(home, account_id)
+    if not installations:
+      return {"status": "no-shortcuts"}
+    request = json.dumps({"launches": installations, "profileId": profile_id}, ensure_ascii=False).encode("utf-8")
+    if len(request) > _MAX_PROFILE_REQUEST_BYTES:
+      return {"status": "unavailable"}
+    result = subprocess.run(
+      [*_xenia_helper_command(), "--profile-summary", str(home)],
+      input=request, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True, timeout=10,
+    )
+    if len(result.stdout) > _MAX_RESPONSE_BYTES or _profile_installations(home, account_id) != installations:
+      return {"status": "unavailable"}
+    response = json.loads(result.stdout)
+    if isinstance(response, dict) and response.get("status") in ("ready", "choose-profile", "no-profile"):
+      return response
+  except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+    pass
+  return {"status": "unavailable"}
 
 
 def load_xenia_shortcut_popup_config(app_id: str, steam_id64: str, *, home: Path) -> dict[str, Any]:

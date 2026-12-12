@@ -7,9 +7,10 @@ import { loadLocalComponent } from "./helpers/render-decky-component";
 const MY_ROUTE = "/library/app/:appid/achievements/my";
 const initialProjection = { raGameId: "31" };
 
-function fixture({ install = true, allowRouteDiscovery = true, overlay = false, withSubsets = false, consoleStats = false, hiddenControl = false, consoleProvider }: {
+function fixture({ install = true, allowRouteDiscovery = true, overlay = false, withSubsets = false, consoleStats = false, hiddenControl = false,
+  consoleProvider, showToolbarStats = true }: {
   install?: boolean; allowRouteDiscovery?: boolean; overlay?: boolean; withSubsets?: boolean; consoleStats?: boolean;
-  hiddenControl?: boolean; consoleProvider?: string;
+  hiddenControl?: boolean; consoleProvider?: string; showToolbarStats?: boolean;
 } = {}) {
   const calls: string[] = [];
   const rendered: Record<string, unknown>[] = [];
@@ -67,8 +68,8 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
 
   function Toolbar({ setShowGlobalRate }: { setTypeFilter: () => void; setShowGlobalRate: () => void }) {
     const localized = "#Achievements_Toolbar_ShowGlobalStats";
-    function Group({ children }: { children?: ReactNode; minWidth?: string }) {
-      return createElement("div", null, children);
+    function Group({ children, minWidth }: { children?: ReactNode; minWidth?: string }) {
+      return createElement("div", minWidth === undefined ? null : { "data-fixture-toolbar-left": "" }, children);
     }
     function Toggle({ value, onChange }: { value: boolean; onChange: (value: boolean) => void }) {
       changeToolbarToggle = onChange;
@@ -76,7 +77,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
     }
     return createElement(Group, null, [
       createElement(Group, { key: "left", minWidth: "max-content" }, [
-        createElement(Group, { key: "stats" }, [
+        showToolbarStats && createElement(Group, { key: "stats" }, [
           createElement("span", { key: "label" }, localized),
           createElement(Toggle, { key: "toggle", value: false, onChange: setShowGlobalRate }),
         ]),
@@ -87,8 +88,12 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
   }
 
   function Panel(props: Record<string, unknown>) {
+    if (props === undefined) return null;
     rendered.push(props);
-    return createElement("div", null, consoleStats ? createElement(Toolbar, { setTypeFilter: () => {}, setShowGlobalRate: () => {} }) : null);
+    return createElement("div", null, [
+      props["headerContent"] === undefined ? null : createElement("header", { key: "header" }, props["headerContent"] as ReactNode),
+      consoleStats ? createElement(Toolbar, { key: "toolbar", setTypeFilter: () => {}, setShowGlobalRate: () => {} }) : null,
+    ]);
   }
 
   class Route {
@@ -169,7 +174,8 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
       return { providerId: "retroachievements", accountId: account, gameId, achievementId: strID.slice(3), mode: "hardcore" };
     },
     subscribe: () => () => undefined,
-  }, undefined, hiddenControl ? (appId: number, viewer: string) => appId === 8 && viewer === "current"
+  }, overlay && hiddenControl ? () => createElement("span", { key: "summary" }, "Console summary") : undefined,
+  hiddenControl ? (appId: number, viewer: string) => appId === 8 && viewer === "current"
     ? createElement("button", { key: "hidden" }, "Hidden trophies") : undefined : undefined) : undefined;
 
   function render({ appId = 7, viewer = "current", path = MY_ROUTE, hasNativePinning = true } = {}) {
@@ -355,6 +361,23 @@ test("the hidden achievement switch stays in the native toolbar beside pinning a
   assert.match(f.markup(), /Pin Achievements.*Hidden trophies.*placeholder="Search"/u);
   f.render({ appId: 8, viewer: "friend" });
   assert.doesNotMatch(f.markup(), /Hidden trophies/u);
+});
+
+test("the overlay keeps Hidden inside the native toolbar with or without the global stats switch", () => {
+  for (const showToolbarStats of [true, false]) {
+    const f = fixture({ overlay: true, consoleStats: true, hiddenControl: true, consoleProvider: "rpcs3", showToolbarStats });
+    f.render({ appId: 8 });
+    assert.match(f.markup(), /<header><span>Console summary<\/span><\/header>/u);
+    assert.match(f.markup(), /data-fixture-toolbar-left="">.*Pin Achievements.*Hidden trophies<\/button><\/div><input placeholder="Search"/u);
+    assert.equal(f.markup().includes("#Achievements_Toolbar_ShowGlobalStats"), showToolbarStats);
+    f.render({ appId: 8, viewer: "friend" });
+    assert.doesNotMatch(f.markup(), /Hidden trophies/u);
+    f.render({ appId: 620 });
+    assert.doesNotMatch(f.markup(), /Hidden trophies/u);
+    f.patch?.unpatch();
+    f.render({ appId: 8 });
+    assert.doesNotMatch(f.markup(), /Hidden trophies/u);
+  }
 });
 
 test("PS5 style sits alongside the original stats and pin controls", () => {

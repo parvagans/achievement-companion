@@ -44,6 +44,8 @@ _ISO_HELPER = Path(__file__).resolve().parents[2] / "bin/ac-rpcs3-iso"
 _ARTWORK_HELPER = _ISO_HELPER.with_name("ac-rpcs3-artwork")
 _MAX_SFO_BYTES = 64 * 1024
 _MAX_GAME_ARTWORK_BYTES = 512 * 1024
+_MAX_LOCAL_USERNAME_BYTES = 256
+_MAX_LOCAL_USER_ENTRIES = 128
 
 
 class _TrophyMatchUnavailable(ValueError):
@@ -317,9 +319,9 @@ def _selected_user(config_root: Path, hdd0: Path, override: str | None = None) -
 
   # A single numeric user directory is unambiguous even before GUI settings
   # have been written. Never select a user by finding which one has a trophy.
-  entries = list(islice(user_home.iterdir(), 129))
+  entries = list(islice(user_home.iterdir(), _MAX_LOCAL_USER_ENTRIES + 1))
   users = [entry.name for entry in entries if _USER_ID.fullmatch(entry.name) and int(entry.name) > 0 and entry.is_dir()]
-  if len(entries) > 128 or len(users) != 1 or not _is_user_directory(user_home, users[0]):
+  if len(entries) > _MAX_LOCAL_USER_ENTRIES or len(users) != 1 or not _is_user_directory(user_home, users[0]):
     raise ValueError("No unambiguous RPCS3 user.")
   return users[0]
 
@@ -327,6 +329,71 @@ def _selected_user(config_root: Path, hdd0: Path, override: str | None = None) -
 def _is_user_directory(user_home: Path, user: str) -> bool:
   expected = user_home / user
   return expected.is_dir() and _resolved_in(expected, user_home) == expected
+
+
+def _local_user_ids(user_home: Path) -> list[str]:
+  entries = list(islice(user_home.iterdir(), _MAX_LOCAL_USER_ENTRIES + 1))
+  if len(entries) > _MAX_LOCAL_USER_ENTRIES:
+    raise ValueError("Too many RPCS3 user directory entries.")
+  return sorted(entry.name for entry in entries if _USER_ID.fullmatch(entry.name)
+                and int(entry.name) > 0 and stat.S_ISDIR(entry.lstat().st_mode))
+
+
+def _provider_profile_id(config_root: Path, hdd0: Path, user: str) -> str:
+  return sha256(os.fsencode(config_root) + b"\0" + os.fsencode(hdd0) + b"\0" + user.encode("ascii")).hexdigest()
+
+
+def _provider_profile_name(user_dir: Path) -> str | None:
+  path = user_dir / "localusername"
+  try:
+    if _resolved_in(path, user_dir) != path:
+      return None
+    name = _read_file(path, _MAX_LOCAL_USERNAME_BYTES).decode("utf-8-sig").strip()
+  except (OSError, RuntimeError, ValueError):
+    return None
+  return name if 0 < len(name) <= 64 and name.isprintable() else None
+
+
+def discover_rpcs3_provider_profiles(
+  shortcut: Mapping[str, Any], home: Path,
+) -> list[tuple[str, str | None, bool]] | None:
+  """Return available local profiles and mark the profile the shortcut uses by default."""
+  try:
+    home = home.resolve(strict=True)
+    launch = _launch_command(shortcut, home)
+  except (OSError, RuntimeError, ValueError, configparser.Error):
+    return None
+  if launch is None:
+    return None
+  try:
+    config_root = _resolved_in(launch.config_root, home)
+    hdd0 = _dev_hdd0(config_root, home)
+    user_home = _resolved_in(hdd0 / "home", hdd0)
+    try:
+      active = _selected_user(config_root, hdd0, launch.user_override)
+    except (OSError, RuntimeError, ValueError, configparser.Error):
+      active = None
+    if launch.user_override is not None:
+      users = [active] if active is not None else []
+    else:
+      users = _local_user_ids(user_home)
+    return [(_provider_profile_id(config_root, hdd0, user), _provider_profile_name(user_home / user), user == active)
+            for user in users if _is_user_directory(user_home, user)]
+  except (OSError, RuntimeError, ValueError, configparser.Error):
+    return []
+
+
+def _provider_user(config_root: Path, hdd0: Path, override: str | None, profile_id: str | None) -> str:
+  if profile_id is None or override is not None:
+    user = _selected_user(config_root, hdd0, override)
+    if profile_id is None or _provider_profile_id(config_root, hdd0, user) == profile_id:
+      return user
+  else:
+    user_home = _resolved_in(hdd0 / "home", hdd0)
+    for user in _local_user_ids(user_home):
+      if _provider_profile_id(config_root, hdd0, user) == profile_id and _is_user_directory(user_home, user):
+        return user
+  raise ValueError("RPCS3 profile no longer matches the shortcut.")
 
 
 def _parse_game_sfo(data: bytes) -> dict[str, str] | None:
@@ -843,7 +910,7 @@ def _read_trophy_file(trophy_dir: Path, filename: str, diagnostic: str) -> bytes
 
 def _read_profile_trophy_set(
   trophy_dir: Path, set_id: str, home: Path, trophy_budget: int, icon_budget: int,
-  *, toast: bool = False, include_hidden_details: bool = False,
+  *, toast: bool = False, include_hidden_details: bool = False, include_artwork: bool = True,
 ) -> dict[str, Any]:
   config = _read_trophy_file(trophy_dir, "TROPCONF.SFM", "trophy-config")
   try:
@@ -872,7 +939,7 @@ def _read_profile_trophy_set(
   else:
     visible_ids = [trophy_id for trophy_id, row in metadata.items()
                    if include_hidden_details or not row["hidden"] or unlocks[trophy_id][0]]
-  icons = _trophy_icons(trophy_dir, home, visible_ids, icon_budget)
+  icons = _trophy_icons(trophy_dir, home, visible_ids, icon_budget) if include_artwork else {}
   for trophy_id, row in metadata.items():
     unlocked, unlocked_at = unlocks[trophy_id]
     row["unlocked"] = unlocked
@@ -897,8 +964,13 @@ def load_rpcs3_shortcut_trophies(
   toast_revision: str | None = None,
   configure_popup: Callable[[Path, str], str] | None = None,
   include_hidden_details: bool = False,
+  include_artwork: bool = True,
+  provider_profile_id: str | None = None,
+  expected_title_id: str | None = None,
 ) -> dict[str, Any]:
   """Read the selected local RPCS3 profile's verified trophy sets for a shortcut."""
+  if expected_title_id is not None and not _TITLE_ID.fullmatch(expected_title_id):
+    return {"status": "unavailable"}
   if not re.fullmatch(r"[0-9]{10}", app_id) or not (1 << 31) <= int(app_id) < (1 << 32):
     return {"status": "unmatched"}
   if not re.fullmatch(r"[0-9]{17}", steam_id64):
@@ -945,6 +1017,8 @@ def load_rpcs3_shortcut_trophies(
         diagnose(stage)
       return {"status": "unmatched"}
     set_ids, game_title, serial = match
+    if expected_title_id is not None and serial != expected_title_id:
+      return {"status": "unmatched"}
     if configure_popup is not None:
       if drive is not None or _find_shortcut(resolved_home, int(app_id), account_id) != shortcut:
         return {"status": "unavailable"}
@@ -963,7 +1037,7 @@ def load_rpcs3_shortcut_trophies(
         return {"status": "unavailable"}
       return {"status": configure_popup(candidates.pop(), "rpcs3")}
     stage = "emulator-profile"
-    user = _selected_user(config_root, hdd0, user_override)
+    user = _provider_user(config_root, hdd0, user_override, provider_profile_id)
     user_home = _resolved_in(hdd0 / "home", hdd0)
     if not _is_user_directory(user_home, user):
       return {"status": "unavailable"}
@@ -993,7 +1067,8 @@ def load_rpcs3_shortcut_trophies(
     incomplete = {"verifiedEarned": 0, "verifiedTotal": 0, "total": 0}
     for set_id, directory in zip(set_ids, directories, strict=True):
       trophy_set = _read_profile_trophy_set(directory, set_id, resolved_home, remaining, icon_budget,
-                                           toast=toast_revision is not None, include_hidden_details=include_hidden_details)
+                                           toast=toast_revision is not None, include_hidden_details=include_hidden_details,
+                                           include_artwork=include_artwork)
       partial = trophy_set.get("incomplete")
       if partial is not None:
         for field in incomplete:
@@ -1009,7 +1084,7 @@ def load_rpcs3_shortcut_trophies(
     if (_find_shortcut(resolved_home, int(app_id), account_id) != shortcut
         or _launch_command(shortcut, resolved_home) != launch
         or _dev_hdd0(config_root, resolved_home) != hdd0
-        or _selected_user(config_root, hdd0, user_override) != user
+        or _provider_user(config_root, hdd0, user_override, provider_profile_id) != user
         or (media is not None and _game_media(target, hdd0, resolved_home, config_root) != media)
         or (iso_stamp is not None and media is not None and _stamp(media[0].stat()) != iso_stamp)
         or (media is not None and iso_stamp is None and len(set_ids) > 1
@@ -1034,9 +1109,10 @@ def load_rpcs3_shortcut_trophies(
          "unlocked": row["unlocked"], **{key: row[key] for key in ("unlockedAt", "iconUrl") if key in row}}
         for group in sets for row in group["trophies"]
       ]}
+    profile_game_identity = {"titleId": serial} if provider_profile_id is not None else {}
     if len(sets) == 1:
-      return {"status": "ready", **sets[0]}
-    return {"status": "ready", "title": game_title or sets[0]["title"], "sets": sets}
+      return {"status": "ready", **profile_game_identity, **sets[0]}
+    return {"status": "ready", **profile_game_identity, "title": game_title or sets[0]["title"], "sets": sets}
   except _TrophyMatchUnavailable as error:
     if diagnose is not None:
       diagnose(stage)
@@ -1070,8 +1146,9 @@ def _valid_game_artwork(data: bytes) -> bool:
   return False
 
 
-def _game_directory_artwork(game_dir: Path) -> tuple[str, bytes] | None:
-  for name, kind in (("PIC1.PNG", "background"), ("ICON0.PNG", "icon")):
+def _game_directory_artwork(game_dir: Path, *, prefer_icon: bool = False) -> tuple[str, bytes] | None:
+  candidates = (("PIC1.PNG", "background"), ("ICON0.PNG", "icon"))
+  for name, kind in reversed(candidates) if prefer_icon else candidates:
     try:
       data = _read_file(_resolved_in(game_dir / name, game_dir), _MAX_GAME_ARTWORK_BYTES)
     except (OSError, ValueError):
@@ -1081,7 +1158,9 @@ def _game_directory_artwork(game_dir: Path) -> tuple[str, bytes] | None:
   return None
 
 
-def load_rpcs3_shortcut_game_info(app_id: str, steam_id64: str, *, home: Path) -> dict[str, Any]:
+def load_rpcs3_shortcut_game_info(
+  app_id: str, steam_id64: str, *, home: Path, prefer_icon: bool = False,
+) -> dict[str, Any]:
   """Read the verified PS3 game's own metadata without loading a trophy profile."""
   if not re.fullmatch(r"[0-9]{10}", app_id) or not (1 << 31) <= int(app_id) < (1 << 32):
     return {"status": "unmatched"}
@@ -1132,7 +1211,7 @@ def load_rpcs3_shortcut_game_info(app_id: str, steam_id64: str, *, home: Path) -
       sfo_path = _resolved_in(directory / "PARAM.SFO", directory)
       sfo = _read_file(sfo_path, _MAX_SFO_BYTES)
       metadata = _parse_game_sfo(sfo)
-      artwork = _game_directory_artwork(directory)
+      artwork = _game_directory_artwork(directory, prefer_icon=prefer_icon)
       if _read_file(_resolved_in(directory / "PARAM.SFO", directory), _MAX_SFO_BYTES) != sfo:
         return {"status": "unavailable"}
     if metadata is None or (expected_serial is not None and metadata["TITLE_ID"] != expected_serial):

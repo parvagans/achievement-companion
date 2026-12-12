@@ -70,15 +70,16 @@ class XeniaBackendTests(unittest.TestCase):
     )
 
   def _shortcut(
-    self, account: int, game: Path, *, launcher: Path | None = None, extra_options: str = "",
+    self, account: int, game: Path, *, launcher: Path | None = None, extra_options: str = "", app_id: int = APP_ID,
   ) -> None:
-    self._write_shortcut(account, f'"{(launcher or self.launcher).as_posix()}"', f'"Z:{game.as_posix()}"{extra_options}', self.root)
+    self._write_shortcut(account, f'"{(launcher or self.launcher).as_posix()}"', f'"Z:{game.as_posix()}"{extra_options}',
+                         self.root, app_id=app_id)
 
-  def _write_shortcut(self, account: int, target: str, args: str, start_dir: Path) -> None:
+  def _write_shortcut(self, account: int, target: str, args: str, start_dir: Path, *, app_id: int = APP_ID) -> None:
     path = self.home / ".local/share/Steam/userdata" / str(account) / "config/shortcuts.vdf"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(_build_shortcuts_vdf_with_command_fields(
-      app_id=APP_ID,
+      app_id=app_id,
       app_name="Shortcut's human-readable name",
       exe=target,
       launch_options=args,
@@ -102,6 +103,19 @@ class XeniaBackendTests(unittest.TestCase):
       str(app_id), str(STEAM_ID_BASE + account), home=self.home,
     )
 
+  def test_optional_title_id_matches_the_verified_game(self) -> None:
+    self._progress(PROFILE_A, TITLE_A, earned=1)
+
+    def read(expected_title_id: str) -> dict:
+      return xenia_achievements.load_xenia_shortcut_achievements(
+        str(APP_ID), str(STEAM_ID_BASE + ACCOUNT_A), home=self.home, expected_title_id=expected_title_id,
+      )
+
+    self.assertEqual(read(TITLE_A), self._read())
+    self.assertEqual(read(TITLE_B), {"status": "unmatched"})
+    with patch.object(xenia_achievements, "_load_xenia_shortcut", side_effect=AssertionError("Unexpected game read")):
+      self.assertEqual(read(TITLE_A.lower()), {"status": "unavailable"})
+
   def _read_game_info(self, account: int = ACCOUNT_A) -> dict:
     return xenia_achievements.load_xenia_shortcut_game_info(
       str(APP_ID), str(STEAM_ID_BASE + account), home=self.home,
@@ -109,6 +123,112 @@ class XeniaBackendTests(unittest.TestCase):
 
   def _toast_read(self, reader: xenia_achievements.XeniaToastReader, launch: str = "1781234567000:1") -> dict:
     return reader.read(str(APP_ID), str(STEAM_ID_BASE + ACCOUNT_A), launch, home=self.home)
+
+  def _profile_summary(self, profile_id: str | None = None, *, account: int = ACCOUNT_A) -> dict:
+    return xenia_achievements.load_xenia_profile_summary(str(STEAM_ID_BASE + account), profile_id, home=self.home)
+
+  def test_profile_summary_reads_the_primary_profiles_local_catalog_without_shortcut_duplicates(self) -> None:
+    self.assertEqual(self._profile_summary(), {"status": "no-profile"})
+    self.assertEqual(self._profile_summary(account=ACCOUNT_B), {"status": "no-shortcuts"})
+
+    self._write_gpd(PROFILE_A, TITLE_A, [
+      (1, 1, _achievement(1, flags=0x20008)), (1, 2, _achievement(2, flags=0)), (2, 1, _png()),
+      (5, 0x8000, _text("First game")),
+    ])
+    self._write_gpd(PROFILE_A, TITLE_B, [
+      (1, 1, _achievement(1, flags=0x8)), (5, 0x8000, _text("Second game")),
+    ])
+    self._progress(PROFILE_B, TITLE_A, earned=2)
+    shortcut = self.home / ".local/share/Steam/userdata" / str(ACCOUNT_A) / "config/shortcuts.vdf"
+    original = shortcut.read_bytes()
+    duplicate = _build_shortcuts_vdf_with_command_fields(
+      app_id=APP_ID - 1,
+      exe=f'"{self.launcher.as_posix()}"',
+      launch_options=f'"Z:{self.game_a.as_posix()}"',
+    )
+    # Keep the first entry and replace the second entry's index in the outer shortcuts map.
+    second_entry_fields = duplicate[len(b"\0shortcuts\0\0" + b"0\0"):]
+    shortcut.write_bytes(original[:-1] + b"\0" + b"1\0" + second_entry_fields)
+
+    result = self._profile_summary()
+    self.assertEqual(result["status"], "ready")
+    self.assertEqual(result["games"], [
+      {"titleId": TITLE_A, "title": "First game", "earned": 25, "total": 50, "unlocked": 1, "totalAchievements": 2,
+       "shortcutAppId": str(APP_ID - 1)},
+      {"titleId": TITLE_B, "title": "Second game", "earned": 0, "total": 25, "unlocked": 0, "totalAchievements": 1},
+    ])
+    self.assertEqual([profile["gamesCount"] for profile in result["profiles"]], [2, 1])
+    self.assertEqual(result["profileId"], result["profiles"][0]["id"])
+    self.assertNotIn(PROFILE_A, str(result))
+    self.assertNotIn(PROFILE_B, str(result))
+    self.assertNotIn(str(self.home), str(result))
+
+  def test_profile_summary_requires_selection_when_ambiguous_and_keeps_stale_choices_explicit(self) -> None:
+    self._select_profile("")
+    self._progress(PROFILE_A, TITLE_A, earned=1)
+    single = self._profile_summary()
+    self.assertEqual(single["status"], "ready")
+    self._progress(PROFILE_B, TITLE_B, earned=0)
+
+    choices = self._profile_summary()
+    self.assertEqual(choices["status"], "choose-profile")
+    self.assertNotIn("games", choices)
+    selected = self._profile_summary(choices["profiles"][1]["id"])
+    self.assertEqual(selected["status"], "ready")
+    self.assertEqual([(game["titleId"], game["earned"]) for game in selected["games"]], [(TITLE_B, 0)])
+    self.assertEqual(self._profile_summary("f" * 64), choices)
+    self.assertEqual(self._profile_summary(PROFILE_A), {"status": "unavailable"})
+
+  def test_profile_summary_uses_only_matching_logins_from_the_local_xenia_log(self) -> None:
+    self._progress(PROFILE_A, TITLE_A, earned=1)
+    self._progress(PROFILE_B, TITLE_B, earned=0)
+    (self.root / "xenia.log").write_bytes(
+      f"i> 00000001 Loaded Old Gamertag (GUID: {PROFILE_A}) to slot 0\r\n".encode()
+      + b"x" * (512 * 1024) + b"\n"
+      + f"i> f:0000000 00000001 Loaded New Gamertag (GUID: {PROFILE_A}) to slot 0\n"
+        f"i> 00000002 Loaded Unsafe<Name> (GUID: {PROFILE_B}) to slot 1\n"
+        "i> 00000002 Loaded Other Player (GUID: E000000000000003) to slot 2\n".encode()
+    )
+    result = self._profile_summary()
+    self.assertEqual(result["status"], "ready")
+    self.assertEqual(result["profiles"][0]["name"], "New Gamertag")
+    self.assertNotIn("name", result["profiles"][1])
+    self.assertNotIn("Other Player", str(result))
+    self.assertNotIn(PROFILE_A, str(result))
+    self.assertNotIn(PROFILE_B, str(result))
+
+  def test_profile_summary_ignores_a_log_redirected_outside_the_installation(self) -> None:
+    self._progress(PROFILE_A, TITLE_A, earned=1)
+    other_log = self.home / "other.log"
+    other_log.write_text(f"i> 00000001 Loaded Other Player (GUID: {PROFILE_A}) to slot 0\n", encoding="utf-8")
+    (self.root / "xenia.log").symlink_to(other_log)
+    result = self._profile_summary()
+    self.assertEqual(result["status"], "ready")
+    self.assertNotIn("name", result["profiles"][0])
+
+  def test_profile_summary_only_adds_icons_and_navigation_for_matching_local_shortcuts(self) -> None:
+    icon = _png()
+    expected_icon = "data:image/png;base64," + base64.b64encode(icon).decode("ascii")
+    self._write_gpd(PROFILE_A, TITLE_A, [
+      (1, 1, _achievement(1, flags=0x20008)), (2, 0x8000, icon),
+    ])
+    self._write_gpd(PROFILE_A, TITLE_B, [
+      (1, 1, _achievement(1, flags=0x8)), (2, 0x8000, icon),
+    ])
+    self._shortcut(ACCOUNT_B, self.game_b, app_id=APP_ID + 1)
+
+    def installed(account: int) -> dict:
+      result = self._profile_summary(account=account)
+      return {game["titleId"]: (game.get("iconUrl"), game.get("shortcutAppId")) for game in result["games"]}
+
+    self.assertEqual(installed(ACCOUNT_A), {TITLE_A: (expected_icon, str(APP_ID)), TITLE_B: (None, None)})
+    self.assertEqual(installed(ACCOUNT_B), {TITLE_A: (None, None), TITLE_B: (expected_icon, str(APP_ID + 1))})
+
+    self.game_a.unlink()
+    self.assertEqual(installed(ACCOUNT_A), {TITLE_A: (None, None), TITLE_B: (None, None)})
+
+    self.game_a.write_bytes(xex(int(TITLE_B, 16)))
+    self.assertEqual(installed(ACCOUNT_A), {TITLE_A: (None, None), TITLE_B: (expected_icon, str(APP_ID))})
 
   def test_toast_watches_verified_progress_without_reading_artwork_or_reopening_unchanged_files(self) -> None:
     config = self.config.read_text() + "\n[UI]\nshow_achievement_notification = false\n"
