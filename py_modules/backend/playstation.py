@@ -11,6 +11,7 @@ import secrets
 import threading
 import time
 import unicodedata
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -23,6 +24,7 @@ from backend.tls import get_backend_http_ssl_context
 
 _AUTH = "https://ca.account.sony.com/api/authz/v3/oauth"
 _TROPHY = "https://m.np.playstation.com/api/trophy/v1"
+_GAME_LIST = "https://m.np.playstation.com/api/gamelist/v2"
 _ACCOUNT = "https://dms.api.playstation.com/api/v1/devices/accounts/me"
 _PROFILE = "https://m.np.playstation.com/api/userProfile/v1/internal/users"
 _CLIENT_ID = "09515159-7237-4370-9b40-3806e67c0891"
@@ -31,6 +33,7 @@ _REDIRECT = "com.scee.psxandroid.scecompcall://redirect"
 _SCOPE = "psn:mobile.v2.core psn:clientapp"
 _LANGUAGES = {"en": "en-US", "de": "de-DE", "es": "es-ES", "pl": "pl-PL", "ru": "ru-RU"}
 _NPWR = re.compile(r"NPWR\d{5,8}_\d{2}")
+_GAME_TITLE_ID = re.compile(r"[A-Z]{4}\d{5}_\d{2}")
 _STEAM_ID = re.compile(r"[1-9]\d{16}")
 _PSN_ID = re.compile(r"\d{1,20}")
 _ONLINE_ID = re.compile(r"[A-Za-z0-9_-]{1,32}")
@@ -38,6 +41,10 @@ _AUTH_CODE = re.compile(r"[A-Za-z0-9._~-]{1,512}")
 _LOGIN_LIFETIME = 600
 _SERVICES = {"trophy", "trophy2"}
 _PAGE_SIZE = 100
+_MAX_LIBRARY_PAGES = 100
+_RECENT_GAME_LIMIT = 40
+_TITLE_LOOKUP_BATCH = 5
+_TROPHY_GRADES = ("bronze", "silver", "gold", "platinum")
 
 
 class PlayStationError(Exception):
@@ -124,12 +131,30 @@ def _title(row: dict) -> dict:
     raise PlayStationError("invalid-response")
   raw_platforms = row.get("trophyTitlePlatform")
   platforms = [item.strip().upper() for item in raw_platforms.split(",") if item.strip()] if isinstance(raw_platforms, str) else []
-  return {"npwr": npwr, "service": service, "title": title, "platforms": platforms}
+  result = {"npwr": npwr, "service": service, "title": title, "platforms": platforms}
+  icon = row.get("trophyTitleIconUrl")
+  if isinstance(icon, str) and len(icon) <= 2048:
+    result["artworkUrl"] = icon
+  for field in ("earnedTrophies", "definedTrophies"):
+    counts = row.get(field)
+    if isinstance(counts, dict) and all(type(counts.get(grade)) is int and 0 <= counts[grade] <= 10_000 for grade in _TROPHY_GRADES):
+      result[field] = {grade: counts[grade] for grade in _TROPHY_GRADES}
+  return result
 
 
 def _search_text(value: str) -> str:
   normalized = unicodedata.normalize("NFKD", value.casefold())
   return "".join(char for char in normalized if char.isalnum())
+
+
+def _play_date(value: Any) -> int | None:
+  if not isinstance(value, str) or len(value) > 40:
+    return None
+  try:
+    date = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return int(date.timestamp() * 1000) if date.tzinfo is not None and date.year >= 2000 else None
+  except (ValueError, OverflowError, OSError):
+    return None
 
 
 class PlayStationNetwork:
@@ -140,6 +165,7 @@ class PlayStationNetwork:
     self._lock = threading.Lock()
     self._sessions: dict[str, dict] = {}
     self._titles: dict[tuple[str, str], tuple[float, list[dict]]] = {}
+    self._recently_played: dict[tuple[str, str], tuple[float, dict[str, int]]] = {}
     self._metadata: dict[tuple[str, str, str, str], dict] = {}
     self._browser_login: tuple[str, str, float] | None = None
 
@@ -221,43 +247,95 @@ class PlayStationNetwork:
       self._save_session(viewer, {**session, **tokens})
       return tokens["access"]
 
-  def _api(self, viewer: str, account: str, lang: str):
+  def _api(self, viewer: str, account: str, lang: str, base: str = _TROPHY):
     def request(path: str, **params) -> dict:
       access = self._access(viewer, account)
       try:
-        return self._read(_TROPHY + path, access, lang, **params)
+        return self._read(base + path, access, lang, **params)
       except PlayStationError as error:
         if error.status != "unauthorized":
           raise
-      return self._read(_TROPHY + path, self._access(viewer, account, rejected=access), lang, **params)
+      return self._read(base + path, self._access(viewer, account, rejected=access), lang, **params)
     return request
 
-  def _search(self, viewer: str, account: str, lang: str, query: str, npwr: str | None) -> list:
+  def _play_history(self, viewer: str, account: str, lang: str) -> dict[str, int]:
+    key = (viewer, account)
+    with self._lock:
+      cached = self._recently_played.get(key)
+      if cached and cached[0] > time.monotonic():
+        return cached[1]
+    request_games = self._api(viewer, account, lang, _GAME_LIST)
+    response = request_games("/users/me/titles", limit=_RECENT_GAME_LIMIT, offset=0)
+    played: dict[str, int] = {}
+    for game in _items(response, "titles")[:_RECENT_GAME_LIMIT]:
+      title_id = game.get("titleId")
+      last_played = _play_date(game.get("lastPlayedDateTime"))
+      if isinstance(title_id, str) and _GAME_TITLE_ID.fullmatch(title_id) and last_played is not None:
+        played[title_id] = max(last_played, played.get(title_id, 0))
+    request_trophies = self._api(viewer, account, lang)
+    title_ids = list(played)
+    result: dict[str, int] = {}
+    # Sony's trophy lookup accepts five game IDs per call and returns their trophy-set IDs.
+    for start in range(0, len(title_ids), _TITLE_LOOKUP_BATCH):
+      batch = title_ids[start:start + _TITLE_LOOKUP_BATCH]
+      try:
+        response = request_trophies("/users/me/titles/trophyTitles", npTitleIds=",".join(batch))
+      except PlayStationError as error:
+        if error.status == "not-found":
+          continue
+        raise
+      for game in _items(response, "titles"):
+        title_id = game.get("npTitleId")
+        if not isinstance(title_id, str) or title_id not in batch or not isinstance(game.get("trophyTitles"), list):
+          continue
+        for trophy in game["trophyTitles"]:
+          if not isinstance(trophy, dict):
+            continue
+          service, npwr = trophy.get("npServiceName"), trophy.get("npCommunicationId")
+          if isinstance(service, str) and service in _SERVICES and isinstance(npwr, str) and _NPWR.fullmatch(npwr):
+            trophy_id = f"{service}:{npwr}"
+            result[trophy_id] = max(played[title_id], result.get(trophy_id, 0))
+    with self._lock:
+      if self._read_session(viewer).get("accountId") != account:
+        raise PlayStationError("disconnected")
+      if len(self._recently_played) >= 16:
+        self._recently_played.clear()
+      self._recently_played[key] = (time.monotonic() + 120, result)
+    return result
+
+  def _library(self, viewer: str, account: str, lang: str, force: bool = False) -> list[dict]:
     request = self._api(viewer, account, lang)
     key = (account, lang)
     now = time.monotonic()
     cached = self._titles.get(key)
-    titles: list[dict] = []
-    if cached and cached[0] > now:
-      titles = cached[1]
+    if cached and cached[0] > now and not force:
+      return cached[1]
+    titles: dict[tuple[str, str], dict] = {}
+    offset = 0
+    for _ in range(_MAX_LIBRARY_PAGES):
+      page = request("/users/me/trophyTitles", limit=_PAGE_SIZE, offset=offset)
+      rows = _items(page, "trophyTitles")
+      for row in rows:
+        # A new service or malformed unrelated entry must not hide valid games.
+        try:
+          title = _title(row)
+        except PlayStationError:
+          continue
+        titles.setdefault((title["service"], title["npwr"]), title)
+      next_offset = _next_offset(page, offset, len(rows))
+      if next_offset is None:
+        break
+      offset = next_offset
     else:
-      offset = 0
-      while True:
-        page = request("/users/me/trophyTitles", limit=_PAGE_SIZE, offset=offset)
-        rows = _items(page, "trophyTitles")
-        for row in rows:
-          # A new service or malformed unrelated entry must not hide valid games.
-          try:
-            titles.append(_title(row))
-          except PlayStationError:
-            continue
-        next_offset = _next_offset(page, offset, len(rows))
-        if next_offset is None:
-          break
-        offset = next_offset
-      if len(self._titles) >= 16:
-        self._titles.clear()
-      self._titles[key] = (time.monotonic() + 120, titles)
+      raise PlayStationError("invalid-response")
+    result = list(titles.values())
+    if len(self._titles) >= 16:
+      self._titles.clear()
+    self._titles[key] = (time.monotonic() + 120, result)
+    return result
+
+  def _search(self, viewer: str, account: str, lang: str, query: str, npwr: str | None) -> list:
+    titles = self._library(viewer, account, lang)
     name = _search_text(query)
     matches = [title for title in titles if (npwr and title["npwr"] == npwr)
                or (name and name in _search_text(title["title"]))]
@@ -304,7 +382,7 @@ class PlayStationNetwork:
     if not isinstance(payload, dict):
       return {"status": "invalid-request"}
     action, viewer = payload.get("action"), payload.get("viewer")
-    if action not in ("begin-sign-in", "finish-sign-in", "cancel-sign-in", "disconnect", "status", "search", "trophies") or not isinstance(viewer, str) or not _STEAM_ID.fullmatch(viewer):
+    if action not in ("begin-sign-in", "finish-sign-in", "cancel-sign-in", "disconnect", "status", "search", "library", "play-history", "trophies") or not isinstance(viewer, str) or not _STEAM_ID.fullmatch(viewer):
       return {"status": "invalid-request"}
     try:
       if action == "begin-sign-in":
@@ -321,7 +399,9 @@ class PlayStationNetwork:
           if self._browser_login is not None and self._browser_login[0] == viewer:
             self._browser_login = None
           clear_secret_api_key(self._path, viewer)
-          self._sessions.pop(viewer, None)
+          session = self._sessions.pop(viewer, None)
+          if session is not None:
+            self._recently_played.pop((viewer, session.get("accountId")), None)
         return {"status": "disconnected"}
       if action == "status":
         with self._lock:
@@ -336,6 +416,14 @@ class PlayStationNetwork:
         return {"status": "invalid-request"}
       if action == "search" and isinstance(payload.get("query"), str):
         return {"status": "ok", "titles": self._search(viewer, account, lang, payload["query"][:120], npwr)}
+      if action == "library":
+        titles = self._library(viewer, account, lang, force=payload.get("force") is True)
+        with self._lock:
+          if self._read_session(viewer).get("accountId") != account:
+            return {"status": "disconnected"}
+        return {"status": "ok", "titles": titles}
+      if action == "play-history":
+        return {"status": "ok", "data": self._play_history(viewer, account, lang)}
       service = payload.get("service")
       if action == "trophies" and npwr and isinstance(service, str) and service in _SERVICES:
         return {"status": "ok", "data": self._trophies(viewer, account, lang, npwr, service)}

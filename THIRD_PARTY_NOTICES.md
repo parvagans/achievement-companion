@@ -12,6 +12,10 @@ The ISC and Feather-derived MIT notices ship in `licenses/ISC-MIT-Lucide.txt`.
 
 ## Branding / Trademark Notices
 
+- The GOG logo identifies GOG games and achievements. The unmodified white mark is by GOG.com. [GOG logo source](https://commons.wikimedia.org/wiki/File:GOG.com_logo_white.svg) · [GOG brand guidelines](https://www.gog.com/pressroom/press-kit/).
+
+- The Xbox Network provider uses the Xbox icon from [Font Awesome Free 6.7.2](https://github.com/FortAwesome/Font-Awesome/blob/6.7.2/svgs/brands/xbox.svg), copyright 2024 Fonticons, Inc., under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The vector geometry is unchanged and the icon inherits the interface text color. Xbox is a Microsoft trademark.
+
 - RetroAchievements is used for identification of the supported provider only. Achievement Companion is not affiliated with, endorsed by, sponsored by, or approved by RetroAchievements.
 - Steam and the Steam logo are trademarks and/or registered trademarks of Valve Corporation in the U.S. and/or other countries.
 - Achievement Companion is not affiliated with, endorsed by, sponsored by, or approved by Valve Corporation.

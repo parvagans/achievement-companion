@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import base64
 import unittest
 from pathlib import Path
@@ -9,7 +10,9 @@ import _test_support  # noqa: F401
 import test_backend_rpcs3_trophies as rpc
 import test_backend_shadps4_trophies as shad
 from backend import local_trophy_profiles
+from backend.disc_matches import get_disc_shortcut
 from backend.local_trophy_profiles import load_local_trophy_profile_summary
+from test_backend_runtime import load_main_module
 from test_backend_steam_shortcuts import _build_shortcuts_vdf_with_command_fields
 
 
@@ -35,6 +38,40 @@ def _png_url(data: bytes) -> str:
 
 
 class LocalTrophyProfilesTests(unittest.TestCase):
+  def test_saved_ps3_disc_is_listed_and_opens_local_trophies_without_access_to_drive(self) -> None:
+    fixture = rpc.Rpcs3TrophyTests()
+    fixture.setUp()
+    self.addCleanup(fixture.doCleanups)
+    fixture.create_trophies("00000001", set_id=rpc._OTHER_SET, states=(False, True, False))
+    _write_shortcuts(fixture.home, 41, [(rpc._APP_ID, fixture.app, "--fullscreen /dev/sr0")])
+    module = load_main_module(fixture.home / "settings", fixture.home / "logs")
+    plugin = module.Plugin()
+    shortcut = get_disc_shortcut(str(rpc._APP_ID), rpc._STEAM_USER, home=fixture.home)
+    self.assertIsNotNone(shortcut)
+    options = {"steamId64": rpc._STEAM_USER, "provider": "rpcs3"}
+    identity = {"serial": rpc._SERIAL, "title": "Verified physical disc", "setIds": sorted([rpc._SET, rpc._OTHER_SET])}
+
+    with (patch.object(module.decky, "DECKY_USER_HOME", str(fixture.home), create=True),
+          patch.object(module, "probe_disc", side_effect=AssertionError("Saved disc should never be probed")),
+          patch.object(rpc.rpcs3_trophies, "open_optical_device", side_effect=AssertionError("No disc inserted"))):
+      self.assertEqual(asyncio.run(plugin.get_local_trophy_profile_summary(options))["games"], [])
+      self.assertTrue(module._disc_matches.save(shortcut, module._disc_matches.offer(shortcut, identity)))
+      games = asyncio.run(plugin.get_local_trophy_profile_summary(options))["games"]
+      self.assertEqual(games, [{
+        "titleId": rpc._SERIAL, "title": "Verified physical disc", "shortcutAppId": str(rpc._APP_ID),
+        "unlocked": 3, "totalAchievements": 6,
+        "trophyCounts": {"platinum": 1, "gold": 1, "silver": 1, "bronze": 0},
+      }])
+      launch = {"appid": str(rpc._APP_ID), "steamId64": rpc._STEAM_USER, "expectedTitleId": rpc._SERIAL}
+      self.assertEqual(asyncio.run(plugin.get_rpcs3_shortcut_trophies(launch))["status"], "ready")
+      self.assertEqual(asyncio.run(plugin.get_rpcs3_shortcut_trophies({**launch, "expectedTitleId": rpc._OTHER_SERIAL}))["status"], "unmatched")
+
+      _write_shortcuts(fixture.home, 41, [(rpc._APP_ID, fixture.app, "/dev/sr1")])
+      self.assertEqual(asyncio.run(plugin.get_local_trophy_profile_summary(options))["games"], [])
+      _write_shortcuts(fixture.home, 41, [(rpc._APP_ID, fixture.app, "--fullscreen /dev/sr0")])
+      module._disc_matches.clear(shortcut)
+      self.assertEqual(asyncio.run(plugin.get_local_trophy_profile_summary(options))["games"], [])
+
   def test_rpcs3_reads_one_verified_game_across_duplicate_shortcuts_and_trophy_sets(self) -> None:
     fixture = rpc.Rpcs3TrophyTests()
     fixture.setUp()

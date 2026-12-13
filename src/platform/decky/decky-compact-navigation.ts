@@ -2,6 +2,9 @@ import { useSyncExternalStore } from "react";
 import type { ProviderId } from "@core/domain";
 import type { SteamGamesFilter } from "./decky-steam-games-data";
 import type { LocalEmulatorProviderKind } from "./providers/xenia/provider-state";
+import type { XboxNetworkProfileReturn } from "./providers/xbox-network/profile-model";
+import type { PsnProfileReturn } from "./providers/playstation/profile";
+import type { GogProfileReturn } from "./providers/gog/profile";
 
 /**
  * Active-plugin-session navigation for Decky's compact/QAM surface. It deliberately
@@ -92,6 +95,12 @@ export type DeckyNativeProviderMenuDestination = {
 
 export type DeckyCompactNavigationDestination =
   | { readonly kind: "provider-chooser" }
+  | { readonly kind: "psn-profile"; readonly returnToGame?: PsnProfileReturn }
+  | { readonly kind: "gog-profile"; readonly returnToGame?: GogProfileReturn }
+  | {
+      readonly kind: "xbox-network-profile";
+      readonly returnToGame?: XboxNetworkProfileReturn;
+    }
   | {
       readonly kind: "local-emulator-provider";
       readonly provider: LocalEmulatorProviderKind;
@@ -167,6 +176,9 @@ export function getDeckyCompactParentDestination(
       return undefined;
     case "provider-menu":
     case "provider-dashboard":
+    case "xbox-network-profile":
+    case "gog-profile":
+    case "psn-profile":
     case "local-emulator-provider":
       return providerChooser;
     case "settings":

@@ -154,7 +154,8 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
   const patch = install ? (overlay ? exports.installNativeRaOverlayAchievementPinning : exports.installNativeRaAchievementPinning)({
     isShortcut: (appId: number) => appId === 7 || appId === 8 && consoleProvider !== undefined,
     readAccountRevision: () => accountRevision,
-    hideGlobalStats: (appId: number, viewer: string) => consoleStats && [8, 9, 10, 11, 12, 13, 14, 15].includes(appId) && viewer === "current",
+    hideGlobalStats: (appId: number, viewer: string) => consoleStats && viewer === "current"
+      && (overlay ? appId === 8 && consoleProvider === "gog" : [8, 9, 10, 11, 12, 13, 14, 15].includes(appId)),
     globalStatsReplacements: [
       { appliesTo: (appId: number) => appId === 8 || appId === 11, render: renderXeniaBladesToggle },
       { appliesTo: (appId: number) => appId === 12 || appId === 13, render: renderRpcs3StyleToggle },
@@ -176,7 +177,8 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
     subscribe: () => () => undefined,
   }, overlay && hiddenControl ? () => createElement("span", { key: "summary" }, "Console summary") : undefined,
   hiddenControl ? (appId: number, viewer: string) => appId === 8 && viewer === "current"
-    ? createElement("button", { key: "hidden" }, "Hidden trophies") : undefined : undefined) : undefined;
+    ? createElement("button", { key: "hidden" }, consoleProvider === "gog" ? "GOG style and Hidden" : "Hidden trophies")
+    : undefined : undefined) : undefined;
 
   function render({ appId = 7, viewer = "current", path = MY_ROUTE, hasNativePinning = true } = {}) {
     const panel = createElement(Panel, {
@@ -377,6 +379,19 @@ test("the overlay keeps Hidden inside the native toolbar with or without the glo
     f.patch?.unpatch();
     f.render({ appId: 8 });
     assert.doesNotMatch(f.markup(), /Hidden trophies/u);
+  }
+});
+
+test("the GOG overlay removes only its Global Stats control", () => {
+  for (const showToolbarStats of [true, false]) {
+    const f = fixture({ overlay: true, consoleStats: true, hiddenControl: true, consoleProvider: "gog", showToolbarStats });
+    f.render({ appId: 8 });
+    assert.doesNotMatch(f.markup(), /ShowGlobalStats|Native switch/u);
+    assert.match(f.markup(), /Pin Achievements.*GOG style and Hidden.*placeholder="Search"/u);
+    for (const props of [{ appId: 8, viewer: "friend" }, { appId: 4 }]) {
+      f.render(props);
+      assert.equal(f.markup().includes("#Achievements_Toolbar_ShowGlobalStats"), showToolbarStats);
+    }
   }
 });
 

@@ -341,7 +341,6 @@ test("Blades decorates verified Xbox rows, preserves hidden achievements and res
   let id = "xenia:1";
   const { exports } = loadLocalComponent("src/platform/decky/providers/xenia/achievements-style.tsx", {
     "../../assets/achievement-badge/xbox-360-gamerscore-logo.png": "xbox-360-gamerscore-logo.png",
-    "../../decky-native-achievement-jump": { nativeAchievementId: () => id },
   });
   let frame: FrameRequestCallback | undefined;
   let notify: () => void = () => {};
@@ -352,7 +351,8 @@ test("Blades decorates verified Xbox rows, preserves hidden achievements and res
   };
   const parent = { insertBefore() { badge.parentNode = this; } };
   const text = { nodeType: 3, parentNode: parent, data: "60 Gamerscore · Real description" };
-  const card = { dataset: {}, isConnected: true, contains: () => badge.parentNode === parent,
+  const card = { get "__reactFiber$test"() { return { memoizedProps: { achievement: { strID: id } } }; },
+    dataset: {}, isConnected: true, contains: () => badge.parentNode === parent,
     querySelectorAll: () => [{ childNodes: [text] }] };
   const document = {
     createElement: () => badge,

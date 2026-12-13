@@ -51,7 +51,7 @@ export function enumeratePinnedAchievements(preferences: GameOverviewPreferences
 }
 
 function validScope(scope: PinnedAchievementScope): boolean {
-  return ["steam", "retroachievements", "rpcs3", "shadps4", "xenia", "psn"].includes(scope.providerId)
+  return ["steam", "retroachievements", "rpcs3", "shadps4", "xenia", "psn", "xbox-network", "gog"].includes(scope.providerId)
     && /^[1-9]\d*$/.test(scope.gameId) && scope.accountId.trim().length > 0;
 }
 

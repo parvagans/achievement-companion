@@ -1,7 +1,7 @@
 {
   "api_version": 1,
   "name": "Achievement Companion",
-  "version": "0.46.0",
+  "version": "0.47.0",
   "author": "parvagans",
   "publish": {
     "tags": [
@@ -9,6 +9,8 @@
       "retroachievements",
       "steam",
       "steamhunters",
+      "xbox network",
+      "playstation network",
       "achievement tracking",
       "completion tracking",
       "game statistics",
@@ -16,7 +18,7 @@
       "emulation",
       "steam deck"
     ],
-    "description": "Browse Steam and RetroAchievements in Quick Access. See PS3 and PS4 trophies, Xbox 360 achievements, and PlayStation Network trophies in Steam’s native achievement views. Customize in-game emulator toasts and use Achievement Companion in five languages.",
+    "description": "Browse Steam, RetroAchievements, Xbox Network, PlayStation Network, and GOG via Heroic in Quick Access. View achievements in Steam’s native achievement views and customize in-game emulator toasts. Available in five languages.",
     "image": "https://raw.githubusercontent.com/parvagans/achievement-companion/main/docs/screenshots/readme/native-xenia-mw2-your-stuff.png"
   },
   "flags": []

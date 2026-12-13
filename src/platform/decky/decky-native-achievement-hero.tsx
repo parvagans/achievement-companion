@@ -93,6 +93,7 @@ interface NativeAchievementHeroProps {
   readonly artwork?: string | undefined;
   readonly artworkIsPortrait: boolean;
   readonly portraitArtwork?: string | undefined;
+  readonly fallbackArtwork?: string | undefined;
   readonly label: string;
   readonly logo: ReactElement;
   readonly progress: { readonly earned: number; readonly total: number; readonly label: string; readonly percent: string };
@@ -104,12 +105,15 @@ interface NativeAchievementHeroProps {
 }
 
 export function NativeAchievementHero({
-  platform, layout, hardware, title, artwork, artworkIsPortrait, portraitArtwork, label, logo,
+  platform, layout, hardware, title, artwork, artworkIsPortrait, portraitArtwork, fallbackArtwork, label, logo,
   progress, metadata, metrics, latest, decoration, children,
 }: NativeAchievementHeroProps): ReactElement {
-  const [unavailableArtwork, setUnavailableArtwork] = useState<string>();
-  const portrait = layout === "expanded" && portraitArtwork !== unavailableArtwork ? portraitArtwork : undefined;
-  const image = portrait ?? artwork;
+  const [unavailableArtwork, setUnavailableArtwork] = useState<readonly string[]>([]);
+  const portrait = layout === "expanded" && portraitArtwork !== undefined && !unavailableArtwork.includes(portraitArtwork)
+    ? portraitArtwork : undefined;
+  const image = portrait ?? (fallbackArtwork === undefined ? artwork : [artwork, fallbackArtwork].find(
+    source => source !== undefined && !unavailableArtwork.includes(source),
+  ));
   return <section data-ac-native-achievement-hero={platform} data-ac-playstation-style={platform.startsWith("ps") ? platform : undefined}
     data-layout={layout} data-ac-hardware={hardware?.kind} aria-label={label}>
     {decoration}
@@ -119,8 +123,10 @@ export function NativeAchievementHero({
     </header>
     <div className="ac-native-hero-body">
       {image && <img className="ac-native-hero-art" src={image} alt=""
-        data-portrait={portrait !== undefined || artworkIsPortrait ? "" : undefined}
-        onError={portrait === undefined ? undefined : () => setUnavailableArtwork(portrait)} />}
+        data-portrait={image === portrait || (image === artwork && artworkIsPortrait) ? "" : undefined}
+        onError={image === portrait || fallbackArtwork !== undefined
+          ? () => setUnavailableArtwork(previous => previous.includes(image) ? previous : [...previous, image])
+          : undefined} />}
       <div className="ac-native-hero-main">
         <h1 className="ac-native-hero-title">{title}</h1>
         {metadata && <div className="ac-native-hero-metadata">{metadata}</div>}
@@ -141,11 +147,12 @@ export interface NativeAchievementHeroView {
   readonly hardware?: DeckySteamHardware | undefined;
 }
 
-export function AttachedNativeAchievementHero({ platform, style, surface = "library", overlayTrophies, render }: {
+export function AttachedNativeAchievementHero({ platform, style, surface = "library", overlayTrophies, fallback, render }: {
   readonly platform: ConsoleAchievementStyle;
   readonly style: string;
   readonly surface?: NativeAchievementHeroSurface | undefined;
   readonly overlayTrophies?: NativeSteamAchievements | undefined;
+  readonly fallback?: ReactElement | undefined;
   readonly render: (view: NativeAchievementHeroView) => ReactElement | null;
 }): ReactElement {
   const anchor = useRef<HTMLDivElement>(null);
@@ -163,7 +170,7 @@ export function AttachedNativeAchievementHero({ platform, style, surface = "libr
     const pane = overlayLayout?.pane ?? findNativeConsoleAchievementPane(element);
     if (pane === undefined) return;
     const requireVerifiedHost = overlayLayout !== undefined || platform === "ps1" || platform === "ps5"
-      || platform === "n64" || platform === "snes" || platform === "nes";
+      || platform === "n64" || platform === "snes" || platform === "nes" || platform === "xbox-network" || platform === "gog";
     let detach = requireVerifiedHost ? undefined : attachNativeConsoleAchievementPage(element, platform);
     const stopHost = observeNativeAchievementHeroHost(element, pane, next => {
       if (requireVerifiedHost) {
@@ -203,9 +210,10 @@ export function AttachedNativeAchievementHero({ platform, style, surface = "libr
       ? undefined : { model: trophyModel.current, isList: true }, pane), [pane, decorateOverlayTrophies]);
 
   const content = host === undefined ? null : render({ host, layout: surface === "overlay" ? "compact" : layout, hardware });
-  return <div ref={anchor} data-ac-native-achievement-hero-anchor={platform} data-ac-native-achievement-hero-visible={content === null ? undefined : ""}>
+  return <div ref={anchor} data-ac-native-achievement-hero-anchor={platform} data-ac-native-achievement-hero-visible={content === null ? undefined : ""}
+    data-ac-native-achievement-hero-fallback={content === null && fallback !== undefined ? "" : undefined}>
     <style>{style}{NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS}{NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS}{NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS}</style>
-    {content}
+    {content ?? fallback}
   </div>;
 }
 

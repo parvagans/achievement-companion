@@ -28,6 +28,8 @@ EXPECTED_RELEASE_ARCHIVE_NAMES = {
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/__init__.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/http.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/playstation.py",
+  f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/gog_heroic.py",
+  f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/xbox_network.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/diagnostics.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/steam_shortcuts.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/steam_hardware.py",

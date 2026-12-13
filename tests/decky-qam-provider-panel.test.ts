@@ -15,7 +15,8 @@ const loadPanel = () => loadLocalComponent(providerMenu, {
 test("the launcher only shows configured accounts and starts on Add provider for a fresh install", () => {
   const launcher = readFileSync("src/platform/decky/bootstrap.tsx", "utf8");
   assert.match(launcher, /enabledProviders\.filter\(provider => provider\.enabled && provider\.connected\)/u);
-  assert.match(launcher, /\{psnStatus !== "disconnected" && <ProviderLauncherCard[\s\S]*?providerId="playstation"/u);
+  assert.match(launcher, /if \(psnStatus !== "disconnected"\) providerRows\.set\("playstation"/u);
+  assert.match(launcher, /settings\.qamProviderOrder\.flatMap[\s\S]*?orderedProviderRows\.map/u);
   assert.match(launcher, /label=\{t\("qamAddProvider"\)\}\s*preferredFocus=\{noConfiguredProviders\}[\s\S]*?chooseProvider: true/u);
 });
 

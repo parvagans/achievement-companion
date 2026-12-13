@@ -13,7 +13,7 @@ export interface NativeAchievementRow {
 }
 
 export interface NativeAchievementPinTarget {
-  readonly providerId: "steam" | "retroachievements" | "rpcs3" | "shadps4" | "xenia" | "psn";
+  readonly providerId: "steam" | "retroachievements" | "rpcs3" | "shadps4" | "xenia" | "psn" | "xbox-network" | "gog";
   readonly accountId: string;
   readonly gameId: string;
   readonly achievementId: string;

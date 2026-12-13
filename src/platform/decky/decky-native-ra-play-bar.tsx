@@ -8,6 +8,8 @@ import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
 import { openPsnTitleMatch, PsnPlayStationSymbol } from "./providers/playstation/shortcut-controls";
 import type { PsnShortcut } from "./providers/playstation/library";
+import { openXboxNetworkTitleMatch, XboxNetworkSymbol } from "./providers/xbox-network/ui";
+import type { XboxNetworkShortcut } from "./providers/xbox-network/library";
 
 interface PlayBarProps {
   readonly overview?: { readonly appid?: number };
@@ -38,6 +40,7 @@ interface NativeButtonProps extends HTMLAttributes<HTMLDivElement> {
 const SLOT_KEY = "achievement-companion-native-play-bar-achievements";
 const DISC_MATCH_SLOT_KEY = "ac-native-play-bar-disc-match";
 const PSN_MATCH_SLOT_KEY = "ac-native-play-bar-psn-match";
+const XBOX_MATCH_SLOT_KEY = "ac-native-play-bar-xbox-network-match";
 
 export function isNativeRaPlayBarRenderer(value: unknown): value is NativePlayBar {
   if (typeof value !== "object" || value === null) return false;
@@ -66,6 +69,7 @@ export function installNativeRaPlayBarAchievementAction(
   isEligible: (appId: number) => boolean,
   canMatchDisc?: (appId: number) => boolean,
   readPsnMatch?: (appId: number) => PsnShortcut | undefined,
+  readXboxMatch?: (appId: number) => XboxNetworkShortcut | undefined,
 ): Patch | undefined {
   if (!isNativeRaPlayBarRenderer(playBar)) return undefined;
   const rowStyles = createModuleMapping(isGamepadPlayBarStyles).values().next().value;
@@ -73,12 +77,12 @@ export function installNativeRaPlayBarAchievementAction(
   const OverlayAchievements = findModuleExport((value, name) => name === "OverlayAchievements"
     && typeof value === "function") as ComponentType | undefined;
   if (!isGamepadPlayBarStyles(rowStyles) || !isNativeMenuStyles(menuStyles)
-    || (OverlayAchievements === undefined && canMatchDisc === undefined && readPsnMatch === undefined)) return undefined;
+    || (OverlayAchievements === undefined && canMatchDisc === undefined && readPsnMatch === undefined && readXboxMatch === undefined)) return undefined;
 
   const NativeIcon = OverlayAchievements;
   const { MenuButton, MiniAchievements } = menuStyles;
   let dismissDiscMatch: (() => void) | undefined;
-  let dismissPsnMatch: (() => void) | undefined;
+  const dismissAccountMatch = new Map<"psn" | "xbox-network", () => void>();
 
   function PlayBarAchievementButton({ appId, NativeButton }: {
     readonly appId: number;
@@ -135,33 +139,41 @@ export function installNativeRaPlayBarAchievementAction(
     );
   }
 
-  function PlayBarPsnMatchButton({ appId, NativeButton }: {
+  function PlayBarAccountMatchButton({ appId, NativeButton, provider }: {
     readonly appId: number;
     readonly NativeButton: ComponentType<NativeButtonProps & RefAttributes<HTMLDivElement>>;
+    readonly provider: "psn" | "xbox-network";
   }) {
     const button = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => {
-      restoreNativeAchievementJumpReturn(button.current, appId, "play-bar", "psn");
-      return () => dismissPsnMatch?.();
-    }, [appId]);
+      restoreNativeAchievementJumpReturn(button.current, appId, "play-bar", provider);
+      return () => dismissAccountMatch.get(provider)?.();
+    }, [appId, provider]);
+    const playStation = provider === "psn";
+    const label = t(playStation ? "psnTrophies" : "xboxNetworkAchievements");
+    const readMatch = playStation ? readPsnMatch : readXboxMatch;
+    const showMatch = playStation ? openPsnTitleMatch : openXboxNetworkTitleMatch;
     const open = () => {
-      const shortcut = readPsnMatch?.(appId);
-      if (shortcut === undefined || dismissPsnMatch !== undefined) return;
+      const shortcut = readMatch?.(appId);
+      if (shortcut === undefined || dismissAccountMatch.has(provider)) return;
       try {
-        dismissPsnMatch = openPsnTitleMatch(shortcut, () => readPsnMatch?.(appId), () => {
-          dismissPsnMatch = undefined;
+        const dismiss = showMatch(shortcut, () => readMatch?.(appId), () => {
+          dismissAccountMatch.delete(provider);
           requestDeckySteamGamepadFocusAfterMount(button.current);
         }, button.current?.ownerDocument.defaultView ?? undefined);
-      } catch (error) {
-        console.warn("[Achievement Companion] Could not open PlayStation trophies.", error);
+        if (dismiss !== undefined) dismissAccountMatch.set(provider, dismiss);
+      } catch {
+        console.warn("[Achievement Companion] Could not open the account title match.");
       }
     };
-    return <NativeButton ref={button} className={MenuButton} role="button" aria-label={t("psnTrophies")} focusable
-      data-ac-native-psn-match="true" onOKActionDescription={t("psnTrophies")} onActivate={open} onClick={open}>
+    return <NativeButton ref={button} className={MenuButton} role="button" aria-label={label} focusable
+      data-ac-native-psn-match={playStation ? "true" : undefined}
+      data-ac-native-xbox-network-match={playStation ? undefined : "true"}
+      onOKActionDescription={label} onActivate={open} onClick={open}>
       <style>{`
         [data-ac-native-psn-match]:is(.gpfocus,:focus-visible) [data-ac-psn-symbol] { color: #17212c; }
       `}</style>
-      <PsnPlayStationSymbol size={21} />
+      {playStation ? <PsnPlayStationSymbol size={21} /> : <XboxNetworkSymbol size={21} />}
     </NativeButton>;
   }
 
@@ -172,7 +184,8 @@ export function installNativeRaPlayBarAchievementAction(
     const showAchievements = NativeIcon !== undefined && isEligible(appId);
     const showDiscMatch = canMatchDisc?.(appId) === true;
     const showPsnMatch = readPsnMatch?.(appId) !== undefined;
-    if (!showAchievements && !showDiscMatch && !showPsnMatch) return rendered;
+    const showXboxMatch = readXboxMatch?.(appId) !== undefined;
+    if (!showAchievements && !showDiscMatch && !showPsnMatch && !showXboxMatch) return rendered;
     const NativeButton = rendered.type as ComponentType<NativeButtonProps & RefAttributes<HTMLDivElement>>;
 
     return mapNativeChildren(rendered, (node) => {
@@ -183,6 +196,7 @@ export function installNativeRaPlayBarAchievementAction(
       let alreadyHasAchievements = false;
       let alreadyHasDiscMatch = false;
       let alreadyHasPsnMatch = false;
+      let alreadyHasXboxMatch = false;
       mapNativeChildren(children, (child) => {
         const nativeClass = child.props["className"];
         if (String(child.key).endsWith(SLOT_KEY)
@@ -191,6 +205,7 @@ export function installNativeRaPlayBarAchievementAction(
         }
         if (String(child.key).endsWith(DISC_MATCH_SLOT_KEY)) alreadyHasDiscMatch = true;
         if (String(child.key).endsWith(PSN_MATCH_SLOT_KEY)) alreadyHasPsnMatch = true;
+        if (String(child.key).endsWith(XBOX_MATCH_SLOT_KEY)) alreadyHasXboxMatch = true;
         return child;
       });
       const injected: ReactNode[] = [];
@@ -201,7 +216,10 @@ export function installNativeRaPlayBarAchievementAction(
         injected.push(<PlayBarDiscMatchButton key={DISC_MATCH_SLOT_KEY} appId={appId} NativeButton={NativeButton} />);
       }
       if (showPsnMatch && !alreadyHasPsnMatch) {
-        injected.push(<PlayBarPsnMatchButton key={PSN_MATCH_SLOT_KEY} appId={appId} NativeButton={NativeButton} />);
+        injected.push(<PlayBarAccountMatchButton key={PSN_MATCH_SLOT_KEY} appId={appId} NativeButton={NativeButton} provider="psn" />);
+      }
+      if (showXboxMatch && !alreadyHasXboxMatch) {
+        injected.push(<PlayBarAccountMatchButton key={XBOX_MATCH_SLOT_KEY} appId={appId} NativeButton={NativeButton} provider="xbox-network" />);
       }
       if (injected.length === 0) return node;
 
@@ -215,7 +233,7 @@ export function installNativeRaPlayBarAchievementAction(
   patch.unpatch = () => {
     try {
       dismissDiscMatch?.();
-      dismissPsnMatch?.();
+      dismissAccountMatch.forEach(dismiss => dismiss());
     } finally {
       unpatch();
     }

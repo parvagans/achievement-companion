@@ -41,6 +41,7 @@ import {
 import { openNativeSteamAchievements, restoreNativeAchievementJumpReturn } from "./decky-native-achievement-jump";
 import { deckyDiagnosticLogger } from "./decky-diagnostic-logger";
 import { useDeckyPsnPs5LibraryBadge } from "./providers/playstation/library-badge";
+import { useDeckyGogLibraryBadge } from "./providers/gog/library-badge";
 import {
   clearDeckyRpcs3LibraryBadgeFocus,
   useDeckyRpcs3LibraryBadge,
@@ -867,6 +868,7 @@ const localBadgeNavigation = {
   shadps4: { label: "shadPS4" },
   ps5: { label: "PS5" },
   xenia: { label: "Xenia" },
+  gog: { label: "GOG" },
 } as const;
 
 function useDeckyGamePageAchievementBadgeActivation(
@@ -961,9 +963,11 @@ function DeckyGamePageAchievementRouteBadgeEnabled({
   const xeniaBadge = useDeckyXeniaLibraryBadge(appId);
   const shadPs4Badge = useDeckyShadPs4LibraryBadge(appId);
   const ps5Badge = useDeckyPsnPs5LibraryBadge(appId);
-  const localBadge = rpcs3Badge ?? xeniaBadge ?? shadPs4Badge ?? ps5Badge;
+  const gogBadge = useDeckyGogLibraryBadge(appId);
+  const localBadge = rpcs3Badge ?? xeniaBadge ?? shadPs4Badge ?? ps5Badge ?? gogBadge;
   const localProvider = rpcs3Badge !== undefined ? "rpcs3"
-    : xeniaBadge !== undefined ? "xenia" : shadPs4Badge !== undefined ? "shadps4" : ps5Badge !== undefined ? "ps5" : undefined;
+    : xeniaBadge !== undefined ? "xenia" : shadPs4Badge !== undefined ? "shadps4"
+      : ps5Badge !== undefined ? "ps5" : gogBadge !== undefined ? "gog" : undefined;
   const summary = useGamePageAchievementSummary(localProvider !== undefined ? undefined : appId);
   const badgeCompletionStatus = resolveDeckyGamePageAchievementBadgeCompletionStatus(summary);
   const locale = readNativeSteamLocale();
@@ -1016,7 +1020,7 @@ function DeckyGamePageAchievementRouteBadgeEnabled({
       platformLabel: presentation === undefined || presentation.variant === "loading" ? undefined
         : presentation.provider === "retroachievements" ? "RetroAchievements"
           : presentation.provider === "steam" || presentation.provider === undefined ? "Steam"
-            : presentation.provider === "ps5" ? localBadgeNavigation.ps5.label
+            : presentation.provider === "ps5" || presentation.provider === "gog" ? localBadgeNavigation[presentation.provider].label
             : t("localEmulator", { name: localBadgeNavigation[presentation.provider].label }),
       iconUrl,
       rendered: presentation !== undefined && iconUrl !== undefined,
