@@ -957,7 +957,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         hideGlobalStats: (appId, viewer) => {
           if (disposed || viewer !== currentSteamViewer()) return false;
           const provider = runningAchievements.get(appId)?.local?.provider;
-          return provider !== undefined && !localTrophyProviders[provider].adapter.includeGlobalPercentages;
+          return provider !== undefined && localTrophyProviders[provider].adapter.includeGlobalPercentages !== true;
         },
         readProjection: (appId, viewer) => viewer === runtime.friendStore?.currentUserSteamID?.ConvertTo64BitString?.()
           ? readRunningProjection(appId) : undefined,

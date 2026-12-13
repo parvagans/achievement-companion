@@ -220,6 +220,10 @@ def _achievement(row: dict, title_id: str, legacy: bool) -> dict | None:
     artwork = next((url for asset in media if isinstance(asset, dict)
                     and (url := _url(asset.get("url")))), None) if isinstance(media, list) else None
     unlocked_at = _date(progression.get("timeUnlocked"))
+  rarity = row.get("rarity")
+  rate = rarity.get("currentPercentage") if isinstance(rarity, dict) else None
+  if type(rate) in (int, float) and 0 <= rate <= 100:
+    item["rarityPercent"] = rate
   if gamerscore is not None:
     item["gamerscore"] = gamerscore
   if artwork:

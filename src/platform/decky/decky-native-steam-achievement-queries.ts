@@ -64,7 +64,7 @@ export interface NativeSteamAchievementQueryAdapter {
   readonly key: (row: NativeSteamAchievement, groupId?: number) => number | undefined;
   readonly achievedIcon: (row: NativeSteamAchievement) => string;
   readonly unachievedIcon: (row: NativeSteamAchievement) => string;
-  readonly includeGlobalPercentages: boolean;
+  readonly includeGlobalPercentages: boolean | "when-present";
 }
 
 const retroAchievementsQueryAdapter: NativeSteamAchievementQueryAdapter = {
@@ -98,6 +98,10 @@ export function buildAchievementQueries(
     internal_key: keys[index], unlocked: row.bAchieved, unlock_time: row.rtUnlocked,
   }]));
 
+  const percentages = adapter.includeGlobalPercentages === false ? {} : Object.fromEntries(rows.flatMap(({ row }, index) =>
+    row.flAchieved === undefined ? [] : [[keys[index], row.flAchieved]]));
+  const includeGlobalPercentages = adapter.includeGlobalPercentages === true
+    || (adapter.includeGlobalPercentages === "when-present" && Object.keys(percentages).length > 0);
   const entries: QueryEntry[] = [
     { queryKey: ["achievements", appId, "schema"], value: {
       appid: appId,
@@ -108,10 +112,9 @@ export function buildAchievementQueries(
       })),
       schema_hash: 0, schema_version: 0,
     } },
-    ...(adapter.includeGlobalPercentages ? [{
+    ...(includeGlobalPercentages ? [{
       queryKey: ["achievements", appId, "globalpercentages"] as const,
-      value: { percentages: Object.fromEntries(rows.flatMap(({ row }, index) =>
-        row.flAchieved === undefined ? [] : [[keys[index], row.flAchieved]])) },
+      value: { percentages },
     }] : []),
     { queryKey: ["achievements", appId, "user_achievements", viewer], value: {
       appid: appId, steamid: viewer, achievements: progress,

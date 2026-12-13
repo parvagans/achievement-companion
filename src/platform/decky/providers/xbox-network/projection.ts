@@ -148,6 +148,9 @@ function projectAchievement(input: unknown, titleId: string) {
     ...(!hiddenWhileLocked && gamerscore !== undefined ? { xboxNetworkScore: { gamerscore, description } } : {}),
     strImage: hiddenWhileLocked ? NATIVE_HIDDEN_ACHIEVEMENT_ICON : image ?? "",
     bAchieved: unlocked,
+    ...(!hiddenWhileLocked && typeof record["rarityPercent"] === "number" && Number.isFinite(record["rarityPercent"])
+      && record["rarityPercent"] >= 0 && record["rarityPercent"] <= 100
+      ? { flAchieved: record["rarityPercent"] } : {}),
     bHidden: hidden,
     rtUnlocked: unlocked ? wholeNumber(record["unlockedAt"], uint32Max) ?? 0 : 0,
     flMinProgress: 0,
@@ -201,5 +204,5 @@ export const xboxNetworkQueryAdapter: NativeSteamAchievementQueryAdapter = {
   },
   achievedIcon: row => row.strImage,
   unachievedIcon: row => row.bHidden ? NATIVE_HIDDEN_ACHIEVEMENT_ICON : row.strImage,
-  includeGlobalPercentages: false,
+  includeGlobalPercentages: "when-present",
 };

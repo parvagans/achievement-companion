@@ -139,9 +139,27 @@ function NativeYourStuffAchievement({ control, appId, id, row, resolveTarget }: 
     event?.stopPropagation?.();
     openNativeSteamAchievements({ appId, targetId: id, origin: origin.current, surface: "your-stuff", originKey: id });
   };
-  const tile = cloneElement(control, { ref, onActivate: open, onClick: open });
+  const artwork = mapNativeChildren(control.props["children"] as ReactNode, (node) => {
+    const unlocked = node.props["unlocked"];
+    if (node.props["achievement"] !== row || typeof unlocked !== "boolean") return node;
+    const rate = node.props["globalUnlockPercentage"] ?? (row as { flAchieved?: unknown }).flAchieved;
+    const rare = unlocked && typeof rate === "number" && rate >= 0 && rate < 10;
+    const existing = typeof node.props["className"] === "string" ? node.props["className"] : "";
+    const className = `${existing} ac-your-stuff-art${unlocked ? "" : " ac-your-stuff-art--locked"}${rare ? " ac-your-stuff-art--rare" : ""}`.trim();
+    return cloneElement(node, { className });
+  });
+  const tile = cloneElement(control, { ref, onActivate: open, onClick: open }, artwork);
   return lockedAchievement(row) ? withPinControl(tile, resolveTarget, appId, row) : tile;
 }
+
+const yourStuffArtStyles = `
+.ac-your-stuff-art { flex-shrink: 0; }
+.ac-your-stuff-art > img { object-fit: contain; }
+.ac-your-stuff-art--locked > img { filter: grayscale(1); }
+.ac-your-stuff-art--rare > img {
+  box-shadow: 0 0 2px 1px rgba(255,184,78,.6), 0 0 16px 1px rgba(255,184,78,.4);
+}
+`;
 
 function createNativeYourStuffCarouselWrapper(resolveTarget: ResolvePinTarget) {
   const wrapTile = wrapNativeRenderer((rendered, props) => {
@@ -154,9 +172,12 @@ function createNativeYourStuffCarouselWrapper(resolveTarget: ResolvePinTarget) {
       && (rendered.props["focusable"] === true || typeof rendered.props["onClick"] === "function")
       ? <NativeYourStuffAchievement appId={appId} control={rendered} id={id} row={row} resolveTarget={resolveTarget} /> : rendered;
   });
-  return wrapNativeRenderer((rendered) => mapNativeChildren(rendered, (node) =>
-    typeof node.props["onFocus"] === "function" && typeof node.props["detailed"] === "boolean" && node.props["achievement"] != null
-      ? wrapTile(node) : node));
+  return wrapNativeRenderer((rendered) => <>
+    {mapNativeChildren(rendered, (node) =>
+      typeof node.props["onFocus"] === "function" && typeof node.props["detailed"] === "boolean" && node.props["achievement"] != null
+        ? wrapTile(node) : node)}
+    <style>{yourStuffArtStyles}</style>
+  </>);
 }
 
 export function installNativeYourStuffAchievementActions(
