@@ -3,6 +3,7 @@ import test from "node:test";
 import { cloneElement, createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { loadLocalComponent } from "./helpers/render-decky-component";
+import { readNativeAchievementArtworkUnlocked } from "../src/platform/decky/decky-native-achievement-list-artwork";
 import { nativeRaPinSetter } from "../src/platform/decky/decky-native-achievement-navigation-node";
 
 const locked = { strID: "ra:12", bAchieved: false, flAchieved: 4 };
@@ -129,6 +130,16 @@ test("Your Stuff keeps art square and applies gold only to unlocked achievements
   assert.match(markup, /class="steam-art ac-your-stuff-art"><img alt="psn:boundary"/u);
   assert.match(markup, /flex-shrink: 0/u);
   patch.unpatch();
+});
+
+test("native artwork uses Steam’s own lock state and ignores unrelated row icons", () => {
+  const imageWithParent = (memoizedProps: unknown) => ({
+    __reactFiber$test: { return: { memoizedProps } },
+  }) as unknown as HTMLImageElement;
+  assert.equal(readNativeAchievementArtworkUnlocked(imageWithParent({ achievement: { api_name: "gog:1" }, unlocked: false })), false);
+  assert.equal(readNativeAchievementArtworkUnlocked(imageWithParent({ achievement: { strID: "ra:13" }, unlocked: true })), true);
+  assert.equal(readNativeAchievementArtworkUnlocked(imageWithParent({ achievement: { api_name: "psn:2" } })), undefined);
+  assert.equal(readNativeAchievementArtworkUnlocked(imageWithParent({ unlocked: false })), undefined);
 });
 
 test("native rows use the Y fallback only outside Steam's own pin panel", () => {

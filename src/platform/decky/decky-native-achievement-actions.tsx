@@ -154,7 +154,7 @@ function NativeYourStuffAchievement({ control, appId, id, row, resolveTarget }: 
 
 const yourStuffArtStyles = `
 .ac-your-stuff-art { flex-shrink: 0; }
-.ac-your-stuff-art > img { object-fit: contain; }
+.ac-your-stuff-art > img { object-fit: cover; }
 .ac-your-stuff-art--locked > img { filter: grayscale(1); }
 .ac-your-stuff-art--rare > img {
   box-shadow: 0 0 2px 1px rgba(255,184,78,.6), 0 0 16px 1px rgba(255,184,78,.4);
