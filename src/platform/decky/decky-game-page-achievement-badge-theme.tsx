@@ -10,6 +10,7 @@ import ps3IconUrl from "./assets/achievement-badge/ps3.svg";
 import ps4IconUrl from "./assets/achievement-badge/ps4.svg";
 import ps5IconUrl from "./assets/achievement-badge/ps5.svg";
 import gogIconUrl from "./assets/achievement-badge/gog.svg";
+import { XBOX_NETWORK_SYMBOL_URL } from "./providers/xbox-network/symbol";
 import xbox360IconUrl from "./assets/achievement-badge/xbox-360.svg";
 import { DeckyGameStatusIcon } from "./decky-game-status-icon";
 import { badgeStatusTextSlotStyle, DeckyGamePageBadgeStatusText } from "./decky-game-page-achievement-badge-status-text";
@@ -60,6 +61,7 @@ export function resolveDeckyGamePageAchievementBadgeProviderIconUrl(
   if (provider === "ps5") return ps5IconUrl;
   if (provider === "gog") return gogIconUrl;
   if (provider === "xenia") return xbox360IconUrl;
+  if (provider === "xbox-network") return XBOX_NETWORK_SYMBOL_URL;
   return provider === "steam" ? steamIconUrl : RETROACHIEVEMENTS_PROVIDER_ICON_SRC;
 }
 
