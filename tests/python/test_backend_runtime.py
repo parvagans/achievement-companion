@@ -246,7 +246,7 @@ class BackendRuntimeTests(unittest.TestCase):
 
         def blocking_request_json(**kwargs: object) -> dict[str, object]:
           started.set()
-          if not release.wait(timeout=1):
+          if not release.wait(timeout=5):
             raise TimeoutError("Provider mock was not released while the event loop ran.")
           if kwargs.get("path") == "ISteamUser/GetPlayerSummaries/v2/":
             return {"response": {"players": [{"steamid": "76561198000000000"}]}}
@@ -255,7 +255,7 @@ class BackendRuntimeTests(unittest.TestCase):
         def blocking_rom_hash(app_id: str, console_id: int) -> dict[str, str]:
           self.assertEqual(console_id, 18)
           started.set()
-          if not release.wait(timeout=1):
+          if not release.wait(timeout=5):
             raise TimeoutError("ROM hash mock was not released while the event loop ran.")
           return {"appId": app_id}
 
@@ -271,11 +271,10 @@ class BackendRuntimeTests(unittest.TestCase):
         async def exercise() -> tuple[object, bool]:
           task = asyncio.create_task(getattr(module.Plugin(), method_name)(payload))
           try:
-            await asyncio.sleep(0.05)
-            responsive = started.is_set() and not task.done()
+            responsive = await asyncio.to_thread(started.wait, 3) and not task.done()
           finally:
             release.set()
-          return await asyncio.wait_for(task, timeout=1), responsive
+          return await asyncio.wait_for(task, timeout=3), responsive
 
         result, responsive = asyncio.run(exercise())
         self.assertTrue(responsive)

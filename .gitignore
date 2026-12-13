@@ -1,12 +1,15 @@
 # Dependencies
 node_modules/
+.pnpm-store/
 
 # Build output
 dist/
 .tmp/
 bin/ac-rhash
+backend/out/
 *.tsbuildinfo
 defaults/THIRD_PARTY_NOTICES.md
+defaults/licenses/
 
 # Release artifacts
 release/
