@@ -18,7 +18,7 @@
       "emulation",
       "steam deck"
     ],
-    "description": "Browse Steam, RetroAchievements, Xbox Network, PlayStation Network, and GOG via Heroic in Quick Access. View achievements in Steam’s native achievement views and customize in-game emulator toasts. Available in five languages.",
+    "description": "Track achievements and trophies in Steam Game Mode with Achievement Companion, a Decky plugin for Steam Deck and Steam Machine. Supports Steam, RetroAchievements, PSN, Xbox Network, GOG via Heroic, and local emulators, with native achievement views and custom emulator toasts.",
     "image": "https://raw.githubusercontent.com/parvagans/achievement-companion/main/docs/screenshots/readme/native-xenia-mw2-your-stuff.png"
   },
   "flags": []
