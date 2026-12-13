@@ -1,3 +1,7 @@
 # Preserve fingerprinted SVG bytes across Windows and Linux checkouts.
 src/platform/decky/assets/*.svg -text
 src/platform/decky/assets/achievement-badge/*.svg -text
+
+# Decky builds and runs these entry points on Linux.
+*.sh text eol=lf
+bin/ac-* text eol=lf
