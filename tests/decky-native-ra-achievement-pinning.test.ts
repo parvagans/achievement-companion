@@ -369,7 +369,7 @@ test("the overlay keeps Hidden inside the native toolbar with or without the glo
   for (const showToolbarStats of [true, false]) {
     const f = fixture({ overlay: true, consoleStats: true, hiddenControl: true, consoleProvider: "rpcs3", showToolbarStats });
     f.render({ appId: 8 });
-    assert.match(f.markup(), /<header><span>Console summary<\/span><\/header>/u);
+    assert.match(f.markup(), /<header><span data-ac-native-list-artwork-anchor="" hidden=""><\/span><style>[\s\S]*?<\/style><span>Console summary<\/span><\/header>/u);
     assert.match(f.markup(), /data-fixture-toolbar-left="">.*Pin Achievements.*Hidden trophies<\/button><\/div><input placeholder="Search"/u);
     assert.equal(f.markup().includes("#Achievements_Toolbar_ShowGlobalStats"), showToolbarStats);
     f.render({ appId: 8, viewer: "friend" });
