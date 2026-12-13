@@ -176,7 +176,7 @@ test("native Steam language preference persists and overrides the host on an exi
 
   assert.equal(await saveDeckySettings({ ...readDeckySettings(), nativeSteamLanguage: "pl" }), true);
   assert.equal(nativeSteamText("qamBadgeSize"), "Rozmiar odznaki");
-  assert.equal(nativeSteamText("qamCheckUpdates"), "Sprawdź aktualizacje");
+  assert.equal(nativeSteamText("qamLanguage"), polish.qamLanguage);
   assert.equal(formatQamDuration(4, "week"), "4 tygodnie");
   assert.equal(formatQamDuration(12, "week"), "12 tygodni");
 
@@ -185,6 +185,6 @@ test("native Steam language preference persists and overrides the host on an exi
   assert.equal(await saveDeckySettings({ ...readDeckySettings(), nativeSteamLanguage: "auto" }), true);
   assert.equal(readNativeSteamLocale(host("pl-PL")), "pl");
   assert.equal(readNativeSteamLocale(), "en");
-  assert.equal(nativeSteamText("qamCheckUpdates"), "Check for Updates");
+  assert.equal(nativeSteamText("qamLanguage"), english.qamLanguage);
   assert.equal(parseAchievementCompanionSettings('{"nativeSteamLanguage":"invalid"}').nativeSteamLanguage, "auto");
 });

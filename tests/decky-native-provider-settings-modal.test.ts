@@ -344,10 +344,8 @@ function settingsHarness({ showFails = false } = {}) {
     "./decky-compact-dropdown-popup-guard": { useDeckyCompactDropdownPopupGuard: () => undefined },
     "./decky-settings": { useDeckySettings: () => DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS },
     "./decky-emulator-toast-settings": { DeckyEmulatorToastSettings: () => createElement("div", null, "Toast options") },
-    "./decky-achievement-clips-menu": {},
     "./decky-appearance-settings-row": { DeckyAppearanceSettingsRow: Panel },
     "./decky-reset-appearance-button": { DeckyResetAppearanceButton: () => createElement("div", null, "Reset appearance") },
-    "./decky-update-settings-panel": { DeckyUpdateSettingsPanel: () => createElement("div", null, "Update options") },
     "./decky-native-provider-menu-button": {},
     "./decky-game-page-achievement-badge-colors": {},
   }).exports;
@@ -509,22 +507,20 @@ test("Provider order moves visible providers and Back restores the selected sett
 
 test("Plugin Settings uses the same native horizontal tabs and vertical scroll group", () => {
   const harness = settingsHarness();
-  harness.loadPlugin().openDeckyPluginSettingsModal({ initialSection: "updates", onClose: () => harness.calls.push("restore focus") });
+  harness.loadPlugin().openDeckyPluginSettingsModal({ initialSection: "language", onClose: () => harness.calls.push("restore focus") });
   const popup = harness.shown()!;
-  const updates = harness.render(popup);
+  const language = harness.render(popup);
   assert.equal(popup.props.strTitle, "Plugin Settings");
-  assert.match(updates, /role="tablist" data-native-focus-flow="left-right"/u);
-  assert.match(updates, /data-native-scroll-flow="column"/u);
-  assert.match(updates, /Update options/u);
-  assert.deepEqual(harness.buttons.filter(({ selected }) => selected).map(({ label }) => label), ["Updates"]);
-  assert.deepEqual(harness.buttons.filter(({ preferredFocus }) => preferredFocus).map(({ label }) => label), ["Updates"]);
-  assert.equal(harness.buttons.length, 5);
+  assert.match(language, /role="tablist" data-native-focus-flow="left-right"/u);
+  assert.match(language, /data-native-scroll-flow="column"/u);
+  assert.deepEqual(harness.buttons.filter(({ selected }) => selected).map(({ label }) => label), ["Language"]);
+  assert.deepEqual(harness.buttons.filter(({ preferredFocus }) => preferredFocus).map(({ label }) => label), ["Language"]);
+  assert.equal(harness.buttons.length, 4);
   assert.ok(harness.buttons.every(({ focusable }) => focusable));
 
   harness.buttons.find(({ label }) => label === "Notifications")!.onClick();
   const notifications = harness.render(popup);
   assert.match(notifications, /Toast options/u);
-  assert.doesNotMatch(notifications, /Update options/u);
   assert.deepEqual(harness.buttons.filter(({ preferredFocus }) => preferredFocus).map(({ label }) => label), ["Notifications"]);
   harness.nativeConfirm()!.onCancel();
   assert.deepEqual(harness.calls, ["preserve", "unregister", "close", "release", "restore focus"]);

@@ -4,10 +4,6 @@ import { getDeckyCompactParentDestination, readDeckyCompactNavigation, setDeckyC
 import { openDeckyNativeProviderSettingsModal } from "./decky-native-provider-settings-modal";
 import { openDeckyPluginSettingsModal } from "./decky-plugin-settings-modal";
 
-export function openDeckyUpdatesFromNotification(): void {
-  openDeckyPluginSettingsModal({ initialSection: "updates" });
-}
-
 export function createDeckyNavigationPort(): NavigationPort {
   return {
     go({ view, providerId, gameId, achievementId }) {

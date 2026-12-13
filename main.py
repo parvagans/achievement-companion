@@ -17,7 +17,6 @@ if _PLUGIN_PY_MODULES_DIR_TEXT not in sys.path:
   sys.path.insert(0, _PLUGIN_PY_MODULES_DIR_TEXT)
 
 import decky
-from backend.achievement_clip_export import compose_clip_export, prepare_clip_export
 from backend.credentials import CredentialTransaction
 from backend.disc_matches import DiscMatchStore, get_disc_shortcut, probe_disc
 from backend.gog_heroic import load_gog_library, load_gog_shortcut_achievements
@@ -67,9 +66,6 @@ from backend.storage import build_corrupt_backup_path as _build_corrupt_backup_p
 from backend.storage import quarantine_corrupt_json_file as _quarantine_corrupt_json_file
 from backend.storage import read_json_file as _read_json_file
 from backend.storage import write_json_file as _write_json_file
-from backend.update import cleanup_prepared_update_artifacts as _cleanup_prepared_update_artifacts
-from backend.update import prepare_update_artifact as _prepare_update_artifact
-from backend.update import fetch_update_manifest as _fetch_update_manifest
 from backend.version import get_application_version as _get_application_version
 
 SETTINGS_PATH = Path(decky.DECKY_PLUGIN_SETTINGS_DIR)
@@ -301,30 +297,6 @@ class Plugin:
   async def get_native_steam_hardware(self) -> SteamHardware:
     return get_steam_hardware()
 
-  async def prepare_achievement_clip_export(self, directory: str) -> str | None:
-    if getattr(self, "_achievement_clip_export", None) is not None:
-      return None
-    stage = prepare_clip_export(directory)
-    self._achievement_clip_export = stage
-    return stage.name if stage is not None else None
-
-  async def finish_achievement_clip_export(self, job: str, name: str, png: str, start_ms: int, end_ms: int) -> bool:
-    stage = getattr(self, "_achievement_clip_export", None)
-    if stage is None or stage.name != job or getattr(self, "_achievement_clip_composing", False):
-      return False
-    self._achievement_clip_composing = True
-    try:
-      return await asyncio.to_thread(compose_clip_export, Path(stage.name), name, png, start_ms, end_ms)
-    finally:
-      self._achievement_clip_composing = False
-      await self.cancel_achievement_clip_export(job)
-
-  async def cancel_achievement_clip_export(self, job: str) -> None:
-    stage = getattr(self, "_achievement_clip_export", None)
-    if stage is not None and stage.name == job and not getattr(self, "_achievement_clip_composing", False):
-      self._achievement_clip_export = None
-      stage.cleanup()
-
   async def playstation_network(self, payload: dict[str, Any]) -> dict[str, Any]:
     service = getattr(self, "_playstation_network", None)
     if service is None:
@@ -412,13 +384,7 @@ class Plugin:
         except BaseException as error:
           failures.append(error)
           _log("error", "Achievement Companion shutdown step failed", resource=attribute)
-    try:
-      _cleanup_prepared_update_artifacts()
-      stage = getattr(self, "_achievement_clip_export", None)
-      if stage is not None:
-        await self.cancel_achievement_clip_export(stage.name)
-    finally:
-      _log("info", "Achievement Companion backend unloaded")
+    _log("info", "Achievement Companion backend unloaded")
     if failures:
       raise failures[0]
 
@@ -427,19 +393,6 @@ class Plugin:
 
   async def get_plugin_version(self) -> str:
     return _get_application_version(_PLUGIN_DIR)
-
-  async def fetch_update_manifest(self) -> dict[str, Any]:
-    return await asyncio.to_thread(
-      _fetch_update_manifest,
-      ssl_context=_get_backend_http_ssl_context(),
-    )
-
-  async def prepare_update_artifact(self, payload: dict[str, Any]) -> dict[str, str]:
-    return await asyncio.to_thread(
-      _prepare_update_artifact,
-      payload,
-      ssl_context=_get_backend_http_ssl_context(),
-    )
 
   async def get_provider_configs(self) -> dict[str, Any]:
     stored, secret = _load_credentials("retroAchievements")

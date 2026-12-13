@@ -17,8 +17,6 @@
     "package:release": "node scripts/version/check-version.mjs && python scripts/package_release.py",
     "check:release": "python scripts/check_release_artifact.py",
     "release:prepare": "node scripts/prepare-release.mjs",
-    "update:test:prepare": "node scripts/update/prepare-local-update.mjs",
-    "update:test:serve": "node scripts/update/serve-local-update.mjs",
     "test": "node scripts/run-tests.mjs",
     "test:node": "node scripts/run-tests.mjs --node-only",
     "test:python": "node scripts/run-tests.mjs --python-only"

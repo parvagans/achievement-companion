@@ -2446,7 +2446,7 @@ test("compact provider menu opens native plugin settings and retains native cont
   const providerMenuRow = readFileSync("src/platform/decky/decky-qam-provider-menu-row.tsx", "utf8");
   assert.match(providerMenuRow, /data-ac-qam-menu-divider role="separator" aria-orientation="horizontal"/u);
   assert.match(providerMenuRow, /aria-expanded=\{expanded\}/u);
-  assert.match(source, /<DeckyModalTabs label=\{t\("qamPluginSettings"\)\}[\s\S]*<DeckyModalScroll key=\{section\} kind="plugin-settings">[\s\S]*<DeckyUpdateSettingsPanel compact native/u);
+  assert.match(source, /<DeckyModalTabs label=\{t\("qamPluginSettings"\)\}[\s\S]*<DeckyModalScroll key=\{section\} kind="plugin-settings">/u);
   const themeDropdownSource = source.slice(source.indexOf("function ThemeDropdown"), source.indexOf("function getGamePageBadgeLabelStyle"));
   assert.doesNotMatch(themeDropdownSource, /description=/u);
   assert.match(themeDropdownSource, /childrenContainerWidth="max"/u);

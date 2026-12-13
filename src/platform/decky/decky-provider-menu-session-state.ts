@@ -2,17 +2,7 @@ let pluginSettingsExpanded = false;
 let themeSettingsExpanded = false;
 let gamePageBadgeSettingsExpanded = false;
 let emulatorToastSettingsExpanded = false;
-let achievementClipSettingsExpanded = false;
 let languageSettingsExpanded = false;
-let updatesExpanded = false;
-
-export function readDeckyUpdatesExpanded(): boolean {
-  return updatesExpanded;
-}
-
-export function writeDeckyUpdatesExpanded(expanded: boolean): void {
-  updatesExpanded = expanded;
-}
 
 export function readDeckyPluginSettingsExpanded(): boolean {
   return pluginSettingsExpanded;
@@ -47,14 +37,6 @@ export function writeDeckyEmulatorToastSettingsExpanded(expanded: boolean): void
   emulatorToastSettingsExpanded = expanded;
 }
 
-export function readDeckyAchievementClipSettingsExpanded(): boolean {
-  return achievementClipSettingsExpanded;
-}
-
-export function writeDeckyAchievementClipSettingsExpanded(expanded: boolean): void {
-  achievementClipSettingsExpanded = expanded;
-}
-
 export function readDeckyLanguageSettingsExpanded(): boolean {
   return languageSettingsExpanded;
 }
@@ -65,11 +47,9 @@ export function writeDeckyLanguageSettingsExpanded(expanded: boolean): void {
 
 /** A genuinely new compact session starts with optional settings collapsed. */
 export function resetDeckyProviderMenuSessionState(): void {
-  updatesExpanded = false;
   pluginSettingsExpanded = false;
   themeSettingsExpanded = false;
   gamePageBadgeSettingsExpanded = false;
   emulatorToastSettingsExpanded = false;
-  achievementClipSettingsExpanded = false;
   languageSettingsExpanded = false;
 }

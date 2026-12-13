@@ -19,7 +19,6 @@ import {
   PanelSectionRow,
 } from "@decky/ui";
 import {
-  ACHIEVEMENT_CLIPS_AVAILABLE,
   type AchievementCompanionTheme,
   type QamProviderId,
 } from "@core/settings";
@@ -70,7 +69,6 @@ import { shouldRefreshDashboardOnEntry } from "./dashboard-refresh";
 import { useRetroAchievementsConnectionState } from "./providers/retroachievements/connection";
 import { useSteamConnectionState } from "./providers/steam/connection";
 import { readDeckySettings, useDeckySettings } from "./decky-settings";
-import { DeckyAchievementClipsButton, DeckyAchievementClipSettings } from "./decky-achievement-clips-menu";
 import { nativeSteamText as t } from "./native-localization";
 import {
   DeckyCompactPillActionGroup,
@@ -1370,14 +1368,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                             strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>}
                         />
                       </DeckyQamProviderGroup>
-                      {nativeProviderMenu ? (ACHIEVEMENT_CLIPS_AVAILABLE && <DeckyAchievementClipsButton native />) : <>
-                        {ACHIEVEMENT_CLIPS_AVAILABLE && <>
-                          <DeckyQamMenuDivider />
-                          <DeckyQamProviderGroup label={t("clipsTitle")} palette={settings.theme}>
-                            <DeckyAchievementClipsButton />
-                            <DeckyAchievementClipSettings preferences={settings.achievementClips} />
-                          </DeckyQamProviderGroup>
-                        </>}
+                      {!nativeProviderMenu && <>
                         <DeckyQamMenuDivider />
                         <DeckyQamProviderGroup label={t("qamSettings")} palette={settings.theme}>
                           <ProviderLauncherCard

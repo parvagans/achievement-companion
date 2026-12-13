@@ -23,7 +23,6 @@ export function formatRecentActivityInterval(interval: RecentActivityInterval): 
 }
 
 export type CompletionProgressFilter = "all" | "unfinished" | "beaten" | "mastered";
-export type UpdateSourceKind = "production" | "local";
 export type RetroAchievementsAchievementMode = "hardcore" | "softcore" | "both";
 export const GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS = ["focus", "always", "hidden"] as const;
 export type GamePageUpNextPreview = (typeof GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS)[number];
@@ -32,20 +31,6 @@ export const NATIVE_STEAM_LANGUAGE_OPTIONS = ["auto", "en", "de", "es", "pl", "r
 export type NativeSteamLanguage = (typeof NATIVE_STEAM_LANGUAGE_OPTIONS)[number];
 export const EMULATOR_TOAST_MODES = ["off", "ac", "steam"] as const;
 export type EmulatorToastMode = (typeof EMULATOR_TOAST_MODES)[number];
-// Keep the preview hidden and capture suspended while the recorder is being redesigned.
-export const ACHIEVEMENT_CLIPS_AVAILABLE = false;
-export const ACHIEVEMENT_CLIP_MODES = ["off", "all", "completion"] as const;
-export const ACHIEVEMENT_CLIP_BEFORE_SECONDS = [10, 20, 30, 45, 60] as const;
-export const ACHIEVEMENT_CLIP_AFTER_SECONDS = [0, 5, 10, 15] as const;
-export const ACHIEVEMENT_CLIP_STORAGE_MB = [512, 1024, 2048, 4096] as const;
-export interface AchievementClipPreferences {
-  readonly mode: (typeof ACHIEVEMENT_CLIP_MODES)[number];
-  readonly beforeSeconds: (typeof ACHIEVEMENT_CLIP_BEFORE_SECONDS)[number];
-  readonly afterSeconds: (typeof ACHIEVEMENT_CLIP_AFTER_SECONDS)[number];
-  readonly storageMb: (typeof ACHIEVEMENT_CLIP_STORAGE_MB)[number];
-}
-const defaultAchievementClips: AchievementClipPreferences = { mode: "off", beforeSeconds: 20, afterSeconds: 5, storageMb: 1024 };
-
 export const EMULATOR_TOAST_SOUNDS = ["default", "chime", "custom", "silent"] as const;
 export type EmulatorToastSound = (typeof EMULATOR_TOAST_SOUNDS)[number];
 export const ACHIEVEMENT_COMPANION_THEME_OPTIONS = [
@@ -149,7 +134,6 @@ export interface AchievementCompanionSettings {
   readonly nativeSteamLanguage: NativeSteamLanguage;
   readonly qamProviderOrder: readonly QamProviderId[];
   readonly emulatorToastMode: EmulatorToastMode;
-  readonly achievementClips: AchievementClipPreferences;
   readonly allowShadPs4NotificationMute: boolean;
   readonly emulatorToastByConsole: Readonly<Record<EmulatorToastConsole, EmulatorToastPreferences>>;
   readonly recentAchievementsCount: AchievementCompanionCount;
@@ -167,11 +151,6 @@ export interface AchievementCompanionSettings {
   readonly steamHuntersPersonalDataEnabled: boolean;
   readonly retroAchievementsCompactActivityCalendarWeeks: ActivityCalendarWeeks;
   readonly retroAchievementsAchievementMode: RetroAchievementsAchievementMode;
-  readonly automaticUpdateChecks: boolean;
-  readonly updateSource: UpdateSourceKind;
-  readonly localUpdateManifestUrl: string;
-  readonly lastUpdateCheckedAt?: number;
-  readonly lastNotifiedUpdateVersion?: string;
 }
 
 export const DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS: AchievementCompanionSettings = {
@@ -179,7 +158,6 @@ export const DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS: AchievementCompanionSetting
   nativeSteamLanguage: "auto",
   qamProviderOrder: DEFAULT_QAM_PROVIDER_ORDER,
   emulatorToastMode: "off",
-  achievementClips: defaultAchievementClips,
   allowShadPs4NotificationMute: false,
   emulatorToastByConsole: {
     xenia: defaultEmulatorToastPreferences, rpcs3: defaultEmulatorToastPreferences, shadps4: defaultEmulatorToastPreferences,
@@ -200,9 +178,6 @@ export const DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS: AchievementCompanionSetting
   steamHuntersPersonalDataEnabled: true,
   retroAchievementsCompactActivityCalendarWeeks: 8,
   retroAchievementsAchievementMode: "both",
-  automaticUpdateChecks: true,
-  updateSource: "production",
-  localUpdateManifestUrl: "",
 };
 
 export const APPEARANCE_SETTING_KEYS = [
@@ -252,16 +227,8 @@ function normalizeCompletionProgressFilter(
     : fallback;
 }
 
-function normalizeUpdateSource(value: unknown): UpdateSourceKind {
-  return value === "local" ? "local" : "production";
-}
-
 function normalizeRetroAchievementsAchievementMode(value: unknown): RetroAchievementsAchievementMode {
   return value === "hardcore" || value === "softcore" ? value : "both";
-}
-
-function normalizeOptionalTimestamp(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
 function normalizeOptionalString(value: unknown): string | undefined {
@@ -347,10 +314,7 @@ export function normalizeAchievementCompanionSettings(
     return DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS;
   }
 
-  const lastUpdateCheckedAt = normalizeOptionalTimestamp(value["lastUpdateCheckedAt"]);
-  const lastNotifiedUpdateVersion = normalizeOptionalString(value["lastNotifiedUpdateVersion"]);
   const consoleToasts = value["emulatorToastByConsole"];
-  const clips = isRecord(value["achievementClips"]) ? value["achievementClips"] : {};
   const legacyToast = normalizeEmulatorToastPreferences({
     sound: value["emulatorToastSound"],
     position: value["emulatorToastPosition"],
@@ -365,12 +329,6 @@ export function normalizeAchievementCompanionSettings(
     qamProviderOrder: normalizeQamProviderOrder(value["qamProviderOrder"]),
     emulatorToastMode: EMULATOR_TOAST_MODES.find((option) => option === value["emulatorToastMode"])
       ?? DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.emulatorToastMode,
-    achievementClips: {
-      mode: ACHIEVEMENT_CLIP_MODES.find(option => option === clips["mode"]) ?? defaultAchievementClips.mode,
-      beforeSeconds: ACHIEVEMENT_CLIP_BEFORE_SECONDS.find(option => option === clips["beforeSeconds"]) ?? defaultAchievementClips.beforeSeconds,
-      afterSeconds: ACHIEVEMENT_CLIP_AFTER_SECONDS.find(option => option === clips["afterSeconds"]) ?? defaultAchievementClips.afterSeconds,
-      storageMb: ACHIEVEMENT_CLIP_STORAGE_MB.find(option => option === clips["storageMb"]) ?? defaultAchievementClips.storageMb,
-    },
     allowShadPs4NotificationMute: value["allowShadPs4NotificationMute"] === true,
     emulatorToastByConsole: isRecord(consoleToasts) ? {
       xenia: normalizeEmulatorToastPreferences(consoleToasts["xenia"]),
@@ -429,21 +387,6 @@ export function normalizeAchievementCompanionSettings(
     retroAchievementsAchievementMode: normalizeRetroAchievementsAchievementMode(
       value["retroAchievementsAchievementMode"],
     ),
-    automaticUpdateChecks:
-      typeof value["automaticUpdateChecks"] === "boolean"
-        ? value["automaticUpdateChecks"]
-        : DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.automaticUpdateChecks,
-    updateSource: normalizeUpdateSource(value["updateSource"]),
-    localUpdateManifestUrl:
-      typeof value["localUpdateManifestUrl"] === "string"
-        ? value["localUpdateManifestUrl"].trim()
-        : DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.localUpdateManifestUrl,
-    ...(lastUpdateCheckedAt !== undefined
-      ? { lastUpdateCheckedAt }
-      : {}),
-    ...(lastNotifiedUpdateVersion !== undefined
-      ? { lastNotifiedUpdateVersion }
-      : {}),
   };
 }
 

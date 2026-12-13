@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createElement, type ElementType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ACHIEVEMENT_CLIPS_AVAILABLE, ACHIEVEMENT_COMPANION_THEME_OPTIONS } from "../src/core/settings";
+import { ACHIEVEMENT_COMPANION_THEME_OPTIONS } from "../src/core/settings";
 import { getDeckyQamProviderPalette } from "../src/platform/decky/decky-qam-provider-palette";
 import { loadLocalComponent } from "./helpers/render-decky-component";
 
@@ -18,18 +18,6 @@ test("the launcher only shows configured accounts and starts on Add provider for
   assert.match(launcher, /if \(psnStatus !== "disconnected"\) providerRows\.set\("playstation"/u);
   assert.match(launcher, /settings\.qamProviderOrder\.flatMap[\s\S]*?orderedProviderRows\.map/u);
   assert.match(launcher, /label=\{t\("qamAddProvider"\)\}\s*preferredFocus=\{noConfiguredProviders\}[\s\S]*?chooseProvider: true/u);
-});
-
-test("the disabled clips preview hides both menu paths and prevents capture with a saved preference", () => {
-  const launcher = readFileSync("src/platform/decky/bootstrap.tsx", "utf8");
-  const pluginSettings = readFileSync("src/platform/decky/decky-plugin-settings-modal.tsx", "utf8");
-  const capture = readFileSync("src/platform/decky/decky-native-steam-achievements.ts", "utf8");
-  assert.equal(ACHIEVEMENT_CLIPS_AVAILABLE, false);
-  assert.match(launcher, /ACHIEVEMENT_CLIPS_AVAILABLE && <DeckyAchievementClipsButton native \/>/u);
-  assert.match(pluginSettings, /<DeckyModalScroll key=\{section\} kind="plugin-settings">[\s\S]*ACHIEVEMENT_CLIPS_AVAILABLE && <DeckyAchievementClipSettings[^>]* native \/>/u);
-  assert.match(launcher, /\{ACHIEVEMENT_CLIPS_AVAILABLE && <>\s*<DeckyQamMenuDivider \/>\s*<DeckyQamProviderGroup label=\{t\("clipsTitle"\)\}[^>]*>\s*<DeckyAchievementClipsButton \/>\s*<DeckyAchievementClipSettings[^>]*\/>\s*<\/DeckyQamProviderGroup>\s*<\/>\}\s*<DeckyQamMenuDivider \/>/u);
-  assert.match(capture, /clipCaptureEnabled = ACHIEVEMENT_CLIPS_AVAILABLE && readDeckySettings\(\)\.achievementClips\.mode !== "off"/u);
-  assert.match(capture, /nextClipCaptureEnabled = ACHIEVEMENT_CLIPS_AVAILABLE && settings\.achievementClips\.mode !== "off"/u);
 });
 
 test("the themed provider group preserves the Decky focus targets and controller activation", () => {

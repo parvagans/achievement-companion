@@ -3,7 +3,7 @@ import { formatNativeSteamNumber, nativeSteamText } from "./native-localization"
 import { routerHook } from "@decky/api";
 import { afterPatch, appDetailsClasses, applyHookStubs, beforePatch, callOriginal, createModuleMapping, createReactTreePatcher, findInReactTree, findModuleByExport, findModuleExport, Navigation, removeHookStubs, replacePatch, Tabs, type Patch } from "@decky/ui";
 import { createElement, Fragment, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactElement } from "react";
-import { ACHIEVEMENT_CLIPS_AVAILABLE, type EmulatorToastConsole, type RetroAchievementsAchievementMode } from "@core/settings";
+import { type EmulatorToastConsole, type RetroAchievementsAchievementMode } from "@core/settings";
 import { DECKY_GAME_PAGE_ACHIEVEMENT_ROUTE_PATTERN } from "./decky-game-page-achievement-route";
 import {
   disposeDeckyNativeRetroAchievementsProjection,
@@ -658,7 +658,6 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   const runningAchievements = new Map<number, RunningAchievements>();
   const emulatorToasts = new Map<number, { shortcut: RunningToastShortcut; stop?: () => void }>();
   let toastMode = readDeckySettings().emulatorToastMode;
-  let clipCaptureEnabled = ACHIEVEMENT_CLIPS_AVAILABLE && readDeckySettings().achievementClips.mode !== "off";
   const gameLifetimeStates = new Map<number, boolean>();
   const pendingRunningStarts = new Set<number>();
   let overlayDetailsPatched = false;
@@ -1896,12 +1895,10 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   }
 
   function startEmulatorToasts(appId: number, shortcut: RunningToastShortcut, allowFirstSnapshot: boolean) {
-    if (shortcut.provider === "xenia") {
-      if (toastMode === "off" && !clipCaptureEnabled) return undefined;
-      return startXeniaAchievementToasts(appId, currentSteamViewer, allowFirstSnapshot, toastMode,
-        clipCaptureEnabled ? () => runtime.appStore?.GetAppOverviewByAppID(appId)?.display_name ?? "Xbox 360" : undefined);
-    }
     if (toastMode === "off") return undefined;
+    if (shortcut.provider === "xenia") {
+      return startXeniaAchievementToasts(appId, currentSteamViewer, allowFirstSnapshot, toastMode);
+    }
     if (shortcut.provider === "rpcs3") {
       return startRpcs3TrophyToasts(appId, currentSteamViewer, allowFirstSnapshot, toastMode, shortcut.opticalDisc);
     }
@@ -1926,13 +1923,9 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     toastLaunchConfig.settingsChanged();
     const settings = readDeckySettings();
     const nextMode = settings.emulatorToastMode;
-    const nextClipCaptureEnabled = ACHIEVEMENT_CLIPS_AVAILABLE && settings.achievementClips.mode !== "off";
-    const toastModeChanged = nextMode !== toastMode;
-    if (!toastModeChanged && nextClipCaptureEnabled === clipCaptureEnabled) return;
+    if (nextMode === toastMode) return;
     toastMode = nextMode;
-    clipCaptureEnabled = nextClipCaptureEnabled;
     for (const [appId, entry] of emulatorToasts) {
-      if (!toastModeChanged && entry.shortcut.provider !== "xenia") continue;
       entry.stop?.();
       const stop = startEmulatorToasts(appId, entry.shortcut, false);
       if (stop === undefined) delete entry.stop;

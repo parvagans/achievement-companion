@@ -56,7 +56,6 @@ export function DeckyQamProviderMenuRow({
       data-ac-qam-provider-menu-row={provider ? "provider" : "action"}
       data-ac-qam-support-action={link ? label : undefined}
       data-achievement-companion-plugin-settings-disclosure={marker === "settings" ? "true" : undefined}
-      data-achievement-companion-updates-disclosure={marker === "updates" ? "true" : undefined}
       onActivate={onSelect}
       onClick={onSelect}
       onFocus={event => handleFocus(event.currentTarget)}

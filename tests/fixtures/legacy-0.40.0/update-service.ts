@@ -1,12 +1,16 @@
 // Released v0.40.0 updater, retained to test compatibility of RC distribution.
-import { isDevelopmentVersion, isNewerVersion } from "../../../src/update/version-compare";
-import type { UpdateSource } from "../../../src/update/update-source";
+import { isDevelopmentVersion, isNewerVersion } from "./version-compare";
 import type {
   UpdateArtifactVerifier,
   UpdateInstaller,
   UpdateManifest,
   UpdateState,
-} from "../../../src/update/update-types";
+} from "./update-types";
+
+interface UpdateSource {
+  readonly kind: "production" | "local";
+  loadManifest(): Promise<UpdateManifest>;
+}
 
 export interface UpdateServiceDependencies {
   readonly installedVersion: string;

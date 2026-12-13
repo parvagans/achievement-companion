@@ -3,7 +3,6 @@ import { publishDeckyGameDetail } from "./decky-game-detail-publication";
 import { redactFrontendLogText } from "@core/redaction";
 import { createDeckyDashboardRefreshCoordinator } from "./decky-dashboard-refresh-coordinator";
 import { callDeckyBackendMethod } from "./decky-backend-bridge";
-import { isDeckyDeveloperUpdateModeEnabled } from "./decky-update-developer-mode";
 import { classifyDeckyRetroAchievementsFailure } from "./decky-retroachievements-resource-error";
 import { deckyRaPresence } from "./decky-retroachievements-presence";
 import { projectRaPresence, type PresenceTrigger } from "./retroachievements-presence-coordinator";
@@ -291,7 +290,7 @@ const retroAchievementsProvider = createRetroAchievementsProvider({
   isResourceFresh: isDeckyRetroAchievementsResourceFresh,
   resourceFreshUntil: (path, query) => getDeckyRetroAchievementsDataCoordinator().getResource({ path, query })?.freshUntil,
   subsetDiagnostic(event, fields) {
-    if (event === "subset_candidate" && !isDeckyDeveloperUpdateModeEnabled()) return;
+    if (event === "subset_candidate" && readDeckyStorageText("achievement-companion:ra-subset-diagnostics") !== "true") return;
     void callDeckyBackendMethod("record_diagnostic_event", { event, providerId: RETROACHIEVEMENTS_PROVIDER_ID, ...fields }).catch(() => undefined);
   },
 });

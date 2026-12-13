@@ -131,9 +131,9 @@ class BackendRuntimeTests(unittest.TestCase):
           calls.append(self.name)
           if self.name=="resources":raise OSError("durability failure")
       plugin._ra_resources=Service("resources");plugin._ra_history=Service("history");plugin._ra_requests=Service("scheduler")
-      with patch.object(module,"_cleanup_prepared_update_artifacts",lambda:calls.append("artifacts")):
-        with self.assertRaises(OSError):asyncio.run(plugin._unload())
-      self.assertEqual(calls,["resources","history","scheduler","artifacts"])
+      with self.assertRaises(OSError):
+        asyncio.run(plugin._unload())
+      self.assertEqual(calls, ["resources", "history", "scheduler"])
 
   def test_secret_record_fixture_uses_the_machine_id_reader(self) -> None:
     self.assertEqual(backend_secrets._resolve_seed_text("unused-settings-path"), "test-machine-id")

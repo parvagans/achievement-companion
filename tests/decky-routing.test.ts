@@ -43,8 +43,6 @@ import {
   writeDeckyEmulatorToastSettingsExpanded,
   readDeckyLanguageSettingsExpanded,
   writeDeckyLanguageSettingsExpanded,
-  readDeckyUpdatesExpanded,
-  writeDeckyUpdatesExpanded,
 } from "../src/platform/decky/decky-provider-menu-session-state";
 
 test("the navigation port opens history and achievement details in QAM for both providers", () => {

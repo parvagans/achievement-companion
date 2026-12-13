@@ -8,14 +8,12 @@ import { resetDeckyCompactAchievementPageState } from "@platform/decky/decky-com
 import { ensureDeckyGamePageAchievementRoutePatchRegistered } from "@platform/decky/decky-game-page-achievement-bubble";
 import { ensureDeckyNativeSteamAchievementsRegistered } from "@platform/decky/decky-native-steam-achievements";
 import { cancelDeckyPsnSignIn } from "@platform/decky/providers/playstation/browser-sign-in";
-import { openDeckyUpdatesFromNotification } from "@platform/decky/decky-navigation";
 import {
   installAchievementCompanionRuntimeDebug,
   removeAchievementCompanionRuntimeDebug,
 } from "@platform/decky/decky-runtime-debug";
 import { achievementCompanionQamTheme } from "@platform/decky/decky-qam-theme";
 import { clearAchievementCompanionThemes } from "@platform/decky/decky-theme-palette";
-import { initializeDeckyUpdateSystem } from "./platform/decky/decky-update-service";
 
 function AchievementCompanionIcon(): JSX.Element {
   return (
@@ -53,7 +51,6 @@ export default definePlugin(() => {
     () => { installAchievementCompanionRuntimeDebug(); return removeAchievementCompanionRuntimeDebug; },
     ensureDeckyGamePageAchievementRoutePatchRegistered,
     ensureDeckyNativeSteamAchievementsRegistered,
-    () => initializeDeckyUpdateSystem(openDeckyUpdatesFromNotification),
   ]) {
     try { cleanups.push(register()); }
     catch { console.warn("[Achievement Companion] An optional integration could not initialize."); }

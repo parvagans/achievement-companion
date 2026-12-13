@@ -1,7 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { DropdownItem, PanelSection, PanelSectionRow, ToggleField } from "@decky/ui";
 import {
-  ACHIEVEMENT_CLIPS_AVAILABLE,
   ACHIEVEMENT_COMPANION_THEME_OPTIONS,
   GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_OPTIONS,
   GAME_PAGE_ACHIEVEMENT_BADGE_POSITION_OPTIONS,
@@ -22,10 +21,8 @@ import {
 import { useDeckyCompactDropdownPopupGuard } from "./decky-compact-dropdown-popup-guard";
 import { readDeckySettings, saveDeckySettings, useDeckySettings } from "./decky-settings";
 import { DeckyEmulatorToastSettings } from "./decky-emulator-toast-settings";
-import { DeckyAchievementClipSettings } from "./decky-achievement-clips-menu";
 import { DeckyAppearanceSettingsRow, renderAppearanceDropdownValue } from "./decky-appearance-settings-row";
 import { DeckyResetAppearanceButton } from "./decky-reset-appearance-button";
-import { DeckyUpdateSettingsPanel } from "./decky-update-settings-panel";
 import { NATIVE_QAM_FIELD_INDENT } from "./decky-native-provider-menu-button";
 import { DeckyModalScroll, DeckyModalTabs } from "./decky-modal-scroll";
 import { openDeckyStandardModal } from "./decky-standard-modal";
@@ -138,7 +135,6 @@ const pluginSettingsTabs = [
   { id: "badge", text: "qamBadgeTab" },
   { id: "notifications", text: "qamNotificationsTab" },
   { id: "language", text: "qamLanguage" },
-  { id: "updates", text: "qamUpdates" },
 ] as const;
 
 type PluginSettingsSection = (typeof pluginSettingsTabs)[number]["id"];
@@ -156,12 +152,8 @@ function PluginSettingsModalContent({ initialSection = "theme" }: { readonly ini
           <DeckyResetAppearanceButton compact native />
         </>}
         {section === "badge" && <GamePageBadgeSettingsFields settings={settings} native />}
-        {section === "notifications" && <>
-          <DeckyEmulatorToastSettings settings={settings} native />
-          {ACHIEVEMENT_CLIPS_AVAILABLE && <DeckyAchievementClipSettings preferences={settings.achievementClips} native />}
-        </>}
+        {section === "notifications" && <DeckyEmulatorToastSettings settings={settings} native />}
         {section === "language" && <NativeSteamLanguageDropdown value={settings.nativeSteamLanguage} native />}
-        {section === "updates" && <DeckyUpdateSettingsPanel compact native />}
       </PanelSection>
     </DeckyModalScroll>
   </>;

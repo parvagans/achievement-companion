@@ -125,7 +125,7 @@ Use **Provider Settings → Provider order** to rearrange the providers on the Q
 - **Home** shows Up Next, your Continue rail, and recent unlocks. Select **Last Played** or **Now Playing** to open that game. The header thumbtack opens **Pinned Achievements**.
 - **Game and All Games** put progress, achievements, search, and filters in Quick Access. RetroAchievements can also filter the library by platform. Press **B** to return to the item you opened.
 - **Stats and Achievement History** show provider progress and unlocks. The activity calendar is always visible in Stats. History loads more rows as you scroll. Press **Y** to return to the top. SteamHunters adds optional Steam insights when data is available.
-- **Provider Settings** manages connected providers, refreshes, recent unlock counts, and RetroAchievements’ Hardcore and Softcore modes. **Plugin Settings** includes appearance, game badges, notifications, language, and updates. The **Add provider** setup panel uses the same scroll arrows as the settings dialogs. **What’s New** opens the latest release on GitHub.
+- **Provider Settings** manages connected providers, refreshes, recent unlock counts, and RetroAchievements’ Hardcore and Softcore modes. **Plugin Settings** includes appearance, game badges, notifications, and language. The **Add provider** setup panel uses the same scroll arrows as the settings dialogs. **What’s New** opens the latest release on GitHub.
 
 ## Languages
 
@@ -137,7 +137,7 @@ Choose **English, German, Spanish, Polish, or Russian** under **Plugin Settings 
 2. Install Achievement Companion through [Decky Extended Plugins](https://decky-extended-plugins.beallio.com/) if it is configured. For a manual install, download the ZIP from [GitHub Releases](https://github.com/parvagans/achievement-companion/releases/latest), enable **Developer Mode** in Decky’s settings, then choose **Developer → Browse for ZIP file**.
 3. Open Achievement Companion in Quick Access and select **Add provider**. For RetroAchievements, enter your username and the Web API key from **Keys** in your account settings. For Steam, enter a Steam Web API key and, if account detection needs it, your SteamID64. Local RPCS3, shadPS4, and Xenia Canary progress reads use your emulator profile. [RetroAchievements Web API key setup](https://api-docs.retroachievements.org/getting-started.html#get-your-web-api-key)
 
-Check for updates under **Plugin Settings → Updates**. Decky asks you to confirm installation.
+Decky Loader manages updates for Store installations.
 
 ## Discussions and guides
 

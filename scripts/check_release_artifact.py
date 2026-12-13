@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import ast
-import hashlib
 import json
 import sys
 import zipfile
@@ -18,9 +17,6 @@ from package_release import (
   read_package_version,
 )
 
-sys.path.insert(0, str(ROOT_DIR / "py_modules"))
-from backend.update import verify_update_package  # noqa: E402
-
 EXPECTED_RELEASE_ARCHIVE_NAMES = {
   f"{PLUGIN_ARCHIVE_ROOT}/LICENSE",
   f"{PLUGIN_ARCHIVE_ROOT}/README.md",
@@ -36,7 +32,6 @@ EXPECTED_RELEASE_ARCHIVE_NAMES = {
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/emulator_storage.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/emulator_toast_sound.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/emulator_toast_config.py",
-  f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/achievement_clip_export.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/pcsx2_toasts.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/rpcs3_trophies.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/local_trophy_profiles.py",
@@ -76,7 +71,6 @@ EXPECTED_RELEASE_ARCHIVE_NAMES = {
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/credentials.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/storage.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/tls.py",
-  f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/update.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/version.py",
   f"{PLUGIN_ARCHIVE_ROOT}/main.py",
   f"{PLUGIN_ARCHIVE_ROOT}/package.json",
@@ -372,18 +366,6 @@ def verify_release_dist_bundles(zip_path: Path) -> None:
       )
 
 
-def verify_release_zip_with_updater_backend(zip_path: Path) -> None:
-  checksum = hashlib.sha256(zip_path.read_bytes()).hexdigest()
-  version = read_package_version(ROOT_DIR)
-  try:
-    verified = verify_update_package(zip_path, version, checksum)
-  except RuntimeError as cause:
-    raise RuntimeError(f"Release artifact failed updater backend validation: {cause}") from cause
-
-  if verified["version"] != version:
-    raise RuntimeError("Release artifact updater validation returned a mismatched version.")
-
-
 def main(argv: list[str] | None = None) -> int:
   del argv
   zip_path = get_release_zip_path()
@@ -396,7 +378,6 @@ def main(argv: list[str] | None = None) -> int:
   verify_release_plugin_json(zip_path)
   verify_release_install_diagnostic(zip_path)
   verify_release_dist_bundles(zip_path)
-  verify_release_zip_with_updater_backend(zip_path)
   print(zip_path)
   return 0
 

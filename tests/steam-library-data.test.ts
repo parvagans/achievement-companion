@@ -304,16 +304,3 @@ test("shared loading mark keeps the provider icon while busy", async () => {
   assert.match(source, /const providerIconUrl = knownProvider === "steam"\s*\? steamIconUrl/u);
   assert.match(source, /knownProvider === "retroachievements"\s*\? retroAchievementsIconUrl/u);
 });
-
-test("update notifications open Plugin Settings directly on Updates", async () => {
-  const [indexSource, navigationSource] = await Promise.all([
-    readFile(new URL("../src/index.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../src/platform/decky/decky-navigation.tsx", import.meta.url), "utf8"),
-  ]);
-
-  assert.match(indexSource, /initializeDeckyUpdateSystem\(openDeckyUpdatesFromNotification\)/u);
-  assert.match(
-    navigationSource,
-    /export function openDeckyUpdatesFromNotification\(\): void \{\s*openDeckyPluginSettingsModal\(\{ initialSection: "updates" \}\);/u,
-  );
-});

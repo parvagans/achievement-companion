@@ -24,24 +24,20 @@ test("Quick Access shows toast and language settings in separate native popup ta
     DeckyModalTabs: "modal-tabs", DeckyModalScroll: "modal-scroll", PanelSection: "section",
     ThemeDropdown: "theme", DeckyResetAppearanceButton: "reset",
     GamePageBadgeSettingsFields: "badge", DeckyEmulatorToastSettings: "toast-controls",
-    NativeSteamLanguageDropdown: "language-dropdown", DeckyUpdateSettingsPanel: "updates",
-    ACHIEVEMENT_CLIPS_AVAILABLE: false,
+    NativeSteamLanguageDropdown: "language-dropdown",
   });
   const [tabs, theme] = PluginSettingsModalContent().props.children;
   assert.equal(tabs.props.active, "theme");
-  assert.deepEqual(tabs.props.tabs.map(({ label }: { label: string }) => label), ["Theme", "Game Badge", "Notifications", "Language", "Updates"]);
+  assert.deepEqual(tabs.props.tabs.map(({ label }: { label: string }) => label), ["Theme", "Game Badge", "Notifications", "Language"]);
   assert.equal(theme.key, "theme");
-  const [updatesTabs, updates] = PluginSettingsModalContent({ initialSection: "updates" }).props.children;
-  assert.equal(updatesTabs.props.active, "updates");
-  assert.equal(updates.key, "updates");
 
   const rows = () => PluginSettingsModalContent().props.children[1].props.children.props.children.filter(Boolean);
   tabs.props.onSelect("notifications");
   const [toast] = rows();
   assert.equal(rows().length, 1);
-  assert.equal(toast.props.children[0].type, "toast-controls");
-  assert.equal(toast.props.children[0].props.settings, settings);
-  assert.equal(toast.props.children[0].props.native, true);
+  assert.equal(toast.type, "toast-controls");
+  assert.equal(toast.props.settings, settings);
+  assert.equal(toast.props.native, true);
   tabs.props.onSelect("language");
   const [language] = rows();
   assert.equal(rows().length, 1);
