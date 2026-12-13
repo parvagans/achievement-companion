@@ -48,6 +48,49 @@ function setup() {
   return { context, storage, calls, load, xbox: load() };
 }
 
+test("Xbox Network game-page badges use the current viewer's saved shortcut match and live updates", async () => {
+  const { xbox, context } = setup();
+  let activeViewer: string | undefined = viewer;
+  let changed = 0;
+  let unsubscribe: (() => void) | undefined;
+  const { exports } = loadLocalComponent("src/platform/decky/providers/xbox-network/library-badge.ts", {
+    react: {
+      useCallback: <T>(callback: T) => callback,
+      useSyncExternalStore: (subscribe: (listener: () => void) => () => void, read: () => unknown) => {
+        unsubscribe?.();
+        unsubscribe = subscribe(() => { changed += 1; });
+        return read();
+      },
+    },
+    "../../decky-steam-shortcut-metadata": { readDeckySteamShortcutViewer: () => activeViewer },
+    "./library": xbox,
+  });
+  const badge = (appId = shortcut.appId) => exports.useDeckyXboxNetworkLibraryBadge(String(appId));
+  await xbox.loadXboxNetworkAccountStatus(viewer);
+  assert.equal(badge(), undefined);
+  await xbox.linkXboxNetworkTitle(shortcut, title, () => true);
+  assert.equal(changed, 1);
+  assert.equal(badge().presentation.provider, "xbox-network");
+  assert.equal(badge().presentation.countLabel, "1 / 2");
+  assert.equal(badge().presentation.progress, 0.5);
+  assert.equal(badge(shortcut.appId + 1), undefined);
+  assert.equal(badge(1_011_000), undefined);
+  activeViewer = anotherViewer;
+  assert.equal(badge(), undefined);
+  activeViewer = viewer;
+  assert.equal(badge().ready, true);
+
+  context.response = () => ({ status: "ok", data: { achievements: [achievement] } });
+  await xbox.refreshXboxNetworkBinding(shortcut.appId, viewer, () => true);
+  assert.equal(changed, 2);
+  assert.equal(badge().presentation.variant, "perfected");
+  assert.equal(badge().presentation.countLabel, "1 / 1");
+  assert.equal(xbox.unlinkXboxNetworkTitle(shortcut), true);
+  assert.equal(changed, 3);
+  assert.equal(badge(), undefined);
+  unsubscribe?.();
+});
+
 test("Xbox Network separates reported systems and keeps backward compatible Xbox 360 games in their generation", () => {
   assert.deepEqual(getXboxNetworkTitleSystems({ ...title, platforms: ["Xbox360", "XboxOne", "XboxSeries"] }), ["xbox-360"]);
   assert.deepEqual(getXboxNetworkTitleSystems({ ...title, legacy: false, platforms: ["XboxOne", "XboxSeries", "PC", "Win32"] }),
