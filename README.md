@@ -1,16 +1,21 @@
 # Achievement Companion
 
-[![Decky Loader](https://img.shields.io/badge/Decky_Loader-Plugin-1b6593)](#installation)
-[![Native Steam](https://img.shields.io/badge/Steam-My_Achievements_%2B_In--game-1b2838)](#native-steam-integration)
-[![Custom achievement toasts](https://img.shields.io/badge/Custom_Toasts-PS2_%7C_PS3_%7C_PS4_%7C_Xbox_360-315b43)](#in-game-emulator-achievement-toasts)
-[![Quick Access](https://img.shields.io/badge/Quick_Access-Steam_%7C_RetroAchievements_%7C_PSN_%7C_Xbox-126a83)](#quick-access-menu)
-[![Achievement Companion languages](https://img.shields.io/badge/AC_Languages-EN_%7C_DE_%7C_ES_%7C_PL_%7C_RU-345b87)](#languages)
+<p align="center">
+  <a href="#installation"><img alt="Decky Loader" src="https://img.shields.io/badge/Decky_Loader-Plugin-1b6593"></a>
+  <a href="#native-steam-integration"><img alt="Native Steam" src="https://img.shields.io/badge/Steam-My_Achievements_%2B_In--game-1b2838"></a>
+  <a href="#in-game-emulator-achievement-toasts"><img alt="Custom achievement toasts" src="https://img.shields.io/badge/Custom_Toasts-PS2_%7C_PS3_%7C_PS4_%7C_Xbox_360-315b43"></a>
+  <a href="#quick-access-menu"><img alt="Quick Access" src="https://img.shields.io/badge/Quick_Access-Steam_%7C_RetroAchievements_%7C_PSN_%7C_Xbox-126a83"></a>
+  <a href="#languages"><img alt="Achievement Companion languages" src="https://img.shields.io/badge/AC_Languages-EN_%7C_DE_%7C_ES_%7C_PL_%7C_RU-345b87"></a>
+</p>
 
-[![PS3 trophies](https://img.shields.io/badge/PS3-RPCS3_trophies-24334f?logo=playstation)](#local-console-trophies-and-achievements)
-[![PS4 trophies](https://img.shields.io/badge/PS4-shadPS4_trophies-1659a4?logo=playstation)](#local-console-trophies-and-achievements)
-[![PlayStation Network trophies](https://img.shields.io/badge/PSN-Linked_trophies-0053be?logo=playstation)](#playstation-network-trophies)
-[![Xbox 360 achievements](https://img.shields.io/badge/Xbox_360-Xenia_achievements-437722?logo=xbox)](#local-console-trophies-and-achievements)
-[![Xbox Network achievements](https://img.shields.io/badge/Xbox_Network-Linked_achievements-437722?logo=xbox)](#xbox-network-and-playstation-network)
+<p align="center">
+  <a href="#local-console-trophies-and-achievements"><img alt="PS3 trophies" src="https://img.shields.io/badge/PS3-RPCS3_trophies-24334f?logo=playstation"></a>
+  <a href="#local-console-trophies-and-achievements"><img alt="PS4 trophies" src="https://img.shields.io/badge/PS4-shadPS4_trophies-1659a4?logo=playstation"></a>
+  <a href="#playstation-network-trophies"><img alt="PlayStation Network trophies" src="https://img.shields.io/badge/PSN-Linked_trophies-0053be?logo=playstation"></a>
+  <a href="#local-console-trophies-and-achievements"><img alt="Xbox 360 achievements" src="https://img.shields.io/badge/Xbox_360-Xenia_achievements-437722?logo=xbox"></a>
+  <a href="#xbox-network-and-playstation-network"><img alt="Xbox Network achievements" src="https://img.shields.io/badge/Xbox_Network-Linked_achievements-437722?logo=xbox"></a>
+  <a href="#gog-via-heroic"><img alt="GOG achievements via Heroic" src="https://img.shields.io/badge/GOG-Heroic_achievements-6f36a5?logo=gogdotcom"></a>
+</p>
 
 Achievement Companion is a Decky Loader plugin for Steam Deck, Steam Machine, and compatible SteamOS systems. See **RetroAchievements**, local console achievements, PlayStation Network trophies, Xbox Network achievements, and GOG achievements via Heroic in Steam’s native **My Achievements** and in-game **STEAM → Achievements**. Get **custom unlock and completion toasts** for PS2, PS3, PS4, and Xbox 360. Use **Quick Access** to browse your providers and check progress.
 
