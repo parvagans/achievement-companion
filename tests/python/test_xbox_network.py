@@ -54,7 +54,7 @@ class XboxNetworkTests(unittest.TestCase):
       case path if path == f"/v2/achievements/player/{self.account}/20":
         content = {"achievements": [{"id": "1", "name": "Progress", "progressState": "InProgress",
                                     "progression": {"requirements": [{"current": "5", "target": "20"}]},
-                                    "rewards": [{"type": "Gamerscore", "value": "15"}], "isSecret": True}]}
+                                    "rewards": [{"type": "Gamerscore", "value": "15"}], "rarity": {"currentPercentage": 6.5}, "isSecret": True}]}
       case _:
         self.fail(f"Unexpected OpenXBL route {parsed.path}")
     return {"code": 200, "content": content}
@@ -138,6 +138,7 @@ class XboxNetworkTests(unittest.TestCase):
     self.assertGreater(unlocked["unlockedAt"], 0)
     self.assertEqual(unlocked["gamerscore"], 10)
     modern = self.handle("achievements", account=self.account, titleId="20")["data"]["achievements"][0]
+    self.assertEqual(modern["rarityPercent"], 6.5)
     self.assertFalse(modern["unlocked"])
     self.assertTrue(modern["hidden"])
     self.assertEqual(modern["progress"], {"current": 5, "target": 20})

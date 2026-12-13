@@ -176,6 +176,18 @@ test("Xbox Network profile only offers native navigation for saved matches to ac
   }
 });
 
+test("Xbox Network publishes known community unlock rates without assigning rates to unavailable data", () => {
+  const result = projectionModule.projectXboxNetworkAchievements({ achievements: [
+    { ...achievement, rarityPercent: 6.5 },
+    { ...achievement, id: "1", unlocked: false, hidden: true, rarityPercent: 4 },
+    { ...achievement, id: "2", rarityPercent: -1 },
+  ] }, title);
+  assert.ok(result);
+  const queries = buildAchievementQueries(shortcut.appId, viewer, result.model, [], projectionModule.xboxNetworkQueryAdapter);
+  const rates = queries?.find((entry) => entry.queryKey[2] === "globalpercentages");
+  assert.deepEqual(rates?.value, { percentages: { 1: 6.5 } });
+});
+
 test("Xbox Network publishes native rows, keeps secret metadata out of Steam queries, and separates count from Gamerscore", () => {
   const { projectXboxNetworkAchievements, xboxNetworkQueryAdapter } = projectionModule;
   const cover = "https://store-images.s-microsoft.com/image/game-cover";

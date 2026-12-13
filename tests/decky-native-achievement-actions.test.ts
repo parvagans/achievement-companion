@@ -5,11 +5,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { loadLocalComponent } from "./helpers/render-decky-component";
 import { nativeRaPinSetter } from "../src/platform/decky/decky-native-achievement-navigation-node";
 
-const locked = { strID: "ra:12", bAchieved: false };
-const earned = { strID: "ra:13", bAchieved: true };
+const locked = { strID: "ra:12", bAchieved: false, flAchieved: 4 };
+const earned = { strID: "ra:13", bAchieved: true, flAchieved: 6.5 };
 const style = { position: "absolute", top: 96 };
 
-function fixture() {
+function fixture(rows = [locked, earned]) {
   const controls: Record<string, any>[] = [];
   const toggles: unknown[][] = [];
   const destinations: unknown[] = [];
@@ -21,17 +21,22 @@ function fixture() {
   const activate = () => {};
   function Control(props: Record<string, any>) {
     controls.push(props);
-    return createElement("div", null, props.achievement.strID);
+    return createElement("div", null, props.children ?? props.achievement.strID);
+  }
+  function Art({ achievement, className }: Record<string, any>) {
+    return createElement("div", { className }, createElement("img", { alt: achievement.strID }));
   }
   function Tile({ achievement, onFocus }: Record<string, any>) {
-    return createElement(Control, { achievement, onFocus, onActivate: activate, focusable: true });
+    return createElement(Control, { achievement, onFocus, onActivate: activate, focusable: true }, createElement(Art, {
+      achievement, unlocked: achievement.bAchieved, className: "steam-art", globalUnlockPercentage: achievement.flAchieved,
+    }));
   }
   function Rail({ achievements, appid }: Record<string, any>) {
     return createElement("div", null, achievements.map((achievement: typeof locked) => createElement(Tile, {
       achievement, appid, detailed: false, onFocus: () => {}, key: achievement.strID,
     })));
   }
-  const section = { type: () => createElement(Rail, { achievements: [locked, earned], appid: 1, onRequestPriority: () => {} }) };
+  const section = { type: () => createElement(Rail, { achievements: rows, appid: 1, onRequestPriority: () => {} }) };
   const harness = loadLocalComponent("src/platform/decky/decky-native-achievement-actions.tsx", {
     "@decky/ui": {
       GamepadButton: { OPTIONS: 4 },
@@ -113,6 +118,17 @@ test("Your Stuff keeps locked tile pinning and routes both locked and earned til
   patch.unpatch();
   renderToStaticMarkup(f.section.type());
   assert.equal(f.controls[2]?.onOptionsButton, undefined);
+});
+
+test("Your Stuff keeps art square and applies gold only to unlocked achievements below ten percent", () => {
+  const f = fixture([locked, earned, { strID: "psn:boundary", bAchieved: true, flAchieved: 10 }]);
+  const [patch] = f.installNativeYourStuffAchievementActions(f.resolveTarget);
+  const markup = renderToStaticMarkup((f.section.type as (props: unknown) => ReactElement)({ details: { unAppID: 1 } }));
+  assert.match(markup, /class="steam-art ac-your-stuff-art ac-your-stuff-art--locked"><img alt="ra:12"/u);
+  assert.match(markup, /class="steam-art ac-your-stuff-art ac-your-stuff-art--rare"><img alt="ra:13"/u);
+  assert.match(markup, /class="steam-art ac-your-stuff-art"><img alt="psn:boundary"/u);
+  assert.match(markup, /flex-shrink: 0/u);
+  patch.unpatch();
 });
 
 test("native rows use the Y fallback only outside Steam's own pin panel", () => {
