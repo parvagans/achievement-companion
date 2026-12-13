@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { statSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { calculateArtifactSha256, releasePolicy } from "./release-artifacts.mjs";
@@ -20,9 +21,11 @@ export function publishRelease({ version, tag, directory, approvedDigest, run })
     if (assets.length !== names.length || names.some((name,i) => !assets.some(a => a.name === name && a.digest === "sha256:" + digests[i]))) throw Error("Published release assets differ. Refusing replacement.");
     return;
   }
-  const notes = resolve("audits", version, "release-notes.md");
+  const notes = resolve("docs", "release-notes", version + ".md");
+  const notesFile = statSync(notes, { throwIfNoEntry: false });
+  const notesArgs = notesFile?.isFile() && notesFile.size > 0 ? ["--notes-file", notes] : ["--generate-notes"];
   run(["release", "create", tag, ...paths, "--verify-tag", "--title", "Achievement Companion " + tag,
-    ...(policy.prerelease ? ["--prerelease", "--latest=false", "--notes-file", notes] : ["--latest", "--generate-notes"])]);
+    ...(policy.prerelease ? ["--prerelease", "--latest=false"] : ["--latest"]), ...notesArgs]);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

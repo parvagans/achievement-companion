@@ -82,9 +82,9 @@ The generated Decky frontend bundle includes code from the following components:
 | Package | Version | License | Upstream |
 | --- | ---: | --- | --- |
 | `@decky/api` | `1.1.3` | GNU Lesser General Public License v2.1 (`LGPL-2.1`) | [SteamDeckHomebrew/loader-api v1.1.3](https://github.com/SteamDeckHomebrew/loader-api/tree/v1.1.3) |
-| `semver` | `7.8.5` | `ISC` | [npm/node-semver v7.8.5](https://github.com/npm/node-semver/tree/v7.8.5) |
+| `semver` | `7.8.6` | `ISC` | [npm/node-semver v7.8.6](https://github.com/npm/node-semver/tree/v7.8.6) |
 
-The upstream licenses are available at [loader-api v1.1.3 LICENSE](https://github.com/SteamDeckHomebrew/loader-api/blob/v1.1.3/LICENSE) and [node-semver v7.8.5 LICENSE](https://github.com/npm/node-semver/blob/v7.8.5/LICENSE). The complete applicable license texts are reproduced below.
+The upstream licenses are available at [loader-api v1.1.3 LICENSE](https://github.com/SteamDeckHomebrew/loader-api/blob/v1.1.3/LICENSE) and [node-semver v7.8.6 LICENSE](https://github.com/npm/node-semver/blob/v7.8.6/LICENSE). The complete applicable license texts are reproduced below.
 
 ## Host-Provided External Runtime Dependencies
 
@@ -111,8 +111,8 @@ These packages are used to build or test the project and are not shipped as impl
 | Package | Version | License | Notes |
 | --- | ---: | --- | --- |
 | `@decky/rollup` | `1.0.2` | `BSD-3-Clause` | Decky Rollup tooling. |
-| `rollup` | `4.60.1` | `MIT` | Bundler. |
-| `tsx` | `4.21.0` | `MIT` | TypeScript execution helper for tests. |
+| `rollup` | `4.71.0` | `MIT` | Bundler. |
+| `tsx` | `4.23.16` | `MIT` | TypeScript execution helper for tests. |
 | `typescript` | `5.9.3` | `Apache-2.0` | TypeScript compiler. |
 
 ## GNU Lesser General Public License v2.1
@@ -628,7 +628,7 @@ That's all there is to it!
 
 ## semver ISC License
 
-The following text is reproduced verbatim from the `semver` v7.8.5 upstream `LICENSE` file.
+The following text is reproduced verbatim from the `semver` v7.8.6 upstream `LICENSE` file.
 
 ```text
 The ISC License

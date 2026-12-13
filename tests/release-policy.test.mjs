@@ -1,15 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { publishRelease } from "../scripts/publish-release.mjs";
 import { releasePolicy, calculateArtifactSha256 } from "../scripts/release-artifacts.mjs";
 
 test("publish plans keep the legacy Latest manifest stable and never overwrite a published tag", () => {
   const directory = mkdtempSync(join(tmpdir(), "ac-publish-"));
   try {
-    for (const version of ["1.0.0-rc.1", "1.0.0"]) {
+    for (const version of ["1.0.0-rc.1", "1.0.0", "0.47.0"]) {
       const tag = "v" + version;
       const rc = version.includes("-rc.");
       const zip = "achievement-companion-" + tag + ".zip";
@@ -34,6 +34,13 @@ test("publish plans keep the legacy Latest manifest stable and never overwrite a
       assert.equal(command.includes("--latest=false"), rc);
       assert.equal(command.includes("--latest"), !rc);
       assert.ok(command.includes(join(directory,names[2])));
+      const notes = resolve("docs", "release-notes", version + ".md");
+      const notesFile = statSync(notes, { throwIfNoEntry: false });
+      if (notesFile?.isFile() && notesFile.size > 0) {
+        assert.equal(command[command.indexOf("--notes-file") + 1], notes);
+      } else {
+        assert.ok(command.includes("--generate-notes"));
+      }
       if (rc) assert.throws(() => publishRelease({...options,approvedDigest:undefined}), /approved/);
       existing = [{tagName:tag, isPrerelease:rc, isLatest:!rc, isDraft:false}];
       publishRelease(options);

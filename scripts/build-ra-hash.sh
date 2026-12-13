@@ -33,7 +33,8 @@ test "$(git -C "$build_dir/lz4" rev-parse HEAD)" = "$lz4_revision"
 diff -q --strip-trailing-cr "$root/licenses/lz4-BSD-2-Clause.txt" "$build_dir/lz4/lib/LICENSE"
 
 src="$build_dir/rcheevos/src"
-mkdir -p "$root/bin"
+output_dir="${1:-$root/bin}"
+mkdir -p "$output_dir"
 "${CC:-cc}" -std=c11 -O2 -static -ffile-prefix-map="$build_dir"=. -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64 -D_LARGEFILE64_SOURCE \
   -DWANT_RAW_DATA_SECTOR=1 -DWANT_SUBCODE=1 -DVERIFY_BLOCK_CRC=1 \
   -I"$build_dir/rcheevos/include" \
@@ -44,8 +45,8 @@ mkdir -p "$root/bin"
   -I"$build_dir/libchdr/deps/zstd-1.5.7" \
   -I"$build_dir/libchdr" \
   -I"$build_dir/lz4/lib" \
-  "$root/native/ra_hash/main.c" "$root/native/ra_hash/media_reader.c" "$root/native/ra_hash/chd_reader.c" \
-  "$root/native/ra_hash/compressed_iso_reader.c" "$root/native/ra_hash/playlist_reader.c" \
+  "$root/backend/src/ra_hash/main.c" "$root/backend/src/ra_hash/media_reader.c" "$root/backend/src/ra_hash/chd_reader.c" \
+  "$root/backend/src/ra_hash/compressed_iso_reader.c" "$root/backend/src/ra_hash/playlist_reader.c" \
   "$src/rc_compat.c" "$src/rc_util.c" \
   "$src/rhash/hash.c" "$src/rhash/hash_rom.c" "$src/rhash/hash_disc.c" \
   "$src/rhash/hash_zip.c" "$src/rhash/hash_encrypted.c" "$src/rhash/cdreader.c" \
@@ -53,5 +54,5 @@ mkdir -p "$root/bin"
   "$build_dir/libchdr/unity.c" \
   "$build_dir/lz4/lib/lz4.c" \
   "$build_dir/target/release/libnod.a" -ldl -lpthread -lm \
-  -o "$root/bin/ac-rhash"
-chmod 755 "$root/bin/ac-rhash"
+  -o "$output_dir/ac-rhash"
+chmod 755 "$output_dir/ac-rhash"

@@ -2540,7 +2540,7 @@ test("decky dist cleanup removes nested output and tolerates a missing directory
   }
 });
 
-test("Decky notice sync copies the canonical notice byte-for-byte and fails when it is missing", () => {
+test("Decky notice sync copies the canonical notice and runtime licenses byte-for-byte", () => {
   const syncScriptPath = resolve("scripts/sync_decky_notices.mjs");
   const tempRoot = mkdtempSync(join(tmpdir(), "achievement-companion-decky-notices-"));
   const missingRoot = mkdtempSync(join(tmpdir(), "achievement-companion-decky-notices-missing-"));
@@ -2548,6 +2548,9 @@ test("Decky notice sync copies the canonical notice byte-for-byte and fails when
   try {
     const canonicalNotice = Buffer.from("Canonical notice with UTF-8: Caf\u00e9\n", "utf8");
     writeFileSync(join(tempRoot, "THIRD_PARTY_NOTICES.md"), canonicalNotice);
+    const nativeLicense = Buffer.from("Native helper license\n", "utf8");
+    mkdirSync(join(tempRoot, "licenses"));
+    writeFileSync(join(tempRoot, "licenses", "rcheevos-MIT.txt"), nativeLicense);
 
     const syncRun = spawnSync(process.execPath, [syncScriptPath], {
       cwd: tempRoot,
@@ -2558,6 +2561,7 @@ test("Decky notice sync copies the canonical notice byte-for-byte and fails when
       readFileSync(join(tempRoot, "defaults", "THIRD_PARTY_NOTICES.md")),
       canonicalNotice,
     );
+    assert.deepEqual(readFileSync(join(tempRoot, "defaults", "licenses", "rcheevos-MIT.txt")), nativeLicense);
 
     const missingRun = spawnSync(process.execPath, [syncScriptPath], {
       cwd: missingRoot,
