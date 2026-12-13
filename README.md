@@ -63,6 +63,8 @@ Sign in to GOG in **Heroic Games Launcher 2.21 or newer**, enable **Comet**, the
 
 **GOG** appears in Quick Access when Steam has a matching shortcut. Open **My Achievements** from a game row or its GOG badge on the Steam game page, or use **STEAM → Achievements** in-game. Both achievement views offer an optional violet GOG style. AC reads Heroic’s local cache after a restart. New unlocks appear after Heroic refreshes the cache, typically when you exit the game. [Heroic’s achievement cache](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/pull/5208)
 
+[GOG Home](docs/screenshots/0.47.0/qam-gog-home.png) · [DOOM My Achievements](docs/screenshots/0.47.0/native-gog-doom-achievements.png) · [Batman: Arkham City My Achievements](docs/screenshots/0.47.0/native-gog-batman-achievements.png)
+
 ### Local console trophies and achievements
 
 Local progress works offline once the emulator has created its records. Achievement Companion can follow EmuDeck shortcuts or verified direct shortcuts. RPCS3 supports disc images, extracted discs, and supported installed games. shadPS4 uses the selected local user’s trophy records. For direct Xenia Canary shortcuts, Steam’s **Target**, **Start In**, and **Launch Options** help locate the active profile and configuration.
@@ -108,6 +110,8 @@ In-game toast previews · [PS2, Ghost Recon 2](docs/screenshots/0.45.0/ps2-ghost
 - **PlayStation Network** shows your online ID, tracked games, and Bronze, Silver, Gold, and Platinum totals from your existing PlayStation connection. Open **Add provider → PlayStation** to connect. Use the PlayStation button beside **Play** to link a non-Steam game to its trophy set.
 - Both Home screens open in **Recently Played** order and keep saved progress available offline. Use **Sort and filter** to change the order or narrow the list. A shared achievement set can appear under each platform reported for the title.
 - Press **A** on a linked title to open **My Achievements**. **B** returns to the same game and scroll position. Press **Y** to go to the top, or **X** to hide a game from the profile and totals. Restore it from that provider’s **Settings**.
+
+[Xbox Network Home](docs/screenshots/0.47.0/qam-xbox-network-home.png) · [PlayStation Network Home](docs/screenshots/0.47.0/qam-playstation-network-home.png) · [Modern Warfare II in Xbox style](docs/screenshots/0.47.0/native-xbox-network-mw2.png)
 
 Local emulator providers on Steam Deck · [Xenia Gamerscore](docs/screenshots/readme/qam-xenia-gamerscore.png) · [RPCS3 trophies](docs/screenshots/readme/qam-rpcs3-trophies.png) · [shadPS4 trophies](docs/screenshots/readme/qam-shadps4-trophies.png)
 
