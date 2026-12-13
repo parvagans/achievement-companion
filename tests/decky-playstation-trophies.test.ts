@@ -142,6 +142,82 @@ test("PSN keeps cached progress across restart, expiry and offline startup", asy
   assert.equal(load().readSavedPsnProgress(shortcut.appId, viewer).model.nAchieved, 2);
 });
 
+test("PSN Home refreshes and restores its own cached library and hidden games", async () => {
+  const { psn, load, exchange } = setup();
+  await psn.finishPsnBrowserSignIn(viewer, "state", "one-time");
+  const earnedTrophies = { bronze: 3, silver: 1, gold: 0, platinum: 0 };
+  const definedTrophies = { bronze: 8, silver: 2, gold: 1, platinum: 1 };
+  exchange.backend = payload => {
+    assert.equal(payload.action, "library");
+    assert.equal(payload.account, account.id);
+    assert.equal(payload.force, true);
+    return { status: "ok", titles: [
+      { ...title, platforms: ["PS5", "PSPC"], artworkUrl: image, earnedTrophies, definedTrophies },
+      { ...title, service: "trophy", platforms: ["PS3", "PSVITA"], artworkUrl: "https://example.com/image.png", earnedTrophies, definedTrophies: { ...definedTrophies, bronze: 0 } },
+    ] };
+  };
+  const [modern, legacy] = await psn.refreshPsnProfileTitles(viewer, true);
+  assert.equal(modern.id, "trophy2:NPWR00012_00");
+  assert.equal(modern.artworkUrl, image);
+  assert.equal(modern.earnedAchievements, 4);
+  assert.equal(modern.totalAchievements, 12);
+  assert.deepEqual(modern.trophyCounts, earnedTrophies);
+  assert.equal(legacy.earnedAchievements, 4);
+  assert.equal(legacy.totalAchievements, undefined);
+  assert.equal(legacy.artworkUrl, undefined);
+  assert.equal(psn.setPsnTitleHidden(viewer, modern, true), true);
+
+  exchange.backend = () => ({ status: "unavailable" });
+  const restored = load();
+  assert.equal(await restored.refreshPsnProfileTitles(viewer, false), "unavailable");
+  assert.deepEqual(restored.readSavedPsnProfileTitles(viewer), [modern, legacy]);
+  assert.deepEqual(restored.readHiddenPsnTitles(viewer), [{ id: modern.id, title: modern.title }]);
+  assert.equal(restored.readSavedPsnProfileTitles(anotherViewer), undefined);
+  assert.equal(restored.setPsnTitleHidden(viewer, modern, false), true);
+  assert.deepEqual(load().readHiddenPsnTitles(viewer), []);
+});
+
+test("PSN Home keeps last-played dates by trophy set across offline restarts", async () => {
+  const { psn, load, exchange } = setup();
+  await psn.finishPsnBrowserSignIn(viewer, "state", "one-time");
+  exchange.backend = payload => {
+    assert.equal(payload.action, "play-history");
+    assert.equal(payload.account, account.id);
+    return { status: "ok", data: { "trophy2:NPWR00012_00": 1796860800000, "trophy:NPWR00012_00": 1796774400000, junk: 1 } };
+  };
+  const expected = new Map([["trophy2:NPWR00012_00", 1796860800000], ["trophy:NPWR00012_00", 1796774400000]]);
+  assert.deepEqual(await psn.refreshPsnPlayHistory(viewer), expected);
+
+  const restored = load();
+  exchange.backend = payload => ({ status: payload.action === "disconnect" ? "disconnected" : "unavailable" });
+  assert.equal(await restored.refreshPsnPlayHistory(viewer), undefined);
+  assert.deepEqual(restored.readPsnPlayHistory(viewer), expected);
+  assert.equal(restored.readPsnPlayHistory(anotherViewer).size, 0);
+  assert.equal(await restored.disconnectPsnAccount(viewer), true);
+  assert.equal(load().readPsnPlayHistory(viewer).size, 0);
+});
+
+test("PSN Home offers native achievements for active shortcuts linked to the exact trophy set", async () => {
+  const { psn } = setup();
+  await psn.finishPsnBrowserSignIn(viewer, "state", "one-time");
+  await psn.savePsnBinding(shortcut, title, () => true);
+  const runtime = globalThis as { appStore?: { allApps: ReadonlyArray<{ appid: number; app_type: number }> } };
+  const previous = runtime.appStore;
+  try {
+    runtime.appStore = { allApps: [{ appid: shortcut.appId, app_type: 1 }] };
+    assert.equal(psn.readPsnLinkedShortcuts(viewer).size, 0);
+    runtime.appStore = { allApps: [{ appid: shortcut.appId, app_type: 1073741824 }] };
+    assert.equal(psn.readPsnLinkedShortcuts(viewer).get(psn.psnTitleKey(title)), shortcut.appId);
+    assert.equal(psn.readPsnLinkedShortcuts(viewer).has(psn.psnTitleKey({ ...title, service: "trophy" })), false);
+    assert.equal(psn.readPsnLinkedShortcuts(anotherViewer).size, 0);
+    assert.equal(psn.removePsnBinding(shortcut), true);
+    assert.equal(psn.readPsnLinkedShortcuts(viewer).size, 0);
+  } finally {
+    if (previous === undefined) delete runtime.appStore;
+    else runtime.appStore = previous;
+  }
+});
+
 test("switching PSN accounts or unlinking discards in-flight responses from a previous scope", async () => {
   const { psn, exchange } = setup();
   assert.equal(await psn.finishPsnBrowserSignIn(viewer, "first", "old-code"), "ok");

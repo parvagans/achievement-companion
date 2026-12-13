@@ -12,7 +12,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     import { createContext, createElement } from "react";
     import { renderToStaticMarkup } from "react-dom/server";
 
-    const logoUrls = new Map(["nintendo-64.svg", "nintendo-entertainment-system.svg", "playstation.svg", "ps2.svg", "ps3.svg", "ps4.svg", "ps5.svg", "super-nintendo.svg", "xbox-360-gamerscore-logo.png", "xbox-360-toast-sphere.png"].map(name => [
+    const logoUrls = new Map(["gog.svg", "nintendo-64.svg", "nintendo-entertainment-system.svg", "playstation.svg", "ps2.svg", "ps3.svg", "ps4.svg", "ps5.svg", "super-nintendo.svg", "xbox-360-gamerscore-logo.png", "xbox-360-toast-sphere.png"].map(name => [
       pathToFileURL(resolve("src/platform/decky/assets/achievement-badge", name)).href, name,
     ]));
     registerHooks({ load(url, context, next) {
@@ -171,8 +171,23 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
         }));
       }
     }
-    function NativeAchievementList({ headerContent, title }) {
-      return createElement("section", null, headerContent, createElement("h2", null, title));
+    function NativeOverlayToolbarGroup({ children }) { return createElement("div", null, children); }
+    function NativeGlobalStatsToggle({ value, onChange }) { return createElement("button", { "aria-pressed": value, onClick: onChange }); }
+    function NativeOverlayToolbar({ setShowGlobalRate }) {
+      return createElement("div", null, [
+        createElement(NativeOverlayToolbarGroup, { key: "left", minWidth: "max-content" }, [
+          createElement("div", { key: "global" }, [
+            createElement("span", { key: "label" }, "#Achievements_Toolbar_ShowGlobalStats"),
+            createElement(NativeGlobalStatsToggle, { key: "toggle", value: false, onChange: setShowGlobalRate }),
+          ]),
+        ]),
+        createElement("div", { key: "right" }, "Native search"),
+      ]);
+    }
+    const globalStatsLabel = /#Achievements_Toolbar_ShowGlobalStats/u;
+    function NativeAchievementList({ headerContent, title, asPanel }) {
+      return createElement("section", null, headerContent, createElement("h2", null, title),
+        asPanel && createElement(NativeOverlayToolbar, { setTypeFilter() {}, setShowGlobalRate() {} }));
     }
     function renderNativeMyAchievements(appId, viewer, path = "/library/app/:appid/achievements/my") {
       return renderToStaticMarkup(new NativeAchievementRoute(path, createElement(NativeAchievementList, {
@@ -323,9 +338,13 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     const discLaunchRequests = [];
     let discLaunchResponse;
     let psnBackend;
+    let xboxNetworkBackend;
+    let gogBackend;
     mock.module("@decky/api", {
       namedExports: { routerHook, async call(route, payload) {
         if (route === "playstation_network") return psnBackend?.(payload);
+        if (route === "xbox_network") return xboxNetworkBackend?.(payload);
+        if (route === "get_gog_shortcut_achievements") return gogBackend?.(payload);
         if (route === "record_diagnostic_event" && payload.resource === "local-emulator-achievements") {
           localEmulatorDiagnostics.push(payload);
           return true;
@@ -441,13 +460,19 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
 
     const nativePlayBarRenderer = { render() {} };
     let playBarEligible;
+    let readPlayBarDiscMatch;
+    let readPlayBarPsnMatch;
+    let readPlayBarXboxMatch;
     let playBarUnpatches = 0;
     mock.module(pathToFileURL(resolve("src/platform/decky/decky-native-ra-play-bar.tsx")).href, {
       exports: {
         isNativeRaPlayBarRenderer: (renderer) => renderer === nativePlayBarRenderer,
-        installNativeRaPlayBarAchievementAction: (renderer, isEligible) => {
+        installNativeRaPlayBarAchievementAction: (renderer, isEligible, discMatch, psnMatch, xboxMatch) => {
           if (renderer !== nativePlayBarRenderer) return undefined;
           playBarEligible = isEligible;
+          readPlayBarDiscMatch = discMatch;
+          readPlayBarPsnMatch = psnMatch;
+          readPlayBarXboxMatch = xboxMatch;
           return { unpatch: () => { playBarUnpatches += 1; } };
         },
       },
@@ -745,6 +770,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.equal(detailsStore.GetAppDetails(620), nativeSteamDetails);
     assert.equal(readNativeRows().length, 3, "the native overlay renders the verified query data");
     assert.match(renderOverlayAchievements(shortcutId, steamViewer), /data-ac-native-achievement-hero-anchor="snes"/u);
+    assert.match(renderOverlayAchievements(shortcutId, steamViewer), globalStatsLabel);
     assert.doesNotMatch(renderOverlayAchievements(shortcutId, "76561198000000003"), /data-ac-native-achievement-hero-anchor="snes"/u);
     lifetimeListener({ unAppID: shortcutId, bRunning: false });
     assert.equal(detailsStore.GetAppDetails(shortcutId), nativeShortcutDetails);
@@ -1143,6 +1169,8 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       const overlay = renderOverlayAchievements(appid, steamViewer);
       assert.match(overlay, /Steam’s existing overlay content/u);
       assert.match(overlay, /Steam overlay achievements/u);
+      assert.doesNotMatch(overlay, globalStatsLabel);
+      assert.match(overlay, /Native search/u);
       const theme = appid === ps3Id ? "ps3" : appid === ps4Id ? "ps4" : "blades";
       assert.ok(overlay.includes('data-ac-native-achievement-hero-anchor="' + theme + '"'));
       assert.doesNotMatch(renderOverlayAchievements(appid, "76561198000000003"), /data-ac-native-achievement-hero-anchor/u);
@@ -1154,6 +1182,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     }
     assert.equal(projectionLoads.length, overlayRaRequests, "local running games never call RetroAchievements");
     assert.doesNotMatch(renderOverlayAchievements(620, steamViewer), /data-ac-native-achievement-hero-anchor/u);
+    assert.match(renderOverlayAchievements(620, steamViewer), globalStatsLabel);
 
     const opticalDetails = {
       ...ps3Details,
@@ -1283,12 +1312,37 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       const linked = await savePsnBinding(currentShortcut, cloudTitle, () => true);
       assert.equal(linked.model.nAchieved, 1);
       const cloudPage = new LibraryPage();
+      cloudPage._reactInternals = { child: { type: nativePlayBarRenderer } };
       cloudPage.GetSections(cloud, cloudDetails);
       await new Promise(resolve => setImmediate(resolve));
       assert.equal(detailsStore.GetAchievements(cloudId).nAchieved, 1);
       assert.equal(cloudPage.GetSections(cloud, cloudDetails).has("achievements"), true);
+      assert.equal(readPlayBarPsnMatch(cloudId)?.appId, cloudId, "existing PSN links retain their match action");
+      assert.equal(readPlayBarXboxMatch(cloudId), undefined, "a PSN shortcut never offers to link Xbox");
       assertTrophyCaption(cloudId, cloudDetails, { bronze: 1 });
       assert.equal(queryClient.getQueryData(["achievements", cloudId, "schema"]).groups[0].achievements[0].api_name, "psn:0");
+      const qamOrigin = window.location.pathname;
+      followNativeNavigation = true;
+      globalThis.location = window.location;
+      let psnReturns = 0;
+      const psnLaunch = { provider: "psn", appId: cloudId, titleId: "trophy2:" + cloudTitle.npwr,
+        isCurrent: () => true, onReturn: () => { psnReturns++; } };
+      try {
+        assert.equal(await openDeckyLocalEmulatorAchievements({ ...psnLaunch, titleId: "trophy:" + cloudTitle.npwr }), false);
+        assert.equal(await openDeckyLocalEmulatorAchievements(psnLaunch), true);
+        assert.equal(window.location.pathname, qamOrigin + "/achievements/my/individual");
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(detailsStore.GetAchievements(cloudId).nAchieved, 1);
+        window.location.pathname = qamOrigin;
+        nativeEvents.dispatchEvent(new Event("popstate"));
+        await Promise.resolve();
+        assert.equal(psnReturns, 1, "Steam Back restores the PSN Quick Access launch point");
+        cloudPage.GetSections(cloud, cloudDetails);
+        await new Promise(resolve => setImmediate(resolve));
+      } finally {
+        followNativeNavigation = false;
+        delete globalThis.location;
+      }
       const verifiedCloudSchema = queryClient.getQueryData(["achievements", cloudId, "schema"]);
       window.location.pathname += "/achievements/my/individual";
       const remountedCloudPage = new LibraryPage();
@@ -1311,6 +1365,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       assert.equal(queryClient.getQueryData(cloudSchema).groups[0].achievements[0].api_name, "psn:0");
       assert.equal(queryClient.getQueryData(cloudProgress).achievements[1].unlocked, true);
       assert.match(renderOverlayAchievements(cloudId, cloudViewer), /data-ac-native-achievement-hero-anchor="ps5"/u);
+      assert.match(renderOverlayAchievements(cloudId, cloudViewer), globalStatsLabel);
       assert.doesNotMatch(renderOverlayAchievements(cloudId, "76561198000000004"), /data-ac-native-achievement-hero-anchor="ps5"/u);
       savedBindings.set("ac-ps5-native-achievement-style", "steam");
       assert.doesNotMatch(renderOverlayAchievements(cloudId, cloudViewer), /data-ac-native-achievement-hero-anchor="ps5"/u);
@@ -1341,12 +1396,221 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       await new Promise(resolve => setImmediate(resolve));
       assert.equal(detailsStore.GetAppDetails(cloudId), cloudDetails);
       assert.equal(queryClient.getQueryData(cloudSchema), undefined, "unlinking during play removes the overlay trophy list");
+
+      lifetimeListener({ unAppID: cloudId, bRunning: false });
+      window.location.pathname = "/library/app/" + cloudId;
+      const { loadXboxNetworkAccountStatus, linkXboxNetworkTitle, disconnectXboxNetworkAccount } =
+        await import("./src/platform/decky/providers/xbox-network/library.ts");
+      const xboxAccount = { id: "2533274794000123", gamertag: "XboxPlayer", gamerscore: 5000 };
+      const xboxTitle = { id: "1297287341", title: "Xbox Cloud Game", platforms: ["XboxSeries"], legacy: false };
+      let xboxOffline = false;
+      xboxNetworkBackend = payload => {
+        assert.equal(payload.viewer, cloudViewer);
+        if (payload.action === "status") return { status: "ok", account: xboxAccount };
+        if (payload.action === "disconnect") return { status: "disconnected" };
+        assert.equal(payload.action, "achievements");
+        assert.equal(payload.account, xboxAccount.id);
+        assert.equal(payload.titleId, xboxTitle.id);
+        if (xboxOffline) return { status: "unavailable" };
+        return { status: "ok", data: { achievements: [
+          { id: "1", title: "First Xbox achievement", description: "Earn it.", lockedDescription: "Earn it.", unlocked: true, hidden: false, gamerscore: 15 },
+          { id: "2", title: "Second Xbox achievement", description: "Finish it.", lockedDescription: "Finish it.", unlocked: false, hidden: false, gamerscore: 25 },
+        ] } };
+      };
+      assert.equal(await loadXboxNetworkAccountStatus(cloudViewer), "ok");
+      for (const [discId, discDetails] of [[ps2DiscId, opticalDetailsPs2], [ps3Id, opticalDetails]]) {
+        const disc = overviews.get(discId);
+        appDetails.set(discId, discDetails);
+        window.location.pathname = "/library/app/" + discId;
+        new LibraryPage().GetSections(disc, discDetails);
+        assert.equal(readPlayBarDiscMatch(discId), true);
+        assert.equal(readPlayBarPsnMatch(discId), undefined);
+        assert.equal(readPlayBarXboxMatch(discId), undefined);
+      }
+      for (const [emulatorId, details] of [[xeniaId, xeniaDetails], [ps3Id, ps3Details], [ps4Id, ps4Details]]) {
+        const emulator = overviews.get(emulatorId);
+        appDetails.set(emulatorId, details);
+        window.location.pathname = "/library/app/" + emulatorId;
+        new LibraryPage().GetSections(emulator, details);
+        assert.equal(readPlayBarPsnMatch(emulatorId), undefined);
+        assert.equal(readPlayBarXboxMatch(emulatorId), undefined);
+      }
+      const unrelatedId = shortcutId + 32;
+      const unrelated = { ...shortcut, appid: unrelatedId, display_name: "Unmatched game" };
+      overviews.set(unrelatedId, unrelated);
+      const unrelatedPage = new LibraryPage();
+      window.location.pathname = "/library/app/" + unrelatedId;
+      for (const [exe, launchOptions] of [
+        ['"/usr/bin/flatpak"', 'run org.libretro.RetroArch -L /cores/mupen64plus_next_libretro.so "/roms/Game.z64"'],
+        ['"/home/deck/Desktop/Heroic-2.22.4-linux-x86_64.AppImage"', '--no-gui "heroic://launch?appName=1132748633&runner=gog"'],
+        ['"/usr/bin/game-launcher"', 'some-game'],
+        ['"/usr/bin/flatpak"', "run com.microsoft.Edge --app=https://play.xbox.com.example.org/products/test"],
+        ['"/usr/bin/flatpak"', "run com.microsoft.Edge --app=https://www.xbox.com/en-US/games/store/test"],
+      ]) {
+        const details = { unAppID: unrelatedId, strShortcutExe: exe, strShortcutLaunchOptions: launchOptions };
+        appDetails.set(unrelatedId, details);
+        unrelatedPage.GetSections(unrelated, details);
+        assert.equal(readPlayBarXboxMatch(unrelatedId), undefined, "unrelated shortcuts never offer an Xbox match");
+        assert.equal(readPlayBarPsnMatch(unrelatedId), undefined, "unrelated shortcuts never offer a PSN match");
+      }
+      const psnRemote = { unAppID: unrelatedId, strShortcutExe: '"flatpak"',
+        strShortcutLaunchOptions: "run io.github.streetpea.Chiaki4deck" };
+      appDetails.set(unrelatedId, psnRemote);
+      unrelatedPage.GetSections(unrelated, psnRemote);
+      assert.equal(readPlayBarPsnMatch(unrelatedId)?.appId, unrelatedId);
+      assert.equal(readPlayBarXboxMatch(unrelatedId), undefined);
+      appDetails.set(unrelatedId, { unAppID: unrelatedId, strShortcutExe: '"/usr/bin/game-launcher"' });
+      unrelated.display_name = "PS5 - Custom remote game";
+      unrelatedPage.GetSections(unrelated, appDetails.get(unrelatedId));
+      assert.equal(readPlayBarPsnMatch(unrelatedId)?.title, "Custom remote game");
+      assert.equal(readPlayBarXboxMatch(unrelatedId), undefined);
+      unrelated.display_name = "Xbox - Custom cloud game";
+      unrelatedPage.GetSections(unrelated, appDetails.get(unrelatedId));
+      assert.equal(readPlayBarXboxMatch(unrelatedId)?.title, "Custom cloud game");
+      unrelated.display_name = "No Xbox name needed for xCloud";
+      const cloudBrowser = { unAppID: unrelatedId, strShortcutExe: '"/usr/bin/flatpak"',
+        strShortcutLaunchOptions: 'run com.microsoft.Edge --kiosk "https://www.xbox.com/en-US/play/games/test"' };
+      appDetails.set(unrelatedId, cloudBrowser);
+      unrelatedPage.GetSections(unrelated, cloudBrowser);
+      assert.equal(readPlayBarXboxMatch(unrelatedId)?.appId, unrelatedId);
+      unrelated.display_name = "Call of Duty®: Modern Warfare® II";
+      for (const launchOptions of [
+        'run com.microsoft.Edge --kiosk "https://play.xbox.com/products/9N872NBW5XG5/call-of-duty-modern-warfare-ii"',
+        "run com.microsoft.Edge --app=https://play.xbox.com/products/9N872NBW5XG5/call-of-duty-modern-warfare-ii",
+      ]) {
+        const cloudTitleDetails = { ...cloudBrowser, strShortcutLaunchOptions: launchOptions };
+        appDetails.set(unrelatedId, cloudTitleDetails);
+        unrelatedPage.GetSections(unrelated, cloudTitleDetails);
+        assert.equal(readPlayBarXboxMatch(unrelatedId)?.title, unrelated.display_name);
+        assert.equal(readPlayBarPsnMatch(unrelatedId), undefined);
+      }
+      window.location.pathname = "/library/app/" + cloudId;
+      const xboxLink = await linkXboxNetworkTitle(currentShortcut, xboxTitle, () => true);
+      assert.equal(xboxLink.model.nAchieved, 1);
+      cloudPage.GetSections(cloud, cloudDetails);
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(detailsStore.GetAchievements(cloudId).nTotal, 2);
+      assert.equal(cloudPage.GetSections(cloud, cloudDetails).has("achievements"), true);
+      assert.equal(readPlayBarXboxMatch(cloudId)?.appId, cloudId, "existing Xbox links retain their match action");
+      assert.match(queryYourStuff(cloudId), /data-ac-native-xbox-network-gamerscore="true"[^>]*>Gamerscore 15 \/ 40 G/u);
+      assert.equal(queryClient.getQueryData(cloudSchema).groups[0].achievements[0].api_name, "xbox-network:1297287341:1");
+      window.location.pathname += "/achievements/my/individual";
+      assert.match(renderNativeMyAchievements(cloudId, cloudViewer), /data-ac-native-achievement-hero-anchor="xbox-network"/u);
+      window.location.pathname = "/routes/apprunning";
+      Date.now = () => now() + 30 * 60_000;
+      xboxOffline = true;
+      lifetimeListener({ unAppID: cloudId, bRunning: true });
+      assert.equal(detailsStore.GetAppDetails(cloudId).achievements.nAchieved, 1);
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(queryClient.getQueryData(cloudProgress).achievements[2].unlocked, true);
+      assert.match(renderOverlayAchievements(cloudId, cloudViewer), /data-ac-native-achievement-hero-anchor="xbox-network"/u);
+      assert.doesNotMatch(renderOverlayAchievements(cloudId, cloudViewer), globalStatsLabel);
+      assert.match(renderOverlayAchievements(cloudId, cloudViewer, "full"), globalStatsLabel);
+      assert.doesNotMatch(renderOverlayAchievements(cloudId, cloudViewer), /data-ac-native-achievement-hero-anchor="blades"/u);
+      assert.doesNotMatch(renderOverlayAchievements(cloudId, "76561198000000004"), /data-ac-native-achievement-hero-anchor="xbox-network"/u);
+      assert.doesNotMatch(renderOverlayAchievements(cloudId, cloudViewer, "full"), /data-ac-native-achievement-hero-anchor="xbox-network"/u);
+      assert.equal(await disconnectXboxNetworkAccount(cloudViewer), true);
+      assert.equal(detailsStore.GetAppDetails(cloudId), cloudDetails);
+      assert.equal(queryClient.getQueryData(cloudSchema), undefined);
     } finally {
       Date.now = now;
       cleanupCloud();
       psnBackend = undefined;
+      xboxNetworkBackend = undefined;
       if (priorStorage) Object.defineProperty(globalThis, "localStorage", priorStorage);
       else delete globalThis.localStorage;
+    }
+
+    const gogId = shortcutId + 31;
+    const gog = { ...shortcut, appid: gogId, display_name: "GOG test game" };
+    const gogDetails = { unAppID: gogId, strShortcutExe: '"/home/deck/Desktop/Heroic-2.22.4-linux-x86_64.AppImage"',
+      strShortcutLaunchOptions: '--no-gui --no-sandbox "heroic://launch?appName=1506577399&runner=gog"',
+      achievements: { nTotal: 0 } };
+    const { isDeckyGogShortcutCandidate } = await import("./src/platform/decky/providers/gog/library.ts");
+    const BrowserURL = globalThis.URL;
+    globalThis.URL = class extends BrowserURL {
+      constructor(input, base) {
+        // Steam's URL implementation exposes Heroic's authority as //launch in the path.
+        super(typeof input === "string" && input.startsWith("heroic://") ? input.replace("heroic:", "heroic:/") : input, base);
+      }
+    };
+    try {
+      assert.equal(new URL("heroic://launch").host, "");
+      assert.equal(isDeckyGogShortcutCandidate(gogDetails), true);
+      assert.equal(isDeckyGogShortcutCandidate({ ...gogDetails,
+        strShortcutLaunchOptions: gogDetails.strShortcutLaunchOptions.replace("runner=gog", "runner=legendary") }), false);
+    } finally {
+      globalThis.URL = BrowserURL;
+    }
+    overviews.set(gogId, gog);
+    appDetails.set(gogId, gogDetails);
+    const gogViewer = steamViewer;
+    let gogTime = 0;
+    let gogAvailable = true;
+    gogBackend = payload => {
+      assert.equal(payload.appid, String(gogId));
+      assert.equal(payload.steamId64, gogViewer);
+      if (!gogAvailable || (payload.expectedTitleId !== undefined && payload.expectedTitleId !== "1506577399")) {
+        return { status: "unavailable" };
+      }
+      return { status: "ok", titleId: "1506577399", accountId: "13602", achievements: [
+        { id: "125783268952609054", title: "Test collectible", description: "Find the collectible.", hidden: false, unlockedAt: gogTime },
+        { id: "125783268952609055", title: "Secret achievement", description: "Secret.", hidden: true, unlockedAt: 0 },
+      ] };
+    };
+    const cleanupGog = ensureDeckyNativeSteamAchievementsRegistered();
+    try {
+      window.location.pathname = "/routes/library/app/" + gogId + "/tab/YourStuff";
+      const gogPage = new LibraryPage();
+      gogPage.GetSections(gog, gogDetails);
+      const gogTabs = tabsPrimitive.type(consoleTabProps);
+      assert.deepEqual(gogTabs.tabs.map(tab => tab.id), consoleTabIds, "GOG keeps Activity and Your Stuff");
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(detailsStore.GetAchievements(gogId).nTotal, 2);
+      for (const markup of [legacyYourStuff(gogDetails), queryYourStuff(gogId)]) {
+        assert.doesNotMatch(markup, /data-ac-native-playstation-trophies/u, "GOG has achievements without PlayStation trophy grades");
+        assert.equal(markup.match(/data-fixture-rail/gu)?.length, 2, "GOG keeps the native achievement rails");
+      }
+      window.location.pathname = "/library/app/" + gogId + "/achievements/my/individual";
+      renderNativeMyAchievements(gogId, gogViewer);
+      await new Promise(resolve => setImmediate(resolve));
+      const schemaKey = ["achievements", gogId, "schema"];
+      const userKey = ["achievements", gogId, "user_achievements", gogViewer];
+      assert.equal(detailsStore.GetAchievements(gogId).nTotal, 2);
+      assert.equal(detailsStore.GetAchievements(gogId).nAchieved, 0);
+      assert.match(renderNativeMyAchievements(gogId, gogViewer), /data-ac-native-achievement-hero-anchor="gog"/u);
+      assert.doesNotMatch(JSON.stringify(queryClient.getQueryData(schemaKey)), /Secret achievement/u);
+      assert.equal(queryClient.getQueryData(schemaKey).groups[0].achievements[0].api_name, "gog:1506577399:125783268952609054");
+      window.location.pathname = "/routes/apprunning";
+      gogTime = 1797062400;
+      lifetimeListener({ unAppID: gogId, bRunning: true });
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(detailsStore.GetAppDetails(gogId).achievements.nAchieved, 1);
+      const row = queryClient.getQueryData(schemaKey).groups[0].achievements[0];
+      assert.equal(queryClient.getQueryData(userKey).achievements[row.internal_key].unlocked, true);
+      assert.match(renderOverlayAchievements(gogId, gogViewer), /Steam overlay achievements/u);
+      assert.match(renderOverlayAchievements(gogId, gogViewer), /data-ac-native-achievement-hero-anchor="gog"/u);
+      assert.doesNotMatch(renderOverlayAchievements(gogId, gogViewer), globalStatsLabel);
+      Date.now = () => now() + 10_000;
+      detailsStore.GetAppDetails(gogId);
+      await new Promise(resolve => setImmediate(resolve));
+      queryClient.setQueryData(schemaKey, { appid: gogId, groups: [] });
+      for (const listener of queryListeners) {
+        listener({ type: "updated", query: { queryKey: schemaKey }, action: { type: "success" } });
+      }
+      assert.equal(queryClient.getQueryData(schemaKey).groups[0].achievements.length, 2,
+        "an unchanged GOG refresh preserves the running projection when the native request returns an empty schema");
+      gogAvailable = false;
+      Date.now = () => now() + 20_000;
+      detailsStore.GetAppDetails(gogId);
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(queryClient.getQueryData(schemaKey), undefined);
+      assert.match(renderOverlayAchievements(gogId, gogViewer), /data-ac-native-gog-sync-hint/u);
+      assert.doesNotMatch(renderOverlayAchievements(gogId, "76561198000000004"), /data-ac-native-gog-sync-hint/u);
+      lifetimeListener({ unAppID: gogId, bRunning: false });
+    } finally {
+      Date.now = now;
+      cleanupGog();
     }
 
     xeniaResponse = { status: "ready", titleId: "4D53085B", title: xbox.display_name, achievements: [

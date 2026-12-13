@@ -46,8 +46,10 @@ import {
   ACHIEVEMENT_COMPANION_SETTINGS_STORAGE_KEY,
   DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS,
   DEFAULT_GAME_PAGE_ACHIEVEMENT_BADGE_COLORS,
+  DEFAULT_QAM_PROVIDER_ORDER,
   GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_OPTIONS,
   parseAchievementCompanionSettings,
+  reorderVisibleQamProviders,
   serializeAchievementCompanionSettings,
 } from "../src/core/settings";
 import { resolveProviderDashboardPreferences } from "../src/core/provider-dashboard-preferences";
@@ -1987,6 +1989,18 @@ test("achievement companion settings normalize invalid stored values", () => {
     serializeAchievementCompanionSettings(DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS),
     JSON.stringify(DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS),
   );
+});
+
+test("Quick Access provider order survives settings reload and preserves disconnected providers", () => {
+  assert.deepEqual(parseAchievementCompanionSettings("{}").qamProviderOrder, DEFAULT_QAM_PROVIDER_ORDER);
+  const settings = parseAchievementCompanionSettings(JSON.stringify({ qamProviderOrder: ["gog", "steam", "gog", "unknown"] }));
+  assert.deepEqual(settings.qamProviderOrder, ["gog", "steam", "retroachievements", "playstation", "xbox-network", "xenia", "rpcs3", "shadps4"]);
+
+  const visible = ["gog", "retroachievements", "xenia"] as const;
+  assert.equal(reorderVisibleQamProviders(settings.qamProviderOrder, visible, "gog", -1), settings.qamProviderOrder);
+  const order = reorderVisibleQamProviders(settings.qamProviderOrder, visible, "gog", 1);
+  const reloaded = parseAchievementCompanionSettings(serializeAchievementCompanionSettings({ ...settings, qamProviderOrder: order }));
+  assert.deepEqual(reloaded.qamProviderOrder, ["retroachievements", "steam", "gog", "playstation", "xbox-network", "xenia", "rpcs3", "shadps4"]);
 });
 
 test("theme settings default to Blue, preserve Neon, and accept every alternate palette", () => {
@@ -9924,7 +9938,7 @@ test("steam game page achievement badge uses the route-patched header path witho
   assert.match(badgeThemeSource, /import infoIconUrl from "\.\/assets\/info\.svg"/u);
   assert.match(badgeThemeSource, /variant === "loading" \|\| provider === undefined/u);
   assert.match(badgeThemeSource, /variant === "loading" \|\| provider !== "retroachievements" \? \{ filter: "brightness\(0\) invert\(1\)" \}/u);
-  assert.match(badgeThemeSource, /getProviderIconStyle\(presentation\.provider, presentation\.variant, dimensions\)/u);
+  assert.match(badgeThemeSource, /getProviderIconStyle\(provider, variant, dimensions\)/u);
   assert.match(badgeThemeSource, /strokeDasharray=\{loading \? `\$\{circumference \* presentation\.progress\} \$\{circumference \* \(1 - presentation\.progress\)\}` : circumference\}/u);
   assert.match(badgeThemeSource, /strokeDashoffset=\{loading \? 0 : dashOffset\}/u);
   assert.match(badgeThemeSource, /if \(presentation\.variant !== "loading"\) return;[\s\S]*?prefers-reduced-motion: reduce[\s\S]*?ring\.animate\([\s\S]*?reducedMotion\.addEventListener\("change", updateAnimation\)/u);

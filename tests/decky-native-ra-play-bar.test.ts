@@ -13,9 +13,11 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
   const buttons: Record<string, unknown>[] = [];
   const discReads: string[] = [];
   const psnMatches: number[] = [];
+  const xboxMatches: number[] = [];
   let canMatchCurrentDisc: (() => boolean) | undefined;
   let dialogClosed = 0;
   let psnDialogClosed = 0;
+  let xboxDialogClosed = 0;
   let opticalShortcutCurrent = true;
   let eligible = true;
   let locale: NativeSteamLocale = "en";
@@ -77,6 +79,13 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
         return () => { psnDialogClosed += 1; onClose(); };
       },
     },
+    "./providers/xbox-network/ui": {
+      XboxNetworkSymbol: () => createElement("span", { "data-ac-xbox-network-symbol": true }),
+      openXboxNetworkTitleMatch(shortcut: { appId: number }, _readShortcut: unknown, onClose: () => void) {
+        xboxMatches.push(shortcut.appId);
+        return () => { xboxDialogClosed += 1; onClose(); };
+      },
+    },
   });
 
   const render = (appId: number, detailsAppId = appId, hasNative = false) =>
@@ -88,6 +97,7 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
     isEligible,
     (appId: number) => opticalShortcutCurrent && appId === 88,
     (appId: number) => appId === 99 ? { appId, viewer, title: "PlayStation game" } : undefined,
+    (appId: number) => appId === 100 ? { appId, viewer, title: "Xbox game" } : undefined,
   );
   assert.ok(patch);
   assert.match(render(77), /Play.*aria-label="Achievements".*Steam trophy.*Manage/u);
@@ -104,6 +114,15 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
   activatePsn();
   activatePsn();
   assert.deepEqual(psnMatches, [99]);
+  const xboxLabel = nativeSteamText("xboxNetworkAchievements", undefined, "en");
+  assert.match(render(100), /data-ac-xbox-network-symbol="true"/u);
+  assert.doesNotMatch(render(99), /data-ac-xbox-network-symbol/u);
+  const xboxButton = buttons.find(button => button["aria-label"] === xboxLabel);
+  const activateXbox = xboxButton?.["onActivate"] as () => void;
+  assert.equal(xboxButton?.["onClick"], activateXbox);
+  activateXbox();
+  activateXbox();
+  assert.deepEqual(xboxMatches, [100]);
   const discButton = buttons.find((button) => button["aria-label"] === "Disc Match");
   assert.equal(discButton?.["focusable"], true);
   assert.equal(discButton?.["onOKActionDescription"], "Read Inserted Disc");
@@ -156,6 +175,7 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
   patch.unpatch();
   assert.equal(dialogClosed, 1, "unloading the integration dismisses an open disc dialog");
   assert.equal(psnDialogClosed, 1, "unloading the integration dismisses the PlayStation title dialog");
+  assert.equal(xboxDialogClosed, 1, "unloading the integration dismisses the Xbox title dialog");
   assert.doesNotMatch(render(88), /Disc Match/u);
   assert.doesNotMatch(render(77), /Steam trophy/u);
 });

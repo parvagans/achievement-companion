@@ -154,21 +154,20 @@ function updateGlobalStatsSlot(rendered: ReactNode, replace?: ReplaceGlobalStats
   const [left, ...rest] = children;
   if (!isValidElement<Record<string, unknown>>(left) || left.props["minWidth"] !== "max-content") return rendered;
   const leftChildren = left.props["children"];
-  if (keepGlobalStats && replace === undefined && extra !== undefined) {
-    // The compact overlay can omit the global statistics switch. Add Hidden
-    // to the verified native group without assuming any particular switches.
-    const controls = Array.isArray(leftChildren) ? leftChildren : [leftChildren as ReactNode];
-    return cloneElement(rendered, { children: [cloneElement(left, { children: [...controls, extra] }), ...rest] });
-  }
-  if (!Array.isArray(leftChildren)) return rendered;
+  const withControls = (controls: ReactNode[]) => cloneElement(rendered, { children: [cloneElement(left, { children: controls }), ...rest] });
+  const withExtra = () => extra === undefined ? rendered : withControls([
+    ...(Array.isArray(leftChildren) ? leftChildren : [leftChildren as ReactNode]), extra,
+  ]);
+  // The compact overlay can omit the stats switch while still accepting provider controls.
+  if ((keepGlobalStats && replace === undefined) || !Array.isArray(leftChildren)) return withExtra();
   const [stats, ...leftRest] = leftChildren;
-  if (!isValidElement<Record<string, unknown>>(stats)) return rendered;
+  if (!isValidElement<Record<string, unknown>>(stats)) return withExtra();
   const pair = stats.props["children"];
-  if (!Array.isArray(pair) || pair.length !== 2) return rendered;
+  if (!Array.isArray(pair) || pair.length !== 2) return withExtra();
   const [label, toggle] = pair;
   if (!isValidElement<Record<string, unknown>>(label) || typeof label.props["children"] !== "string"
     || !isValidElement<Record<string, unknown>>(toggle) || typeof toggle.props["value"] !== "boolean"
-    || typeof toggle.props["onChange"] !== "function") return rendered;
+    || typeof toggle.props["onChange"] !== "function") return withExtra();
   const replacement = replace?.((text, value, onChange) => cloneElement(stats, { children: [
     cloneElement(label, { children: text }),
     cloneElement(toggle, { value, onChange }),
@@ -179,7 +178,7 @@ function updateGlobalStatsSlot(rendered: ReactNode, replace?: ReplaceGlobalStats
     ...leftRest,
     extra,
   ];
-  return cloneElement(rendered, { children: [cloneElement(left, { children: updatedLeft }), ...rest] });
+  return withControls(updatedLeft);
 }
 
 function createConsolePanelWrapper(replace?: ReplaceGlobalStats, keepGlobalStats?: boolean) {
@@ -289,14 +288,18 @@ export function installNativeRaOverlayAchievementPinning(
   if (!isSteamOverlayPage(layout)) return undefined;
   const wrapPinPanel = createNativeRaPinPanel(options);
   const wrapToolbar = createConsolePanelWrapper(undefined, true);
+  const wrapToolbarWithoutStats = createConsolePanelWrapper();
 
   function wrapOverlayPanel(node: ReactNode, depth = 0): ReactNode {
     if (depth > 6 || !isValidElement<Record<string, unknown>>(node)) return node;
     if (node.props["asPanel"] === true && node.props["headerVariant"] === "compact") {
       const { appid, targetsteamid } = node.props;
       const withHeader = appendNativeHeader(node, "in-game-overlay", renderNativeHeader);
-      const hidden = typeof appid === "number" && typeof targetsteamid === "string" ? renderHiddenControl?.(appid, targetsteamid) : undefined;
-      const wrapped = hidden === undefined ? withHeader : wrapToolbar(cloneElement(withHeader, { acHiddenControl: hidden }));
+      if (typeof appid !== "number" || typeof targetsteamid !== "string") return wrapPinPanel(withHeader);
+      const hidden = renderHiddenControl?.(appid, targetsteamid);
+      const hideStats = options.hideGlobalStats?.(appid, targetsteamid) === true;
+      const withControls = hidden === undefined ? withHeader : cloneElement(withHeader, { acHiddenControl: hidden });
+      const wrapped = hideStats ? wrapToolbarWithoutStats(withControls) : hidden === undefined ? withControls : wrapToolbar(withControls);
       return wrapPinPanel(isValidElement<Record<string, unknown>>(wrapped) ? wrapped : withHeader);
     }
     const children = node.props["children"] as ReactNode;

@@ -51,11 +51,28 @@ class PlayStationTests(unittest.TestCase):
     if path.endswith("/12345/profiles"):
       return {"onlineId": "Player"}
     self.assertTrue(headers["Authorization"].startswith("Bearer "))
+    if path == "/api/gamelist/v2/users/me/titles":
+      self.assertEqual(query, {"limit": ["40"], "offset": ["0"]})
+      return {"titles": [
+        {"titleId": "PPSA01234_00", "lastPlayedDateTime": "2026-12-10T00:00:00Z"},
+        {"titleId": "CUSA56789_00", "lastPlayedDateTime": "2026-12-09T00:00:00Z"},
+        {"titleId": "CUSA00000_00", "lastPlayedDateTime": "0001-01-01T00:00:00Z"},
+      ]}
+    if path.endswith("/titles/trophyTitles"):
+      self.assertEqual(query, {"npTitleIds": ["PPSA01234_00,CUSA56789_00"]})
+      return {"titles": [
+        {"npTitleId": "PPSA01234_00", "trophyTitles": [{"npServiceName": "trophy2", "npCommunicationId": "NPWR00002_00"}]},
+        {"npTitleId": "CUSA56789_00", "trophyTitles": [{"npServiceName": "trophy", "npCommunicationId": "NPWR00001_00"}]},
+        {"npTitleId": "PPSA99999_00", "trophyTitles": [{"npServiceName": "trophy2", "npCommunicationId": "NPWR00003_00"}]},
+      ]}
     if path.endswith("/trophyTitles"):
       offset = int(query["offset"][0])
       return {"trophyTitles": [{
         "npCommunicationId": f"NPWR0000{offset + 1}_00", "npServiceName": "trophy2",
         "trophyTitleName": "Another Game" if offset == 0 else "Le Jeu Français", "trophyTitlePlatform": "PS5,PC",
+        "trophyTitleIconUrl": "https://image.api.playstation.com/example.png",
+        "earnedTrophies": {"bronze": 1, "silver": 0, "gold": 1, "platinum": 0},
+        "definedTrophies": {"bronze": 4, "silver": 2, "gold": 1, "platinum": 1},
       }], "totalItemCount": 2}
     if path.endswith("/trophyGroups"):
       return {"trophyGroups": [{"trophyGroupId": "001", "trophyGroupName": "DLC"}]}
@@ -100,6 +117,21 @@ class PlayStationTests(unittest.TestCase):
     self.assertNotIn("secret-refresh", str(self.logs))
     self.assertEqual(self.call("search", account="other", query="game"), {"status": "disconnected"})
 
+  def test_profile_library_reuses_search_data_and_refreshes_when_requested(self):
+    self.connect()
+    first = self.call("library", account="12345")
+    self.assertEqual(first["status"], "ok")
+    self.assertEqual([title["npwr"] for title in first["titles"]], ["NPWR00001_00", "NPWR00002_00"])
+    self.assertEqual(first["titles"][0]["earnedTrophies"]["gold"], 1)
+    self.assertEqual(first["titles"][0]["definedTrophies"]["bronze"], 4)
+    self.assertEqual(first["titles"][0]["artworkUrl"], "https://image.api.playstation.com/example.png")
+    start = len(self.calls)
+    self.assertEqual(self.call("search", account="12345", query="game")["titles"], first["titles"][:1])
+    self.assertEqual(len(self.calls), start)
+    self.assertEqual(self.call("library", account="12345", force=True), first)
+    self.assertEqual(len(self.calls) - start, 2)
+    self.assertEqual(self.call("library", account="12346"), {"status": "disconnected"})
+
   def test_all_trophies_paginate_and_metadata_is_reused(self):
     self.connect()
     payload = {"account": "12345", "npwr": "NPWR00001_00", "service": "trophy", "language": "pl"}
@@ -112,6 +144,18 @@ class PlayStationTests(unittest.TestCase):
     self.assertEqual(self.call("trophies", **payload), result)
     self.assertEqual(len(self.calls) - start, 2)
     self.assertTrue(all("/users/me/" in path for path, _ in self.calls[start:]))
+
+  def test_play_history_maps_dates_to_trophy_sets_and_reuses_fresh_results(self):
+    self.connect()
+    expected = {"status": "ok", "data": {
+      "trophy2:NPWR00002_00": 1796860800000,
+      "trophy:NPWR00001_00": 1796774400000,
+    }}
+    self.assertEqual(self.call("play-history", account="12345"), expected)
+    start = len(self.calls)
+    self.assertEqual(self.call("play-history", account="12345"), expected)
+    self.assertEqual(len(self.calls), start)
+    self.assertEqual(self.call("play-history", account="12346"), {"status": "disconnected"})
 
   def test_cached_definitions_refresh_when_trophy_ids_change_without_a_version_change(self):
     self.connect()

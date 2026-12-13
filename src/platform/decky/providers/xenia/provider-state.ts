@@ -323,6 +323,15 @@ export async function refreshDeckyLocalEmulatorProvider(
   publish(key, { ...pending, result, loading: false, checkedAt: Date.now() });
 }
 
+export function refreshDeckyRpcs3ProviderAfterDiscMatch(viewer = readDeckySteamShortcutViewer()): void {
+  if (viewer === undefined || viewer !== readDeckySteamShortcutViewer()) return;
+  const state = readDeckyLocalEmulatorProviderState("rpcs3", viewer);
+  if (!state.enabled) return;
+  // An in-flight scan may have read the previous match. Supersede its result.
+  if (state.loading) publish(preferenceKey("rpcs3", viewer), { ...state, loading: false });
+  void refreshDeckyLocalEmulatorProvider("rpcs3", viewer, true);
+}
+
 function setDeckyLocalEmulatorProviderEnabled(kind: LocalEmulatorProviderKind, viewer: string | undefined, enabled: boolean): void {
   if (viewer === undefined || viewer !== readDeckySteamShortcutViewer()) return;
   const previous = readDeckyLocalEmulatorProviderState(kind, viewer);

@@ -9,6 +9,8 @@
       "retroachievements",
       "steam",
       "steamhunters",
+      "xbox network",
+      "playstation network",
       "achievement tracking",
       "completion tracking",
       "game statistics",
@@ -16,7 +18,7 @@
       "emulation",
       "steam deck"
     ],
-    "description": "Browse Steam and RetroAchievements in Quick Access. See PS3 and PS4 trophies, Xbox 360 achievements, and PlayStation Network trophies in Steam’s native achievement views. Customize in-game emulator toasts and use Achievement Companion in five languages.",
+    "description": "Track achievements and trophies in Steam Game Mode with Achievement Companion, a Decky plugin for Steam Deck and Steam Machine. Supports Steam, RetroAchievements, PSN, Xbox Network, GOG via Heroic, and local emulators, with native achievement views and custom emulator toasts.",
     "image": "https://raw.githubusercontent.com/parvagans/achievement-companion/main/docs/screenshots/readme/native-xenia-mw2-your-stuff.png"
   },
   "flags": []

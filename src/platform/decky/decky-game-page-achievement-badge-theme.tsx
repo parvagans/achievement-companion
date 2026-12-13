@@ -9,6 +9,7 @@ import infoIconUrl from "./assets/info.svg";
 import ps3IconUrl from "./assets/achievement-badge/ps3.svg";
 import ps4IconUrl from "./assets/achievement-badge/ps4.svg";
 import ps5IconUrl from "./assets/achievement-badge/ps5.svg";
+import gogIconUrl from "./assets/achievement-badge/gog.svg";
 import xbox360IconUrl from "./assets/achievement-badge/xbox-360.svg";
 import { DeckyGameStatusIcon } from "./decky-game-status-icon";
 import { badgeStatusTextSlotStyle, DeckyGamePageBadgeStatusText } from "./decky-game-page-achievement-badge-status-text";
@@ -57,6 +58,7 @@ export function resolveDeckyGamePageAchievementBadgeProviderIconUrl(
   if (provider === "rpcs3") return ps3IconUrl;
   if (provider === "shadps4") return ps4IconUrl;
   if (provider === "ps5") return ps5IconUrl;
+  if (provider === "gog") return gogIconUrl;
   if (provider === "xenia") return xbox360IconUrl;
   return provider === "steam" ? steamIconUrl : RETROACHIEVEMENTS_PROVIDER_ICON_SRC;
 }
@@ -280,7 +282,8 @@ export function DeckyGamePageAchievementBadgeVisual({
     >
       <span data-ac-game-page-badge-gloss="true" style={getBadgeGlossOverlayStyle(dimensions)} />
       <span style={getPlatformMedallionStyle(palette, dimensions)}>
-        <img alt="" src={providerIconUrl} style={getProviderIconStyle(presentation.provider, presentation.variant, dimensions)} />
+        <img alt="" src={providerIconUrl} data-ac-game-page-badge-provider-icon={variant === "loading" ? "info" : provider}
+          style={getProviderIconStyle(provider, variant, dimensions)} />
       </span>
       <span style={getBadgeContentStyle({ width: 1, height: dimensions.divider, marginLeft: dimensions.dividerMargin, background: "rgba(255,255,255,.16)", boxShadow: `0 0 8px ${palette.glow}` })} />
       <span style={getBadgeContentStyle({ width: dimensions.statusSlot, flex: `0 0 ${dimensions.statusSlot}px`, display: "grid", placeItems: "center" })}>

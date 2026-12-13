@@ -113,6 +113,20 @@ test("Back from any local emulator breakdown stays within the provider menu", ()
   }
 });
 
+test("Saving an RPCS3 disc match supersedes a pending profile scan", async () => {
+  const { provider, requests } = providerHarness();
+  const state = () => provider.useDeckyLocalEmulatorProvider("rpcs3", false);
+  state().onEnableChange(true);
+  provider.refreshDeckyRpcs3ProviderAfterDiscMatch();
+  assert.equal(requests.length, 2);
+  const updated = { ...ready, games: [{ ...ps3Game, shortcutAppId: "2147483648" }] };
+  requests[1]!.resolve(updated);
+  await Promise.resolve();
+  requests[0]!.resolve({ ...ready, games: [] });
+  await Promise.resolve();
+  assert.deepEqual(state().result, updated);
+});
+
 test("both PlayStation providers read and persist separately with validated trophy data", async () => {
   const { provider, requests, storage } = providerHarness();
   for (const [kind, game] of [["rpcs3", ps3Game], ["shadps4", ps4Game]] as const) {

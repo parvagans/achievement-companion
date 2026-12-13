@@ -122,9 +122,32 @@ export const DEFAULT_GAME_PAGE_ACHIEVEMENT_BADGE_COLORS: GamePageAchievementBadg
   inProgress: "gray",
 };
 
+export const DEFAULT_QAM_PROVIDER_ORDER = [
+  "retroachievements", "steam", "playstation", "xbox-network", "xenia", "rpcs3", "shadps4", "gog",
+] as const;
+export type QamProviderId = typeof DEFAULT_QAM_PROVIDER_ORDER[number];
+
+export function normalizeQamProviderOrder(value: unknown): readonly QamProviderId[] {
+  if (!Array.isArray(value)) return DEFAULT_QAM_PROVIDER_ORDER;
+  const saved = value.filter((id): id is QamProviderId => DEFAULT_QAM_PROVIDER_ORDER.some(provider => provider === id));
+  return [...new Set([...saved, ...DEFAULT_QAM_PROVIDER_ORDER])];
+}
+
+export function reorderVisibleQamProviders(
+  order: readonly QamProviderId[],
+  visible: readonly QamProviderId[],
+  provider: QamProviderId,
+  direction: -1 | 1,
+): readonly QamProviderId[] {
+  const index = visible.indexOf(provider);
+  const adjacent = index < 0 ? undefined : visible[index + direction];
+  return adjacent === undefined ? order : order.map(id => id === provider ? adjacent : id === adjacent ? provider : id);
+}
+
 export interface AchievementCompanionSettings {
   readonly theme: AchievementCompanionTheme;
   readonly nativeSteamLanguage: NativeSteamLanguage;
+  readonly qamProviderOrder: readonly QamProviderId[];
   readonly emulatorToastMode: EmulatorToastMode;
   readonly achievementClips: AchievementClipPreferences;
   readonly allowShadPs4NotificationMute: boolean;
@@ -154,6 +177,7 @@ export interface AchievementCompanionSettings {
 export const DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS: AchievementCompanionSettings = {
   theme: "ac-blue",
   nativeSteamLanguage: "auto",
+  qamProviderOrder: DEFAULT_QAM_PROVIDER_ORDER,
   emulatorToastMode: "off",
   achievementClips: defaultAchievementClips,
   allowShadPs4NotificationMute: false,
@@ -338,6 +362,7 @@ export function normalizeAchievementCompanionSettings(
     theme: normalizeTheme(value["theme"]),
     nativeSteamLanguage: NATIVE_STEAM_LANGUAGE_OPTIONS.find((option) => option === value["nativeSteamLanguage"])
       ?? DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.nativeSteamLanguage,
+    qamProviderOrder: normalizeQamProviderOrder(value["qamProviderOrder"]),
     emulatorToastMode: EMULATOR_TOAST_MODES.find((option) => option === value["emulatorToastMode"])
       ?? DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.emulatorToastMode,
     achievementClips: {

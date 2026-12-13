@@ -8,7 +8,7 @@ export type NativeAchievementHeroSurface = "library" | "overlay";
 export const NATIVE_ACHIEVEMENT_HERO_HOST_CSS = `
 ${visibleHeroAnchor} + [${headerMarker}],
 ${visibleHeroAnchor} + [${NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS}] + [${headerMarker}] { display: none; }
-[data-ac-native-achievement-hero-anchor]:not([data-ac-native-achievement-hero-visible]) { display: none; }
+[data-ac-native-achievement-hero-anchor]:not([data-ac-native-achievement-hero-visible], [data-ac-native-achievement-hero-fallback]) { display: none; }
 `;
 
 export interface NativeAchievementHeroHost {

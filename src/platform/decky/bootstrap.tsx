@@ -21,6 +21,7 @@ import {
 import {
   ACHIEVEMENT_CLIPS_AVAILABLE,
   type AchievementCompanionTheme,
+  type QamProviderId,
 } from "@core/settings";
 import type { ResourceState } from "@core/cache";
 import type { DashboardSnapshot, GameDetailSnapshot, ProviderId } from "@core/domain";
@@ -129,6 +130,11 @@ import { DeckyQamMenuDivider, DeckyQamProviderGroup, DeckyQamProviderMenuRow, De
 import { useDeckyResponsiveSurface } from "./decky-responsive-surface";
 import { PsnPlayStationSymbol } from "./providers/playstation/shortcut-controls";
 import { loadPsnAccountStatus, psnNeedsReconnect, readPsnAccount, subscribePsnAccount } from "./providers/playstation/library";
+import { loadXboxNetworkAccountStatus, readXboxNetworkAccount, subscribeXboxNetworkAccount } from "./providers/xbox-network/library";
+import { XboxNetworkSymbol } from "./providers/xbox-network/ui";
+import { DeckyXboxNetworkProfile } from "./providers/xbox-network/profile";
+import { DeckyGogProfile, useGogQuickAccessLibrary } from "./providers/gog/profile";
+import { DeckyPsnProfile } from "./providers/playstation/profile";
 import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
 import { openDeckyNativeProviderSettingsModal, type SettingsProvider } from "./decky-native-provider-settings-modal";
 import { openDeckyLocalEmulatorAchievements } from "./decky-native-steam-achievements";
@@ -139,6 +145,7 @@ import { achievementCompanionThemeUsesDarkText } from "./decky-theme-palette";
 import githubInvertocatBlackUrl from "./assets/brand/github-invertocat-black.svg";
 import githubInvertocatWhiteUrl from "./assets/brand/github-invertocat-white.svg";
 import kofiSymbolUrl from "./assets/brand/kofi-symbol.svg";
+import gogLogoUrl from "./assets/achievement-badge/gog.svg";
 import rpcs3ProviderIcon from "./assets/provider-icons/rpcs3.svg";
 import shadps4ProviderIcon from "./assets/provider-icons/shadps4.svg";
 import xeniaProviderIcon from "./assets/provider-icons/xenia.png";
@@ -219,7 +226,7 @@ function ProviderLauncherCard({
 }): JSX.Element {
   if (native) return <DeckyNativeProviderMenuButton
     label={label} ariaLabel={ariaLabel} iconSrc={iconSrc}
-    icon={providerId === "playstation" ? <PsnPlayStationSymbol /> : undefined}
+    icon={providerId === "playstation" ? <PsnPlayStationSymbol /> : providerId === "xbox-network" ? <XboxNetworkSymbol /> : undefined}
     preferredFocus={preferredFocus} elementRef={elementRef} onFocused={onFocused} onSelect={onClick}
   />;
   return <DeckyQamProviderMenuRow
@@ -236,7 +243,7 @@ function ProviderLauncherCard({
         <rect x="6" y="7" width="6" height="6" rx=".5" />
         <path d="M15 8h3m-3 4h3M6 17h12" />
       </svg>
-    ) : providerId === "playstation" ? <PsnPlayStationSymbol /> : <QamSettingsMenuIcon />}
+    ) : providerId === "playstation" ? <PsnPlayStationSymbol /> : providerId === "xbox-network" ? <XboxNetworkSymbol /> : <QamSettingsMenuIcon />}
   />;
 }
 
@@ -911,14 +918,25 @@ function DeckyBootstrapStateBridge(): JSX.Element {
   const addProviderEntry = useRef<HTMLElement | null>(null);
   const providerSettingsEntry = useRef<HTMLElement | null>(null);
   const psnProviderEntry = useRef<HTMLElement | null>(null);
+  const xboxProviderEntry = useRef<HTMLElement | null>(null);
+  const gogProviderEntry = useRef<HTMLElement | null>(null);
   const emulatorEntries = useRef(new Map<LocalEmulatorProviderKind, HTMLElement>());
   const psnViewer = readDeckySteamShortcutViewer();
+  const gogLibrary = useGogQuickAccessLibrary(psnViewer, compactNavigation.kind === "gog-profile");
   const psnStatus = useSyncExternalStore(subscribePsnAccount, () => {
-    if (psnViewer === undefined || readPsnAccount(psnViewer) === undefined) return "disconnected";
-    return psnNeedsReconnect(psnViewer) ? "reconnect" : "connected";
+    const account = psnViewer === undefined ? undefined : readPsnAccount(psnViewer);
+    return account === undefined || psnViewer === undefined ? "disconnected"
+      : `${psnNeedsReconnect(psnViewer) ? "reconnect" : "connected"}:${account.id}`;
   });
+  const psnAccount = psnViewer === undefined ? undefined : readPsnAccount(psnViewer);
   useEffect(() => {
     if (psnViewer !== undefined) void loadPsnAccountStatus(psnViewer);
+  }, [psnViewer]);
+  const xboxAccount = useSyncExternalStore(subscribeXboxNetworkAccount, () =>
+    psnViewer === undefined ? undefined : readXboxNetworkAccount(psnViewer));
+  const xboxConnected = xboxAccount !== undefined;
+  useEffect(() => {
+    if (psnViewer !== undefined) void loadXboxNetworkAccountStatus(psnViewer);
   }, [psnViewer]);
   const pluginSettingsEntry = useRef<HTMLElement | null>(null);
   const shouldRestorePluginSettings = useRef(false);
@@ -931,6 +949,15 @@ function DeckyBootstrapStateBridge(): JSX.Element {
     previousCompactNavigation.current = compactNavigation;
     previousNativeProviderMenu.current = nativeProviderMenu;
     if (compactNavigation.kind === "provider-chooser") {
+      if (previous.kind === "psn-profile") {
+        return requestDeckySteamGamepadFocusAfterMount(psnProviderEntry.current ?? addProviderEntry.current);
+      }
+      if (previous.kind === "xbox-network-profile") {
+        return requestDeckySteamGamepadFocusAfterMount(xboxProviderEntry.current ?? addProviderEntry.current);
+      }
+      if (previous.kind === "gog-profile") {
+        return requestDeckySteamGamepadFocusAfterMount(gogProviderEntry.current ?? addProviderEntry.current);
+      }
       if (previous.kind === "local-emulator-provider") {
         return requestDeckySteamGamepadFocusAfterMount(emulatorEntries.current.get(previous.provider) ?? addProviderEntry.current);
       }
@@ -978,15 +1005,41 @@ function DeckyBootstrapStateBridge(): JSX.Element {
     () => enabledProviders.filter(provider => provider.enabled && provider.connected),
     [enabledProviders],
   );
-  const noAccountProviders = visibleProviders.length === 0 && psnStatus === "disconnected";
-  const firstEmulator = noAccountProviders ? enabledEmulators[0] : undefined;
-  const noConfiguredProviders = noAccountProviders && enabledEmulators.length === 0;
+  const providerRows = new Map<QamProviderId, {
+    label: string; iconSrc?: string | undefined; onClick: () => void; elementRef?: RefCallback<HTMLElement>;
+  }>();
+  for (const { id, label, iconSrc } of visibleProviders) {
+    if (id === "retroachievements" || id === "steam") providerRows.set(id, { label, iconSrc, onClick: () => openProviderDashboard(id) });
+  }
+  if (psnStatus !== "disconnected") providerRows.set("playstation", {
+    label: t("psnProfileProvider"), elementRef: element => { psnProviderEntry.current = element; },
+    onClick: () => setDeckyCompactNavigation({ kind: "psn-profile" }),
+  });
+  if (xboxConnected) providerRows.set("xbox-network", {
+    label: t("xboxNetworkProvider"), elementRef: element => { xboxProviderEntry.current = element; },
+    onClick: () => setDeckyCompactNavigation({ kind: "xbox-network-profile" }),
+  });
+  for (const kind of enabledEmulators) providerRows.set(kind, {
+    label: localEmulatorProviderPresentation[kind].label, iconSrc: localEmulatorProviderMenuIcons[kind],
+    elementRef: element => {
+      if (element === null) emulatorEntries.current.delete(kind);
+      else emulatorEntries.current.set(kind, element);
+    },
+    onClick: () => setDeckyCompactNavigation({ kind: "local-emulator-provider", provider: kind }),
+  });
+  if ((gogLibrary?.games.length ?? 0) > 0) providerRows.set("gog", {
+    label: "GOG", iconSrc: gogLogoUrl, elementRef: element => { gogProviderEntry.current = element; },
+    onClick: () => setDeckyCompactNavigation({ kind: "gog-profile" }),
+  });
+  const orderedProviderRows = settings.qamProviderOrder.flatMap(id => {
+    const row = providerRows.get(id);
+    return row === undefined ? [] : [{ ...row, id }];
+  });
+  const noConfiguredProviders = orderedProviderRows.length === 0;
   const openProviderSettings = (onClose: () => void): void => {
-    const settingsProviders = visibleProviders.map(({ id }) => id)
-      .filter((id): id is SettingsProvider => id === "retroachievements" || id === "steam");
-    if (psnStatus !== "disconnected") settingsProviders.push("playstation");
-    settingsProviders.push(...enabledEmulators);
-    openDeckyNativeProviderSettingsModal({ settingsProviders, onClose });
+    const orderedProviders = orderedProviderRows.map(({ id, label }) => ({ id, label }));
+    const settingsProviders = orderedProviders.map(({ id }) => id).filter((id): id is SettingsProvider => id !== "gog");
+    openDeckyNativeProviderSettingsModal({ settingsProviders, orderedProviders, onClose });
   };
   const openPluginSettings = (restoreLauncher: () => void): void => {
     openDeckyPluginSettingsModal({
@@ -1070,7 +1123,77 @@ function DeckyBootstrapStateBridge(): JSX.Element {
 
   return (
     <>
-      {activeEmulator !== undefined ? (
+      {compactNavigation.kind === "psn-profile" && psnAccount !== undefined && psnViewer !== undefined ? (
+        <DeckyPsnProfile key={`${psnViewer}:${psnAccount.id}`} viewer={psnViewer} account={psnAccount}
+          restore={compactNavigation.returnToGame} onBack={returnFromCompactDestination}
+          onFocusRestored={() => {
+            if (readDeckyCompactNavigation() === compactNavigation) setDeckyCompactNavigation({ kind: "psn-profile" });
+          }}
+          onOpenAchievements={async (appId, checkpoint) => {
+            const opened = await openDeckyLocalEmulatorAchievements({
+              provider: "psn", appId, titleId: checkpoint.titleId,
+              isCurrent: () => readDeckyCompactNavigation() === compactNavigation,
+              onReturn: () => {
+                setDeckyCompactNavigation(readPsnAccount(psnViewer)?.id === psnAccount.id
+                  ? { kind: "psn-profile", returnToGame: checkpoint } : { kind: "provider-chooser" });
+                DeckyNavigation.OpenQuickAccessMenu(QuickAccessTab.Decky);
+              },
+            });
+            if (opened) DeckyNavigation.CloseSideMenus();
+            return opened;
+          }}
+          onSettings={restoreFocus => openDeckyNativeProviderSettingsModal({
+            initialProvider: "playstation", settingsProviders: ["playstation"],
+            onClose: () => {
+              if (readPsnAccount(psnViewer) === undefined) returnFromCompactDestination();
+              else restoreFocus();
+            },
+          })} />
+      ) : compactNavigation.kind === "xbox-network-profile" && xboxAccount !== undefined && psnViewer !== undefined ? (
+        <DeckyXboxNetworkProfile key={`${psnViewer}:${xboxAccount.id}`} viewer={psnViewer} account={xboxAccount}
+          restore={compactNavigation.returnToGame} onBack={returnFromCompactDestination}
+          onFocusRestored={() => {
+            if (readDeckyCompactNavigation() === compactNavigation) setDeckyCompactNavigation({ kind: "xbox-network-profile" });
+          }}
+          onOpenAchievements={async (appId, checkpoint) => {
+            const opened = await openDeckyLocalEmulatorAchievements({
+              provider: "xbox-network", appId, titleId: checkpoint.titleId,
+              isCurrent: () => readDeckyCompactNavigation() === compactNavigation,
+              onReturn: () => {
+                setDeckyCompactNavigation(readXboxNetworkAccount(psnViewer) === undefined
+                  ? { kind: "provider-chooser" } : { kind: "xbox-network-profile", returnToGame: checkpoint });
+                DeckyNavigation.OpenQuickAccessMenu(QuickAccessTab.Decky);
+              },
+            });
+            if (opened) DeckyNavigation.CloseSideMenus();
+            return opened;
+          }}
+          onSettings={restoreFocus => openDeckyNativeProviderSettingsModal({
+            initialProvider: "xbox-network", settingsProviders: ["xbox-network"],
+            onClose: () => {
+              if (readXboxNetworkAccount(psnViewer) === undefined) returnFromCompactDestination();
+              else restoreFocus();
+            },
+          })} />
+      ) : compactNavigation.kind === "gog-profile" ? (
+        <DeckyGogProfile key={psnViewer} {...(gogLibrary ?? { games: [] })} restore={compactNavigation.returnToGame}
+          onBack={returnFromCompactDestination}
+          onFocusRestored={() => {
+            if (readDeckyCompactNavigation() === compactNavigation) setDeckyCompactNavigation({ kind: "gog-profile" });
+          }}
+          onOpenAchievements={async (game, checkpoint) => {
+            const opened = await openDeckyLocalEmulatorAchievements({
+              provider: "gog", appId: game.appId, titleId: game.titleId,
+              isCurrent: () => readDeckyCompactNavigation() === compactNavigation,
+              onReturn: () => {
+                setDeckyCompactNavigation({ kind: "gog-profile", returnToGame: checkpoint });
+                DeckyNavigation.OpenQuickAccessMenu(QuickAccessTab.Decky);
+              },
+            });
+            if (opened) DeckyNavigation.CloseSideMenus();
+            return opened;
+          }} />
+      ) : activeEmulator !== undefined ? (
         <DeckyLocalEmulatorProviderOverview key={activeEmulator} kind={activeEmulator}
           state={localProviders[activeEmulator]} onBack={returnFromCompactDestination}
           {...(emulatorReturn === undefined ? {} : {
@@ -1206,7 +1329,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                 <ProviderMenuSection>
                   <ProviderMenuSectionRow>
                     <Focusable
-                      // Prefer RA only on first entry; afterward native focus should resume the last card.
+                      // Prefer the first provider on entry, then let Steam restore the last focused card.
                       {...(!providerListHasReceivedFocus
                         ? { navEntryPreferPosition: NavEntryPositionPreferences.PREFERRED_CHILD }
                         : {})}
@@ -1215,51 +1338,22 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                       data-ac-qam-provider-stack={!nativeProviderMenu ? "true" : undefined}
                     >
                       <DeckyQamProviderGroup label={t("qamProviders")} palette={settings.theme}>
-                        {visibleProviders.map((provider, index) => (
+                        {orderedProviderRows.map(({ id, label, iconSrc, elementRef, onClick }, index) => (
                           <ProviderLauncherCard
-                            key={provider.id}
+                            key={id}
                             native={nativeProviderMenu}
-                            providerId={provider.id}
-                            iconSrc={provider.iconSrc}
-                            label={provider.label}
+                            providerId={id}
+                            iconSrc={iconSrc}
+                            label={label}
                             preferredFocus={index === 0}
                             onFocused={() => setProviderListHasReceivedFocus(true)}
-                            {...(index === 0 ? { elementRef: setProviderInitialFocusTarget } : {})}
-                            onClick={() => openProviderDashboard(provider.id)}
+                            elementRef={element => {
+                              elementRef?.(element);
+                              if (index === 0) setProviderInitialFocusTarget(element);
+                            }}
+                            onClick={onClick}
                           />
                         ))}
-                        {psnStatus !== "disconnected" && <ProviderLauncherCard
-                          native={nativeProviderMenu}
-                          providerId="playstation"
-                          iconSrc={undefined}
-                          label="PlayStation"
-                          preferredFocus={visibleProviders.length === 0}
-                          onFocused={() => setProviderListHasReceivedFocus(true)}
-                          elementRef={element => {
-                            psnProviderEntry.current = element;
-                            if (visibleProviders.length === 0 && element) setProviderInitialFocusTarget(element);
-                          }}
-                          onClick={() => openDeckyNativeProviderSettingsModal({
-                            initialProvider: "playstation",
-                            onClose: () => requestDeckySteamGamepadFocusAfterMount(psnProviderEntry.current ?? addProviderEntry.current),
-                          })}
-                        />}
-                        {enabledEmulators.map(kind => <ProviderLauncherCard key={kind}
-                          providerId={kind}
-                          iconSrc={localEmulatorProviderMenuIcons[kind]}
-                          label={localEmulatorProviderPresentation[kind].label}
-                          native={nativeProviderMenu}
-                          preferredFocus={kind === firstEmulator}
-                          onFocused={() => setProviderListHasReceivedFocus(true)}
-                          elementRef={element => {
-                            if (element === null) emulatorEntries.current.delete(kind);
-                            else {
-                              emulatorEntries.current.set(kind, element);
-                              if (kind === firstEmulator) setProviderInitialFocusTarget(element);
-                            }
-                          }}
-                          onClick={() => setDeckyCompactNavigation({ kind: "local-emulator-provider", provider: kind })}
-                        />)}
                         <ProviderMenuAction
                           label={t("qamAddProvider")}
                           preferredFocus={noConfiguredProviders}

@@ -1,23 +1,29 @@
 # Achievement Companion
 
-[![Decky Loader](https://img.shields.io/badge/Decky_Loader-Plugin-1b6593)](#installation)
-[![Native Steam](https://img.shields.io/badge/Steam-My_Achievements_%2B_In--game-1b2838)](#native-steam-integration)
-[![Custom achievement toasts](https://img.shields.io/badge/Custom_Toasts-PS2_%7C_PS3_%7C_PS4_%7C_Xbox_360-315b43)](#in-game-emulator-achievement-toasts)
-[![Quick Access](https://img.shields.io/badge/Quick_Access-Steam_%7C_RetroAchievements_%7C_Emulators-126a83)](#quick-access-menu)
-[![Achievement Companion languages](https://img.shields.io/badge/AC_Languages-EN_%7C_DE_%7C_ES_%7C_PL_%7C_RU-345b87)](#languages)
+<p align="center">
+  <a href="#installation"><img alt="Decky Loader" src="https://img.shields.io/badge/Decky_Loader-Plugin-1b6593"></a>
+  <a href="#native-steam-integration"><img alt="Native Steam" src="https://img.shields.io/badge/Steam-My_Achievements_%2B_In--game-1b2838"></a>
+  <a href="#in-game-emulator-achievement-toasts"><img alt="Custom achievement toasts" src="https://img.shields.io/badge/Custom_Toasts-PS2_%7C_PS3_%7C_PS4_%7C_Xbox_360-315b43"></a>
+  <a href="#quick-access-menu"><img alt="Quick Access" src="https://img.shields.io/badge/Quick_Access-Steam_%7C_RetroAchievements_%7C_PSN_%7C_Xbox-126a83"></a>
+  <a href="#languages"><img alt="Achievement Companion languages" src="https://img.shields.io/badge/AC_Languages-EN_%7C_DE_%7C_ES_%7C_PL_%7C_RU-345b87"></a>
+</p>
 
-[![PS3 trophies](https://img.shields.io/badge/PS3-RPCS3_trophies-24334f?logo=playstation)](#local-console-trophies-and-achievements)
-[![PS4 trophies](https://img.shields.io/badge/PS4-shadPS4_trophies-1659a4?logo=playstation)](#local-console-trophies-and-achievements)
-[![PlayStation Network trophies](https://img.shields.io/badge/PSN-Linked_trophies-0053be?logo=playstation)](#playstation-network-trophies)
-[![Xbox 360 achievements](https://img.shields.io/badge/Xbox_360-Xenia_achievements-437722?logo=xbox)](#local-console-trophies-and-achievements)
+<p align="center">
+  <a href="#local-console-trophies-and-achievements"><img alt="PS3 trophies" src="https://img.shields.io/badge/PS3-RPCS3_trophies-24334f?logo=playstation"></a>
+  <a href="#local-console-trophies-and-achievements"><img alt="PS4 trophies" src="https://img.shields.io/badge/PS4-shadPS4_trophies-1659a4?logo=playstation"></a>
+  <a href="#playstation-network-trophies"><img alt="PlayStation Network trophies" src="https://img.shields.io/badge/PSN-Linked_trophies-0053be?logo=playstation"></a>
+  <a href="#local-console-trophies-and-achievements"><img alt="Xbox 360 achievements" src="https://img.shields.io/badge/Xbox_360-Xenia_achievements-437722?logo=xbox"></a>
+  <a href="#xbox-network-and-playstation-network"><img alt="Xbox Network achievements" src="https://img.shields.io/badge/Xbox_Network-Linked_achievements-437722?logo=xbox"></a>
+  <a href="#gog-via-heroic"><img alt="GOG achievements via Heroic" src="https://img.shields.io/badge/GOG-Heroic_achievements-6f36a5?logo=gogdotcom"></a>
+</p>
 
-Achievement Companion is a Decky Loader plugin for Steam Deck, Steam Machine, and compatible SteamOS systems. See **RetroAchievements**, PS3 and PS4 trophies, Xbox 360 achievements, and PlayStation Network trophies directly in Steam’s native **My Achievements** and in-game **STEAM → Achievements**. Get **custom unlock and completion toasts** for PS2, PS3, PS4, and Xbox 360. Use **Quick Access** to browse Steam and RetroAchievements or check your local trophy and Gamerscore totals.
+Achievement Companion is a Decky Loader plugin for Steam Deck, Steam Machine, and compatible SteamOS systems. See **RetroAchievements**, local console achievements, PlayStation Network trophies, Xbox Network achievements, and GOG achievements via Heroic in Steam’s native **My Achievements** and in-game **STEAM → Achievements**. Get **custom unlock and completion toasts** for PS2, PS3, PS4, and Xbox 360. Use **Quick Access** to browse your providers and check progress.
 
 [Install](#installation) · [Native Steam achievements](#native-steam-integration) · [Custom toasts](#in-game-emulator-achievement-toasts) · [Quick Access](#quick-access-menu) · [Latest release](https://github.com/parvagans/achievement-companion/releases/latest)
 
 ## Native Steam integration
 
-The 0.46.0 release brings console styles into Steam’s in-game achievement panel, expands the PS3, PS4, and Xbox 360 layouts, and adds PlayStation Network trophy linking. RetroAchievements progress is available on matched shortcuts, with optional PS1, PS2, N64, NES, and SNES styles. [What’s new in 0.46.0](docs/release-notes/0.46.0.md)
+Version 0.47.0 adds **Xbox Network** and **PlayStation Network** Home screens in Quick Access and brings **GOG** achievements from Heroic into Steam. [What’s new in 0.47.0](docs/release-notes/0.47.0.md)
 
 | Source | What you can see in Steam | Setup |
 | --- | --- | --- |
@@ -26,6 +32,8 @@ The 0.46.0 release brings console styles into Steam’s in-game achievement pane
 | PS4 · shadPS4 | Local trophy grades, artwork, unlock dates, and trophy groups. Optional Quick Access trophy totals | Launch the game once with your shadPS4 profile. Enable **shadPS4** under **Add provider** for totals |
 | Xbox 360 · Xenia Canary | Local achievements, unlock dates, and Gamerscore. Optional Quick Access totals and a game-by-game breakdown | Launch a Steam shortcut once in Xenia. For the breakdown, open **Add provider → Xenia** and enable it |
 | PlayStation Network | Linked trophies, sets, artwork, unlock dates, and individual progress when available | [Sign in and match a shortcut](#playstation-network-trophies) |
+| Xbox Network | Linked achievements, artwork, unlock dates, and Gamerscore | [Connect OpenXBL and link a shortcut](#xbox-network-and-playstation-network) |
+| GOG via Heroic | Synced achievements and unlock dates from Heroic’s local cache | [Add a GOG game to Steam through Heroic](#gog-via-heroic) |
 
 <table>
   <tr><th>RetroAchievements · StarCraft 64</th><th>PS3 style · The Last of Us</th></tr>
@@ -49,10 +57,18 @@ The 0.46.0 release brings console styles into Steam’s in-game achievement pane
 ### PlayStation Network trophies
 
 1. Open **Add provider → PlayStation → Sign in to PlayStation** in Quick Access. Complete Sony’s sign-in in Steam’s browser and return to Quick Access.
-2. On the non-Steam game’s library page, select the PlayStation logo beside **Play** and confirm the title and platform from your trophy history.
+2. On a PlayStation Remote Play shortcut’s library page, select the PlayStation logo beside **Play** and confirm the title and platform from your trophy history. For a custom launcher, name the shortcut `PSN - Game name` before linking it.
 3. Open **My Achievements** or the in-game **STEAM → Achievements** panel. Confirmed PS5 titles also offer **PS5 style**, which puts tracked progress along the bottom of the trophy row.
 
 Saved trophies remain available after sleep or restart. Achievement Companion checks for newly synced trophies while the list is open. Use **Refresh trophies** to check on demand or **Disconnect PlayStation account** to remove the saved session and links for your Steam profile. [PS5 trophy progress in My Achievements](docs/screenshots/readme/native-psn-trophy-progress.png)
+
+### GOG via Heroic
+
+Sign in to GOG in **Heroic Games Launcher 2.21 or newer**, enable **Comet**, then install a GOG game with achievements and use its **Add to Steam** action. Open the game’s **Achievements** tab in Heroic once to populate the local cache. [Heroic’s Steam Deck guide](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/wiki/Steam-Deck)
+
+**GOG** appears in Quick Access when Steam has a matching shortcut. Open **My Achievements** from a game row or its GOG badge on the Steam game page, or use **STEAM → Achievements** in-game. Both achievement views offer an optional violet GOG style. AC reads Heroic’s local cache after a restart. New unlocks appear after Heroic refreshes the cache, typically when you exit the game. [Heroic’s achievement cache](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/pull/5208)
+
+[GOG Home](docs/screenshots/0.47.0/qam-gog-home.png) · [DOOM My Achievements](docs/screenshots/0.47.0/native-gog-doom-achievements.png) · [Batman: Arkham City My Achievements](docs/screenshots/0.47.0/native-gog-batman-achievements.png)
 
 ### Local console trophies and achievements
 
@@ -93,7 +109,18 @@ In-game toast previews · [PS2, Ghost Recon 2](docs/screenshots/0.45.0/ps2-ghost
 
 [RetroAchievements Game overview on Steam Deck](docs/screenshots/readme/qam-retroachievements-game.png)
 
+### Xbox Network and PlayStation Network
+
+- **Xbox Network** shows earned and available Gamerscore, achievement counts, and tracked games. To connect, open **Add provider → Xbox Network**, sign in on OpenXBL, and save your personal OpenXBL API key in Achievement Companion. Use the Xbox button on a supported Xbox Cloud Gaming or Remote Play shortcut to link the title. For a custom launcher, name the shortcut `Xbox - Game name` before linking it. The **Xbox style** switch gives linked games a graphite-and-green theme in **My Achievements** and the in-game **STEAM → Achievements** panel. [OpenXBL](https://xbl.io/)
+- **PlayStation Network** shows your online ID, tracked games, and Bronze, Silver, Gold, and Platinum totals from your existing PlayStation connection. Open **Add provider → PlayStation** to connect. Use the PlayStation button beside **Play** to link a non-Steam game to its trophy set.
+- Both Home screens open in **Recently Played** order and keep saved progress available offline. Use **Sort and filter** to change the order or narrow the list. A shared achievement set can appear under each platform reported for the title.
+- Press **A** on a linked title to open **My Achievements**. **B** returns to the same game and scroll position. Press **Y** to go to the top, or **X** to hide a game from the profile and totals. Restore it from that provider’s **Settings**.
+
+[Xbox Network Home](docs/screenshots/0.47.0/qam-xbox-network-home.png) · [PlayStation Network Home](docs/screenshots/0.47.0/qam-playstation-network-home.png) · [Modern Warfare II in Xbox style](docs/screenshots/0.47.0/native-xbox-network-mw2.png)
+
 Local emulator providers on Steam Deck · [Xenia Gamerscore](docs/screenshots/readme/qam-xenia-gamerscore.png) · [RPCS3 trophies](docs/screenshots/readme/qam-rpcs3-trophies.png) · [shadPS4 trophies](docs/screenshots/readme/qam-shadps4-trophies.png)
+
+Use **Provider Settings → Provider order** to rearrange the providers on the Quick Access menu.
 
 - **Home** shows Up Next, your Continue rail, and recent unlocks. Select **Last Played** or **Now Playing** to open that game. The header thumbtack opens **Pinned Achievements**.
 - **Game and All Games** put progress, achievements, search, and filters in Quick Access. RetroAchievements can also filter the library by platform. Press **B** to return to the item you opened.
@@ -140,6 +167,7 @@ Thanks to **@fajerblade** for testing console achievements and PlayStation troph
 - PCSX2, RPCS3, shadPS4, and Xenia Canary support local emulator workflows. EmuDeck provides compatible launcher shortcuts. [PCSX2](https://pcsx2.net/) · [RPCS3](https://github.com/RPCS3/rpcs3) · [shadPS4](https://github.com/shadps4-emu/shadPS4) · [Xenia Canary](https://github.com/xenia-canary/xenia-canary) · [EmuDeck](https://www.emudeck.com/)
 - The Providers menu uses official RPCS3, shadPS4, and Xenia app icons. Their Quick Access profile pages use the corresponding PS3, PS4, and Xbox 360 logos. [Artwork credits and licenses](THIRD_PARTY_NOTICES.md#branding--trademark-notices)
 - Steam and PlayStation Network provide library and trophy data. SteamHunters adds optional Steam insights. [Steam Web API](https://steamcommunity.com/dev) · [PlayStation](https://www.playstation.com/) · [SteamHunters](https://steamhunters.com/)
+- OpenXBL provides Xbox Network profiles, title history, and achievements. [OpenXBL](https://xbl.io/)
 - The Steam provider uses an icon from [Streamline](https://streamlinehq.com/).
 
 Achievement Companion is an independent community project. The maintainer reviews and tests AI-assisted contributions. [BSD 3-Clause License](LICENSE) · [Third-Party Notices](THIRD_PARTY_NOTICES.md)

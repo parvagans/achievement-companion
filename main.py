@@ -20,6 +20,7 @@ import decky
 from backend.achievement_clip_export import compose_clip_export, prepare_clip_export
 from backend.credentials import CredentialTransaction
 from backend.disc_matches import DiscMatchStore, get_disc_shortcut, probe_disc
+from backend.gog_heroic import load_gog_library, load_gog_shortcut_achievements
 from backend.http import ProviderRequestError as _ProviderRequestError
 from backend.http import request_json as _backend_request_json
 from backend.ra_scheduler import RaScheduler
@@ -27,6 +28,7 @@ from backend.ra_state import RaStateStore
 from backend.ra_coordinator import RaCoordinator, account_scope, resource_identity
 from backend.ra_history import RaHistorySynchronizer
 from backend.playstation import PlayStationNetwork
+from backend.xbox_network import XboxNetwork
 from backend.tls import get_backend_http_ssl_context as _backend_get_backend_http_ssl_context
 from backend.tls import get_backend_http_ssl_context_source as _backend_get_backend_http_ssl_context_source
 from backend.tls import sanitize_backend_runtime_environment as _sanitize_backend_runtime_environment
@@ -328,6 +330,13 @@ class Plugin:
     if service is None:
       service = PlayStationNetwork(SETTINGS_PATH, _log)
       self._playstation_network = service
+    return await asyncio.to_thread(service.handle, payload)
+
+  async def xbox_network(self, payload: dict[str, Any]) -> dict[str, Any]:
+    service = getattr(self, "_xbox_network", None)
+    if service is None:
+      service = XboxNetwork(SETTINGS_PATH, _log)
+      self._xbox_network = service
     return await asyncio.to_thread(service.handle, payload)
 
   async def _request_ra(self, *, path: str, query, auth_query, handled_http_statuses: set[int]) -> Any:
@@ -939,12 +948,13 @@ class Plugin:
       app_id: str, steam_id: str, *, home: Path, expected_title_id: str | None = None, include_artwork: bool = True,
     ) -> dict[str, Any]:
       saved = None
-      shortcut = get_disc_shortcut(app_id, steam_id, home=home) if use_disc else None
+      # A Quick Access request may reach the backend before Steam has loaded the shortcut details.
+      shortcut = get_disc_shortcut(app_id, steam_id, home=home) if use_disc or expected_title_id is not None else None
       if use_disc and (shortcut is None or shortcut.provider != "rpcs3"):
         _log("info", "RPCS3 shortcut trophy result", appId=app_id, outcome="unavailable",
              stage="optical-shortcut", reason="optical-shortcut-unrecognized")
         return {"status": "unavailable"}
-      if shortcut is not None:
+      if shortcut is not None and shortcut.provider == "rpcs3":
         saved = _disc_matches.read(shortcut)
       if verify_running_disc:
         if shortcut is None or saved is None:
@@ -963,10 +973,10 @@ class Plugin:
       if failures and re.fullmatch(r"[0-9]{1,10}", app_id):
         _log("info", "RPCS3 shortcut trophy result", appId=app_id,
              outcome=result.get("status"), stage=failures[0], reason=result.get("reason"))
-      if (verify_running_disc and shortcut is not None
+      if (saved is not None and shortcut is not None
           and (get_disc_shortcut(app_id, steam_id, home=home) != shortcut
                or _disc_matches.read(shortcut) != saved)):
-        return {"status": "unavailable", "reason": "running-disc-unverified"}
+        return {"status": "unavailable", "reason": "running-disc-unverified" if verify_running_disc else "needs-disc-match"}
       return result
 
     return await self._get_local_shortcut_data(
@@ -975,6 +985,19 @@ class Plugin:
 
   async def get_xenia_shortcut_achievements(self, payload: dict[str, Any]) -> dict[str, Any]:
     return await self._get_local_shortcut_data(payload, load_xenia_shortcut_achievements, provider="xenia")
+
+  async def get_gog_shortcut_achievements(self, payload: dict[str, Any]) -> dict[str, Any]:
+    return await self._get_local_shortcut_data(payload, load_gog_shortcut_achievements, provider="gog")
+
+  async def get_gog_library(self, payload: dict[str, Any]) -> dict[str, Any]:
+    viewer = payload.get("steamId64") if isinstance(payload, dict) else None
+    if not isinstance(viewer, str):
+      return {"status": "unavailable"}
+    home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
+    try:
+      return await asyncio.to_thread(load_gog_library, viewer, home=home)
+    except (OSError, ValueError, RuntimeError):
+      return {"status": "unavailable"}
 
   async def get_xenia_profile_summary(self, payload: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(payload, dict) or not isinstance(payload.get("steamId64"), str):
@@ -995,7 +1018,9 @@ class Plugin:
     if provider not in ("rpcs3", "shadps4") or (profile_id is not None and not isinstance(profile_id, str)):
       return {"status": "unavailable"}
     home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
-    return await asyncio.to_thread(load_local_trophy_profile_summary, provider, payload["steamId64"], profile_id, home=home)
+    return await asyncio.to_thread(
+      load_local_trophy_profile_summary, provider, payload["steamId64"], profile_id, home=home, disc_matches=_disc_matches,
+    )
 
   async def set_emulator_toast_sound(self, path: str, console: str | None = None, completion: bool = False) -> str | None:
     home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())

@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from typing import Any, Mapping
 
+from .disc_matches import DiscMatchStore, get_disc_shortcut
 from .rpcs3_trophies import (
   discover_rpcs3_provider_profiles, load_rpcs3_shortcut_game_info, load_rpcs3_shortcut_trophies,
 )
@@ -50,14 +51,28 @@ def _sets(provider: str, result: dict[str, Any]) -> dict[str, list[dict[str, Any
   return {}
 
 
-def _game_rows(provider: str, shortcuts: list[int], steam_id64: str, profile_id: str, home: Path) -> list[dict[str, Any]]:
+def _game_rows(
+  provider: str, shortcuts: list[int], steam_id64: str, profile_id: str, home: Path, disc_matches: DiscMatchStore | None,
+) -> list[dict[str, Any]]:
   is_ps3 = provider == "rpcs3"
   load_trophies = load_rpcs3_shortcut_trophies if is_ps3 else load_shadps4_shortcut_trophies
   artwork_left = _MAX_ARTWORK
   rows: dict[str, dict[str, Any]] = {}
   seen_sets: set[str] = set()
   for app_id in shortcuts:
-    result = load_trophies(str(app_id), steam_id64, home=home, include_artwork=False, provider_profile_id=profile_id)
+    shortcut_id = str(app_id)
+    result = load_trophies(shortcut_id, steam_id64, home=home, include_artwork=False, provider_profile_id=profile_id)
+    identity = None
+    if is_ps3 and disc_matches is not None and result.get("reason") == "needs-disc-match":
+      shortcut = get_disc_shortcut(shortcut_id, steam_id64, home=home)
+      if shortcut is None or shortcut.provider != "rpcs3" or (identity := disc_matches.read(shortcut)) is None:
+        continue
+      result = load_rpcs3_shortcut_trophies(
+        shortcut_id, steam_id64, home=home, include_artwork=False, provider_profile_id=profile_id,
+        saved_disc_identity=identity, expected_title_id=identity["serial"],
+      )
+      if get_disc_shortcut(shortcut_id, steam_id64, home=home) != shortcut or disc_matches.read(shortcut) != identity:
+        continue
     verified_sets = {key: trophies for key, trophies in _sets(provider, result).items() if _SET.fullmatch(key) and trophies}
     if not verified_sets:
       continue
@@ -74,8 +89,13 @@ def _game_rows(provider: str, shortcuts: list[int], steam_id64: str, profile_id:
     if (game["totalAchievements"] if game is not None else 0) + len(trophies) > _MAX_TROPHIES:
       continue
 
-    media = (load_rpcs3_shortcut_game_info(str(app_id), steam_id64, home=home, prefer_icon=True)
-             if is_ps3 else load_shadps4_shortcut_game_info(str(app_id), steam_id64, home=home, provider_icon=True))
+    if identity is not None:
+      # The match already verifies the shortcut and title without reading the drive.
+      media = {"status": "ready", "appId": app_id, "titleId": identity["serial"], "title": identity["title"]}
+    elif is_ps3:
+      media = load_rpcs3_shortcut_game_info(shortcut_id, steam_id64, home=home, prefer_icon=True)
+    else:
+      media = load_shadps4_shortcut_game_info(shortcut_id, steam_id64, home=home, provider_icon=True)
     media_matches = (has_serial and media.get("status") == "ready"
                      and media.get("appId") == app_id and media.get("titleId") == serial)
     if game is None:
@@ -105,7 +125,7 @@ def _game_rows(provider: str, shortcuts: list[int], steam_id64: str, profile_id:
 
 
 def load_local_trophy_profile_summary(
-  provider: str, steam_id64: str, profile_id: str | None = None, *, home: Path,
+  provider: str, steam_id64: str, profile_id: str | None = None, *, home: Path, disc_matches: DiscMatchStore | None = None,
 ) -> dict[str, Any]:
   if (provider not in ("rpcs3", "shadps4") or not re.fullmatch(r"[0-9]{17}", steam_id64)
       or (profile_id is not None and not _PROFILE.fullmatch(profile_id))):
@@ -158,7 +178,7 @@ def load_local_trophy_profile_summary(
     if profile_id is None or profile_id not in profile_shortcuts:
       return {"status": "choose-profile", "profiles": profiles}
 
-    games = _game_rows(provider, profile_shortcuts[profile_id], steam_id64, profile_id, home)
+    games = _game_rows(provider, profile_shortcuts[profile_id], steam_id64, profile_id, home, disc_matches)
     if any("shortcutAppId" in game for game in games):
       current_shortcuts = _account_shortcuts(home, account_id)
       for game in games:

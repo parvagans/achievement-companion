@@ -4,13 +4,14 @@ import { useEffect, useState, type ReactElement } from "react";
 import { openNativeSteamAchievements } from "../../decky-native-achievement-jump";
 import { openDeckyStandardModal } from "../../decky-standard-modal";
 import { DeckyTextField } from "../../decky-text-field";
+import { DeckySettingsDropdown } from "../../decky-settings-dropdown";
 import playStationLogo from "../../assets/achievement-badge/playstation.svg";
 import { readDeckySteamShortcutViewer } from "../../decky-steam-shortcut-metadata";
 import { formatNativeSteamNumber, nativeSteamText as t, type NativeSteamMessage } from "../../native-localization";
 import { signInToPlayStation } from "./browser-sign-in";
 import {
   disconnectPsnAccount, loadPsnAccountStatus, psnNeedsReconnect, readPsnAccount,
-  readPsnBinding, readPreviousPsnTitle, reloadPsnProgress, removePsnBinding, savePsnBinding, searchPsnTitles,
+  readHiddenPsnTitles, setPsnTitleHidden, readPsnBinding, readPreviousPsnTitle, reloadPsnProgress, removePsnBinding, savePsnBinding, searchPsnTitles,
   subscribePsnAccount, type PsnShortcut, type PsnTitle,
 } from "./library";
 
@@ -44,6 +45,7 @@ function PsnAccountField({ viewer, closeAccountDialog, restoreLauncher }: PsnAcc
   readonly viewer: string;
 }): ReactElement {
   const [account, setAccount] = useState(() => readPsnAccount(viewer));
+  const [hidden, setHidden] = useState(() => readHiddenPsnTitles(viewer));
   const [expired, setExpired] = useState(() => psnNeedsReconnect(viewer));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<NativeSteamMessage>();
@@ -51,6 +53,7 @@ function PsnAccountField({ viewer, closeAccountDialog, restoreLauncher }: PsnAcc
   useEffect(() => subscribePsnAccount(changedViewer => {
     if (changedViewer !== viewer) return;
     setAccount(readPsnAccount(viewer));
+    setHidden(readHiddenPsnTitles(viewer));
     setExpired(psnNeedsReconnect(viewer));
   }), [viewer]);
 
@@ -90,6 +93,14 @@ function PsnAccountField({ viewer, closeAccountDialog, restoreLauncher }: PsnAcc
     <PanelSectionRow><ButtonItem layout="below" disabled={busy} onClick={() => void connect()}>
       {t(account ? "psnReconnect" : "psnSignIn")}
     </ButtonItem></PanelSectionRow>
+    {account && hidden.length > 0 && <PanelSectionRow>
+      <DeckySettingsDropdown label={t("xeniaProviderRestoreGame")} value="" options={["", ...hidden.map(game => game.id)]}
+        disabled={busy} formatOption={id => hidden.find(game => game.id === id)?.title ?? t("xeniaProviderChooseHiddenGame")}
+        onChange={id => {
+          const game = hidden.find(title => title.id === id);
+          if (game !== undefined && setPsnTitleHidden(viewer, game, false)) setHidden(readHiddenPsnTitles(viewer));
+        }} />
+    </PanelSectionRow>}
     {account && <PanelSectionRow><ButtonItem layout="below" disabled={busy} description={t("psnDisconnectHelp")}
       onClick={() => void disconnect()}>{t("psnDisconnect")}</ButtonItem></PanelSectionRow>}
     {(busy || message) && <PanelSectionRow><div role="status">{t(busy ? "psnChecking" : message!)}</div></PanelSectionRow>}

@@ -32,6 +32,9 @@ docs/screenshots/*
 !docs/screenshots/0.45.0/
 docs/screenshots/0.45.0/*
 !docs/screenshots/0.45.0/*.png
+!docs/screenshots/0.47.0/
+docs/screenshots/0.47.0/*
+!docs/screenshots/0.47.0/*.png
 !docs/screenshots/readme/
 docs/screenshots/readme/*
 !docs/screenshots/readme/.gitkeep
