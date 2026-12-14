@@ -28,6 +28,9 @@ export type RetroAchievementsAchievementMode = "hardcore" | "softcore" | "both";
 export const GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS = ["focus", "always", "hidden"] as const;
 export type GamePageUpNextPreview = (typeof GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS)[number];
 
+export const NATIVE_ACHIEVEMENT_LAYOUT_OPTIONS = ["auto", "compact", "expanded"] as const;
+export type NativeAchievementLayoutPreference = (typeof NATIVE_ACHIEVEMENT_LAYOUT_OPTIONS)[number];
+
 export const NATIVE_STEAM_LANGUAGE_OPTIONS = ["auto", "en", "de", "es", "pl", "ru"] as const;
 export type NativeSteamLanguage = (typeof NATIVE_STEAM_LANGUAGE_OPTIONS)[number];
 export const EMULATOR_TOAST_MODES = ["off", "ac", "steam"] as const;
@@ -147,8 +150,11 @@ export function reorderVisibleQamProviders(
 export interface AchievementCompanionSettings {
   readonly theme: AchievementCompanionTheme;
   readonly nativeSteamLanguage: NativeSteamLanguage;
+  readonly nativeAchievementLayout: NativeAchievementLayoutPreference;
   readonly qamProviderOrder: readonly QamProviderId[];
   readonly emulatorToastMode: EmulatorToastMode;
+  readonly steamAchievementToastsEnabled: boolean;
+  readonly steamAchievementToast: EmulatorToastPreferences;
   readonly achievementClips: AchievementClipPreferences;
   readonly allowShadPs4NotificationMute: boolean;
   readonly emulatorToastByConsole: Readonly<Record<EmulatorToastConsole, EmulatorToastPreferences>>;
@@ -177,8 +183,11 @@ export interface AchievementCompanionSettings {
 export const DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS: AchievementCompanionSettings = {
   theme: "ac-blue",
   nativeSteamLanguage: "auto",
+  nativeAchievementLayout: "auto",
   qamProviderOrder: DEFAULT_QAM_PROVIDER_ORDER,
   emulatorToastMode: "off",
+  steamAchievementToastsEnabled: false,
+  steamAchievementToast: defaultEmulatorToastPreferences,
   achievementClips: defaultAchievementClips,
   allowShadPs4NotificationMute: false,
   emulatorToastByConsole: {
@@ -206,7 +215,7 @@ export const DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS: AchievementCompanionSetting
 };
 
 export const APPEARANCE_SETTING_KEYS = [
-  "theme", "showGamePageAchievementBadge", "gamePageAchievementBadgeStyle",
+  "theme", "nativeAchievementLayout", "showGamePageAchievementBadge", "gamePageAchievementBadgeStyle",
   "gamePageAchievementBadgeSize", "gamePageAchievementBadgePosition",
   "gamePageUpNextPreview", "gamePageUpNextDescription", "gamePageAchievementBadgeColors",
 ] as const satisfies readonly (keyof AchievementCompanionSettings)[];
@@ -360,6 +369,8 @@ export function normalizeAchievementCompanionSettings(
 
   return {
     theme: normalizeTheme(value["theme"]),
+    nativeAchievementLayout: NATIVE_ACHIEVEMENT_LAYOUT_OPTIONS.find(option => option === value["nativeAchievementLayout"])
+      ?? DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.nativeAchievementLayout,
     nativeSteamLanguage: NATIVE_STEAM_LANGUAGE_OPTIONS.find((option) => option === value["nativeSteamLanguage"])
       ?? DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.nativeSteamLanguage,
     qamProviderOrder: normalizeQamProviderOrder(value["qamProviderOrder"]),
@@ -372,6 +383,8 @@ export function normalizeAchievementCompanionSettings(
       storageMb: ACHIEVEMENT_CLIP_STORAGE_MB.find(option => option === clips["storageMb"]) ?? defaultAchievementClips.storageMb,
     },
     allowShadPs4NotificationMute: value["allowShadPs4NotificationMute"] === true,
+    steamAchievementToastsEnabled: value["steamAchievementToastsEnabled"] === true,
+    steamAchievementToast: normalizeEmulatorToastPreferences(value["steamAchievementToast"]),
     emulatorToastByConsole: isRecord(consoleToasts) ? {
       xenia: normalizeEmulatorToastPreferences(consoleToasts["xenia"]),
       rpcs3: normalizeEmulatorToastPreferences(consoleToasts["rpcs3"]),

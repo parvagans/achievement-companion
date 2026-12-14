@@ -8,10 +8,19 @@ const page = `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}]`;
 const focusSelector = (scope: string) => `${scope} [${NATIVE_CONSOLE_FOCUSED_ROW}]`;
 const focused = focusSelector(page);
 const blades = theme("blades");
+const nativeTableRow = "[data-tableindex][tabindex]";
+const playStationGlass = `:is(${theme("ps3")}, ${theme("ps4")})`;
+const softText = ':is([style*="--text-color: var(--color-text-body-subtitle)"], [style*="--text-color: var(--color-text-body-description)"])';
 
 export const NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS = `
 ${page} ${row} {
   border-radius: var(--ac-row-radius);
+}
+${page} ${nativeTableRow} { min-block-size: 4.5rem; }
+${page}[data-ac-native-achievement-layout="expanded"] ${nativeTableRow} { min-block-size: 5rem; }
+${playStationGlass} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { box-shadow: inset 0 -1px #ffffff10; }
+${playStationGlass} ${row} ${softText} {
+  color: var(--ac-row-soft); text-shadow: 0 1px 3px var(--ac-row-text-shadow); overflow-wrap: anywhere;
 }
 /* Current table rows are static. Legacy Blades rows can already be absolute. */
 ${page} :where([data-tableindex][tabindex]) {
@@ -26,11 +35,14 @@ ${focused} {
 ${focused}::after {
   content: "";
   position: absolute;
-  inset: 3px 8px;
+  inset: 0;
   z-index: -1;
   pointer-events: none;
   border-radius: inherit;
   background-image: var(--ac-row-reflection);
+}
+${focusSelector(playStationGlass)}::after {
+  background-image: linear-gradient(var(--ac-row-scrim), var(--ac-row-scrim)), var(--ac-row-reflection);
 }
 
 ${blades} {
@@ -109,6 +121,26 @@ ${focusSelector(theme("snes"))}::before {
   right: 9px; bottom: 7px; width: 5px; height: 5px; border-radius: 50%;
   background: #ff6a70; box-shadow: 0 0 4px #ff51588a;
 }
+${theme("gba")} {
+  --ac-row-radius: 9px;
+  --ac-row-glass: #26394a;
+  --ac-row-surface: linear-gradient(172deg, #56658d, #394a6c 24%, #263b4c 72%, #2d4a4b);
+  --ac-row-edge: inset 0 0 0 1px #b4c7f5, inset 0 3px 7px -5px #f7effa, 0 0 6px #8997ce62;
+  --ac-row-reflection:
+    linear-gradient(112deg, #d2e0ff36, transparent 44%),
+    linear-gradient(176deg, transparent 64%, #a5e1b724 100%);
+}
+${theme("gba")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #222f46bb; }
+${theme("gamecube")} {
+  --ac-row-radius: 6px;
+  --ac-row-glass: #392b52;
+  --ac-row-surface: linear-gradient(155deg, #655589, #4a3b6b 34%, #372b53 77%, #48375e);
+  --ac-row-edge: inset 0 0 0 1px #d4bcfa, inset 0 4px 8px -6px #ffeaff, 0 0 7px #b196ef70;
+  --ac-row-reflection:
+    radial-gradient(ellipse 56% 326% at 94% -128%, transparent 61%, #e6cdfc47 62% 65%, transparent 66%),
+    linear-gradient(143deg, transparent 66%, #bd9cf826 67%, transparent 98%);
+}
+${theme("gamecube")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #2e2443ba; }
 ${theme("ps1")} {
   --ac-row-radius: 6px;
   --ac-row-glass: #283b3c;
@@ -155,6 +187,9 @@ ${focusSelector(theme("ps2"))}::before {
 ${theme("ps3")} {
   --ac-row-radius: 8px;
   --ac-row-glass: #101b2c;
+  --ac-row-soft: #c9d8e8;
+  --ac-row-scrim: #07111e66;
+  --ac-row-text-shadow: #07111ecc;
   --ac-row-surface:
     radial-gradient(ellipse 117% 148% at 12% 175%, transparent 83%, #6588ac12 85%, #809ebc44 88%, #d5e1ee68 89%, #6588ac33 91%, transparent 97%),
     radial-gradient(ellipse 99% 165% at 75% -85%, transparent 79%, #6d8aa733 84%, #d5e1ee3d 85%, #6588ac22 89%, transparent 96%),
@@ -190,6 +225,9 @@ ${theme("ps5")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: 
 ${theme("ps4")} {
   --ac-row-radius: 5px;
   --ac-row-glass: #092653;
+  --ac-row-soft: #ecf4fd;
+  --ac-row-scrim: #05173ab0;
+  --ac-row-text-shadow: #05173ad9;
   --ac-row-surface:
     linear-gradient(128deg, transparent 59%, #4aa6ff20 59.15%, #2f85e966 74%, #92d3ff7d 74.2%, #104a9850 74.5%, transparent 89%),
     linear-gradient(153deg, transparent 62%, #1764c034 62.1%, #46a9ff40 82%, #46a9ff0e 82.3%),

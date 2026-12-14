@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useSyncExternalStore, type ReactElement } from "react";
 import {
-  AttachedNativeAchievementHero, NATIVE_ACHIEVEMENT_HERO_CSS, NativeAchievementHero, NativeAchievementHeroPlaytime,
+  AttachedNativeAchievementHero, latestNativeHeroUnlock, NATIVE_ACHIEVEMENT_HERO_CSS, NativeAchievementHero,
+  NativeAchievementHeroLatest, NativeAchievementHeroPlaytime,
   type NativeAchievementHeroSteamDetails, type NativeAchievementHeroView,
 } from "../../decky-native-achievement-hero";
 import { NATIVE_ACHIEVEMENT_HERO_HOST_CSS, type NativeAchievementHeroSurface } from "../../decky-native-achievement-hero-host";
@@ -161,6 +162,7 @@ export function XeniaBladesHeroContent({ host, layout, hardware, projection, rea
   useLayoutEffect(() => observeXeniaBladesRows(host.pane, () => currentProjection.current()), [host.pane, locale]);
   const { earned, total } = projection.gamerscore;
   const { nAchieved, nTotal } = projection.model;
+  const latest = layout === "expanded" ? latestNativeHeroUnlock([projection.model]) : undefined;
   const count = t("achievementProgress", { earned: nAchieved, total: nTotal }, locale);
   const score = <div data-ac-xenia-blade-score="">
     <span className="ac-xenia-score-figure">
@@ -181,6 +183,7 @@ export function XeniaBladesHeroContent({ host, layout, hardware, projection, rea
     logo={<img src={xbox360GamerscoreLogoUrl} alt="Xbox 360™" width={344} height={76} />}
     progress={{ earned: nAchieved, total: nTotal, label: count, percent: formatNativeSteamPercent(nTotal > 0 ? nAchieved / nTotal : 0, locale) }}
     decoration={<BladesMetalwork />} metrics={score}
+    latest={latest && <NativeAchievementHeroLatest row={latest} label={t("latestAchievement", undefined, locale)} />}
     metadata={steamDetails?.totalMinutes !== undefined && <NativeAchievementHeroPlaytime {...steamDetails} />} />;
 }
 

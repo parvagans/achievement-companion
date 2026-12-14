@@ -1,7 +1,7 @@
 {
   "api_version": 1,
   "name": "Achievement Companion",
-  "version": "0.47.0",
+  "version": "0.48.0",
   "author": "parvagans",
   "publish": {
     "tags": [

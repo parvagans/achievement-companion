@@ -1,4 +1,4 @@
-import xbox360Sphere from "./assets/achievement-badge/xbox-360-toast-sphere.png";
+import xbox360Medallion from "./assets/achievement-badge/xbox-360-medallion.svg";
 import { formatNativeSteamNumber, formatNativeSteamPercent, nativeSteamText as t } from "./native-localization";
 import { emulatorToastDurationMs } from "./providers/emulator-achievement-toast";
 
@@ -40,7 +40,7 @@ export function achievementClipToastWindow(clip: ReplayAchievement): { startMs: 
 
 export async function renderAchievementClipToast(clip: ReplayAchievement): Promise<{ png: string; widthFraction: number }> {
   const sphere = new Image();
-  sphere.src = xbox360Sphere;
+  sphere.src = xbox360Medallion;
   await sphere.decode();
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");

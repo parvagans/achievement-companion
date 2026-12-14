@@ -17,7 +17,7 @@ import { DeckySteamProviderSettingsPage } from "./providers/steam/provider-setti
 import { PsnAccountControls } from "./providers/playstation/shortcut-controls";
 import { XboxNetworkAccountControls } from "./providers/xbox-network/ui";
 import { DeckyLocalEmulatorProviderSettings, localEmulatorProviderPresentation } from "./providers/xenia/provider-views";
-import type { LocalEmulatorProviderKind } from "./providers/xenia/provider-state";
+import type { LocalEmulatorProviderKind } from "../../providers/local-emulators/profile";
 import { nativeSteamText as t } from "./native-localization";
 
 export type SettingsProvider = "retroachievements" | "steam" | "playstation" | "xbox-network" | LocalEmulatorProviderKind;

@@ -1,4 +1,4 @@
-import type { LocalEmulatorTrophyCounts } from "./xenia/provider-state";
+import type { TrophyCounts } from "@core/trophy";
 
 export interface NetworkProfileTitle {
   readonly id: string;
@@ -9,21 +9,13 @@ export interface NetworkProfileTitle {
   readonly totalAchievements?: number;
   readonly earnedGamerscore?: number;
   readonly totalGamerscore?: number;
-  readonly trophyCounts?: LocalEmulatorTrophyCounts;
+  readonly trophyCounts?: TrophyCounts;
 }
 
 export const networkProfileGameFilters = ["all", "remaining", "unfinished", "perfected", "no-achievements"] as const;
 export type NetworkProfileGameFilter = typeof networkProfileGameFilters[number];
 export const defaultNetworkProfileGameSort = "recently-played";
 export type NetworkProfileGameSort = typeof defaultNetworkProfileGameSort | "gamerscore" | "trophies" | "title" | "title-desc" | "completion" | "fewest-remaining";
-
-export interface NetworkProfileReturn<System extends string> {
-  readonly titleId: string;
-  readonly scrollTop: number;
-  readonly system: System | "all";
-  readonly gameFilter: NetworkProfileGameFilter;
-  readonly gameSort: NetworkProfileGameSort;
-}
 
 function completion(title: NetworkProfileTitle): { readonly remaining: number; readonly total: number } | undefined {
   const { earnedAchievements, totalAchievements } = title;

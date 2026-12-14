@@ -14,7 +14,7 @@ const timeline = {
   recordings: [{ start_offset_ms: "10000", duration_ms: "55000" }],
 };
 const clipToast = loadLocalComponent(platform + "decky-achievement-clip-toast.ts", {
-  "./assets/achievement-badge/xbox-360-toast-sphere.png": "test-sphere.png",
+  "./assets/achievement-badge/xbox-360-medallion.svg": "test-sphere.png",
 }).exports;
 
 test("the clip toast follows the saved playback clock and is clipped to the available post-roll", () => {

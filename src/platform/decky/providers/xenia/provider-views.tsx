@@ -1,6 +1,10 @@
 import { ButtonItem, Field, Focusable, GamepadButton, ToggleField, useQuickAccessVisible, type GamepadEvent } from "@decky/ui";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import xbox360Sphere from "../../assets/achievement-badge/xbox-360-toast-sphere.png";
+import type { TrophyCounts } from "@core/trophy";
+import {
+  getLocalEmulatorTrophyTotals, getXeniaProviderGamerscore, type LocalEmulatorProviderKind, type LocalEmulatorProviderResult,
+} from "../../../../providers/local-emulators/profile";
+import xbox360Sphere from "../../assets/achievement-badge/xbox-360-profile-sphere.png";
 import ps3Wordmark from "../../assets/achievement-badge/ps3.svg";
 import ps4Wordmark from "../../assets/achievement-badge/ps4.svg";
 import { registerCompactProviderCancelCallback } from "../../decky-compact-cancel-bridge";
@@ -20,10 +24,7 @@ import { useDeckySettings } from "../../decky-settings";
 import { requestDeckySteamGamepadFocusAfterMount } from "../../decky-steam-gamepad-focus";
 import { formatNativeSteamNumber as number, formatNativeSteamPercent, nativeSteamText as t } from "../../native-localization";
 import { DeckySettingsDropdown } from "../../decky-settings-dropdown";
-import {
-  getXeniaProviderGamerscore, useDeckyLocalEmulatorProvider, type LocalEmulatorProviderKind,
-  type LocalEmulatorProviderResult, type LocalEmulatorTrophyCounts,
-} from "./provider-state";
+import { useDeckyLocalEmulatorProvider } from "./provider-state";
 
 export { xbox360Sphere as XENIA_PROVIDER_ICON };
 
@@ -108,7 +109,7 @@ export function DeckyXeniaProviderSettings(): JSX.Element {
   return <DeckyLocalEmulatorProviderSettings kind="xenia" />;
 }
 
-export function TrophyGradeTotals({ counts }: { readonly counts: LocalEmulatorTrophyCounts }): JSX.Element {
+export function TrophyGradeTotals({ counts }: { readonly counts: TrophyCounts }): JSX.Element {
   return <div data-ac-qam-trophy-counts style={{ display: "flex", flexWrap: "wrap", gap: ".25rem .5rem" }}>
     {trophyGrades.map(grade => {
       const { src, alt } = nativeTrophyGradeIcon(grade);
@@ -126,7 +127,7 @@ export function DeckyQamProviderProfileCard({ kind, name, earned, total, games, 
   readonly earned?: number | undefined;
   readonly total?: number | undefined;
   readonly games?: number | undefined;
-  readonly trophyCounts?: LocalEmulatorTrophyCounts | undefined;
+  readonly trophyCounts?: TrophyCounts | undefined;
   readonly icon?: ReactNode;
 }): JSX.Element {
   const isXenia = kind === "xenia";
@@ -211,17 +212,6 @@ export function DeckyLocalEmulatorProviderOverview({
   const isXenia = kind === "xenia";
   const { label } = localEmulatorProviderPresentation[kind];
   const values = { provider: label };
-  const trophies = { platinum: 0, gold: 0, silver: 0, bronze: 0 };
-  let trophiesEarned = 0;
-  let trophiesAvailable = 0;
-  for (const game of games ?? []) {
-    if ("trophyCounts" in game) {
-      trophiesEarned += game.unlocked;
-      trophiesAvailable += game.totalAchievements;
-      for (const grade of trophyGrades) trophies[grade] += game.trophyCounts[grade];
-    }
-  }
-
   const hideGame = (event: GamepadEvent, titleId: string): void => {
     event.preventDefault();
     event.stopPropagation();
@@ -295,7 +285,7 @@ export function DeckyLocalEmulatorProviderOverview({
       {games !== undefined ? <>
         <DeckyQamProviderProfileCard kind={kind} name={profileName} games={games.length}
           {...(isXenia ? getXeniaProviderGamerscore(games.filter(game => "earned" in game))
-            : { earned: trophiesEarned, total: trophiesAvailable, trophyCounts: trophies })} />
+            : getLocalEmulatorTrophyTotals(games))} />
         {games.length === 0 ? <DeckyQamStateCard kind="empty"
           title={t(allGamesHidden ? "xeniaProviderAllGamesHidden" : isXenia ? "xeniaProviderNoGames" : "localTrophyProviderNoGames")}
           description={allGamesHidden ? t(isXenia ? "xeniaProviderRestoreGamesHelp" : "localTrophyProviderRestoreGamesHelp", values) : undefined} /> :

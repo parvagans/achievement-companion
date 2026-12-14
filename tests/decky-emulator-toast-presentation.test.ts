@@ -22,8 +22,8 @@ test("Quick Access shows toast and language settings in separate native popup ta
     createElement, Fragment, t: nativeSteamText, useDeckySettings: () => settings,
     useState: (initial: string) => [active ?? initial, (id: string) => { active = id; }],
     DeckyModalTabs: "modal-tabs", DeckyModalScroll: "modal-scroll", PanelSection: "section",
-    ThemeDropdown: "theme", DeckyResetAppearanceButton: "reset",
-    GamePageBadgeSettingsFields: "badge", DeckyEmulatorToastSettings: "toast-controls",
+    ThemeDropdown: "theme", NativeAchievementLayoutDropdown: "achievement-layout-dropdown", DeckyResetAppearanceButton: "reset",
+    GamePageBadgeSettingsFields: "badge", DeckyNotificationSettings: "toast-settings",
     NativeSteamLanguageDropdown: "language-dropdown", DeckyUpdateSettingsPanel: "updates",
     ACHIEVEMENT_CLIPS_AVAILABLE: false,
   });
@@ -39,15 +39,31 @@ test("Quick Access shows toast and language settings in separate native popup ta
   tabs.props.onSelect("notifications");
   const [toast] = rows();
   assert.equal(rows().length, 1);
-  assert.equal(toast.props.children[0].type, "toast-controls");
+  assert.equal(toast.props.children[0].type, "toast-settings");
   assert.equal(toast.props.children[0].props.settings, settings);
-  assert.equal(toast.props.children[0].props.native, true);
   tabs.props.onSelect("language");
   const [language] = rows();
   assert.equal(rows().length, 1);
   assert.equal(language.type, "language-dropdown");
   assert.equal(language.props.value, "pl");
   assert.equal(language.props.native, true);
+});
+
+test("notification settings open on Steam and switch to the existing native emulator controls", async () => {
+  const settings = normalizeAchievementCompanionSettings({});
+  let section = "steam";
+  const { DeckyNotificationSettings } = await components("decky-plugin-settings-modal.tsx", ["DeckyNotificationSettings"], {
+    createElement, Fragment, t: nativeSteamText, useState: () => [section, (value: string) => { section = value; }],
+    DeckyModalTabs: "modal-tabs", DeckySteamAchievementToastSettings: "steam-settings", DeckyEmulatorToastSettings: "emulator-settings",
+  });
+  const [steamTab, steam] = DeckyNotificationSettings({ settings }).props.children;
+  assert.deepEqual(steamTab.props.tabs.map(({ label }: { label: string }) => label), ["Steam", "Emulators"]);
+  assert.equal(steam.type, "steam-settings");
+  steamTab.props.onSelect("emulators");
+  const [emulatorTab, emulator] = DeckyNotificationSettings({ settings }).props.children;
+  assert.equal(emulatorTab.props.active, "emulators");
+  assert.equal(emulator.type, "emulator-settings");
+  assert.equal(emulator.props.native, true);
 });
 
 test("toast dropdowns use the same wide inline control with full localized option names", async () => {

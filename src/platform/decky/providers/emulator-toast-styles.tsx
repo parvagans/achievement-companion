@@ -1,8 +1,7 @@
-import type { EmulatorToastConsole, EmulatorToastMode } from "@core/settings";
+import type { EmulatorToastConsole, EmulatorToastMode, EmulatorToastPreferences } from "@core/settings";
 import type { ToastNotification } from "@decky/api";
-import ps2Wordmark from "../assets/achievement-badge/ps2.svg";
-// Sphere from Xbox 360's launch-era artwork, sourced from Audiobrain's project archive.
-import xbox360Sphere from "../assets/achievement-badge/xbox-360-toast-sphere.png";
+import ps2Badge from "../assets/achievement-badge/ps2.svg";
+import xbox360Medallion from "../assets/achievement-badge/xbox-360-medallion.svg";
 import { PS2_CRYSTAL_ART } from "../decky-native-ps2-crystals";
 import { nativeTrophyGradeIcon } from "../decky-native-trophy-grade-icon";
 import type { NativeTrophyGrade } from "../decky-native-steam-achievement-types";
@@ -11,7 +10,7 @@ import { formatNativeSteamNumber, formatNativeSteamPercent, nativeSteamText as t
 import { emulatorToastDurationMs as duration, emulatorToastGapMs } from "./emulator-achievement-toast";
 import {
   createEmulatorToastPlayback, EmulatorToastHeading, emulatorToastSoundOptions,
-  getEmulatorToastLayout, resolveEmulatorToastSound,
+  getEmulatorToastLayout, resolveEmulatorToastSound, type AchievementToastSource, type ToastSound,
 } from "./emulator-toast-presentation";
 
 const xeniaPopup = ".DeckyGamepadUIPopupToast.ac-xenia-unlock-toast";
@@ -41,6 +40,7 @@ const xeniaCss = `
     animation: ac-xenia-unlock-capsule ${duration}ms cubic-bezier(.36, 0, .24, 1) both;
   }
   ${xeniaPopup} .ac-xenia-unlock-copy {
+    grid-column: 2;
     min-width: 0;
     padding-inline: 0;
     color: #f1f3ef;
@@ -64,18 +64,8 @@ const xeniaCss = `
     margin: auto;
     border-radius: 50%;
     overflow: hidden;
-    background:
-      conic-gradient(from -88deg, #82bd2a 0deg 84deg, #252b25 84deg 95deg, #858b85 95deg 173deg,
-        #252b25 173deg 184deg, #858b85 184deg 263deg, #252b25 263deg 275deg,
-        #858b85 275deg 349deg, #252b25 349deg 360deg);
+    background: url("${xbox360Medallion}") center / contain no-repeat;
     box-shadow: 0 0 0 1px #202722, 0 0 6px #bdda5450;
-  }
-  .ac-xenia-unlock-mark::before {
-    content: "";
-    position: absolute;
-    inset: 3px;
-    border-radius: 50%;
-    background: url("${xbox360Sphere}") center / contain no-repeat;
   }
   ${xeniaPopup} .ac-xenia-unlock-mark {
     position: absolute;
@@ -256,7 +246,7 @@ export async function showEmulatorConsoleToast(
   const art = unlock.art ?? grade?.src;
   const score = unlock.gamerscore === undefined ? undefined : `${formatNativeSteamNumber(unlock.gamerscore)}G`;
   const logo = (artClass: string, fallbackClass?: string) => art === undefined
-    ? fallbackClass === undefined ? {} : { logo: <img className={fallbackClass} src={ps2Wordmark} alt="PlayStation 2" /> }
+    ? fallbackClass === undefined ? {} : { logo: <img className={fallbackClass} src={ps2Badge} alt="PlayStation 2" /> }
     : { logo: <img className={artClass} src={art} alt="" /> };
 
   if (mode === "steam") {
@@ -269,13 +259,25 @@ export async function showEmulatorConsoleToast(
   }
 
   const preferences = readDeckySettings().emulatorToastByConsole[source];
-  const style = preferences.style ?? source;
   const sound = await resolveEmulatorToastSound(source, special ? preferences.completionSound ?? "default" : preferences.sound, special);
+  return showConsoleStyleAchievementToast(preferences.style ?? source, source, preferences, unlock, heading, sound, isCurrent);
+}
+
+export async function showConsoleStyleAchievementToast(
+  style: EmulatorToastConsole, source: AchievementToastSource, preferences: EmulatorToastPreferences,
+  unlock: ToastContent, heading: string, sound: ToastSound, isCurrent: () => boolean,
+  play = createEmulatorToastPlayback(sound, isCurrent),
+): Promise<ToastNotification | undefined> {
+  const { toaster } = await import("@decky/api");
   if (!isCurrent()) return undefined;
-  const headingProps = {
-    layout: getEmulatorToastLayout(style, preferences, source),
-    play: createEmulatorToastPlayback(sound, isCurrent),
-  };
+  const special = unlock.grade === "platinum" || unlock.completed === true;
+  const grade = unlock.grade === undefined || unlock.grade === "unknown" ? undefined : nativeTrophyGradeIcon(unlock.grade);
+  const art = unlock.art ?? grade?.src;
+  const score = unlock.gamerscore === undefined ? undefined : `${formatNativeSteamNumber(unlock.gamerscore)}G`;
+  const logo = (artClass: string, fallbackClass?: string) => art === undefined
+    ? fallbackClass === undefined ? {} : { logo: <img className={fallbackClass} src={ps2Badge} alt="PlayStation 2" /> }
+    : { logo: <img className={artClass} src={art} alt="" /> };
+  const headingProps = { layout: getEmulatorToastLayout(style, preferences, source), play };
   const options = { ...common, expiration: duration + emulatorToastGapMs,
     ...emulatorToastSoundOptions(sound), showNewIndicator: false };
   const popupClass = (name: string) => special ? `${name} ac-emulator-completion-toast` : name;

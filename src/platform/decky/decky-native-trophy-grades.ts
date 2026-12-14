@@ -15,6 +15,7 @@ const decoration = `[${progressDecoration}]`;
 const countText = "[data-ac-psn-progress-count]";
 const percentText = "[data-ac-psn-progress-percent]";
 const ps5 = `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="ps5"]`;
+const expandedTheme = `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}][data-ac-native-achievement-layout="expanded"]`;
 // Steam renders the progressbar inside its own width-setting wrapper, after the count.
 const nativeTrack = 'div:has(> [role="progressbar"])';
 const nativeCount = 'div:has(+ div > [role="progressbar"])';
@@ -22,7 +23,7 @@ const fallback = `${partial}:not(:has([role="progressbar"]))`;
 
 const PSN_TROPHY_PROGRESS_CSS = `
 ${decoration} { display: none; pointer-events: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
-${fallback} { box-sizing: border-box; padding-inline-end: calc(8em + 1.75em); }
+${fallback} { box-sizing: border-box; padding-inline-end: calc(var(--ac-native-progress-width, 8em) + 1.75em); }
 ${fallback}:where([data-tableindex]:not([style*="position: absolute"])) { position: relative; }
 ${fallback} > ${decoration} {
   position: absolute; inset-inline-end: 1.25em; top: 50%; transform: translateY(-50%);
@@ -30,18 +31,27 @@ ${fallback} > ${decoration} {
 }
 ${decoration}:has(> ${countText}) > ${percentText} { display: none; }
 ${decoration} > progress {
-  appearance: none; display: block; border: 0; inline-size: 8em; block-size: .38em;
+  appearance: none; display: block; border: 0;
+  inline-size: var(--ac-native-progress-width, 8em); block-size: var(--ac-native-progress-height, .38em);
   background: #080b10; border-radius: 999px; overflow: hidden;
 }
 ${decoration} > progress::-webkit-progress-bar { background: transparent; }
 ${decoration} > progress::-webkit-progress-value { background: var(--gpColor-Blue, #1a9fff); }
+${expandedTheme} ${partial} ${nativeTrack} { inline-size: var(--ac-native-progress-width); }
+${expandedTheme} ${partial} [role="progressbar"] { block-size: var(--ac-native-progress-height); }
+${expandedTheme} ${partial} :is(${nativeCount}, ${decoration} > span) {
+  color: #e0e7f0; font-size: .9375rem; font-weight: 550;
+}
+/* Preserve the wider personal-progress readout when Steam\x27s own style is selected. */
 @media (min-width: 1100px) {
-  ${partial} ${nativeTrack} { width: clamp(200px, 17vw, 288px); }
-  ${partial} [role="progressbar"] { height: 9px; }
-  ${partial} ${nativeCount} { color: #e0e7f0; font-size: 15px; font-weight: 550; }
-  ${fallback} { padding-inline-end: calc(clamp(200px, 17vw, 288px) + 1.75em); }
-  ${fallback} > ${decoration} > progress { inline-size: clamp(200px, 17vw, 288px); block-size: 9px; }
-  ${fallback} > ${decoration} > span { font-size: 15px; font-weight: 550; }
+  ${partial}:not([${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}] *) {
+    --ac-native-progress-width: clamp(200px, 17vw, 288px); --ac-native-progress-height: 9px;
+  }
+  ${partial}:not([${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}] *) ${nativeTrack} { width: var(--ac-native-progress-width); }
+  ${partial}:not([${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}] *) [role="progressbar"] { height: var(--ac-native-progress-height); }
+  ${partial}:not([${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}] *) :is(${nativeCount}, ${decoration} > span) {
+    color: #e0e7f0; font-size: 15px; font-weight: 550;
+  }
 }
 ${ps5} ${partial} { box-sizing: border-box; padding-inline-end: 4.65em; }
 ${ps5} :is(${partial}, ${earned}) > ${decoration} {

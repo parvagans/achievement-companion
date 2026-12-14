@@ -8,17 +8,18 @@ The copyright and license texts ship in `licenses/OFL-Atkinson-Hyperlegible-Next
 `licenses/OFL-Chakra-Petch.txt`, and `licenses/OFL-IBM-Plex-Sans.txt`.
 
 The Quick Access Home screens use Lucide icons from the AC Design System.
+The Xbox 360 achievement toast uses Lucide’s [Trophy](https://lucide.dev/icons/trophy) inside an original four-segment player ring.
 The ISC and Feather-derived MIT notices ship in `licenses/ISC-MIT-Lucide.txt`.
 
 ## Branding / Trademark Notices
+
+Achievement Companion is an independent, unofficial project. Third-party branding identifies compatible products and services. Its inclusion implies no affiliation, endorsement, sponsorship, or authorization. The corresponding rights holders retain ownership of their marks and artwork.
 
 - The GOG logo identifies GOG games and achievements. The unmodified white mark is by GOG.com. [GOG logo source](https://commons.wikimedia.org/wiki/File:GOG.com_logo_white.svg) · [GOG brand guidelines](https://www.gog.com/pressroom/press-kit/).
 
 - The Xbox Network provider uses the Xbox icon from [Font Awesome Free 6.7.2](https://github.com/FortAwesome/Font-Awesome/blob/6.7.2/svgs/brands/xbox.svg), copyright 2024 Fonticons, Inc., under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The vector geometry is unchanged and the icon inherits the interface text color. Xbox is a Microsoft trademark.
 
-- RetroAchievements is used for identification of the supported provider only. Achievement Companion is not affiliated with, endorsed by, sponsored by, or approved by RetroAchievements.
 - Steam and the Steam logo are trademarks and/or registered trademarks of Valve Corporation in the U.S. and/or other countries.
-- Achievement Companion is not affiliated with, endorsed by, sponsored by, or approved by Valve Corporation.
 - The Steam provider icon uses an icon from [Streamline](https://streamlinehq.com/). Streamline attribution remains visible in the icon source and project README.
 - The Xenia provider uses the unchanged 256 px app icon by the Xenia Project contributors under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). [Xenia Canary icon source](https://github.com/xenia-canary/xenia-canary/blob/47c5fe5dc793e91ad6dc0f319a50705bae994b6b/assets/icon/256.png) · [Upstream icon license](https://github.com/xenia-canary/xenia-canary/blob/47c5fe5dc793e91ad6dc0f319a50705bae994b6b/assets/icon/LICENSE).
 - The RPCS3 provider uses the unchanged Linux app icon by the RPCS3 contributors under GPL-2.0. The license text ships in `licenses/GPL-2.0-Emulator-Icons.txt`. [RPCS3 icon source](https://github.com/RPCS3/rpcs3/blob/33afa21ffc9df88724b54fe610661dff569353ef/rpcs3/rpcs3.svg) · [RPCS3 license](https://github.com/RPCS3/rpcs3/blob/33afa21ffc9df88724b54fe610661dff569353ef/LICENSE).
@@ -26,12 +27,15 @@ The ISC and Feather-derived MIT notices ship in `licenses/ISC-MIT-Lucide.txt`.
 - PlayStation and Xbox are trademarks of their respective owners. Achievement Companion uses the PlayStation 3, PlayStation 4, and Xbox 360 logos to identify each supported console. The game-page badge SVG artwork is sourced from Wikimedia Commons. [PlayStation 3](https://commons.wikimedia.org/wiki/File:PlayStation_3_Logo.svg) · [PlayStation 4](https://commons.wikimedia.org/wiki/File:PlayStation_4_logo_and_wordmark.svg) · [Xbox 360 wordmark](https://commons.wikimedia.org/wiki/File:Xbox_360_wordmark.svg). The Blades Gamerscore banner uses the full-color, white-wordmark Xbox 360™ logo from Microsoft’s [Xbox 360 Logo Guidelines](https://download.microsoft.com/download/e/5/4/e5498215-0265-4095-819f-684147b4d8e7/Xbox360_Logo_Guidelines.pdf).
 - The Nintendo 64 logo identifies the platform in My Achievements. Nintendo 64 and its logo are trademarks of Nintendo. [Nintendo 64 logo SVG](https://en.wikipedia.org/wiki/File:Nintendo_64_(logo).svg) · [Nintendo’s Super Mario 64 manual](https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_SuperMario64_EN.pdf).
 - The Super Nintendo Entertainment System wordmark identifies the platform in My Achievements. Super Nintendo Entertainment System and its wordmark are trademarks of Nintendo. [Super Nintendo wordmark SVG](https://commons.wikimedia.org/wiki/File:SNES_logo.svg).
+- The Game Boy Advance and GameCube wordmarks identify their platforms in My Achievements. The Game Boy Advance SVG is credited to Nuno Nogueira. The GameCube SVG was sourced from Nintendo’s GameCube manual and uploaded by JustDanPatrick. [Game Boy Advance wordmark](https://commons.wikimedia.org/wiki/File:Game_Boy_Advance_logo.svg) · [GameCube wordmark](https://commons.wikimedia.org/wiki/File:Nintendo_GameCube_Official_Logo.svg)
 - The Nintendo Entertainment System wordmark identifies the NES/Famicom platform in My Achievements. Nintendo Entertainment System and its wordmark are trademarks of Nintendo. [Nintendo Entertainment System wordmark SVG](https://commons.wikimedia.org/wiki/File:NES_logo.svg).
+- The Xbox 360 sphere on the Xenia profile is launch-era Xbox 360 artwork from Audiobrain’s Xbox 360 project archive. [Audiobrain’s Xbox 360 project](https://www.audiobrain.com/workexamples)
+- The PlayStation 2 wordmark identifies the platform in My Achievements and is used as fallback artwork for the PS2-style notification.
 - The original multicolor PlayStation logo identifies the platform in My Achievements. The PlayStation logo is a trademark of Sony Interactive Entertainment. [Original PlayStation logo SVG](https://commons.wikimedia.org/wiki/File:Playstation_logo_colour.svg).
 - The PlayStation 5 wordmark identifies the platform in My Achievements. [PlayStation 5 wordmark SVG](https://commons.wikimedia.org/wiki/File:PlayStation_5_logo_and_wordmark.svg).
 - GitHub's Invertocat artwork comes from the official [GitHub Logo Brand Toolkit](https://brand.github.com/foundations/logo) and is used only for the project's GitHub action.
 - Ko-fi's symbol comes from the official [Ko-fi Brand Assets](https://more.ko-fi.com/brand-assets) and is used only for the project's support action.
-- Achievement Companion does not provide ROMs, BIOS files, game files, or copyrighted game content.
+- Achievement Companion does not distribute ROMs, BIOS files, or playable game files.
 
 ## Bundled Native ROM Hashing
 

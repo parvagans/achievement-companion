@@ -1,6 +1,7 @@
 export const NATIVE_PLAYSTATION_HERO_STYLE = `
 [data-ac-native-achievement-hero="ps3"] {
   --ac-hero-edge: #8ca9c88c;
+  --ac-hero-soft: #dbe7f5;
   --ac-hero-shadow: inset 0 1px #e6f4ff72, inset 0 0 0 1px #e3f2ff16, 0 5px 16px #03081767;
   --ac-hero-glass: linear-gradient(175deg, #263d57, #142a42 28%, #101e32 63%, #0b1728);
   --ac-hero-reflection:
@@ -37,6 +38,9 @@ export const NATIVE_PLAYSTATION_HERO_STYLE = `
 [data-ac-native-achievement-hero="ps5"] .ac-native-hero-wordmark img { width: 5.85em; }
 [data-ac-native-achievement-hero="ps5"] .ac-native-hero-art { border-radius: .34em; }
 [data-ac-native-achievement-hero="ps5"] .ac-native-hero-latest { border-inline-start-color: #b6c8df45; }
+[data-ac-native-achievement-hero="ps3"] :is(.ac-native-hero-latest-label, .ac-native-hero-latest time, .ac-native-hero-sets-count) {
+  color: var(--ac-hero-soft);
+}
 .ac-playstation-hero-grades {
   display: flex; flex-wrap: wrap; align-items: center; gap: .16em .78em;
   padding: 0; margin: 0; list-style: none;

@@ -3,6 +3,7 @@ import { observeNativeAchievementHeroHost, readNativeOverlayAchievementLayout, t
   type NativeAchievementHeroSurface } from "./decky-native-achievement-hero-host";
 import { observeNativeAchievementHeroLayout, type NativeAchievementHeroLayout } from "./decky-native-achievement-hero-layout";
 import { attachNativeConsoleAchievementPage, findNativeConsoleAchievementPane, type ConsoleAchievementStyle } from "./decky-native-console-achievement-backdrop";
+import { readNativeAchievementRarityCss } from "./decky-native-achievement-rarity";
 import { NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS } from "./decky-native-console-achievement-focus";
 import { NATIVE_CONSOLE_SEARCH_TOOLBAR } from "./decky-native-console-achievement-markers";
 import { NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS, observeNativeConsoleAchievementList } from "./decky-native-playstation-list-style";
@@ -13,12 +14,14 @@ import { observeNativeTrophyGrades } from "./decky-native-trophy-grades";
 import type { NativeSteamAchievement, NativeSteamAchievements } from "./decky-native-steam-achievement-types";
 
 const layoutMarker = "data-ac-native-achievement-layout";
+const expandedPane = `[data-ac-console-achievement-page][${layoutMarker}="expanded"]`;
 const compactPane = `[data-ac-console-achievement-page][${layoutMarker}="compact"]`;
 // These themed toolbars retain global stats beside the theme, pin and set controls.
 const compactRaToolbar = `${compactPane} [${NATIVE_CONSOLE_SEARCH_TOOLBAR}]`;
 
 export const NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS = `
 ${compactPane} { row-gap: 6px; }
+${expandedPane} { --ac-native-progress-width: clamp(12.5rem, 17vw, 18rem); --ac-native-progress-height: .5625rem; }
 ${compactPane} > :last-child { row-gap: 12px; }
 ${compactRaToolbar} { column-gap: 6px; row-gap: 4px; flex-wrap: wrap; }
 ${compactRaToolbar} > [style*="--min-width: 15%"] {
@@ -56,7 +59,7 @@ export const NATIVE_ACHIEVEMENT_HERO_CSS = `
 }
 .ac-native-hero-main { min-width: 0; flex: 1; }
 .ac-native-hero-title { margin: 0; font-size: 1.2em; line-height: 1.17; overflow-wrap: anywhere; }
-.ac-native-hero-metadata { color: #c4d5eb; font-size: .86em; line-height: 1.34; margin-block-start: .25em; }
+.ac-native-hero-metadata { color: var(--ac-hero-soft, #c4d5eb); font-size: .86em; line-height: 1.34; margin-block-start: .25em; }
 .ac-native-hero-progress { flex-wrap: nowrap; margin-block-start: .32em; }
 .ac-native-hero-progress progress, .ac-native-hero-set progress {
   appearance: none; display: block; height: .42em; border: 0; border-radius: .25em; overflow: hidden;
@@ -67,7 +70,13 @@ export const NATIVE_ACHIEVEMENT_HERO_CSS = `
 .ac-native-hero-progress progress::-webkit-progress-value, .ac-native-hero-set progress::-webkit-progress-value {
   background: var(--ac-hero-fill); box-shadow: var(--ac-hero-fill-highlight);
 }
-.ac-native-hero-progress span { flex: none; font-size: .88em; font-variant-numeric: tabular-nums; }
+.ac-native-hero-progress span { flex: none; min-inline-size: 2.4em; text-align: end; font-size: .95em; font-variant-numeric: tabular-nums; }
+.ac-native-hero-progress-track {
+  flex: 1; min-inline-size: 1em; block-size: .42em; border-radius: .25em;
+  background: var(--ac-hero-track, #050d20a6); box-shadow: inset 0 1px 2px #0008;
+}
+.ac-native-hero-metrics:empty { display: none; }
+.ac-native-hero-metrics > .ac-native-hero-sets { margin-inline-start: auto; }
 .ac-native-hero-metrics { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .28em .8em; margin-top: .25em; }
 .ac-native-hero-latest { overflow-wrap: anywhere; min-width: 0; }
 .ac-native-hero-latest-label { display: block; color: #c9d9ee; font-size: .8em; }
@@ -131,8 +140,13 @@ export function NativeAchievementHero({
         <h1 className="ac-native-hero-title">{title}</h1>
         {metadata && <div className="ac-native-hero-metadata">{metadata}</div>}
         <div className="ac-native-hero-progress">
-          <progress aria-label={progress.label} value={progress.earned} max={progress.total} />
-          <span>{progress.percent}</span>
+          {progress.total > 0 ? <>
+            <progress aria-hidden="true" value={progress.earned} max={progress.total} />
+            <span>{progress.percent}</span>
+          </> : <>
+            <div className="ac-native-hero-progress-track" aria-hidden="true" />
+            <span aria-label={t("nativeAchievementProgressUnavailable")} title={t("nativeAchievementProgressUnavailable")}>—</span>
+          </>}
         </div>
         <div className="ac-native-hero-metrics">{metrics}{children}</div>
       </div>
@@ -159,7 +173,7 @@ export function AttachedNativeAchievementHero({ platform, style, surface = "libr
   const [host, setHost] = useState<NativeAchievementHeroHost>();
   const [layout, setLayout] = useState<NativeAchievementHeroLayout>("compact");
   const [hardware, setHardware] = useState<DeckySteamHardware>();
-  const { nativeSteamLanguage } = useDeckySettings();
+  const { nativeSteamLanguage, nativeAchievementLayout } = useDeckySettings();
   const trophyModel = useRef(overlayTrophies);
   trophyModel.current = overlayTrophies;
   useLayoutEffect(() => {
@@ -170,7 +184,8 @@ export function AttachedNativeAchievementHero({ platform, style, surface = "libr
     const pane = overlayLayout?.pane ?? findNativeConsoleAchievementPane(element);
     if (pane === undefined) return;
     const requireVerifiedHost = overlayLayout !== undefined || platform === "ps1" || platform === "ps5"
-      || platform === "n64" || platform === "snes" || platform === "nes" || platform === "xbox-network" || platform === "gog";
+      || platform === "n64" || platform === "snes" || platform === "nes" || platform === "gba" || platform === "gamecube"
+      || platform === "xbox-network" || platform === "gog";
     let detach = requireVerifiedHost ? undefined : attachNativeConsoleAchievementPage(element, platform);
     const stopHost = observeNativeAchievementHeroHost(element, pane, next => {
       if (requireVerifiedHost) {
@@ -182,20 +197,28 @@ export function AttachedNativeAchievementHero({ platform, style, surface = "libr
       }
       setHost(next);
     }, surface);
-    const layoutScope = overlayLayout?.scope ?? pane;
-    const applyLayout = (next: NativeAchievementHeroLayout) => {
-      layoutScope.setAttribute(layoutMarker, next);
-      setLayout(next);
-    };
-    const stopLayout = overlayLayout === undefined ? observeNativeAchievementHeroLayout(pane, applyLayout) : undefined;
-    if (overlayLayout !== undefined) applyLayout("compact");
     return () => {
       stopHost();
-      stopLayout?.();
-      layoutScope.removeAttribute(layoutMarker);
       detach?.();
     };
   }, [platform, surface]);
+  useLayoutEffect(() => {
+    const element = anchor.current;
+    if (element === null) return;
+    // The overlay header and scroll list share one surface. Measuring just the list
+    // would change the result as the header grows or an achievement set expands.
+    const layoutScope = surface === "overlay" ? readNativeOverlayAchievementLayout(element)?.scope
+      : findNativeConsoleAchievementPane(element);
+    if (layoutScope === undefined) return;
+    const stopLayout = observeNativeAchievementHeroLayout(layoutScope, next => {
+      layoutScope.setAttribute(layoutMarker, next);
+      setLayout(next);
+    }, nativeAchievementLayout);
+    return () => {
+      stopLayout();
+      layoutScope.removeAttribute(layoutMarker);
+    };
+  }, [platform, surface, nativeAchievementLayout]);
   useEffect(() => {
     let active = true;
     void loadDeckySteamHardware().then(result => { if (active) setHardware(result); });
@@ -209,10 +232,11 @@ export function AttachedNativeAchievementHero({ platform, style, surface = "libr
     : observeNativeTrophyGrades(pane.ownerDocument, () => trophyModel.current === undefined
       ? undefined : { model: trophyModel.current, isList: true }, pane), [pane, decorateOverlayTrophies]);
 
-  const content = host === undefined ? null : render({ host, layout: surface === "overlay" ? "compact" : layout, hardware });
+  const content = host === undefined ? null : render({ host, layout, hardware });
+  const rarityCss = pane === undefined ? "" : readNativeAchievementRarityCss();
   return <div ref={anchor} data-ac-native-achievement-hero-anchor={platform} data-ac-native-achievement-hero-visible={content === null ? undefined : ""}
     data-ac-native-achievement-hero-fallback={content === null && fallback !== undefined ? "" : undefined}>
-    <style>{style}{NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS}{NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS}{NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS}</style>
+    <style>{style}{NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS}{NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS}{NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS}{rarityCss}</style>
     {content ?? fallback}
   </div>;
 }

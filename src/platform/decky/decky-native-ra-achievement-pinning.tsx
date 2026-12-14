@@ -13,6 +13,7 @@ import { nativeSteamText } from "./native-localization";
 import { getDeckyQamProviderPalette } from "./decky-qam-provider-palette";
 import { DeckyAchievementLoadingMark } from "./decky-achievement-loading-mark";
 import { qamStateStyles } from "./decky-qam-state-styles";
+import { readNativeGlobalStatsPreference, subscribeNativeGlobalStatsPreference, writeNativeGlobalStatsPreference } from "./decky-native-achievement-global-stats";
 
 const MY_ACHIEVEMENTS_PATH = "/library/app/:appid/achievements/my";
 const EMPTY_SETS: readonly NativeRaAchievementSet[] = [];
@@ -44,12 +45,12 @@ interface PinningOptions {
   isShortcut(appId: number): boolean;
   readAccountRevision(): number;
   readPreparedLocalList?(appId: number, viewer: string): "pending" | "ready" | undefined;
-  hideGlobalStats?(appId: number, viewer: string): boolean;
-  watchGlobalStatsReplacements?(appId: number, viewer: string): boolean;
-  globalStatsReplacements?: readonly {
+  // A system key enables the shared preference. Null means the provider has no rates.
+  readGlobalStatsSystem?(appId: number, viewer: string): string | null | undefined;
+  watchConsoleToolbar?(appId: number, viewer: string): boolean;
+  consoleStyles?: readonly {
     appliesTo(appId: number, viewer: string): boolean;
     render: ReplaceGlobalStats;
-    keepGlobalStats?: boolean;
   }[];
   readProjection(appId: number, viewer: string): NativeRetroAchievementsProjection | undefined;
   readConsoleModel?(appId: number, viewer: string): NativeSteamAchievements | undefined;
@@ -185,15 +186,77 @@ function updateGlobalStatsSlot(rendered: ReactNode, replace?: ReplaceGlobalStats
   return withControls(updatedLeft);
 }
 
-function createConsolePanelWrapper(replace?: ReplaceGlobalStats, keepGlobalStats?: boolean) {
-  const wrapToolbar = wrapNativeRenderer((rendered, props) => updateGlobalStatsSlot(rendered, replace, keepGlobalStats,
-    props["acHiddenControl"] as ReactElement | undefined));
-  return wrapNativeRenderer((rendered, props) => mapNativeChildren(rendered, node => {
-    if (typeof node.props["setTypeFilter"] !== "function" || typeof node.type !== "function") return node;
-    const source = String(node.type);
-    return source.includes("#Achievements_Toolbar_ShowGlobalStats") && source.includes("setShowGlobalRate")
-      ? wrapToolbar(cloneElement(node, { acHiddenControl: props["acHiddenControl"] })) : node;
-  }));
+interface ConsoleToolbarControls {
+  readonly hideStats: boolean;
+  readonly style: ReplaceGlobalStats | undefined;
+  readonly extra: ReactElement | undefined;
+  readonly globalStats: { readonly enabled: boolean; readonly setEnabled: (enabled: boolean) => void } | undefined;
+}
+
+function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel: Element) => Element) {
+  const wrapToolbar = wrapNativeRenderer((rendered, props) => {
+    const controls = props["acToolbar"] as ConsoleToolbarControls;
+    return updateGlobalStatsSlot(rendered, controls.style, !controls.hideStats, controls.extra);
+  });
+  const wrapPanel = wrapNativeRenderer((rendered, props) => {
+    const controls = props["acToolbar"] as ConsoleToolbarControls;
+    const toolbar = mapNativeChildren(rendered, node => {
+      if (typeof node.props["setTypeFilter"] !== "function" || typeof node.type !== "function") return node;
+      const source = String(node.type);
+      return source.includes("#Achievements_Toolbar_ShowGlobalStats") && source.includes("setShowGlobalRate")
+        ? wrapToolbar(cloneElement(node, { acToolbar: controls })) : node;
+    });
+    if ((controls.globalStats === undefined && !controls.hideStats) || !isValidElement<Record<string, unknown>>(toolbar)) return toolbar;
+    // Steam reads the same context in its toolbar and rows. Override the provider
+    // value before rendering either so there is no intermediate off state.
+    const context = toolbar.props["value"] as Record<string, unknown> | undefined;
+    if (context?.["appid"] !== props["appid"] || context?.["targetsteamid"] !== props["targetsteamid"]
+      || typeof context?.["showGlobalRate"] !== "boolean" || typeof context["setShowGlobalRate"] !== "function"
+      || typeof context["setRevealedAchievements"] !== "function") return toolbar;
+    return cloneElement(toolbar, { value: {
+      ...context,
+      showGlobalRate: controls.globalStats?.enabled ?? false,
+      setShowGlobalRate: controls.globalStats?.setEnabled ?? context["setShowGlobalRate"],
+    } });
+  });
+
+  function ConsolePanel({ panel, appId, viewer, extra, overlay }: {
+    readonly panel: Element;
+    readonly appId: number;
+    readonly viewer: string;
+    readonly extra?: ReactElement;
+    readonly overlay: boolean;
+  }): ReactElement {
+    const readSystem = () => options.readGlobalStatsSystem?.(appId, viewer);
+    const system = useSyncExternalStore(options.subscribe, readSystem, readSystem);
+    const readEnabled = () => typeof system === "string" && readNativeGlobalStatsPreference(viewer, system);
+    const enabled = useSyncExternalStore(subscribeNativeGlobalStatsPreference, readEnabled, readEnabled);
+    const readStyle = () => overlay ? undefined : options.consoleStyles?.find(option => option.appliesTo(appId, viewer))?.render;
+    const style = useSyncExternalStore(options.subscribe, readStyle, readStyle);
+    const controls: ConsoleToolbarControls = {
+      hideStats: system === null, style, extra,
+      globalStats: typeof system !== "string" ? undefined : {
+        enabled,
+        setEnabled: next => {
+          if (readSystem() === system) writeNativeGlobalStatsPreference(viewer, system, next);
+        },
+      },
+    };
+    const wrapped = wrapPanel(cloneElement(panel, { acToolbar: controls }));
+    return wrapPinPanel(isValidElement<Record<string, unknown>>(wrapped) ? wrapped : panel);
+  }
+
+  return (panel: Element, extra: ReactElement | undefined, overlay = false): ReactElement => {
+    const { appid, targetsteamid } = panel.props;
+    if (typeof appid !== "number" || typeof targetsteamid !== "string"
+      || (extra === undefined && options.readGlobalStatsSystem?.(appid, targetsteamid) === undefined
+        && !options.watchConsoleToolbar?.(appid, targetsteamid)
+        && (overlay || !options.consoleStyles?.some(option => option.appliesTo(appid, targetsteamid))))) {
+      return wrapPinPanel(panel);
+    }
+    return <ConsolePanel key={appid + ":" + targetsteamid} panel={panel} appId={appid} viewer={targetsteamid}
+      {...(extra === undefined ? {} : { extra })} overlay={overlay} />;
+  };
 }
 
 export function installNativeRaAchievementPinning(
@@ -204,33 +267,7 @@ export function installNativeRaAchievementPinning(
   const route = findModuleExport(isReactRouterRoute);
   if (!isReactRouterRoute(route)) return undefined;
   const wrapPinPanel = createNativeRaPinPanel(options, true);
-  const wrapConsolePanel = createConsolePanelWrapper();
-  const replacements = options.globalStatsReplacements?.map(({ appliesTo, render, keepGlobalStats }) => ({
-    appliesTo, keepGlobalStats, wrapPanel: createConsolePanelWrapper(render, keepGlobalStats),
-  }));
-
-  const replacementFor = (appId: number, viewer: string) => {
-    const hide = options.hideGlobalStats?.(appId, viewer);
-    return replacements?.find(option => (hide || option.keepGlobalStats) && option.appliesTo(appId, viewer));
-  };
-
-  function wrapConsoleToolbar(panel: Element, appId: number, viewer: string): ReactNode {
-    const replacement = replacementFor(appId, viewer);
-    if (replacement !== undefined) return replacement.wrapPanel(panel);
-    return options.hideGlobalStats?.(appId, viewer) ? wrapConsolePanel(panel)
-      : panel.props["acHiddenControl"] !== undefined ? wrapUnmodifiedToolbar(panel) : panel;
-  }
-
-  const wrapUnmodifiedToolbar = createConsolePanelWrapper(undefined, true);
-
-  function WatchedConsoleToolbar({ panel, appId, viewer }: {
-    readonly panel: Element; readonly appId: number; readonly viewer: string;
-  }): ReactElement {
-    const read = () => replacementFor(appId, viewer);
-    const replacement = useSyncExternalStore(options.subscribe, read, read);
-    const toolbar = replacement?.wrapPanel(panel) ?? (panel.props["acHiddenControl"] !== undefined ? wrapUnmodifiedToolbar(panel) : panel);
-    return wrapPinPanel(isValidElement<Record<string, unknown>>(toolbar) ? toolbar : panel);
-  }
+  const wrapConsolePanel = createConsolePanelWrapper(options, wrapPinPanel);
 
   function PreparedLocalList({ panel, appId, viewer }: {
     readonly panel: ReactNode; readonly appId: number; readonly viewer: string;
@@ -258,13 +295,7 @@ export function installNativeRaAchievementPinning(
       const { appid, targetsteamid } = panel.props;
       const withHeader = appendNativeHeader(panel, "my-achievements", options.subscribe, renderNativeHeader);
       const extra = typeof appid === "number" && typeof targetsteamid === "string" ? renderHiddenControl?.(appid, targetsteamid) : undefined;
-      const withControl = extra === undefined ? withHeader : cloneElement(withHeader, { acHiddenControl: extra });
-      if (typeof appid === "number" && typeof targetsteamid === "string" && options.watchGlobalStatsReplacements?.(appid, targetsteamid)) {
-        return cloneElement(provider, { children: <WatchedConsoleToolbar panel={withControl} appId={appid} viewer={targetsteamid} /> });
-      }
-      const consolePanel = typeof appid === "number" && typeof targetsteamid === "string"
-        ? wrapConsoleToolbar(withControl, appid, targetsteamid) : withControl;
-      const wrapped = wrapPinPanel(isValidElement<Record<string, unknown>>(consolePanel) ? consolePanel : withHeader);
+      const wrapped = wrapConsolePanel(withHeader, extra);
       if (typeof appid === "number" && typeof targetsteamid === "string" && options.readPreparedLocalList?.(appid, targetsteamid) !== undefined) {
         return cloneElement(provider, { children: <PreparedLocalList appId={appid} viewer={targetsteamid} panel={wrapped} /> });
       }
@@ -290,9 +321,8 @@ export function installNativeRaOverlayAchievementPinning(
 ): Patch | undefined {
   const layout = findModuleExport(isSteamOverlayPage);
   if (!isSteamOverlayPage(layout)) return undefined;
-  const wrapPinPanel = createNativeRaPinPanel(options);
-  const wrapToolbar = createConsolePanelWrapper(undefined, true);
-  const wrapToolbarWithoutStats = createConsolePanelWrapper();
+  const wrapPinPanel = createNativeRaPinPanel(options, true);
+  const wrapConsolePanel = createConsolePanelWrapper(options, wrapPinPanel);
 
   function wrapOverlayPanel(node: ReactNode, depth = 0): ReactNode {
     if (depth > 6 || !isValidElement<Record<string, unknown>>(node)) return node;
@@ -301,10 +331,7 @@ export function installNativeRaOverlayAchievementPinning(
       const withHeader = appendNativeHeader(node, "in-game-overlay", options.subscribe, renderNativeHeader);
       if (typeof appid !== "number" || typeof targetsteamid !== "string") return wrapPinPanel(withHeader);
       const hidden = renderHiddenControl?.(appid, targetsteamid);
-      const hideStats = options.hideGlobalStats?.(appid, targetsteamid) === true;
-      const withControls = hidden === undefined ? withHeader : cloneElement(withHeader, { acHiddenControl: hidden });
-      const wrapped = hideStats ? wrapToolbarWithoutStats(withControls) : hidden === undefined ? withControls : wrapToolbar(withControls);
-      return wrapPinPanel(isValidElement<Record<string, unknown>>(wrapped) ? wrapped : withHeader);
+      return wrapConsolePanel(withHeader, hidden, true);
     }
     const children = node.props["children"] as ReactNode;
     const wrapped = wrapOverlayPanel(children, depth + 1);

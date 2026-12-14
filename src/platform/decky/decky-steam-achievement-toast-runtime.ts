@@ -1,0 +1,99 @@
+import { createSteamAchievementToastListener, readSteamAchievementToastStats, type SteamAchievementUnlock,
+  type SteamToastAchievement } from "./decky-steam-achievement-toast-events";
+import { readDeckySettings, subscribeDeckySettings } from "./decky-settings";
+
+type SteamToggleState = "enabled" | "disabled" | "unknown";
+type SteamSettingsSource = "achievement_notification_toast" | "achievement_notification_sound";
+interface SteamToastClient {
+  readonly settingsStore?: { readonly clientSettings?: Partial<Record<SteamSettingsSource, boolean>> };
+  readonly appStore?: {
+    GetAppOverviewByAppID?(appId: number): { appid?: number; display_name?: string; library_capsule_filename?: string } | null;
+  };
+  readonly SteamClient?: {
+    readonly Settings?: { RegisterForSettingsArrayChanges?(change: () => void): { unregister?(): void } | undefined };
+    readonly GameSessions?: { RegisterForAchievementNotification?(receive: (event: unknown) => void): { unregister?(): void } | undefined };
+    readonly Apps?: { GetMyAchievementsForApp?(appId: string): Promise<unknown> };
+  };
+}
+
+function readSteamToggle(key: SteamSettingsSource, runtime: SteamToastClient): SteamToggleState {
+  const value = runtime.settingsStore?.clientSettings?.[key];
+  return value === false ? "disabled" : value === true ? "enabled" : "unknown";
+}
+
+export function readSteamAchievementToastSetting(runtime: SteamToastClient = globalThis as SteamToastClient): SteamToggleState {
+  return readSteamToggle("achievement_notification_toast", runtime);
+}
+
+export function readSteamAchievementSoundSetting(runtime: SteamToastClient = globalThis as SteamToastClient): SteamToggleState {
+  return readSteamToggle("achievement_notification_sound", runtime);
+}
+
+export function subscribeSteamAchievementToastSetting(
+  onChange: () => void, runtime: SteamToastClient = globalThis as SteamToastClient,
+): () => void {
+  let subscription: { unregister?(): void } | undefined;
+  let active = true;
+  try {
+    subscription = runtime.SteamClient?.Settings?.RegisterForSettingsArrayChanges?.(() => {
+      queueMicrotask(() => { if (active) onChange(); });
+    });
+  } catch {
+    // Older clients may have neither the callback nor the setting.
+  }
+  return () => { active = false; subscription?.unregister?.(); };
+}
+
+function steamGameDetails(runtime: SteamToastClient, unlock: SteamAchievementUnlock): Pick<SteamToastAchievement, "game" | "gameArt"> {
+  const overview = runtime.appStore?.GetAppOverviewByAppID?.(unlock.appId);
+  const game = overview?.appid === unlock.appId && overview.display_name ? overview.display_name : "";
+  const capsule = overview?.library_capsule_filename;
+  const gameArt = typeof capsule === "string" && /^https:\/\/[a-z0-9.-]+\//iu.test(capsule) ? capsule : undefined;
+  return { game, gameArt };
+}
+
+async function readDetails(runtime: SteamToastClient, unlock: SteamAchievementUnlock): Promise<SteamToastAchievement> {
+  const details = { ...unlock, ...steamGameDetails(runtime, unlock) };
+  const apps = runtime.SteamClient?.Apps;
+  if (!apps?.GetMyAchievementsForApp) return details;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const ownAchievements = await Promise.race([
+      apps.GetMyAchievementsForApp(String(unlock.appId)),
+      new Promise<undefined>(resolve => { timeout = setTimeout(resolve, 850); }),
+    ]);
+    const stats = readSteamAchievementToastStats(ownAchievements, unlock);
+    return { ...details, ...stats, globalRate: stats.globalRate ?? unlock.globalRate };
+  } catch {
+    return details;
+  } finally { clearTimeout(timeout); }
+}
+
+export function startDeckySteamAchievementToasts(currentViewer: () => string | undefined): () => void {
+  const runtime = globalThis as SteamToastClient;
+  const sessions = runtime.SteamClient?.GameSessions;
+  if (!sessions?.RegisterForAchievementNotification) return () => undefined;
+  const canShow = () => readDeckySettings().steamAchievementToastsEnabled && readSteamAchievementToastSetting(runtime) === "disabled";
+  const listener = createSteamAchievementToastListener({
+    currentViewer, canShow, getDetails: unlock => readDetails(runtime, unlock),
+    show: async (unlock, isCurrent) => {
+      if (!isCurrent()) return undefined;
+      const { showSteamAchievement } = await import("./decky-steam-achievement-toast");
+      return showSteamAchievement(unlock, isCurrent);
+    },
+  });
+  let handle: { unregister?(): void } | undefined;
+  try { handle = sessions.RegisterForAchievementNotification(listener.onUnlock); }
+  catch {
+    listener.dispose();
+    return () => undefined;
+  }
+  const stopSteam = subscribeSteamAchievementToastSetting(listener.settingsChanged, runtime);
+  const stopPlugin = subscribeDeckySettings(listener.settingsChanged);
+  return () => {
+    stopPlugin();
+    stopSteam();
+    listener.dispose();
+    handle?.unregister?.();
+  };
+}

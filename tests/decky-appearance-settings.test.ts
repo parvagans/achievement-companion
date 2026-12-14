@@ -13,7 +13,7 @@ import { achievementCompanionQamTheme, getQamGroupedRowFocusCss, qamPanelFocusRi
 import { components } from "./helpers/decky-component-declarations";
 import { nativeSteamText as t } from "../src/platform/decky/native-localization";
 
-const changed = { ...defaults, theme: "ac-ember", showGamePageAchievementBadge: false, gamePageAchievementBadgeStyle: "minimal", gamePageAchievementBadgeSize: "large", gamePageAchievementBadgePosition: "bottom-right", gamePageUpNextPreview: "always", gamePageUpNextDescription: "hidden", gamePageAchievementBadgeColors: { perfected: "red", mastered: "blue", beaten: "gold", inProgress: "green", futureColor: "kept" }, retroAchievementsAchievementMode: "hardcore", recentAchievementsCount: 10, automaticUpdateChecks: false, futureSetting: { keep: [1, 2] } };
+const changed = { ...defaults, theme: "ac-ember", nativeAchievementLayout: "expanded", showGamePageAchievementBadge: false, gamePageAchievementBadgeStyle: "minimal", gamePageAchievementBadgeSize: "large", gamePageAchievementBadgePosition: "bottom-right", gamePageUpNextPreview: "always", gamePageUpNextDescription: "hidden", gamePageAchievementBadgeColors: { perfected: "red", mastered: "blue", beaten: "gold", inProgress: "green", futureColor: "kept" }, retroAchievementsAchievementMode: "hardcore", recentAchievementsCount: 10, automaticUpdateChecks: false, futureSetting: { keep: [1, 2] } };
 
 test("appearance defaults patch exactly its schema-owned fields and retains unrelated/unknown values", () => {
   const result = withDefaultAppearanceSettings(changed);
@@ -106,7 +106,7 @@ test("native appearance dropdowns and toggles retain their primitives and guard 
   const modal = await readFile(new URL("../src/platform/decky/decky-plugin-settings-modal.tsx", import.meta.url), "utf8");
   assert.match(modal, /<DeckyModalTabs label=\{t\("qamPluginSettings"\)\}/u);
   assert.match(modal, /<DeckyAppearanceSettingsRow native=\{native\} hint=\{[^\n]+><ToggleField/);
-  assert.match(modal, /section === "theme" && <>\s*<ThemeDropdown[^>]* native \/>\s*<DeckyResetAppearanceButton compact native \/>/u);
+  assert.match(modal, /section === "theme" && <>\s*<ThemeDropdown[^>]* native \/>\s*<NativeAchievementLayoutDropdown value=\{settings\.nativeAchievementLayout\} \/>\s*<DeckyResetAppearanceButton compact native \/>/u);
   assert.doesNotMatch(modal, /width: 124px|<select/);
   let guardCalls = 0;
   const guard = () => { guardCalls++; };

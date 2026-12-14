@@ -1,61 +1,31 @@
+import {
+  isPsnAccount, isPsnTitle, isPsnTitleId, isPsnTitleKey, parsePsnPlayHistory, parsePsnProfileTitles, psnTitleKey, readPsnRecord,
+  type PsnAccount, type PsnProfileTitle, type PsnTitle,
+} from "../../../../providers/playstation/model";
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
 import { deckyDiagnosticLogger } from "../../decky-diagnostic-logger";
-import { NATIVE_HIDDEN_ACHIEVEMENT_ICON } from "../../decky-native-steam-achievement-conversion";
 import { isNativeSteamShortcutOverview } from "../../decky-native-steam-achievement-contract";
-import type { NativeSteamAchievementQueryAdapter, NativeSteamAchievementSet } from "../../decky-native-steam-achievement-queries";
-import type { NativeSteamAchievement, NativeSteamAchievements } from "../../decky-native-steam-achievement-types";
-import { withNativeHiddenAchievementDetails } from "../../decky-native-hidden-achievement-data";
-import { isNativeTrophyGrade } from "../../decky-native-trophy-grade-icon";
-import type { NetworkProfileTitle } from "../network-profile-model";
-import { nativeSteamText, readNativeSteamLocale } from "../../native-localization";
+import { readNativeSteamLocale } from "../../native-localization";
 import {
   readDeckyStorageText, removeDeckyStorageTextPreservingExisting, removeDeckyStorageTextsByPrefix,
   writeDeckyStorageTextPreservingExisting,
 } from "../../storage";
+import { projectPsnTrophies, type PsnProjection } from "./projection";
+
+export { psnTitleKey } from "../../../../providers/playstation/model";
+export type { PsnAccount, PsnProfileTitle, PsnTitle } from "../../../../providers/playstation/model";
+export { projectPsnTrophies, psnQueryAdapter } from "./projection";
+export type { PsnProjection } from "./projection";
 
 export const psnRefreshIntervalMs = 60_000;
-const npwrPattern = /^NPWR\d{5,8}_\d{2}$/u;
-const imageHosts = new Set(["image.api.playstation.com", "psnobj.prod.dl.playstation.net", "image.playstation.com"]);
-
 export interface PsnShortcut {
   readonly appId: number;
   readonly viewer: string;
   readonly title: string;
 }
 
-export interface PsnTitle {
-  readonly npwr: string;
-  readonly service: "trophy" | "trophy2";
-  readonly title: string;
-  readonly platforms: readonly string[];
-  readonly selectedPlatform?: string;
-}
-
-const profileGrades = ["bronze", "silver", "gold", "platinum"] as const;
-export interface PsnProfileTitle extends PsnTitle, NetworkProfileTitle {
-  readonly earnedTrophies?: NonNullable<NetworkProfileTitle["trophyCounts"]>;
-  readonly definedTrophies?: NonNullable<NetworkProfileTitle["trophyCounts"]>;
-}
-
-export function psnTitleKey(title: PsnTitle): string {
-  return `${title.service}:${title.npwr}`;
-}
-
 interface PsnBinding extends PsnTitle {
   readonly account: string;
-}
-
-export interface PsnAccount {
-  readonly id: string;
-  readonly onlineId: string;
-}
-
-export interface PsnProjection {
-  readonly title: string;
-  readonly isPs5: boolean;
-  readonly model: NativeSteamAchievements;
-  readonly queryBase: NativeSteamAchievements;
-  readonly querySubsets: readonly NativeSteamAchievementSet[];
 }
 
 export type PsnStatus = "ok" | "disconnected" | "reconnect" | "invalid-authorization" | "no-progress" | "rate-limited" | "unavailable";
@@ -82,12 +52,8 @@ async function request(action: string, viewer: string, fields: Record<string, un
 
 const psnStatuses = new Set<PsnStatus>(["ok", "disconnected", "reconnect", "invalid-authorization", "no-progress", "rate-limited", "unavailable"]);
 
-function record(input: unknown): Record<string, unknown> | undefined {
-  return typeof input === "object" && input !== null && !Array.isArray(input) ? input as Record<string, unknown> : undefined;
-}
-
 function readRecord(text: string | undefined): Record<string, unknown> | undefined {
-  try { return text === undefined ? undefined : record(JSON.parse(text)); }
+  try { return text === undefined ? undefined : readPsnRecord(JSON.parse(text)); }
   catch { return undefined; }
 }
 
@@ -96,16 +62,10 @@ const accountListeners = new Set<(viewer: string, identityChanged: boolean, reau
 const accounts = new Map<string, PsnAccount | undefined>();
 const reconnectAccounts = new Set<string>();
 
-function isAccount(account: unknown): account is PsnAccount {
-  const value = record(account);
-  return typeof value?.["id"] === "string" && /^\d{1,20}$/u.test(value["id"])
-    && typeof value["onlineId"] === "string" && /^[A-Za-z0-9_-]{1,32}$/u.test(value["onlineId"]);
-}
-
 export function readPsnAccount(viewer: string): PsnAccount | undefined {
   if (accounts.has(viewer)) return accounts.get(viewer);
   const saved = readRecord(readDeckyStorageText(accountKey(viewer)));
-  return isAccount(saved) ? saved : undefined;
+  return isPsnAccount(saved) ? saved : undefined;
 }
 
 export function psnNeedsReconnect(viewer: string): boolean {
@@ -162,7 +122,7 @@ export async function cancelPsnBrowserSignIn(viewer: string, state: string): Pro
 export async function finishPsnBrowserSignIn(viewer: string, state: string, authorizationCode: string): Promise<PsnStatus> {
   const result = await request("finish-sign-in", viewer, { state, authorizationCode });
   if (result.status !== "ok") return result.status;
-  if (!isAccount(result.account)) return "unavailable";
+  if (!isPsnAccount(result.account)) return "unavailable";
   updateAccount(viewer, result.account, false, true);
   removeDeckyStorageTextPreservingExisting(`ac-psray-default-online-id:${viewer}`);
   removeDeckyStorageTextsByPrefix(`ac-psray-trophies-v1:${viewer}:`);
@@ -172,7 +132,7 @@ export async function finishPsnBrowserSignIn(viewer: string, state: string, auth
 export async function loadPsnAccountStatus(viewer: string): Promise<void> {
   const result = await request("status", viewer);
   if (result.status === "disconnected") updateAccount(viewer, undefined);
-  else if (isAccount(result.account)) updateAccount(viewer, result.account, result.status === "reconnect");
+  else if (isPsnAccount(result.account)) updateAccount(viewer, result.account, result.status === "reconnect");
 }
 
 export async function disconnectPsnAccount(viewer: string): Promise<boolean> {
@@ -186,19 +146,9 @@ export async function disconnectPsnAccount(viewer: string): Promise<boolean> {
   return true;
 }
 
-function isTitle(input: unknown): input is PsnTitle {
-  const title = record(input);
-  return typeof title?.["npwr"] === "string" && npwrPattern.test(title["npwr"])
-    && (title["service"] === "trophy" || title["service"] === "trophy2")
-    && typeof title["title"] === "string" && title["title"].trim() !== ""
-    && Array.isArray(title["platforms"]) && title["platforms"].every(platform => typeof platform === "string")
-    && (title["selectedPlatform"] === undefined || (typeof title["selectedPlatform"] === "string"
-      && title["platforms"].includes(title["selectedPlatform"])));
-}
-
 export function readPreviousPsnTitle(shortcut: PsnShortcut): { title: string; npwr: string } | undefined {
   const old = readRecord(readDeckyStorageText(`ac-psray-binding-v1:${shortcut.viewer}:${shortcut.appId}`));
-  if (typeof old?.["npwr"] === "string" && npwrPattern.test(old["npwr"]) && typeof old["title"] === "string") {
+  if (old !== undefined && isPsnTitleId(old["npwr"]) && typeof old["title"] === "string") {
     return { title: old["title"], npwr: old["npwr"] };
   }
   return undefined;
@@ -213,39 +163,18 @@ export async function searchPsnTitles(shortcut: PsnShortcut, title: string): Pro
   });
   reportAccountResult(shortcut.viewer, account, result.status);
   if (result.status !== "ok") return result.status;
-  return Array.isArray(result.titles) ? result.titles.filter(isTitle) : "unavailable";
-}
-
-function imageUrl(input: unknown): string {
-  if (typeof input === "string" && input.length <= 2048) {
-    try {
-      const url = new URL(input);
-      if (url.protocol === "https:" && imageHosts.has(url.hostname) && !url.username && !url.password && !url.port) return url.href;
-    } catch { /* Missing artwork is allowed. */ }
-  }
-  return "";
+  return Array.isArray(result.titles) ? result.titles.filter(isPsnTitle) : "unavailable";
 }
 
 const profileLibraryKey = (viewer: string) => `ac-psn-profile-library-v1:${viewer}`;
 const playHistoryKey = (viewer: string) => `ac-psn-play-history-v1:${viewer}`;
 const hiddenTitlesKey = (viewer: string, account: string) => `ac-psn-hidden-titles-v1:${viewer}:${account}`;
-const profileTitleKeyPattern = /^(?:trophy|trophy2):NPWR\d{5,8}_\d{2}$/u;
-
 const pendingPlayHistory = new Map<string, { account: string; result: Promise<ReadonlyMap<string, number> | undefined> }>();
-
-function parsePlayHistory(input: unknown): Map<string, number> {
-  const dates = record(input);
-  const entries = dates === undefined ? [] : Object.entries(dates);
-  return new Map(entries.filter((entry): entry is [string, number] => {
-    const [title, date] = entry;
-    return profileTitleKeyPattern.test(title) && typeof date === "number" && Number.isSafeInteger(date) && date > 0;
-  }));
-}
 
 export function readPsnPlayHistory(viewer: string): ReadonlyMap<string, number> {
   const account = readPsnAccount(viewer);
   const saved = readRecord(readDeckyStorageText(playHistoryKey(viewer)));
-  return parsePlayHistory(account !== undefined && saved?.["account"] === account.id ? saved["dates"] : undefined);
+  return parsePsnPlayHistory(account !== undefined && saved?.["account"] === account.id ? saved["dates"] : undefined);
 }
 
 export async function refreshPsnPlayHistory(viewer: string): Promise<ReadonlyMap<string, number> | undefined> {
@@ -257,43 +186,13 @@ export async function refreshPsnPlayHistory(viewer: string): Promise<ReadonlyMap
     if (response.status !== "ok" || readPsnAccount(viewer)?.id !== account.id
       || pendingPlayHistory.get(viewer)?.result !== result) return undefined;
     const dates = new Map(readPsnPlayHistory(viewer));
-    parsePlayHistory(response.data).forEach((date, title) => dates.set(title, date));
+    parsePsnPlayHistory(response.data).forEach((date, title) => dates.set(title, date));
     writeDeckyStorageTextPreservingExisting(playHistoryKey(viewer), JSON.stringify({ account: account.id, dates: Object.fromEntries(dates) }));
     return dates;
   });
   pendingPlayHistory.set(viewer, { account: account.id, result });
   try { return await result; }
   finally { if (pendingPlayHistory.get(viewer)?.result === result) pendingPlayHistory.delete(viewer); }
-}
-
-function trophyCounts(input: unknown): PsnProfileTitle["trophyCounts"] {
-  const counts = record(input);
-  if (counts === undefined || !profileGrades.every(grade => isTrophyId(counts[grade]) && counts[grade] <= 10_000)) return undefined;
-  return { bronze: counts["bronze"] as number, silver: counts["silver"] as number, gold: counts["gold"] as number, platinum: counts["platinum"] as number };
-}
-
-function parsePsnProfileTitles(input: unknown): readonly PsnProfileTitle[] | undefined {
-  if (!Array.isArray(input) || input.length > 10_000) return undefined;
-  const titles = new Map<string, PsnProfileTitle>();
-  for (const raw of input) {
-    if (!isTitle(raw)) continue;
-    const data = record(raw)!;
-    const id = psnTitleKey(raw);
-    if (titles.has(id)) continue;
-    const artwork = imageUrl(data["artworkUrl"]);
-    const earnedTrophies = trophyCounts(data["earnedTrophies"]);
-    const definedTrophies = trophyCounts(data["definedTrophies"]);
-    const earned = earnedTrophies === undefined ? undefined : profileGrades.reduce((sum, grade) => sum + earnedTrophies[grade], 0);
-    const total = definedTrophies === undefined ? undefined : profileGrades.reduce((sum, grade) => sum + definedTrophies[grade], 0);
-    titles.set(id, { id, npwr: raw.npwr, service: raw.service, title: raw.title, platforms: raw.platforms,
-      ...(artwork ? { artworkUrl: artwork } : {}),
-      ...(earnedTrophies === undefined || earned === undefined ? {} : { earnedTrophies, trophyCounts: earnedTrophies, earnedAchievements: earned }),
-      ...(definedTrophies === undefined || total === undefined || (earned ?? 0) > total
-        || (earnedTrophies !== undefined && profileGrades.some(grade => earnedTrophies[grade] > definedTrophies[grade]))
-        ? {} : { definedTrophies, totalAchievements: total }),
-    });
-  }
-  return Array.from(titles.values());
 }
 
 export function readSavedPsnProfileTitles(viewer: string): readonly PsnProfileTitle[] | undefined {
@@ -332,111 +231,18 @@ export function readHiddenPsnTitles(viewer: string): readonly { readonly id: str
   const data = readRecord(readDeckyStorageText(hiddenTitlesKey(viewer, account.id)));
   if (!Array.isArray(data?.["titles"])) return [];
   return data["titles"].flatMap(raw => {
-    const item = record(raw);
-    return typeof item?.["id"] === "string" && profileTitleKeyPattern.test(item["id"]) && typeof item["title"] === "string"
+    const item = readPsnRecord(raw);
+    return typeof item?.["id"] === "string" && isPsnTitleKey(item["id"]) && typeof item["title"] === "string"
       ? [{ id: item["id"], title: item["title"] }] : [];
   });
 }
 
 export function setPsnTitleHidden(viewer: string, game: { readonly id: string; readonly title: string }, hide: boolean): boolean {
   const account = readPsnAccount(viewer);
-  if (account === undefined || !profileTitleKeyPattern.test(game.id)) return false;
+  if (account === undefined || !isPsnTitleKey(game.id)) return false;
   const titles = readHiddenPsnTitles(viewer).filter(title => title.id !== game.id);
   if (hide) titles.push({ id: game.id, title: game.title });
   return writeDeckyStorageTextPreservingExisting(hiddenTitlesKey(viewer, account.id), JSON.stringify({ titles }));
-}
-
-function model(rows: readonly NativeSteamAchievement[]): NativeSteamAchievements {
-  const earned = rows.filter(row => row.bAchieved).sort((a, b) => b.rtUnlocked - a.rtUnlocked);
-  return {
-    nAchieved: earned.length, nTotal: rows.length, vecHighlight: earned, vecAchievedHidden: [],
-    vecUnachieved: rows.filter(row => !row.bAchieved),
-  };
-}
-
-function isTrophyId(id: unknown): id is number {
-  return typeof id === "number" && Number.isSafeInteger(id) && id >= 0;
-}
-
-export function projectPsnTrophies(input: unknown, title: PsnTitle): PsnProjection | undefined {
-  const payload = record(input);
-  const definitions = payload?.["trophies"];
-  const progress = payload?.["earned"];
-  const groups = payload?.["groups"];
-  if (!Array.isArray(definitions) || !Array.isArray(progress) || !Array.isArray(groups)
-    || definitions.length === 0 || definitions.length !== progress.length) return undefined;
-  const earned = new Map<number, Record<string, unknown>>();
-  for (const raw of progress) {
-    const row = record(raw);
-    const id = row?.["trophyId"];
-    if (!isTrophyId(id) || row === undefined || typeof row["earned"] !== "boolean" || earned.has(id)) return undefined;
-    earned.set(id, row);
-  }
-  const names = new Map<string, string>();
-  for (const raw of groups) {
-    const group = record(raw);
-    if (typeof group?.["trophyGroupId"] === "string" && typeof group["trophyGroupName"] === "string") {
-      names.set(group["trophyGroupId"], group["trophyGroupName"]);
-    }
-  }
-  const grouped = new Map<string, NativeSteamAchievement[]>();
-  const rowIds = new Set<number>();
-  const rows: NativeSteamAchievement[] = [];
-  for (const raw of definitions) {
-    const trophy = record(raw);
-    const id = trophy?.["trophyId"];
-    const group = trophy?.["trophyGroupId"] ?? (names.size <= 1 ? "default" : undefined);
-    const unlockedRow = isTrophyId(id) ? earned.get(id) : undefined;
-    if (trophy === undefined || !isTrophyId(id) || rowIds.has(id) || unlockedRow === undefined
-      || typeof group !== "string" || !/^(?:default|(?!000)\d{3})$/u.test(group)
-      || typeof trophy["trophyName"] !== "string" || !isNativeTrophyGrade(trophy["trophyType"])
-      || typeof trophy["trophyHidden"] !== "boolean") return undefined;
-    const unlocked = unlockedRow["earned"] === true;
-    const hidden = trophy["trophyHidden"] && !unlocked;
-    const date = unlockedRow["earnedDateTime"];
-    const time = typeof date === "string" ? Date.parse(date) / 1000 : NaN;
-    const rate = numericValue(unlockedRow["trophyEarnedRate"]);
-    const goal = numericValue(trophy["trophyProgressTargetValue"]);
-    const current = numericValue(unlockedRow["progress"]);
-    const tracksProgress = goal !== undefined && goal > 0 && current !== undefined && current >= 0;
-    const progressRate = numericValue(unlockedRow["progressRate"]);
-    const psnProgress = hidden || unlocked || title.service !== "trophy2" ? undefined
-      : progressRate !== undefined && progressRate >= 0 && progressRate <= 100 ? progressRate / 100
-        : tracksProgress ? Math.min(current / goal, 1) : undefined;
-    const row: NativeSteamAchievement = {
-      strID: `psn:${id}`, trophyGrade: trophy["trophyType"], bAchieved: unlocked, bHidden: trophy["trophyHidden"],
-      strName: hidden ? nativeSteamText("hiddenTrophy") : trophy["trophyName"],
-      strDescription: !hidden && typeof trophy["trophyDetail"] === "string" ? trophy["trophyDetail"] : "",
-      strImage: hidden ? NATIVE_HIDDEN_ACHIEVEMENT_ICON : imageUrl(trophy["trophyIconUrl"]),
-      rtUnlocked: unlocked && Number.isFinite(time) && time > 0 ? Math.floor(time) : 0,
-      flMinProgress: 0,
-      flCurrentProgress: tracksProgress ? unlocked ? goal : Math.min(current, goal) : unlocked ? 1 : 0,
-      flMaxProgress: tracksProgress ? goal : 1,
-      ...(psnProgress === undefined ? {} : { psnProgress }),
-      ...(rate !== undefined && rate >= 0 && rate <= 100 ? { flAchieved: rate } : {}),
-    };
-    withNativeHiddenAchievementDetails(row, { title: trophy["trophyName"], description: trophy["trophyDetail"] ?? "" },
-      imageUrl(trophy["trophyIconUrl"]), trophy["trophyType"]);
-    rowIds.add(id);
-    rows.push(row);
-    const groupRows = grouped.get(group);
-    if (groupRows) groupRows.push(row);
-    else grouped.set(group, [row]);
-  }
-  const base = grouped.get("default");
-  if (base === undefined) return undefined;
-  const subsets = Array.from(grouped.entries()).filter(([id]) => id !== "default")
-    .sort(([a], [b]) => Number(a) - Number(b)).map(([id, groupRows]) => ({
-      id: Number(id), name: names.get(id) || nativeSteamText("trophyGroup", { id: Number(id) }), model: model(groupRows),
-    }));
-  const isPs5 = title.platforms.includes("PS5") && title.service === "trophy2"
-    && (title.selectedPlatform === undefined ? title.platforms.length === 1 : title.selectedPlatform === "PS5");
-  return { title: title.title, isPs5, model: model(rows), queryBase: model(base), querySubsets: subsets };
-}
-
-function numericValue(input: unknown): number | undefined {
-  const value = typeof input === "string" && input.trim() !== "" ? Number(input) : input;
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
 const bindingPrefix = (viewer: string) => `ac-psn-link-v1:${viewer}:`;
@@ -457,7 +263,7 @@ function readLink(appId: number, viewer: string): SavedLink | undefined {
   if (cached?.text !== text) {
     const saved = readRecord(text);
     const binding = saved?.["binding"];
-    const link = saved && isTitle(binding) && "account" in binding && typeof binding.account === "string"
+    const link = saved && isPsnTitle(binding) && "account" in binding && typeof binding.account === "string"
       ? { binding: binding as PsnBinding, data: saved["data"] } : undefined;
     cached = { text, link };
     if (links.size >= 24) links.clear();
@@ -603,7 +409,7 @@ export async function reloadPsnProgress(appId: number, viewer: string, isCurrent
 export async function savePsnBinding(shortcut: PsnShortcut, title: PsnTitle, isCurrent: () => boolean): Promise<Result> {
   const { appId, viewer } = shortcut;
   const account = readPsnAccount(viewer);
-  if (!isCurrent() || account === undefined || !isTitle(title)) return "save-failed";
+  if (!isCurrent() || account === undefined || !isPsnTitle(title)) return "save-failed";
   const binding: PsnBinding = { ...title, account: account.id };
   const expected = readDeckyStorageText(bindingKey(appId, viewer));
   const result = await readRemote(appId, viewer, binding, "native-game-page", true);
@@ -684,11 +490,3 @@ export function loadPsnLibrary(scope: LibraryScope, onReady: (projection: PsnPro
     }
   });
 }
-
-export const psnQueryAdapter: NativeSteamAchievementQueryAdapter = {
-  // Sony starts at zero while Steam's injected query keys must be positive.
-  key: row => /^psn:\d+$/u.test(row.strID) ? Number(row.strID.slice(4)) + 1 : undefined,
-  achievedIcon: row => row.strImage,
-  unachievedIcon: row => row.bHidden ? NATIVE_HIDDEN_ACHIEVEMENT_ICON : row.strImage,
-  includeGlobalPercentages: true,
-};

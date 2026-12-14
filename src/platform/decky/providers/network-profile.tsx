@@ -1,5 +1,9 @@
 import { Focusable, GamepadButton, useQuickAccessVisible, type GamepadEvent } from "@decky/ui";
+import type { TrophyCounts } from "@core/trophy";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { compareNetworkProfileGames, defaultNetworkProfileGameSort, matchesNetworkProfileGameFilter, networkProfileGameFilters,
+  type NetworkProfileGameFilter, type NetworkProfileGameSort, type NetworkProfileTitle,
+} from "../../../providers/network-profile";
 import { registerCompactProviderCancelCallback } from "../decky-compact-cancel-bridge";
 import { scrollDeckyFocusTargetIntoView, scrollDeckyFocusTargetToTop } from "../decky-focus-scroll";
 import {
@@ -16,10 +20,6 @@ import { useDeckySettings } from "../decky-settings";
 import { requestDeckySteamGamepadFocusAfterMount, takeDeckySteamGamepadFocus } from "../decky-steam-gamepad-focus";
 import { formatNativeSteamNumber as number, nativeSteamText as t, type NativeSteamMessage } from "../native-localization";
 import { DeckyQamProviderProfileCard, TrophyGradeTotals } from "./xenia/provider-views";
-import { compareNetworkProfileGames, defaultNetworkProfileGameSort, matchesNetworkProfileGameFilter, networkProfileGameFilters,
-  type NetworkProfileGameFilter, type NetworkProfileGameSort, type NetworkProfileReturn, type NetworkProfileTitle,
-} from "./network-profile-model";
-import type { LocalEmulatorTrophyCounts } from "./xenia/provider-state";
 
 const filterLabels: Record<NetworkProfileGameFilter, NativeSteamMessage> = {
   all: "qamHomeAllGames", remaining: "qamGamesRemaining", unfinished: "qamGamesUnfinished",
@@ -33,6 +33,15 @@ const sortLabels: Record<NetworkProfileGameSort, NativeSteamMessage> = {
 const pageSize = 40;
 const noSelect = { [GamepadButton.OK]: null };
 type FilterSheet = "main" | "show" | "sort";
+
+export interface NetworkProfileReturn<System extends string> {
+  readonly titleId: string;
+  readonly scrollTop: number;
+  readonly system: System | "all";
+  readonly gameFilter: NetworkProfileGameFilter;
+  readonly gameSort: NetworkProfileGameSort;
+}
+
 export interface NetworkProfileSource<Game extends NetworkProfileTitle, System extends string> {
   readonly kind: "xbox-network" | "psn";
   readonly label: NativeSteamMessage;
@@ -55,7 +64,7 @@ export interface NetworkProfileSource<Game extends NetworkProfileTitle, System e
   readonly getTotals: (titles: readonly Game[], system: System | "all") => {
     readonly earned?: number | undefined;
     readonly total?: number | undefined;
-    readonly trophyCounts?: LocalEmulatorTrophyCounts | undefined;
+    readonly trophyCounts?: TrophyCounts | undefined;
   };
 }
 

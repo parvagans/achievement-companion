@@ -1,3 +1,7 @@
+import {
+  isXboxNetworkTitleId, parseXboxNetworkAccount, parseXboxNetworkTitle, readXboxNetworkRecord,
+  type XboxNetworkAccount, type XboxNetworkTitle,
+} from "../../../../providers/xbox-network/model";
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
 import { isNativeSteamShortcutOverview } from "../../decky-native-steam-achievement-contract";
 import { readNativeSteamLocale } from "../../native-localization";
@@ -5,13 +9,11 @@ import {
   readDeckyStorageText, removeDeckyStorageTextPreservingExisting, removeDeckyStorageTextsByPrefix,
   writeDeckyStorageTextPreservingExisting,
 } from "../../storage";
-import {
-  isXboxNetworkTitleId, parseXboxNetworkAccount, parseXboxNetworkTitle, projectXboxNetworkAchievements,
-  readXboxNetworkRecord, type XboxNetworkAccount, type XboxNetworkProjection, type XboxNetworkTitle,
-} from "./projection";
+import { projectXboxNetworkAchievements, type XboxNetworkProjection } from "./projection";
 
 export { xboxNetworkQueryAdapter } from "./projection";
-export type { XboxNetworkAccount, XboxNetworkProjection, XboxNetworkTitle } from "./projection";
+export type { XboxNetworkAccount, XboxNetworkTitle } from "../../../../providers/xbox-network/model";
+export type { XboxNetworkProjection } from "./projection";
 
 export const xboxNetworkRefreshIntervalMs = 60_000;
 

@@ -98,6 +98,20 @@ class EmulatorToastSoundTests(unittest.TestCase):
     self.assertTrue(load_emulator_toast_sound(self.settings, "xenia").startswith("data:audio/wav;"))
     self.assertIsNone(load_emulator_toast_sound(self.settings, "pcsx2", completion=True))
 
+  def test_steam_unlock_and_completion_have_two_independent_upload_slots(self):
+    unlock = self.home / "unlock.wav"
+    unlock.write_bytes(self.wave)
+    complete = self.home / "complete.mp3"
+    complete.write_bytes(b"ID3\x04")
+    self.assertEqual(import_emulator_toast_sound(str(unlock), home=self.home, settings=self.settings, console="steam"), unlock.name)
+    self.assertIsNone(load_emulator_toast_sound(self.settings, "steam", completion=True))
+    self.assertEqual(import_emulator_toast_sound(str(complete), home=self.home, settings=self.settings,
+                                                console="steam", completion=True), complete.name)
+    self.assertTrue(load_emulator_toast_sound(self.settings, "steam").startswith("data:audio/wav;"))
+    self.assertEqual(load_emulator_toast_sound(self.settings, "steam", completion=True), "data:audio/mpeg;base64,SUQzBA==")
+    self.assertIsNone(load_emulator_toast_sound(self.settings, "xenia"))
+    self.assertIsNone(load_emulator_toast_sound(self.settings, "xenia", completion=True))
+
   def test_ps3_console_default_uses_a_local_mp3_if_available(self):
     self.assertIsNone(load_rpcs3_unlock_chime(self.settings))
     path = self.settings / "ps3-trophy-sound-effect.mp3"

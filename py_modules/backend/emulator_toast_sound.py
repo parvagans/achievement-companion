@@ -20,10 +20,13 @@ _CONSOLE_STORES = {
   "rpcs3": "emulator-toast-sound-rpcs3.json",
   "shadps4": "emulator-toast-sound-shadps4.json",
   "pcsx2": "emulator-toast-sound-pcsx2.json",
+  "steam": "steam-achievement-unlock-sound.json",
 }
 
 
 def _store_name(console: object, completion: bool) -> str | None:
+  if completion and console == "steam":
+    return "steam-achievement-completion-sound.json"
   if completion:
     return f"emulator-toast-completion-sound-{console}.json" if isinstance(console, str) and console in _CONSOLE_STORES else None
   if console is None:

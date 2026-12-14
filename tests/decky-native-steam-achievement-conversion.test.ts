@@ -52,6 +52,11 @@ test("Steam boundary projects mode-specific rarity and earned/locked vectors", (
   assert.deepEqual(model.vecUnachieved.map((row) => row.strID), ["ra:123457"]);
   assert.equal(model.vecUnachieved[0]?.rtUnlocked, 0);
   assert.equal(model.vecUnachieved[0]?.flCurrentProgress, 0);
+  assert.equal(model.vecUnachieved[0]?.flAchieved, undefined);
+  assert.equal(toNativeSteamAchievement(earned, "hardcore").flAchieved, undefined);
+  assert.equal(toNativeSteamAchievement({ ...earned, metrics: [
+    { key: "hardcore-unlocked-count", label: "Hardcore Unlocks", value: "0" },
+  ] }, "hardcore", 1000).flAchieved, 0);
 });
 
 test("native RA artwork uses the provider's locked variant without changing custom image URLs", () => {

@@ -8,6 +8,11 @@ declare module "*.png" {
   export default assetUrl;
 }
 
+declare module "*.ogg" {
+  const url: string;
+  export default url;
+}
+
 declare module "*.woff2" {
   const assetUrl: string;
   export default assetUrl;

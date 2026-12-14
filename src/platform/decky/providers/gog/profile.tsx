@@ -15,7 +15,8 @@ import { useDeckySettings } from "../../decky-settings";
 import { requestDeckySteamGamepadFocusAfterMount, takeDeckySteamGamepadFocus } from "../../decky-steam-gamepad-focus";
 import { formatNativeSteamNumber as number, nativeSteamText as t } from "../../native-localization";
 import { DeckyQamProviderProfileCard } from "../xenia/provider-views";
-import { loadGogQuickAccessLibrary, type GogQuickAccessLibrary, type GogShortcut } from "./library";
+import { getGogTrackedProgress, type GogQuickAccessLibrary, type GogShortcut } from "../../../../providers/gog/model";
+import { loadGogQuickAccessLibrary } from "./library";
 
 export interface GogProfileReturn {
   readonly appId: number;
@@ -38,24 +39,6 @@ export function useGogQuickAccessLibrary(viewer: string | undefined, active: boo
     return () => { current = false; if (timer !== undefined) clearInterval(timer); };
   }, [viewer, active, visible]);
   return snapshot?.viewer === viewer ? snapshot?.library : undefined;
-}
-
-function progressForTrackedGames(games: readonly GogShortcut[]): { earned?: number; total?: number } {
-  const counted = new Map<string, { earned: number; total: number }>();
-  let earned = 0;
-  let total = 0;
-  for (const game of games) {
-    if (game.earned === undefined || game.total === undefined) return {};
-    const previous = counted.get(game.titleId);
-    if (previous !== undefined) {
-      if (previous.earned !== game.earned || previous.total !== game.total) return {};
-      continue;
-    }
-    counted.set(game.titleId, { earned: game.earned, total: game.total });
-    earned += game.earned;
-    total += game.total;
-  }
-  return total > 0 ? { earned, total } : {};
 }
 
 export function DeckyGogProfile({ games, profile, restore, onFocusRestored, onBack, onOpenAchievements }: GogQuickAccessLibrary & {
@@ -105,7 +88,7 @@ export function DeckyGogProfile({ games, profile, restore, onFocusRestored, onBa
   const selectHint = t("myAchievements");
   const avatar = profile?.avatarUrl !== failedAvatarUrl ? profile?.avatarUrl : undefined;
   const trackedGames = new Set(games.map(game => game.titleId)).size;
-  const progress = profile === undefined ? {} : progressForTrackedGames(games);
+  const progress = profile === undefined ? {} : getGogTrackedProgress(games);
   return <TopAlignedScrollViewport scrollKey="gog-provider">
     <Focusable ref={layout} flow-children="column" tabIndex={-1} data-ac-qam-browse data-ac-qam-gog-profile
       {...{ focusable: false }} onCancel={onBack} onOptionsActionDescription={t("qamGoToTop")} onOptionsButton={goToTop}

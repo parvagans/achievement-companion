@@ -1,14 +1,24 @@
+import type { NativeAchievementLayoutPreference } from "@core/settings";
+
 export type NativeAchievementHeroLayout = "compact" | "expanded";
 
 /** GamepadUI scales its CSS viewport independently of the physical display. */
-export function resolveNativeAchievementHeroLayout(width: number, height: number): NativeAchievementHeroLayout {
+export function resolveNativeAchievementHeroLayout(
+  width: number, height: number, preference: NativeAchievementLayoutPreference = "auto",
+): NativeAchievementHeroLayout {
+  if (preference !== "auto") return preference;
   return width >= 980 && height >= 560 ? "expanded" : "compact";
 }
 
 export function observeNativeAchievementHeroLayout(
   pane: HTMLElement,
   onChange: (layout: NativeAchievementHeroLayout) => void,
+  preference: NativeAchievementLayoutPreference = "auto",
 ): () => void {
+  if (preference !== "auto") {
+    onChange(preference);
+    return () => undefined;
+  }
   const owner = pane.ownerDocument.defaultView;
   let current: NativeAchievementHeroLayout | undefined;
   const update = () => {

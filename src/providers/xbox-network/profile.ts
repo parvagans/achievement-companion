@@ -1,11 +1,7 @@
-import type { XboxNetworkTitle } from "./projection";
-import type { NetworkProfileReturn } from "../network-profile-model";
+import type { XboxNetworkTitle } from "./model";
 
-export const xboxNetworkSystems = ["all", "xbox-360", "xbox-one", "xbox-series", "pc", "other"] as const;
-export type XboxNetworkSystem = typeof xboxNetworkSystems[number];
-type XboxNetworkTitleSystem = Exclude<XboxNetworkSystem, "all">;
-
-export type XboxNetworkProfileReturn = NetworkProfileReturn<XboxNetworkTitleSystem>;
+export const xboxNetworkSystems = ["xbox-360", "xbox-one", "xbox-series", "pc", "other"] as const;
+export type XboxNetworkTitleSystem = typeof xboxNetworkSystems[number];
 
 const deviceSystems: Readonly<Record<string, XboxNetworkTitleSystem>> = {
   xbox360: "xbox-360", x360: "xbox-360",
