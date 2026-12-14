@@ -1,13 +1,15 @@
 import { NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY, NATIVE_CONSOLE_ACHIEVEMENT_PAGE, type ConsoleAchievementStyle } from "./decky-native-console-achievement-backdrop";
 import { NATIVE_CONSOLE_FOCUSED_ROW, NATIVE_CONSOLE_HIDDEN_RING, NATIVE_CONSOLE_SEARCH_TOOLBAR,
   NATIVE_CONSOLE_SET_CONTAINER } from "./decky-native-console-achievement-markers";
+import { NATIVE_HIDDEN_ACHIEVEMENT_ICON } from "./decky-native-steam-achievement-conversion";
 import { formatNativeSteamPercent, readNativeSteamLocale, type NativeSteamLocale } from "./native-localization";
 
 const emptyAttribute = "data-ac-playstation-empty-section";
 const setAttribute = "data-ac-playstation-achievement-set";
 const paneFor = (platform: string) => `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="${platform}"]`;
 const playStationPane = `:is(${["ps1", "ps2", "ps3", "ps4", "ps5"].map(paneFor).join(",")})`;
-const setPane = `:is(${playStationPane}, ${paneFor("n64")}, ${paneFor("nes")}, ${paneFor("snes")})`;
+const retroSetPanes = ["n64", "nes", "snes", "gba", "gamecube"].map(paneFor).join(", ");
+const setPane = `:is(${playStationPane}, ${retroSetPanes})`;
 const overlay = `[${NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY}]`;
 const page = `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}]`;
 const themedOverlay = `${page}${overlay}`;
@@ -16,9 +18,16 @@ const set = `${setPane} [${setAttribute}]`;
 const setProgress = '[style*="--percent:"]';
 const nativeRow = "[data-tableindex][tabindex]";
 const focusRow = `:is(${nativeRow}, [data-ac-xenia-blade-row])`;
+const hiddenEye = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="8" fill="#222b3a"/>'
+  + '<path d="M12 32s7-13 20-13 20 13 20 13-7 13-20 13-20-13-20-13Z" fill="none" stroke="#cbd7e8" stroke-width="2.5"/>'
+  + '<circle cx="32" cy="32" r="5" fill="#cbd7e8"/><path d="m16 16 32 32" stroke="#222b3a" stroke-width="7"/>'
+  + '<path d="m16 16 32 32" stroke="#cbd7e8" stroke-width="2.5" stroke-linecap="round"/></svg>',
+)}`;
 
 export const NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS = `
 ${focusRoot} [${NATIVE_CONSOLE_HIDDEN_RING}] { visibility: hidden; }
+${page} ${nativeRow} img[src="${NATIVE_HIDDEN_ACHIEVEMENT_ICON}"] { content: url("${hiddenEye}") / ""; }
 ${page} [${emptyAttribute}] {
   height: 0 !important; min-height: 0 !important; max-height: 0 !important;
   padding-block: 0 !important; overflow: hidden; visibility: hidden;
@@ -136,13 +145,20 @@ ${paneFor("ps5")}, [data-ac-native-achievement-hero="ps5"] {
 }
 ${setPane} [${NATIVE_CONSOLE_SET_CONTAINER}] { background: none; }
 ${set} {
-  box-sizing: border-box; padding: .38em .6em; border: 1px solid var(--ac-set-edge); border-radius: .32em;
+  box-sizing: border-box; min-block-size: 3.25rem;
+  padding: .38em .6em; border: 1px solid var(--ac-set-edge); border-radius: .32em;
   background: var(--ac-set-glass);
   box-shadow: inset 0 1px var(--ac-set-reflection), 0 2px 6px #050d2861;
 }
 ${set}[${setAttribute}="expanded"] {
   border-color: var(--ac-set-open-edge);
   box-shadow: inset 0 1px var(--ac-set-reflection), inset 2px 0 var(--ac-set-open-reflection), 0 2px 6px #050d2861;
+}
+${page}[data-ac-native-achievement-layout="expanded"] [${setAttribute}] {
+  min-block-size: 3.75rem; padding: .5em .85em;
+}
+${set}:is(.gpfocus,:focus-visible) {
+  border-color: var(--ac-set-open-edge); outline: 1px solid var(--ac-set-symbol); outline-offset: -2px;
 }
 ${set} > :first-child { height: 1.72em; flex: none; }
 ${set} > :nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
@@ -301,7 +317,7 @@ export function observeNativeConsoleAchievementList(pane: HTMLElement, platform:
 
     if (!dirty) return;
     dirty = false;
-    if (platform === "ps1" || platform === "ps2" || platform === "ps5" || platform === "n64" || platform === "nes" || platform === "snes") {
+    if (["ps1", "ps2", "ps5", "n64", "nes", "snes", "gba", "gamecube"].includes(platform)) {
       const searches = pane.querySelectorAll('[style*="--min-width: 15%"] input');
       const toolbar = [...searches].map(input => input.closest('[style*="--min-width: 15%"]')?.parentElement)
         .find(candidate => candidate?.matches('[style*="--wrap: nowrap"]'));

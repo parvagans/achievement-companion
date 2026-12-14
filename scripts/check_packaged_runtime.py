@@ -14,6 +14,7 @@ def check(zip_path: Path) -> None:
     with zipfile.ZipFile(zip_path) as archive:
       prefix = "achievement-companion/"
       for filename in ("THIRD_PARTY_NOTICES.md", "licenses/rcheevos-MIT.txt", "licenses/nod-MIT.txt",
+                       "licenses/ISC-MIT-Lucide.txt",
                        "bin/ac-xenia-containers.py", "bin/ac-xenia-gpd.py", "bin/ac-xenia-media.py"):
         if not archive.read(prefix + filename):
           raise RuntimeError(f"Packaged {filename} is empty.")

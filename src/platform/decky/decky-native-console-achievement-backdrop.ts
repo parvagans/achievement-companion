@@ -2,7 +2,7 @@ export const NATIVE_CONSOLE_ACHIEVEMENT_PAGE = "data-ac-console-achievement-page
 export const NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY = "data-ac-console-achievement-overlay";
 const frameMarker = "data-ac-console-achievement-frame";
 const nativeBackdropMarker = "data-ac-console-achievement-native-backdrop";
-export type ConsoleAchievementStyle = "ps1" | "ps2" | "ps3" | "ps4" | "ps5" | "blades" | "n64" | "nes" | "snes" | "xbox-network" | "gog";
+export type ConsoleAchievementStyle = "ps1" | "ps2" | "ps3" | "ps4" | "ps5" | "blades" | "n64" | "nes" | "snes" | "gba" | "gamecube" | "xbox-network" | "gog";
 const owners = new WeakMap<Element, HTMLElement>();
 
 export function findNativeConsoleAchievementPane(anchor: HTMLElement): HTMLElement | undefined {
@@ -163,6 +163,22 @@ ${theme("snes")} {
     radial-gradient(ellipse at 10% 0%, #53465e6b, transparent 54%),
     linear-gradient(174deg, transparent 66%, #cabcd016 66.15%, #0e0c1460 66.45%, transparent 68%),
     linear-gradient(156deg, #302a36, #211d28 52%, #16141b);
+}
+${theme("gba")} {
+  --ac-console-header-color: #222c4c;
+  --ac-console-backdrop-color: #151f32;
+  --ac-console-backdrop-image:
+    radial-gradient(ellipse at 32% -12%, #6572bb65, transparent 62%),
+    radial-gradient(ellipse at 104% 91%, #558a811f, transparent 58%),
+    linear-gradient(154deg, #30395e, #202e45 39%, #17273a 77%, #162834);
+}
+${theme("gamecube")} {
+  --ac-console-header-color: #281e43;
+  --ac-console-backdrop-color: #211933;
+  --ac-console-backdrop-image:
+    radial-gradient(ellipse 81% 110% at 93% -24%, transparent 65%, #baa5ef24 66% 67%, transparent 68%),
+    radial-gradient(ellipse 89% 120% at 92% -26%, transparent 71%, #8172c42b 72% 73%, transparent 74%),
+    linear-gradient(149deg, #3e315d, #2c2246 58%, #21192f);
 }
 ${theme("nes")} {
   --ac-console-header-color: #222123;

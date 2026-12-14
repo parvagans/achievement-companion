@@ -4,8 +4,9 @@ import test from "node:test";
 import { readNativeHiddenAchievementDetails } from "../src/platform/decky/decky-native-hidden-achievement-data";
 import { buildAchievementQueries } from "../src/platform/decky/decky-native-steam-achievement-queries";
 import * as projectionModule from "../src/platform/decky/providers/xbox-network/projection";
-import { getXboxNetworkProfileGamerscore, getXboxNetworkTitleSystems } from "../src/platform/decky/providers/xbox-network/profile-model";
-import { compareNetworkProfileGames, defaultNetworkProfileGameSort, matchesNetworkProfileGameFilter } from "../src/platform/decky/providers/network-profile-model";
+import { getXboxNetworkProfileGamerscore, getXboxNetworkTitleSystems } from "../src/providers/xbox-network/profile";
+import { parseXboxNetworkTitle } from "../src/providers/xbox-network/model";
+import { compareNetworkProfileGames, defaultNetworkProfileGameSort, matchesNetworkProfileGameFilter } from "../src/providers/network-profile";
 import { getDeckyCompactParentDestination } from "../src/platform/decky/decky-compact-navigation";
 import { loadLocalComponent } from "./helpers/render-decky-component";
 
@@ -121,17 +122,17 @@ test("Xbox Network game filters and sorting use known achievement counts, indepe
 });
 
 test("Xbox Network keeps earned counts when a cached title has an invalid achievement total", () => {
-  const incomplete = projectionModule.parseXboxNetworkTitle({ ...title, earnedAchievements: 43, totalAchievements: 0, totalGamerscore: 3000 });
+  const incomplete = parseXboxNetworkTitle({ ...title, earnedAchievements: 43, totalAchievements: 0, totalGamerscore: 3000 });
   assert.equal(incomplete?.earnedAchievements, 43);
   assert.equal(incomplete?.totalAchievements, undefined);
-  assert.equal(projectionModule.parseXboxNetworkTitle({ ...title, earnedAchievements: 0, totalAchievements: 0, totalGamerscore: 1000 })?.totalAchievements, undefined);
-  assert.equal(projectionModule.parseXboxNetworkTitle({ ...title, earnedAchievements: 0, totalAchievements: 0, totalGamerscore: 0 })?.totalAchievements, 0);
+  assert.equal(parseXboxNetworkTitle({ ...title, earnedAchievements: 0, totalAchievements: 0, totalGamerscore: 1000 })?.totalAchievements, undefined);
+  assert.equal(parseXboxNetworkTitle({ ...title, earnedAchievements: 0, totalAchievements: 0, totalGamerscore: 0 })?.totalAchievements, 0);
 });
 
 test("Network Home sorts dated games newest first and keeps undated games below them", () => {
-  const firstPlayed = projectionModule.parseXboxNetworkTitle({ ...title, title: "First", lastPlayedAt: 1796774400000 })!;
-  const lastPlayed = projectionModule.parseXboxNetworkTitle({ ...title, title: "Recently played", lastPlayedAt: 1796860800000 })!;
-  const undated = projectionModule.parseXboxNetworkTitle({ ...title, title: "Alphabetically first", lastPlayedAt: "invalid" })!;
+  const firstPlayed = parseXboxNetworkTitle({ ...title, title: "First", lastPlayedAt: 1796774400000 })!;
+  const lastPlayed = parseXboxNetworkTitle({ ...title, title: "Recently played", lastPlayedAt: 1796860800000 })!;
+  const undated = parseXboxNetworkTitle({ ...title, title: "Alphabetically first", lastPlayedAt: "invalid" })!;
   assert.equal(undated.lastPlayedAt, undefined);
   assert.deepEqual([undated, firstPlayed, lastPlayed].sort((a, b) => compareNetworkProfileGames(a, b, defaultNetworkProfileGameSort)),
     [lastPlayed, firstPlayed, undated]);

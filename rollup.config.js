@@ -5,7 +5,9 @@ import deckyPlugin from "@decky/rollup";
 
 const brandAssets = resolve(fileURLToPath(new URL("./src/platform/decky/assets/brand/", import.meta.url)));
 const qamFonts = resolve(fileURLToPath(new URL("./src/platform/decky/assets/qam-fonts/", import.meta.url)));
-const xboxToastSphere = fileURLToPath(new URL("./src/platform/decky/assets/achievement-badge/xbox-360-toast-sphere.png", import.meta.url));
+const xboxMedallion = fileURLToPath(new URL("./src/platform/decky/assets/achievement-badge/xbox-360-medallion.svg", import.meta.url));
+const xboxProfileSphere = fileURLToPath(new URL("./src/platform/decky/assets/achievement-badge/xbox-360-profile-sphere.png", import.meta.url));
+const steamToastSounds = resolve(fileURLToPath(new URL("./src/platform/decky/assets/steam-toast/", import.meta.url)));
 const inlineAssetSuffix = "?ac-inline-asset";
 
 export default deckyPlugin({
@@ -21,8 +23,9 @@ export default deckyPlugin({
     resolveId(source, importer) {
       if (importer === undefined || !source.startsWith("./")) return null;
       const assetPath = resolve(dirname(importer), source);
-      if (assetPath === xboxToastSphere || source.endsWith(".svg") && dirname(assetPath) === brandAssets ||
-          source.endsWith(".woff2") && dirname(assetPath) === qamFonts) return assetPath + inlineAssetSuffix;
+      if (assetPath === xboxMedallion || assetPath === xboxProfileSphere || source.endsWith(".svg") && dirname(assetPath) === brandAssets ||
+          source.endsWith(".woff2") && dirname(assetPath) === qamFonts ||
+          source.endsWith(".ogg") && dirname(assetPath) === steamToastSounds) return assetPath + inlineAssetSuffix;
       return null;
     },
     load(id) {
@@ -31,10 +34,12 @@ export default deckyPlugin({
       // These resources also load in Steam windows with a different origin.
       const assetPath = id.slice(0, -inlineAssetSuffix.length);
       this.addWatchFile(assetPath);
-      const url = assetPath === xboxToastSphere ? `data:image/png;base64,${readFileSync(assetPath, "base64")}`
+      const url = assetPath === xboxProfileSphere
+        ? "data:image/png;base64," + readFileSync(assetPath, "base64")
         : assetPath.endsWith(".woff2")
         ? `data:font/woff2;base64,${readFileSync(assetPath, "base64")}`
-        : `data:image/svg+xml,${encodeURIComponent(readFileSync(assetPath, "utf8"))}`;
+        : assetPath.endsWith(".ogg") ? `data:audio/ogg;base64,${readFileSync(assetPath, "base64")}`
+          : `data:image/svg+xml,${encodeURIComponent(readFileSync(assetPath, "utf8"))}`;
       return `export default ${JSON.stringify(url)};`;
     },
   }],

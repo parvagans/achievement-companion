@@ -1,50 +1,16 @@
 import { useEffect, useSyncExternalStore } from "react";
+import {
+  isLocalEmulatorProfileId, isLocalEmulatorTitleId, maxLocalEmulatorGames, parseLocalEmulatorProviderResult,
+  readLocalEmulatorRecord, unavailableLocalEmulatorProviderResult, type LocalEmulatorProviderKind, type LocalEmulatorProviderResult,
+} from "../../../../providers/local-emulators/profile";
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
-import type { NativeTrophyGrade } from "../../decky-native-steam-achievement-types";
 import { readDeckySteamShortcutViewer } from "../../decky-steam-shortcut-metadata";
 import { readDeckyStorageText, writeDeckyStorageTextPreservingExisting } from "../../storage";
-
-export type LocalEmulatorProviderKind = "xenia" | "rpcs3" | "shadps4";
-
-export interface LocalEmulatorProviderProfile {
-  readonly id: string;
-  readonly name?: string;
-  readonly gamesCount?: number;
-}
-
-interface LocalEmulatorGameProgress {
-  readonly titleId: string;
-  readonly title: string;
-  readonly unlocked: number;
-  readonly totalAchievements: number;
-  readonly iconUrl?: string;
-  readonly shortcutAppId?: string;
-}
-
-export interface XeniaProviderGame extends LocalEmulatorGameProgress {
-  readonly earned: number;
-  readonly total: number;
-}
-
-export type LocalEmulatorTrophyCounts = Readonly<Record<NativeTrophyGrade, number>>;
-
-interface LocalEmulatorTrophyGame extends LocalEmulatorGameProgress {
-  readonly trophyCounts: LocalEmulatorTrophyCounts;
-}
-
-type LocalEmulatorProviderGame = XeniaProviderGame | LocalEmulatorTrophyGame;
 
 interface LocalEmulatorHiddenGame {
   readonly titleId: string;
   readonly title: string;
 }
-
-export type LocalEmulatorProviderResult<Game extends LocalEmulatorProviderGame = LocalEmulatorProviderGame> =
-  | { readonly status: "ready"; readonly profiles: readonly LocalEmulatorProviderProfile[]; readonly profileId: string; readonly games: readonly Game[] }
-  | { readonly status: "choose-profile"; readonly profiles: readonly LocalEmulatorProviderProfile[] }
-  | { readonly status: "no-shortcuts" | "no-profile" | "unavailable" };
-
-export type XeniaProviderResult = LocalEmulatorProviderResult<XeniaProviderGame>;
 
 interface LocalEmulatorProviderState {
   readonly enabled: boolean;
@@ -55,138 +21,15 @@ interface LocalEmulatorProviderState {
   readonly checkedAt: number | undefined;
 }
 
-const profileIdPattern = /^[a-f0-9]{64}$/u;
-const titleIdPatterns = {
-  xenia: /^[0-9A-F]{8}$/u,
-  rpcs3: /^(?:[A-Z]{4}[0-9]{5}|NPWR[0-9]{5}_[0-9]{2})$/u,
-  shadps4: /^(?:CUSA[0-9]{5}|NPWR[0-9]{5}_[0-9]{2})$/u,
-} satisfies Record<LocalEmulatorProviderKind, RegExp>;
-const maxGames = 1024;
-const maxProfiles = 64;
-const maxXeniaAchievements = 1000;
-const maxLocalTrophies = 1024;
-const maxGamerscore = maxXeniaAchievements * 0xFFFF_FFFF;
-const pngPrefixLength = "data:image/png;base64,".length;
-const maxXeniaIconUrlLength = pngPrefixLength + 131_072;
-const maxTrophyIconUrlLength = pngPrefixLength + 4 * Math.ceil(576 * 1024 / 3);
-const pngDataUrlPattern = /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/u;
 const refreshIntervalMs = 30_000;
 const inactive: LocalEmulatorProviderState = {
   enabled: false, loading: false, saveFailed: false,
   selectedProfileId: undefined, result: undefined, checkedAt: undefined,
 };
-const unavailable = { status: "unavailable" } as const;
 const noHiddenGames: readonly LocalEmulatorHiddenGame[] = [];
 const states = new Map<string, LocalEmulatorProviderState>();
 const hiddenByProfile = new Map<string, readonly LocalEmulatorHiddenGame[]>();
 const listeners = new Set<() => void>();
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as Record<string, unknown> : undefined;
-}
-
-function isProfileId(value: unknown): value is string {
-  return typeof value === "string" && profileIdPattern.test(value);
-}
-
-function validCount(value: unknown, maximum: number): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= maximum;
-}
-
-function validShortcutAppId(value: unknown): value is string {
-  if (typeof value !== "string" || !/^[1-9][0-9]{9}$/u.test(value)) return false;
-  const appId = Number(value);
-  return appId >= 0x8000_0000 && appId <= 0xFFFF_FFFF;
-}
-
-function readProfiles(input: unknown): LocalEmulatorProviderProfile[] | undefined {
-  if (!Array.isArray(input) || input.length === 0 || input.length > maxProfiles) return undefined;
-  const profiles: LocalEmulatorProviderProfile[] = [];
-  const ids = new Set<string>();
-  for (const raw of input) {
-    const row = record(raw);
-    if (row === undefined) return undefined;
-    const { id, name, gamesCount } = row;
-    if (!isProfileId(id) || ids.has(id)) return undefined;
-    ids.add(id);
-    profiles.push({
-      id,
-      ...(typeof name === "string" && name.trim() && name.length <= 96
-        && !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(name) ? { name: name.trim() } : {}),
-      ...(validCount(gamesCount, maxGames) ? { gamesCount } : {}),
-    });
-  }
-  return profiles;
-}
-
-function readTrophyCounts(input: unknown, unlocked: number): LocalEmulatorTrophyCounts | undefined {
-  const { platinum, gold, silver, bronze } = record(input) ?? {};
-  if (!validCount(platinum, unlocked) || !validCount(gold, unlocked)
-    || !validCount(silver, unlocked) || !validCount(bronze, unlocked)
-    || platinum + gold + silver + bronze > unlocked) return undefined;
-  return { platinum, gold, silver, bronze };
-}
-
-export function parseLocalEmulatorProviderResult(kind: "xenia", input: unknown): XeniaProviderResult;
-export function parseLocalEmulatorProviderResult(kind: LocalEmulatorProviderKind, input: unknown): LocalEmulatorProviderResult;
-export function parseLocalEmulatorProviderResult(kind: LocalEmulatorProviderKind, input: unknown): LocalEmulatorProviderResult {
-  const response = record(input);
-  if (response === undefined) return unavailable;
-  const { status, profileId, games } = response;
-  if (status === "no-shortcuts" || status === "no-profile") return { status };
-  if (status !== "ready" && status !== "choose-profile") return unavailable;
-  const profiles = readProfiles(response["profiles"]);
-  if (profiles === undefined) return unavailable;
-  if (status === "choose-profile") return { status, profiles };
-  if (!isProfileId(profileId) || !profiles.some(profile => profile.id === profileId)
-    || !Array.isArray(games) || games.length > maxGames) return unavailable;
-
-  const verifiedGames: LocalEmulatorProviderGame[] = [];
-  const titleIds = new Set<string>();
-  const titleIdPattern = titleIdPatterns[kind];
-  const achievementLimit = kind === "xenia" ? maxXeniaAchievements : maxLocalTrophies;
-  const maxIconUrlLength = kind === "xenia" ? maxXeniaIconUrlLength : maxTrophyIconUrlLength;
-  for (const raw of games) {
-    const row = record(raw);
-    if (row === undefined) return unavailable;
-    const { titleId, title, unlocked, totalAchievements, iconUrl, shortcutAppId } = row;
-    if (typeof titleId !== "string" || !titleIdPattern.test(titleId) || titleIds.has(titleId)
-      || typeof title !== "string" || !title.trim() || title.length > 256
-      || !validCount(totalAchievements, achievementLimit) || totalAchievements === 0
-      || !validCount(unlocked, totalAchievements)) return unavailable;
-    titleIds.add(titleId);
-    const progress = {
-      titleId, title: title.trim(), unlocked, totalAchievements,
-      ...(typeof iconUrl === "string" && iconUrl.length <= maxIconUrlLength && pngDataUrlPattern.test(iconUrl) ? { iconUrl } : {}),
-      ...(validShortcutAppId(shortcutAppId) ? { shortcutAppId } : {}),
-    };
-    if (kind === "xenia") {
-      const { earned, total } = row;
-      if (!validCount(total, maxGamerscore) || !validCount(earned, total)) return unavailable;
-      verifiedGames.push({ ...progress, earned, total });
-    } else {
-      const trophyCounts = readTrophyCounts(row["trophyCounts"], unlocked);
-      if (trophyCounts === undefined) return unavailable;
-      verifiedGames.push({ ...progress, trophyCounts });
-    }
-  }
-  return { status, profiles, profileId, games: verifiedGames };
-}
-
-export function parseXeniaProviderResult(input: unknown): XeniaProviderResult {
-  return parseLocalEmulatorProviderResult("xenia", input);
-}
-
-export function getXeniaProviderGamerscore(games: readonly XeniaProviderGame[]): { earned: number; total: number } {
-  let earned = 0;
-  let total = 0;
-  for (const game of games) {
-    earned += game.earned;
-    total += game.total;
-  }
-  return { earned, total };
-}
 
 function subscribeToProvider(listener: () => void): () => void {
   listeners.add(listener);
@@ -216,9 +59,9 @@ function readHiddenGames(kind: LocalEmulatorProviderKind, key: string): readonly
     try {
       const rows: unknown = JSON.parse(saved);
       if (Array.isArray(rows)) {
-        for (const entry of rows.slice(0, maxGames)) {
-          const { titleId, title } = record(entry) ?? {};
-          if (typeof titleId === "string" && titleIdPatterns[kind].test(titleId)
+        for (const entry of rows.slice(0, maxLocalEmulatorGames)) {
+          const { titleId, title } = readLocalEmulatorRecord(entry) ?? {};
+          if (isLocalEmulatorTitleId(kind, titleId)
             && typeof title === "string" && title.trim() && title.length <= 256) {
             hidden.set(titleId, { titleId, title: title.trim() });
           }
@@ -237,7 +80,7 @@ function currentProfile(state: LocalEmulatorProviderState): Extract<LocalEmulato
 
 function saveHiddenGame(kind: LocalEmulatorProviderKind, viewer: string | undefined,
   profileId: string | undefined, titleId: string, shouldHide: boolean): boolean {
-  if (viewer === undefined || profileId === undefined || !titleIdPatterns[kind].test(titleId)) return false;
+  if (viewer === undefined || profileId === undefined || !isLocalEmulatorTitleId(kind, titleId)) return false;
   const active = currentProfile(readDeckyLocalEmulatorProviderState(kind, viewer));
   if (active?.profileId !== profileId) return false;
 
@@ -246,7 +89,7 @@ function saveHiddenGame(kind: LocalEmulatorProviderKind, viewer: string | undefi
   const wasHidden = hidden.some(game => game.titleId === titleId);
   if (shouldHide === wasHidden) return false;
   const visibleGame = shouldHide ? active.games.find(game => game.titleId === titleId) : undefined;
-  if (shouldHide && (visibleGame === undefined || hidden.length >= maxGames)) return false;
+  if (shouldHide && (visibleGame === undefined || hidden.length >= maxLocalEmulatorGames)) return false;
   const next = visibleGame !== undefined
     ? [...hidden, { titleId, title: visibleGame.title }]
     : hidden.filter(game => game.titleId !== titleId);
@@ -268,10 +111,10 @@ export function readDeckyLocalEmulatorProviderState(
   const text = readDeckyStorageText(key);
   if (text !== undefined) {
     try {
-      const saved = record(JSON.parse(text));
+      const saved = readLocalEmulatorRecord(JSON.parse(text));
       const { enabled, profileId } = saved ?? {};
       if (typeof enabled === "boolean") {
-        state = { ...inactive, enabled, selectedProfileId: isProfileId(profileId) ? profileId : undefined };
+        state = { ...inactive, enabled, selectedProfileId: isLocalEmulatorProfileId(profileId) ? profileId : undefined };
       }
     } catch { /* Invalid saved settings leave the provider off. */ }
   }
@@ -305,7 +148,7 @@ export async function refreshDeckyLocalEmulatorProvider(
 
   const pending = { ...previous, loading: true };
   publish(key, pending);
-  let result: LocalEmulatorProviderResult = unavailable;
+  let result: LocalEmulatorProviderResult = unavailableLocalEmulatorProviderResult;
   try {
     const method = kind === "xenia" ? "get_xenia_profile_summary" : "get_local_trophy_profile_summary";
     result = parseLocalEmulatorProviderResult(kind, await callDeckyBackendMethod<unknown>(method, {

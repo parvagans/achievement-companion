@@ -47,9 +47,7 @@ const trophyIcons = {
   platinum: "data:image/svg+xml," + encodeURIComponent(platinumTrophy),
 };
 
-export function isNativeTrophyGrade(value: unknown): value is NativeTrophyGrade {
-  return typeof value === "string" && Object.prototype.hasOwnProperty.call(trophyIcons, value);
-}
+export { isTrophyGrade as isNativeTrophyGrade } from "@core/trophy";
 
 export const nativeTrophyGradeIconStyle = {
   display: "inline-block",

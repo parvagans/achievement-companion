@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 import type { ProviderId } from "@core/domain";
 import type { SteamGamesFilter } from "./decky-steam-games-data";
-import type { LocalEmulatorProviderKind } from "./providers/xenia/provider-state";
-import type { XboxNetworkProfileReturn } from "./providers/xbox-network/profile-model";
+import type { LocalEmulatorProviderKind } from "../../providers/local-emulators/profile";
+import type { XboxNetworkProfileReturn } from "./providers/xbox-network/profile";
 import type { PsnProfileReturn } from "./providers/playstation/profile";
 import type { GogProfileReturn } from "./providers/gog/profile";
 

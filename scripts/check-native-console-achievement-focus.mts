@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { createNativeAchievementRarityCss } from "../src/platform/decky/decky-native-achievement-rarity";
 import { NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS } from "../src/platform/decky/decky-native-console-achievement-focus";
 import { NATIVE_CONSOLE_FOCUSED_ROW, NATIVE_CONSOLE_HIDDEN_RING } from "../src/platform/decky/decky-native-console-achievement-markers";
 import { NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS } from "../src/platform/decky/decky-native-playstation-list-style";
@@ -13,6 +14,14 @@ const { exports: { NATIVE_ACHIEVEMENT_HERO_SET_CSS } } = loadLocalComponent(
   "src/platform/decky/decky-native-achievement-hero-sets.tsx", { "@decky/ui": {}, "./decky-native-achievement-jump": {} },
 );
 
+const { exports: { NATIVE_NINTENDO_HERO_STYLE } } = loadLocalComponent(
+  "src/platform/decky/decky-native-nintendo-achievements.tsx", {
+    "./assets/achievement-badge/game-boy-advance.svg": "game-boy-advance.svg",
+    "./assets/achievement-badge/nintendo-gamecube.svg": "nintendo-gamecube.svg",
+    "./decky-native-achievement-hero-sets": {}, "./decky-native-ra-achievement-hero": {},
+  },
+);
+
 assert.doesNotMatch(NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS + NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS
   + NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS + NATIVE_ACHIEVEMENT_HERO_SET_CSS, /:has\(/u);
 
@@ -20,11 +29,20 @@ assert.doesNotMatch(NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS + NATIVE_CONSOLE_ACHIEV
 const output = resolve(".tmp/native-console-achievement-focus");
 mkdirSync(output, { recursive: true });
 const fixture = resolve(output, "focus.html");
+const rarityCss = createNativeAchievementRarityCss({
+  ShowGlobalProgress: "show-global", GlobalProgressSection: "native-global-section",
+  GlobalProgressIcon: "native-global-icon", GlobalProgressText: "native-global-text", Rare: "native-rare",
+});
+assert.equal(createNativeAchievementRarityCss({ ShowGlobalProgress: "show-global" }), "");
+const nativeRarity = (rate: string, rare = false) => `<div class="native-global-section${rare ? " native-rare" : ""}">
+  <div class="native-global-icon"><svg viewBox="0 0 16 16"></svg></div>
+  <span class="native-global-text" title="Fixture tooltip">${rate}</span>
+</div>`;
 const rows = `
-  <div data-tableindex="0" tabindex="0">Completed Act 1 on Casual <span>10 G</span> <time>Nov 29</time></div>
+  <div data-tableindex="0" tabindex="0">Completed Act 1 on Casual <span>10 G</span> <time>Nov 29</time>${nativeRarity("6,6%", true)}</div>
   <div data-tableindex="1" tabindex="0"><button aria-label="Pin achievement" aria-pressed="true">Pin</button>
     An unusually long locked achievement whose description wraps onto more than one line.
-    <img alt="Grayscale locked trophy" style="filter:grayscale(1)">
+    <img alt="Grayscale locked trophy" style="filter:grayscale(1)"> ${nativeRarity("100,0 %")}
   </div>
   <div data-tableindex="2" tabindex="0">Hidden trophy</div>
   <button id="filter">All Achievements</button>
@@ -42,7 +60,13 @@ main { width:540px; }
 [data-fixture-progress]::after { content:''; position:absolute; width:calc(var(--percent) * 100%); height:100%; }
 [data-ac-playstation-achievement-set] svg { width:12px; color:#8b929a; }
 ${NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS}
+.native-global-section { display:none; }
+.show-global .native-global-section { display:flex; }
+.native-global-icon > svg { width:16px; height:16px; }
+.native-global-text { color:inherit; }
+${rarityCss}
 ${NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS}
+${NATIVE_NINTENDO_HERO_STYLE}
 </style><div id="GamepadUI_Full_Root"><main>${rows}
 <div data-index="3"><div class="steam-achievement-group" style="--background: var(--color-greyneutral-4)"><span>Steam group heading</span></div></div>
 <div data-index="4"><div class="steam-pinned-row" data-rbd-draggable-id="pin"><div data-tableindex="3" tabindex="0">Pinned row</div></div></div>
@@ -79,7 +103,50 @@ const unrelated = document.querySelector('#other-stock');
 const color = node => getComputedStyle(node).backgroundColor;
 const stockBackground = color(stockGroup);
 const transparent = 'rgba(0, 0, 0, 0)';
-for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 'snes']) {
+const badge = earned.querySelector('.native-global-section');
+const icon = badge.querySelector('.native-global-icon');
+const percentage = badge.querySelector('.native-global-text');
+const commonBadge = locked.querySelector('.native-global-section');
+const raritySurfaces = new Set();
+const rarityGlyphs = new Set();
+for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 'snes', 'gba', 'gamecube', 'xbox-network', 'gog']) {
+  page.dataset.acConsoleAchievementPage = theme;
+  for (const surface of ['compact', 'expanded']) {
+    page.dataset.acNativeAchievementLayout = surface;
+    page.toggleAttribute('data-ac-console-achievement-overlay', surface === 'compact');
+    page.classList.add('show-global');
+    const glyph = getComputedStyle(icon, '::before');
+    const style = getComputedStyle(badge);
+    raritySurfaces.add(style.backgroundImage);
+    rarityGlyphs.add(glyph.backgroundImage);
+    check(style.backgroundImage !== 'none' && style.display === 'grid', theme + ': visible themed rarity in ' + surface);
+    check(glyph.backgroundImage !== 'none' && glyph.animationName === 'none', theme + ': static original rarity symbol');
+    check(glyph.pointerEvents === 'none' && getComputedStyle(icon.querySelector('svg')).display === 'none',
+      theme + ': original mark and no input interception');
+    const badgeBox = badge.getBoundingClientRect();
+    const longBox = commonBadge.getBoundingClientRect();
+    const longText = commonBadge.querySelector('.native-global-text');
+    check(badgeBox.width === longBox.width && badgeBox.height === longBox.height, theme + ': symmetrical rarity bounds');
+    check(longText.getBoundingClientRect().right <= longBox.right, theme + ': widest global percentage fits');
+    check(getComputedStyle(longText).textAlign === 'end', theme + ': right aligned figures');
+    check(getComputedStyle(percentage).color === 'rgb(255, 226, 165)'
+      && getComputedStyle(commonBadge).color !== 'rgb(255, 226, 165)', theme + ': rare treatment only on the rare row');
+    check(percentage.textContent === '6,6%' && percentage.title === 'Fixture tooltip', theme + ': source percentage and tooltip');
+    const hiddenBadge = hidden.querySelector('.native-global-section');
+    check(hiddenBadge === null, theme + ': row without rates remains clear');
+    page.classList.remove('show-global');
+    check(getComputedStyle(badge).backgroundImage === 'none' && getComputedStyle(badge).display === 'none', theme + ': global stats off');
+  }
+}
+check(raritySurfaces.size === 13 && rarityGlyphs.size === 13, 'thirteen distinct rarity surfaces and marks');
+delete page.dataset.acConsoleAchievementPage;
+delete page.dataset.acNativeAchievementLayout;
+page.removeAttribute('data-ac-console-achievement-overlay');
+page.classList.add('show-global');
+check(getComputedStyle(badge).backgroundImage === 'none' && getComputedStyle(icon.querySelector('svg')).display !== 'none',
+  'turning theme off restores native rarity');
+page.classList.remove('show-global');
+for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 'snes', 'gba', 'gamecube']) {
   const hasSetStyle = theme !== 'blades';
   const markFocus = row => {
     for (const candidate of [earned,locked,hidden]) candidate.toggleAttribute('${NATIVE_CONSOLE_FOCUSED_ROW}', candidate===row);
@@ -147,8 +214,8 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
   check(paint(hidden) === 'none' && getComputedStyle(hidden).outlineStyle === 'solid', theme + ': native focus restored');
   hidden.classList.remove('gpfocus');
 }
-check(surfaces.size === 9, 'nine distinct painted surfaces');
-check(setSurfaces.size === 8 && setFills.size === 8 && !setFills.has('none'), 'distinct set surfaces and progress');
+check(surfaces.size === 11, 'eleven distinct painted surfaces');
+check(setSurfaces.size === 10 && setFills.size === 10 && !setFills.has('none'), 'distinct set surfaces and progress');
 document.getElementById('result').textContent = JSON.stringify({ reduced, failures });
 </script>`);
 
@@ -164,5 +231,5 @@ for (const reduced of [false, true]) {
   const payload = result.stdout.match(/<pre id="result">(.*?)<\/pre>/s)?.[1];
   assert.ok(payload, "Chromium did not return the focus checks");
   assert.deepEqual(JSON.parse(payload), { reduced, failures: [] });
-  console.log(`Nine console focus styles passed with reduced motion ${reduced ? "on" : "off"}.`);
+  console.log(`Eleven console focus styles and thirteen rarity styles passed with reduced motion ${reduced ? "on" : "off"}.`);
 }

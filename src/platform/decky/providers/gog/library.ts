@@ -1,3 +1,6 @@
+import {
+  isGogProductId, parseGogAchievements, parseGogQuickAccessLibrary, type GogQuickAccessLibrary,
+} from "../../../../providers/gog/model";
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
 import { withNativeHiddenAchievementDetails } from "../../decky-native-hidden-achievement-data";
 import { NATIVE_HIDDEN_ACHIEVEMENT_ICON } from "../../decky-native-steam-achievement-conversion";
@@ -5,9 +8,9 @@ import type { NativeSteamAchievementQueryAdapter } from "../../decky-native-stea
 import type { NativeSteamAchievement, NativeSteamAchievements } from "../../decky-native-steam-achievement-types";
 import { nativeSteamText as t } from "../../native-localization";
 
-const productIdPattern = /^[1-9]\d{0,19}$/u;
 const rowPattern = /^gog:[1-9]\d{0,19}:([1-9]\d{0,31})$/u;
-const maxAchievements = 4_096;
+export type { GogQuickAccessLibrary, GogShortcut } from "../../../../providers/gog/model";
+
 export const gogReadIntervalMs = 5_000;
 
 export interface GogProjection {
@@ -15,42 +18,6 @@ export interface GogProjection {
   readonly accountId: string;
   readonly model: NativeSteamAchievements;
   readonly cacheRevision: string;
-}
-
-export interface GogShortcut {
-  readonly appId: number;
-  readonly titleId: string;
-  readonly title: string;
-  readonly artworkUrl?: string;
-  readonly earned?: number;
-  readonly total?: number;
-}
-
-export interface GogQuickAccessLibrary {
-  readonly games: readonly GogShortcut[];
-  readonly profile?: { readonly name: string; readonly avatarUrl?: string };
-}
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
-}
-
-function integer(value: unknown, min: number, max: number): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
-}
-
-function productId(value: unknown): value is string {
-  return typeof value === "string" && productIdPattern.test(value);
-}
-
-function image(value: unknown): string {
-  if (typeof value !== "string" || value.length > 2_048) return "";
-  try {
-    const url = new URL(value);
-    if (url.protocol === "https:" && !url.username && !url.password && !url.port
-      && (url.hostname.endsWith(".gog.com") || url.hostname.endsWith(".gog-statics.com"))) return url.href;
-  } catch { /* Missing artwork does not change progress. */ }
-  return "";
 }
 
 export function isDeckyGogShortcutCandidate(details: {
@@ -74,7 +41,7 @@ export function isDeckyGogShortcutCandidate(details: {
   if (query === undefined) return false;
   const params = new URLSearchParams(query);
   return params.getAll("runner").length === 1 && params.get("runner") === "gog"
-    && params.getAll("appName").length === 1 && productId(params.get("appName"));
+    && params.getAll("appName").length === 1 && isGogProductId(params.get("appName"));
 }
 
 export const gogQueryAdapter: NativeSteamAchievementQueryAdapter = {
@@ -88,38 +55,30 @@ export const gogQueryAdapter: NativeSteamAchievementQueryAdapter = {
 };
 
 export function projectGogAchievements(value: unknown, expectedTitle?: string): GogProjection | undefined {
-  const response = record(value);
-  if (response?.["status"] !== "ok") return undefined;
-  const { titleId, accountId, achievements } = response;
-  if (!productId(titleId) || !productId(accountId) || (expectedTitle !== undefined && expectedTitle !== titleId)
-    || !Array.isArray(achievements) || achievements.length === 0 || achievements.length > maxAchievements) return undefined;
+  const data = parseGogAchievements(value, expectedTitle);
+  if (data === undefined) return undefined;
+  const { titleId, accountId, achievements, cacheRevision } = data;
   const earned: NativeSteamAchievement[] = [];
   const locked: NativeSteamAchievement[] = [];
   const keys = new Set<number>();
-  for (const data of achievements) {
-    const item = record(data);
-    if (item === undefined) return undefined;
-    const { id, title, description, hidden, unlockedAt } = item;
-    if (typeof id !== "string" || typeof title !== "string" || !title.trim() || title.length > 1_024
-      || typeof description !== "string" || description.length > 8_192
-      || typeof hidden !== "boolean" || !integer(unlockedAt, 0, 0xFFFF_FFFF)) return undefined;
+  for (const { id, title, description, hidden, unlockedAt, artworkUrl, revealArtworkUrl } of achievements) {
     const bAchieved = unlockedAt > 0;
     const secret = hidden && !bAchieved;
     const row: NativeSteamAchievement = {
       strID: `gog:${titleId}:${id}`, strName: secret ? t("hiddenAchievement") : title,
       strDescription: secret ? "" : description,
-      strImage: secret ? NATIVE_HIDDEN_ACHIEVEMENT_ICON : image(item["image"]),
+      strImage: secret ? NATIVE_HIDDEN_ACHIEVEMENT_ICON : artworkUrl,
       bAchieved, bHidden: hidden, rtUnlocked: unlockedAt, flMinProgress: 0, flCurrentProgress: bAchieved ? 1 : 0, flMaxProgress: 1,
     };
     const key = gogQueryAdapter.key(row);
     if (key === undefined || keys.has(key)) return undefined;
     keys.add(key);
-    if (secret) withNativeHiddenAchievementDetails(row, { title, description }, image(item["revealImage"]));
+    if (secret) withNativeHiddenAchievementDetails(row, { title, description }, revealArtworkUrl);
     (bAchieved ? earned : locked).push(row);
   }
   earned.sort((a, b) => b.rtUnlocked - a.rtUnlocked);
   return {
-    titleId, accountId, cacheRevision: JSON.stringify([accountId, titleId, achievements]),
+    titleId, accountId, cacheRevision,
     model: { nAchieved: earned.length, nTotal: achievements.length,
       vecHighlight: earned, vecAchievedHidden: [], vecUnachieved: locked },
   };
@@ -138,23 +97,8 @@ export async function loadGogShortcut(appId: number, viewer: string, expectedTit
 
 export async function loadGogQuickAccessLibrary(viewer: string): Promise<GogQuickAccessLibrary | undefined> {
   try {
-    const response = record(await callDeckyBackendMethod<unknown>("get_gog_library", { steamId64: viewer }));
-    if (response?.["status"] === "unmatched") return { games: [] };
-    if (response?.["status"] !== "ok" || !Array.isArray(response["games"])) return undefined;
-    const games = response["games"].flatMap((data): GogShortcut[] => {
-      const row = record(data);
-      if (row === undefined) return [];
-      const { appId, titleId, title, earned, total } = row;
-      if (!integer(appId, 0x8000_0000, 0xFFFF_FFFF) || !productId(titleId) || typeof title !== "string" || title.length > 1_024) return [];
-      const artworkUrl = image(row["artworkUrl"]);
-      return [{ appId, titleId, title, ...(artworkUrl === "" ? {} : { artworkUrl }),
-        ...(integer(total, 0, maxAchievements) && integer(earned, 0, total) ? { earned, total } : {}) }];
-    }).sort((a, b) => a.title.localeCompare(b.title));
-    const account = record(response["profile"]);
-    const name = account?.["name"];
-    if (typeof name !== "string" || !name.trim() || name.length > 128) return { games };
-    const avatarUrl = image(account?.["avatarUrl"]);
-    return { games, profile: { name: name.trim(), ...(avatarUrl ? { avatarUrl } : {}) } };
+    const response = await callDeckyBackendMethod<unknown>("get_gog_library", { steamId64: viewer });
+    return parseGogQuickAccessLibrary(response);
   } catch {
     return undefined;
   }

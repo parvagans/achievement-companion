@@ -1,4 +1,6 @@
-export type NativeTrophyGrade = "bronze" | "silver" | "gold" | "platinum";
+import type { TrophyGrade as NativeTrophyGrade } from "@core/trophy";
+
+export type { NativeTrophyGrade };
 
 /** Values consumed by Steam's own app-details achievement components. */
 export interface NativeSteamAchievement {

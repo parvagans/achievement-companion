@@ -21,7 +21,9 @@ export function nativeRetroAchievementsBadgeImage(url: string, unlocked: boolean
 }
 
 function metricNumber(achievement: NormalizedAchievement, key: string): number | undefined {
-  const value = Number(achievement.metrics.find((metric) => metric.key === key)?.value);
+  const raw = achievement.metrics.find(metric => metric.key === key)?.value;
+  if (raw === undefined || String(raw).trim() === "") return undefined;
+  const value = Number(raw);
   return Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
@@ -29,9 +31,9 @@ function globalPercentage(
   achievement: NormalizedAchievement,
   mode: RetroAchievementsAchievementMode,
   totalPlayers: number | undefined,
-): number {
+): number | undefined {
   if (totalPlayers === undefined || !Number.isFinite(totalPlayers) || totalPlayers <= 0) {
-    return 0;
+    return undefined;
   }
 
   const key = mode === "hardcore"
@@ -40,7 +42,7 @@ function globalPercentage(
       ? "softcore-unlocked-count"
       : "unlocked-count";
   const unlocks = metricNumber(achievement, key);
-  return unlocks === undefined ? 0 : Math.min(100, Math.max(0, (unlocks / totalPlayers) * 100));
+  return unlocks === undefined ? undefined : Math.min(100, Math.max(0, (unlocks / totalPlayers) * 100));
 }
 
 export function toNativeSteamAchievement(
@@ -48,6 +50,7 @@ export function toNativeSteamAchievement(
   mode: RetroAchievementsAchievementMode,
   totalPlayers?: number,
 ): NativeSteamAchievement {
+  const rate = globalPercentage(achievement, mode, totalPlayers);
   return {
     strID: `ra:${achievement.achievementId}`,
     strName: achievement.title,
@@ -62,7 +65,7 @@ export function toNativeSteamAchievement(
     flMinProgress: 0,
     flCurrentProgress: achievement.isUnlocked ? 1 : 0,
     flMaxProgress: 1,
-    flAchieved: globalPercentage(achievement, mode, totalPlayers),
+    ...(rate === undefined ? {} : { flAchieved: rate }),
   };
 }
 

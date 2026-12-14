@@ -17,6 +17,8 @@ test("the native layout follows the available CSS size rather than the hardware 
   for (const [width, height] of [[1280, 720], [1706, 960], [2560, 1440], [1800, 620]]) {
     assert.equal(resolveNativeAchievementHeroLayout(width, height), "expanded");
   }
+  assert.equal(resolveNativeAchievementHeroLayout(1200, 680, "compact"), "compact");
+  assert.equal(resolveNativeAchievementHeroLayout(854, 454, "expanded"), "expanded");
   let resize: (() => void) | undefined;
   let disconnected = false;
   const callbacks = new Map<string, () => void>();
@@ -43,6 +45,11 @@ test("the native layout follows the available CSS size rather than the hardware 
   stop();
   assert.equal(disconnected, true);
   assert.equal(callbacks.size, 0);
+  const fixed: string[] = [];
+  const stopFixed = observeNativeAchievementHeroLayout(pane as unknown as HTMLElement, layout => fixed.push(layout), "expanded");
+  assert.deepEqual(fixed, ["expanded"]);
+  assert.equal(callbacks.size, 0);
+  stopFixed();
 });
 
 test("the hero only replaces the verified passive native header and reuses the actual capsule", () => {

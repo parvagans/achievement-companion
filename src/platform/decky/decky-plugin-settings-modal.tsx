@@ -7,6 +7,7 @@ import {
   GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_OPTIONS,
   GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_OPTIONS,
   GAME_PAGE_UP_NEXT_PREVIEW_OPTIONS,
+  NATIVE_ACHIEVEMENT_LAYOUT_OPTIONS,
   NATIVE_STEAM_LANGUAGE_OPTIONS,
   type AchievementCompanionSettings,
   type AchievementCompanionTheme,
@@ -16,11 +17,13 @@ import {
   type GamePageAchievementBadgeSize,
   type GamePageAchievementBadgeStyle,
   type GamePageUpNextPreview,
+  type NativeAchievementLayoutPreference,
   type NativeSteamLanguage,
 } from "@core/settings";
 import { useDeckyCompactDropdownPopupGuard } from "./decky-compact-dropdown-popup-guard";
 import { readDeckySettings, saveDeckySettings, useDeckySettings } from "./decky-settings";
 import { DeckyEmulatorToastSettings } from "./decky-emulator-toast-settings";
+import { DeckySteamAchievementToastSettings } from "./decky-steam-achievement-toast-settings";
 import { DeckyAppearanceSettingsRow, renderAppearanceDropdownValue } from "./decky-appearance-settings-row";
 import { DeckyResetAppearanceButton } from "./decky-reset-appearance-button";
 import { NATIVE_QAM_FIELD_INDENT } from "./decky-native-provider-menu-button";
@@ -149,10 +152,11 @@ function PluginSettingsModalContent({ initialSection = "theme" }: { readonly ini
       <PanelSection>
         {section === "theme" && <>
           <ThemeDropdown selectedTheme={settings.theme} native />
+          <NativeAchievementLayoutDropdown value={settings.nativeAchievementLayout} />
           <DeckyResetAppearanceButton compact native />
         </>}
         {section === "badge" && <GamePageBadgeSettingsFields settings={settings} native />}
-        {section === "notifications" && <DeckyEmulatorToastSettings settings={settings} native />}
+        {section === "notifications" && <DeckyNotificationSettings settings={settings} />}
         {section === "language" && <NativeSteamLanguageDropdown value={settings.nativeSteamLanguage} native />}
       </PanelSection>
     </DeckyModalScroll>
@@ -168,6 +172,37 @@ export function openDeckyPluginSettingsModal({ initialSection, onClose }: {
     renderContent: () => <PluginSettingsModalContent {...(initialSection === undefined ? {} : { initialSection })} />,
     ...(onClose === undefined ? {} : { onClose }),
   });
+}
+
+function DeckyNotificationSettings({ settings }: { readonly settings: AchievementCompanionSettings }): JSX.Element {
+  const [source, setSource] = useState<"steam" | "emulators">("steam");
+  return <>
+    <DeckyModalTabs label={t("qamNotificationsTab")} active={source} onSelect={setSource} tabs={[
+      { id: "steam", label: t("steamToastSource") }, { id: "emulators", label: t("steamToastEmulatorTab") },
+    ]} />
+    {source === "steam" ? <DeckySteamAchievementToastSettings settings={settings} />
+      : <DeckyEmulatorToastSettings settings={settings} native />}
+  </>;
+}
+
+const nativeAchievementLayoutLabels: Record<NativeAchievementLayoutPreference, NativeSteamMessage> = {
+  auto: "nativeAchievementLayoutAuto", compact: "nativeAchievementLayoutCompact", expanded: "nativeAchievementLayoutExpanded",
+};
+
+function NativeAchievementLayoutDropdown({ value }: { readonly value: NativeAchievementLayoutPreference }): JSX.Element {
+  const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
+  const label = t("nativeAchievementLayout");
+  return <DeckyAppearanceSettingsRow native>
+    <DropdownItem label={label} menuLabel={label} indentLevel={NATIVE_QAM_FIELD_INDENT}
+      layout="inline" childrenContainerWidth="max" selectedOption={value} onMenuWillOpen={openGuardedMenu}
+      rgOptions={NATIVE_ACHIEVEMENT_LAYOUT_OPTIONS.map(data => ({ data, label: t(nativeAchievementLayoutLabels[data]) }))}
+      onChange={({ data }) => {
+        const nativeAchievementLayout = NATIVE_ACHIEVEMENT_LAYOUT_OPTIONS.find(option => option === data);
+        if (nativeAchievementLayout !== undefined && nativeAchievementLayout !== value) {
+          void saveDeckySettings({ ...readDeckySettings(), nativeAchievementLayout });
+        }
+      }} />
+  </DeckyAppearanceSettingsRow>;
 }
 
 const nativeSteamLanguageLabels: Record<Exclude<NativeSteamLanguage, "auto">, string> = {

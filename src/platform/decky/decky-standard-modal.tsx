@@ -10,10 +10,10 @@ import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
 
 // Steam already bounds its inner overlay host between the header and footer.
 // Match the native dialog hierarchy so other overlays keep Steam's default layout.
-const steamContentBody = "> .DialogContent_InnerWidth > [role='dialog'] > .DialogBody > .DialogBodyText > [data-ac-steam-content-layout]";
-const steamContentFrame = `.DialogContent:has(${steamContentBody})`;
-const steamContentLayout = `
-  .ModalOverlayContent > :has(> .DialogContent ${steamContentBody}) {
+export function getDeckySteamModalFrameLayout(contentPath: string): string {
+  const steamContentFrame = `.DialogContent:has(${contentPath})`;
+  return `
+  .ModalOverlayContent > :has(> .DialogContent ${contentPath}) {
     padding-block: 12px;
     justify-content: center;
   }
@@ -31,6 +31,12 @@ const steamContentLayout = `
   ${steamContentFrame} .DialogFooter {
     flex: none;
   }
+`;
+}
+
+const steamContentBody = "> .DialogContent_InnerWidth > [role='dialog'] > .DialogBody > .DialogBodyText > [data-ac-steam-content-layout]";
+const steamContentFrame = `.DialogContent:has(${steamContentBody})`;
+const steamContentLayout = `${getDeckySteamModalFrameLayout(steamContentBody)}
   ${steamContentFrame}:has([data-ac-modal-scroll-cue]) .DialogFooter {
     margin-block-start: 2px;
     padding-block-start: 4px;

@@ -17,13 +17,13 @@
   <a href="#gog-via-heroic"><img alt="GOG achievements via Heroic" src="https://img.shields.io/badge/GOG-Heroic_achievements-6f36a5?logo=gogdotcom"></a>
 </p>
 
-Achievement Companion is a Decky Loader plugin for Steam Deck, Steam Machine, and compatible SteamOS systems. See **RetroAchievements**, local console achievements, PlayStation Network trophies, Xbox Network achievements, and GOG achievements via Heroic in Steam’s native **My Achievements** and in-game **STEAM → Achievements**. Get **custom unlock and completion toasts** for PS2, PS3, PS4, and Xbox 360. Use **Quick Access** to browse your providers and check progress.
+Achievement Companion is a Decky Loader plugin for Steam Deck, Steam Machine, and compatible SteamOS systems. See **RetroAchievements**, local console achievements, PlayStation Network trophies, Xbox Network achievements, and GOG achievements via Heroic in Steam’s native **My Achievements** and in-game **STEAM → Achievements**. Get **custom unlock and completion toasts** for Steam, PS2, PS3, PS4, and Xbox 360. Use **Quick Access** to browse your providers and check progress.
 
 [Install](#installation) · [Native Steam achievements](#native-steam-integration) · [Custom toasts](#in-game-emulator-achievement-toasts) · [Quick Access](#quick-access-menu) · [Latest release](https://github.com/parvagans/achievement-companion/releases/latest)
 
 ## Native Steam integration
 
-Version 0.47.0 adds **Xbox Network** and **PlayStation Network** Home screens in Quick Access and brings **GOG** achievements from Heroic into Steam. [What’s new in 0.47.0](docs/release-notes/0.47.0.md)
+Version 0.48.0 adds custom Steam achievement notifications, Game Boy Advance and GameCube styles, and themed global rarity badges. [What’s new in 0.48.0](docs/release-notes/0.48.0.md)
 
 | Source | What you can see in Steam | Setup |
 | --- | --- | --- |
@@ -49,8 +49,9 @@ Version 0.47.0 adds **Xbox Network** and **PlayStation Network** Home screens in
 </table>
 
 - Open **My Achievements** from a game’s library page, or press **STEAM → Achievements** while a supported shortcut is running. Select an individual unlock from **Activity** or **Up Next** to jump to its row. Press **B** to return to the game page.
-- Choose a console style in **My Achievements**, or use Steam’s standard appearance. Supported styles include PS1, PS2, PS3, PS4, PS5, Xbox 360 Blades, N64, NES, and SNES. Layouts adapt to the space Steam provides.
+- Choose a console style in **My Achievements**, or use Steam’s standard appearance. Supported styles include PS1, PS2, PS3, PS4, PS5, Xbox 360 Blades, NES, SNES, N64, Game Boy Advance, and GameCube. Open **Plugin Settings → Theme → Achievement Layout** to choose **Automatic**, **Compact**, or **Expanded**. Automatic adapts to the available space in both the library and the in-game overlay.
 - Use **Pin Achievements** to save multiple targets in supported games. Where available, **Hidden** reveals all hidden rows. With the switch off, press **A** on a hidden row to reveal it individually.
+- **Show Global Stats** starts on when a provider publishes unlock rates. Your choice for each system applies in the library and in-game achievements views.
 - Matched RetroAchievements shortcuts also surface **Your Stuff**, **Activity**, **Up Next**, **Community**, and **Game Info**. Use **Guides** in the in-game STEAM menu for available RetroAchievements resources.
 - The optional **Classic** and **Minimal** library badges show progress and completion and open the native achievement list. Configure the badge and **Up Next** preview under **Plugin Settings → Game Badge**.
 
@@ -84,16 +85,20 @@ For supported PCSX2 and RPCS3 physical discs, create a separate Steam shortcut f
 
 Disc Match on Steam Deck · [Disc Match button](docs/screenshots/readme/disc-match-play-row.png) · [Save Match dialog](docs/screenshots/readme/disc-match-confirmation.png) · [My Achievements](docs/screenshots/readme/native-rpcs3-the-last-of-us-hidden.png)
 
+## Steam achievement notifications
+
+Open **Plugin Settings → Notifications → Steam** to enable AC toasts for Steam games. Turn off Steam’s own achievement popups under **Steam Settings → Notifications**. Leave Steam’s achievement sound off there if you want to hear AC’s audio. Choose a style, position, size, and separate unlock and completion sounds, then use either preview button. Custom MP3, WAV, and Ogg files up to 1 MB are supported for each sound.
+
 ## In-game emulator achievement toasts
 
-Open **Plugin Settings → Notifications**. **Off** leaves notifications to the emulator and is the default. Choose **AC toast** for a console-styled notification or **Steam toast** for Steam’s standard notification. Supported shortcuts include PCSX2, RPCS3, shadPS4, and Xenia Canary.
+Open **Plugin Settings → Notifications → Emulators**. **Off** leaves notifications to the emulator and is the default. Choose **AC toast** for a console-styled notification or **Steam toast** for Steam’s standard notification. Supported shortcuts include PCSX2, RPCS3, shadPS4, and Xenia Canary.
 
 - AC toast settings save per console. Choose the style, size, position, unlock sound, and separate completion sound. **Use another console** can show the Xbox 360 toast for PS4 trophies while retaining your PS4 sound and position. Preview both AC and Steam toasts from Quick Access. Custom MP3, WAV, and Ogg clips up to 1 MB are supported.
 - AC toasts celebrate a PlayStation Platinum or full trophy collection, or 100% achievement completion on Xbox 360 and PS2. For PS2, use the same RetroAchievements account in AC and PCSX2, enable PCSX2 file logging, and launch the Steam shortcut.
 - AC toast can mute emulator notifications for supported configurations. Enable **Mute shadPS4 popups** for shadPS4’s shared notification switch. For **Steam toast**, turn off the emulator’s own popups and unlock sounds.
 - To use local audio as **Console default**, place your own MP3 in Achievement Companion’s Decky settings folder. Use `ps3-trophy-sound-effect.mp3` for PS3, `ps4-trophy-sound-effect.mp3` for PS4, or `xbox-360-unlock.mp3` for Xbox 360. PS4 can use the PS3 sound if its own file is unavailable. [Xbox Wire’s personal-use Xbox 360 chime](https://news.xbox.com/en-us/2011/10/07/download-the-achievement-unlocked-sound/)
 
-<a href="docs/screenshots/0.45.0/xbox-360-mw2-toast.png"><img src="docs/screenshots/0.45.0/xbox-360-mw2-toast.png" alt="Xbox 360 AC toast in Modern Warfare 2 showing Back in the Saddle and 15 Gamerscore" width="640"></a>
+<a href="docs/screenshots/readme/native-xenia-mw2-toast.png"><img src="docs/screenshots/readme/native-xenia-mw2-toast.png" alt="Xbox 360 toast showing the green trophy, four-segment player ring, and Back in the Saddle for 15 Gamerscore in Modern Warfare 2" width="640"></a>
 
 In-game toast previews · [PS2, Ghost Recon 2](docs/screenshots/0.45.0/ps2-ghost-recon-2-toast.png) · [PS3, The Last of Us](docs/screenshots/0.45.0/ps3-the-last-of-us-toast.png) · [PS4, Bloodborne](docs/screenshots/0.45.0/ps4-bloodborne-toast.png)
 
@@ -165,9 +170,17 @@ Thanks to **@fajerblade** for testing console achievements and PlayStation troph
 - Decky Loader and `@decky/ui` provide the plugin host and Game Mode controls. [Decky Loader](https://decky.xyz/) · [Decky frontend library](https://github.com/SteamDeckHomebrew/decky-frontend-lib)
 - RetroAchievements provides achievements, and rcheevos provides ROM hashing. nod, libchdr, and LZ4 support disc formats and compression. [RetroAchievements](https://retroachievements.org/) · [rcheevos](https://github.com/RetroAchievements/rcheevos) · [Third-Party Notices](THIRD_PARTY_NOTICES.md)
 - PCSX2, RPCS3, shadPS4, and Xenia Canary support local emulator workflows. EmuDeck provides compatible launcher shortcuts. [PCSX2](https://pcsx2.net/) · [RPCS3](https://github.com/RPCS3/rpcs3) · [shadPS4](https://github.com/shadps4-emu/shadPS4) · [Xenia Canary](https://github.com/xenia-canary/xenia-canary) · [EmuDeck](https://www.emudeck.com/)
-- The Providers menu uses official RPCS3, shadPS4, and Xenia app icons. Their Quick Access profile pages use the corresponding PS3, PS4, and Xbox 360 logos. [Artwork credits and licenses](THIRD_PARTY_NOTICES.md#branding--trademark-notices)
+- The Providers menu uses official RPCS3, shadPS4, and Xenia app icons. Their Quick Access profile pages use the corresponding PS3, PS4, and Xbox 360 logos. The Xbox 360 toast uses a green Lucide trophy in Achievement Companion’s four-segment medallion. [Artwork credits and licenses](THIRD_PARTY_NOTICES.md#branding--trademark-notices)
 - Steam and PlayStation Network provide library and trophy data. SteamHunters adds optional Steam insights. [Steam Web API](https://steamcommunity.com/dev) · [PlayStation](https://www.playstation.com/) · [SteamHunters](https://steamhunters.com/)
 - OpenXBL provides Xbox Network profiles, title history, and achievements. [OpenXBL](https://xbl.io/)
 - The Steam provider uses an icon from [Streamline](https://streamlinehq.com/).
 
-Achievement Companion is an independent community project. The maintainer reviews and tests AI-assisted contributions. [BSD 3-Clause License](LICENSE) · [Third-Party Notices](THIRD_PARTY_NOTICES.md)
+The maintainer reviews and tests AI-assisted contributions. [BSD 3-Clause License](LICENSE)
+
+## Trademark and Non-Affiliation Notice
+
+Achievement Companion is an independent, unofficial, open-source community project. It has no affiliation with Valve Corporation, Microsoft Corporation, Sony Interactive Entertainment, Nintendo, GOG, RetroAchievements, Decky Loader, Heroic Games Launcher, EmuDeck, PCSX2, RPCS3, shadPS4, Xenia, Xenia Canary, OpenXBL, SteamHunters, GitHub, Ko-fi, or any other third party referenced here. These parties do not endorse or sponsor the project.
+
+Third-party names, trademarks, logos, icons, and branding identify the products, services, and platforms referenced or supported by Achievement Companion. This includes Steam, SteamOS, Steam Deck, Steam Machine, Xbox, Xbox 360, Xbox Network, Xbox Cloud Gaming, PlayStation, PlayStation Network, PS1, PS2, PS3, PS4, PS5, NES, SNES, and Nintendo 64. Achievement Companion’s console-inspired themes and custom achievement notifications are unofficial.
+
+Third-party trademarks, service marks, logos, game artwork, achievement imagery, and other intellectual property belong to their respective rights holders. Their inclusion does not imply ownership, affiliation, endorsement, or authorization. See [Third-Party Notices](THIRD_PARTY_NOTICES.md) for artwork credits, license information, and acknowledgements.

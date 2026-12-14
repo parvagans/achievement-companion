@@ -49,13 +49,14 @@ export function NativeAchievementHeroSets({ sets, pane, readAward, kind = "troph
   readonly pane: HTMLElement;
   readonly readAward?: (set: NativeSteamAchievementSet) => { src: string; label: string } | undefined;
   readonly kind?: "trophy" | "achievement";
-}): ReactElement {
+}): ReactElement | null {
   const [expanded, setExpanded] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const [page, setPage] = useState(0);
   const cancel = useRef<() => void>();
   const listId = useId();
   useEffect(() => () => cancel.current?.(), [pane]);
+  if (sets.length < 2) return null;
   const completed = sets.filter(isComplete).length;
   const summary = t("trophySetsCompleted", { completed, total: sets.length });
   const isTrophy = kind === "trophy";
@@ -92,7 +93,7 @@ export function NativeAchievementHeroSets({ sets, pane, readAward, kind = "troph
         const { id, name, model } = set;
         const displayName = (labels.get(name) ?? 0) > 1 ? t("repeatedTrophySet", { name, number: visiblePage * setsPerPage + index + 1 }) : name;
         const count = `${formatNativeSteamNumber(model.nAchieved)} / ${formatNativeSteamNumber(model.nTotal)}`;
-        const percent = formatNativeSteamPercent(model.nTotal > 0 ? model.nAchieved / model.nTotal : 0);
+        const percent = model.nTotal > 0 ? formatNativeSteamPercent(model.nAchieved / model.nTotal) : undefined;
         const complete = isComplete(set);
         const award = readAward?.(set);
         const label = [displayName, count, percent, complete ? t("completeTrophySet") : undefined, award?.label].filter(Boolean).join(", ");
@@ -101,7 +102,7 @@ export function NativeAchievementHeroSets({ sets, pane, readAward, kind = "troph
           aria-label={label} onActivate={onActivate} onClick={onActivate} onOKActionDescription={t(isTrophy ? "showTrophySet" : "showAchievementSet")}>
           <span className="ac-native-hero-set-name"><strong>{displayName}</strong><span>
             {award !== undefined && <img src={award.src} alt="" title={award.label} />}
-            {complete && <span aria-hidden="true">✓</span>}{count} <span>({percent})</span>
+            {complete && <span aria-hidden="true">✓</span>}{count}{percent && <span>({percent})</span>}
           </span></span>
           {model.nTotal > 0 && <progress aria-hidden="true" value={model.nAchieved} max={model.nTotal} />}
         </Focusable>;

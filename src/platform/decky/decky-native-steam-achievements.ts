@@ -1,7 +1,8 @@
 import { runDeckyCleanup } from "./decky-cleanup";
 import { formatNativeSteamNumber, nativeSteamText } from "./native-localization";
+import { startDeckySteamAchievementToasts } from "./decky-steam-achievement-toast-runtime";
 import { routerHook } from "@decky/api";
-import { afterPatch, appDetailsClasses, applyHookStubs, beforePatch, callOriginal, createModuleMapping, createReactTreePatcher, findInReactTree, findModuleByExport, findModuleExport, Navigation, removeHookStubs, replacePatch, Tabs, type Patch } from "@decky/ui";
+import { afterPatch, appDetailsClasses, applyHookStubs, beforePatch, callOriginal, createModuleMapping, createReactTreePatcher, findInReactTree, findModuleByExport, findModuleExport, Navigation, removeHookStubs, replacePatch, Tabs, Toggle, type Patch } from "@decky/ui";
 import { createElement, Fragment, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactElement } from "react";
 import { type EmulatorToastConsole, type RetroAchievementsAchievementMode } from "@core/settings";
 import { DECKY_GAME_PAGE_ACHIEVEMENT_ROUTE_PATTERN } from "./decky-game-page-achievement-route";
@@ -83,6 +84,8 @@ import {
   subscribeXboxNetworkAccount, subscribeXboxNetworkBinding, xboxNetworkQueryAdapter, xboxNetworkRefreshIntervalMs,
   type XboxNetworkShortcut,
 } from "./providers/xbox-network/library";
+import { getXboxNetworkTitleSystems } from "../../providers/xbox-network/profile";
+import { hasNativeGlobalStats } from "./decky-native-achievement-global-stats";
 import { renderXboxNetworkStyleToggle, XboxNetworkAchievementsStyle, XboxNetworkOverlayStyleToggle } from "./providers/xbox-network/achievements-style";
 import { clearGogLibrary, gogQueryAdapter, gogReadIntervalMs, isDeckyGogShortcutCandidate,
   loadGogLibrary, loadGogShortcut, readGogLibrary } from "./providers/gog/library";
@@ -93,6 +96,7 @@ import { NativePs2AchievementSummary, isNativePs2AchievementPlatform, renderPs2S
 import { NativeN64AchievementSummary, isNativeN64AchievementPlatform, renderN64StyleToggle } from "./decky-native-n64-achievements";
 import { NativeSnesAchievementSummary, isNativeSnesAchievementPlatform, renderSnesStyleToggle } from "./decky-native-snes-achievements";
 import { NativePs1AchievementSummary, isNativePs1AchievementPlatform, renderPs1StyleToggle } from "./decky-native-ps1-achievements";
+import { nativeNintendoAchievementThemes } from "./decky-native-nintendo-achievements";
 import { NativeNesAchievementSummary, isNativeNesAchievementPlatform, renderNesStyleToggle } from "./decky-native-nes-achievements";
 import { renderXeniaBladesToggle, XeniaAchievementsStyle } from "./providers/xenia/achievements-style";
 import { createNativeMyAchievementsEnhancer, installNativeQueryYourStuffSummary, installNativeYourStuffAchievementActions, observeNativeQueryAchievementActions, type NativeAchievementPinTarget, type NativeAchievementRow } from "./decky-native-achievement-actions";
@@ -104,7 +108,7 @@ import {
   readNativeAchievementSchemaTarget,
   type NativeSteamAchievementSet,
 } from "./decky-native-steam-achievement-queries";
-import { installNativeRaAchievementPinning, installNativeRaOverlayAchievementPinning } from "./decky-native-ra-achievement-pinning";
+import { installNativeRaAchievementPinning, installNativeRaOverlayAchievementPinning, type RenderNativeAchievementToggle } from "./decky-native-ra-achievement-pinning";
 import { NativeHiddenAchievementsToggle } from "./decky-native-hidden-achievements";
 import { installNativeRaPlayBarAchievementAction, isNativeRaPlayBarRenderer } from "./decky-native-ra-play-bar";
 import { getDeckyOpticalDiscShortcutProvider, isDeckyOpticalDiscShortcut, isDeckyPcsx2Shortcut, subscribeDeckyOpticalDiscMatch, verifyDeckyPs2DiscLaunch } from "./decky-optical-disc-match";
@@ -469,6 +473,7 @@ const nativeRaConsoleThemes = [
   { matches: isNativeN64AchievementPlatform, Summary: NativeN64AchievementSummary, render: renderN64StyleToggle },
   { matches: isNativeSnesAchievementPlatform, Summary: NativeSnesAchievementSummary, render: renderSnesStyleToggle },
   { matches: isNativeNesAchievementPlatform, Summary: NativeNesAchievementSummary, render: renderNesStyleToggle },
+  ...nativeNintendoAchievementThemes,
 ];
 
 function findNativeRaConsoleTheme(projection: NativeRetroAchievementsProjection) {
@@ -806,6 +811,31 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     return identity === undefined ? undefined : { providerId: source, accountId: `${viewer}:${identity}`, gameId: String(appId) };
   }
 
+  function localGlobalStatsSystem(
+    appId: number, viewer: string, provider: LocalTrophyProvider, model: NativeSteamAchievements | undefined,
+  ): string | null {
+    if ((provider !== "psn" && provider !== "xbox-network") || model === undefined || !hasNativeGlobalStats(model)) return null;
+    if (provider === "psn") {
+      const binding = readPsnBinding(appId, viewer);
+      if (binding === undefined) return null;
+      const platform = binding.selectedPlatform ?? (binding.platforms.length === 1 ? binding.platforms[0] : undefined);
+      return "psn:" + (platform ?? "shared");
+    }
+    const binding = readXboxNetworkBinding(appId, viewer);
+    if (binding === undefined) return null;
+    const systems = getXboxNetworkTitleSystems(binding);
+    return "xbox-network:" + (systems.length === 1 ? systems[0] : systems.slice().sort().join("+"));
+  }
+
+  function raGlobalStatsSystem(projection: NativeRetroAchievementsProjection | undefined, library = false): string | null | undefined {
+    if (projection === undefined) return undefined;
+    const available = hasNativeGlobalStats(modelForProjection(projection))
+      || (library && readLibraryAchievementSets(projection)?.some(set => hasNativeGlobalStats(modelForProjection(set.projection))));
+    if (!available) return null;
+    const systemId = projection.platformId ?? nativeNintendoAchievementThemes.find(theme => theme.matches(projection))?.id;
+    return "retroachievements:" + (systemId ?? projection.platformLabel ?? "other");
+  }
+
   function installNativeRaPinning(): void {
     if (nativeRaPinningPatched) return;
     try {
@@ -814,10 +844,15 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         readAccountRevision: () => getDeckyAccountRevision("retroachievements"),
         readPreparedLocalList: (appId, viewer) => isCurrentLocalAchievementList(appId, viewer)
           ? activePage?.preparedQueries : undefined,
-        hideGlobalStats: (appId, viewer) => activePage?.trophySource !== "psn" && isCurrentLocalAchievementList(appId, viewer),
-        watchGlobalStatsReplacements: (appId, viewer) => isCurrentOwnShortcutAchievementList(appId, viewer)
+        readGlobalStatsSystem: (appId, viewer) => {
+          if (isCurrentLocalAchievementList(appId, viewer) && activePage !== undefined && activePage.trophySource !== "retroachievements") {
+            return localGlobalStatsSystem(appId, viewer, activePage.trophySource, readLocalLibraryModel(activePage));
+          }
+          return raGlobalStatsSystem(readOwnRaProjection(appId, viewer), true);
+        },
+        watchConsoleToolbar: (appId, viewer) => isCurrentOwnShortcutAchievementList(appId, viewer)
           && (activePage?.appId !== appId || activePage.trophySource === "retroachievements" || activePage.trophySource === "psn"),
-        globalStatsReplacements: [
+        consoleStyles: [
           { appliesTo: canShowXeniaListScore, render: renderXeniaBladesToggle },
           { appliesTo: canShowXboxNetworkStyle, render: renderXboxNetworkStyleToggle },
           { appliesTo: (appId, viewer) => activePage?.trophySource === "gog" && isCurrentLocalAchievementList(appId, viewer),
@@ -825,13 +860,13 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
           { appliesTo: canShowRpcs3TrophyBanner, render: renderRpcs3StyleToggle },
           { appliesTo: canShowShadPs4TrophyBanner, render: renderShadPs4StyleToggle },
           { appliesTo: (appId, viewer) => readPs5LibraryProjection(appId, viewer) !== undefined,
-            render: renderPs5StyleToggle, keepGlobalStats: true },
+            render: renderPs5StyleToggle },
           ...nativeRaConsoleThemes.map(({ matches, render }) => ({
             appliesTo: (appId: number, viewer: string) => {
               const projection = readOwnRaProjection(appId, viewer);
               return projection !== undefined && matches(projection);
             },
-            render, keepGlobalStats: true,
+            render,
           })),
         ],
         readProjection: (appId, viewer) => activePage?.appId === appId && activePage.verified
@@ -954,10 +989,13 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       const patch = installNativeRaOverlayAchievementPinning({
         isShortcut: (appId) => !disposed && runningAchievements.has(appId),
         readAccountRevision: () => getDeckyAccountRevision("retroachievements"),
-        hideGlobalStats: (appId, viewer) => {
-          if (disposed || viewer !== currentSteamViewer()) return false;
-          const provider = runningAchievements.get(appId)?.local?.provider;
-          return provider !== undefined && localTrophyProviders[provider].adapter.includeGlobalPercentages !== true;
+        readGlobalStatsSystem: (appId, viewer) => {
+          if (disposed || viewer !== currentSteamViewer()) return undefined;
+          const session = runningAchievements.get(appId);
+          if (session === undefined) return undefined;
+          return session.local === undefined
+            ? raGlobalStatsSystem(readRunningProjection(appId))
+            : localGlobalStatsSystem(appId, viewer, session.local.provider, readRunningLocalModel(session));
         },
         readProjection: (appId, viewer) => viewer === runtime.friendStore?.currentUserSteamID?.ConvertTo64BitString?.()
           ? readRunningProjection(appId) : undefined,
@@ -984,7 +1022,9 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
           createElement("span", { [NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR]: "", hidden: true }), summary);
       }, (appId, viewer) => {
         const session = runningAchievements.get(appId);
-        if (disposed || currentSteamViewer() !== viewer || session?.local === undefined) return undefined;
+        if (disposed || currentSteamViewer() !== viewer || session === undefined) return undefined;
+        const style = createElement(RunningOverlayConsoleStyleControl, { appId, viewer });
+        if (session.local === undefined) return style;
         const hidden = createElement(NativeHiddenAchievementsToggle, {
           key: `ac-hidden:${appId}:${viewer}`,
           appId, viewer, overlay: true, projection: session.queries,
@@ -995,8 +1035,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         if (session.local.provider === "gog") {
           return createElement(Fragment, { key: `ac-gog-toolbar:${appId}:${viewer}` }, createElement(GogOverlayStyleToggle), hidden);
         }
-        return session.local.provider !== "xbox-network" ? hidden : createElement(Fragment, { key: `ac-xbox-toolbar:${appId}:${viewer}` },
-          createElement(RunningXboxNetworkStyleControl, { appId, viewer }), hidden);
+        return createElement(Fragment, { key: `ac-overlay-toolbar:${appId}:${viewer}` }, style, hidden);
       });
       if (patch !== undefined) {
         patches.push(patch);
@@ -1025,11 +1064,33 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
 
   const enhanceMyAchievements = createNativeMyAchievementsEnhancer(resolveNativePinTarget);
 
-  function RunningXboxNetworkStyleControl({ appId, viewer }: { appId: number; viewer: string }): ReactElement | null {
-    const read = () => !disposed && currentSteamViewer() === viewer
-      && runningAchievements.get(appId)?.local?.provider === "xbox-network"
-      && readXboxNetworkBinding(appId, viewer) !== undefined;
-    return useSyncExternalStore(subscribeNativeRaPinning, read, read) ? createElement(XboxNetworkOverlayStyleToggle) : null;
+  const renderOverlayStyleToggle: RenderNativeAchievementToggle = (label, value, onChange) => createElement("div", {
+    role: "group", "aria-label": label,
+    style: { display: "flex", alignItems: "center", gap: ".45em", fontSize: ".85em", maxWidth: "100%" },
+  }, createElement("span", null, label), createElement(Toggle, { value, onChange }));
+
+  function RunningOverlayConsoleStyleControl({ appId, viewer }: { appId: number; viewer: string }): ReactElement | null {
+    const read = () => {
+      const session = runningAchievements.get(appId);
+      if (disposed || currentSteamViewer() !== viewer || session === undefined) return undefined;
+      if (session.local === undefined) {
+        const projection = readRunningProjection(appId);
+        return projection === undefined ? undefined : findNativeRaConsoleTheme(projection)?.render;
+      }
+      if (session.local.provider === "xbox-network") {
+        return readXboxNetworkBinding(appId, viewer) === undefined ? undefined : renderXboxNetworkStyleToggle;
+      }
+      const projection = readRunningLocalProjection(session);
+      if (projection === undefined) return undefined;
+      if (session.local.provider === "xenia") return renderXeniaBladesToggle;
+      if (session.local.provider === "rpcs3") return renderRpcs3StyleToggle;
+      if (session.local.provider === "shadps4") return renderShadPs4StyleToggle;
+      if (session.local.provider === "psn" && "isPs5" in projection && projection.isPs5) return renderPs5StyleToggle;
+      return undefined;
+    };
+    const render = useSyncExternalStore(subscribeNativeRaPinning, read, read);
+    if (render === renderXboxNetworkStyleToggle) return createElement(XboxNetworkOverlayStyleToggle);
+    return render?.(renderOverlayStyleToggle) ?? null;
   }
 
   function RunningOverlayAchievementSummary({ appId, viewer }: { appId: number; viewer: string }): ReactElement | null {
@@ -1067,25 +1128,25 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       if (layout === undefined) return;
       return observeNativeTrophyGrades(anchor.ownerDocument, () => psnSurface.current, layout.pane, subscribeNativeRaPinning);
     }, [showPsnRows]);
+    const steamDetails = projection === undefined ? undefined : readNativeAchievementHeroSteamDetails(runtime, appId);
     if (showPsnRows && projection !== undefined && "model" in projection) {
       return createElement(Fragment, null,
         createElement("span", { ref: psnRowsAnchor, hidden: true }),
         "isPs5" in projection && projection.isPs5
-          ? createElement(PlayStationTrophyBanner, { platform: "ps5", projection, surface: "overlay" }) : null);
+          ? createElement(PlayStationTrophyBanner, { platform: "ps5", projection, surface: "overlay", ...(steamDetails === undefined ? {} : { steamDetails }) }) : null);
     }
     if (provider === "gog") return projection !== undefined && "model" in projection
-      ? createElement(GogAchievementsStyle, { model: projection.model, surface: "overlay",
-          steamDetails: readNativeAchievementHeroSteamDetails(runtime, appId) }) : renderGogSyncHint();
+      ? createElement(GogAchievementsStyle, { model: projection.model, surface: "overlay", steamDetails }) : renderGogSyncHint();
     if (projection === undefined) return null;
     if ("provider" in projection) {
       return createElement(XboxNetworkAchievementsStyle, {
-        projection, surface: "overlay",
+        projection, surface: "overlay", steamDetails,
         standardSummary: projection.gamerscore === undefined ? undefined : renderXboxNetworkScore(projection.gamerscore),
       });
     }
     if ("gamerscore" in projection) {
       return createElement(XeniaAchievementsStyle, {
-        projection, surface: "overlay",
+        projection, surface: "overlay", ...(steamDetails === undefined ? {} : { steamDetails }),
         readProjection: () => {
           const current = readProjection();
           return current !== undefined && "gamerscore" in current && !("provider" in current) ? current : undefined;
@@ -1095,11 +1156,11 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     if ("model" in projection) {
       const provider = runningAchievements.get(appId)?.local?.provider;
       const platform = provider === "rpcs3" ? "ps3" : provider === "shadps4" ? "ps4" : undefined;
-      return platform === undefined ? null : createElement(PlayStationTrophyBanner, { platform, projection, surface: "overlay" });
+      return platform === undefined ? null : createElement(PlayStationTrophyBanner, { platform, projection, surface: "overlay", ...(steamDetails === undefined ? {} : { steamDetails }) });
     }
     const theme = findNativeRaConsoleTheme(projection);
     return theme === undefined ? null : createElement(theme.Summary, {
-      projection, model: modelForProjection(projection), surface: "overlay",
+      projection, model: modelForProjection(projection), surface: "overlay", steamDetails,
     });
   }
 
@@ -1919,6 +1980,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     return { viewer, provider: shortcut.provider };
   }, () => emulatorToasts.size > 0);
 
+  const stopSteamAchievementToasts = startDeckySteamAchievementToasts(currentSteamViewer);
   const unsubscribeToastMode = subscribeDeckySettings(() => {
     toastLaunchConfig.settingsChanged();
     const settings = readDeckySettings();
@@ -2538,6 +2600,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       () => unsubscribeXbox?.(),
       () => unsubscribeXboxAccount?.(),
       unsubscribeToastMode,
+      stopSteamAchievementToasts,
       () => toastLaunchConfig.dispose(),
       ...Array.from(emulatorToasts.values(), entry => () => entry.stop?.()),
       () => nativeHistory?.removeEventListener("currententrychange", onNativeHistoryEntryChanged),

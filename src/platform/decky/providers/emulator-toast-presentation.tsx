@@ -4,7 +4,10 @@ import { callDeckyBackendMethod } from "../decky-backend-bridge";
 import { nativeSteamText } from "../native-localization";
 import { emulatorToastDurationMs, emulatorToastGapMs, placeEmulatorToast, silentSteamToastType } from "./emulator-achievement-toast";
 
+export type AchievementToastSource = EmulatorToastConsole | "steam";
+
 const layouts = {
+  steam: { width: 344, position: "bottom-right", leftInset: "20px", rightInset: "20px" },
   xenia: { width: 420, position: "bottom-center", leftInset: "16px", rightInset: "16px" },
   // The left-aligned Steam notification window adds 20 CSS px before the card.
   rpcs3: { width: 328, position: "top-right", leftInset: "calc(5vw - 20px)", rightInset: "5vw" },
@@ -14,7 +17,7 @@ const layouts = {
 const sizeScales = { small: .82, medium: 1, large: 1.18 } as const;
 
 export function getEmulatorToastLayout(
-  platform: EmulatorToastConsole, settings: Pick<EmulatorToastPreferences, "position" | "size">, source = platform,
+  platform: AchievementToastSource, settings: Pick<EmulatorToastPreferences, "position" | "size">, source = platform,
 ) {
   const { width, leftInset, rightInset } = layouts[platform];
   const position = settings.position === "default" ? layouts[source].position : settings.position;
@@ -37,10 +40,10 @@ export function getEmulatorToastLayout(
   };
 }
 
-type ToastSound = "steam" | "chime" | "completion-chime" | "silent" | { readonly audio: string };
+export type ToastSound = "steam" | "chime" | "completion-chime" | "silent" | { readonly audio: string };
 const audioUri = /^data:audio\/(?:mpeg|wav|ogg);base64,[A-Za-z0-9+/]+={0,2}$/u;
 
-async function loadClip(method: string, ...args: (string | boolean)[]): Promise<{ readonly audio: string } | undefined> {
+export async function loadClip(method: string, ...args: (string | boolean)[]): Promise<{ readonly audio: string } | undefined> {
   const audio = await callDeckyBackendMethod<unknown>(method, ...args).catch(() => undefined);
   return typeof audio === "string" && audio.length <= 1_398_140 && audioUri.test(audio) ? { audio } : undefined;
 }

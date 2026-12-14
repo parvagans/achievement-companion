@@ -3,6 +3,7 @@ import test from "node:test";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { getDeckyCompactParentDestination } from "../src/platform/decky/decky-compact-navigation";
+import { getXeniaProviderGamerscore, parseLocalEmulatorProviderResult } from "../src/providers/local-emulators/profile";
 import { loadLocalComponent } from "./helpers/render-decky-component";
 
 const profileId = "a".repeat(64);
@@ -44,27 +45,25 @@ function providerHarness() {
 }
 
 test("Xenia validates unique local titles and sums earned Gamerscore", () => {
-  const { provider } = providerHarness();
-  assert.deepEqual(provider.parseXeniaProviderResult(ready), ready);
-  assert.deepEqual(provider.getXeniaProviderGamerscore([game, { ...game, earned: 25 }]), { earned: 145, total: 400 });
+  assert.deepEqual(parseLocalEmulatorProviderResult("xenia", ready), ready);
+  assert.deepEqual(getXeniaProviderGamerscore([game, { ...game, earned: 25 }]), { earned: 145, total: 400 });
   for (const invalid of [
     { ...ready, games: [game, game] },
     { ...ready, games: [{ ...game, earned: 201 }] },
     { ...ready, profileId: "Xenia directory" },
   ]) {
-    assert.deepEqual(provider.parseXeniaProviderResult(invalid), { status: "unavailable" });
+    assert.deepEqual(parseLocalEmulatorProviderResult("xenia", invalid), { status: "unavailable" });
   }
 });
 
 test("only verified emulator shortcut IDs can make a game row navigable", () => {
-  const { provider } = providerHarness();
   for (const [kind, entry] of [["xenia", game], ["rpcs3", ps3Game], ["shadps4", ps4Game]] as const) {
     for (const shortcutAppId of ["2147483648", "4294967295"]) {
       const linked = { ...ready, games: [{ ...entry, shortcutAppId }] };
-      assert.deepEqual(provider.parseLocalEmulatorProviderResult(kind, linked), linked);
+      assert.deepEqual(parseLocalEmulatorProviderResult(kind, linked), linked);
     }
     for (const shortcutAppId of [1, 2147483648, "0100000000", "2147483647", "4294967296", "4294967295 "]) {
-      assert.deepEqual(provider.parseLocalEmulatorProviderResult(kind, {
+      assert.deepEqual(parseLocalEmulatorProviderResult(kind, {
         ...ready, games: [{ ...entry, shortcutAppId }],
       }), { ...ready, games: [entry] });
     }
@@ -72,10 +71,9 @@ test("only verified emulator shortcut IDs can make a game row navigable", () => 
 });
 
 test("Xenia accepts a display name and local PNG while rejecting unsupported artwork and name formatting", () => {
-  const { provider } = providerHarness();
   const named = { ...ready, profiles: [{ ...ready.profiles[0], name: "Deck Player" }], games: [{ ...game, iconUrl }] };
-  assert.deepEqual(provider.parseXeniaProviderResult(named), named);
-  assert.deepEqual(provider.parseXeniaProviderResult({
+  assert.deepEqual(parseLocalEmulatorProviderResult("xenia", named), named);
+  assert.deepEqual(parseLocalEmulatorProviderResult("xenia", {
     ...ready, profiles: [{ ...ready.profiles[0], name: "Deck\u202ePlayer" }],
     games: [{ ...game, iconUrl: "file:///home/deck/icon.png" }],
   }), ready);
@@ -146,10 +144,10 @@ test("both PlayStation providers read and persist separately with validated trop
     assert.deepEqual(provider.useDeckyXeniaProvider(false).hiddenGames, []);
     assert.equal(storage.has(`ac-${kind}-provider-v1:${firstViewer}:hidden:${profileId}`), true);
 
-    assert.deepEqual(provider.parseLocalEmulatorProviderResult(kind, {
+    assert.deepEqual(parseLocalEmulatorProviderResult(kind, {
       ...result, games: [{ ...game, trophyCounts: { ...game.trophyCounts, bronze: 5 } }],
     }), { status: "unavailable" });
-    assert.deepEqual(provider.parseLocalEmulatorProviderResult(kind, { ...result, games: [game, game] }),
+    assert.deepEqual(parseLocalEmulatorProviderResult(kind, { ...result, games: [game, game] }),
       { status: "unavailable" });
   }
   assert.equal(provider.useDeckyLocalEmulatorProvider("rpcs3", false).onRestoreGame(ps4Game.titleId), false);
@@ -186,7 +184,7 @@ test("emulator views keep totals passive and expose actions only on the correct 
         return createElement("div", { role: props.role }, props.children as ReactNode);
       },
     },
-    "../../assets/achievement-badge/xbox-360-toast-sphere.png": "xbox-360.png",
+    "../../assets/achievement-badge/xbox-360-profile-sphere.png": "xbox-360.png",
     "../../assets/achievement-badge/ps3.svg": "ps3.svg",
     "../../assets/achievement-badge/ps4.svg": "ps4.svg",
     "../../decky-compact-cancel-bridge": {},
@@ -222,8 +220,6 @@ test("emulator views keep totals passive and expose actions only on the correct 
     },
     "../../decky-settings-dropdown": { DeckySettingsDropdown: (props: (typeof dropdowns)[number]) => { dropdowns.push(props); return null; } },
     "./provider-state": {
-      getXeniaProviderGamerscore: (games: readonly typeof game[]) => games.reduce(
-        (sum, entry) => ({ earned: sum.earned + entry.earned, total: sum.total + entry.total }), { earned: 0, total: 0 }),
       useDeckyLocalEmulatorProvider: () => state,
     },
   });

@@ -1,7 +1,8 @@
 import { Toggle } from "@decky/ui";
 import { useLayoutEffect, useSyncExternalStore, type ReactElement } from "react";
 import {
-  AttachedNativeAchievementHero, NATIVE_ACHIEVEMENT_HERO_CSS, NativeAchievementHero, NativeAchievementHeroPlaytime,
+  AttachedNativeAchievementHero, latestNativeHeroUnlock, NATIVE_ACHIEVEMENT_HERO_CSS, NativeAchievementHero,
+  NativeAchievementHeroLatest, NativeAchievementHeroPlaytime,
   type NativeAchievementHeroSteamDetails, type NativeAchievementHeroView,
 } from "../../decky-native-achievement-hero";
 import { NATIVE_ACHIEVEMENT_HERO_HOST_CSS, type NativeAchievementHeroSurface } from "../../decky-native-achievement-hero-host";
@@ -120,6 +121,7 @@ export function XboxNetworkHeroContent({ host, layout, hardware, projection, ste
     host.pane, () => model, "xboxNetworkScore", "acXboxNetworkRow", "acXboxNetworkScoreBadge",
   ), [host.pane, model, locale]);
   const { nAchieved, nTotal } = model;
+  const latest = layout === "expanded" ? latestNativeHeroUnlock([model]) : undefined;
   const number = (value: number) => formatNativeSteamNumber(value, locale);
   const shortcutArtwork = artworkUrl !== undefined && host.artwork?.startsWith("data:") ? undefined : host.artwork;
   return <NativeAchievementHero platform="xbox-network" layout={layout} hardware={hardware} title={host.title}
@@ -132,6 +134,7 @@ export function XboxNetworkHeroContent({ host, layout, hardware, projection, ste
       percent: formatNativeSteamPercent(nTotal > 0 ? nAchieved / nTotal : 0, locale),
     }}
     metadata={steamDetails?.totalMinutes !== undefined && <NativeAchievementHeroPlaytime {...steamDetails} />}
+    latest={latest && <NativeAchievementHeroLatest row={latest} label={t("latestAchievement", undefined, locale)} />}
     metrics={gamerscore !== undefined && <div data-ac-xbox-network-hero-score="">
       <strong>{number(gamerscore.earned)} G</strong>
       <span>/ {number(gamerscore.total)} G</span>

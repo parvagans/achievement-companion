@@ -1,21 +1,23 @@
 import type { ComponentProps } from "react";
-import { DeckyNetworkProfile, type NetworkProfileSource } from "../network-profile";
+import { getXboxNetworkProfileGamerscore, getXboxNetworkTitleSystems, xboxNetworkSystems,
+  type XboxNetworkTitleSystem,
+} from "../../../../providers/xbox-network/profile";
+import { DeckyNetworkProfile, type NetworkProfileReturn, type NetworkProfileSource } from "../network-profile";
 import {
   readHiddenXboxNetworkTitles, readSavedXboxNetworkProgress, readSavedXboxNetworkTitles, readXboxNetworkLinkedShortcuts,
   refreshXboxNetworkTitles, setXboxNetworkTitleHidden, subscribeXboxNetworkBinding,
   type XboxNetworkAccount, type XboxNetworkTitle,
 } from "./library";
-import { getXboxNetworkProfileGamerscore, getXboxNetworkTitleSystems, xboxNetworkSystems, type XboxNetworkSystem } from "./profile-model";
 import { XboxNetworkSymbol } from "./symbol";
 
-type XboxPlatform = Exclude<XboxNetworkSystem, "all">;
+export type XboxNetworkProfileReturn = NetworkProfileReturn<XboxNetworkTitleSystem>;
 
-const xboxSource: Omit<NetworkProfileSource<XboxNetworkTitle, XboxPlatform>, "getTotals"> = {
+const xboxSource: Omit<NetworkProfileSource<XboxNetworkTitle, XboxNetworkTitleSystem>, "getTotals"> = {
   kind: "xbox-network",
   label: "xboxNetworkProvider",
   loadGameError: "xboxNetworkLoadFailed",
   scoreSort: "gamerscore",
-  systems: xboxNetworkSystems.filter((system): system is XboxPlatform => system !== "all"),
+  systems: xboxNetworkSystems,
   systemLabels: {
     "xbox-360": "xboxNetworkSystem360", "xbox-one": "xboxNetworkSystemOne",
     "xbox-series": "xboxNetworkSystemSeries", pc: "xboxNetworkSystemPc", other: "xboxNetworkSystemOther",
@@ -41,7 +43,7 @@ const xboxSource: Omit<NetworkProfileSource<XboxNetworkTitle, XboxPlatform>, "ge
 };
 
 export function DeckyXboxNetworkProfile({ account, ...props }: Omit<
-  ComponentProps<typeof DeckyNetworkProfile<XboxNetworkTitle, XboxPlatform>>, "name" | "source" | "accountId"
+  ComponentProps<typeof DeckyNetworkProfile<XboxNetworkTitle, XboxNetworkTitleSystem>>, "name" | "source" | "accountId"
 > & { readonly account: XboxNetworkAccount }): JSX.Element {
   return <DeckyNetworkProfile profileIcon={<XboxNetworkSymbol size={32} />} {...props} accountId={account.id} name={account.gamertag} source={{
     ...xboxSource,

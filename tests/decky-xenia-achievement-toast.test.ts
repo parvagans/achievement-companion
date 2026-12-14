@@ -6,7 +6,7 @@ import { selectFullSetUnlock, selectTrophyCollectionCompletion } from "../src/pl
 import { trackPcsx2Completion, type Pcsx2Unlock } from "../src/platform/decky/providers/pcsx2/achievement-completion";
 import type { NativeRetroAchievementsProjection } from "../src/platform/decky/decky-native-retroachievements-projection";
 
-const logoUrl = new URL("../src/platform/decky/assets/achievement-badge/xbox-360-toast-sphere.png", import.meta.url).href;
+const logoUrl = new URL("../src/platform/decky/assets/achievement-badge/xbox-360-medallion.svg", import.meta.url).href;
 const ps2Mark = new URL("../src/platform/decky/assets/achievement-badge/ps2.svg", import.meta.url).href;
 const logoHook = registerHooks({ load(url, context, next) {
   if (url === logoUrl || url === ps2Mark) return {
@@ -111,8 +111,8 @@ test("the Decky notifier queues fresh unlocks and dismisses its active toast on 
       if (url.endsWith("/achievement-badge/ps2.svg")) {
         return { format: "module", source: 'export default "ps2-mark.svg"', shortCircuit: true };
       }
-      return url.endsWith("/xbox-360-toast-sphere.png")
-        ? { format: "module", source: 'export default "xbox-logo.png"', shortCircuit: true } : next(url, context);
+      return url.endsWith("/xbox-360-medallion.svg")
+        ? { format: "module", source: 'export default "xbox-360-medallion.svg"', shortCircuit: true } : next(url, context);
     } });
     mock.module("@decky/api", { exports: { toaster: { toast(data) {
       calls.push(data);

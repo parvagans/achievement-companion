@@ -12,7 +12,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     import { createContext, createElement } from "react";
     import { renderToStaticMarkup } from "react-dom/server";
 
-    const logoUrls = new Map(["gog.svg", "nintendo-64.svg", "nintendo-entertainment-system.svg", "playstation.svg", "ps2.svg", "ps3.svg", "ps4.svg", "ps5.svg", "super-nintendo.svg", "xbox-360-gamerscore-logo.png", "xbox-360-toast-sphere.png"].map(name => [
+    const logoUrls = new Map(["gog.svg", "game-boy-advance.svg", "nintendo-gamecube.svg", "nintendo-64.svg", "nintendo-entertainment-system.svg", "playstation.svg", "ps2.svg", "ps3.svg", "ps4.svg", "ps5.svg", "super-nintendo.svg", "xbox-360.svg", "xbox-360-medallion.svg", "xbox-360-profile-sphere.png", "xbox-360-gamerscore-logo.png"].map(name => [
       pathToFileURL(resolve("src/platform/decky/assets/achievement-badge", name)).href, name,
     ]));
     registerHooks({ load(url, context, next) {
@@ -284,7 +284,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     const achievement = {
       achievementId: "123", providerId: "retroachievements", gameId: "456",
       title: "RA achievement", description: "Earned in RA", badgeImageUrl: "ra-image",
-      isUnlocked: true, unlockedAt: 1_760_000_000_000, metrics: [],
+      isUnlocked: true, unlockedAt: 1_760_000_000_000, metrics: [{ key: "unlocked-count", value: "25" }],
     };
     const projections = new Map();
     const projectionFor = (appId) => {
@@ -292,11 +292,11 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       const projection = {
       status: "ready", appId: String(appId), raGameId: "456", title: "RA Game",
       mode: "both", achievements: [achievement, {
-        ...achievement, achievementId: "124", title: "Locked RA achievement", isUnlocked: false, unlockedAt: undefined,
+        ...achievement, achievementId: "124", title: "Locked RA achievement", isUnlocked: false, unlockedAt: undefined, metrics: [],
         badgeImageUrl: "https://i.retroachievements.org/Badge/201677.png",
       }, {
-        ...achievement, achievementId: "125", title: "Another locked RA achievement", isUnlocked: false, unlockedAt: undefined,
-      }], earned: 1, total: 3, detailSnapshot: { game: { status: "in-progress" } },
+        ...achievement, achievementId: "125", title: "Another locked RA achievement", isUnlocked: false, unlockedAt: undefined, metrics: [],
+      }], earned: 1, total: 3, totalPlayers: 100, detailSnapshot: { game: { status: "in-progress" } },
       communityStats: {
         totalPlayers: 100, masteredPlayers: 25, masteryPercent: 25,
         beatenHardcoreSamples: 40, medianBeatSeconds: 3600, medianMasterySeconds: 7200,
@@ -655,7 +655,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     const lockedArt = queryClient.getQueryData(schemaKey).groups[0].achievements.find(row => row.api_name === "ra:124");
     assert.equal(lockedArt.icon_achieved, "https://i.retroachievements.org/Badge/201677.png");
     assert.equal(lockedArt.icon_unachieved, "https://i.retroachievements.org/Badge/201677_lock.png");
-    assert.equal(Object.keys(personalStore.GetGlobalAchievements(shortcutId).data).length, 3);
+    assert.deepEqual(personalStore.GetGlobalAchievements(shortcutId).data, { "ra:123": 25 });
     assert.equal(queryClient.getQueryData(["achievements", 620, "schema"]), undefined);
     assert.equal(queryListeners.size, 1);
     queries.set(JSON.stringify(schemaKey), { groups: [] });

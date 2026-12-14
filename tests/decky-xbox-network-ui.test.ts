@@ -18,7 +18,10 @@ test("Graphite Green separates Xbox progress from Gamerscore and toggles indepen
     "@decky/ui": { Toggle: ({ value }: { value: boolean }) => createElement("button", { "aria-pressed": value }) },
   });
   const cover = "https://store-images.s-microsoft.com/image/game-cover";
-  const projection = { model: { nAchieved: 3, nTotal: 7 }, gamerscore: { earned: 1200, total: 1300 }, artworkUrl: cover };
+  const latest = { strID: "last", strName: "Latest unlock example", strDescription: "", strImage: "",
+    bAchieved: true, bHidden: false, rtUnlocked: 1700000000, flMinProgress: 0, flCurrentProgress: 0, flMaxProgress: 0 };
+  const projection = { model: { nAchieved: 3, nTotal: 7, vecHighlight: [latest], vecAchievedHidden: [], vecUnachieved: [] },
+    gamerscore: { earned: 1200, total: 1300 }, artworkUrl: cover };
   const props = { projection, standardSummary: createElement("div", null, "Native score") };
   const render = (surface: string) => renderToStaticMarkup(createElement(exports.XboxNetworkAchievementsStyle, { ...props, surface }));
 
@@ -36,6 +39,7 @@ test("Graphite Green separates Xbox progress from Gamerscore and toggles indepen
     assert.ok(renderHero("data:image/png;base64,abc").includes(`class="ac-native-hero-art" src="${cover}"`));
     assert.match(renderHero("https://steamloopback.host/customimages/1.png"), /class="ac-native-hero-art" src="https:\/\/steamloopback\.host\/customimages\/1\.png"/u);
     assert.doesNotMatch(hero, /xbox-360/u);
+    assert.equal(hero.includes("Latest unlock example"), layout === "expanded");
   }
   let toggle: ((value: boolean) => void) | undefined;
   assert.match(renderToStaticMarkup(exports.renderXboxNetworkStyleToggle((label: string, value: boolean, onChange: (value: boolean) => void) => {

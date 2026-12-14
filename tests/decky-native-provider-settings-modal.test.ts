@@ -344,6 +344,7 @@ function settingsHarness({ showFails = false } = {}) {
     "./decky-compact-dropdown-popup-guard": { useDeckyCompactDropdownPopupGuard: () => undefined },
     "./decky-settings": { useDeckySettings: () => DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS },
     "./decky-emulator-toast-settings": { DeckyEmulatorToastSettings: () => createElement("div", null, "Toast options") },
+    "./decky-steam-achievement-toast-settings": { DeckySteamAchievementToastSettings: () => createElement("div", null, "Steam toast options") },
     "./decky-appearance-settings-row": { DeckyAppearanceSettingsRow: Panel },
     "./decky-reset-appearance-button": { DeckyResetAppearanceButton: () => createElement("div", null, "Reset appearance") },
     "./decky-native-provider-menu-button": {},

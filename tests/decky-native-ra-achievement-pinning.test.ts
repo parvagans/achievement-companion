@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createContext, createElement, type ReactElement, type ReactNode } from "react";
+import { createContext, createElement, useContext, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { loadLocalComponent } from "./helpers/render-decky-component";
 
@@ -8,9 +8,9 @@ const MY_ROUTE = "/library/app/:appid/achievements/my";
 const initialProjection = { raGameId: "31" };
 
 function fixture({ install = true, allowRouteDiscovery = true, overlay = false, withSubsets = false, consoleStats = false, hiddenControl = false,
-  consoleProvider, showToolbarStats = true }: {
+  consoleProvider, showToolbarStats = true, globalStatsStorage = new Map<string, string>() }: {
   install?: boolean; allowRouteDiscovery?: boolean; overlay?: boolean; withSubsets?: boolean; consoleStats?: boolean;
-  hiddenControl?: boolean; consoleProvider?: string; showToolbarStats?: boolean;
+  hiddenControl?: boolean; consoleProvider?: string; showToolbarStats?: boolean; globalStatsStorage?: Map<string, string>;
 } = {}) {
   const calls: string[] = [];
   const rendered: Record<string, unknown>[] = [];
@@ -26,6 +26,14 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
   let accountRevision = 0;
   let markup = "";
   const routeContext = createContext(null);
+  const achievementContext = createContext({ showGlobalRate: false, setShowGlobalRate: (_enabled: boolean) => {} });
+  let changeGlobalStats: ((enabled: boolean) => void) | undefined;
+  const { exports: globalStats } = loadLocalComponent("src/platform/decky/decky-native-achievement-global-stats.ts", {
+    "./storage": {
+      readDeckyStorageText: (key: string) => globalStatsStorage.get(key),
+      writeDeckyStorageTextPreservingExisting: (key: string, value: string) => globalStatsStorage.set(key, value),
+    },
+  });
   const nativeToggle = () => calls.push("steam-toggle");
   const nativeWrite = () => calls.push("steam-pins");
   let stylePreference = "steam";
@@ -68,6 +76,8 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
 
   function Toolbar({ setShowGlobalRate }: { setTypeFilter: () => void; setShowGlobalRate: () => void }) {
     const localized = "#Achievements_Toolbar_ShowGlobalStats";
+    const stats = useContext(achievementContext);
+    changeGlobalStats = stats.setShowGlobalRate;
     function Group({ children, minWidth }: { children?: ReactNode; minWidth?: string }) {
       return createElement("div", minWidth === undefined ? null : { "data-fixture-toolbar-left": "" }, children);
     }
@@ -79,7 +89,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
       createElement(Group, { key: "left", minWidth: "max-content" }, [
         showToolbarStats && createElement(Group, { key: "stats" }, [
           createElement("span", { key: "label" }, localized),
-          createElement(Toggle, { key: "toggle", value: false, onChange: setShowGlobalRate }),
+          createElement(Toggle, { key: "toggle", value: stats.showGlobalRate, onChange: stats.setShowGlobalRate ?? setShowGlobalRate }),
         ]),
         createElement("button", { key: "pins" }, "Pin Achievements"),
       ]),
@@ -90,10 +100,15 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
   function Panel(props: Record<string, unknown>) {
     if (props === undefined) return null;
     rendered.push(props);
-    return createElement("div", null, [
+    return createElement(achievementContext.Provider, {
+      value: {
+        appid: props["appid"], targetsteamid: props["targetsteamid"],
+        showGlobalRate: false, setShowGlobalRate: nativeToggle, setRevealedAchievements() {},
+      } as { showGlobalRate: boolean; setShowGlobalRate: (enabled: boolean) => void },
+    }, createElement("div", null, [
       props["headerContent"] === undefined ? null : createElement("header", { key: "header" }, props["headerContent"] as ReactNode),
       consoleStats ? createElement(Toolbar, { key: "toolbar", setTypeFilter: () => {}, setShowGlobalRate: () => {} }) : null,
-    ]);
+    ]));
   }
 
   class Route {
@@ -130,6 +145,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
         return { unpatch: () => { prototype[property] = original; } };
       },
     },
+    "./decky-native-achievement-global-stats": globalStats,
     "./decky-native-achievement-actions": loadLocalComponent("src/platform/decky/decky-native-achievement-actions.tsx").exports,
     "./decky-game-overview-preferences": {
       useSavedPinnedAchievements: () => ({ pins: pinsFor("retroachievements", account) }),
@@ -154,13 +170,20 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
   const patch = install ? (overlay ? exports.installNativeRaOverlayAchievementPinning : exports.installNativeRaAchievementPinning)({
     isShortcut: (appId: number) => appId === 7 || appId === 8 && consoleProvider !== undefined,
     readAccountRevision: () => accountRevision,
-    hideGlobalStats: (appId: number, viewer: string) => consoleStats && viewer === "current"
-      && (overlay ? appId === 8 && consoleProvider === "gog" : [8, 9, 10, 11, 12, 13, 14, 15].includes(appId)),
-    globalStatsReplacements: [
-      { appliesTo: (appId: number) => appId === 8 || appId === 11, render: renderXeniaBladesToggle },
-      { appliesTo: (appId: number) => appId === 12 || appId === 13, render: renderRpcs3StyleToggle },
-      { appliesTo: (appId: number) => appId === 14 || appId === 15, render: renderShadPs4StyleToggle },
-      { appliesTo: (appId: number, viewer: string) => appId === 16 && viewer === "current", render: renderPs5StyleToggle, keepGlobalStats: true },
+    readGlobalStatsSystem: (appId: number, viewer: string) => {
+      if (!consoleStats || viewer !== "current") return undefined;
+      if (appId === 7) return "retroachievements:n64";
+      if (appId === 17) return "retroachievements:snes";
+      if (appId === 16) return "psn:PS5";
+      if (appId === 18) return "xbox-network:xbox-one";
+      if (overlay ? appId === 8 && consoleProvider === "gog" : [8, 9, 10, 11, 12, 13, 14, 15].includes(appId)) return null;
+      return undefined;
+    },
+    consoleStyles: [
+      { appliesTo: (appId: number, viewer: string) => viewer === "current" && [8, 11].includes(appId), render: renderXeniaBladesToggle },
+      { appliesTo: (appId: number, viewer: string) => viewer === "current" && [12, 13].includes(appId), render: renderRpcs3StyleToggle },
+      { appliesTo: (appId: number, viewer: string) => viewer === "current" && [14, 15].includes(appId), render: renderShadPs4StyleToggle },
+      { appliesTo: (appId: number, viewer: string) => appId === 16 && viewer === "current", render: renderPs5StyleToggle },
     ],
     readProjection: (appId: number, viewer: string) => appId === 7 && viewer === "current" ? projection : undefined,
     readConsoleModel: (appId: number, viewer: string) => appId === 8 && viewer === "current" && consoleProvider !== undefined ? consoleModel : undefined,
@@ -195,6 +218,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
 
   return {
     calls, render, patch, nativeWrite, nativeToggle, markup: () => markup,
+    changeGlobalStats: (value: boolean) => changeGlobalStats?.(value),
     changeToolbarToggle: (value: boolean) => changeToolbarToggle?.(value),
     stylePreference: () => stylePreference,
     externalPin: (id: string | undefined) => { if (id === undefined) storedPins.delete(account + ":31"); else storedPins.set(account + ":31", [id]); },
@@ -280,14 +304,14 @@ test("emulator and PSN lists keep native pin controls and save independent pins"
   }
 });
 
-test("the native library opens empty RA pin editors closed without changing Steam's setting", () => {
+test("the library and overlay open empty RA pin editors closed without changing Steam's setting", () => {
   const f = fixture();
   f.externalPin(undefined);
   assert.equal(f.render()["showPinning"], false);
   assert.deepEqual(f.calls, []);
   const inGame = fixture({ overlay: true });
   inGame.externalPin(undefined);
-  assert.equal(inGame.render()["showPinning"], true);
+  assert.equal(inGame.render()["showPinning"], false);
 });
 
 test("native subset pins use the child game's scope and preserve the base and sibling pins", () => {
@@ -393,6 +417,30 @@ test("the GOG overlay removes only its Global Stats control", () => {
       assert.equal(f.markup().includes("#Achievements_Toolbar_ShowGlobalStats"), showToolbarStats);
     }
   }
+});
+
+test("global stats default on per system and persist between the library and overlay", () => {
+  const globalStatsStorage = new Map<string, string>();
+  const library = fixture({ consoleStats: true, globalStatsStorage });
+  for (const appId of [7, 16, 17, 18]) {
+    library.render({ appId });
+    assert.match(library.markup(), /#Achievements_Toolbar_ShowGlobalStats<\/span><button role="switch" aria-checked="true"/u);
+  }
+  library.render({ appId: 7 });
+  library.changeGlobalStats(false);
+  assert.deepEqual(library.calls, []);
+  const overlay = fixture({ overlay: true, consoleStats: true, globalStatsStorage });
+  overlay.render({ appId: 7 });
+  assert.match(overlay.markup(), /ShowGlobalStats<\/span><button role="switch" aria-checked="false"/u);
+  for (const appId of [16, 17, 18]) {
+    overlay.render({ appId });
+    assert.match(overlay.markup(), /ShowGlobalStats<\/span><button role="switch" aria-checked="true"/u);
+  }
+  overlay.render({ appId: 7 });
+  overlay.changeGlobalStats(true);
+  assert.equal(globalStatsStorage.get("ac-native-achievement-global-stats:current:retroachievements:n64"), "on");
+  library.render({ appId: 7, viewer: "other" });
+  assert.match(library.markup(), /ShowGlobalStats<\/span><button role="switch" aria-checked="false"/u);
 });
 
 test("PS5 style sits alongside the original stats and pin controls", () => {
