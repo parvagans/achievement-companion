@@ -137,7 +137,7 @@ Choose **English, German, Spanish, Polish, or Russian** under **Plugin Settings 
 2. Install Achievement Companion through [Decky Extended Plugins](https://decky-extended-plugins.beallio.com/) if it is configured. For a manual install, download the ZIP from [GitHub Releases](https://github.com/parvagans/achievement-companion/releases/latest), enable **Developer Mode** in Decky’s settings, then choose **Developer → Browse for ZIP file**.
 3. Open Achievement Companion in Quick Access and select **Add provider**. For RetroAchievements, enter your username and the Web API key from **Keys** in your account settings. For Steam, enter a Steam Web API key and, if account detection needs it, your SteamID64. Local RPCS3, shadPS4, and Xenia Canary progress reads use your emulator profile. [RetroAchievements Web API key setup](https://api-docs.retroachievements.org/getting-started.html#get-your-web-api-key)
 
-Decky Loader manages updates for Store installations.
+Decky Loader manages updates for Store installations. The `0.x` branch publishes the GitHub builds and provides their automatic updates. The `main` branch is the source for Decky Store submissions.
 
 ## Discussions and guides
 
