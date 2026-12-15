@@ -23,7 +23,7 @@ Achievement Companion is a Decky Loader plugin for Steam Deck, Steam Machine, an
 
 ## Native Steam integration
 
-Version 0.48.0 adds custom Steam achievement notifications, Game Boy Advance and GameCube styles, and themed global rarity badges. [What’s new in 0.48.0](docs/release-notes/0.48.0.md)
+Version 0.48.1 adds custom Steam achievement notifications, Game Boy Advance and GameCube styles, and themed global rarity badges. [What’s new in 0.48.1](docs/release-notes/0.48.1.md)
 
 | Source | What you can see in Steam | Setup |
 | --- | --- | --- |
@@ -35,19 +35,6 @@ Version 0.48.0 adds custom Steam achievement notifications, Game Boy Advance and
 | Xbox Network | Linked achievements, artwork, unlock dates, and Gamerscore | [Connect OpenXBL and link a shortcut](#xbox-network-and-playstation-network) |
 | GOG via Heroic | Synced achievements and unlock dates from Heroic’s local cache | [Add a GOG game to Steam through Heroic](#gog-via-heroic) |
 
-<table>
-  <tr><th>RetroAchievements · StarCraft 64</th><th>PS3 style · The Last of Us</th></tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/readme/native-ra-starcraft-64.png" alt="Steam My Achievements for StarCraft 64 in N64 style with 69 of 76 RetroAchievements unlocked in Hardcore mode"></td>
-    <td width="50%"><img src="docs/screenshots/readme/native-rpcs3-the-last-of-us-hidden.png" alt="Steam My Achievements for The Last of Us showing PS3 trophy grades and the progress bar"></td>
-  </tr>
-  <tr><th>PS4 style · Bloodborne</th><th>Xbox 360 Blades · Geometry Wars: Retro Evolved 2</th></tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/readme/native-shadps4-bloodborne-hidden.png" alt="Steam My Achievements for Bloodborne showing PS4 trophy progress and trophy sets"></td>
-    <td width="50%"><img src="docs/screenshots/readme/native-xenia-geometry-wars-2.png" alt="Steam My Achievements for Geometry Wars: Retro Evolved 2 in Xbox 360 Blades style with four earned achievements and 70 of 200 Gamerscore from a local Xenia profile"></td>
-  </tr>
-</table>
-
 - Open **My Achievements** from a game’s library page, or press **STEAM → Achievements** while a supported shortcut is running. Select an individual unlock from **Activity** or **Up Next** to jump to its row. Press **B** to return to the game page.
 - Choose a console style in **My Achievements**, or use Steam’s standard appearance. Supported styles include PS1, PS2, PS3, PS4, PS5, Xbox 360 Blades, NES, SNES, N64, Game Boy Advance, and GameCube. Open **Plugin Settings → Theme → Achievement Layout** to choose **Automatic**, **Compact**, or **Expanded**. Automatic adapts to the available space in both the library and the in-game overlay.
 - Use **Pin Achievements** to save multiple targets in supported games. Where available, **Hidden** reveals all hidden rows. With the switch off, press **A** on a hidden row to reveal it individually.
@@ -58,18 +45,16 @@ Version 0.48.0 adds custom Steam achievement notifications, Game Boy Advance and
 ### PlayStation Network trophies
 
 1. Open **Add provider → PlayStation → Sign in to PlayStation** in Quick Access. Complete Sony’s sign-in in Steam’s browser and return to Quick Access.
-2. On a PlayStation Remote Play shortcut’s library page, select the PlayStation logo beside **Play** and confirm the title and platform from your trophy history. For a custom launcher, name the shortcut `PSN - Game name` before linking it.
+2. On an Asobi, chiaki-ng, or PXPlay shortcut’s library page, select the PlayStation logo beside **Play** and confirm the title and platform from your trophy history. For a custom launcher, name the shortcut `PSN - Game name` before linking it.
 3. Open **My Achievements** or the in-game **STEAM → Achievements** panel. Confirmed PS5 titles also offer **PS5 style**, which puts tracked progress along the bottom of the trophy row.
 
-Saved trophies remain available after sleep or restart. Achievement Companion checks for newly synced trophies while the list is open. Use **Refresh trophies** to check on demand or **Disconnect PlayStation account** to remove the saved session and links for your Steam profile. [PS5 trophy progress in My Achievements](docs/screenshots/readme/native-psn-trophy-progress.png)
+Saved trophies remain available after sleep or restart. Achievement Companion checks for newly synced trophies while the list is open. Use **Refresh trophies** to check on demand or **Disconnect PlayStation account** to remove the saved session and links for your Steam profile.
 
 ### GOG via Heroic
 
 Sign in to GOG in **Heroic Games Launcher 2.21 or newer**, enable **Comet**, then install a GOG game with achievements and use its **Add to Steam** action. Open the game’s **Achievements** tab in Heroic once to populate the local cache. [Heroic’s Steam Deck guide](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/wiki/Steam-Deck)
 
 **GOG** appears in Quick Access when Steam has a matching shortcut. Open **My Achievements** from a game row or its GOG badge on the Steam game page, or use **STEAM → Achievements** in-game. Both achievement views offer an optional violet GOG style. AC reads Heroic’s local cache after a restart. New unlocks appear after Heroic refreshes the cache, typically when you exit the game. [Heroic’s achievement cache](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/pull/5208)
-
-[GOG Home](docs/screenshots/0.47.0/qam-gog-home.png) · [DOOM My Achievements](docs/screenshots/0.47.0/native-gog-doom-achievements.png) · [Batman: Arkham City My Achievements](docs/screenshots/0.47.0/native-gog-batman-achievements.png)
 
 ### Local console trophies and achievements
 
@@ -82,8 +67,6 @@ Open **Add provider** in Quick Access and enable **Xenia**, **RPCS3**, or **shad
 - Press **A** on a game with a verified Steam shortcut to open native **My Achievements**. Quick Access shows a loading indicator while the list opens. Press **B** to return to the same game row and scroll position. Press **X** to hide a game from the provider breakdown and totals, or use **Restore hidden game** in that emulator’s **Provider Settings**.
 
 For supported PCSX2 and RPCS3 physical discs, create a separate Steam shortcut for each game with the optical drive path in its launch options. Insert the disc, choose **Disc Match** beside **Play**, and save the verified match. **My Achievements** stays available from the library after you eject the disc. Insert the matching disc before launching to check achievements in-game. PCSX2 uses your RetroAchievements account for achievement progress.
-
-Disc Match on Steam Deck · [Disc Match button](docs/screenshots/readme/disc-match-play-row.png) · [Save Match dialog](docs/screenshots/readme/disc-match-confirmation.png) · [My Achievements](docs/screenshots/readme/native-rpcs3-the-last-of-us-hidden.png)
 
 ## Steam achievement notifications
 
@@ -98,21 +81,9 @@ Open **Plugin Settings → Notifications → Emulators**. **Off** leaves notific
 - AC toast can mute emulator notifications for supported configurations. Enable **Mute shadPS4 popups** for shadPS4’s shared notification switch. For **Steam toast**, turn off the emulator’s own popups and unlock sounds.
 - To use local audio as **Console default**, place your own MP3 in Achievement Companion’s Decky settings folder. Use `ps3-trophy-sound-effect.mp3` for PS3, `ps4-trophy-sound-effect.mp3` for PS4, or `xbox-360-unlock.mp3` for Xbox 360. PS4 can use the PS3 sound if its own file is unavailable. [Xbox Wire’s personal-use Xbox 360 chime](https://news.xbox.com/en-us/2011/10/07/download-the-achievement-unlocked-sound/)
 
-<a href="docs/screenshots/readme/native-xenia-mw2-toast.png"><img src="docs/screenshots/readme/native-xenia-mw2-toast.png" alt="Xbox 360 toast showing the green trophy, four-segment player ring, and Back in the Saddle for 15 Gamerscore in Modern Warfare 2" width="640"></a>
-
-In-game toast previews · [PS2, Ghost Recon 2](docs/screenshots/0.45.0/ps2-ghost-recon-2-toast.png) · [PS3, The Last of Us](docs/screenshots/0.45.0/ps3-the-last-of-us-toast.png) · [PS4, Bloodborne](docs/screenshots/0.45.0/ps4-bloodborne-toast.png)
+[PS3 trophy notification on Steam Deck](docs/screenshots/0.45.0/ps3-the-last-of-us-toast.png)
 
 ## Quick Access Menu
-
-<table>
-  <tr><th>Steam Home</th><th>RetroAchievements Home</th></tr>
-  <tr>
-    <td width="50%"><a href="docs/screenshots/readme/qam-steam-home.png"><img src="docs/screenshots/readme/qam-steam-home.png" alt="Steam Quick Access Home with Halls of Torment and a pinned achievement on Steam Deck"></a></td>
-    <td width="50%"><a href="docs/screenshots/readme/qam-retroachievements-home.png"><img src="docs/screenshots/readme/qam-retroachievements-home.png" alt="RetroAchievements Quick Access Home with 3D Pinball: Space Cadet and a Master-goal recommendation on Steam Deck"></a></td>
-  </tr>
-</table>
-
-[RetroAchievements Game overview on Steam Deck](docs/screenshots/readme/qam-retroachievements-game.png)
 
 ### Xbox Network and PlayStation Network
 
@@ -120,10 +91,6 @@ In-game toast previews · [PS2, Ghost Recon 2](docs/screenshots/0.45.0/ps2-ghost
 - **PlayStation Network** shows your online ID, tracked games, and Bronze, Silver, Gold, and Platinum totals from your existing PlayStation connection. Open **Add provider → PlayStation** to connect. Use the PlayStation button beside **Play** to link a non-Steam game to its trophy set.
 - Both Home screens open in **Recently Played** order and keep saved progress available offline. Use **Sort and filter** to change the order or narrow the list. A shared achievement set can appear under each platform reported for the title.
 - Press **A** on a linked title to open **My Achievements**. **B** returns to the same game and scroll position. Press **Y** to go to the top, or **X** to hide a game from the profile and totals. Restore it from that provider’s **Settings**.
-
-[Xbox Network Home](docs/screenshots/0.47.0/qam-xbox-network-home.png) · [PlayStation Network Home](docs/screenshots/0.47.0/qam-playstation-network-home.png) · [Modern Warfare II in Xbox style](docs/screenshots/0.47.0/native-xbox-network-mw2.png)
-
-Local emulator providers on Steam Deck · [Xenia Gamerscore](docs/screenshots/readme/qam-xenia-gamerscore.png) · [RPCS3 trophies](docs/screenshots/readme/qam-rpcs3-trophies.png) · [shadPS4 trophies](docs/screenshots/readme/qam-shadps4-trophies.png)
 
 Use **Provider Settings → Provider order** to rearrange the providers on the Quick Access menu.
 
