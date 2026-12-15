@@ -1453,6 +1453,30 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
         assert.equal(readPlayBarXboxMatch(unrelatedId), undefined, "unrelated shortcuts never offer an Xbox match");
         assert.equal(readPlayBarPsnMatch(unrelatedId), undefined, "unrelated shortcuts never offer a PSN match");
       }
+      unrelated.display_name = "Recently added Asobi game";
+      const asobiDetails = { unAppID: unrelatedId, strShortcutExe: '"/home/deck/Steam/steamapps/common/Asobi/asobideck"' };
+      appDetails.delete(unrelatedId);
+      unrelatedPage.GetSections(unrelated, asobiDetails);
+      assert.equal(readPlayBarPsnMatch(unrelatedId)?.title, unrelated.display_name, "new Asobi shortcuts work before the store has details");
+      assert.equal(readPlayBarXboxMatch(unrelatedId), undefined);
+      unrelated.display_name = "Recently added Xbox game";
+      const xboxDetails = { unAppID: unrelatedId, strShortcutExe: '"/usr/bin/steam"',
+        strShortcutLaunchOptions: "-applaunch 2693120" };
+      unrelatedPage.GetSections(unrelated, xboxDetails);
+      assert.equal(readPlayBarXboxMatch(unrelatedId)?.title, unrelated.display_name, "new XBPlay shortcuts work before the store has details");
+      assert.equal(readPlayBarPsnMatch(unrelatedId), undefined);
+
+      const loadingDetails = { unAppID: unrelatedId, strShortcutExe: '/usr/bin/steam' };
+      unrelatedPage.GetSections(unrelated, loadingDetails);
+      assert.equal(readPlayBarXboxMatch(unrelatedId), undefined, "a generic launcher is unclassified before its options load");
+      appDetails.set(unrelatedId, { ...loadingDetails, strShortcutLaunchOptions: '-applaunch 2693120' });
+      unrelatedPage.GetSections(unrelated, loadingDetails);
+      assert.equal(readPlayBarXboxMatch(unrelatedId)?.appId, unrelatedId, "store hydration supplies missing launch options");
+      unrelatedPage.GetSections(unrelated, { ...loadingDetails, strShortcutExe: '/usr/bin/editor' });
+      assert.equal(readPlayBarXboxMatch(unrelatedId), undefined, "a changed target never borrows launch options from the old target");
+      unrelatedPage.GetSections(unrelated, { ...loadingDetails, strShortcutLaunchOptions: '' });
+      assert.equal(readPlayBarXboxMatch(unrelatedId), undefined, "cleared options take precedence over a stale store entry");
+
       const psnRemote = { unAppID: unrelatedId, strShortcutExe: '"flatpak"',
         strShortcutLaunchOptions: "run io.github.streetpea.Chiaki4deck" };
       appDetails.set(unrelatedId, psnRemote);
