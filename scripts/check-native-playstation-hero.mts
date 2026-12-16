@@ -84,6 +84,14 @@ for (const locale of ["en", "pl", "de"] as const) {
     "./native-localization": local,
     "./decky-native-achievement-hero-sets": sets,
   });
+  const { exports: raControls } = loadLocalComponent(`${source}/decky-native-ra-achievement-controls.ts`);
+  const { exports: raSetProgressHero } = loadLocalComponent(`${source}/decky-native-ra-set-progress-hero.tsx`, {
+    "./native-localization": local,
+    "./decky-native-achievement-dates": { NativeAchievementUnlockTime: () => null },
+    "./decky-native-ra-achievement-controls": raControls,
+    "./decky-native-ra-achievement-hero": raHero,
+  });
+  const masteryFoil = { NATIVE_ACHIEVEMENT_MASTERY_FOIL_CSS: "", NativeAchievementMasteryFoil: () => null };
   const { exports: ps1 } = loadLocalComponent(`${source}/decky-native-ps1-achievements.tsx`, {
     "./native-localization": local,
     "./decky-native-achievement-hero-sets": sets,
@@ -104,9 +112,9 @@ for (const locale of ["en", "pl", "de"] as const) {
     "./decky-native-ra-achievement-hero": raHero,
     "./assets/achievement-badge/nintendo-64.svg": asset("nintendo-64.svg"),
     "./assets/achievement-badge/n64-controller.svg": asset("n64-controller.svg"),
-    "./assets/unlocked-lock.svg": "unlocked-lock.svg",
-    "./decky-native-n64-achievement-dates": { NativeAchievementUnlockTime: () => null },
-    "./decky-native-n64-mastery-foil": { NATIVE_N64_MASTERY_FOIL_CSS: "", NativeN64MasteryFoil: () => null },
+    "./assets/unlocked-lock.svg": `data:image/svg+xml;base64,${readFileSync(resolve(source, "assets/unlocked-lock.svg")).toString("base64")}`,
+    "./decky-native-achievement-mastery-foil": masteryFoil,
+    "./decky-native-ra-set-progress-hero": raSetProgressHero,
   });
   n64Css = n64.NATIVE_N64_HERO_STYLE;
   const { exports: nes } = loadLocalComponent(`${source}/decky-native-nes-achievements.tsx`, {
@@ -126,9 +134,12 @@ for (const locale of ["en", "pl", "de"] as const) {
   const { exports: nintendo } = loadLocalComponent(source + "/decky-native-nintendo-achievements.tsx", {
     "./assets/achievement-badge/game-boy-advance.svg": asset("game-boy-advance.svg"),
     "./assets/achievement-badge/nintendo-gamecube.svg": asset("nintendo-gamecube.svg"),
+    "./assets/unlocked-lock.svg": "unlocked-lock.svg",
     "./native-localization": local,
     "./decky-native-achievement-hero-sets": sets,
+    "./decky-native-achievement-mastery-foil": masteryFoil,
     "./decky-native-ra-achievement-hero": raHero,
+    "./decky-native-ra-set-progress-hero": raSetProgressHero,
   });
   nintendoCss = nintendo.NATIVE_NINTENDO_HERO_STYLE;
   const { exports: blades } = loadLocalComponent(`${source}/providers/xenia/achievements-style.tsx`, {

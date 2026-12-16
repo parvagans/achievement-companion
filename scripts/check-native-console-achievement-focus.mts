@@ -8,7 +8,7 @@ import { NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS } from "../src/platform/decky/deck
 import { NATIVE_CONSOLE_FOCUSED_ROW, NATIVE_CONSOLE_HIDDEN_RING } from "../src/platform/decky/decky-native-console-achievement-markers";
 import { NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS } from "../src/platform/decky/decky-native-playstation-list-style";
 import { NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS } from "../src/platform/decky/decky-native-achievement-hero";
-import { NATIVE_N64_ACHIEVEMENT_CONTROLS_CSS, n64AchievementControls } from "../src/platform/decky/decky-native-n64-achievement-controls";
+import { NATIVE_RA_ACHIEVEMENT_CONTROLS_CSS, NATIVE_RA_FILTER_FOCUS_CSS, raAchievementControls } from "../src/platform/decky/decky-native-ra-achievement-controls";
 import { loadLocalComponent } from "../tests/helpers/render-decky-component";
 
 const { exports: { NATIVE_ACHIEVEMENT_HERO_SET_CSS } } = loadLocalComponent(
@@ -19,12 +19,15 @@ const { exports: { NATIVE_NINTENDO_HERO_STYLE } } = loadLocalComponent(
   "src/platform/decky/decky-native-nintendo-achievements.tsx", {
     "./assets/achievement-badge/game-boy-advance.svg": "game-boy-advance.svg",
     "./assets/achievement-badge/nintendo-gamecube.svg": "nintendo-gamecube.svg",
+    "./assets/unlocked-lock.svg": "unlocked-lock.svg",
     "./decky-native-achievement-hero-sets": {}, "./decky-native-ra-achievement-hero": {},
+    "./decky-native-ra-set-progress-hero": {}, "./decky-native-achievement-mastery-foil": {},
   },
 );
 
 assert.doesNotMatch(NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS + NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS
-  + NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS + NATIVE_ACHIEVEMENT_HERO_SET_CSS + NATIVE_N64_ACHIEVEMENT_CONTROLS_CSS, /:has\(/u);
+  + NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS + NATIVE_ACHIEVEMENT_HERO_SET_CSS
+  + NATIVE_RA_ACHIEVEMENT_CONTROLS_CSS + NATIVE_RA_FILTER_FOCUS_CSS, /:has\(/u);
 
 // Check the shipped CSS in Chromium. Steam's input and virtualizer are tested on-device.
 const output = resolve(".tmp/native-console-achievement-focus");
@@ -68,9 +71,10 @@ ${NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS}
 ${rarityCss}
 ${NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS}
 ${NATIVE_NINTENDO_HERO_STYLE}
-${NATIVE_N64_ACHIEVEMENT_CONTROLS_CSS}
+${NATIVE_RA_ACHIEVEMENT_CONTROLS_CSS}
+${NATIVE_RA_FILTER_FOCUS_CSS}
 /* Steam's native wrapped Flex regions in the toolbar fixture. */
-[${n64AchievementControls.toolbar}], [${n64AchievementControls.switches}], [${n64AchievementControls.filters}] {
+[${raAchievementControls.toolbar}], [${raAchievementControls.switches}], [${raAchievementControls.filters}] {
   display: flex; flex-wrap: wrap;
 }
 </style><div id="GamepadUI_Full_Root"><main>${rows}
@@ -83,14 +87,18 @@ ${NATIVE_N64_ACHIEVEMENT_CONTROLS_CSS}
   <div>Native set header fixture <div data-fixture-progress style="--percent: 0.425;"></div></div>
   <span><svg><path fill="currentColor" d="M0 0H10V10H0Z"/></svg></span>
 </div>
-<div ${n64AchievementControls.toolbar}>
-  <div ${n64AchievementControls.switches}>
-    <div>Show Global Stats <div id="n64-toggle" role="switch" aria-checked="true"><i></i><i></i></div></div>
+<div ${raAchievementControls.toolbar}>
+  <div ${raAchievementControls.switches}>
+    <div>Show Global Stats <div id="toolbar-toggle" role="switch" aria-checked="true"><i></i><i></i></div></div>
   </div>
-  <div ${n64AchievementControls.filters}><div role="combobox" tabindex="0">All Sets (3)</div></div>
-  <div ${n64AchievementControls.search}><div><input type="text" placeholder="Search"></div></div>
+  <div ${raAchievementControls.filters}><div role="combobox" tabindex="0">All Sets (3)</div></div>
+  <div ${raAchievementControls.search}><div><input type="text" placeholder="Search"></div></div>
 </div>
-</main><div id="portal-ring"></div></div><pre id="result"></pre><script>
+</main><div id="portal-ring"></div>
+<div role="listbox" id="ported-options">
+  <div role="option" aria-selected="true">Base Game</div>
+  <div role="option" aria-selected="false" data-focused="true">Bonus Challenges</div>
+</div></div><pre id="result"></pre><script>
 const page = document.querySelector('main');
 const [earned, locked, hidden] = page.querySelectorAll('[data-tableindex]');
 const pin = locked.querySelector('button');
@@ -232,21 +240,34 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
 }
 check(surfaces.size === 11, 'eleven distinct painted surfaces');
 check(setSurfaces.size === 10 && setFills.size === 10 && !setFills.has('none'), 'distinct set surfaces and progress');
-const cartridgeToggle = page.querySelector('#n64-toggle');
-const cartridgeFilter = page.querySelector('[role="combobox"]');
-const cartridgeSearch = page.querySelector('input[type="text"]');
-for (const layout of ['compact', 'expanded']) {
-  page.dataset.acConsoleAchievementPage = 'n64';
-  page.dataset.acNativeAchievementLayout = layout;
-  check(paint(cartridgeToggle.firstElementChild).includes('rgb(120, 201, 137)'), 'N64: green enabled switch ' + layout);
-  check(paint(cartridgeFilter) !== 'none', 'N64: recessed filter trigger ' + layout);
-  check(color(cartridgeSearch.parentElement) === 'rgb(25, 27, 29)', 'N64: recessed search field ' + layout);
-  check(cartridgeSearch.getBoundingClientRect().right <= page.getBoundingClientRect().right, 'N64: search remains inside pane ' + layout);
+const toolbarToggle = page.querySelector('#toolbar-toggle');
+const toolbarFilter = page.querySelector('[role="combobox"]');
+const toolbarSearch = page.querySelector('input[type="text"]');
+const [selectedOption, focusedOption] = document.querySelectorAll('#ported-options [role="option"]');
+for (const [theme, enabledSwitch, searchWell, portalFocus] of [
+  ['n64', 'rgb(120, 201, 137)', 'rgb(25, 27, 29)', 'rgb(141, 186, 255)'],
+  ['gamecube', 'rgb(184, 162, 246)', 'rgb(32, 24, 48)', 'rgb(211, 186, 255)'],
+]) {
+  page.dataset.acConsoleAchievementPage = theme;
+  toolbarToggle.setAttribute('aria-checked', 'true');
+  for (const layout of ['compact', 'expanded']) {
+    page.dataset.acNativeAchievementLayout = layout;
+    check(paint(toolbarToggle.firstElementChild).includes(enabledSwitch), theme + ': enabled switch ' + layout);
+    check(paint(toolbarFilter) !== 'none', theme + ': recessed filter trigger ' + layout);
+    check(color(toolbarSearch.parentElement) === searchWell, theme + ': recessed search field ' + layout);
+    check(toolbarSearch.getBoundingClientRect().right <= page.getBoundingClientRect().right, theme + ': search remains inside pane ' + layout);
+  }
+  toolbarToggle.setAttribute('aria-checked', 'false');
+  check(paint(toolbarToggle.firstElementChild) === 'none', theme + ': off switch has no themed fill');
+  for (const option of [selectedOption, focusedOption]) option.setAttribute('${raAchievementControls.option}', theme);
+  check(getComputedStyle(focusedOption).borderColor === portalFocus && color(selectedOption) !== color(focusedOption),
+    theme + ': portaled dropdown distinguishes controller focus from selection');
 }
-cartridgeToggle.setAttribute('aria-checked', 'false');
-check(paint(cartridgeToggle.firstElementChild) === 'none', 'N64: off switch has no green fill');
 delete page.dataset.acConsoleAchievementPage;
-check(paint(cartridgeFilter) === 'none', 'N64: filters restore native styling when disabled');
+check(paint(toolbarFilter) === 'none', 'filters restore native styling when disabled');
+for (const option of [selectedOption, focusedOption]) option.setAttribute('${raAchievementControls.option}', 'native');
+check(getComputedStyle(focusedOption).outlineStyle === 'solid' && getComputedStyle(selectedOption).outlineStyle === 'none',
+  'native portaled dropdown keeps controller focus when themes are disabled');
 document.getElementById('result').textContent = JSON.stringify({ reduced, failures });
 </script>`);
 

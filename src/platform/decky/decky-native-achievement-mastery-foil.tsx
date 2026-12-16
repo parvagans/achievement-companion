@@ -44,9 +44,9 @@ function readNativeCompletion(host: NativeAchievementHeroHost, classes: Completi
   return undefined;
 }
 
-export const NATIVE_N64_MASTERY_FOIL_CSS = `
-[data-ac-native-achievement-hero="n64"] .ac-native-hero-body { position: relative; isolation: isolate; }
-[data-ac-native-achievement-hero="n64"] .ac-native-hero-body > .ac-n64-mastery-foil {
+export const NATIVE_ACHIEVEMENT_MASTERY_FOIL_CSS = `
+:is([data-ac-native-achievement-hero="n64"], [data-ac-native-achievement-hero="gamecube"]) .ac-native-hero-body { position: relative; isolation: isolate; }
+:is([data-ac-native-achievement-hero="n64"], [data-ac-native-achievement-hero="gamecube"]) .ac-native-hero-body > .ac-native-mastery-foil {
   position: absolute;
   z-index: -1;
   inset: 1px;
@@ -55,11 +55,11 @@ export const NATIVE_N64_MASTERY_FOIL_CSS = `
   pointer-events: none;
   --completion-icon-opacity: .22;
 }
-.ac-n64-mastery-foil-native { width: 100%; height: 100%; }
-.ac-n64-mastery-foil.ac-n64-mastery-foil-static {
+.ac-native-mastery-foil-native { width: 100%; height: 100%; }
+.ac-native-mastery-foil.ac-native-mastery-foil-static {
   background: linear-gradient(104deg, #263d61, #40314e);
 }
-.ac-n64-mastery-foil-static-tiles {
+.ac-native-mastery-foil-static-tiles {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: .2em;
@@ -68,21 +68,21 @@ export const NATIVE_N64_MASTERY_FOIL_CSS = `
   opacity: .16;
   transform: rotate(-12deg);
 }
-.ac-n64-mastery-foil-static-tiles img {
+.ac-native-mastery-foil-static-tiles img {
   width: 100%;
   aspect-ratio: 1;
   object-fit: cover;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ac-n64-mastery-foil svg { animation: none !important; }
+  .ac-native-mastery-foil svg { animation: none !important; }
 }
 `;
 
-function NativeN64MasteryMaterial({ host, models }: {
+export function NativeAchievementMasteryFoil({ host, models }: {
   readonly host: NativeAchievementHeroHost;
   readonly models: readonly NativeSteamAchievements[];
 }): ReactElement {
-  const patternId = `ac-n64-earned-${useId().replace(/\W/gu, "")}`;
+  const patternId = `ac-ra-earned-${useId().replace(/\W/gu, "")}`;
   const classes = useMemo(() => {
     const runtime = globalThis as { DFL?: { findModule?: (match: (candidate: unknown) => boolean) => unknown } };
     const candidate = runtime.DFL?.findModule?.(isCompletionClasses);
@@ -94,14 +94,14 @@ function NativeN64MasteryMaterial({ host, models }: {
       .filter(row => row.bAchieved && row.strImage).map(row => row.strImage)))).slice(0, 12), [models]);
 
   if (source !== undefined && classes !== undefined) {
-    return <div className="ac-n64-mastery-foil" aria-hidden="true">{createElement(source.renderer, {
-      appid: source.appid, steamid: source.steamid, className: `ac-n64-mastery-foil-native ${classes.AllGroupsCompleted}`,
+    return <div className="ac-native-mastery-foil" aria-hidden="true">{createElement(source.renderer, {
+      appid: source.appid, steamid: source.steamid, className: `ac-native-mastery-foil-native ${classes.AllGroupsCompleted}`,
     })}</div>;
   }
 
   if (classes === undefined) {
-    return <div className="ac-n64-mastery-foil ac-n64-mastery-foil-static" aria-hidden="true">
-      <div className="ac-n64-mastery-foil-static-tiles">{icons.map(icon => <img key={icon} src={icon} alt="" decoding="async" />)}</div>
+    return <div className="ac-native-mastery-foil ac-native-mastery-foil-static" aria-hidden="true">
+      <div className="ac-native-mastery-foil-static-tiles">{icons.map(icon => <img key={icon} src={icon} alt="" decoding="async" />)}</div>
     </div>;
   }
 
@@ -110,7 +110,7 @@ function NativeN64MasteryMaterial({ host, models }: {
   const tileSize = 32;
   const columns = 6;
   const tileWidth = tileSize * columns;
-  return <div className={`ac-n64-mastery-foil ${classes.CompletionBackgroundContainer} ${classes.AllGroupsCompleted}`} aria-hidden="true">
+  return <div className={`ac-native-mastery-foil ${classes.CompletionBackgroundContainer} ${classes.AllGroupsCompleted}`} aria-hidden="true">
     <div className={classes.CompletionBackgroundLayer}>
       {icons.length > 0 && <div className={classes.CompletionBackgroundIcons} style={{
         "--tile-width": `${tileWidth}px`, "--scroll-speed": "30s",
@@ -130,12 +130,4 @@ function NativeN64MasteryMaterial({ host, models }: {
         </svg>)}</div>
     </div>
   </div>;
-}
-
-export function NativeN64MasteryFoil({ host, models, mastered }: {
-  readonly host: NativeAchievementHeroHost;
-  readonly models: readonly NativeSteamAchievements[];
-  readonly mastered: boolean;
-}): ReactElement | null {
-  return mastered ? <NativeN64MasteryMaterial host={host} models={models} /> : null;
 }

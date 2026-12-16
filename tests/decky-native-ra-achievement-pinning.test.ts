@@ -10,10 +10,10 @@ const initialProjection = { raGameId: "31" };
 
 function fixture({ install = true, allowRouteDiscovery = true, overlay = false, withSubsets = false, consoleStats = false, hiddenControl = false,
   consoleProvider, showToolbarStats = true, globalStatsStorage = new Map<string, string>(), steamSpoilers, localizedStatsLabel,
-  n64Toolbar = false }: {
+  raToolbar }: {
   install?: boolean; allowRouteDiscovery?: boolean; overlay?: boolean; withSubsets?: boolean; consoleStats?: boolean;
   hiddenControl?: boolean; consoleProvider?: string; showToolbarStats?: boolean; globalStatsStorage?: Map<string, string>;
-  steamSpoilers?: boolean; localizedStatsLabel?: string; n64Toolbar?: boolean;
+  steamSpoilers?: boolean; localizedStatsLabel?: string; raToolbar?: "n64" | "gamecube";
 } = {}) {
   const calls: string[] = [];
   const rendered: Record<string, unknown>[] = [];
@@ -35,12 +35,12 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
   let steamRevealAll = false;
   let individuallyRevealed = new Set<string>();
   let steamGroupsExpanded = false;
-  let n64StyleEnabled = n64Toolbar;
-  let nativeSetSelection: { groupid?: number; id?: string } = { id: "locked" };
+  let raStyleEnabled = raToolbar !== undefined;
+  let nativeSetSelection: { groupid?: number | undefined; id?: string } = { id: "locked" };
   let selectFromHero: ((id: number) => void) | undefined;
-  const { exports: n64Controls } = loadLocalComponent("src/platform/decky/decky-native-n64-achievement-controls.ts");
+  const { exports: raControls } = loadLocalComponent("src/platform/decky/decky-native-ra-achievement-controls.ts");
   function SetProgressHeader() {
-    const filter = useContext(n64Controls.nativeN64AchievementSetFilter) as { selectedId?: number; select(id: number): void } | undefined;
+    const filter = useContext(raControls.nativeRaAchievementSetFilter) as { selectedId?: number; select(id: number): void } | undefined;
     selectFromHero = filter?.select;
     return createElement("span", { "data-fixture-selected-set": filter?.selectedId ?? "all" });
   }
@@ -99,7 +99,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
     const stats = useContext(achievementContext);
     changeGlobalStats = stats.setShowGlobalRate;
     function Group({ children, minWidth, wrap, ...props }: { children?: ReactNode; minWidth?: string; wrap?: string; direction?: "row" }) {
-      const markers = Object.fromEntries(Object.entries(props).filter(([key]) => key.startsWith("data-ac-n64-")));
+      const markers = Object.fromEntries(Object.entries(props).filter(([key]) => key.startsWith("data-ac-ra-")));
       return createElement("div", { ...markers, ...(minWidth === undefined ? {} : { "data-fixture-toolbar-left": "" }),
         ...(wrap === undefined ? {} : { "data-fixture-native-wrap": wrap }),
       }, children);
@@ -120,7 +120,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
             { key: "pin-toggle", value: false, onChange: () => {} }),
         ]),
       ]),
-      ...(n64Toolbar ? [createElement(Group, { key: "filters", direction: "row" }, createElement("button", { role: "combobox" }, "All Achievements"))] : []),
+      ...(raToolbar !== undefined ? [createElement(Group, { key: "filters", direction: "row" }, createElement("button", { role: "combobox" }, "All Achievements"))] : []),
       createElement("input", { key: "search", placeholder: "Search" }),
     ]);
   }
@@ -131,6 +131,22 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
     return createElement((_props: Record<string, unknown>) => createElement("div", { "data-spoilers-revealed": revealedAchievements.has("SPOILER") }), {
       hintVirtualizeType: "element", nRows: 1, getItemKey: () => revealedHiddenGroups ? "r0:1" : "hs0",
       renderItem: () => createElement("div", null, createElement(() => null, { onReveal: () => { steamGroupsExpanded = true; } })),
+    });
+  }
+
+  const dateProgress = { unlocked: true, unlock_time: Date.parse("2026-08-31T12:06:00Z") / 1000 };
+  function DateSlot({ progress }: { progress: typeof dateProgress }) {
+    const message = progress.unlocked ? "#Achievements_Row_UnlockedOnDate" : "#Achievements_Row_ProgressCount";
+    return createElement("span", { "data-fixture-native-timestamp": message }, "Native unlock date");
+  }
+  function DatedRow({ tableindex, progress }: { tableindex: number; progress: typeof dateProgress }) {
+    return createElement("div", { "data-tableindex": tableindex }, createElement(DateSlot, { progress }));
+  }
+  function NativeDatedList() {
+    const revealedHiddenGroups = steamGroupsExpanded;
+    return createElement(({ renderItem }: { renderItem(index: number): ReactNode }) => createElement("div", null, renderItem(0)), {
+      hintVirtualizeType: "element", nRows: 1, getItemKey: () => revealedHiddenGroups ? "hs0" : "r0:1",
+      renderItem: index => createElement(DatedRow, { tableindex: index, progress: dateProgress }),
     });
   }
 
@@ -151,6 +167,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
         setShowGlobalRate: () => {},
       }) : null,
       steamSpoilers ? createElement(SteamSpoilerList, { key: "spoilers" }) : null,
+      raToolbar !== undefined ? createElement(NativeDatedList, { key: "earned-date" }) : null,
     ]));
   }
 
@@ -199,11 +216,12 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
     },
     "./decky-native-achievement-global-stats": globalStats,
     "./decky-native-achievement-actions": nativeActions,
-    "./decky-native-n64-achievement-controls": n64Controls,
-    "./decky-native-n64-achievement-dates": loadLocalComponent("src/platform/decky/decky-native-n64-achievement-dates.tsx", {
+    "./decky-native-ra-achievement-controls": raControls,
+    "./decky-native-achievement-dates": loadLocalComponent("src/platform/decky/decky-native-achievement-dates.tsx", {
       "./decky-native-achievement-actions": nativeActions,
+      "./decky-settings": { useDeckySettings: () => ({ nativeSteamLanguage: "de" }) },
     }).exports,
-    "./decky-native-n64-achievement-search": loadLocalComponent("src/platform/decky/decky-native-n64-achievement-search.tsx", {
+    "./decky-native-ra-achievement-search": loadLocalComponent("src/platform/decky/decky-native-ra-achievement-search.tsx", {
       "./decky-scroll-viewport": {},
     }).exports,
     "./decky-game-overview-preferences": {
@@ -229,9 +247,9 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
   const patch = install ? (overlay ? exports.installNativeRaOverlayAchievementPinning : exports.installNativeRaAchievementPinning)({
     isShortcut: (appId: number) => appId === 7 || appId === 8 && consoleProvider !== undefined,
     readAccountRevision: () => accountRevision,
-    ...(n64Toolbar ? { n64Toolbar: {
-      read: (appId: number, viewer: string) => appId === 7 && viewer === "current",
-      readTheme: () => n64StyleEnabled,
+    ...(raToolbar !== undefined ? { themedRaToolbar: {
+      read: (appId: number, viewer: string) => appId === 7 && viewer === "current" ? raToolbar : undefined,
+      readTheme: (theme: string) => theme === raToolbar && raStyleEnabled,
       subscribe: () => () => {},
     } } : {}),
     readSteamQueries: (appId: number, viewer: string) => appId === 620 && viewer === "current" && steamSpoilers !== undefined ? {
@@ -242,7 +260,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
     } : undefined,
     readGlobalStatsSystem: (appId: number, viewer: string) => {
       if (!consoleStats || viewer !== "current") return undefined;
-      if (appId === 7) return "retroachievements:n64";
+      if (appId === 7) return "retroachievements:" + (raToolbar ?? "n64");
       if (appId === 17) return "retroachievements:snes";
       if (appId === 16) return "psn:PS5";
       if (appId === 18) return "xbox-network:xbox-one";
@@ -268,7 +286,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
       return { providerId: "retroachievements", accountId: account, gameId, achievementId: strID.slice(3), mode: "hardcore" };
     },
     subscribe: () => () => undefined,
-  }, n64Toolbar ? () => createElement(SetProgressHeader) : overlay && hiddenControl ? () => createElement("span", { key: "summary" }, "Console summary") : undefined,
+  }, raToolbar !== undefined ? () => createElement(SetProgressHeader) : overlay && hiddenControl ? () => createElement("span", { key: "summary" }, "Console summary") : undefined,
   hiddenControl ? (appId: number, viewer: string) => appId === 8 && viewer === "current"
     ? createElement("button", { key: "hidden" }, consoleProvider === "gog" ? "GOG style and Hidden" : "Hidden trophies")
     : undefined : undefined) : undefined;
@@ -291,8 +309,8 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
     changeGlobalStats: (value: boolean) => changeGlobalStats?.(value),
     changeHidden: (value: boolean) => changeHidden?.(value),
     steamGroupsExpanded: () => steamGroupsExpanded,
-    setN64Style: (enabled: boolean) => { n64StyleEnabled = enabled; },
-    selectNativeSet: (groupid: number) => { nativeSetSelection = { ...nativeSetSelection, groupid }; },
+    setRaStyle: (enabled: boolean) => { raStyleEnabled = enabled; },
+    selectNativeSet: (groupid: number | undefined) => { nativeSetSelection = { ...nativeSetSelection, groupid }; },
     selectSetFromHero: (groupid: number) => { selectFromHero?.(groupid); },
     readNativeSetSelection: () => nativeSetSelection,
     revealOneSteamSpoiler: () => { individuallyRevealed = new Set(["SPOILER"]); },
@@ -498,32 +516,45 @@ test("the matching Steam translation lets the toolbar remove stats without remov
   assert.match(f.markup(), /Pin Achievements.*Pin switch/u);
 });
 
-test("N64 wraps the native toolbar in both views and keeps the native filter and search", () => {
-  for (const overlay of [false, true]) {
-    const f = fixture({ overlay, consoleStats: true, n64Toolbar: true });
-    f.render();
-    assert.match(f.markup(), /data-ac-n64-achievement-toolbar="" data-fixture-native-wrap="wrap"/u);
-    assert.match(f.markup(), /data-ac-n64-achievement-switches=""/u);
-    assert.match(f.markup(), /data-ac-n64-achievement-filters=""[^>]*><button role="combobox">All Achievements/u);
-    assert.match(f.markup(), /<input placeholder="Search" data-ac-n64-achievement-search=""/u);
-    assert.match(f.markup(), /data-fixture-selected-set="all"/u);
-    f.selectNativeSet(0);
-    f.render();
-    assert.match(f.markup(), /data-fixture-selected-set="0"/u);
-    f.selectSetFromHero(32);
-    assert.deepEqual(f.readNativeSetSelection(), { id: "locked", groupid: 32 });
-    f.render();
-    assert.match(f.markup(), /data-fixture-selected-set="32"/u);
-    f.changeGlobalStats(false);
-    f.render();
-    assert.match(f.markup(), /ShowGlobalStats<\/span><button role="switch" aria-checked="false"/u);
-    f.setN64Style(false);
-    f.render();
-    assert.match(f.markup(), /data-ac-n64-achievement-search=""/u);
-    assert.doesNotMatch(f.markup(), /data-fixture-native-wrap/u);
-    assert.match(f.markup(), /role="combobox">All Achievements.*<input placeholder="Search"/u);
-  }
-});
+for (const raToolbar of ["n64", "gamecube"] as const) {
+  test(`${raToolbar} keeps native filtering, search, and date parity across library and overlay`, () => {
+    for (const overlay of [false, true]) {
+      const f = fixture({ overlay, consoleStats: true, raToolbar });
+      f.render();
+      assert.match(f.markup(), /data-ac-ra-achievement-toolbar="[^"]*" data-fixture-native-wrap="wrap"/u);
+      assert.match(f.markup(), /data-ac-ra-achievement-switches=/u);
+      assert.match(f.markup(), /data-ac-ra-achievement-filters="[^"]*"[^>]*><button role="combobox">All Achievements/u);
+      assert.match(f.markup(), /<input placeholder="Search" data-ac-ra-achievement-search=/u);
+      assert.match(f.markup(), /data-fixture-selected-set="all"/u);
+      assert.match(f.markup(), /<time[^>]*dateTime="2026-08-31T12:06:00\.000Z"/u);
+      assert.doesNotMatch(f.markup(), /Native unlock date/u);
+      f.selectNativeSet(0);
+      f.render();
+      assert.match(f.markup(), /data-fixture-selected-set="0"/u);
+      f.selectSetFromHero(32);
+      assert.deepEqual(f.readNativeSetSelection(), { id: "locked", groupid: 32 });
+      f.render();
+      assert.match(f.markup(), /data-fixture-selected-set="32"/u);
+      f.changeGlobalStats(false);
+      f.render();
+      assert.match(f.markup(), /ShowGlobalStats<\/span><button role="switch" aria-checked="false"/u);
+      f.setRaStyle(false);
+      f.render();
+      assert.deepEqual(f.readNativeSetSelection(), { id: "locked", groupid: 32 });
+      assert.match(f.markup(), /data-ac-ra-achievement-search=/u);
+      assert.doesNotMatch(f.markup(), /data-fixture-native-wrap|<time/u);
+      assert.match(f.markup(), /role="combobox">All Achievements.*<input placeholder="Search"/u);
+      assert.match(f.markup(), /Native unlock date/u);
+      f.selectNativeSet(undefined);
+      f.setRaStyle(true);
+      f.render();
+      assert.deepEqual(f.readNativeSetSelection(), { id: "locked", groupid: undefined });
+      assert.match(f.markup(), /data-fixture-selected-set="all"/u);
+      f.render({ viewer: "other" });
+      assert.doesNotMatch(f.markup(), /data-ac-ra-achievement-toolbar|<time/u);
+    }
+  });
+}
 
 test("styles and available provider stats remain adjustable without Steam's stats slot", () => {
   const library = fixture({ consoleStats: true, showToolbarStats: false });

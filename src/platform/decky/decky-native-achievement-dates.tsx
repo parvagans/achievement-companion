@@ -2,12 +2,12 @@ import { cloneElement, useCallback, useState, type CSSProperties, type ReactElem
 import type { NativeSteamLanguage } from "@core/settings";
 import { useDeckySettings } from "./decky-settings";
 import { mapNativeChildren, wrapNativeRenderer } from "./decky-native-achievement-actions";
-import { readSteamGamepadMainWindow } from "./decky-native-n64-achievement-controls";
+import { readSteamGamepadMainWindow } from "./decky-native-ra-achievement-controls";
 import { nativeSteamText as t } from "./native-localization";
 
 const localStyles: CSSProperties = { display: "inline-flex", alignItems: "center", gap: ".35em", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
 const lockStyles: CSSProperties = { display: "inline-block", inlineSize: "1em", blockSize: "1em", flex: "none", backgroundColor: "currentColor",
-  mask: "var(--ac-n64-unlock-icon) center / contain no-repeat" };
+  mask: "var(--ac-native-achievement-unlock-icon) center / contain no-repeat" };
 const supportedRegionalLocales: Readonly<Record<string, string>> = { AT: "de-AT", DE: "de-DE", ES: "es-ES", PL: "pl-PL", RU: "ru-RU" };
 const dateFormatters = new Map<string, Intl.DateTimeFormat>();
 
@@ -87,7 +87,7 @@ function readUnlockTime(progress: unknown): number | undefined {
 }
 
 /** Keep Steam's virtualizer, row renderer, and other metadata. Replace only its verified earned-date slot. */
-export function createN64AchievementDateDecorator(): ReturnType<typeof wrapNativeRenderer> {
+export function createNativeAchievementDateDecorator(): ReturnType<typeof wrapNativeRenderer> {
   const wrapRow = wrapNativeRenderer((rendered, rowProps) => {
     const seconds = readUnlockTime(rowProps["progress"]);
     if (seconds === undefined) return rendered;

@@ -1,4 +1,4 @@
-import { useContext, useLayoutEffect, useSyncExternalStore, type ReactElement } from "react";
+import { useSyncExternalStore, type ReactElement } from "react";
 import nintendo64Logo from "./assets/achievement-badge/nintendo-64.svg";
 import n64Controller from "./assets/achievement-badge/n64-controller.svg";
 import unlockedLock from "./assets/unlocked-lock.svg";
@@ -7,15 +7,12 @@ import { NATIVE_ACHIEVEMENT_HERO_HOST_CSS, type NativeAchievementHeroSurface } f
 import { NATIVE_ACHIEVEMENT_HERO_SET_CSS } from "./decky-native-achievement-hero-sets";
 import { NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS } from "./decky-native-console-achievement-backdrop";
 import { createNativeConsoleStylePreference } from "./decky-native-console-style-preference";
-import { NATIVE_N64_ACHIEVEMENT_CONTROLS_CSS, nativeN64AchievementSetFilter } from "./decky-native-n64-achievement-controls";
-import { NativeAchievementUnlockTime } from "./decky-native-n64-achievement-dates";
-import { NativeN64MasteryFoil, NATIVE_N64_MASTERY_FOIL_CSS } from "./decky-native-n64-mastery-foil";
-import { isRetroAchievementsUnlockedInMode } from "./decky-retroachievements-unlock-mode";
-import { NativeRaAchievementHeroContent, type NativeRaAchievementHeroProps } from "./decky-native-ra-achievement-hero";
+import { NATIVE_RA_ACHIEVEMENT_CONTROLS_CSS } from "./decky-native-ra-achievement-controls";
+import { NativeAchievementMasteryFoil, NATIVE_ACHIEVEMENT_MASTERY_FOIL_CSS } from "./decky-native-achievement-mastery-foil";
+import { NativeRaSetProgressHeroContent, type NativeRaSetProgressHeroProps } from "./decky-native-ra-set-progress-hero";
 import type { RenderNativeAchievementToggle } from "./decky-native-ra-achievement-pinning";
-import type { NativeRaAchievementSet } from "./decky-native-ra-achievement-sets";
 import type { NativeRetroAchievementsProjection } from "./decky-native-retroachievements-projection";
-import { formatNativeSteamNumber, nativeSteamText as t } from "./native-localization";
+import { nativeSteamText as t } from "./native-localization";
 
 const preference = createNativeConsoleStylePreference("ac-n64-native-achievement-style", "n64");
 export { preference as n64AchievementStylePreference };
@@ -39,7 +36,7 @@ export function renderN64StyleToggle(renderToggle: RenderNativeAchievementToggle
 export const NATIVE_N64_HERO_STYLE = `
 [data-ac-console-achievement-page="n64"], ${hero} {
   --ac-rarity-icon-mask: url("${n64Controller}");
-  --ac-n64-unlock-icon: url("${unlockedLock}");
+  --ac-native-achievement-unlock-icon: url("${unlockedLock}");
 }
 ${hero} {
   --ac-n64-molded-focus: #8dbaff;
@@ -143,48 +140,18 @@ const style = [
   NATIVE_ACHIEVEMENT_HERO_CSS,
   NATIVE_ACHIEVEMENT_HERO_SET_CSS,
   NATIVE_N64_HERO_STYLE,
-  NATIVE_N64_ACHIEVEMENT_CONTROLS_CSS,
-  NATIVE_N64_MASTERY_FOIL_CSS,
+  NATIVE_RA_ACHIEVEMENT_CONTROLS_CSS,
+  NATIVE_ACHIEVEMENT_MASTERY_FOIL_CSS,
 ].join("\n");
 
-type N64HeroProps = Omit<NativeRaAchievementHeroProps, "subsets"> & {
-  readonly subsets?: readonly NativeRaAchievementSet[] | undefined;
-  readonly setsPending?: boolean | undefined;
-};
-
-export function NativeN64AchievementSummary({ surface, ...props }: N64HeroProps & { surface?: NativeAchievementHeroSurface }): ReactElement | null {
+export function NativeN64AchievementSummary({ surface, ...props }: NativeRaSetProgressHeroProps & { surface?: NativeAchievementHeroSurface }): ReactElement | null {
   const enabled = useSyncExternalStore(preference.subscribe, preference.read, preference.read);
   return enabled ? <AttachedNativeAchievementHero platform="n64" style={style} surface={surface}
     render={view => <NativeN64HeroContent {...props} {...view} />} /> : null;
 }
 
-export function NativeN64HeroContent(props: N64HeroProps & NativeAchievementHeroView): ReactElement {
-  const setFilter = useContext(nativeN64AchievementSetFilter);
-  const initializeBase = props.subsets?.length ? setFilter?.initializeBase : undefined;
-  useLayoutEffect(() => { initializeBase?.(); }, [initializeBase]);
-  const groups = [{ id: 0, name: t("baseTrophySet"), projection: props.projection, model: props.model }, ...(props.subsets ?? [])];
-  const selected = groups.length > 1 ? groups.find(group => group.id === setFilter?.selectedId) : undefined;
-  const rows = selected?.projection.achievements ?? groups.flatMap(({ projection }) => projection.achievements);
-  let total = 0;
-  let earned = 0;
-  let complete = rows.length > 0;
-  for (const row of rows) {
-    if (row.points === undefined) {
-      complete = false;
-      break;
-    }
-    total += row.points;
-    if (row.isUnlocked) earned += row.points;
-  }
-  const points = complete && total > 0 && <span className="ac-n64-hero-points">
-    {t("points")} · {formatNativeSteamNumber(earned)} / {formatNativeSteamNumber(total)}
-  </span>;
-  const mastered = !props.setsPending && groups.every(({ model, projection }) => model.nTotal > 0 && model.nAchieved === model.nTotal
-    && (projection.mode === "hardcore" || (projection.achievements.length === model.nTotal
-      && projection.achievements.every(row => isRetroAchievementsUnlockedInMode(row, "hardcore")))));
-  return <NativeRaAchievementHeroContent {...props} platform="n64" setFilter={setFilter} compactLatest
-    extraMetrics={<>{selected && <span className="ac-n64-hero-scope" title={selected.name}>{selected.name}</span>}{points}</>}
-    renderLatestDate={seconds => <NativeAchievementUnlockTime seconds={seconds} />}
-    bodyDecoration={mastered && <NativeN64MasteryFoil host={props.host} models={groups.map(group => group.model)} mastered />}
+export function NativeN64HeroContent(props: NativeRaSetProgressHeroProps & NativeAchievementHeroView): ReactElement {
+  return <NativeRaSetProgressHeroContent {...props} platform="n64"
+    renderMastery={models => <NativeAchievementMasteryFoil host={props.host} models={models} />}
     logo={<img src={nintendo64Logo} alt="Nintendo 64" width={340} height={294} />} />;
 }

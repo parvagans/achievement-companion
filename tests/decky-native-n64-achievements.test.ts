@@ -16,32 +16,39 @@ test("the N64 theme verifies platform identity and preserves counts, mode, point
   const hero = loadLocalComponent("src/platform/decky/decky-native-ra-achievement-hero.tsx", {
     "./decky-native-achievement-hero-sets": sets,
   }).exports;
-  const { exports: controls } = loadLocalComponent("src/platform/decky/decky-native-n64-achievement-controls.ts");
+  const { exports: controls } = loadLocalComponent("src/platform/decky/decky-native-ra-achievement-controls.ts");
+  const dates = { NativeAchievementUnlockTime: () => createElement("time", null, "Regional timestamp") };
+  const setProgressHero = loadLocalComponent("src/platform/decky/decky-native-ra-set-progress-hero.tsx", {
+    "./decky-native-achievement-dates": dates,
+    "./decky-native-ra-achievement-controls": controls,
+    "./decky-native-ra-achievement-hero": hero,
+  }).exports;
   let nativeFilter: { id: string; groupid?: number | undefined } = { id: "locked" };
   const nativeProps = () => ({ typeFilter: nativeFilter, setTypeFilter: (update: (previous: typeof nativeFilter) => typeof nativeFilter) => {
     nativeFilter = update(nativeFilter);
   } });
-  assert.equal(controls.readNativeN64AchievementSetFilter(nativeProps(), false).initializeBase, undefined);
-  const initialFilter = controls.readNativeN64AchievementSetFilter(nativeProps(), true);
+  assert.equal(controls.readNativeRaAchievementSetFilter(nativeProps(), false).initializeBase, undefined);
+  const initialFilter = controls.readNativeRaAchievementSetFilter(nativeProps(), true);
   initialFilter.initializeBase();
   assert.deepEqual(nativeFilter, { id: "locked", groupid: 0 });
   nativeFilter = { id: "locked", groupid: undefined };
   initialFilter.initializeBase();
   assert.deepEqual(nativeFilter, { id: "locked", groupid: undefined });
-  assert.equal(controls.readNativeN64AchievementSetFilter(nativeProps(), true).initializeBase, undefined);
+  assert.equal(controls.readNativeRaAchievementSetFilter(nativeProps(), true).initializeBase, undefined);
   const n64 = loadLocalComponent("src/platform/decky/decky-native-n64-achievements.tsx", {
     "./assets/achievement-badge/nintendo-64.svg": "nintendo-64.svg",
     "./assets/achievement-badge/n64-controller.svg": "n64-controller.svg",
     "./assets/unlocked-lock.svg": "unlocked-lock.svg",
-    "./decky-native-n64-achievement-dates": { NativeAchievementUnlockTime: () => createElement("time", null, "Regional timestamp") },
-    "./decky-native-n64-mastery-foil": {
-      NATIVE_N64_MASTERY_FOIL_CSS: "",
-      NativeN64MasteryFoil: () => createElement("aside", { "data-fixture-mastery": "" }),
+    "./decky-native-achievement-dates": dates,
+    "./decky-native-achievement-mastery-foil": {
+      NATIVE_ACHIEVEMENT_MASTERY_FOIL_CSS: "",
+      NativeAchievementMasteryFoil: () => createElement("aside", { "data-fixture-mastery": "" }),
     },
     "./decky-native-console-style-preference": preference,
     "./decky-native-achievement-hero-sets": sets,
-    "./decky-native-n64-achievement-controls": controls,
+    "./decky-native-ra-achievement-controls": controls,
     "./decky-native-ra-achievement-hero": hero,
+    "./decky-native-ra-set-progress-hero": setProgressHero,
   }).exports;
   assert.equal(n64.isNativeN64AchievementPlatform({ platformId: "2" }), true);
   assert.equal(n64.isNativeN64AchievementPlatform({ platformLabel: "Nintendo 64" }), true);
@@ -64,7 +71,7 @@ test("the N64 theme verifies platform identity and preserves counts, mode, point
   assert.doesNotMatch(content([{ isUnlocked: true }]), /ac-n64-hero-points/u);
   const subset = { id: 32, name: "Bonus Challenges", projection: { ...projection, achievements: [{ points: 2, isUnlocked: true }] },
     model: { ...model, nTotal: 1, vecHighlight: [{ strName: "Latest bonus", bAchieved: true, rtUnlocked: 150 }] } };
-  const withSet = (selectedId?: number, setsPending = false, base = model) => renderToStaticMarkup(createElement(controls.nativeN64AchievementSetFilter.Provider,
+  const withSet = (selectedId?: number, setsPending = false, base = model) => renderToStaticMarkup(createElement(controls.nativeRaAchievementSetFilter.Provider,
     { value: { selectedId, select: () => {} } }, createElement(n64.NativeN64HeroContent, {
       projection, model: base, subsets: [subset], layout: "compact", host: { title: "Shortcut", portrait: false, pane: {} }, setsPending,
     })));

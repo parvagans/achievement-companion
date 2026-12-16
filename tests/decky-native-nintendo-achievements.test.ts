@@ -17,12 +17,29 @@ test("GBA and GameCube use verified RA systems and keep independent theme toggle
   const hero = loadLocalComponent("src/platform/decky/decky-native-ra-achievement-hero.tsx", {
     "./decky-native-achievement-hero-sets": sets,
   }).exports;
+  const { exports: controls } = loadLocalComponent("src/platform/decky/decky-native-ra-achievement-controls.ts");
+  const dates = loadLocalComponent("src/platform/decky/decky-native-achievement-dates.tsx", {
+    "./decky-native-achievement-actions": loadLocalComponent("src/platform/decky/decky-native-achievement-actions.tsx").exports,
+    "./decky-settings": { useDeckySettings: () => ({ nativeSteamLanguage: "de" }) },
+  }).exports;
+  const setProgressHero = loadLocalComponent("src/platform/decky/decky-native-ra-set-progress-hero.tsx", {
+    "./decky-native-achievement-dates": dates,
+    "./decky-native-ra-achievement-controls": controls,
+    "./decky-native-ra-achievement-hero": hero,
+  }).exports;
   const nintendo = loadLocalComponent("src/platform/decky/decky-native-nintendo-achievements.tsx", {
     "./assets/achievement-badge/game-boy-advance.svg": "game-boy-advance.svg",
     "./assets/achievement-badge/nintendo-gamecube.svg": "nintendo-gamecube.svg",
+    "./assets/unlocked-lock.svg": "unlocked-lock.svg",
     "./decky-native-console-style-preference": preferences,
     "./decky-native-achievement-hero-sets": sets,
+    "./decky-native-achievement-mastery-foil": {
+      NATIVE_ACHIEVEMENT_MASTERY_FOIL_CSS: "",
+      NativeAchievementMasteryFoil: () => createElement("aside", { "data-fixture-mastery": "" }),
+    },
+    "./decky-native-ra-achievement-controls": controls,
     "./decky-native-ra-achievement-hero": hero,
+    "./decky-native-ra-set-progress-hero": setProgressHero,
   }).exports;
   const [gba, cube] = nintendo.nativeNintendoAchievementThemes;
   for (const [theme, id, label] of [[gba, "5", "Nintendo - Game Boy Advance"], [cube, "16", "Nintendo GameCube"]] as const) {
@@ -34,7 +51,8 @@ test("GBA and GameCube use verified RA systems and keep independent theme toggle
   assert.equal(gba.matches({ platformLabel: "Game Boy Color" }), false);
   assert.equal(cube.matches({ platformLabel: "Wii" }), false);
 
-  const projection = { title: "Verified RA title", mode: "hardcore", boxArtImageUrl: "cover.png" };
+  const projection = { title: "Verified RA title", mode: "hardcore", boxArtImageUrl: "cover.png",
+    achievements: [{ points: 15, isUnlocked: true }, { points: 5, isUnlocked: false }] };
   const model = { nAchieved: 3, nTotal: 7, vecHighlight: [], vecUnachieved: [], vecAchievedHidden: [] };
   for (const [theme, key, wordmark, artwork] of [
     [gba, "gba", "Game Boy Advance", "game-boy-advance.svg"], [cube, "gamecube", "GameCube", "nintendo-gamecube.svg"],
@@ -51,6 +69,47 @@ test("GBA and GameCube use verified RA systems and keep independent theme toggle
       assert.match(renderToStaticMarkup(createElement(theme.Summary, { surface, projection, model })),
         new RegExp('data-ac-native-achievement-hero-anchor="' + key + '"', "u"));
     }
+  }
+
+  const firstUnlock = Date.parse("2026-08-30T12:06:00Z") / 1000;
+  const lastUnlock = Date.parse("2026-08-31T12:06:00Z") / 1000;
+  const baseModel = { ...model, nAchieved: 1, nTotal: 2,
+    vecHighlight: [{ strID: "ra:501", strName: "Latest base unlock", bAchieved: true, rtUnlocked: firstUnlock }] };
+  const subsets = [
+    { id: 32, name: "Bonus Challenges", projection: { ...projection, achievements: [{ points: 9, isUnlocked: true }] },
+      model: { ...model, nAchieved: 1, nTotal: 1,
+        vecHighlight: [{ strID: "ra:502", strName: "Latest bonus unlock", bAchieved: true, rtUnlocked: lastUnlock }] } },
+    { id: 33, name: "Expert Challenges", projection: { ...projection, achievements: [{ points: 6, isUnlocked: false }] },
+      model: { ...model, nAchieved: 0, nTotal: 1 } },
+  ];
+  for (const layout of ["compact", "expanded"]) {
+    const renderCube = (selectedId: number | undefined, hasSubsets = true, mastered = false, setsPending = false) => renderToStaticMarkup(
+      createElement(controls.nativeRaAchievementSetFilter.Provider, { value: { selectedId, select: () => {} } },
+        createElement(nintendo.NativeNintendoHeroContent, { platform: "gamecube", projection,
+          model: mastered ? { ...baseModel, nAchieved: 2 } : baseModel, subsets: hasSubsets ? subsets : [],
+          setsPending, layout, host: { title: "Shortcut", portrait: false, pane: {} } })));
+    const baseGame = renderCube(0);
+    assert.match(baseGame, /value="1" max="2"/u);
+    assert.match(baseGame, /Points · 15 \/ 20/u);
+    assert.match(baseGame, /Latest base unlock/u);
+    assert.doesNotMatch(baseGame, /Latest bonus unlock/u);
+    const bonus = renderCube(32);
+    assert.match(bonus, /value="1" max="1"/u);
+    assert.match(bonus, /Points · 9 \/ 9/u);
+    assert.match(bonus, /Latest bonus unlock/u);
+    assert.match(bonus, /<time[^>]*dateTime="2026-08-31T12:06:00\.000Z"[^>]*>.*31\.08\.26,/u);
+    assert.doesNotMatch(bonus, /Latest base unlock/u);
+    const unearned = renderCube(33);
+    assert.match(unearned, /value="0" max="1"/u);
+    assert.doesNotMatch(unearned, /Latest (?:base|bonus) unlock/u);
+    const all = renderCube(undefined);
+    assert.match(all, /value="2" max="4"/u);
+    assert.match(all, /Points · 24 \/ 35/u);
+    assert.match(all, /Latest bonus unlock/u);
+    assert.doesNotMatch(renderCube(undefined, false), /ac-native-hero-sets/u);
+    assert.doesNotMatch(bonus, /data-fixture-mastery/u);
+    assert.match(renderCube(0, false, true), /data-fixture-mastery/u);
+    assert.doesNotMatch(renderCube(0, false, true, true), /data-fixture-mastery/u);
   }
 
   let setEnabled: ((enabled: boolean) => void) | undefined;

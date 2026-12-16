@@ -1,8 +1,8 @@
 import { cloneElement, useCallback, useRef, type ReactElement } from "react";
 import { findDeckyScrollContainerAncestor, getDeckyPinnedHeaderBottom } from "./decky-scroll-viewport";
-import { readSteamGamepadMainWindow } from "./decky-native-n64-achievement-controls";
+import { readSteamGamepadMainWindow } from "./decky-native-ra-achievement-controls";
 
-const searchRegion = "[data-ac-n64-achievement-search]";
+const searchRegion = "[data-ac-ra-achievement-search]";
 const steamKeyboardGrid = '[role="grid"][class*="Layout_"]:has([class~="KeyTheme_Backspace"])';
 
 interface SteamKeyboardHandle {
@@ -165,7 +165,7 @@ function bindSearchKeyboard(input: HTMLInputElement, getKeyboard: () => SteamKey
 }
 
 /** A thin adapter for Steam's controlled TextInput inside its achievement toolbar. */
-export function NativeN64AchievementSearch({ entry }: { readonly entry: ReactElement<NativeSearchProps> }): ReactElement {
+export function NativeRaAchievementSearch({ entry }: { readonly entry: ReactElement<NativeSearchProps> }): ReactElement {
   const binding = useRef<ReturnType<typeof bindSearchKeyboard>>();
   const keyboard = useRef<SteamKeyboardHandle | null>(null);
   const { inputRef, refKeyboardHandle, onKeyboardShow, onKeyboardFullyVisible } = entry.props;

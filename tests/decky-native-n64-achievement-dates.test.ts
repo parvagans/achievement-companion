@@ -6,7 +6,7 @@ import { loadLocalComponent } from "./helpers/render-decky-component";
 
 function loadDates() {
   const actions = loadLocalComponent("src/platform/decky/decky-native-achievement-actions.tsx").exports;
-  return loadLocalComponent("src/platform/decky/decky-native-n64-achievement-dates.tsx", {
+  return loadLocalComponent("src/platform/decky/decky-native-achievement-dates.tsx", {
     "./decky-settings": { useDeckySettings: () => ({ nativeSteamLanguage: "de" }) },
     "./decky-native-achievement-actions": actions,
   }).exports;
@@ -25,8 +25,8 @@ test("achievement stamps use local regional separators, timezone, and time conve
   assert.equal(formatNativeAchievementUnlockTime(0, "de-DE", "Europe/Berlin"), undefined);
 });
 
-test("the N64 virtual list only replaces verified earned timestamp slots", () => {
-  const { createN64AchievementDateDecorator } = loadDates();
+test("the themed RA virtual list only replaces verified earned timestamp slots", () => {
+  const { createNativeAchievementDateDecorator } = loadDates();
   const seconds = Date.parse("2026-08-31T12:06:00Z") / 1000;
   const samples = [{ unlocked: true, unlock_time: seconds }, { unlocked: false, unlock_time: seconds }, { unlocked: true, unlock_time: 0 }];
   type Progress = (typeof samples)[number];
@@ -53,12 +53,12 @@ test("the N64 virtual list only replaces verified earned timestamp slots", () =>
       renderItem: index => createElement(Row, { tableindex: index, progress: samples[index]! }),
     });
   }
-  const decorate = createN64AchievementDateDecorator();
+  const decorate = createNativeAchievementDateDecorator();
   const rendered = renderToStaticMarkup(decorate(createElement(NativeList)));
   assert.equal(rendered.match(/<time\b/gu)?.length, 1);
   assert.match(rendered, /dateTime="2026-08-31T12:06:00\.000Z"/u);
   assert.match(rendered, /31\.08\.26,/u);
-  assert.match(rendered, /mask:var\(--ac-n64-unlock-icon\)/u);
+  assert.match(rendered, /mask:var\(--ac-native-achievement-unlock-icon\)/u);
   assert.match(rendered, /2 \/ 3/u);
   assert.match(rendered, /Native unlock/u);
   assert.equal(rendered.match(/Date comparison detail/gu)?.length, 2);

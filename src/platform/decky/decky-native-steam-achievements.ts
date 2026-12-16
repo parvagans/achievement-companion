@@ -98,7 +98,7 @@ import { NativePs2AchievementSummary, isNativePs2AchievementPlatform, renderPs2S
 import { NativeN64AchievementSummary, isNativeN64AchievementPlatform, n64AchievementStylePreference, renderN64StyleToggle } from "./decky-native-n64-achievements";
 import { NativeSnesAchievementSummary, isNativeSnesAchievementPlatform, renderSnesStyleToggle } from "./decky-native-snes-achievements";
 import { NativePs1AchievementSummary, isNativePs1AchievementPlatform, renderPs1StyleToggle } from "./decky-native-ps1-achievements";
-import { nativeNintendoAchievementThemes } from "./decky-native-nintendo-achievements";
+import { gameCubeAchievementStylePreference, isNativeGameCubeAchievementPlatform, nativeNintendoAchievementThemes } from "./decky-native-nintendo-achievements";
 import { NativeNesAchievementSummary, isNativeNesAchievementPlatform, renderNesStyleToggle } from "./decky-native-nes-achievements";
 import { renderXeniaBladesToggle, XeniaAchievementsStyle } from "./providers/xenia/achievements-style";
 import { createNativeMyAchievementsEnhancer, installNativeQueryYourStuffSummary, installNativeYourStuffAchievementActions, observeNativeQueryAchievementActions, type NativeAchievementPinTarget, type NativeAchievementRow } from "./decky-native-achievement-actions";
@@ -473,6 +473,28 @@ const nativeRaConsoleThemes = [
 
 function findNativeRaConsoleTheme(projection: NativeRetroAchievementsProjection) {
   return nativeRaConsoleThemes.find(({ matches }) => matches(projection));
+}
+
+const themedRaToolbarPreferences = {
+  n64: n64AchievementStylePreference,
+  gamecube: gameCubeAchievementStylePreference,
+};
+
+type ThemedRaPlatform = keyof typeof themedRaToolbarPreferences;
+
+function readThemedRaPlatform(projection: NativeRetroAchievementsProjection | undefined): ThemedRaPlatform | undefined {
+  if (projection === undefined) return undefined;
+  if (isNativeN64AchievementPlatform(projection)) return "n64";
+  return isNativeGameCubeAchievementPlatform(projection) ? "gamecube" : undefined;
+}
+
+function readThemedRaToolbarPreference(theme: ThemedRaPlatform): boolean {
+  return themedRaToolbarPreferences[theme].read();
+}
+
+function subscribeThemedRaToolbarPreferences(listener: () => void): () => void {
+  const unsubscribe = Object.values(themedRaToolbarPreferences).map(preference => preference.subscribe(listener));
+  return () => { for (const stop of unsubscribe) stop(); };
 }
 
 type LocalTrophyProvider = keyof typeof localTrophyProviders;
@@ -888,19 +910,15 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     return queryClient ??= findAchievementQueryClient();
   }
 
-  function hasN64Toolbar(projection: NativeRetroAchievementsProjection | undefined): boolean {
-    return projection !== undefined && isNativeN64AchievementPlatform(projection);
-  }
-
   function installNativeRaPinning(): void {
     if (nativeRaPinningPatched) return;
     try {
       const patch = installNativeRaAchievementPinning({
         isShortcut: (appId) => !disposed && isShortcutAppId(runtime, appId),
-        n64Toolbar: {
-          read: (appId, viewer) => hasN64Toolbar(readOwnRaProjection(appId, viewer)),
-          readTheme: n64AchievementStylePreference.read,
-          subscribe: n64AchievementStylePreference.subscribe,
+        themedRaToolbar: {
+          read: (appId, viewer) => readThemedRaPlatform(readOwnRaProjection(appId, viewer)),
+          readTheme: readThemedRaToolbarPreference,
+          subscribe: subscribeThemedRaToolbarPreferences,
         },
         readSteamQueries: readOwnSteamAchievementQueries,
         readAccountRevision: () => getDeckyAccountRevision("retroachievements"),
@@ -1066,10 +1084,10 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     try {
       const patch = installNativeRaOverlayAchievementPinning({
         isShortcut: (appId) => !disposed && runningAchievements.has(appId),
-        n64Toolbar: {
-          read: (appId, viewer) => viewer === currentSteamViewer() && hasN64Toolbar(readRunningProjection(appId)),
-          readTheme: n64AchievementStylePreference.read,
-          subscribe: n64AchievementStylePreference.subscribe,
+        themedRaToolbar: {
+          read: (appId, viewer) => viewer === currentSteamViewer() ? readThemedRaPlatform(readRunningProjection(appId)) : undefined,
+          readTheme: readThemedRaToolbarPreference,
+          subscribe: subscribeThemedRaToolbarPreferences,
         },
         readSteamQueries: readOwnSteamAchievementQueries,
         readAccountRevision: () => getDeckyAccountRevision("retroachievements"),
@@ -1252,7 +1270,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     const theme = findNativeRaConsoleTheme(projection);
     return theme === undefined ? null : createElement(theme.Summary, {
       projection, model: modelForProjection(projection), surface: "overlay", steamDetails, subsets: subsetResult?.sets,
-      ...hasN64Toolbar(projection) && { setsPending: subsetResult?.complete !== true },
+      ...readThemedRaPlatform(projection) !== undefined && { setsPending: subsetResult?.complete !== true },
     });
   }
 
@@ -1273,7 +1291,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     if (current === undefined || theme === undefined) return null;
     return createElement(theme.Summary, {
       projection: current, model: modelForProjection(current), subsets: subsetResult?.sets,
-      ...hasN64Toolbar(current) && { setsPending: subsetResult?.complete !== true },
+      ...readThemedRaPlatform(current) !== undefined && { setsPending: subsetResult?.complete !== true },
       steamDetails: readNativeAchievementHeroSteamDetails(runtime, appId),
     });
   }
@@ -1844,7 +1862,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       if (result === undefined) return;
       const published = result.sets.length > 0
         ? await achievementQueries.publish(client, appId, viewer, modelForProjection(base), isCurrent, result.sets)
-        : result.complete && hasN64Toolbar(base);
+        : result.complete && readThemedRaPlatform(base) !== undefined;
       if (!published || !isCurrent()) return;
       request.result = result;
       notifyRevision(appId);
@@ -2015,7 +2033,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       notifyRevision(appId);
       if (firstMatch) corroborateDeckyRaPresenceLaunch(String(appId), publishedGameId);
 
-      if (!hasN64Toolbar(projection)) return;
+      if (readThemedRaPlatform(projection) === undefined) return;
       const isBaseCurrent = () => isCurrent() && session.projection === projection;
       const result = await loadVerifiedRaAchievementSets(projection, isBaseCurrent);
       if (result === undefined) return;
