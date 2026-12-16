@@ -105,9 +105,6 @@ ${theme("ps3")} {
   --ac-rarity-radius: 999px;
   --ac-rarity-surface: linear-gradient(147deg, #324d66 4%, #13283f 49%, #182b47);
   --ac-rarity-reflection: radial-gradient(ellipse 142% 164% at 15% -63%, transparent 66%, #bedfff5e 68%, #a5c9e921 74%, transparent 77%);
-  --ac-rarity-glyph:
-    radial-gradient(ellipse 154% 93% at 24% -5%, transparent 59%, currentColor 64% 71%, transparent 77%),
-    radial-gradient(ellipse 154% 93% at 64% 24%, transparent 58%, #b8d7f0bc 62% 67%, transparent 74%);
 }
 ${theme("ps4")} {
   --ac-rarity-accent: #addaff;

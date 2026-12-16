@@ -1,12 +1,15 @@
 import { useSyncExternalStore, type ReactElement } from "react";
 import ps3LogoUrl from "./assets/achievement-badge/ps3.svg";
+import ps3Controller from "./assets/achievement-badge/ps3-controller.svg";
 import ps4LogoUrl from "./assets/achievement-badge/ps4.svg";
 import ps5LogoUrl from "./assets/achievement-badge/ps5.svg";
+import unlockedLock from "./assets/unlocked-lock.svg";
+import { NativeAchievementUnlockTime } from "./decky-native-achievement-dates";
 import { NATIVE_ACHIEVEMENT_HERO_HOST_CSS, type NativeAchievementHeroSurface } from "./decky-native-achievement-hero-host";
 import { NativeAchievementHeroSets, NATIVE_ACHIEVEMENT_HERO_SET_CSS } from "./decky-native-achievement-hero-sets";
 import { AttachedNativeAchievementHero, NativeAchievementHero, NativeAchievementHeroLatest, NativeAchievementHeroPlaytime,
   NATIVE_ACHIEVEMENT_HERO_CSS, latestNativeHeroUnlock, type NativeAchievementHeroSteamDetails, type NativeAchievementHeroView } from "./decky-native-achievement-hero";
-import { NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS } from "./decky-native-console-achievement-backdrop";
+import { NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS, NATIVE_CONSOLE_ACHIEVEMENT_PAGE } from "./decky-native-console-achievement-backdrop";
 import { createNativeConsoleStylePreference } from "./decky-native-console-style-preference";
 import { NATIVE_PLAYSTATION_HERO_STYLE } from "./decky-native-playstation-hero-style";
 import type { RenderNativeAchievementToggle } from "./decky-native-ra-achievement-pinning";
@@ -70,6 +73,16 @@ const style = [
   NATIVE_ACHIEVEMENT_HERO_CSS,
   NATIVE_ACHIEVEMENT_HERO_SET_CSS,
   NATIVE_PLAYSTATION_HERO_STYLE,
+  `
+[data-ac-native-achievement-hero="ps3"], [${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="ps3"] {
+  --ac-native-achievement-unlock-icon: url("${unlockedLock}");
+}
+[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="ps3"] {
+  --ac-rarity-icon-width: 1.2rem;
+  --ac-rarity-icon-mask: url("${ps3Controller}");
+  --ac-rarity-glyph: currentColor;
+}
+`,
 ].join("\n");
 
 function countEarnedTrophyGrades(model: NativeSteamAchievements) {
@@ -132,7 +145,10 @@ export function PlayStationHeroContent({ platform, projection, steamDetails, hos
   ] : [];
   const locale = readNativeSteamLocale();
   const percent = formatNativeSteamPercent(model.nTotal > 0 ? model.nAchieved / model.nTotal : 0, locale);
-  const latest = layout === "expanded" ? latestNativeHeroUnlock([model]) : undefined;
+  const isPs3 = platform === "ps3";
+  const latest = isPs3 || layout === "expanded" ? latestNativeHeroUnlock([model]) : undefined;
+  const latestCard = latest === undefined ? undefined : <NativeAchievementHeroLatest row={latest} label={t("latestTrophy")}
+    {...(isPs3 ? { renderDate: (seconds: number) => <NativeAchievementUnlockTime seconds={seconds} /> } : {})} />;
   return <NativeAchievementHero platform={platform} layout={layout} hardware={hardware}
     title={formatPlayStationHeroTitle(platform, host.title, projection.title)} label={t("playStationTrophyCollection")}
     artwork={host.artwork} artworkIsPortrait={host.portrait} portraitArtwork={steamDetails?.portraitArtwork}
@@ -141,7 +157,7 @@ export function PlayStationHeroContent({ platform, projection, steamDetails, hos
     progress={{ earned: model.nAchieved, total: model.nTotal, label: t("playStationTrophiesEarned", {
       earned: model.nAchieved, total: model.nTotal,
     }), percent }}
-    latest={latest && <NativeAchievementHeroLatest row={latest} label={t("latestTrophy")} />}
+    latest={latestCard} compactLatest={isPs3 ? latestCard : undefined}
     metrics={<ul className="ac-playstation-hero-grades">
       {grades.map(grade => {
         const icon = nativeTrophyGradeIcon(grade);

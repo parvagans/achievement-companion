@@ -10,13 +10,13 @@ import ts from "typescript";
 import { loadLocalComponent } from "../tests/helpers/render-decky-component";
 import * as localization from "../src/platform/decky/native-localization";
 import { resolveNativeAchievementHeroLayout } from "../src/platform/decky/decky-native-achievement-hero-layout";
-import { NATIVE_ACHIEVEMENT_HERO_CSS, NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS } from "../src/platform/decky/decky-native-achievement-hero";
+import * as nativeHero from "../src/platform/decky/decky-native-achievement-hero";
 import { NATIVE_ACHIEVEMENT_HERO_HOST_CSS } from "../src/platform/decky/decky-native-achievement-hero-host";
-import { NATIVE_PLAYSTATION_HERO_STYLE } from "../src/platform/decky/decky-native-playstation-hero-style";
 import { NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS } from "../src/platform/decky/decky-native-playstation-list-style";
 import { NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS } from "../src/platform/decky/decky-native-console-achievement-backdrop";
 import type { NativeSteamAchievement, NativeSteamAchievements } from "../src/platform/decky/decky-native-steam-achievement-types";
 
+const { NATIVE_ACHIEVEMENT_HERO_CSS, NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS } = nativeHero;
 const source = "src/platform/decky";
 const output = resolve(".tmp/native-playstation-hero");
 mkdirSync(output, { recursive: true });
@@ -50,6 +50,7 @@ const specimens: string[] = [];
 let setCss = "";
 let ps1Css = "";
 let ps2Css = "";
+let playstationCss = "";
 let n64Css = "";
 let nesCss = "";
 let snesCss = "";
@@ -75,13 +76,6 @@ for (const locale of ["en", "pl", "de"] as const) {
     } },
   }).exports;
   setCss = sets.NATIVE_ACHIEVEMENT_HERO_SET_CSS;
-  const { exports } = loadLocalComponent(`${source}/decky-native-playstation-trophy-banner.tsx`, {
-    "./native-localization": local,
-    "./decky-native-achievement-hero-sets": sets,
-    "./assets/achievement-badge/ps3.svg": asset("ps3.svg"),
-    "./assets/achievement-badge/ps4.svg": asset("ps4.svg"),
-    "./assets/achievement-badge/ps5.svg": asset("ps5.svg"),
-  });
   const { exports: raHero } = loadLocalComponent(`${source}/decky-native-ra-achievement-hero.tsx`, {
     "./native-localization": local,
     "./decky-native-achievement-hero-sets": sets,
@@ -92,6 +86,21 @@ for (const locale of ["en", "pl", "de"] as const) {
     "./decky-settings": { useDeckySettings: () => ({ nativeSteamLanguage: locale }) },
     "./decky-native-achievement-actions": {},
   });
+  const { exports } = loadLocalComponent(`${source}/decky-native-playstation-trophy-banner.tsx`, {
+    "./native-localization": local,
+    "./decky-native-achievement-dates": achievementDates,
+    "./decky-native-achievement-hero-sets": sets,
+    "./decky-native-achievement-hero": { ...nativeHero, AttachedNativeAchievementHero: ({ style }: { style: string }) => {
+      playstationCss = style;
+      return null;
+    } },
+    "./assets/achievement-badge/ps3.svg": asset("ps3.svg"),
+    "./assets/achievement-badge/ps3-controller.svg": asset("ps3-controller.svg"),
+    "./assets/achievement-badge/ps4.svg": asset("ps4.svg"),
+    "./assets/achievement-badge/ps5.svg": asset("ps5.svg"),
+    "./assets/unlocked-lock.svg": unlockIcon,
+  });
+  renderToStaticMarkup(createElement(exports.PlayStationTrophyBanner, { platform: "ps3", projection: { model: model(0, 0) } }));
   const { exports: raSetProgressHero } = loadLocalComponent(`${source}/decky-native-ra-set-progress-hero.tsx`, {
     "./native-localization": local,
     "./decky-native-achievement-dates": achievementDates,
@@ -168,7 +177,7 @@ for (const locale of ["en", "pl", "de"] as const) {
   });
   bladesCss = blades.NATIVE_XENIA_HERO_STYLE;
   for (const platform of ["ps1", "ps2", "ps3", "ps4", "ps5", "blades", "n64", "nes", "snes", "gba", "gamecube"]) for (const [index, input] of
-    (platform === "blades" ? bladesInputs : ["nes", "snes", "ps2"].includes(platform) ? earnedSubsetInputs : inputs).entries()) {
+    (platform === "blades" ? bladesInputs : ["nes", "snes", "ps2", "ps3"].includes(platform) ? earnedSubsetInputs : inputs).entries()) {
     const layout = resolveNativeAchievementHeroLayout(input.width, input.height);
     const xbox = platform === "blades";
     const newNintendo = platform === "gba" || platform === "gamecube";
@@ -233,7 +242,7 @@ article { overflow:auto; background:#0b1c36; margin:0 0 2em; }
 ${NATIVE_ACHIEVEMENT_HERO_CSS}
 ${NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS}
 ${NATIVE_ACHIEVEMENT_HERO_HOST_CSS}
-${NATIVE_PLAYSTATION_HERO_STYLE}
+${playstationCss}
 ${ps1Css}
 ${NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS}
 ${NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS}
@@ -312,6 +321,22 @@ for (const pane of document.querySelectorAll('[data-specimen]')) {
     const wordmark = hero.querySelector('.ac-native-hero-wordmark img');
     check(wordmark.alt === 'PlayStation 2' && wordmark.complete && wordmark.naturalWidth > 0,
       'PS2 wordmark identifies the platform and decodes');
+  }
+  if (id.startsWith('ps3/')) {
+    const wordmark = hero.querySelector('.ac-native-hero-wordmark img');
+    const stamp = hero.querySelector('.ac-native-achievement-unlock-time');
+    check(wordmark.alt === 'PlayStation 3' && wordmark.complete && wordmark.naturalWidth > 0,
+      'PS3 wordmark identifies the platform and decodes');
+    check(hero.querySelectorAll('.ac-playstation-hero-grades img').length === 4, 'four PS3 trophy grades');
+    check(hero.querySelector('.ac-native-hero-set-trigger') !== null, 'PS3 keeps the trophy set disclosure');
+    check((stamp !== null) === (bar.value > 0), 'PS3 shows a latest trophy whenever a valid unlock is present');
+    if (stamp) {
+      const bounds = stamp.getBoundingClientRect();
+      const latest = stamp.closest('.ac-native-hero-latest').getBoundingClientRect();
+      check(getComputedStyle(stamp.firstElementChild).maskImage !== 'none', 'PS3 uses the unlock glyph');
+      check(bounds.width > 0 && bounds.right <= latest.right && bounds.bottom <= latest.bottom,
+        'PS3 localized timestamp fits in the latest trophy strip');
+    }
   }
   if (id.startsWith('nes/')) {
     const wordmark = hero.querySelector('.ac-native-hero-wordmark');

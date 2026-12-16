@@ -3,6 +3,8 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { createNativeAchievementRarityCss } from "../src/platform/decky/decky-native-achievement-rarity";
 import { NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS } from "../src/platform/decky/decky-native-console-achievement-focus";
 import { NATIVE_CONSOLE_FOCUSED_ROW, NATIVE_CONSOLE_HIDDEN_RING } from "../src/platform/decky/decky-native-console-achievement-markers";
@@ -68,6 +70,23 @@ const { exports: { NATIVE_PS2_HERO_STYLE } } = loadLocalComponent(
     "./decky-native-achievement-mastery-foil": {},
   },
 );
+let playstationCss = "";
+const { exports: { PlayStationTrophyBanner } } = loadLocalComponent(
+  "src/platform/decky/decky-native-playstation-trophy-banner.tsx", {
+    "./assets/achievement-badge/ps3.svg": "ps3.svg",
+    "./assets/achievement-badge/ps3-controller.svg": "ps3-controller.svg",
+    "./assets/achievement-badge/ps4.svg": "ps4.svg",
+    "./assets/achievement-badge/ps5.svg": "ps5.svg",
+    "./assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "./decky-native-achievement-dates": {},
+    "./decky-native-achievement-hero-sets": {},
+    "./decky-native-achievement-hero": { AttachedNativeAchievementHero: ({ style }: { style: string }) => {
+      playstationCss = style;
+      return null;
+    } },
+  },
+);
+renderToStaticMarkup(createElement(PlayStationTrophyBanner, { platform: "ps3", projection: {} }));
 
 // Check the shipped CSS in Chromium. Steam's input and virtualizer are tested on-device.
 const output = resolve(".tmp/native-console-achievement-focus");
@@ -115,6 +134,7 @@ ${NATIVE_PS1_HERO_STYLE}
 ${NATIVE_SNES_HERO_STYLE}
 ${NATIVE_NES_HERO_STYLE}
 ${NATIVE_PS2_HERO_STYLE}
+${playstationCss}
 ${NATIVE_RA_ACHIEVEMENT_CONTROLS_CSS}
 ${NATIVE_RA_FILTER_FOCUS_CSS}
 /* Steam's native wrapped Flex regions in the toolbar fixture. */
@@ -185,9 +205,13 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
     raritySurfaces.add(style.backgroundImage);
     rarityGlyphs.add(glyph.maskImage === 'none' ? glyph.backgroundImage : glyph.maskImage);
     check(style.backgroundImage !== 'none' && style.display === 'grid', theme + ': visible themed rarity in ' + surface);
-    check(glyph.backgroundImage !== 'none' && glyph.animationName === 'none', theme + ': static original rarity symbol');
+    check((glyph.backgroundImage !== 'none' || glyph.maskImage !== 'none') && glyph.animationName === 'none',
+      theme + ': static original rarity symbol');
     if (theme === 'ps1') check(glyph.clipPath === 'none' && glyph.maskImage.includes('ps1-controller.svg'),
       'PS1: original controller rarity symbol');
+    check(glyph.maskImage.includes('ps3-controller.svg') === (theme === 'ps3'), theme + ': PS3 controller mask isolation');
+    if (theme === 'ps3') check(glyph.backgroundColor === getComputedStyle(badge).color && glyph.clipPath === 'none',
+      'PS3 controller preserves the rarity color');
     check(glyph.pointerEvents === 'none' && getComputedStyle(icon.querySelector('svg')).display === 'none',
       theme + ': original mark and no input interception');
     const badgeBox = badge.getBoundingClientRect();
@@ -329,6 +353,26 @@ for (const [theme, enabledSwitch, searchWell, portalFocus] of [
     theme + ': portaled dropdown moves the controller focus without changing selection');
   selectedOption.removeAttribute('data-focused');
   focusedOption.setAttribute('data-focused', 'true');
+}
+const ps3Outline = 'rgb(210, 232, 255)';
+for (const theme of ['ps3', 'ps4', 'ps5']) {
+  page.dataset.acConsoleAchievementPage = theme;
+  for (const [layout, width] of [['compact', 540], ['expanded', 1050]]) {
+    page.style.width = width + 'px';
+    page.dataset.acNativeAchievementLayout = layout;
+    for (const control of [toolbarFilter, toolbarSearch, toolbarToggle]) {
+      control.classList.add('gpfocus');
+      const { outlineColor, outlineWidth, outlineStyle } = getComputedStyle(control);
+      check((outlineColor === ps3Outline && outlineStyle === 'solid' && outlineWidth === '1px') === (theme === 'ps3'),
+        theme + ': PS3 controller focus stays scoped to Steam controls in ' + layout);
+      control.classList.remove('gpfocus');
+    }
+    if (theme === 'ps3') {
+      toolbarFilter.setAttribute('aria-expanded', 'true');
+      check(color(toolbarFilter) === 'rgb(35, 59, 85)', 'PS3 expanded filter retains the focused fill in ' + layout);
+      toolbarFilter.removeAttribute('aria-expanded');
+    }
+  }
 }
 delete page.dataset.acConsoleAchievementPage;
 check(paint(toolbarFilter) === 'none', 'filters restore native styling when disabled');

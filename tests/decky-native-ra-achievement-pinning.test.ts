@@ -87,8 +87,10 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
   });
   const { renderRpcs3StyleToggle, renderShadPs4StyleToggle, renderPs5StyleToggle } = loadLocalComponent("src/platform/decky/decky-native-playstation-trophy-banner.tsx", {
     "./assets/achievement-badge/ps3.svg": "ps3.svg",
+    "./assets/achievement-badge/ps3-controller.svg": "ps3-controller.svg",
     "./assets/achievement-badge/ps4.svg": "ps4.svg",
-    "./assets/achievement-badge/ps5.svg": "ps5.svg",
+    "./assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "./decky-native-achievement-dates": {},
     "./assets/achievement-badge/ps5.svg": "ps5.svg",
     "./decky-native-console-style-preference": preference,
     "./decky-native-achievement-hero-sets": loadLocalComponent("src/platform/decky/decky-native-achievement-hero-sets.tsx").exports,

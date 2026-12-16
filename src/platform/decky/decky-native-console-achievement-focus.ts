@@ -9,7 +9,9 @@ const focusSelector = (scope: string) => `${scope} [${NATIVE_CONSOLE_FOCUSED_ROW
 const focused = focusSelector(page);
 const blades = theme("blades");
 const nativeTableRow = "[data-tableindex][tabindex]";
-const playStationGlass = `:is(${theme("ps3")}, ${theme("ps4")})`;
+const ps3 = theme("ps3");
+const ps3Search = `${ps3} input[type="text"]`;
+const playStationGlass = `:is(${ps3}, ${theme("ps4")})`;
 const softText = ':is([style*="--text-color: var(--color-text-body-subtitle)"], [style*="--text-color: var(--color-text-body-description)"])';
 
 export const NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS = `
@@ -175,23 +177,33 @@ ${focusSelector(theme("ps2"))}::before {
   background: ${PS2_CRYSTAL_ART} right 17% bottom -8px / min(34%, 245px) auto no-repeat;
   mask-image: linear-gradient(180deg, transparent 10%, #0001 36%, #0002 56%, #000c 85%, #000 100%);
 }
-${theme("ps3")} {
+${ps3} {
   --ac-row-radius: 8px;
-  --ac-row-glass: #101b2c;
+  --ac-row-glass: #111e30;
   --ac-row-soft: #c9d8e8;
   --ac-row-scrim: #07111e66;
   --ac-row-text-shadow: #07111ecc;
   --ac-row-surface:
     radial-gradient(ellipse 117% 148% at 12% 175%, transparent 83%, #6588ac12 85%, #809ebc44 88%, #d5e1ee68 89%, #6588ac33 91%, transparent 97%),
     radial-gradient(ellipse 99% 165% at 75% -85%, transparent 79%, #6d8aa733 84%, #d5e1ee3d 85%, #6588ac22 89%, transparent 96%),
-    linear-gradient(180deg, #39495dcc, #233b55ec 23%, #101b2cf5 70%, #14263d);
+    linear-gradient(180deg, #304660, #233b55 23%, #172b42 70%, #142438);
   --ac-row-edge:
-    inset 0 0 0 1px #d4e4f1d9,
+    inset 0 0 0 1px #d2e8ff,
     inset 0 5px 10px -8px #f0f6ffcf,
     0 0 7px #b4cfe64d;
   --ac-row-reflection:
     radial-gradient(ellipse 115% 131% at 28% 202%, transparent 89%, #a5c1dc38 93%, #d5e1ee55 94%, transparent 97%),
     radial-gradient(ellipse 51% 9% at 36% 0%, #f0f6ffad, transparent);
+}
+${ps3} [role="combobox"][tabindex]:is(.gpfocus, :focus-visible, [aria-expanded="true"]),
+${ps3Search}:is(.gpfocus, :focus) {
+  outline: 1px solid #d2e8ff;
+  outline-offset: -2px;
+  background-color: #233b55;
+}
+${ps3} :is([role="switch"], [role="checkbox"])[aria-checked]:is(.gpfocus, :focus-visible) {
+  outline: 1px solid #d2e8ff;
+  outline-offset: 2px;
 }
 
 ${theme("ps5")} {

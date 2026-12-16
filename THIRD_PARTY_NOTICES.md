@@ -15,7 +15,7 @@ The ISC and Feather-derived MIT notices ship in `licenses/ISC-MIT-Lucide.txt`.
 
 Achievement Companion is an independent, unofficial project. Third-party branding identifies compatible products and services. Its inclusion implies no affiliation, endorsement, sponsorship, or authorization. The corresponding rights holders retain ownership of their marks and artwork.
 
-- The NES, SNES, N64, PlayStation, and PlayStation 2 global-stats badges use the unchanged solid controller SVGs from [Controllercons 2.1](https://controllercons.github.io/) by Kieran McClung. The SIL Open Font License 1.1 is included in `licenses/Controllercons-OFL-1.1.txt`.
+- The NES, SNES, N64, PS1, PS2, and PS3 global-stats badges use the unchanged solid controller SVGs from [Controllercons 2.1](https://controllercons.github.io/) by Kieran McClung. The SIL Open Font License 1.1 is included in `licenses/Controllercons-OFL-1.1.txt`.
 
 - The GOG logo identifies GOG games and achievements. The unmodified white mark is by GOG.com. [GOG logo source](https://commons.wikimedia.org/wiki/File:GOG.com_logo_white.svg) · [GOG brand guidelines](https://www.gog.com/pressroom/press-kit/).
 
