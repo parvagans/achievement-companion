@@ -124,7 +124,7 @@ function readSetPlatinum({ model }: NativeSteamAchievementSet): { src: string; l
     ? { src: nativeTrophyGradeIcon("platinum").src, label: t("rpcs3PlatinumEarned") } : undefined;
 }
 
-export function PlayStationTrophyBanner({ platform, projection, steamDetails, surface, decorateOverlayTrophies = true, preserveHeaderActions = false }: {
+export function PlayStationTrophyBanner({ platform, projection, steamDetails, surface, decorateOverlayTrophies = true, preserveHeaderActions = true }: {
   platform: Platform; projection: TrophyBannerProjection; steamDetails?: NativeAchievementHeroSteamDetails;
   surface?: NativeAchievementHeroSurface | undefined;
   decorateOverlayTrophies?: boolean;

@@ -54,6 +54,14 @@ export function readNativeAchievementHeroHost(
   const capsule = slots.get("capsule");
   const title = slots.get("title")?.querySelector("h1,[role='heading']")?.textContent?.trim();
   const expectedSlots = surface === "overlay" ? 2 : 3;
+  if (surface === "overlay" && header.children.length === expectedSlots && !slots.has("title") && !slots.has("capsule")
+    && header.firstElementChild?.querySelector("h1,[role='heading']")) {
+    // The compact Steam header now shows a generic heading and the aggregate count.
+    // Use the game identity supplied by the owning Steam overlay, not that heading.
+    const overlayTitle = anchor.parentElement?.querySelector(`:scope > [${NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR}]`)
+      ?.getAttribute(NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR)?.trim();
+    if (overlayTitle) return { header, pane, title: overlayTitle, portrait: false, preservesActions };
+  }
   if (header.children.length !== expectedSlots || capsule === undefined || !title
     || (surface === "library" && !slots.has("header"))) return undefined;
   const image = capsule.querySelector("img");

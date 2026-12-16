@@ -43,7 +43,7 @@ test("PS4 projection uses selected verified data, earned art, and unique group k
   assert.equal(projection.querySubsets[0]?.name, "Expansion");
   const query = buildAchievementQueries(appId, viewer, projection.queryBase, projection.querySubsets,
     shadPs4NativeAchievementQueryAdapter);
-  assert.deepEqual(query?.map((entry) => entry.queryKey[2]), ["schema", "user_achievements"]);
+  assert.deepEqual(query?.map((entry) => entry.queryKey[2]), ["schema", "schema_v2", "user_achievements"]);
 
   for (const invalid of [
     { ...matched([platinum]), appId: appId + 1 },

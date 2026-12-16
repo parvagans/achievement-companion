@@ -10,6 +10,10 @@ type AchievementSchema = { groups: readonly { achievements: readonly {
   api_name: string; hidden: boolean; name: string; description: string;
 }[] }[] };
 
+function isAchievementSchemaEntry(entry: QueryEntry): boolean {
+  return entry.queryKey[2] === "schema" || entry.queryKey[2] === "schema_v2";
+}
+
 interface QueryEvent {
   readonly type: string;
   readonly query?: { readonly queryKey: readonly unknown[] };
@@ -25,6 +29,84 @@ interface QueryClient {
 }
 
 export type NativeSteamAchievementProgressSource = Pick<QueryClient, "getQueryData" | "getQueryCache">;
+
+export function isNativeSteamAchievementQueryKey(key: readonly unknown[] | undefined, appId: number, viewer: string): boolean {
+  if (key?.[0] !== "achievements" || key[1] !== appId) return false;
+  switch (key[2]) {
+    case "schema":
+    case "schema_v2":
+    case "globalpercentages":
+      return key.length === 3;
+    case "user_achievements":
+    case "local_user_achievements":
+      return key.length === 4 && key[3] === viewer;
+    default:
+      return false;
+  }
+}
+
+export function readNativeSteamAchievementSchema(client: NativeSteamAchievementProgressSource | undefined, appId: number): unknown {
+  type Schema = { appid?: unknown; groups?: readonly { achievements?: unknown }[] };
+  const hasRows = (schema: Schema | undefined) => Array.isArray(schema?.groups)
+    && schema.groups.some(group => Array.isArray(group?.achievements) && group.achievements.length > 0);
+  const versioned = client?.getQueryData(["achievements", appId, "schema_v2"]) as Schema | undefined;
+  if (versioned?.appid === appId && hasRows(versioned)) return versioned;
+  const legacy = client?.getQueryData(["achievements", appId, "schema"]) as Schema | undefined;
+  const legacyMatches = legacy?.appid === undefined || legacy.appid === appId;
+  if (legacyMatches && hasRows(legacy)) return legacy;
+  if (versioned?.appid === appId && Array.isArray(versioned.groups)) return versioned;
+  return legacyMatches && Array.isArray(legacy?.groups) ? legacy : undefined;
+}
+
+interface SteamUserAchievementProgress {
+  readonly appid?: number;
+  readonly steamid?: string;
+  readonly achievements?: Readonly<Record<string, { readonly unlocked?: boolean }>>;
+  readonly groups?: Readonly<Record<string, {
+    readonly is_completed?: boolean;
+    readonly time_completed?: number | undefined;
+  }>>;
+}
+
+const mergedSteamUserProgress = new WeakMap<SteamUserAchievementProgress, WeakMap<SteamUserAchievementProgress, SteamUserAchievementProgress>>();
+
+function isProgressRecord(value: unknown): value is object {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+export function readNativeSteamAchievementProgress(
+  client: NativeSteamAchievementProgressSource | undefined, appId: number, viewer: string,
+): unknown {
+  const cachedRemote = client?.getQueryData(["achievements", appId, "user_achievements", viewer]) as SteamUserAchievementProgress | undefined;
+  const remote = isProgressRecord(cachedRemote) && (cachedRemote.appid === undefined || cachedRemote.appid === appId)
+    && (cachedRemote.steamid === undefined || cachedRemote.steamid === viewer) ? cachedRemote : undefined;
+  const local = client?.getQueryData(["achievements", appId, "local_user_achievements", viewer]) as SteamUserAchievementProgress | undefined;
+  if (local?.appid !== appId || local.steamid !== viewer
+    || (!isProgressRecord(local.achievements) && !isProgressRecord(local.groups))) return remote;
+  if (remote === undefined || remote === local) return local;
+
+  // Match Steam's merge without producing a new snapshot on every React read.
+  let localSnapshots = mergedSteamUserProgress.get(remote);
+  if (localSnapshots === undefined) {
+    localSnapshots = new WeakMap();
+    mergedSteamUserProgress.set(remote, localSnapshots);
+  }
+  const cached = localSnapshots.get(local);
+  if (cached !== undefined) return cached;
+  const achievements = { ...remote.achievements };
+  for (const [id, row] of Object.entries(isProgressRecord(local.achievements) ? local.achievements : {})) {
+    if (achievements[id]?.unlocked !== true) achievements[id] = row;
+  }
+  const groups = { ...remote.groups };
+  for (const [id, group] of Object.entries(isProgressRecord(local.groups) ? local.groups : {})) {
+    const remoteGroup = groups[id];
+    groups[id] = { ...group, is_completed: Boolean(remoteGroup?.is_completed || group.is_completed),
+      time_completed: remoteGroup?.time_completed ?? group.time_completed };
+  }
+  const merged = { ...remote, achievements, groups };
+  localSnapshots.set(local, merged);
+  return merged;
+}
 
 export function readNativeSteamSpoilerNames(schema: unknown, progress: unknown): readonly string[] {
   type Group = { id: number; archived?: boolean; developeronly?: boolean; achievements?: readonly {
@@ -63,7 +145,7 @@ export interface NativeAchievementSchemaTarget {
 }
 
 export function readNativeAchievementSchemaTarget(client: QueryClient, appId: number, targetId: string): NativeAchievementSchemaTarget | undefined {
-  const schema = client.getQueryData(["achievements", appId, "schema"]) as
+  const schema = readNativeSteamAchievementSchema(client, appId) as
     { appid?: unknown; groups?: { id?: unknown; achievements?: Record<string, unknown>[] }[] } | undefined;
   if (schema?.appid !== appId || !Array.isArray(schema.groups)) return undefined;
   for (const group of schema.groups) {
@@ -102,6 +184,7 @@ export function buildAchievementQueries(
   model: NativeSteamAchievements,
   subsets: readonly NativeSteamAchievementSet[] = [],
   adapter = retroAchievementsQueryAdapter,
+  language = "english",
 ) {
   const sets = [{ id: 0, model }, ...subsets];
   const rows = sets.flatMap(({ id, model }) =>
@@ -124,16 +207,18 @@ export function buildAchievementQueries(
     row.flAchieved === undefined ? [] : [[keys[index], row.flAchieved]]));
   const includeGlobalPercentages = adapter.includeGlobalPercentages === true
     || (adapter.includeGlobalPercentages === "when-present" && Object.keys(percentages).length > 0);
+  const schema = {
+    appid: appId,
+    groups: sets.map((set, index) => ({
+      id: set.id, order: index - 1, archived: false, developeronly: false, ispublic: true, dlcappid: 0,
+      ...("name" in set ? { name: set.name } : {}),
+      achievements: achievements.filter(row => row.groupid === set.id),
+    })),
+    schema_hash: 0, schema_version: 0,
+  };
   const entries: QueryEntry[] = [
-    { queryKey: ["achievements", appId, "schema"], value: {
-      appid: appId,
-      groups: sets.map((set, index) => ({
-        id: set.id, order: index - 1, archived: false, developeronly: false, ispublic: true, dlcappid: 0,
-        ...("name" in set ? { name: set.name } : {}),
-        achievements: achievements.filter(row => row.groupid === set.id),
-      })),
-      schema_hash: 0, schema_version: 0,
-    } },
+    { queryKey: ["achievements", appId, "schema"], value: schema },
+    { queryKey: ["achievements", appId, "schema_v2"], value: { ...schema, language } },
     ...(includeGlobalPercentages ? [{
       queryKey: ["achievements", appId, "globalpercentages"] as const,
       value: { percentages },
@@ -157,7 +242,7 @@ export function createSteamAchievementQueryProjection() {
 
   function writeEntry(scope: NonNullable<typeof current>, entry: QueryEntry): void {
     let value = entry.value;
-    if (entry.queryKey[2] === "schema" && hidden?.appId === scope.appId && hidden.viewer === scope.viewer) {
+    if (isAchievementSchemaEntry(entry) && hidden?.appId === scope.appId && hidden.viewer === scope.viewer) {
       const { rows } = hidden;
       const schema = entry.value as AchievementSchema;
       // Steam groups hidden schema rows behind a single summary. Make only the
@@ -178,9 +263,12 @@ export function createSteamAchievementQueryProjection() {
     if (rows !== undefined) hidden = { appId, viewer, rows };
     else if (hidden?.appId === appId && hidden.viewer === viewer) hidden = undefined;
     else return;
-    const schema = current?.entries.find(entry => entry.queryKey[2] === "schema");
-    if (current?.appId === appId && current.viewer === viewer && schema?.installed !== undefined
-      && current.client.getQueryData(schema.queryKey) === schema.installed) writeEntry(current, schema);
+    const scope = current;
+    if (scope?.appId !== appId || scope.viewer !== viewer) return;
+    for (const entry of scope.entries) {
+      if (isAchievementSchemaEntry(entry) && entry.installed !== undefined
+        && scope.client.getQueryData(entry.queryKey) === entry.installed) writeEntry(scope, entry);
+    }
   }
 
   function clear() {
@@ -206,7 +294,9 @@ export function createSteamAchievementQueryProjection() {
     adapter?: NativeSteamAchievementQueryAdapter,
     retainMatchingQueries = false,
   ) {
-    const entries = buildAchievementQueries(appId, viewer, model, subsets, adapter);
+    const currentSchemaV2 = client.getQueryData(["achievements", appId, "schema_v2"]) as { language?: unknown } | undefined;
+    const language = typeof currentSchemaV2?.language === "string" && currentSchemaV2.language !== "" ? currentSchemaV2.language : undefined;
+    const entries = buildAchievementQueries(appId, viewer, model, subsets, adapter, language);
     if (entries === undefined || !isCurrent()) return false;
     const previous = current;
     const updatingSameQueries = (subsets !== undefined || retainMatchingQueries) && previous?.client === client

@@ -10,10 +10,10 @@ const initialProjection = { raGameId: "31" };
 
 function fixture({ install = true, allowRouteDiscovery = true, overlay = false, withSubsets = false, consoleStats = false, hiddenControl = false,
   consoleProvider, showToolbarStats = true, globalStatsStorage = new Map<string, string>(), steamSpoilers, localizedStatsLabel,
-  raToolbar }: {
+  raToolbar, steamQueryVersion = "legacy" }: {
   install?: boolean; allowRouteDiscovery?: boolean; overlay?: boolean; withSubsets?: boolean; consoleStats?: boolean;
   hiddenControl?: boolean; consoleProvider?: string; showToolbarStats?: boolean; globalStatsStorage?: Map<string, string>;
-  steamSpoilers?: boolean; localizedStatsLabel?: string; raToolbar?: "n64" | "gamecube" | "gba" | "ps1" | "snes" | "nes" | "ps2";
+  steamSpoilers?: boolean; localizedStatsLabel?: string; steamQueryVersion?: "legacy" | "versioned"; raToolbar?: "n64" | "gamecube" | "gba" | "ps1" | "snes" | "nes" | "ps2";
 } = {}) {
   const calls: string[] = [];
   const rendered: Record<string, unknown>[] = [];
@@ -279,9 +279,20 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
       subscribe: () => () => {},
     } } : {}),
     readSteamQueries: (appId: number, viewer: string) => appId === 620 && viewer === "current" && steamSpoilers !== undefined ? {
-      getQueryData: (key: readonly string[]) => key[2] === "schema" ? { groups: [{ id: 0, achievements: [
-        { internal_key: 1, api_name: "SPOILER", hidden: steamSpoilers },
-      ] }] } : key[2] === "user_achievements" ? { achievements: { 1: { unlocked: false } } } : undefined,
+      getQueryData: (key: readonly unknown[]) => {
+        if (key[0] !== "achievements" || key[1] !== 620) return undefined;
+        if (key[2] === (steamQueryVersion === "versioned" ? "schema_v2" : "schema")) {
+          return { appid: 620, language: "english", schema_hash: 108, schema_version: 2, groups: [{ id: 0, achievements: [
+            { internal_key: 1, api_name: "SPOILER", hidden: steamSpoilers },
+          ] }] };
+        }
+        if (key[2] === (steamQueryVersion === "versioned" ? "local_user_achievements" : "user_achievements") && key[3] === "current") {
+          return { appid: 620, steamid: "current", schema_hash: 108,
+            achievements: { 1: { internal_key: 1, unlocked: false, unlock_time: 0 } },
+            groups: { 0: { groupid: 0, is_achievable: true, completed_achievements: 0, is_completed: false } } };
+        }
+        return undefined;
+      },
       getQueryCache: () => ({ subscribe: () => () => {} }),
     } : undefined,
     readGlobalStatsSystem: (appId: number, viewer: string) => {
@@ -409,6 +420,38 @@ test("the in-game Steam panel shows and edits the existing RetroAchievements pin
   assert.deepEqual(f.render()["pinnedAchievements"], ["ra:502", "ra:501"]);
 });
 
+test("the updated Steam client can find its private overlay layout through Decky", () => {
+  const layout = {
+    $$typeof: Symbol.for("react.forward_ref"),
+    render({ children, padForHeader, padForFooter, contentMaxWidth, scrollable, headerVisibility }: Record<string, unknown>) {
+      return { children, padForHeader, padForFooter, contentMaxWidth, scrollable, headerVisibility };
+    },
+  };
+  const original = Object.getOwnPropertyDescriptor(globalThis, "DFL");
+  Object.defineProperty(globalThis, "DFL", { configurable: true, value: {
+    findVar: (match: (candidate: unknown) => boolean) => match(layout) ? layout : undefined,
+  } });
+  try {
+    let patched: unknown;
+    const { exports } = loadLocalComponent("src/platform/decky/decky-native-ra-achievement-pinning.tsx", {
+      "@decky/ui": { findModuleExport: () => undefined, beforePatch: (candidate: unknown, key: string) => {
+        assert.equal(key, "render");
+        patched = candidate;
+        return { unpatch: () => {} };
+      } },
+      "./decky-game-overview-preferences": {},
+      "./decky-native-achievement-actions": loadLocalComponent("src/platform/decky/decky-native-achievement-actions.tsx").exports,
+      "./decky-native-achievement-dates": { createNativeAchievementDateDecorator: () => undefined },
+      "./decky-native-ra-achievement-search": {},
+    });
+    assert.ok(exports.installNativeRaOverlayAchievementPinning({ subscribe: () => () => {} }));
+    assert.equal(patched, layout);
+  } finally {
+    if (original === undefined) Reflect.deleteProperty(globalThis, "DFL");
+    else Object.defineProperty(globalThis, "DFL", original);
+  }
+});
+
 test("emulator and PSN lists keep native pin controls and save independent pins", () => {
   for (const consoleProvider of ["rpcs3", "shadps4", "xenia", "psn"]) {
     const f = fixture({ consoleProvider });
@@ -512,9 +555,9 @@ test("the hidden achievement switch stays in the native toolbar beside pinning a
 });
 
 test("Steam-native spoiler games show Hidden in both toolbars and ordinary games omit it", () => {
-  for (const overlay of [false, true]) {
-    const spoilers = fixture({ overlay, consoleStats: true, steamSpoilers: true });
-    spoilers.render({ appId: 620 });
+  for (const [overlay, steamQueryVersion] of [[false, "legacy"], [true, "legacy"], [false, "versioned"], [true, "versioned"]] as const) {
+    const spoilers = fixture({ overlay, steamQueryVersion, consoleStats: true, steamSpoilers: true });
+    assert.equal(spoilers.render({ appId: 620 }).setPinnedAchievements, spoilers.nativeWrite);
     assert.match(spoilers.markup(), /aria-label="Show hidden achievements".*aria-checked="false"/u);
     spoilers.revealOneSteamSpoiler();
     spoilers.render({ appId: 620 });
@@ -530,7 +573,7 @@ test("Steam-native spoiler games show Hidden in both toolbars and ordinary games
     assert.match(spoilers.markup(), /data-spoilers-revealed="false"/u);
     spoilers.render({ appId: 620, viewer: "friend" });
     assert.doesNotMatch(spoilers.markup(), /aria-label="Show hidden achievements"/u);
-    const ordinary = fixture({ overlay, consoleStats: true, steamSpoilers: false });
+    const ordinary = fixture({ overlay, steamQueryVersion, consoleStats: true, steamSpoilers: false });
     ordinary.render({ appId: 620 });
     assert.doesNotMatch(ordinary.markup(), /aria-label="Show hidden achievements"/u);
   }

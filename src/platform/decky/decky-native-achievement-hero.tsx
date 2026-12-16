@@ -165,7 +165,7 @@ export interface NativeAchievementHeroView {
   readonly hardware?: DeckySteamHardware | undefined;
 }
 
-export function AttachedNativeAchievementHero({ platform, style, surface = "library", overlayTrophies, fallback, preserveHeaderActions = platform === "steam", render }: {
+export function AttachedNativeAchievementHero({ platform, style, surface = "library", overlayTrophies, fallback, preserveHeaderActions = true, render }: {
   readonly platform: ConsoleAchievementStyle;
   readonly style: string;
   readonly surface?: NativeAchievementHeroSurface | undefined;

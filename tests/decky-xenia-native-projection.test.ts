@@ -83,7 +83,7 @@ test("verified Xenia progress uses namespaced Steam rows and keeps locked secret
   assert.equal(xeniaNativeAchievementQueryAdapter.key(revealed), 0x1_0000_0000);
   const queries = buildAchievementQueries(APP_ID, VIEWER, model, [], xeniaNativeAchievementQueryAdapter);
   assert.doesNotMatch(JSON.stringify({ model, queries }), /Secret title|Secret task|hiddenDetails/);
-  assert.deepEqual(queries?.map((entry) => entry.queryKey[2]), ["schema", "user_achievements"]);
+  assert.deepEqual(queries?.map((entry) => entry.queryKey[2]), ["schema", "schema_v2", "user_achievements"]);
   const schema = queries?.[0]?.value as { groups: readonly { achievements: readonly {
     api_name: string; icon_achieved: string; icon_unachieved: string;
   }[] }[] };
@@ -321,7 +321,8 @@ test("the Xbox 360 view keeps verified Gamerscore, localized latest unlock, and 
   for (const surface of ["library", "overlay"]) {
     const initiallyOn = render(surface);
     assert.match(initiallyOn, /data-ac-native-achievement-hero-anchor="blades"/u);
-    assert.doesNotMatch(initiallyOn, /:has\(|Standard Gamerscore/u);
+    assert.match(initiallyOn, /data-ac-native-achievement-hero-actions/u);
+    assert.doesNotMatch(initiallyOn, /Standard Gamerscore/u);
   }
   renderToStaticMarkup(exports.renderXeniaBladesToggle((label: string, value: boolean, onChange: (enabled: boolean) => void) => {
     changeStyle = onChange;

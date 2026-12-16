@@ -1140,12 +1140,15 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         readSubsets: readRunningAchievementSets,
         subscribe: subscribeNativeRaPinning,
       }, (appId, viewer) => {
-        if (isOwnNativeSteamGame(appId, viewer)) return readSteamAchievementHero(appId, viewer, "overlay");
+        const title = runtime.appStore?.GetAppOverviewByAppID(appId)?.display_name?.trim() ?? "";
+        const anchor = createElement("span", { [NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR]: title, hidden: true });
+        if (isOwnNativeSteamGame(appId, viewer)) {
+          return createElement(Fragment, { key: `${appId}:${viewer}` }, anchor, readSteamAchievementHero(appId, viewer, "overlay"));
+        }
         const session = runningAchievements.get(appId);
         if (disposed || currentSteamViewer() !== viewer || session === undefined) return undefined;
-        const summary = createElement(RunningOverlayAchievementSummary, { appId, viewer });
-        return session.local === undefined ? summary : createElement(Fragment, { key: `${appId}:${viewer}` },
-          createElement("span", { [NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR]: "", hidden: true }), summary);
+        return createElement(Fragment, { key: `${appId}:${viewer}` }, anchor,
+          createElement(RunningOverlayAchievementSummary, { appId, viewer }));
       }, (appId, viewer) => {
         if (isOwnNativeSteamGame(appId, viewer)) return renderSteamAchievementStyleToggle(renderNativeAchievementToggle);
         const session = runningAchievements.get(appId);

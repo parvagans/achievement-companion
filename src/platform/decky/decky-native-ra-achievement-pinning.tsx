@@ -9,7 +9,8 @@ import type { NativeRaAchievementSet } from "./decky-native-ra-achievement-sets"
 import { DECKY_VIEWPORT_DIAGNOSTICS } from "./decky-viewport-diagnostics-build";
 import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
 import type { NativeSteamAchievements } from "./decky-native-steam-achievement-types";
-import { readNativeSteamSpoilerNames, type NativeSteamAchievementProgressSource } from "./decky-native-steam-achievement-queries";
+import { isNativeSteamAchievementQueryKey, readNativeSteamAchievementProgress, readNativeSteamAchievementSchema,
+  readNativeSteamSpoilerNames, type NativeSteamAchievementProgressSource } from "./decky-native-steam-achievement-queries";
 import { nativeSteamText } from "./native-localization";
 import { getDeckyQamProviderPalette } from "./decky-qam-provider-palette";
 import { DeckyAchievementLoadingMark } from "./decky-achievement-loading-mark";
@@ -348,12 +349,10 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
     const raAppearance = useSyncExternalStore(subscribeRaToolbar, readRaAppearance, readRaAppearance);
     const client = options.readSteamQueries?.(appId, viewer);
     const subscribeQueries = useCallback((listener: () => void) => client?.getQueryCache().subscribe(({ query }) => {
-      const key = query?.queryKey;
-      if (key?.[0] === "achievements" && key[1] === appId && (key[2] === "schema" || key[2] === "globalpercentages"
-        || (key[2] === "user_achievements" && key[3] === viewer))) listener();
+      if (isNativeSteamAchievementQueryKey(query?.queryKey, appId, viewer)) listener();
     }) ?? (() => undefined), [client, appId, viewer]);
-    const readSchema = () => client?.getQueryData(["achievements", appId, "schema"]);
-    const readProgress = () => client?.getQueryData(["achievements", appId, "user_achievements", viewer]);
+    const readSchema = () => readNativeSteamAchievementSchema(client, appId);
+    const readProgress = () => readNativeSteamAchievementProgress(client, appId, viewer);
     const readRates = () => client?.getQueryData(["achievements", appId, "globalpercentages"]);
     const schema = useSyncExternalStore(subscribeQueries, readSchema, readSchema);
     const progress = useSyncExternalStore(subscribeQueries, readProgress, readProgress);
@@ -444,7 +443,8 @@ function isSteamOverlayPage(value: unknown): value is { render: (...args: unknow
   if (component.$$typeof !== Symbol.for("react.forward_ref") || typeof component.render !== "function") return false;
   const source = String(component.render);
   return source.includes("padForHeader") && source.includes("padForFooter") && source.includes("contentMaxWidth")
-    && source.includes("GamepadPage") && Object.getOwnPropertyDescriptor(component, "render")?.writable === true;
+    && (source.includes("GamepadPage") || (source.includes("scrollable") && source.includes("headerVisibility")))
+    && Object.getOwnPropertyDescriptor(component, "render")?.writable === true;
 }
 
 /** Steam's in-game page passes the compact achievement panel through its native layout. */
@@ -453,7 +453,9 @@ export function installNativeRaOverlayAchievementPinning(
   renderNativeHeader?: RenderNativeHeader,
   renderHiddenControl?: RenderNativeHeader,
 ): Patch | undefined {
-  const layout = findModuleExport(isSteamOverlayPage);
+  const runtime = globalThis as { DFL?: { findVar?: (match: (candidate: unknown) => boolean) => unknown } };
+  // The current client keeps this layout private to its Vite module.
+  const layout = findModuleExport(isSteamOverlayPage) ?? runtime.DFL?.findVar?.(isSteamOverlayPage);
   if (!isSteamOverlayPage(layout)) return undefined;
   const wrapPinPanel = createNativeRaPinPanel(options, true);
   const wrapConsolePanel = createConsolePanelWrapper(options, wrapPinPanel);

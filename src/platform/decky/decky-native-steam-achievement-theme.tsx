@@ -8,7 +8,8 @@ import { NATIVE_ACHIEVEMENT_HERO_HOST_CSS, type NativeAchievementHeroSurface } f
 import { NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS } from "./decky-native-console-achievement-backdrop";
 import { createNativeConsoleStylePreference } from "./decky-native-console-style-preference";
 import type { RenderNativeAchievementToggle } from "./decky-native-ra-achievement-pinning";
-import type { NativeSteamAchievementProgressSource } from "./decky-native-steam-achievement-queries";
+import { isNativeSteamAchievementQueryKey, readNativeSteamAchievementProgress, readNativeSteamAchievementSchema,
+  type NativeSteamAchievementProgressSource } from "./decky-native-steam-achievement-queries";
 import { NATIVE_STEAM_ROW_PROGRESS_CSS, observeNativeSteamRowProgress } from "./decky-native-steam-achievement-row-progress";
 import { formatNativeSteamNumber, formatNativeSteamPercent, nativeSteamText as t, readNativeSteamLocale } from "./native-localization";
 
@@ -124,13 +125,11 @@ export function NativeSteamGameAchievementStyle({ appId, viewer, client, steamDe
   const subscribe = useCallback((listener: () => void) => {
     if (!enabled || client === undefined) return () => undefined;
     return client.getQueryCache().subscribe(({ query }) => {
-      const key = query?.queryKey;
-      if (key?.[0] === "achievements" && key[1] === appId
-        && (key[2] === "schema" || (key[2] === "user_achievements" && key[3] === viewer))) listener();
+      if (isNativeSteamAchievementQueryKey(query?.queryKey, appId, viewer)) listener();
     });
   }, [appId, client, enabled, viewer]);
-  const readSchema = () => enabled ? client?.getQueryData(["achievements", appId, "schema"]) as SteamSchema | undefined : undefined;
-  const readProgress = () => enabled ? client?.getQueryData(["achievements", appId, "user_achievements", viewer]) as SteamUserProgress | undefined : undefined;
+  const readSchema = () => enabled ? readNativeSteamAchievementSchema(client, appId) as SteamSchema | undefined : undefined;
+  const readProgress = () => enabled ? readNativeSteamAchievementProgress(client, appId, viewer) as SteamUserProgress | undefined : undefined;
   const schema = useSyncExternalStore(subscribe, readSchema, readSchema);
   const progress = useSyncExternalStore(subscribe, readProgress, readProgress);
   const counts = useMemo(() => readCounts(schema, progress), [schema, progress]);

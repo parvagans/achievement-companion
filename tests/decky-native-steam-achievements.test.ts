@@ -113,6 +113,20 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
         return () => queryListeners.delete(listener);
       } }; },
     };
+    function readVersionedSchema(appId) {
+      return queryClient.getQueryData(["achievements", appId, "schema_v2"]);
+    }
+    function assertVersionedProjection(appId, viewer, firstId, total, earned = true) {
+      const schema = readVersionedSchema(appId);
+      assert.equal(schema?.appid, appId, "Steam's versioned schema belongs to the active shortcut");
+      assert.equal(typeof schema.language, "string");
+      const rows = schema.groups.flatMap(group => group.achievements);
+      assert.equal(rows.length, total);
+      assert.equal(rows[0]?.api_name, firstId);
+      const progress = queryClient.getQueryData(["achievements", appId, "user_achievements", viewer]);
+      assert.equal(progress.achievements[rows[0].internal_key]?.unlocked, earned);
+    }
+
     let steamViewer = "76561198000000000";
     const rpcs3Requests = [];
     const localEmulatorDiagnostics = [];
@@ -651,17 +665,45 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       ]));
     };
     assert.deepEqual(readNativeRows(), [["ra:123", true], ["ra:124", false], ["ra:125", false]],
-      "current Your Stuff reads the query schema and progress instead of the legacy details API");
+      "Your Stuff can still read the older query schema and progress");
+    assertVersionedProjection(shortcutId, steamViewer, "ra:123", 3);
     assert.equal(detailsStore.GetAchievements(shortcutId).nTotal, 3);
     const lockedArt = queryClient.getQueryData(schemaKey).groups[0].achievements.find(row => row.api_name === "ra:124");
     assert.equal(lockedArt.icon_achieved, "https://i.retroachievements.org/Badge/201677.png");
     assert.equal(lockedArt.icon_unachieved, "https://i.retroachievements.org/Badge/201677_lock.png");
     assert.deepEqual(personalStore.GetGlobalAchievements(shortcutId).data, { "ra:123": 25 });
     assert.equal(queryClient.getQueryData(["achievements", 620, "schema"]), undefined);
+    assert.equal(readVersionedSchema(620), undefined, "shortcut projection must not write native Steam titles");
+    const nativeGameSchemaKey = ["achievements", 620, "schema_v2"];
+    const nativeGameProgressKey = ["achievements", 620, "local_user_achievements", steamViewer];
+    const nativeGameSchema = {
+      appid: 620, language: "english", schema_hash: 4182, schema_version: 2,
+      groups: [{ id: 0, achievements: [
+        { internal_key: 10, api_name: "FIRST", name: "First", description: "Earn one", hidden: false },
+        { internal_key: 20, api_name: "SECRET", name: "Secret", description: "Keep it hidden", hidden: true },
+      ] }],
+    };
+    const nativeGameProgress = {
+      appid: 620, steamid: steamViewer, schema_hash: nativeGameSchema.schema_hash,
+      achievements: { 10: { internal_key: 10, unlocked: true, unlock_time: 1760000000 } },
+      groups: { 0: { groupid: 0, is_achievable: true, completed_achievements: 1, is_completed: false } },
+    };
+    queries.set(JSON.stringify(nativeGameSchemaKey), nativeGameSchema);
+    queries.set(JSON.stringify(nativeGameProgressKey), nativeGameProgress);
+    assert.match(renderNativeMyAchievements(620, steamViewer), /data-ac-native-achievement-hero-anchor="steam"/u);
+    assert.doesNotMatch(renderNativeMyAchievements(620, "76561198000000001"), /data-ac-native-achievement-hero-anchor="steam"/u);
+    assert.equal(queryClient.getQueryData(nativeGameSchemaKey), nativeGameSchema);
+    assert.equal(queryClient.getQueryData(nativeGameProgressKey), nativeGameProgress);
     assert.equal(queryListeners.size, 1);
     queries.set(JSON.stringify(schemaKey), { groups: [] });
     for (const listener of queryListeners) listener({ type: "updated", query: { queryKey: schemaKey }, action: { type: "success" } });
     assert.equal(readNativeRows().length, 3, "a finished empty Steam request cannot overwrite a verified RA schema");
+    const versionedSchemaKey = ["achievements", shortcutId, "schema_v2"];
+    queries.set(JSON.stringify(versionedSchemaKey), { appid: shortcutId, language: "english", groups: [] });
+    for (const listener of queryListeners) {
+      listener({ type: "updated", query: { queryKey: versionedSchemaKey }, action: { type: "success" } });
+    }
+    assertVersionedProjection(shortcutId, steamViewer, "ra:123", 3);
     window.location.pathname = "/library/app/" + shortcutId + "/achievements/my/individual";
     assert.equal(readNativeRows().length, 3, "the native full list uses the same schema after navigating");
     assert.equal(queryClient.getQueryData(["achievements", shortcutId, "user_achievements", "76561198000000001"]), undefined);
@@ -1172,6 +1214,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       assert.equal(rows[0].api_name, firstRow);
       const progress = queryClient.getQueryData(["achievements", appid, "user_achievements", steamViewer]);
       assert.equal(progress.achievements[rows[0].internal_key].unlocked, true);
+      assertVersionedProjection(appid, steamViewer, firstRow, expectedTotal);
       const overlay = renderOverlayAchievements(appid, steamViewer);
       assert.match(overlay, /Steam’s existing overlay content/u);
       assert.match(overlay, /Steam overlay achievements/u);
@@ -1189,10 +1232,14 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       assert.doesNotMatch(renderOverlayAchievements(appid, steamViewer), /data-ac-native-achievement-hero-anchor/u);
       assert.equal(detailsStore.GetAppDetails(appid), native);
       assert.equal(queryClient.getQueryData(["achievements", appid, "schema"]), undefined);
+      assert.equal(readVersionedSchema(appid), undefined);
     }
     assert.equal(projectionLoads.length, overlayRaRequests, "local running games never call RetroAchievements");
     assert.doesNotMatch(renderOverlayAchievements(620, steamViewer), /data-ac-native-achievement-hero-anchor/u);
     assert.match(renderOverlayAchievements(620, steamViewer), globalStatsLabel);
+    const overlaySteamProgress = { ...nativeGameProgress, steamid: steamViewer };
+    queries.set(JSON.stringify(["achievements", 620, "local_user_achievements", steamViewer]), overlaySteamProgress);
+    assert.match(renderOverlayAchievements(620, steamViewer), /data-ac-native-achievement-hero-anchor="steam"/u);
 
     const opticalDetails = {
       ...ps3Details,
@@ -1349,6 +1396,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       assert.equal(readPlayBarXboxMatch(cloudId), undefined, "a PSN shortcut never offers to link Xbox");
       assertTrophyCaption(cloudId, cloudDetails, { bronze: 1 });
       assert.equal(queryClient.getQueryData(["achievements", cloudId, "schema"]).groups[0].achievements[0].api_name, "psn:0");
+      assertVersionedProjection(cloudId, cloudViewer, "psn:0", 2);
       const qamOrigin = window.location.pathname;
       followNativeNavigation = true;
       globalThis.location = window.location;
@@ -1397,6 +1445,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       assert.equal(cloudDetails.achievements.nTotal, 0, "projected progress never mutates Steam's shortcut metadata");
       assert.equal(queryClient.getQueryData(cloudSchema).groups[0].achievements[0].api_name, "psn:0");
       assert.equal(queryClient.getQueryData(cloudProgress).achievements[1].unlocked, true);
+      assertVersionedProjection(cloudId, cloudViewer, "psn:0", 2);
       assert.match(renderOverlayAchievements(cloudId, cloudViewer), /data-ac-native-achievement-hero-anchor="ps5"/u);
       assert.deepEqual(readTrackedTrophyProgress(detailsStore.GetAppDetails(cloudId).achievements), [0.4, 20, 50, 12.4]);
       assert.match(renderOverlayAchievements(cloudId, cloudViewer), globalStatsLabel);
@@ -1431,6 +1480,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       await new Promise(resolve => setImmediate(resolve));
       assert.equal(detailsStore.GetAppDetails(cloudId), cloudDetails);
       assert.equal(queryClient.getQueryData(cloudSchema), undefined, "unlinking during play removes the overlay trophy list");
+      assert.equal(readVersionedSchema(cloudId), undefined);
 
       lifetimeListener({ unAppID: cloudId, bRunning: false });
 
@@ -1603,6 +1653,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       assert.equal(readPlayBarXboxMatch(cloudId)?.appId, cloudId, "existing Xbox links retain their match action");
       assert.match(queryYourStuff(cloudId), /data-ac-native-xbox-network-gamerscore="true"[^>]*>Gamerscore 15 \/ 40 G/u);
       assert.equal(queryClient.getQueryData(cloudSchema).groups[0].achievements[0].api_name, "xbox-network:1297287341:1");
+      assertVersionedProjection(cloudId, cloudViewer, "xbox-network:1297287341:1", 2);
       const readXboxPersonalProgress = model => {
         const row = model.vecUnachieved[0];
         return [row.flCurrentProgress, row.flMaxProgress, row.flAchieved];
@@ -1617,6 +1668,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       assert.equal(detailsStore.GetAppDetails(cloudId).achievements.nAchieved, 1);
       await new Promise(resolve => setImmediate(resolve));
       assert.equal(queryClient.getQueryData(cloudProgress).achievements[2].unlocked, true);
+      assertVersionedProjection(cloudId, cloudViewer, "xbox-network:1297287341:1", 2);
       assert.deepEqual(readXboxPersonalProgress(detailsStore.GetAppDetails(cloudId).achievements), [13, 20, undefined]);
       assert.match(renderOverlayAchievements(cloudId, cloudViewer), /data-ac-native-achievement-hero-anchor="xbox-network"/u);
       assert.doesNotMatch(renderOverlayAchievements(cloudId, cloudViewer), globalStatsLabel);
@@ -1696,6 +1748,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       assert.match(renderNativeMyAchievements(gogId, gogViewer), /data-ac-native-achievement-hero-anchor="gog"/u);
       assert.doesNotMatch(JSON.stringify(queryClient.getQueryData(schemaKey)), /Secret achievement/u);
       assert.equal(queryClient.getQueryData(schemaKey).groups[0].achievements[0].api_name, "gog:1506577399:125783268952609054");
+      assertVersionedProjection(gogId, gogViewer, "gog:1506577399:125783268952609054", 2, false);
       window.location.pathname = "/routes/apprunning";
       gogTime = 1797062400;
       lifetimeListener({ unAppID: gogId, bRunning: true });
@@ -1703,6 +1756,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       assert.equal(detailsStore.GetAppDetails(gogId).achievements.nAchieved, 1);
       const row = queryClient.getQueryData(schemaKey).groups[0].achievements[0];
       assert.equal(queryClient.getQueryData(userKey).achievements[row.internal_key].unlocked, true);
+      assertVersionedProjection(gogId, gogViewer, "gog:1506577399:125783268952609054", 2);
       assert.match(renderOverlayAchievements(gogId, gogViewer), /Steam overlay achievements/u);
       assert.match(renderOverlayAchievements(gogId, gogViewer), /data-ac-native-achievement-hero-anchor="gog"/u);
       assert.doesNotMatch(renderOverlayAchievements(gogId, gogViewer), globalStatsLabel);
@@ -1766,6 +1820,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
         assert.equal(schema.groups[0].achievements[0].api_name, achievementKey);
         const achievement = schema.groups[0].achievements[0];
         assert.equal(queryClient.getQueryData(progressKey).achievements[achievement.internal_key].unlocked, true);
+        assertVersionedProjection(appId, steamViewer, achievementKey, count);
         assert.equal(detailsStore.GetAchievements(appId).nAchieved, 1);
         assert.equal(detailsStore.GetAchievements(appId).nTotal, count);
         const markup = renderNativeMyAchievements(appId, steamViewer);
