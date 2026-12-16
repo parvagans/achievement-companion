@@ -12,7 +12,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     import { createContext, createElement } from "react";
     import { renderToStaticMarkup } from "react-dom/server";
 
-    const logoUrls = new Map(["gog.svg", "game-boy-advance.svg", "nintendo-gamecube.svg", "nintendo-64.svg", "n64-controller.svg", "nintendo-entertainment-system.svg", "nes-controller.svg", "playstation.svg", "ps1-controller.svg", "snes-controller.svg", "ps2.svg", "ps2-controller.svg", "ps3.svg", "ps3-controller.svg", "ps4.svg", "ps4-controller.svg", "ps5.svg", "ps5-controller.svg", "super-nintendo.svg", "xbox-360.svg", "xbox-360-medallion.svg", "xbox-360-profile-sphere.png", "xbox-360-gamerscore-logo.png"].map(name => [
+    const logoUrls = new Map(["gog.svg", "game-boy-advance.svg", "nintendo-gamecube.svg", "nintendo-64.svg", "n64-controller.svg", "nintendo-entertainment-system.svg", "nes-controller.svg", "playstation.svg", "ps1-controller.svg", "snes-controller.svg", "ps2.svg", "ps2-controller.svg", "ps3.svg", "ps3-controller.svg", "ps4.svg", "ps4-controller.svg", "ps5.svg", "ps5-controller.svg", "super-nintendo.svg", "xbox-network-controller.svg", "xbox-360.svg", "xbox-360-medallion.svg", "xbox-360-profile-sphere.png", "xbox-360-gamerscore-logo.png"].map(name => [
       pathToFileURL(resolve("src/platform/decky/assets/achievement-badge", name)).href, name,
     ]));
     logoUrls.set(pathToFileURL(resolve("src/platform/decky/assets/unlocked-lock.svg")).href, "unlocked-lock.svg");
@@ -1493,7 +1493,8 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
         if (xboxOffline) return { status: "unavailable" };
         return { status: "ok", data: { achievements: [
           { id: "1", title: "First Xbox achievement", description: "Earn it.", lockedDescription: "Earn it.", unlocked: true, hidden: false, gamerscore: 15 },
-          { id: "2", title: "Second Xbox achievement", description: "Finish it.", lockedDescription: "Finish it.", unlocked: false, hidden: false, gamerscore: 25 },
+          { id: "2", title: "Second Xbox achievement", description: "Finish it.", lockedDescription: "Finish it.", unlocked: false, hidden: false,
+            gamerscore: 25, progress: { current: 13, target: 20 } },
         ] } };
       };
       assert.equal(await loadXboxNetworkAccountStatus(cloudViewer), "ok");
@@ -1597,6 +1598,11 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       assert.equal(readPlayBarXboxMatch(cloudId)?.appId, cloudId, "existing Xbox links retain their match action");
       assert.match(queryYourStuff(cloudId), /data-ac-native-xbox-network-gamerscore="true"[^>]*>Gamerscore 15 \/ 40 G/u);
       assert.equal(queryClient.getQueryData(cloudSchema).groups[0].achievements[0].api_name, "xbox-network:1297287341:1");
+      const readXboxPersonalProgress = model => {
+        const row = model.vecUnachieved[0];
+        return [row.flCurrentProgress, row.flMaxProgress, row.flAchieved];
+      };
+      assert.deepEqual(readXboxPersonalProgress(detailsStore.GetAchievements(cloudId)), [13, 20, undefined]);
       window.location.pathname += "/achievements/my/individual";
       assert.match(renderNativeMyAchievements(cloudId, cloudViewer), /data-ac-native-achievement-hero-anchor="xbox-network"/u);
       window.location.pathname = "/routes/apprunning";
@@ -1606,6 +1612,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       assert.equal(detailsStore.GetAppDetails(cloudId).achievements.nAchieved, 1);
       await new Promise(resolve => setImmediate(resolve));
       assert.equal(queryClient.getQueryData(cloudProgress).achievements[2].unlocked, true);
+      assert.deepEqual(readXboxPersonalProgress(detailsStore.GetAppDetails(cloudId).achievements), [13, 20, undefined]);
       assert.match(renderOverlayAchievements(cloudId, cloudViewer), /data-ac-native-achievement-hero-anchor="xbox-network"/u);
       assert.doesNotMatch(renderOverlayAchievements(cloudId, cloudViewer), globalStatsLabel);
       assert.match(renderOverlayAchievements(cloudId, cloudViewer, "full"), globalStatsLabel);

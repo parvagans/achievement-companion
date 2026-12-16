@@ -12,9 +12,10 @@ const nativeTableRow = "[data-tableindex][tabindex]";
 const ps3 = theme("ps3");
 const ps4 = theme("ps4");
 const ps5 = theme("ps5");
+const xboxNetwork = theme("xbox-network");
 const playStationGlass = `:is(${ps3}, ${ps4})`;
-const playStationControls = `:is(${ps3}, ${ps4}, ${ps5})`;
-const playStationSearch = `${playStationControls} input[type="text"]`;
+const themedControls = `:is(${ps3}, ${ps4}, ${ps5}, ${xboxNetwork})`;
+const themedSearch = `${themedControls} input[type="text"]`;
 const softText = ':is([style*="--text-color: var(--color-text-body-subtitle)"], [style*="--text-color: var(--color-text-body-description)"])';
 
 export const NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS = `
@@ -181,8 +182,8 @@ ${focusSelector(theme("ps2"))}::before {
   mask-image: linear-gradient(180deg, transparent 10%, #0001 36%, #0002 56%, #000c 85%, #000 100%);
 }
 ${ps3} {
-  --ac-playstation-control-focus: #d2e8ff;
-  --ac-playstation-control-fill: #233b55;
+  --ac-native-achievement-control-focus: #d2e8ff;
+  --ac-native-achievement-control-fill: #233b55;
   --ac-row-radius: 8px;
   --ac-row-glass: #111e30;
   --ac-row-soft: #c9d8e8;
@@ -200,20 +201,24 @@ ${ps3} {
     radial-gradient(ellipse 115% 131% at 28% 202%, transparent 89%, #a5c1dc38 93%, #d5e1ee55 94%, transparent 97%),
     radial-gradient(ellipse 51% 9% at 36% 0%, #f0f6ffad, transparent);
 }
-${playStationControls} [role="combobox"][tabindex]:is(.gpfocus, :focus-visible, [aria-expanded="true"]),
-${playStationSearch}:is(.gpfocus, :focus) {
-  outline: 1px solid var(--ac-playstation-control-focus);
-  outline-offset: -2px;
-  background-color: var(--ac-playstation-control-fill);
+${xboxNetwork} {
+  --ac-native-achievement-control-focus: #a0efab;
+  --ac-native-achievement-control-fill: #23372a;
 }
-${playStationControls} :is([role="switch"], [role="checkbox"])[aria-checked]:is(.gpfocus, :focus-visible) {
-  outline: 1px solid var(--ac-playstation-control-focus);
+${themedControls} [role="combobox"][tabindex]:is(.gpfocus, :focus-visible, [aria-expanded="true"]),
+${themedSearch}:is(.gpfocus, :focus) {
+  outline: 1px solid var(--ac-native-achievement-control-focus);
+  outline-offset: -2px;
+  background-color: var(--ac-native-achievement-control-fill);
+}
+${themedControls} :is([role="switch"], [role="checkbox"])[aria-checked]:is(.gpfocus, :focus-visible) {
+  outline: 1px solid var(--ac-native-achievement-control-focus);
   outline-offset: 2px;
 }
 
 ${ps5} {
-  --ac-playstation-control-focus: #d8ecff;
-  --ac-playstation-control-fill: #273b5b;
+  --ac-native-achievement-control-focus: #d8ecff;
+  --ac-native-achievement-control-fill: #273b5b;
   --ac-row-radius: 8px;
   --ac-row-glass: #171a24;
   --ac-row-surface:
@@ -231,8 +236,8 @@ ${ps5} {
 }
 ${ps5} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #1a1e279e; }
 ${ps4} {
-  --ac-playstation-control-focus: #a8e1ff;
-  --ac-playstation-control-fill: #174e97;
+  --ac-native-achievement-control-focus: #a8e1ff;
+  --ac-native-achievement-control-fill: #174e97;
   --ac-row-radius: 5px;
   --ac-row-glass: #102954;
   --ac-row-soft: #d8ebff;

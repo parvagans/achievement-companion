@@ -89,6 +89,14 @@ const { exports: { PlayStationTrophyBanner } } = loadLocalComponent(
   },
 );
 renderToStaticMarkup(createElement(PlayStationTrophyBanner, { platform: "ps3", projection: {} }));
+const { exports: { NATIVE_XBOX_NETWORK_HERO_STYLE } } = loadLocalComponent(
+  "src/platform/decky/providers/xbox-network/achievements-style.tsx", {
+    "@decky/ui": {},
+    "../../assets/achievement-badge/xbox-network-controller.svg": "xbox-network-controller.svg",
+    "../../assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "../../decky-native-achievement-dates": {},
+  },
+);
 
 // Check the shipped CSS in Chromium. Steam's input and virtualizer are tested on-device.
 const output = resolve(".tmp/native-console-achievement-focus");
@@ -104,7 +112,8 @@ const nativeRarity = (rate: string, rare = false) => `<div class="native-global-
   <span class="native-global-text" title="Fixture tooltip">${rate}</span>
 </div>`;
 const rows = `
-  <div data-tableindex="0" tabindex="0">Completed Act 1 on Casual <span>10 G</span> <time>Nov 29</time>${nativeRarity("6,6%", true)}</div>
+  <div data-tableindex="0" tabindex="0" data-ac-xbox-network-row="earned">Completed Act 1 on Casual
+    <span data-ac-xbox-network-score-badge>10 G</span> <time>Nov 29</time>${nativeRarity("6,6%", true)}</div>
   <div data-tableindex="1" tabindex="0"><button aria-label="Pin achievement" aria-pressed="true">Pin</button>
     An unusually long locked achievement whose description wraps onto more than one line.
     <img alt="Grayscale locked trophy" style="filter:grayscale(1)"> ${nativeRarity("100,0 %")}
@@ -137,6 +146,7 @@ ${NATIVE_SNES_HERO_STYLE}
 ${NATIVE_NES_HERO_STYLE}
 ${NATIVE_PS2_HERO_STYLE}
 ${playstationCss}
+${NATIVE_XBOX_NETWORK_HERO_STYLE}
 ${NATIVE_RA_ACHIEVEMENT_CONTROLS_CSS}
 ${NATIVE_RA_FILTER_FOCUS_CSS}
 /* Steam's native wrapped Flex regions in the toolbar fixture. */
@@ -214,9 +224,13 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
     check(glyph.maskImage.includes('ps3-controller.svg') === (theme === 'ps3'), theme + ': PS3 controller mask isolation');
     check(glyph.maskImage.includes('ps4-controller.svg') === (theme === 'ps4'), theme + ': PS4 controller mask isolation');
     check(glyph.maskImage.includes('ps5-controller.svg') === (theme === 'ps5'), theme + ': PS5 controller mask isolation');
+    check(glyph.maskImage.includes('xbox-network-controller.svg') === (theme === 'xbox-network'),
+      theme + ': Xbox Network controller mask is separate from local Xenia and other providers');
     if (theme === 'ps5') check(glyph.backgroundImage === 'none', 'PS5 uses the DualSense silhouette as its sole rarity mark');
     if (['ps3', 'ps4', 'ps5'].includes(theme)) check(glyph.backgroundColor === getComputedStyle(badge).color && glyph.clipPath === 'none',
       theme + ': controller preserves the rarity color');
+    if (theme === 'xbox-network') check(glyph.backgroundImage === 'none' && glyph.clipPath === 'none'
+      && glyph.backgroundColor === getComputedStyle(badge).color, 'Xbox Network controller shape preserves the rarity color');
     check(glyph.pointerEvents === 'none' && getComputedStyle(icon.querySelector('svg')).display === 'none',
       theme + ': original mark and no input interception');
     const badgeBox = badge.getBoundingClientRect();
@@ -315,6 +329,18 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
 }
 check(surfaces.size === 11, 'eleven distinct painted surfaces');
 check(setSurfaces.size === 10 && setFills.size === 10 && !setFills.has('none'), 'distinct set surfaces and progress');
+page.dataset.acConsoleAchievementPage = 'xbox-network';
+const networkRowBounds = geometry(earned);
+earned.classList.add('gpfocus');
+earned.setAttribute('${NATIVE_CONSOLE_FOCUSED_ROW}', '');
+check(paint(earned) !== 'none' && getComputedStyle(earned).boxShadow === 'rgb(146, 234, 161) 0px 0px 0px 2px inset',
+  'Xbox Network applies its own controller row edge');
+const networkScore = earned.querySelector('[data-ac-xbox-network-score-badge]');
+check(networkScore.textContent === '10 G' && getComputedStyle(networkScore).backgroundColor === 'rgb(28, 48, 35)',
+  'Xbox Network Gamerscore remains a separate earned row badge');
+check(geometry(earned) === networkRowBounds, 'Xbox Network controller focus preserves row geometry');
+earned.classList.remove('gpfocus');
+earned.removeAttribute('${NATIVE_CONSOLE_FOCUSED_ROW}');
 page.classList.add('show-global');
 for (const theme of ['nes', 'snes', 'ps2']) {
   page.dataset.acConsoleAchievementPage = theme;
@@ -363,6 +389,7 @@ for (const [theme, expectedOutline, expectedFill] of [
   ['ps3', 'rgb(210, 232, 255)', 'rgb(35, 59, 85)'],
   ['ps4', 'rgb(168, 225, 255)', 'rgb(23, 78, 151)'],
   ['ps5', 'rgb(216, 236, 255)', 'rgb(39, 59, 91)'],
+  ['xbox-network', 'rgb(160, 239, 171)', 'rgb(35, 55, 42)'],
 ]) {
   page.dataset.acConsoleAchievementPage = theme;
   for (const [layout, width] of [['compact', 540], ['expanded', 1050]]) {

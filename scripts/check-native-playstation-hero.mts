@@ -55,6 +55,7 @@ let n64Css = "";
 let nesCss = "";
 let snesCss = "";
 let bladesCss = "";
+let xboxNetworkCss = "";
 let nintendoCss = "";
 for (const locale of ["en", "pl", "de"] as const) {
   const local = {
@@ -178,17 +179,26 @@ for (const locale of ["en", "pl", "de"] as const) {
       `data:image/png;base64,${readFileSync(resolve(source, "assets/achievement-badge/xbox-360-gamerscore-logo.png")).toString("base64")}`,
   });
   bladesCss = blades.NATIVE_XENIA_HERO_STYLE;
-  for (const platform of ["ps1", "ps2", "ps3", "ps4", "ps5", "blades", "n64", "nes", "snes", "gba", "gamecube"]) for (const [index, input] of
-    (platform === "blades" ? bladesInputs : ["nes", "snes", "ps2", "ps3", "ps4", "ps5"].includes(platform) ? earnedSubsetInputs : inputs).entries()) {
+  const { exports: xboxNetwork } = loadLocalComponent(`${source}/providers/xbox-network/achievements-style.tsx`, {
+    "@decky/ui": {},
+    "../../native-localization": local,
+    "../../assets/achievement-badge/xbox-network-controller.svg": asset("xbox-network-controller.svg"),
+    "../../assets/unlocked-lock.svg": unlockIcon,
+    "../../decky-native-achievement-dates": achievementDates,
+  });
+  xboxNetworkCss = xboxNetwork.NATIVE_XBOX_NETWORK_HERO_STYLE;
+  for (const platform of ["ps1", "ps2", "ps3", "ps4", "ps5", "blades", "xbox-network", "n64", "nes", "snes", "gba", "gamecube"]) for (const [index, input] of
+    (platform === "blades" ? bladesInputs : ["nes", "snes", "ps2", "ps3", "ps4", "ps5", "xbox-network"].includes(platform) ? earnedSubsetInputs : inputs).entries()) {
     const layout = resolveNativeAchievementHeroLayout(input.width, input.height);
-    const xbox = platform === "blades";
+    const network = platform === "xbox-network";
+    const xbox = platform === "blades" || network;
     const newNintendo = platform === "gba" || platform === "gamecube";
     const scopedRa = newNintendo || ["ps1", "ps2", "nes", "snes"].includes(platform);
     const retro = scopedRa || platform === "n64";
     const earned = (xbox ? [0, 3, 49] : [0, 25, 72])[index % 3]!;
     expandedSets = index === 3 && !xbox;
     firstHook = true;
-    const title = xbox ? "Gears of War" : platform === "ps1" ? "Spyro the Dragon" : platform === "ps2" ? "Ghost Recon 2" : platform === "ps3" ? "The Last of Us"
+    const title = network ? "Forza Horizon 5" : xbox ? "Gears of War" : platform === "ps1" ? "Spyro the Dragon" : platform === "ps2" ? "Ghost Recon 2" : platform === "ps3" ? "The Last of Us"
       : platform === "ps4" ? "Bloodborne" : platform === "ps5" ? "Astro Bot" : platform === "nes" ? "Super Mario Bros."
         : platform === "snes" ? "Super Mario World" : platform === "gba" ? "Metroid Fusion"
           : platform === "gamecube" ? "Super Mario Sunshine" : "The Legend of Zelda: Ocarina of Time";
@@ -197,10 +207,12 @@ for (const locale of ["en", "pl", "de"] as const) {
       id: i + 1, name: "Dodatkowy zestaw — ein langer Name für einen Zusatzinhalt", model: model(i % 3, 3),
       projection: { achievements: Array.from({ length: 3 }, (_, row) => ({ points: 2, isUnlocked: row < i % 3 })) },
     }));
-    const component = xbox ? blades.XeniaBladesHeroContent : platform === "ps1" ? ps1.NativePs1HeroContent : platform === "ps2" ? ps2.NativePs2HeroContent
+    const component = network ? xboxNetwork.XboxNetworkHeroContent : xbox ? blades.XeniaBladesHeroContent
+      : platform === "ps1" ? ps1.NativePs1HeroContent : platform === "ps2" ? ps2.NativePs2HeroContent
       : platform === "n64" ? n64.NativeN64HeroContent : platform === "nes" ? nes.NativeNesHeroContent
         : platform === "snes" ? snes.NativeSnesHeroContent : newNintendo ? nintendo.NativeNintendoHeroContent : exports.PlayStationHeroContent;
-    const xboxProjection = { model: main, gamerscore: { earned: [0, 30, 1000][index % 3]!, total: 1000 } };
+    const xboxProjection = { model: main, gamerscore: { earned: [0, 30, 1000][index % 3]!, total: 1000 },
+      legacy: network && index === 1 };
     const hero = createElement(component, {
       platform, layout,
       host: { title: index === 2 ? `${title} — ${"Długie zlokalizowane wydanie kompletne der Spielesammlung ".repeat(3)}` : title,
@@ -224,8 +236,8 @@ for (const locale of ["en", "pl", "de"] as const) {
       <div data-ac-native-achievement-hero-anchor data-ac-native-achievement-hero-visible>${markup}</div>
       <div class="native-header"><div style="--grid-area:capsule"><img src="${art}"></div>
         <div style="--grid-area:title"><h1>${title}</h1></div><div style="--grid-area:header">Stock summary</div></div>
-      <nav><button>Steam style toggle</button><button>Pin Achievements</button><button>All sets</button><input aria-label="Search"></nav>
-      <div class="native-group">Base Game</div>
+      <nav><button>Steam style toggle</button><button>Pin Achievements</button>${network ? "" : "<button>All sets</button>"}<input aria-label="Search"></nav>
+      ${network ? "" : '<div class="native-group">Base Game</div>'}
       ${Array.from({ length: 20 }, (_, i) => `<div class="native-row" tabindex="0">Achievement ${i + 1}</div>`).join("")}
     </article>`);
   }
@@ -254,6 +266,7 @@ ${nesCss}
 ${snesCss}
 ${nintendoCss}
 ${bladesCss}
+${xboxNetworkCss}
 ${setCss}
 </style>${specimens.join("\n")}
 <div id="Main"><div id="overlay-frame" style="--gamepad-page-content-max-width: 90vw"><div><div id="overlay-scope">
@@ -307,6 +320,23 @@ for (const pane of document.querySelectorAll('[data-specimen]')) {
     }
     check(getComputedStyle(hero.querySelector('[data-ac-xenia-blade-metal]')).pointerEvents === 'none', 'silver does not take input');
     check(!hero.querySelector('[data-ac-hero-set-summary]'), 'flat provider list does not invent sets');
+  }
+  if (id.startsWith('xbox-network/')) {
+    const score = hero.querySelector('[data-ac-xbox-network-hero-score]');
+    const stamp = hero.querySelector('.ac-native-achievement-unlock-time');
+    check(hero.querySelector('[data-ac-xbox-network-symbol]')?.tagName.toLowerCase() === 'svg'
+      && !hero.querySelector('[data-ac-xenia-blade-metal]'), 'Xbox Network keeps its system-agnostic identity');
+    check(score.children[1].textContent === '/ ' + new Intl.NumberFormat(locale).format(1000) + ' G'
+      && bar.max === 49, 'localized Gamerscore is distinct from the achievement total');
+    check(!hero.querySelector('[data-ac-hero-set-summary], .ac-native-hero-set-trigger'), 'Xbox Network does not invent sets');
+    check((stamp !== null) === (bar.value > 0), 'Xbox Network presents the latest verified unlock in both layouts');
+    if (stamp) {
+      const bounds = stamp.getBoundingClientRect();
+      const latest = stamp.closest('.ac-native-hero-latest').getBoundingClientRect();
+      check(getComputedStyle(stamp.firstElementChild).maskImage !== 'none', 'latest Xbox Network unlock uses its glyph');
+      check(bounds.width > 0 && bounds.right <= latest.right && bounds.bottom <= latest.bottom,
+        'Xbox Network localized timestamp fits in the latest unlock strip');
+    }
   }
   const before = pane.querySelectorAll('.native-row')[1].getBoundingClientRect().bottom;
   if(pane.dataset.specimen.includes('1280×800')) {

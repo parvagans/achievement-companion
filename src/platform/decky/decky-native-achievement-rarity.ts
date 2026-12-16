@@ -175,7 +175,6 @@ ${theme("xbox-network")} {
   --ac-rarity-radius: 5px;
   --ac-rarity-surface: linear-gradient(142deg, #263a36, #152222 47%, #192d24);
   --ac-rarity-reflection: linear-gradient(104deg, #71e89535 12%, transparent 56%);
-  --ac-rarity-glyph: radial-gradient(circle, #79df98 0 31%, transparent 36% 51%, currentColor 55% 63%, transparent 68%);
 }
 ${theme("gog")} {
   --ac-rarity-accent: #f0d7ff;
