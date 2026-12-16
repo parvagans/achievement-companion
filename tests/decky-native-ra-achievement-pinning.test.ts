@@ -10,10 +10,10 @@ const initialProjection = { raGameId: "31" };
 
 function fixture({ install = true, allowRouteDiscovery = true, overlay = false, withSubsets = false, consoleStats = false, hiddenControl = false,
   consoleProvider, showToolbarStats = true, globalStatsStorage = new Map<string, string>(), steamSpoilers, localizedStatsLabel,
-  raToolbar, steamQueryVersion = "legacy" }: {
+  raToolbar, steamQueryVersion = "legacy", modernStatsLabel = false }: {
   install?: boolean; allowRouteDiscovery?: boolean; overlay?: boolean; withSubsets?: boolean; consoleStats?: boolean;
   hiddenControl?: boolean; consoleProvider?: string; showToolbarStats?: boolean; globalStatsStorage?: Map<string, string>;
-  steamSpoilers?: boolean; localizedStatsLabel?: string; steamQueryVersion?: "legacy" | "versioned"; raToolbar?: "n64" | "gamecube" | "gba" | "ps1" | "snes" | "nes" | "ps2";
+  steamSpoilers?: boolean; localizedStatsLabel?: string; modernStatsLabel?: boolean; steamQueryVersion?: "legacy" | "versioned"; raToolbar?: "n64" | "gamecube" | "gba" | "ps1" | "snes" | "nes" | "ps2";
 } = {}) {
   const calls: string[] = [];
   const rendered: Record<string, unknown>[] = [];
@@ -128,6 +128,9 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
         ...(wrap === undefined ? {} : { "data-fixture-native-wrap": wrap }),
       }, children);
     }
+    function StatsLabel({ label, icon }: { label: string; icon: string }) {
+      return createElement("span", { "data-fixture-stats-icon": icon }, label);
+    }
     function Toggle({ value, onChange }: { value: boolean; onChange: (value: boolean) => void }) {
       changeToolbarToggle = onChange;
       return createElement("button", { role: "switch", "aria-checked": value }, "Native switch");
@@ -135,7 +138,8 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
     return createElement(Group, null, [
       createElement(Group, { key: "left", minWidth: "max-content" }, [
         showToolbarStats && createElement(Group, { key: "stats" }, [
-          createElement("span", { key: "label" }, localized),
+          modernStatsLabel ? createElement(StatsLabel, { key: "label", label: localized, icon: "graph" })
+            : createElement("span", { key: "label" }, localized),
           createElement(Toggle, { key: "toggle", value: stats.showGlobalRate, onChange: stats.setShowGlobalRate ?? setShowGlobalRate }),
         ]),
         createElement(Group, { key: "pins" }, [
@@ -281,6 +285,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
     readSteamQueries: (appId: number, viewer: string) => appId === 620 && viewer === "current" && steamSpoilers !== undefined ? {
       getQueryData: (key: readonly unknown[]) => {
         if (key[0] !== "achievements" || key[1] !== 620) return undefined;
+        if (key[2] === "globalpercentages") return { percentages: { 1: 20 } };
         if (key[2] === (steamQueryVersion === "versioned" ? "schema_v2" : "schema")) {
           return { appid: 620, language: "english", schema_hash: 108, schema_version: 2, groups: [{ id: 0, achievements: [
             { internal_key: 1, api_name: "SPOILER", hidden: steamSpoilers },
@@ -297,6 +302,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
     } : undefined,
     readGlobalStatsSystem: (appId: number, viewer: string) => {
       if (!consoleStats || viewer !== "current") return undefined;
+      if (appId === 620 && steamSpoilers !== undefined) return "steam";
       if (appId === 7) return "retroachievements:" + (raToolbar ?? "n64");
       if (appId === 17) return "retroachievements:snes";
       if (appId === 16) return "psn:PS5";
@@ -662,9 +668,28 @@ test("the overlay keeps Hidden inside the native toolbar with or without the glo
   }
 });
 
+test("Steam's current stats label keeps one native switch and leaves Hidden, Pin and Search available", () => {
+  for (const overlay of [false, true]) {
+    const f = fixture({ overlay, consoleStats: true, steamSpoilers: true, steamQueryVersion: "versioned",
+      modernStatsLabel: true, localizedStatsLabel: "Show Global Stats" });
+    f.render({ appId: 620 });
+    assert.equal((f.markup().match(/Show Global Stats/gu) ?? []).length, 1);
+    assert.match(f.markup(), /data-fixture-stats-icon="graph">Show Global Stats<\/span><button role="switch" aria-checked="true"/u);
+    assert.match(f.markup(), /Pin Achievements.*aria-label="Show hidden achievements".*placeholder="Search"/u);
+    f.changeGlobalStats(false);
+    f.render({ appId: 620 });
+    assert.match(f.markup(), /Show Global Stats<\/span><button role="switch" aria-checked="false"/u);
+  }
+
+  const f = fixture({ modernStatsLabel: true, consoleStats: true, localizedStatsLabel: "Pokaż statystyki globalne" });
+  f.render({ appId: 16 });
+  assert.match(f.markup(), /data-fixture-stats-icon="graph">PS5 style<\/span>/u);
+  assert.equal((f.markup().match(/Pokaż statystyki globalne/gu) ?? []).length, 1);
+});
+
 test("the GOG overlay removes only its Global Stats control", () => {
-  for (const showToolbarStats of [true, false]) {
-    const f = fixture({ overlay: true, consoleStats: true, hiddenControl: true, consoleProvider: "gog", showToolbarStats });
+  for (const [showToolbarStats, modernStatsLabel] of [[true, false], [true, true], [false, false]] as const) {
+    const f = fixture({ overlay: true, consoleStats: true, hiddenControl: true, consoleProvider: "gog", showToolbarStats, modernStatsLabel });
     f.render({ appId: 8 });
     assert.doesNotMatch(f.markup(), /ShowGlobalStats|Native switch/u);
     assert.match(f.markup(), /Pin Achievements.*GOG style and Hidden.*placeholder="Search"/u);
