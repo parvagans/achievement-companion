@@ -191,11 +191,12 @@ function updateGlobalStatsSlot(rendered: ReactNode, controls: ConsoleToolbarCont
     const [label, toggle] = pair;
     if (!isValidElement<Record<string, unknown>>(label) || !isValidElement<Record<string, unknown>>(toggle)
       || typeof toggle.props["value"] !== "boolean" || typeof toggle.props["onChange"] !== "function") continue;
-    const text = label.props["children"];
+    const labelProp = typeof label.props["label"] === "string" ? "label" : "children";
+    const text = label.props[labelProp];
     if (typeof text !== "string" || (text !== GLOBAL_STATS_TOKEN && text !== "Show Global Stats" && text !== localized)) continue;
     nativeStatsIndex = index;
     renderToggle = (text, value, onChange) => cloneElement(item, { children: [
-      cloneElement(label, { children: text }), cloneElement(toggle, { value, onChange }),
+      cloneElement(label, { [labelProp]: text }), cloneElement(toggle, { value, onChange }),
     ] });
     break;
   }
