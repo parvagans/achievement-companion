@@ -2,7 +2,7 @@ export const NATIVE_CONSOLE_ACHIEVEMENT_PAGE = "data-ac-console-achievement-page
 export const NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY = "data-ac-console-achievement-overlay";
 const frameMarker = "data-ac-console-achievement-frame";
 const nativeBackdropMarker = "data-ac-console-achievement-native-backdrop";
-export type ConsoleAchievementStyle = "ps1" | "ps2" | "ps3" | "ps4" | "ps5" | "blades" | "n64" | "nes" | "snes" | "gba" | "gamecube" | "xbox-network" | "gog";
+export type ConsoleAchievementStyle = "ps1" | "ps2" | "ps3" | "ps4" | "ps5" | "blades" | "n64" | "nes" | "snes" | "gba" | "gamecube" | "xbox-network" | "gog" | "steam";
 const owners = new WeakMap<Element, HTMLElement>();
 
 export function findNativeConsoleAchievementPane(anchor: HTMLElement): HTMLElement | undefined {

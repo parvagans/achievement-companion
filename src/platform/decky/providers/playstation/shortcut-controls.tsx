@@ -1,3 +1,4 @@
+import { readPsnTrophyStyle } from "../../../../providers/playstation/model";
 import { toaster } from "@decky/api";
 import { ButtonItem, PanelSection, PanelSectionRow, ScrollPanel } from "@decky/ui";
 import { useEffect, useState, type ReactElement } from "react";
@@ -196,7 +197,8 @@ function PsnTitleMatchDialog({ shortcut, isCurrent, close }: {
           {t("psnFindSets")}
         </ButtonItem>
       </PanelSectionRow>
-      {results.flatMap(set => (set.platforms.includes("PS5") && set.platforms.length > 1
+      {results.flatMap(set => (set.platforms.length > 1
+        && set.platforms.some(selectedPlatform => readPsnTrophyStyle({ ...set, selectedPlatform }) !== undefined)
         ? set.platforms : [undefined]).map(platform => <PanelSectionRow key={`${set.npwr}:${set.service}:${platform ?? ""}`}>
         <ButtonItem layout="below" disabled={busy} description={[...(platform ? [platform] : set.platforms), set.npwr].join(" · ")}
           onClick={() => void save(platform === undefined ? set : { ...set, selectedPlatform: platform })}>

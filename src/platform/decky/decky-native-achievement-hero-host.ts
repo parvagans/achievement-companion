@@ -1,13 +1,24 @@
 const headerMarker = "data-ac-native-achievement-hero-replaced";
+const actionsMarker = "data-ac-native-achievement-hero-actions";
 export const NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS = "data-ac-native-hidden-achievement-controls";
 export const NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR = "data-ac-native-overlay-achievement-anchor";
 const visibleHeroAnchor = "[data-ac-native-achievement-hero-anchor][data-ac-native-achievement-hero-visible]";
 const interactive = "button, a[href], input, select, textarea, [role='button'], [role='link'], [tabindex]:not([tabindex='-1'])";
+const preservedHeader = `:is(${visibleHeroAnchor} + [${actionsMarker}], ${visibleHeroAnchor} + [${NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS}] + [${actionsMarker}])`;
 export type NativeAchievementHeroSurface = "library" | "overlay";
 
 export const NATIVE_ACHIEVEMENT_HERO_HOST_CSS = `
 ${visibleHeroAnchor} + [${headerMarker}],
 ${visibleHeroAnchor} + [${NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS}] + [${headerMarker}] { display: none; }
+${preservedHeader} {
+  display: flex; justify-content: flex-end; align-items: center;
+  min-block-size: 0; margin: 0; padding-block: .2em;
+}
+${preservedHeader} > :has(:is(${interactive})) {
+  display: flex; justify-content: flex-end; align-items: center;
+  min-block-size: 0; margin: 0; padding: 0;
+}
+${preservedHeader} :not(:is(${interactive}), :has(:is(${interactive})), :is(${interactive}) *) { display: none; }
 [data-ac-native-achievement-hero-anchor]:not([data-ac-native-achievement-hero-visible], [data-ac-native-achievement-hero-fallback]) { display: none; }
 `;
 
@@ -17,6 +28,7 @@ export interface NativeAchievementHeroHost {
   readonly title: string;
   readonly artwork?: string | undefined;
   readonly portrait: boolean;
+  readonly preservesActions: boolean;
 }
 
 function nativeAchievementHeaderSibling(anchor: HTMLElement): Element | null {
@@ -26,9 +38,13 @@ function nativeAchievementHeaderSibling(anchor: HTMLElement): Element | null {
 }
 
 /** Both Steam headers use named grid slots. The compact overlay omits the summary slot. */
-export function readNativeAchievementHeroHost(anchor: HTMLElement, pane: HTMLElement, surface: NativeAchievementHeroSurface = "library"): NativeAchievementHeroHost | undefined {
+export function readNativeAchievementHeroHost(
+  anchor: HTMLElement, pane: HTMLElement, surface: NativeAchievementHeroSurface = "library", preserveHeaderActions = false,
+): NativeAchievementHeroHost | undefined {
   const header = nativeAchievementHeaderSibling(anchor);
-  if (header === null || header.matches(interactive) || header.querySelector(interactive) !== null) return undefined;
+  if (header === null || header.matches(interactive)) return undefined;
+  const preservesActions = header.querySelector(interactive) !== null;
+  if (preservesActions && !preserveHeaderActions) return undefined;
   const slots = new Map(Array.from(header.children, (element) => [
     (element as HTMLElement).style?.getPropertyValue("--grid-area").trim(), element,
   ]));
@@ -38,7 +54,7 @@ export function readNativeAchievementHeroHost(anchor: HTMLElement, pane: HTMLEle
   if (header.children.length !== expectedSlots || capsule === undefined || !title
     || (surface === "library" && !slots.has("header"))) return undefined;
   const image = capsule.querySelector("img");
-  return { header, pane, title, artwork: image?.currentSrc || image?.getAttribute("src") || undefined,
+  return { header, pane, title, preservesActions, artwork: image?.currentSrc || image?.getAttribute("src") || undefined,
     portrait: image !== null && image.naturalWidth > 0 && image.naturalHeight > image.naturalWidth * 1.25 };
 }
 
@@ -69,6 +85,7 @@ export function observeNativeAchievementHeroHost(
   pane: HTMLElement,
   onChange: (host: NativeAchievementHeroHost | undefined) => void,
   surface: NativeAchievementHeroSurface = "library",
+  preserveHeaderActions = false,
 ): () => void {
   const parent = anchor.parentElement;
   const owner = anchor.ownerDocument.defaultView;
@@ -79,6 +96,11 @@ export function observeNativeAchievementHeroHost(
   const headerObserver = new Observer(update);
   const parentObserver = new Observer(update);
   parentObserver.observe(parent, { childList: true });
+
+  const clearHeaderMarkers = (header: Element | undefined): void => {
+    header?.removeAttribute(headerMarker);
+    header?.removeAttribute(actionsMarker);
+  };
 
   function update(): void {
     const header = nativeAchievementHeaderSibling(anchor);
@@ -92,11 +114,12 @@ export function observeNativeAchievementHeroHost(
         header.addEventListener("load", update, true);
       }
     }
-    const next = readNativeAchievementHeroHost(anchor, pane, surface);
+    const next = readNativeAchievementHeroHost(anchor, pane, surface, preserveHeaderActions);
     if (next?.header === current?.header && next?.title === current?.title
-      && next?.artwork === current?.artwork && next?.portrait === current?.portrait) return;
-    current?.header.removeAttribute(headerMarker);
-    next?.header.setAttribute(headerMarker, "");
+      && next?.artwork === current?.artwork && next?.portrait === current?.portrait
+      && next?.preservesActions === current?.preservesActions) return;
+    clearHeaderMarkers(current?.header);
+    if (next !== undefined) next.header.setAttribute(next.preservesActions ? actionsMarker : headerMarker, "");
     current = next;
     onChange(next);
   }
@@ -105,6 +128,6 @@ export function observeNativeAchievementHeroHost(
     parentObserver.disconnect();
     headerObserver.disconnect();
     observedHeader?.removeEventListener("load", update, true);
-    current?.header.removeAttribute(headerMarker);
+    clearHeaderMarkers(current?.header);
   };
 }

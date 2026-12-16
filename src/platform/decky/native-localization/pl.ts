@@ -635,6 +635,8 @@ export const polish = {
   ps2Style: "Styl PS2",
   n64Style: "Styl N64",
   gbaStyle: "Styl GBA",
+  steamAchievementStyle: "Styl Steam",
+  steamAchievementProgress: "Odblokowano {earned} / {total}",
   gameCubeStyle: "Styl GameCube",
   nesStyle: "Styl NES",
   snesStyle: "Styl SNES",

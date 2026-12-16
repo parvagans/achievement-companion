@@ -73,6 +73,14 @@ ${icon}::before {
   pointer-events: none;
 }
 
+${theme("steam")} {
+  --ac-rarity-accent: #bae6fa;
+  --ac-rarity-radius: 6px;
+  --ac-rarity-surface: linear-gradient(160deg, #303f4b, #202c35);
+  --ac-rarity-reflection: linear-gradient(120deg, #c2e8ff21, transparent 56%);
+  --ac-rarity-glyph: currentColor;
+  --ac-rarity-facet: polygon(20% 14%, 80% 14%, 80% 48%, 50% 87%, 20% 48%);
+}
 ${theme("ps1")} {
   --ac-rarity-accent: #bbf2e5;
   --ac-rarity-radius: 4px;

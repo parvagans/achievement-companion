@@ -27,6 +27,17 @@ export interface PsnTitle {
   readonly selectedPlatform?: string;
 }
 
+export type PsnTrophyStyle = "ps3" | "ps4" | "ps5";
+
+export function readPsnTrophyStyle(title: PsnTitle | undefined): PsnTrophyStyle | undefined {
+  if (title === undefined) return undefined;
+  const platform = title.selectedPlatform ?? (title.platforms.length === 1 ? title.platforms[0] : undefined);
+  if (platform === "PS3") return "ps3";
+  if (platform === "PS4") return "ps4";
+  if (platform === "PS5" && title.service === "trophy2") return "ps5";
+  return undefined;
+}
+
 export interface PsnProfileTitle extends PsnTitle, NetworkProfileTitle {
   readonly earnedTrophies?: TrophyCounts;
   readonly definedTrophies?: TrophyCounts;

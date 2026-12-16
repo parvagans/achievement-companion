@@ -22,6 +22,7 @@ interface NativePlayBar {
 
 interface GamepadPlayBarStyles {
   readonly ActionButtonAndStatusPanel: string;
+  readonly ActionRow?: string;
   readonly AppButtons: string;
 }
 
@@ -47,7 +48,7 @@ export function isNativeRaPlayBarRenderer(value: unknown): value is NativePlayBa
   const render = Object.getOwnPropertyDescriptor(value, "render");
   if (render?.writable !== true || typeof render.value !== "function") return false;
   const source = String(render.value);
-  return source.includes(".ActionRow") && source.includes(".ActionButtonAndStatusPanel") && source.includes(".AppButtons");
+  return source.includes(".AppButtons") && (source.includes(".ActionButtonAndStatusPanel") || source.includes(".ActionRow"));
 }
 
 function isGamepadPlayBarStyles(value: unknown): value is GamepadPlayBarStyles {
@@ -81,6 +82,21 @@ export function installNativeRaPlayBarAchievementAction(
 
   const NativeIcon = OverlayAchievements;
   const { MenuButton, MiniAchievements } = menuStyles;
+  const nativeClass = `[class~=${JSON.stringify(MiniAchievements)}]`;
+  // Steam may render its own control in the status panel after its data loads.
+  const keepOneAchievementControl = [rowStyles.ActionRow, rowStyles.ActionButtonAndStatusPanel]
+    .filter((name): name is string => typeof name === "string")
+    .map(name => `[class~=${JSON.stringify(name)}]:has(${nativeClass}) [data-ac-play-bar-achievements] { display: none; }`)
+    .join("");
+  function hasAchievementControl(node: ReactNode): boolean {
+    if (Array.isArray(node)) return node.some(hasAchievementControl);
+    if (!isValidElement<Record<string, unknown>>(node)) return false;
+    const className = node.props["className"];
+    return String(node.key).endsWith(SLOT_KEY)
+      || (typeof className === "string" && className.split(/\s+/u).includes(MiniAchievements))
+      || hasAchievementControl(node.props["children"] as ReactNode);
+  }
+
   let dismissDiscMatch: (() => void) | undefined;
   const dismissAccountMatch = new Map<"psn" | "xbox-network", () => void>();
 
@@ -97,7 +113,7 @@ export function installNativeRaPlayBarAchievementAction(
     };
     return (
       <NativeButton ref={buttonRef} className={MenuButton} role="button" aria-label={t("achievements")} focusable
-        onOKActionDescription={t("myAchievements")} onActivate={openAchievements} onClick={openAchievements}>
+        data-ac-play-bar-achievements="" onOKActionDescription={t("myAchievements")} onActivate={openAchievements} onClick={openAchievements}>
         {NativeIcon !== undefined && <NativeIcon />}
       </NativeButton>
     );
@@ -181,7 +197,7 @@ export function installNativeRaPlayBarAchievementAction(
     const appId = props.overview?.appid;
     if (appId === undefined || props.details?.unAppID !== appId
       || !isValidElement(rendered) || typeof rendered.type === "string" || typeof rendered.type === "symbol") return rendered;
-    const showAchievements = NativeIcon !== undefined && isEligible(appId);
+    const showAchievements = NativeIcon !== undefined && isEligible(appId) && !hasAchievementControl(rendered);
     const showDiscMatch = canMatchDisc?.(appId) === true;
     const showPsnMatch = readPsnMatch?.(appId) !== undefined;
     const showXboxMatch = readXboxMatch?.(appId) !== undefined;
@@ -193,24 +209,19 @@ export function installNativeRaPlayBarAchievementAction(
       if (typeof className !== "string" || !className.split(/\s+/u).includes(rowStyles.AppButtons)) return node;
       const nativeChildren = node.props["children"] as ReactNode;
       const children = Array.isArray(nativeChildren) ? nativeChildren : [nativeChildren];
-      let alreadyHasAchievements = false;
       let alreadyHasDiscMatch = false;
       let alreadyHasPsnMatch = false;
       let alreadyHasXboxMatch = false;
       mapNativeChildren(children, (child) => {
-        const nativeClass = child.props["className"];
-        if (String(child.key).endsWith(SLOT_KEY)
-          || (typeof nativeClass === "string" && nativeClass.split(/\s+/u).includes(MiniAchievements))) {
-          alreadyHasAchievements = true;
-        }
         if (String(child.key).endsWith(DISC_MATCH_SLOT_KEY)) alreadyHasDiscMatch = true;
         if (String(child.key).endsWith(PSN_MATCH_SLOT_KEY)) alreadyHasPsnMatch = true;
         if (String(child.key).endsWith(XBOX_MATCH_SLOT_KEY)) alreadyHasXboxMatch = true;
         return child;
       });
       const injected: ReactNode[] = [];
-      if (showAchievements && !alreadyHasAchievements) {
+      if (showAchievements) {
         injected.push(<PlayBarAchievementButton key={SLOT_KEY} appId={appId} NativeButton={NativeButton} />);
+        injected.push(<style key="ac-native-play-bar-achievements-dedupe">{keepOneAchievementControl}</style>);
       }
       if (showDiscMatch && !alreadyHasDiscMatch) {
         injected.push(<PlayBarDiscMatchButton key={DISC_MATCH_SLOT_KEY} appId={appId} NativeButton={NativeButton} />);

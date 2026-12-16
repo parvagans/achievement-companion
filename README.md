@@ -23,7 +23,7 @@ Achievement Companion is a Decky Loader plugin for Steam Deck, Steam Machine, an
 
 ## Native Steam integration
 
-Version 0.48.1 adds custom Steam achievement notifications, Game Boy Advance and GameCube styles, and themed global rarity badges. [What’s new in 0.48.1](docs/release-notes/0.48.1.md)
+Version 0.49.0 adds a Steam achievement style, a Play-row achievements shortcut, and custom Steam achievement notifications. [What’s new in 0.49.0](docs/release-notes/0.49.0.md)
 
 | Source | What you can see in Steam | Setup |
 | --- | --- | --- |
@@ -36,6 +36,7 @@ Version 0.48.1 adds custom Steam achievement notifications, Game Boy Advance and
 | GOG via Heroic | Synced achievements and unlock dates from Heroic’s local cache | [Add a GOG game to Steam through Heroic](#gog-via-heroic) |
 
 - Open **My Achievements** from a game’s library page, or press **STEAM → Achievements** while a supported shortcut is running. Select an individual unlock from **Activity** or **Up Next** to jump to its row. Press **B** to return to the game page.
+- Native Steam games with achievements have a shortcut to **My Achievements** beside **Play**. **Steam style** is available in both the library and the in-game list.
 - Choose a console style in **My Achievements**, or use Steam’s standard appearance. Supported styles include PS1, PS2, PS3, PS4, PS5, Xbox 360 Blades, NES, SNES, N64, Game Boy Advance, and GameCube. Open **Plugin Settings → Theme → Achievement Layout** to choose **Automatic**, **Compact**, or **Expanded**. Automatic adapts to the available space in both the library and the in-game overlay.
 - Use **Pin Achievements** to save multiple targets in supported games. Where available, **Hidden** reveals all hidden rows. With the switch off, press **A** on a hidden row to reveal it individually.
 - **Show Global Stats** starts on when a provider publishes unlock rates. Your choice for each system applies in the library and in-game achievements views.
@@ -46,7 +47,7 @@ Version 0.48.1 adds custom Steam achievement notifications, Game Boy Advance and
 
 1. Open **Add provider → PlayStation → Sign in to PlayStation** in Quick Access. Complete Sony’s sign-in in Steam’s browser and return to Quick Access.
 2. On an Asobi, chiaki-ng, or PXPlay shortcut’s library page, select the PlayStation logo beside **Play** and confirm the title and platform from your trophy history. For a custom launcher, name the shortcut `PSN - Game name` before linking it.
-3. Open **My Achievements** or the in-game **STEAM → Achievements** panel. Confirmed PS5 titles also offer **PS5 style**, which puts tracked progress along the bottom of the trophy row.
+3. Open **My Achievements** or the in-game **STEAM → Achievements** panel. Both views use the PS3, PS4, or PS5 style for the platform matched to your game. PS5 style shows supported trophy progress along the bottom of each row.
 
 Saved trophies remain available after sleep or restart. Achievement Companion checks for newly synced trophies while the list is open. Use **Refresh trophies** to check on demand or **Disconnect PlayStation account** to remove the saved session and links for your Steam profile.
 

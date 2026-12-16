@@ -185,7 +185,7 @@ export function AttachedNativeAchievementHero({ platform, style, surface = "libr
     if (pane === undefined) return;
     const requireVerifiedHost = overlayLayout !== undefined || platform === "ps1" || platform === "ps5"
       || platform === "n64" || platform === "snes" || platform === "nes" || platform === "gba" || platform === "gamecube"
-      || platform === "xbox-network" || platform === "gog";
+      || platform === "xbox-network" || platform === "gog" || platform === "steam";
     let detach = requireVerifiedHost ? undefined : attachNativeConsoleAchievementPage(element, platform);
     const stopHost = observeNativeAchievementHeroHost(element, pane, next => {
       if (requireVerifiedHost) {
@@ -196,7 +196,7 @@ export function AttachedNativeAchievementHero({ platform, style, surface = "libr
         }
       }
       setHost(next);
-    }, surface);
+    }, surface, platform === "steam");
     return () => {
       stopHost();
       detach?.();
