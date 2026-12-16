@@ -1,5 +1,5 @@
-import { afterPatch, beforePatch, findModuleExport, type Patch } from "@decky/ui";
-import { cloneElement, createElement, Fragment, isValidElement, useEffect, useState, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
+import { afterPatch, beforePatch, findModuleExport, Toggle, type Patch } from "@decky/ui";
+import { cloneElement, createElement, Fragment, isValidElement, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
 import { isAchievementPinned, pinAchievement, unpinAchievement, usePinnedAchievementsForAccounts, useSavedPinnedAchievements } from "./decky-game-overview-preferences";
 import { mapNativeChildren, wrapNativeRenderer, type NativeAchievementPinTarget, type NativeAchievementRow } from "./decky-native-achievement-actions";
 import { NativeAchievementListArtwork } from "./decky-native-achievement-list-artwork";
@@ -9,6 +9,7 @@ import type { NativeRaAchievementSet } from "./decky-native-ra-achievement-sets"
 import { DECKY_VIEWPORT_DIAGNOSTICS } from "./decky-viewport-diagnostics-build";
 import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
 import type { NativeSteamAchievements } from "./decky-native-steam-achievement-types";
+import { readNativeSteamSpoilerNames, type NativeSteamAchievementProgressSource } from "./decky-native-steam-achievement-queries";
 import { nativeSteamText } from "./native-localization";
 import { getDeckyQamProviderPalette } from "./decky-qam-provider-palette";
 import { DeckyAchievementLoadingMark } from "./decky-achievement-loading-mark";
@@ -17,11 +18,19 @@ import { readNativeGlobalStatsPreference, subscribeNativeGlobalStatsPreference, 
 
 const MY_ACHIEVEMENTS_PATH = "/library/app/:appid/achievements/my";
 const EMPTY_SETS: readonly NativeRaAchievementSet[] = [];
+const GLOBAL_STATS_TOKEN = "#Achievements_Toolbar_ShowGlobalStats";
+type SteamLocalizer = { HasKey(token: string): boolean; Localize(token: string): string };
 type Element = ReactElement<Record<string, unknown>>;
 
 export type RenderNativeAchievementToggle = (
   label: string, value: boolean, onChange: (value: boolean) => void,
 ) => ReactElement;
+
+export function renderNativeAchievementToggle(label: string, value: boolean, onChange: (value: boolean) => void, accessibleLabel = label): ReactElement {
+  return <div role="group" aria-label={accessibleLabel} style={{ display: "flex", alignItems: "center", gap: ".45em", fontSize: ".85em", maxWidth: "100%" }}>
+    <span>{label}</span><Toggle value={value} onChange={onChange} />
+  </div>;
+}
 
 type ReplaceGlobalStats = (renderToggle: RenderNativeAchievementToggle) => ReactElement;
 type RenderNativeHeader = (appId: number, viewer: string) => ReactElement | undefined;
@@ -47,6 +56,7 @@ interface PinningOptions {
   readPreparedLocalList?(appId: number, viewer: string): "pending" | "ready" | undefined;
   // A system key enables the shared preference. Null means the provider has no rates.
   readGlobalStatsSystem?(appId: number, viewer: string): string | null | undefined;
+  readSteamQueries?(appId: number, viewer: string): NativeSteamAchievementProgressSource | undefined;
   watchConsoleToolbar?(appId: number, viewer: string): boolean;
   consoleStyles?: readonly {
     appliesTo(appId: number, viewer: string): boolean;
@@ -151,72 +161,111 @@ function createNativeRaPinPanel(options: PinningOptions, collapseEmptyEditor = f
   };
 }
 
-/** Replace or remove the stats group, preserving the rest of Steam's toolbar. */
-function updateGlobalStatsSlot(rendered: ReactNode, replace?: ReplaceGlobalStats, keepGlobalStats = false, extra?: ReactElement): ReactNode {
+/** Use Steam's stats switch when present and preserve the rest of its toolbar. */
+function updateGlobalStatsSlot(rendered: ReactNode, controls: ConsoleToolbarControls, localized: string | undefined): ReactNode {
   if (!isValidElement<Record<string, unknown>>(rendered)) return rendered;
   const children = rendered.props["children"];
   if (!Array.isArray(children) || children.length < 2) return rendered;
   const [left, ...rest] = children;
   if (!isValidElement<Record<string, unknown>>(left) || left.props["minWidth"] !== "max-content") return rendered;
-  const leftChildren = left.props["children"];
-  const withControls = (controls: ReactNode[]) => cloneElement(rendered, { children: [cloneElement(left, { children: controls }), ...rest] });
-  const withExtra = () => extra === undefined ? rendered : withControls([
-    ...(Array.isArray(leftChildren) ? leftChildren : [leftChildren as ReactNode]), extra,
-  ]);
-  // The compact overlay can omit the stats switch while still accepting provider controls.
-  if ((keepGlobalStats && replace === undefined) || !Array.isArray(leftChildren)) return withExtra();
-  const [stats, ...leftRest] = leftChildren;
-  if (!isValidElement<Record<string, unknown>>(stats)) return withExtra();
-  const pair = stats.props["children"];
-  if (!Array.isArray(pair) || pair.length !== 2) return withExtra();
-  const [label, toggle] = pair;
-  if (!isValidElement<Record<string, unknown>>(label) || typeof label.props["children"] !== "string"
-    || !isValidElement<Record<string, unknown>>(toggle) || typeof toggle.props["value"] !== "boolean"
-    || typeof toggle.props["onChange"] !== "function") return withExtra();
-  const replacement = replace?.((text, value, onChange) => cloneElement(stats, { children: [
-    cloneElement(label, { children: text }),
-    cloneElement(toggle, { value, onChange }),
-  ] }));
-  const updatedLeft = [
-    ...(keepGlobalStats ? [stats] : []),
-    ...(replacement === undefined ? [] : [cloneElement(replacement, { key: keepGlobalStats ? "ac-console-style" : stats.key })]),
-    ...leftRest,
-    extra,
-  ];
-  return withControls(updatedLeft);
+  const leftChildren = left.props["children"] as ReactNode;
+  const items = Array.isArray(leftChildren) ? leftChildren as ReactNode[] : [leftChildren];
+  let nativeStatsIndex = -1;
+  let renderToggle = renderNativeAchievementToggle;
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index];
+    if (!isValidElement<Record<string, unknown>>(item)) continue;
+    const pair = item.props["children"];
+    if (!Array.isArray(pair) || pair.length !== 2) continue;
+    const [label, toggle] = pair;
+    if (!isValidElement<Record<string, unknown>>(label) || !isValidElement<Record<string, unknown>>(toggle)
+      || typeof toggle.props["value"] !== "boolean" || typeof toggle.props["onChange"] !== "function") continue;
+    const text = label.props["children"];
+    if (typeof text !== "string" || (text !== GLOBAL_STATS_TOKEN && text !== "Show Global Stats" && text !== localized)) continue;
+    nativeStatsIndex = index;
+    renderToggle = (text, value, onChange) => cloneElement(item, { children: [
+      cloneElement(label, { children: text }), cloneElement(toggle, { value, onChange }),
+    ] });
+    break;
+  }
+  const style = controls.style?.(renderToggle);
+  const extras = nativeStatsIndex === -1 && controls.globalStats?.fallback
+    ? [cloneElement(renderToggle(nativeSteamText("showGlobalStats"), controls.globalStats.enabled, controls.globalStats.setEnabled), { key: "ac-global-stats" })]
+    : [];
+  const styleControl = style === undefined ? [] : [cloneElement(style, { key: "ac-console-style" })];
+  const updatedLeft = nativeStatsIndex === -1
+    ? [...items, ...extras, ...styleControl, controls.extra]
+    : items.flatMap((item, index) => index === nativeStatsIndex
+      ? [...(controls.hideStats ? [] : [item]), ...styleControl] : [item]).concat(controls.extra);
+  return cloneElement(rendered, { children: [cloneElement(left, { children: updatedLeft }), ...rest] });
 }
 
 interface ConsoleToolbarControls {
   readonly hideStats: boolean;
   readonly style: ReplaceGlobalStats | undefined;
   readonly extra: ReactElement | undefined;
-  readonly globalStats: { readonly enabled: boolean; readonly setEnabled: (enabled: boolean) => void } | undefined;
+  readonly globalStats: { readonly enabled: boolean; readonly setEnabled: (enabled: boolean) => void; readonly fallback: boolean } | undefined;
+}
+
+function SteamSpoilerGroups({ list, reveal }: { readonly list: ReactNode; readonly reveal: boolean }): ReactElement {
+  useEffect(() => {
+    if (!reveal || !isValidElement<Record<string, unknown>>(list)) return;
+    const { nRows, getItemKey, renderItem } = list.props;
+    if (typeof nRows !== "number" || typeof getItemKey !== "function" || typeof renderItem !== "function") return;
+    // Recent Steam builds collapse spoilers into native summaries ahead of the individual rows.
+    for (let index = 0; index < nRows; index++) {
+      if (!/^hs\d+$/u.test(String(getItemKey(index)))) continue;
+      const item: unknown = renderItem(index);
+      if (!isValidElement<Record<string, unknown>>(item)) continue;
+      const summary = item.props["children"];
+      if (isValidElement<Record<string, unknown>>(summary) && typeof summary.props["onReveal"] === "function") summary.props["onReveal"]();
+    }
+  }, [list, reveal]);
+  return <>{list}</>;
 }
 
 function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel: Element) => Element) {
+  let localizer: SteamLocalizer | null | undefined;
   const wrapToolbar = wrapNativeRenderer((rendered, props) => {
     const controls = props["acToolbar"] as ConsoleToolbarControls;
-    return updateGlobalStatsSlot(rendered, controls.style, !controls.hideStats, controls.extra);
+    if (localizer === undefined) localizer = (findModuleExport((value: unknown) => {
+      const candidate = value as Partial<SteamLocalizer> | undefined;
+      return typeof candidate?.Localize === "function" && typeof candidate.HasKey === "function" && candidate.HasKey(GLOBAL_STATS_TOKEN);
+    }) as SteamLocalizer | undefined) ?? null;
+    return updateGlobalStatsSlot(rendered, controls, localizer?.Localize(GLOBAL_STATS_TOKEN));
   });
+  const wrapSpoilerList = wrapNativeRenderer((rendered, props) => <SteamSpoilerGroups list={rendered} reveal={props["acRevealSpoilers"] === true} />);
   const wrapPanel = wrapNativeRenderer((rendered, props) => {
     const controls = props["acToolbar"] as ConsoleToolbarControls;
-    const toolbar = mapNativeChildren(rendered, node => {
-      if (typeof node.props["setTypeFilter"] !== "function" || typeof node.type !== "function") return node;
+    if (!isValidElement<Record<string, unknown>>(rendered)) return rendered;
+    const value = rendered.props["value"] as Record<string, unknown> | undefined;
+    const context = value?.["appid"] === props["appid"] && value?.["targetsteamid"] === props["targetsteamid"] ? value : undefined;
+    const spoilers = props["acSteamSpoilers"] as { names: readonly string[]; all: boolean; setAll(value: boolean): void } | undefined;
+    const nativeRevealed = context?.["revealedAchievements"];
+    const setNativeRevealed = context?.["setRevealedAchievements"];
+    const showSpoilers = spoilers !== undefined && spoilers.names.length > 0 && typeof setNativeRevealed === "function"
+      && Object.prototype.toString.call(nativeRevealed) === "[object Set]";
+    const hidden = showSpoilers ? renderNativeAchievementToggle(nativeSteamText("hiddenAchievementsToggle"), spoilers.all, value => {
+      if (!value) setNativeRevealed(new Set());
+      spoilers.setAll(value);
+    }, nativeSteamText("showHiddenAchievements")) : undefined;
+    const list = mapNativeChildren(rendered, node => {
+      if (typeof node.type !== "function" || (typeof node.props["setTypeFilter"] !== "function" && spoilers === undefined)) return node;
       const source = String(node.type);
-      return source.includes("#Achievements_Toolbar_ShowGlobalStats") && source.includes("setShowGlobalRate")
-        ? wrapToolbar(cloneElement(node, { acToolbar: controls })) : node;
+      if (typeof node.props["setTypeFilter"] === "function" && source.includes(GLOBAL_STATS_TOKEN) && source.includes("setShowGlobalRate")) {
+        return wrapToolbar(cloneElement(node, { acToolbar: { ...controls, extra: <>{controls.extra}{hidden}</> } }));
+      }
+      return spoilers !== undefined && source.includes("revealedHiddenGroups") && source.includes("hintVirtualizeType")
+        ? wrapSpoilerList(cloneElement(node, { acRevealSpoilers: showSpoilers && spoilers.all })) : node;
     });
-    if ((controls.globalStats === undefined && !controls.hideStats) || !isValidElement<Record<string, unknown>>(toolbar)) return toolbar;
-    // Steam reads the same context in its toolbar and rows. Override the provider
-    // value before rendering either so there is no intermediate off state.
-    const context = toolbar.props["value"] as Record<string, unknown> | undefined;
-    if (context?.["appid"] !== props["appid"] || context?.["targetsteamid"] !== props["targetsteamid"]
-      || typeof context?.["showGlobalRate"] !== "boolean" || typeof context["setShowGlobalRate"] !== "function"
-      || typeof context["setRevealedAchievements"] !== "function") return toolbar;
-    return cloneElement(toolbar, { value: {
+    if (context === undefined || !isValidElement<Record<string, unknown>>(list)) return list;
+    const manageStats = (controls.globalStats !== undefined || controls.hideStats)
+      && typeof context["showGlobalRate"] === "boolean" && typeof context["setShowGlobalRate"] === "function";
+    return cloneElement(list, { value: {
       ...context,
-      showGlobalRate: controls.globalStats?.enabled ?? false,
-      setShowGlobalRate: controls.globalStats?.setEnabled ?? context["setShowGlobalRate"],
+      ...(manageStats ? { showGlobalRate: controls.globalStats?.enabled ?? false,
+        setShowGlobalRate: controls.globalStats?.setEnabled ?? context["setShowGlobalRate"] } : {}),
+      ...(showSpoilers && spoilers.all ? { revealedAchievements: new Set([...Array.from(nativeRevealed as ReadonlySet<string>), ...spoilers.names]) } : {}),
     } });
   });
 
@@ -233,16 +282,34 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
     const enabled = useSyncExternalStore(subscribeNativeGlobalStatsPreference, readEnabled, readEnabled);
     const readStyle = () => overlay ? undefined : options.consoleStyles?.find(option => option.appliesTo(appId, viewer))?.render;
     const style = useSyncExternalStore(options.subscribe, readStyle, readStyle);
+    const client = options.readSteamQueries?.(appId, viewer);
+    const subscribeQueries = useCallback((listener: () => void) => client?.getQueryCache().subscribe(({ query }) => {
+      const key = query?.queryKey;
+      if (key?.[0] === "achievements" && key[1] === appId && (key[2] === "schema" || key[2] === "globalpercentages"
+        || (key[2] === "user_achievements" && key[3] === viewer))) listener();
+    }) ?? (() => undefined), [client, appId, viewer]);
+    const readSchema = () => client?.getQueryData(["achievements", appId, "schema"]);
+    const readProgress = () => client?.getQueryData(["achievements", appId, "user_achievements", viewer]);
+    const readRates = () => client?.getQueryData(["achievements", appId, "globalpercentages"]);
+    const schema = useSyncExternalStore(subscribeQueries, readSchema, readSchema);
+    const progress = useSyncExternalStore(subscribeQueries, readProgress, readProgress);
+    const rates = useSyncExternalStore(subscribeQueries, readRates, readRates) as { percentages?: Record<string, unknown> } | undefined;
+    const steamHasRates = useMemo(() => Object.values(rates?.percentages ?? {}).some(rate =>
+      typeof rate === "number" && Number.isFinite(rate) && rate >= 0 && rate <= 100), [rates]);
+    const spoilerNames = useMemo(() => readNativeSteamSpoilerNames(schema, progress), [schema, progress]);
+    const [showAllSpoilers, setShowAllSpoilers] = useState(false);
     const controls: ConsoleToolbarControls = {
       hideStats: system === null, style, extra,
       globalStats: typeof system !== "string" ? undefined : {
-        enabled,
+        enabled, fallback: system !== "steam" || steamHasRates,
         setEnabled: next => {
           if (readSystem() === system) writeNativeGlobalStatsPreference(viewer, system, next);
         },
       },
     };
-    const wrapped = wrapPanel(cloneElement(panel, { acToolbar: controls }));
+    const wrapped = wrapPanel(cloneElement(panel, { acToolbar: controls,
+      acSteamSpoilers: client === undefined ? undefined : { names: spoilerNames, all: showAllSpoilers, setAll: setShowAllSpoilers },
+    }));
     return wrapPinPanel(isValidElement<Record<string, unknown>>(wrapped) ? wrapped : panel);
   }
 
@@ -250,6 +317,7 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
     const { appid, targetsteamid } = panel.props;
     if (typeof appid !== "number" || typeof targetsteamid !== "string"
       || (extra === undefined && options.readGlobalStatsSystem?.(appid, targetsteamid) === undefined
+        && options.readSteamQueries?.(appid, targetsteamid) === undefined
         && !options.watchConsoleToolbar?.(appid, targetsteamid)
         && (overlay || !options.consoleStyles?.some(option => option.appliesTo(appid, targetsteamid))))) {
       return wrapPinPanel(panel);

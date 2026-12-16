@@ -1,4 +1,5 @@
 export const english = {
+  showGlobalStats: "Show Global Stats",
   qamActivitySettings: "Steam activity settings",
   qamActivity: "ACTIVITY",
   qamProfile: "PROFILE",

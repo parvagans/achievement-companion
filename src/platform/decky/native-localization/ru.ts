@@ -1,6 +1,7 @@
 import type { english } from "./en";
 
 export const russian = {
+  showGlobalStats: "Показать глобальную статистику",
   qamActivitySettings: "Настройки активности Steam",
   qamActivity: "АКТИВНОСТЬ",
   qamProfile: "ПРОФИЛЬ",

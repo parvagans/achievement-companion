@@ -1,6 +1,7 @@
 import type { english } from "./en";
 
 export const spanish = {
+  showGlobalStats: "Mostrar estadísticas mundiales",
   qamActivitySettings: "Ajustes de actividad de Steam",
   qamActivity: "ACTIVIDAD",
   qamProfile: "PERFIL",

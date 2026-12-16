@@ -26,6 +26,26 @@ interface QueryClient {
 
 export type NativeSteamAchievementProgressSource = Pick<QueryClient, "getQueryData" | "getQueryCache">;
 
+export function readNativeSteamSpoilerNames(schema: unknown, progress: unknown): readonly string[] {
+  type Group = { id: number; archived?: boolean; developeronly?: boolean; achievements?: readonly {
+    api_name?: string; internal_key?: number; hidden?: boolean; archived?: boolean;
+  }[] };
+  const groups = (schema as { groups?: readonly Group[] } | undefined)?.groups;
+  const state = progress as { achievements?: Readonly<Record<number, { unlocked?: boolean }>>;
+    groups?: Readonly<Record<number, { is_achievable?: boolean }>> } | undefined;
+  if (!Array.isArray(groups) || state?.achievements == null || typeof state.achievements !== "object") return [];
+  const names = new Set<string>();
+  for (const group of groups as readonly Group[]) {
+    if (group?.archived || group?.developeronly || !Array.isArray(group?.achievements)
+      || state.groups?.[group.id]?.is_achievable === false) continue;
+    for (const row of group.achievements as NonNullable<Group["achievements"]>) {
+      if (row?.hidden === true && !row.archived && typeof row.api_name === "string" && row.api_name.length > 0
+        && typeof row.internal_key === "number" && state.achievements[row.internal_key]?.unlocked !== true) names.add(row.api_name);
+    }
+  }
+  return [...names];
+}
+
 export function isSteamAchievementQueryClient(value: unknown): value is QueryClient {
   if (typeof value !== "object" || value === null) return false;
   const candidate = value as Partial<QueryClient>;
