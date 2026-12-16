@@ -8,7 +8,7 @@ export const raAchievementControls = {
   option: "data-ac-ra-achievement-filter-option",
 } as const;
 
-export type NativeRaAchievementToolbarTheme = "n64" | "gamecube" | "gba" | "ps1" | "snes";
+export type NativeRaAchievementToolbarTheme = "n64" | "gamecube" | "gba" | "ps1" | "snes" | "nes";
 export type NativeRaAchievementToolbarAppearance = NativeRaAchievementToolbarTheme | "native";
 
 interface NativeRaAchievementSetFilter {
@@ -47,7 +47,8 @@ const gamecubePage = '[data-ac-console-achievement-page="gamecube"]';
 const gbaPage = '[data-ac-console-achievement-page="gba"]';
 const ps1Page = '[data-ac-console-achievement-page="ps1"]';
 const snesPage = '[data-ac-console-achievement-page="snes"]';
-const theme = `:is(${n64Page}, ${gamecubePage}, ${gbaPage}, ${ps1Page}, ${snesPage})`;
+const nesPage = '[data-ac-console-achievement-page="nes"]';
+const theme = `:is(${n64Page}, ${gamecubePage}, ${gbaPage}, ${ps1Page}, ${snesPage}, ${nesPage})`;
 const toolbar = `${theme} [${raAchievementControls.toolbar}]`;
 const switches = `${toolbar} [${raAchievementControls.switches}]`;
 const filters = `${toolbar} [${raAchievementControls.filters}]`;
@@ -60,7 +61,8 @@ const gamecubeOption = `[${raAchievementControls.option}="gamecube"]`;
 const gbaOption = `[${raAchievementControls.option}="gba"]`;
 const ps1Option = `[${raAchievementControls.option}="ps1"]`;
 const snesOption = `[${raAchievementControls.option}="snes"]`;
-const option = `:is(${n64Option}, ${gamecubeOption}, ${gbaOption}, ${ps1Option}, ${snesOption})`;
+const nesOption = `[${raAchievementControls.option}="nes"]`;
+const option = `:is(${n64Option}, ${gamecubeOption}, ${gbaOption}, ${ps1Option}, ${snesOption}, ${nesOption})`;
 
 export const NATIVE_RA_FILTER_FOCUS_CSS = `
 [${raAchievementControls.option}="native"]:is([data-focused="true"], .gpfocus, :focus-visible) {
@@ -131,6 +133,19 @@ ${snesPage} [${raAchievementControls.toolbar}], ${snesOption} {
   --ac-ra-control-well: #2a2533;
   --ac-ra-control-option: #35303f;
 }
+${nesPage} [${raAchievementControls.toolbar}], ${nesOption} {
+  --ac-ra-control-face: linear-gradient(168deg, #37363a, #2e2d31 75%, #28272b);
+  --ac-ra-control-edge: #9e777b;
+  --ac-ra-control-focus: #ffc0b5;
+  --ac-ra-control-focus-fill: #613b42;
+  --ac-ra-control-accent: #e5a398;
+  --ac-ra-control-on: linear-gradient(#ecab9d, #a76263);
+  --ac-ra-control-selected: #4f3036;
+  --ac-ra-control-panel: linear-gradient(163deg, #39363a, #29282c 82%);
+  --ac-ra-control-well: #252226;
+  --ac-ra-control-option: #302d31;
+  --ac-ra-control-text: #fbf5ed;
+}
 ${toolbar} {
   box-sizing: border-box;
   gap: .44rem .75rem;
@@ -163,7 +178,7 @@ ${theme}[data-ac-native-achievement-layout="compact"] [${raAchievementControls.s
   flex-basis: 100%;
 }
 ${switches} > * { min-inline-size: 0; max-inline-size: 100%; min-block-size: 2rem; }
-${switches} :is(label, span) { color: #efeeea; overflow-wrap: anywhere; }
+${switches} :is(label, span) { color: var(--ac-ra-control-text, #efeeea); overflow-wrap: anywhere; }
 ${toggle} {
   --color-dull-8: #17191c;
   --color-accent-8: var(--ac-ra-control-accent);
@@ -181,7 +196,7 @@ ${filter}, ${searchField} {
   min-block-size: 2.25rem;
   border: 1px solid var(--ac-ra-control-edge);
   border-radius: .34rem;
-  color: #f1f0eb;
+  color: var(--ac-ra-control-text, #f1f0eb);
 }
 ${filter} {
   padding-inline: .5rem;
@@ -200,7 +215,7 @@ ${searchField}:is(.gpfocus, :focus-within) {
   background: color-mix(in srgb, var(--ac-ra-control-well), var(--ac-ra-control-focus-fill) 40%);
   border-color: var(--ac-ra-control-focus);
 }
-${search} input[type="text"] { color: #f1f0ed; min-inline-size: 0; }
+${search} input[type="text"] { color: var(--ac-ra-control-text, #f1f0ed); min-inline-size: 0; }
 ${search} input[type="text"]::placeholder { color: #c4c6c5; }
 ${option} {
   box-sizing: border-box;
@@ -208,7 +223,7 @@ ${option} {
   border: 1px solid transparent;
   border-radius: .3rem;
   background-color: var(--ac-ra-control-option);
-  color: #f1f0eb;
+  color: var(--ac-ra-control-text, #f1f0eb);
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -220,6 +235,6 @@ ${option}:is([data-focused="true"], .gpfocus, :focus-visible) {
   background: var(--ac-ra-control-focus-fill);
   border-color: var(--ac-ra-control-focus);
   box-shadow: inset 0 0 0 1px var(--ac-ra-control-focus);
-  color: #fff;
+  color: var(--ac-ra-control-text, #fff);
 }
 `;

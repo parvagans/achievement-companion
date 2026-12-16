@@ -45,7 +45,7 @@ const inputs = [
   { width: 1500, height: 764, label: "Measured Steam Machine pane" },
 ];
 const bladesInputs = [...inputs, { width: 520, height: 480, label: "Narrow native pane" }];
-const snesInputs = [...inputs, { ...inputs[0]!, label: "1280×800 at 150% with an earned subset" }];
+const nintendoCartridgeInputs = [...inputs, { ...inputs[0]!, label: "1280×800 at 150% with an earned subset" }];
 const specimens: string[] = [];
 let setCss = "";
 let ps1Css = "";
@@ -130,8 +130,11 @@ for (const locale of ["en", "pl", "de"] as const) {
   const { exports: nes } = loadLocalComponent(`${source}/decky-native-nes-achievements.tsx`, {
     "./native-localization": local,
     "./decky-native-achievement-hero-sets": sets,
-    "./decky-native-ra-achievement-hero": raHero,
+    "./decky-native-ra-set-progress-hero": raSetProgressHero,
+    "./decky-native-achievement-mastery-foil": masteryFoil,
     "./assets/achievement-badge/nintendo-entertainment-system.svg": asset("nintendo-entertainment-system.svg"),
+    "./assets/achievement-badge/nes-controller.svg": "nes-controller.svg",
+    "./assets/unlocked-lock.svg": unlockIcon,
   });
   nesCss = nes.NATIVE_NES_HERO_STYLE;
   const { exports: snes } = loadLocalComponent(`${source}/decky-native-snes-achievements.tsx`, {
@@ -162,12 +165,12 @@ for (const locale of ["en", "pl", "de"] as const) {
   });
   bladesCss = blades.NATIVE_XENIA_HERO_STYLE;
   for (const platform of ["ps1", "ps2", "ps3", "ps4", "ps5", "blades", "n64", "nes", "snes", "gba", "gamecube"]) for (const [index, input] of
-    (platform === "blades" ? bladesInputs : platform === "snes" ? snesInputs : inputs).entries()) {
+    (platform === "blades" ? bladesInputs : platform === "nes" || platform === "snes" ? nintendoCartridgeInputs : inputs).entries()) {
     const layout = resolveNativeAchievementHeroLayout(input.width, input.height);
     const xbox = platform === "blades";
     const newNintendo = platform === "gba" || platform === "gamecube";
-    const scopedRa = newNintendo || platform === "ps1" || platform === "snes";
-    const retro = scopedRa || ["ps2", "n64", "nes"].includes(platform);
+    const scopedRa = newNintendo || ["ps1", "nes", "snes"].includes(platform);
+    const retro = scopedRa || ["ps2", "n64"].includes(platform);
     const earned = (xbox ? [0, 3, 49] : [0, 25, 72])[index % 3]!;
     expandedSets = index === 3 && !xbox;
     firstHook = true;
@@ -195,7 +198,7 @@ for (const locale of ["en", "pl", "de"] as const) {
       readProjection: () => xboxProjection,
       model: main, subsets,
     });
-    const selectedId = scopedRa ? index === 0 ? 0 : index === 6 || (platform === "snes" && index === 7) ? 2 : undefined : undefined;
+    const selectedId = scopedRa ? index === 0 ? 0 : index === 6 || index === 7 ? 2 : undefined : undefined;
     const selectedModel = selectedId === 0 ? main : subsets.find(set => set.id === selectedId)?.model;
     const markup = renderToStaticMarkup(scopedRa
       ? createElement(raControls.nativeRaAchievementSetFilter.Provider, { value: { selectedId, select: () => {} } }, hero)
@@ -324,7 +327,8 @@ for (const pane of document.querySelectorAll('[data-specimen]')) {
     check(wordmark.alt === 'Super Nintendo Entertainment System' && wordmark.complete && wordmark.naturalWidth > 0,
       'SNES wordmark identifies the platform and decodes');
   }
-  if (id.startsWith('ps1/') || id.startsWith('gba/') || id.startsWith('gamecube/') || id.startsWith('snes/')) {
+  const isNintendoCartridge = id.startsWith('nes/') || id.startsWith('snes/');
+  if (isNintendoCartridge || ['ps1', 'gba', 'gamecube'].some(platform => id.startsWith(platform + '/'))) {
     check(hero.querySelector('.ac-native-hero-set-trigger') !== null, 'shared set disclosure stays available');
     const selectedTotal = pane.dataset.selectedTotal;
     if (selectedTotal) check(bar.max === +selectedTotal, 'progress follows the selected set at Deck and Steam Machine sizes');
@@ -332,11 +336,11 @@ for (const pane of document.querySelectorAll('[data-specimen]')) {
     check((latestStamp !== null) === (bar.value > 0), 'latest unlock follows the selected set');
     if (latestStamp) check(getComputedStyle(latestStamp.firstElementChild).maskImage !== 'none',
       'latest unlock uses the localized date stamp and icon');
-    if (latestStamp && id.startsWith('snes/') && pane.dataset.layoutExpected === 'compact') {
+    if (latestStamp && isNintendoCartridge && pane.dataset.layoutExpected === 'compact') {
       const stampBounds = latestStamp.getBoundingClientRect();
       const latestBounds = latestStamp.closest('.ac-native-hero-latest').getBoundingClientRect();
       check(stampBounds.width > 0 && stampBounds.right <= latestBounds.right && stampBounds.bottom <= latestBounds.bottom,
-        'SNES localized timestamp fits in the compact latest unlock strip');
+        'localized timestamp fits in the compact latest unlock strip');
     }
   }
   if (id.startsWith('ps5/')) {

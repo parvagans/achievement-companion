@@ -106,7 +106,9 @@ import {
   gameCubeAchievementStylePreference, gbaAchievementStylePreference, isNativeGameCubeAchievementPlatform,
   isNativeGbaAchievementPlatform, nativeNintendoAchievementThemes,
 } from "./decky-native-nintendo-achievements";
-import { NativeNesAchievementSummary, isNativeNesAchievementPlatform, renderNesStyleToggle } from "./decky-native-nes-achievements";
+import {
+  NativeNesAchievementSummary, isNativeNesAchievementPlatform, nesAchievementStylePreference, renderNesStyleToggle,
+} from "./decky-native-nes-achievements";
 import { renderXeniaBladesToggle, XeniaAchievementsStyle } from "./providers/xenia/achievements-style";
 import { createNativeMyAchievementsEnhancer, installNativeQueryYourStuffSummary, installNativeYourStuffAchievementActions, observeNativeQueryAchievementActions, type NativeAchievementPinTarget, type NativeAchievementRow } from "./decky-native-achievement-actions";
 import { isAchievementCompleteForPin } from "./decky-game-overview-recommendations";
@@ -488,6 +490,7 @@ const themedRaToolbarPreferences = {
   gba: gbaAchievementStylePreference,
   ps1: ps1AchievementStylePreference,
   snes: snesAchievementStylePreference,
+  nes: nesAchievementStylePreference,
 };
 
 type ThemedRaPlatform = keyof typeof themedRaToolbarPreferences;
@@ -498,7 +501,8 @@ function readThemedRaPlatform(projection: NativeRetroAchievementsProjection | un
   if (isNativeGameCubeAchievementPlatform(projection)) return "gamecube";
   if (isNativeGbaAchievementPlatform(projection)) return "gba";
   if (isNativePs1AchievementPlatform(projection)) return "ps1";
-  return isNativeSnesAchievementPlatform(projection) ? "snes" : undefined;
+  if (isNativeSnesAchievementPlatform(projection)) return "snes";
+  return isNativeNesAchievementPlatform(projection) ? "nes" : undefined;
 }
 
 function readThemedRaToolbarPreference(theme: ThemedRaPlatform): boolean {
