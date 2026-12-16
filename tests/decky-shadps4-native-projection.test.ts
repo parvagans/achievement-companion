@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { NATIVE_HIDDEN_ACHIEVEMENT_ICON } from "../src/platform/decky/decky-native-steam-achievement-conversion";
 import test from "node:test";
 import { setDeckyBackendCallImplementationForTests } from "../src/platform/decky/decky-backend-bridge";
@@ -167,9 +169,10 @@ test("all 1024 trophies from eight full PS4 sets reach Steam's native queries", 
   assert.equal(await loadDeckyShadPs4NativeProjection(appId, viewer), undefined);
 });
 
-test("PS4 collection projects all verified sets on one shortcut with distinct native groups", async (context) => {
+test("PS4 collections retain verified sets and show the latest earned trophy in both native layouts", async (context) => {
   const second = { ...platinum, id: "NPWR12346_00:0", setTitle: "Second game", unlocked: false };
-  const third = { ...platinum, id: "NPWR12347_00:0", setTitle: "Third game" };
+  const third = { ...platinum, id: "NPWR12347_00:0", setTitle: "Third game", grade: "gold",
+    title: "Latest challenge trophy", unlockedAt: Date.parse("2026-08-31T12:06:00Z") / 1_000 };
   setDeckyBackendCallImplementationForTests(async <T>() => matched([platinum, second, third]) as T);
   context.after(() => setDeckyBackendCallImplementationForTests(undefined));
   const projection = await loadDeckyShadPs4NativeProjection(appId, viewer);
@@ -181,6 +184,41 @@ test("PS4 collection projects all verified sets on one shortcut with distinct na
     ["Second game", 1, 0],
     ["Third game", 1, 1],
   ]);
+  const { exports: dates } = loadLocalComponent("src/platform/decky/decky-native-achievement-dates.tsx", {
+    "./decky-native-achievement-actions": loadLocalComponent("src/platform/decky/decky-native-achievement-actions.tsx").exports,
+    "./decky-settings": { useDeckySettings: () => ({ nativeSteamLanguage: "de" }) },
+  });
+  const { exports } = loadLocalComponent("src/platform/decky/decky-native-playstation-trophy-banner.tsx", {
+    "./assets/achievement-badge/ps3.svg": "ps3.svg",
+    "./assets/achievement-badge/ps3-controller.svg": "ps3-controller.svg",
+    "./assets/achievement-badge/ps4.svg": "ps4.svg",
+    "./assets/achievement-badge/ps4-controller.svg": "ps4-controller.svg",
+    "./assets/achievement-badge/ps5.svg": "ps5.svg",
+    "./assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "./decky-native-achievement-dates": dates,
+    "./decky-native-achievement-hero-sets": loadLocalComponent("src/platform/decky/decky-native-achievement-hero-sets.tsx").exports,
+  });
+  for (const surface of ["library", "overlay"]) {
+    assert.match(renderToStaticMarkup(createElement(exports.PlayStationTrophyBanner, { platform: "ps4", projection, surface })),
+      /data-ac-native-achievement-hero-anchor="ps4"/u);
+  }
+  const renderHero = (layout: string, title: string) => renderToStaticMarkup(
+    createElement(exports.PlayStationHeroContent, { platform: "ps4", layout, projection,
+      host: { title, artwork: "capsule.png", portrait: false } }));
+  for (const layout of ["compact", "expanded"]) {
+    const hero = renderHero(layout, projection.title + " [shadPS4]");
+    assert.match(hero, /src="ps4\.svg" alt="PlayStation 4"/u);
+    assert.match(hero, /<h1 class="ac-native-hero-title"[^>]*>A PS4 title<\/h1>/u);
+    assert.doesNotMatch(hero, /\[shadPS4\]|Second game/u);
+    assert.match(hero, /<progress[^>]*value="2" max="3"/u);
+    assert.equal((hero.match(/<progress/gu) ?? []).length, 1);
+    assert.match(hero, /alt="Platinum"[^>]*\/><span>1<\/span>/u);
+    assert.match(hero, /alt="Gold"[^>]*\/><span>1<\/span>/u);
+    assert.match(hero, /aria-expanded="false"/u);
+    assert.match(hero, /Latest challenge trophy/u);
+    assert.match(hero, /<time[^>]*class="ac-native-achievement-unlock-time"[^>]*dateTime="2026-08-31T12:06:00\.000Z"[^>]*>.*31\.08\.26,/u);
+  }
+  assert.match(renderHero("compact", "My shortcut [shadPS4]"), /My shortcut \[shadPS4\]/u);
 });
 
 test("PS4 badge opens Steam’s trophy route for the active shortcut and returns focus", async (context) => {

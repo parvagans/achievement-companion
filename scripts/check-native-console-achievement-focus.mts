@@ -76,6 +76,7 @@ const { exports: { PlayStationTrophyBanner } } = loadLocalComponent(
     "./assets/achievement-badge/ps3.svg": "ps3.svg",
     "./assets/achievement-badge/ps3-controller.svg": "ps3-controller.svg",
     "./assets/achievement-badge/ps4.svg": "ps4.svg",
+    "./assets/achievement-badge/ps4-controller.svg": "ps4-controller.svg",
     "./assets/achievement-badge/ps5.svg": "ps5.svg",
     "./assets/unlocked-lock.svg": "unlocked-lock.svg",
     "./decky-native-achievement-dates": {},
@@ -210,8 +211,9 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
     if (theme === 'ps1') check(glyph.clipPath === 'none' && glyph.maskImage.includes('ps1-controller.svg'),
       'PS1: original controller rarity symbol');
     check(glyph.maskImage.includes('ps3-controller.svg') === (theme === 'ps3'), theme + ': PS3 controller mask isolation');
-    if (theme === 'ps3') check(glyph.backgroundColor === getComputedStyle(badge).color && glyph.clipPath === 'none',
-      'PS3 controller preserves the rarity color');
+    check(glyph.maskImage.includes('ps4-controller.svg') === (theme === 'ps4'), theme + ': PS4 controller mask isolation');
+    if (theme === 'ps3' || theme === 'ps4') check(glyph.backgroundColor === getComputedStyle(badge).color && glyph.clipPath === 'none',
+      theme + ': controller preserves the rarity color');
     check(glyph.pointerEvents === 'none' && getComputedStyle(icon.querySelector('svg')).display === 'none',
       theme + ': original mark and no input interception');
     const badgeBox = badge.getBoundingClientRect();
@@ -354,8 +356,12 @@ for (const [theme, enabledSwitch, searchWell, portalFocus] of [
   selectedOption.removeAttribute('data-focused');
   focusedOption.setAttribute('data-focused', 'true');
 }
-const ps3Outline = 'rgb(210, 232, 255)';
-for (const theme of ['ps3', 'ps4', 'ps5']) {
+const playstationOutlines = ['rgb(210, 232, 255)', 'rgb(168, 225, 255)'];
+for (const [theme, expectedOutline, expectedFill] of [
+  ['ps3', playstationOutlines[0], 'rgb(35, 59, 85)'],
+  ['ps4', playstationOutlines[1], 'rgb(23, 78, 151)'],
+  ['ps5', null, null],
+]) {
   page.dataset.acConsoleAchievementPage = theme;
   for (const [layout, width] of [['compact', 540], ['expanded', 1050]]) {
     page.style.width = width + 'px';
@@ -363,13 +369,14 @@ for (const theme of ['ps3', 'ps4', 'ps5']) {
     for (const control of [toolbarFilter, toolbarSearch, toolbarToggle]) {
       control.classList.add('gpfocus');
       const { outlineColor, outlineWidth, outlineStyle } = getComputedStyle(control);
-      check((outlineColor === ps3Outline && outlineStyle === 'solid' && outlineWidth === '1px') === (theme === 'ps3'),
-        theme + ': PS3 controller focus stays scoped to Steam controls in ' + layout);
+      check(expectedOutline === null ? !playstationOutlines.includes(outlineColor)
+        : outlineColor === expectedOutline && outlineStyle === 'solid' && outlineWidth === '1px',
+        theme + ': controller focus stays scoped to Steam controls in ' + layout);
       control.classList.remove('gpfocus');
     }
-    if (theme === 'ps3') {
+    if (expectedFill !== null) {
       toolbarFilter.setAttribute('aria-expanded', 'true');
-      check(color(toolbarFilter) === 'rgb(35, 59, 85)', 'PS3 expanded filter retains the focused fill in ' + layout);
+      check(color(toolbarFilter) === expectedFill, theme + ': expanded filter retains the focused fill in ' + layout);
       toolbarFilter.removeAttribute('aria-expanded');
     }
   }

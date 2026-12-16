@@ -170,6 +170,7 @@ test("PS3 hero keeps grade totals and collapsed trophy sets with a localized lat
     "./assets/achievement-badge/ps3.svg": "ps3.svg",
     "./assets/achievement-badge/ps3-controller.svg": "ps3-controller.svg",
     "./assets/achievement-badge/ps4.svg": "ps4.svg",
+    "./assets/achievement-badge/ps4-controller.svg": "ps4-controller.svg",
     "./assets/unlocked-lock.svg": "unlocked-lock.svg",
     "./decky-native-achievement-dates": dates,
     "./assets/achievement-badge/ps5.svg": "ps5.svg",
@@ -207,11 +208,9 @@ test("PS3 hero keeps grade totals and collapsed trophy sets with a localized lat
   const withoutDatedTrophy = { ...projection.model,
     vecHighlight: projection.model.vecHighlight.map(row => ({ ...row, rtUnlocked: 0 })), vecAchievedHidden: [] };
   assert.doesNotMatch(renderHero("ps3", "compact", withoutDatedTrophy), /ac-native-hero-latest/u);
-  for (const platform of ["ps4", "ps5"]) {
-    assert.doesNotMatch(renderHero(platform, "compact"), /Latest challenge trophy/u);
-    assert.match(renderHero(platform, "expanded"), /Latest challenge trophy/u);
-    assert.doesNotMatch(renderHero(platform, "expanded"), /ac-native-achievement-unlock-time/u);
-  }
+  assert.doesNotMatch(renderHero("ps5", "compact"), /Latest challenge trophy/u);
+  assert.match(renderHero("ps5", "expanded"), /Latest challenge trophy/u);
+  assert.doesNotMatch(renderHero("ps5", "expanded"), /ac-native-achievement-unlock-time/u);
 
   let changeStyle: ((enabled: boolean) => void) | undefined;
   renderToStaticMarkup(exports.renderRpcs3StyleToggle((label: string, value: boolean, onChange: (enabled: boolean) => void) => {

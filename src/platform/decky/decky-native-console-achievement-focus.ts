@@ -10,8 +10,9 @@ const focused = focusSelector(page);
 const blades = theme("blades");
 const nativeTableRow = "[data-tableindex][tabindex]";
 const ps3 = theme("ps3");
-const ps3Search = `${ps3} input[type="text"]`;
-const playStationGlass = `:is(${ps3}, ${theme("ps4")})`;
+const ps4 = theme("ps4");
+const playStationGlass = `:is(${ps3}, ${ps4})`;
+const playStationSearch = `${playStationGlass} input[type="text"]`;
 const softText = ':is([style*="--text-color: var(--color-text-body-subtitle)"], [style*="--text-color: var(--color-text-body-description)"])';
 
 export const NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS = `
@@ -178,6 +179,8 @@ ${focusSelector(theme("ps2"))}::before {
   mask-image: linear-gradient(180deg, transparent 10%, #0001 36%, #0002 56%, #000c 85%, #000 100%);
 }
 ${ps3} {
+  --ac-playstation-control-focus: #d2e8ff;
+  --ac-playstation-control-fill: #233b55;
   --ac-row-radius: 8px;
   --ac-row-glass: #111e30;
   --ac-row-soft: #c9d8e8;
@@ -195,14 +198,14 @@ ${ps3} {
     radial-gradient(ellipse 115% 131% at 28% 202%, transparent 89%, #a5c1dc38 93%, #d5e1ee55 94%, transparent 97%),
     radial-gradient(ellipse 51% 9% at 36% 0%, #f0f6ffad, transparent);
 }
-${ps3} [role="combobox"][tabindex]:is(.gpfocus, :focus-visible, [aria-expanded="true"]),
-${ps3Search}:is(.gpfocus, :focus) {
-  outline: 1px solid #d2e8ff;
+${playStationGlass} [role="combobox"][tabindex]:is(.gpfocus, :focus-visible, [aria-expanded="true"]),
+${playStationSearch}:is(.gpfocus, :focus) {
+  outline: 1px solid var(--ac-playstation-control-focus);
   outline-offset: -2px;
-  background-color: #233b55;
+  background-color: var(--ac-playstation-control-fill);
 }
-${ps3} :is([role="switch"], [role="checkbox"])[aria-checked]:is(.gpfocus, :focus-visible) {
-  outline: 1px solid #d2e8ff;
+${playStationGlass} :is([role="switch"], [role="checkbox"])[aria-checked]:is(.gpfocus, :focus-visible) {
+  outline: 1px solid var(--ac-playstation-control-focus);
   outline-offset: 2px;
 }
 
@@ -225,19 +228,21 @@ ${theme("ps5")} {
     radial-gradient(ellipse 39% 20% at 81% 104%, #96ceff95, #4a8af944 56%, transparent);
 }
 ${theme("ps5")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #15171e9e; }
-${theme("ps4")} {
+${ps4} {
+  --ac-playstation-control-focus: #a8e1ff;
+  --ac-playstation-control-fill: #174e97;
   --ac-row-radius: 5px;
-  --ac-row-glass: #092653;
-  --ac-row-soft: #ecf4fd;
+  --ac-row-glass: #102954;
+  --ac-row-soft: #d8ebff;
   --ac-row-scrim: #05173ab0;
   --ac-row-text-shadow: #05173ad9;
   --ac-row-surface:
     linear-gradient(128deg, transparent 59%, #4aa6ff20 59.15%, #2f85e966 74%, #92d3ff7d 74.2%, #104a9850 74.5%, transparent 89%),
     linear-gradient(153deg, transparent 62%, #1764c034 62.1%, #46a9ff40 82%, #46a9ff0e 82.3%),
     radial-gradient(ellipse at 83% -52%, #399bf47d, transparent 72%),
-    linear-gradient(112deg, #164982, #0b2957 48%, #104a98);
+    linear-gradient(112deg, #123b78, #102954 49%, #155bac);
   --ac-row-edge:
-    inset 0 0 0 1px #ccedff,
+    inset 0 0 0 1px #a8e1ff,
     inset 0 6px 10px -9px #e1f3ff,
     0 0 8px #46a9ff76;
   --ac-row-reflection:

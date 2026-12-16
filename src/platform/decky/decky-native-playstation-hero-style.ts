@@ -1,5 +1,7 @@
 const ps3Hero = '[data-ac-native-achievement-hero="ps3"]';
-const ps3SetControls = ":is(.ac-native-hero-set-trigger, .ac-native-hero-set, .ac-native-hero-set-page)";
+const ps4Hero = '[data-ac-native-achievement-hero="ps4"]';
+const compactTrophyHero = `:is(${ps3Hero}, ${ps4Hero})[data-layout="compact"]`;
+const trophySetControls = ":is(.ac-native-hero-set-trigger, .ac-native-hero-set, .ac-native-hero-set-page)";
 
 export const NATIVE_PLAYSTATION_HERO_STYLE = `
 ${ps3Hero} {
@@ -41,12 +43,12 @@ ${ps3Hero} .ac-native-hero-progress > :is(progress, .ac-native-hero-progress-tra
   block-size: .41em; border-radius: .2em;
   box-shadow: inset 0 1px 3px #070d18, 0 1px #abcbe967, 0 0 .24em #7fb4e639;
 }
-${ps3Hero} ${ps3SetControls} {
+${ps3Hero} ${trophySetControls} {
   color: #edf6ff; border: 1px solid #829fbbad; border-radius: .26em;
   background: linear-gradient(162deg, #314c66, #20354b); box-shadow: inset 0 1px #c6dff254;
 }
 ${ps3Hero} .ac-native-hero-set-name > strong { flex: 1 1 10em; min-width: min(100%, 8em); }
-${ps3Hero} ${ps3SetControls}:is(.gpfocus, [data-focused="true"], :focus-visible) {
+${ps3Hero} ${trophySetControls}:is(.gpfocus, [data-focused="true"], :focus-visible) {
   background: linear-gradient(163deg, #466583, #2a4562);
   outline: 2px solid var(--ac-ps3-focus); outline-offset: -2px;
   box-shadow: inset 0 1px #f0f8ff, 0 0 6px #a4caee62;
@@ -58,37 +60,81 @@ ${ps3Hero} .ac-native-hero-latest {
 }
 ${ps3Hero} .ac-native-hero-latest-content { min-width: 0; }
 ${ps3Hero} .ac-native-hero-latest-content img { flex: none; border-radius: .15em; }
-${ps3Hero}[data-layout="compact"] { padding: .29em .6em .38em; }
-${ps3Hero}[data-layout="compact"] .ac-native-hero-body { margin-block-start: .25em; padding: .37em .51em; gap: .57em; }
-${ps3Hero}[data-layout="compact"] .ac-native-hero-art { width: 3em; height: 3em; }
-${ps3Hero}[data-layout="compact"] .ac-native-hero-metrics { gap: .23em .65em; }
-${ps3Hero}[data-layout="compact"] > .ac-native-hero-latest {
+${compactTrophyHero} { padding: .29em .6em .38em; }
+${compactTrophyHero} .ac-native-hero-body { margin-block-start: .25em; padding: .37em .51em; gap: .57em; }
+${compactTrophyHero} .ac-native-hero-art { width: 3em; height: 3em; }
+${compactTrophyHero} .ac-native-hero-metrics { gap: .23em .65em; }
+${compactTrophyHero} > .ac-native-hero-latest {
   display: flex; flex-wrap: wrap; align-items: center; gap: .12em .53em;
   margin-block-start: .22em; padding-block: .16em;
 }
-${ps3Hero}[data-layout="compact"] .ac-native-hero-latest-content { flex: 1 1 12em; margin: 0; gap: .4em; }
-${ps3Hero}[data-layout="compact"] .ac-native-hero-latest-content img { width: 1.5em; height: 1.5em; }
-${ps3Hero}[data-layout="compact"] .ac-native-hero-latest-content > div {
+${compactTrophyHero} .ac-native-hero-latest-content { flex: 1 1 12em; margin: 0; gap: .4em; }
+${compactTrophyHero} .ac-native-hero-latest-content img { width: 1.5em; height: 1.5em; }
+${compactTrophyHero} .ac-native-hero-latest-content > div {
   display: flex; flex: 1; align-items: baseline; gap: .49em; min-width: 0;
 }
-${ps3Hero}[data-layout="compact"] .ac-native-hero-latest-content br { display: none; }
-${ps3Hero}[data-layout="compact"] .ac-native-hero-latest-content strong {
+${compactTrophyHero} .ac-native-hero-latest-content br { display: none; }
+${compactTrophyHero} .ac-native-hero-latest-content strong {
   flex: 0 1 auto; min-width: 0; font-size: .86em;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-${ps3Hero}[data-layout="compact"] .ac-native-hero-latest-content time { flex: none; white-space: nowrap; }
-[data-ac-native-achievement-hero="ps4"] {
-  --ac-hero-radius: .38em;
-  --ac-hero-edge: #77bdffb3;
-  --ac-hero-shadow: inset 0 1px #e3f4ff9c, inset 0 0 0 1px #a9deff29, 0 4px 17px #062557a0;
-  --ac-hero-glass: linear-gradient(108deg, #0b2654, #103b79 52%, #1758ab 89%, #1757a8);
+${compactTrophyHero} .ac-native-hero-latest-content time { flex: none; white-space: nowrap; }
+${ps4Hero} {
+  --ac-ps4-focus: #b5e3ff;
+  --ac-hero-radius: .27em;
+  --ac-hero-edge: #79baffb5;
+  --ac-hero-soft: #d8ebff;
+  --ac-hero-shadow: inset 0 1px #d5eeff9c, inset 0 -2px #09244f83, 0 4px 13px #061a438c;
+  --ac-hero-glass: linear-gradient(112deg, #102d61, #123977 51%, #174e97 82%, #1762b8);
   --ac-hero-reflection:
-    radial-gradient(ellipse 55% 8% at 66% 0%, #e1f3ffd1, #a4d8ff64 44%, transparent),
-    linear-gradient(132deg, transparent 62%, #75bdff33 62.15%, #2676d742 77%, #95d5ff64 77.3%, transparent 90%),
-    linear-gradient(151deg, transparent 62%, #388ced3e 62.3%, #65b9ff24 81%, #72bdff54 81.2%, transparent 93%),
-    radial-gradient(ellipse 55% 130% at 84% -22%, #6bb9ff58, transparent 87%),
-    linear-gradient(180deg, #a3d8ff15, transparent 66%, #07183e70);
+    linear-gradient(140deg, transparent 51%, #2d7cd146 51.2% 63%, #8ecdf56b 63.2%, transparent 63.4%),
+    linear-gradient(150deg, transparent 61%, #357fd75e 61.2% 74%, #73b9ff7d 74.2%, transparent 74.4%),
+    linear-gradient(134deg, transparent 69%, #73b9ff22 69.2% 82%, #8acbff5a 82.3%, transparent 82.5%),
+    linear-gradient(180deg, #a3d8ff25, transparent 40%, #07183e59);
+  --ac-hero-track: #0a214a;
+  --ac-hero-fill: linear-gradient(180deg, #bce7ff, #76c2fb 48%, #428fdf);
+  --ac-hero-fill-highlight: inset 0 1px #e1f8ffc2;
+  color: #f1f8ff;
 }
+${ps4Hero} .ac-native-hero-brand { padding-block-end: .22em; border-bottom-color: #9bc9ff83; }
+${ps4Hero} .ac-native-hero-wordmark img { width: 5.2em; }
+${ps4Hero} .ac-native-hero-count {
+  padding: .13em .46em; border: 1px solid #85baff9c; border-radius: .21em;
+  background: linear-gradient(154deg, #285091, #16376d); box-shadow: inset 0 1px #d3ebff57;
+}
+${ps4Hero} .ac-native-hero-body {
+  gap: .71em; padding: .47em .61em;
+  border: 1px solid #6ea8ef8f; border-radius: .23em;
+  background: linear-gradient(127deg, #122b56e8 0%, #102954e3 55%, #1c437ab5 84%, #295e9d8c);
+  box-shadow: inset 0 2px 6px #081c4090, 0 1px #adceff51;
+}
+${ps4Hero} .ac-native-hero-art {
+  border: 1px solid #8cc4fc; border-radius: .18em; box-sizing: border-box;
+  box-shadow: 0 0 0 1px #0e2551, 0 2px 5px #071a37a6;
+}
+${ps4Hero} .ac-native-hero-title { font-weight: 720; text-shadow: 0 1px #0b2145; }
+${ps4Hero} .ac-native-hero-progress > span { color: #e4f2ff; }
+${ps4Hero} .ac-native-hero-progress > :is(progress, .ac-native-hero-progress-track) {
+  block-size: .41em; border-radius: .13em;
+  box-shadow: inset 0 1px 3px #081735, 0 1px #a4ccff67, 0 0 .24em #77b5f744;
+}
+${ps4Hero} ${trophySetControls} {
+  color: #f1f8ff; border: 1px solid #79a8edb5; border-radius: .2em;
+  background: linear-gradient(156deg, #1e4785, #13315e); box-shadow: inset 0 1px #c5e0ff51;
+}
+${ps4Hero} .ac-native-hero-set-name > strong { flex: 1 1 10em; min-width: min(100%, 8em); }
+${ps4Hero} ${trophySetControls}:is(.gpfocus, [data-focused="true"], :focus-visible) {
+  background: linear-gradient(159deg, #1e5591, #123761);
+  outline: 2px solid var(--ac-ps4-focus); outline-offset: -2px;
+  box-shadow: inset 0 1px #effaff, 0 0 6px #8ac8ff70;
+}
+${ps4Hero} .ac-native-hero-latest {
+  box-sizing: border-box; flex: 0 1 32%; padding: .34em .5em;
+  border: 1px solid #89b7f195; border-radius: .22em;
+  background: linear-gradient(137deg, #214b83, #153864 75%, #20467a); box-shadow: inset 0 1px #b8deff3d;
+}
+${ps4Hero} .ac-native-hero-latest-content { min-width: 0; }
+${ps4Hero} .ac-native-hero-latest-content img { flex: none; border-radius: .15em; }
 [data-ac-native-achievement-hero="ps5"] {
   --ac-hero-edge: #a7b9d5a6;
   --ac-hero-radius: .55em;
@@ -104,7 +150,7 @@ ${ps3Hero}[data-layout="compact"] .ac-native-hero-latest-content time { flex: no
 [data-ac-native-achievement-hero="ps5"] .ac-native-hero-wordmark img { width: 5.85em; }
 [data-ac-native-achievement-hero="ps5"] .ac-native-hero-art { border-radius: .34em; }
 [data-ac-native-achievement-hero="ps5"] .ac-native-hero-latest { border-inline-start-color: #b6c8df45; }
-${ps3Hero} :is(.ac-native-hero-latest-label, .ac-native-hero-latest time, .ac-native-hero-sets-count) {
+:is(${ps3Hero}, ${ps4Hero}) :is(.ac-native-hero-latest-label, .ac-native-hero-latest time, .ac-native-hero-sets-count) {
   color: var(--ac-hero-soft);
 }
 .ac-playstation-hero-grades {

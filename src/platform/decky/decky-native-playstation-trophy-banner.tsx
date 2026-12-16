@@ -2,6 +2,7 @@ import { useSyncExternalStore, type ReactElement } from "react";
 import ps3LogoUrl from "./assets/achievement-badge/ps3.svg";
 import ps3Controller from "./assets/achievement-badge/ps3-controller.svg";
 import ps4LogoUrl from "./assets/achievement-badge/ps4.svg";
+import ps4Controller from "./assets/achievement-badge/ps4-controller.svg";
 import ps5LogoUrl from "./assets/achievement-badge/ps5.svg";
 import unlockedLock from "./assets/unlocked-lock.svg";
 import { NativeAchievementUnlockTime } from "./decky-native-achievement-dates";
@@ -74,14 +75,16 @@ const style = [
   NATIVE_ACHIEVEMENT_HERO_SET_CSS,
   NATIVE_PLAYSTATION_HERO_STYLE,
   `
-[data-ac-native-achievement-hero="ps3"], [${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="ps3"] {
+:is([data-ac-native-achievement-hero="ps3"], [data-ac-native-achievement-hero="ps4"],
+  [${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="ps3"], [${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="ps4"]) {
   --ac-native-achievement-unlock-icon: url("${unlockedLock}");
 }
-[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="ps3"] {
+:is([${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="ps3"], [${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="ps4"]) {
   --ac-rarity-icon-width: 1.2rem;
-  --ac-rarity-icon-mask: url("${ps3Controller}");
   --ac-rarity-glyph: currentColor;
 }
+[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="ps3"] { --ac-rarity-icon-mask: url("${ps3Controller}"); }
+[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="ps4"] { --ac-rarity-icon-mask: url("${ps4Controller}"); }
 `,
 ].join("\n");
 
@@ -145,10 +148,10 @@ export function PlayStationHeroContent({ platform, projection, steamDetails, hos
   ] : [];
   const locale = readNativeSteamLocale();
   const percent = formatNativeSteamPercent(model.nTotal > 0 ? model.nAchieved / model.nTotal : 0, locale);
-  const isPs3 = platform === "ps3";
-  const latest = isPs3 || layout === "expanded" ? latestNativeHeroUnlock([model]) : undefined;
+  const showCompactLatest = platform === "ps3" || platform === "ps4";
+  const latest = showCompactLatest || layout === "expanded" ? latestNativeHeroUnlock([model]) : undefined;
   const latestCard = latest === undefined ? undefined : <NativeAchievementHeroLatest row={latest} label={t("latestTrophy")}
-    {...(isPs3 ? { renderDate: (seconds: number) => <NativeAchievementUnlockTime seconds={seconds} /> } : {})} />;
+    {...(showCompactLatest ? { renderDate: (seconds: number) => <NativeAchievementUnlockTime seconds={seconds} /> } : {})} />;
   return <NativeAchievementHero platform={platform} layout={layout} hardware={hardware}
     title={formatPlayStationHeroTitle(platform, host.title, projection.title)} label={t("playStationTrophyCollection")}
     artwork={host.artwork} artworkIsPortrait={host.portrait} portraitArtwork={steamDetails?.portraitArtwork}
@@ -157,7 +160,7 @@ export function PlayStationHeroContent({ platform, projection, steamDetails, hos
     progress={{ earned: model.nAchieved, total: model.nTotal, label: t("playStationTrophiesEarned", {
       earned: model.nAchieved, total: model.nTotal,
     }), percent }}
-    latest={latestCard} compactLatest={isPs3 ? latestCard : undefined}
+    latest={latestCard} compactLatest={showCompactLatest ? latestCard : undefined}
     metrics={<ul className="ac-playstation-hero-grades">
       {grades.map(grade => {
         const icon = nativeTrophyGradeIcon(grade);

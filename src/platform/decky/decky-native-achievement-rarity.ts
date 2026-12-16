@@ -111,8 +111,6 @@ ${theme("ps4")} {
   --ac-rarity-radius: 5px;
   --ac-rarity-surface: linear-gradient(155deg, #265497, #10275c 53%, #113265);
   --ac-rarity-reflection: linear-gradient(124deg, #92ccff32 17%, transparent 18% 70%, #348eff29 71% 89%, transparent 90%);
-  --ac-rarity-facet: polygon(0 61%, 56% 0, 100% 39%, 39% 100%);
-  --ac-rarity-glyph: linear-gradient(134deg, #f2f8ff 0 34%, currentColor 35% 58%, #4f9ef3 59%);
 }
 ${theme("ps5")} {
   --ac-rarity-accent: #ebf4ff;

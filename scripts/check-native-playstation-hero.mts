@@ -97,6 +97,7 @@ for (const locale of ["en", "pl", "de"] as const) {
     "./assets/achievement-badge/ps3.svg": asset("ps3.svg"),
     "./assets/achievement-badge/ps3-controller.svg": asset("ps3-controller.svg"),
     "./assets/achievement-badge/ps4.svg": asset("ps4.svg"),
+    "./assets/achievement-badge/ps4-controller.svg": asset("ps4-controller.svg"),
     "./assets/achievement-badge/ps5.svg": asset("ps5.svg"),
     "./assets/unlocked-lock.svg": unlockIcon,
   });
@@ -177,7 +178,7 @@ for (const locale of ["en", "pl", "de"] as const) {
   });
   bladesCss = blades.NATIVE_XENIA_HERO_STYLE;
   for (const platform of ["ps1", "ps2", "ps3", "ps4", "ps5", "blades", "n64", "nes", "snes", "gba", "gamecube"]) for (const [index, input] of
-    (platform === "blades" ? bladesInputs : ["nes", "snes", "ps2", "ps3"].includes(platform) ? earnedSubsetInputs : inputs).entries()) {
+    (platform === "blades" ? bladesInputs : ["nes", "snes", "ps2", "ps3", "ps4"].includes(platform) ? earnedSubsetInputs : inputs).entries()) {
     const layout = resolveNativeAchievementHeroLayout(input.width, input.height);
     const xbox = platform === "blades";
     const newNintendo = platform === "gba" || platform === "gamecube";
@@ -322,20 +323,21 @@ for (const pane of document.querySelectorAll('[data-specimen]')) {
     check(wordmark.alt === 'PlayStation 2' && wordmark.complete && wordmark.naturalWidth > 0,
       'PS2 wordmark identifies the platform and decodes');
   }
-  if (id.startsWith('ps3/')) {
+  if (id.startsWith('ps3/') || id.startsWith('ps4/')) {
+    const consoleName = id.startsWith('ps3/') ? 'PlayStation 3' : 'PlayStation 4';
     const wordmark = hero.querySelector('.ac-native-hero-wordmark img');
     const stamp = hero.querySelector('.ac-native-achievement-unlock-time');
-    check(wordmark.alt === 'PlayStation 3' && wordmark.complete && wordmark.naturalWidth > 0,
-      'PS3 wordmark identifies the platform and decodes');
-    check(hero.querySelectorAll('.ac-playstation-hero-grades img').length === 4, 'four PS3 trophy grades');
-    check(hero.querySelector('.ac-native-hero-set-trigger') !== null, 'PS3 keeps the trophy set disclosure');
-    check((stamp !== null) === (bar.value > 0), 'PS3 shows a latest trophy whenever a valid unlock is present');
+    check(wordmark.alt === consoleName && wordmark.complete && wordmark.naturalWidth > 0,
+      'PlayStation wordmark identifies the platform and decodes');
+    check(hero.querySelectorAll('.ac-playstation-hero-grades img').length === 4, 'four trophy grades');
+    check(hero.querySelector('.ac-native-hero-set-trigger') !== null, 'trophy set disclosure remains available');
+    check((stamp !== null) === (bar.value > 0), 'latest trophy is shown whenever a valid unlock is present');
     if (stamp) {
       const bounds = stamp.getBoundingClientRect();
       const latest = stamp.closest('.ac-native-hero-latest').getBoundingClientRect();
-      check(getComputedStyle(stamp.firstElementChild).maskImage !== 'none', 'PS3 uses the unlock glyph');
+      check(getComputedStyle(stamp.firstElementChild).maskImage !== 'none', 'latest trophy uses the unlock glyph');
       check(bounds.width > 0 && bounds.right <= latest.right && bounds.bottom <= latest.bottom,
-        'PS3 localized timestamp fits in the latest trophy strip');
+        'localized timestamp fits in the latest trophy strip');
     }
   }
   if (id.startsWith('nes/')) {
