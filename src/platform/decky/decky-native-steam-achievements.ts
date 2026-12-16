@@ -4,7 +4,7 @@ import { matchDeckyNetworkShortcut } from "./decky-network-shortcut-match";
 import { formatNativeSteamNumber, nativeSteamText } from "./native-localization";
 import { startDeckySteamAchievementToasts } from "./decky-steam-achievement-toast-runtime";
 import { routerHook } from "@decky/api";
-import { afterPatch, appDetailsClasses, applyHookStubs, beforePatch, callOriginal, createModuleMapping, createReactTreePatcher, findInReactTree, findModuleByExport, findModuleExport, Navigation, removeHookStubs, replacePatch, Tabs, Toggle, type Patch } from "@decky/ui";
+import { afterPatch, appDetailsClasses, applyHookStubs, beforePatch, callOriginal, createModuleMapping, createReactTreePatcher, findInReactTree, findModuleByExport, findModuleExport, Navigation, removeHookStubs, replacePatch, Tabs, type Patch } from "@decky/ui";
 import { createElement, Fragment, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactElement } from "react";
 import { ACHIEVEMENT_CLIPS_AVAILABLE, type EmulatorToastConsole, type RetroAchievementsAchievementMode } from "@core/settings";
 import { DECKY_GAME_PAGE_ACHIEVEMENT_ROUTE_PATTERN } from "./decky-game-page-achievement-route";
@@ -110,7 +110,7 @@ import {
   readNativeAchievementSchemaTarget,
   type NativeSteamAchievementSet,
 } from "./decky-native-steam-achievement-queries";
-import { installNativeRaAchievementPinning, installNativeRaOverlayAchievementPinning, type RenderNativeAchievementToggle } from "./decky-native-ra-achievement-pinning";
+import { installNativeRaAchievementPinning, installNativeRaOverlayAchievementPinning, renderNativeAchievementToggle } from "./decky-native-ra-achievement-pinning";
 import { NativeHiddenAchievementsToggle } from "./decky-native-hidden-achievements";
 import { installNativeRaPlayBarAchievementAction, isNativeRaPlayBarRenderer } from "./decky-native-ra-play-bar";
 import { getDeckyOpticalDiscShortcutProvider, isDeckyOpticalDiscShortcut, isDeckyPcsx2Shortcut, subscribeDeckyOpticalDiscMatch, verifyDeckyPs2DiscLaunch } from "./decky-optical-disc-match";
@@ -820,7 +820,8 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     if (provider === "psn") {
       const binding = readPsnBinding(appId, viewer);
       if (binding === undefined) return null;
-      const platform = binding.selectedPlatform ?? (binding.platforms.length === 1 ? binding.platforms[0] : undefined);
+      const first = binding.platforms[0];
+      const platform = binding.selectedPlatform ?? (binding.platforms.every(candidate => candidate === first) ? first : undefined);
       return "psn:" + (platform ?? "shared");
     }
     const binding = readXboxNetworkBinding(appId, viewer);
@@ -876,11 +877,17 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     });
   }
 
+  function readOwnSteamAchievementQueries(appId: number, viewer: string) {
+    if (!isOwnNativeSteamGame(appId, viewer)) return undefined;
+    return queryClient ??= findAchievementQueryClient();
+  }
+
   function installNativeRaPinning(): void {
     if (nativeRaPinningPatched) return;
     try {
       const patch = installNativeRaAchievementPinning({
         isShortcut: (appId) => !disposed && isShortcutAppId(runtime, appId),
+        readSteamQueries: readOwnSteamAchievementQueries,
         readAccountRevision: () => getDeckyAccountRevision("retroachievements"),
         readPreparedLocalList: (appId, viewer) => isCurrentLocalAchievementList(appId, viewer)
           ? activePage?.preparedQueries : undefined,
@@ -936,7 +943,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
             subscribe: subscribeNativeRaPinning,
             readModel: () => isCurrentLocalAchievementList(appId, viewer) && activePage !== undefined
               ? readLocalLibraryModel(activePage) : undefined,
-          }) : isOwnNativeSteamGame(appId, viewer) ? renderSteamAchievementStyleToggle(renderOverlayStyleToggle) : undefined);
+          }) : isOwnNativeSteamGame(appId, viewer) ? renderSteamAchievementStyleToggle(renderNativeAchievementToggle) : undefined);
       function readLibraryHero(appId: number, viewer: string): ReactElement | undefined {
         if (isOwnNativeSteamGame(appId, viewer)) return readSteamAchievementHero(appId, viewer, "library");
         const page = findOrInitializeLocalLibraryList(appId, viewer);
@@ -1044,6 +1051,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     try {
       const patch = installNativeRaOverlayAchievementPinning({
         isShortcut: (appId) => !disposed && runningAchievements.has(appId),
+        readSteamQueries: readOwnSteamAchievementQueries,
         readAccountRevision: () => getDeckyAccountRevision("retroachievements"),
         readGlobalStatsSystem: (appId, viewer) => {
           if (isOwnNativeSteamGame(appId, viewer)) return "steam";
@@ -1079,7 +1087,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         return session.local === undefined ? summary : createElement(Fragment, { key: `${appId}:${viewer}` },
           createElement("span", { [NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR]: "", hidden: true }), summary);
       }, (appId, viewer) => {
-        if (isOwnNativeSteamGame(appId, viewer)) return renderSteamAchievementStyleToggle(renderOverlayStyleToggle);
+        if (isOwnNativeSteamGame(appId, viewer)) return renderSteamAchievementStyleToggle(renderNativeAchievementToggle);
         const session = runningAchievements.get(appId);
         if (disposed || currentSteamViewer() !== viewer || session === undefined) return undefined;
         const style = createElement(RunningOverlayConsoleStyleControl, { appId, viewer });
@@ -1123,11 +1131,6 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
 
   const enhanceMyAchievements = createNativeMyAchievementsEnhancer(resolveNativePinTarget);
 
-  const renderOverlayStyleToggle: RenderNativeAchievementToggle = (label, value, onChange) => createElement("div", {
-    role: "group", "aria-label": label,
-    style: { display: "flex", alignItems: "center", gap: ".45em", fontSize: ".85em", maxWidth: "100%" },
-  }, createElement("span", null, label), createElement(Toggle, { value, onChange }));
-
   function RunningOverlayConsoleStyleControl({ appId, viewer }: { appId: number; viewer: string }): ReactElement | null {
     const read = () => {
       const session = runningAchievements.get(appId);
@@ -1152,7 +1155,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     };
     const render = useSyncExternalStore(subscribeNativeRaPinning, read, read);
     if (render === renderXboxNetworkStyleToggle) return createElement(XboxNetworkOverlayStyleToggle);
-    return render?.(renderOverlayStyleToggle) ?? null;
+    return render?.(renderNativeAchievementToggle) ?? null;
   }
 
   function RunningOverlayAchievementSummary({ appId, viewer }: { appId: number; viewer: string }): ReactElement | null {

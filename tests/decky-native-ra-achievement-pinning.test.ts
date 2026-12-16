@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import * as React from "react";
 import { createContext, createElement, useContext, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { loadLocalComponent } from "./helpers/render-decky-component";
@@ -8,9 +9,10 @@ const MY_ROUTE = "/library/app/:appid/achievements/my";
 const initialProjection = { raGameId: "31" };
 
 function fixture({ install = true, allowRouteDiscovery = true, overlay = false, withSubsets = false, consoleStats = false, hiddenControl = false,
-  consoleProvider, showToolbarStats = true, globalStatsStorage = new Map<string, string>() }: {
+  consoleProvider, showToolbarStats = true, globalStatsStorage = new Map<string, string>(), steamSpoilers, localizedStatsLabel }: {
   install?: boolean; allowRouteDiscovery?: boolean; overlay?: boolean; withSubsets?: boolean; consoleStats?: boolean;
   hiddenControl?: boolean; consoleProvider?: string; showToolbarStats?: boolean; globalStatsStorage?: Map<string, string>;
+  steamSpoilers?: boolean; localizedStatsLabel?: string;
 } = {}) {
   const calls: string[] = [];
   const rendered: Record<string, unknown>[] = [];
@@ -26,8 +28,12 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
   let accountRevision = 0;
   let markup = "";
   const routeContext = createContext(null);
-  const achievementContext = createContext({ showGlobalRate: false, setShowGlobalRate: (_enabled: boolean) => {} });
+  const achievementContext = createContext({ showGlobalRate: false, setShowGlobalRate: (_enabled: boolean) => {}, revealedAchievements: new Set<string>() });
   let changeGlobalStats: ((enabled: boolean) => void) | undefined;
+  let changeHidden: ((enabled: boolean) => void) | undefined;
+  let steamRevealAll = false;
+  let individuallyRevealed = new Set<string>();
+  let steamGroupsExpanded = false;
   const { exports: globalStats } = loadLocalComponent("src/platform/decky/decky-native-achievement-global-stats.ts", {
     "./storage": {
       readDeckyStorageText: (key: string) => globalStatsStorage.get(key),
@@ -75,7 +81,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
   }).exports;
 
   function Toolbar({ setShowGlobalRate }: { setTypeFilter: () => void; setShowGlobalRate: () => void }) {
-    const localized = "#Achievements_Toolbar_ShowGlobalStats";
+    const localized = localizedStatsLabel ?? "#Achievements_Toolbar_ShowGlobalStats";
     const stats = useContext(achievementContext);
     changeGlobalStats = stats.setShowGlobalRate;
     function Group({ children, minWidth }: { children?: ReactNode; minWidth?: string }) {
@@ -91,10 +97,23 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
           createElement("span", { key: "label" }, localized),
           createElement(Toggle, { key: "toggle", value: stats.showGlobalRate, onChange: stats.setShowGlobalRate ?? setShowGlobalRate }),
         ]),
-        createElement("button", { key: "pins" }, "Pin Achievements"),
+        createElement(Group, { key: "pins" }, [
+          createElement("span", { key: "pin-label" }, "Pin Achievements"),
+          createElement(({ value }: { value: boolean }) => createElement("button", { "aria-pressed": value }, "Pin switch"),
+            { key: "pin-toggle", value: false, onChange: () => {} }),
+        ]),
       ]),
       createElement("input", { key: "search", placeholder: "Search" }),
     ]);
+  }
+
+  function SteamSpoilerList() {
+    const { revealedAchievements } = useContext(achievementContext);
+    const revealedHiddenGroups = steamGroupsExpanded;
+    return createElement((_props: Record<string, unknown>) => createElement("div", { "data-spoilers-revealed": revealedAchievements.has("SPOILER") }), {
+      hintVirtualizeType: "element", nRows: 1, getItemKey: () => revealedHiddenGroups ? "r0:1" : "hs0",
+      renderItem: () => createElement("div", null, createElement(() => null, { onReveal: () => { steamGroupsExpanded = true; } })),
+    });
   }
 
   function Panel(props: Record<string, unknown>) {
@@ -103,11 +122,13 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
     return createElement(achievementContext.Provider, {
       value: {
         appid: props["appid"], targetsteamid: props["targetsteamid"],
-        showGlobalRate: false, setShowGlobalRate: nativeToggle, setRevealedAchievements() {},
-      } as { showGlobalRate: boolean; setShowGlobalRate: (enabled: boolean) => void },
+        showGlobalRate: false, setShowGlobalRate: nativeToggle, revealedAchievements: individuallyRevealed,
+        setRevealedAchievements(value: Set<string>) { individuallyRevealed = value; },
+      } as React.ContextType<typeof achievementContext>,
     }, createElement("div", null, [
       props["headerContent"] === undefined ? null : createElement("header", { key: "header" }, props["headerContent"] as ReactNode),
       consoleStats ? createElement(Toolbar, { key: "toolbar", setTypeFilter: () => {}, setShowGlobalRate: () => {} }) : null,
+      steamSpoilers ? createElement(SteamSpoilerList, { key: "spoilers" }) : null,
     ]));
   }
 
@@ -129,8 +150,16 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
     },
   };
   const { exports } = loadLocalComponent("src/platform/decky/decky-native-ra-achievement-pinning.tsx", {
+    ...(steamSpoilers === true ? { react: { ...React, useState: () => [steamRevealAll, (value: boolean) => { steamRevealAll = value; }],
+      useEffect: (effect: () => void) => effect() } } : {}),
     "@decky/ui": {
-      findModuleExport: (predicate: (value: unknown) => boolean) => allowRouteDiscovery ? [Route, layout].find(predicate) : undefined,
+      Toggle: ({ value, onChange }: { value: boolean; onChange: (enabled: boolean) => void }) => {
+        if (steamSpoilers !== undefined) changeHidden = onChange;
+        return createElement("button", { role: "switch", "aria-checked": value });
+      },
+      findModuleExport: (predicate: (value: unknown) => boolean) => allowRouteDiscovery ? [Route, layout,
+        ...(localizedStatsLabel === undefined ? [] : [{ HasKey: (key: string) => key === "#Achievements_Toolbar_ShowGlobalStats", Localize: () => localizedStatsLabel }]),
+      ].find(predicate) : undefined,
       beforePatch: (component: typeof layout, property: "render", callback: (args: unknown[]) => void) => {
         const original = component[property];
         component[property] = function (...args: Parameters<typeof original>) {
@@ -170,6 +199,12 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
   const patch = install ? (overlay ? exports.installNativeRaOverlayAchievementPinning : exports.installNativeRaAchievementPinning)({
     isShortcut: (appId: number) => appId === 7 || appId === 8 && consoleProvider !== undefined,
     readAccountRevision: () => accountRevision,
+    readSteamQueries: (appId: number, viewer: string) => appId === 620 && viewer === "current" && steamSpoilers !== undefined ? {
+      getQueryData: (key: readonly string[]) => key[2] === "schema" ? { groups: [{ id: 0, achievements: [
+        { internal_key: 1, api_name: "SPOILER", hidden: steamSpoilers },
+      ] }] } : key[2] === "user_achievements" ? { achievements: { 1: { unlocked: false } } } : undefined,
+      getQueryCache: () => ({ subscribe: () => () => {} }),
+    } : undefined,
     readGlobalStatsSystem: (appId: number, viewer: string) => {
       if (!consoleStats || viewer !== "current") return undefined;
       if (appId === 7) return "retroachievements:n64";
@@ -219,6 +254,9 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
   return {
     calls, render, patch, nativeWrite, nativeToggle, markup: () => markup,
     changeGlobalStats: (value: boolean) => changeGlobalStats?.(value),
+    changeHidden: (value: boolean) => changeHidden?.(value),
+    steamGroupsExpanded: () => steamGroupsExpanded,
+    revealOneSteamSpoiler: () => { individuallyRevealed = new Set(["SPOILER"]); },
     changeToolbarToggle: (value: boolean) => changeToolbarToggle?.(value),
     stylePreference: () => stylePreference,
     externalPin: (id: string | undefined) => { if (id === undefined) storedPins.delete(account + ":31"); else storedPins.set(account + ":31", [id]); },
@@ -387,6 +425,53 @@ test("the hidden achievement switch stays in the native toolbar beside pinning a
   assert.match(f.markup(), /Pin Achievements.*Hidden trophies.*placeholder="Search"/u);
   f.render({ appId: 8, viewer: "friend" });
   assert.doesNotMatch(f.markup(), /Hidden trophies/u);
+});
+
+test("Steam-native spoiler games show Hidden in both toolbars and ordinary games omit it", () => {
+  for (const overlay of [false, true]) {
+    const spoilers = fixture({ overlay, consoleStats: true, steamSpoilers: true });
+    spoilers.render({ appId: 620 });
+    assert.match(spoilers.markup(), /aria-label="Show hidden achievements".*aria-checked="false"/u);
+    spoilers.revealOneSteamSpoiler();
+    spoilers.render({ appId: 620 });
+    assert.match(spoilers.markup(), /aria-label="Show hidden achievements".*aria-checked="false"/u);
+    assert.match(spoilers.markup(), /data-spoilers-revealed="true"/u);
+    spoilers.changeHidden(true);
+    spoilers.render({ appId: 620 });
+    assert.match(spoilers.markup(), /aria-label="Show hidden achievements".*aria-checked="true"/u);
+    assert.match(spoilers.markup(), /data-spoilers-revealed="true"/u);
+    assert.equal(spoilers.steamGroupsExpanded(), true);
+    spoilers.changeHidden(false);
+    spoilers.render({ appId: 620 });
+    assert.match(spoilers.markup(), /data-spoilers-revealed="false"/u);
+    spoilers.render({ appId: 620, viewer: "friend" });
+    assert.doesNotMatch(spoilers.markup(), /aria-label="Show hidden achievements"/u);
+    const ordinary = fixture({ overlay, consoleStats: true, steamSpoilers: false });
+    ordinary.render({ appId: 620 });
+    assert.doesNotMatch(ordinary.markup(), /aria-label="Show hidden achievements"/u);
+  }
+});
+
+test("the matching Steam translation lets the toolbar remove stats without removing pinning", () => {
+  const f = fixture({ consoleStats: true, localizedStatsLabel: "Pokaż statystyki globalne" });
+  f.render({ appId: 9 });
+  assert.doesNotMatch(f.markup(), /Pokaż statystyki globalne/u);
+  assert.match(f.markup(), /Pin Achievements.*Pin switch/u);
+});
+
+test("styles and available provider stats remain adjustable without Steam's stats slot", () => {
+  const library = fixture({ consoleStats: true, showToolbarStats: false });
+  library.render({ appId: 8 });
+  assert.match(library.markup(), /Pin Achievements.*Blades style/u);
+  assert.doesNotMatch(library.markup(), /Show Global Stats/u);
+  for (const overlay of [false, true]) {
+    const f = fixture({ overlay, consoleStats: true, showToolbarStats: false });
+    f.render({ appId: 7 });
+    assert.match(f.markup(), /Pin Achievements.*Show Global Stats.*aria-checked="true"/u);
+    f.changeGlobalStats(false);
+    f.render({ appId: 7 });
+    assert.match(f.markup(), /Show Global Stats.*aria-checked="false"/u);
+  }
 });
 
 test("the overlay keeps Hidden inside the native toolbar with or without the global stats switch", () => {
