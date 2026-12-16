@@ -1,5 +1,5 @@
 import { isTrophyGrade, type TrophyGrade } from "@core/trophy";
-import { isPsnTrophyId, readPsnArtworkUrl, readPsnRecord, type PsnTitle } from "./model";
+import { isPsnTrophyId, readPsnArtworkUrl, readPsnRecord, readPsnTrophyStyle, type PsnTitle } from "./model";
 
 interface PsnTrophy {
   readonly id: number;
@@ -80,9 +80,7 @@ export function parsePsnTrophies(input: unknown, title: PsnTitle): {
     ids.add(id);
   }
   if (!trophies.some(trophy => trophy.groupId === "default")) return undefined;
-  const isPs5 = title.platforms.includes("PS5") && title.service === "trophy2"
-    && (title.selectedPlatform === undefined ? title.platforms.length === 1 : title.selectedPlatform === "PS5");
-  return { trophies, groupNames, isPs5 };
+  return { trophies, groupNames, isPs5: readPsnTrophyStyle(title) === "ps5" };
 }
 
 function numericValue(input: unknown): number | undefined {

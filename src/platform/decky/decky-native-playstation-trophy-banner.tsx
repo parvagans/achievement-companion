@@ -106,14 +106,15 @@ function readSetPlatinum({ model }: NativeSteamAchievementSet): { src: string; l
     ? { src: nativeTrophyGradeIcon("platinum").src, label: t("rpcs3PlatinumEarned") } : undefined;
 }
 
-export function PlayStationTrophyBanner({ platform, projection, steamDetails, surface }: {
+export function PlayStationTrophyBanner({ platform, projection, steamDetails, surface, decorateOverlayTrophies = true }: {
   platform: Platform; projection: TrophyBannerProjection; steamDetails?: NativeAchievementHeroSteamDetails;
   surface?: NativeAchievementHeroSurface | undefined;
+  decorateOverlayTrophies?: boolean;
 }): ReactElement | null {
   const { preference } = styles[platform];
   const enabled = useSyncExternalStore(preference.subscribe, preference.read, preference.read);
   return enabled ? <AttachedNativeAchievementHero platform={platform} style={style} surface={surface}
-    overlayTrophies={surface === "overlay" && platform !== "ps5" ? projection.model : undefined}
+    overlayTrophies={decorateOverlayTrophies && surface === "overlay" && platform !== "ps5" ? projection.model : undefined}
     render={view => <PlayStationHeroContent {...view} platform={platform} projection={projection} steamDetails={steamDetails} />} /> : null;
 }
 

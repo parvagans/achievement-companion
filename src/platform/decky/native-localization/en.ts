@@ -587,6 +587,8 @@ export const english = {
   ps2Style: "PS2 style",
   n64Style: "N64 style",
   gbaStyle: "GBA style",
+  steamAchievementStyle: "Steam style",
+  steamAchievementProgress: "{earned} / {total} unlocked",
   gameCubeStyle: "GameCube style",
   nesStyle: "NES style",
   snesStyle: "SNES style",

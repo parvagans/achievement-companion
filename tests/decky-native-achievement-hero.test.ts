@@ -64,10 +64,11 @@ test("the hero only replaces the verified passive native header and reuses the a
   const anchor = { nextElementSibling: header } as unknown as HTMLElement;
   const pane = {} as HTMLElement;
   assert.deepEqual(readNativeAchievementHeroHost(anchor, pane), {
-    header, pane, title: "Native title", artwork: "image.png", portrait: true,
+    header, pane, title: "Native title", artwork: "image.png", portrait: true, preservesActions: false,
   });
   header.querySelector = () => ({ interactive: true });
   assert.equal(readNativeAchievementHeroHost(anchor, pane), undefined);
+  assert.equal(readNativeAchievementHeroHost(anchor, pane, "library", true)?.preservesActions, true);
   header.querySelector = () => null;
   header.children.push(slot("unrecognized"));
   assert.equal(readNativeAchievementHeroHost(anchor, pane), undefined);

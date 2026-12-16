@@ -589,6 +589,8 @@ export const russian = {
   ps2Style: "Стиль PS2",
   n64Style: "Стиль N64",
   gbaStyle: "Стиль GBA",
+  steamAchievementStyle: "Стиль Steam",
+  steamAchievementProgress: "Разблокировано {earned} / {total}",
   gameCubeStyle: "Стиль GameCube",
   nesStyle: "Стиль NES",
   snesStyle: "Стиль SNES",

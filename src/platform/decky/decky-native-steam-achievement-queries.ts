@@ -24,6 +24,8 @@ interface QueryClient {
   getQueryCache(): { subscribe(listener: (event: QueryEvent) => void): () => void };
 }
 
+export type NativeSteamAchievementProgressSource = Pick<QueryClient, "getQueryData" | "getQueryCache">;
+
 export function isSteamAchievementQueryClient(value: unknown): value is QueryClient {
   if (typeof value !== "object" || value === null) return false;
   const candidate = value as Partial<QueryClient>;
