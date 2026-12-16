@@ -97,6 +97,13 @@ const { exports: { NATIVE_XBOX_NETWORK_HERO_STYLE } } = loadLocalComponent(
     "../../decky-native-achievement-dates": {},
   },
 );
+const { exports: { NATIVE_XENIA_HERO_STYLE } } = loadLocalComponent(
+  "src/platform/decky/providers/xenia/achievements-style.tsx", {
+    "../../assets/achievement-badge/xbox-360-gamerscore-logo.png": "xbox-360-gamerscore-logo.png",
+    "../../assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "../../decky-native-achievement-dates": {},
+  },
+);
 
 // Check the shipped CSS in Chromium. Steam's input and virtualizer are tested on-device.
 const output = resolve(".tmp/native-console-achievement-focus");
@@ -113,7 +120,7 @@ const nativeRarity = (rate: string, rare = false) => `<div class="native-global-
 </div>`;
 const rows = `
   <div data-tableindex="0" tabindex="0" data-ac-xbox-network-row="earned">Completed Act 1 on Casual
-    <span data-ac-xbox-network-score-badge>10 G</span> <time>Nov 29</time>${nativeRarity("6,6%", true)}</div>
+    <span data-ac-xbox-network-score-badge data-ac-xenia-score-badge>10 G</span> <time>Nov 29</time>${nativeRarity("6,6%", true)}</div>
   <div data-tableindex="1" tabindex="0"><button aria-label="Pin achievement" aria-pressed="true">Pin</button>
     An unusually long locked achievement whose description wraps onto more than one line.
     <img alt="Grayscale locked trophy" style="filter:grayscale(1)"> ${nativeRarity("100,0 %")}
@@ -147,6 +154,7 @@ ${NATIVE_NES_HERO_STYLE}
 ${NATIVE_PS2_HERO_STYLE}
 ${playstationCss}
 ${NATIVE_XBOX_NETWORK_HERO_STYLE}
+${NATIVE_XENIA_HERO_STYLE}
 ${NATIVE_RA_ACHIEVEMENT_CONTROLS_CSS}
 ${NATIVE_RA_FILTER_FOCUS_CSS}
 /* Steam's native wrapped Flex regions in the toolbar fixture. */
@@ -263,7 +271,8 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
     portalRing.toggleAttribute('${NATIVE_CONSOLE_HIDDEN_RING}', !!row);
   };
   page.dataset.acConsoleAchievementPage = theme;
-  check(color(stockGroup) === stockBackground && color(pinnedGroup) === stockBackground, theme + ': library background stays intact');
+  check(color(stockGroup) === (theme === 'blades' ? transparent : stockBackground) && color(pinnedGroup) === stockBackground,
+    theme + ': library list uses its intended group background and keeps the pinned background');
   page.setAttribute('data-ac-console-achievement-overlay', '');
   const expectedOverlay = transparent;
   check(color(stockGroup) === expectedOverlay && color(pinnedGroup) === expectedOverlay, theme + ': overlay row backdrop');
@@ -296,6 +305,13 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
   if (theme === 'n64') {
     check(getComputedStyle(earned, '::before').clipPath === 'none', 'N64: focused row has no corner decoration');
     check(getComputedStyle(earned).boxShadow === 'rgb(141, 186, 255) 0px 0px 0px 2px inset', 'N64: single blue focus edge');
+  }
+  if (theme === 'blades') {
+    const score = earned.querySelector('[data-ac-xenia-score-badge]');
+    check(score.textContent === '10 G' && getComputedStyle(score).borderColor.startsWith('rgba(228, 236, 220,'),
+      'Blades uses its dedicated focused Gamerscore treatment');
+    check(!getComputedStyle(icon, '::before').maskImage.includes('xbox-network-controller.svg'),
+      'Blades does not use the Xbox Network controller glyph');
   }
   check((getComputedStyle(earned, '::before').backgroundColor === 'rgb(255, 106, 112)') === (theme === 'snes'), theme + ': power light isolation');
   check((getComputedStyle(earned, '::before').backgroundColor === 'rgb(255, 66, 69)') === (theme === 'nes'), theme + ': NES power light isolation');
@@ -390,6 +406,7 @@ for (const [theme, expectedOutline, expectedFill] of [
   ['ps4', 'rgb(168, 225, 255)', 'rgb(23, 78, 151)'],
   ['ps5', 'rgb(216, 236, 255)', 'rgb(39, 59, 91)'],
   ['xbox-network', 'rgb(160, 239, 171)', 'rgb(35, 55, 42)'],
+  ['blades', 'rgb(216, 245, 149)', 'rgb(52, 71, 46)'],
 ]) {
   page.dataset.acConsoleAchievementPage = theme;
   for (const [layout, width] of [['compact', 540], ['expanded', 1050]]) {

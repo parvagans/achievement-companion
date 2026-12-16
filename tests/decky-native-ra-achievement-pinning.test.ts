@@ -70,6 +70,8 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
   });
   const { renderXeniaBladesToggle } = loadLocalComponent("src/platform/decky/providers/xenia/achievements-style.tsx", {
     "../../assets/achievement-badge/xbox-360-gamerscore-logo.png": "xbox-360-gamerscore-logo.png",
+    "../../assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "../../decky-native-achievement-dates": {},
     "../../decky-native-achievement-jump": {},
     "../../decky-native-console-style-preference": xeniaPreference,
     "../../native-localization": { nativeSteamText: () => "Blades style" },

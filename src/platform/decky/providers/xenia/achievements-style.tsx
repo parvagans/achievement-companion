@@ -1,4 +1,6 @@
 import { useId, useLayoutEffect, useRef, useSyncExternalStore, type ReactElement } from "react";
+import unlockedLock from "../../assets/unlocked-lock.svg";
+import { NativeAchievementUnlockTime } from "../../decky-native-achievement-dates";
 import {
   AttachedNativeAchievementHero, latestNativeHeroUnlock, NATIVE_ACHIEVEMENT_HERO_CSS, NativeAchievementHero,
   NativeAchievementHeroLatest, NativeAchievementHeroPlaytime,
@@ -30,37 +32,55 @@ const hero = '[data-ac-native-achievement-hero="blades"]';
 const row = ':is([data-tableindex][tabindex], [data-ac-xenia-blade-row])';
 
 export const NATIVE_XENIA_HERO_STYLE = `
+${pane}, ${hero} { --ac-native-achievement-unlock-icon: url("${unlockedLock}"); }
 ${hero} {
   container: ac-blades-hero / inline-size;
-  --ac-hero-edge: #ced7bd8e;
+  --ac-hero-edge: #b6c4acaf;
   --ac-hero-radius: .62em;
-  --ac-hero-shadow: inset 0 1px #eff4deab, inset 0 0 0 1px #cdd9b318,
-    inset 0 -12px 24px -24px #c9ff5690, 0 5px 16px #0710097d;
+  --ac-hero-soft: #d7e1d1;
+  --ac-hero-shadow: inset 0 1px #edf3e6ba, inset 0 -2px #12221783, 0 4px 13px #0710098c;
   --ac-hero-glass:
-    radial-gradient(ellipse at 93% 0%, #8eaa4f62, transparent 57%),
-    radial-gradient(ellipse at 34% 117%, #4f663655, transparent 64%),
-    linear-gradient(160deg, #465b3c, #233529 44%, #18291e 76%, #273b27);
+    radial-gradient(ellipse at 94% 0%, #84975058, transparent 64%),
+    linear-gradient(159deg, #53604c, #343f2f 32%, #1c271e 71%, #2c3a2a);
   --ac-hero-reflection:
-    radial-gradient(ellipse 66% 8% at 51% 0%, #f4f7ecb0, #dce5ca3c 59%, transparent),
-    radial-gradient(ellipse 100% 185% at -9% -132%, transparent 90%, #e4e9d936 92%, #adbe8e24 94%, transparent 97%),
-    linear-gradient(178deg, #e1efc72b, transparent 48%, #111b152a 53%, transparent 88%);
-  --ac-hero-track: linear-gradient(#101a14, #26392b 65%, #31412e);
+    radial-gradient(ellipse 62% 7% at 52% 0%, #f2f4eab8, #dce5ca40 59%, transparent),
+    repeating-linear-gradient(180deg, #edf2e006 0 1px, transparent 1px 3px),
+    linear-gradient(175deg, #e6ecdc22, transparent 42%, #101a1427 74%, transparent);
+  --ac-hero-track: linear-gradient(#131e16, #26382b 78%, #31412e);
   --ac-hero-fill:
-    linear-gradient(90deg, transparent calc(100% - 1.5px), #f0ffc3bb 100%),
-    linear-gradient(180deg, #f8ffcf8f, transparent 52%),
-    linear-gradient(90deg, #6f9c2d, #accd55 66%, #caed76);
-  --ac-hero-fill-highlight: inset 0 1px #eff5c8ae;
-  color: #f1f5ec;
+    linear-gradient(90deg, transparent calc(100% - 1px), #f5ffcbbd 100%),
+    linear-gradient(180deg, #f6ffc888, transparent 54%),
+    linear-gradient(90deg, #8cb33f, #a8c94e 63%, #d5ef83);
+  --ac-hero-fill-highlight: inset 0 1px #eff5c8bd;
+  color: #f4f7ed;
 }
 ${hero} .ac-native-hero-wordmark { inline-size: 7.35em; }
 ${hero} .ac-native-hero-wordmark img { width: 7.2em; filter: none; }
-${hero} .ac-native-hero-brand { border-color: #e4e9d94c; }
+${hero} .ac-native-hero-brand { padding-block-end: .23em; border-bottom-color: #d7e2cc7d; }
+${hero} .ac-native-hero-count {
+  padding: .13em .46em; border: 1px solid #b6c8a07f; border-radius: .3em;
+  background: linear-gradient(158deg, #424f3c, #2b382d); box-shadow: inset 0 1px #e6f0d54e;
+}
+${hero} .ac-native-hero-body {
+  gap: .71em; padding: .47em .61em;
+  border: 1px solid #aebda675; border-radius: .35em;
+  background: linear-gradient(157deg, #344433b8, #202f24d9 61%, #25372bc7);
+  box-shadow: inset 0 2px 6px #101e1597, 0 1px #c0d0b353;
+}
+${hero} .ac-native-hero-art {
+  border: 1px solid #b9c9b0; border-radius: .23em; box-sizing: border-box;
+  box-shadow: 0 0 0 1px #1a2a20, 0 2px 5px #0e1b14a8;
+}
+${hero} .ac-native-hero-title { font-weight: 720; text-shadow: 0 1px #142016; }
 ${hero} .ac-native-hero-main {
   display: grid; grid-template-columns: minmax(0, 1fr) max-content; column-gap: .85em;
 }
 ${hero} .ac-native-hero-main > :not(.ac-native-hero-metrics) { grid-column: 1; }
-${hero} .ac-native-hero-metadata { color: #c1ceb9; }
-${hero} .ac-native-hero-progress progress { box-shadow: inset 0 1px 2px #0009, 0 0 0 1px #d5ddbc55; }
+${hero} .ac-native-hero-progress > span { color: #e6f2d5; }
+${hero} .ac-native-hero-progress > :is(progress, .ac-native-hero-progress-track) {
+  block-size: .43em; border-radius: .16em;
+  box-shadow: inset 0 1px 3px #0b130d, 0 1px #d5ddbc63, 0 0 .25em #b3df6338;
+}
 ${hero} .ac-native-hero-metrics {
   grid-column: 2; grid-row: 1 / span 3; align-self: center; margin: 0;
 }
@@ -87,6 +107,34 @@ ${hero}[data-layout="expanded"] .ac-xenia-score-figure strong { font-size: 1.85e
 ${hero} .ac-xenia-score-unit { display: inline-flex; align-items: center; gap: .28em; }
 ${hero} .ac-xenia-score-symbol { display: block; flex: none; width: 1.05em; height: 1.05em; }
 ${hero} .ac-xenia-score-label { display: block; margin-top: .13em; color: #c3cfba; font-size: .79em; }
+${hero} .ac-native-hero-latest {
+  box-sizing: border-box; flex: 0 1 32%; padding: .34em .5em;
+  border: 1px solid #adbea68c; border-radius: .29em;
+  background: linear-gradient(153deg, #3c493d, #28372d 77%, #314237); box-shadow: inset 0 1px #e0ead73d;
+}
+${hero} :is(.ac-native-hero-latest-label, .ac-native-hero-latest time) { color: var(--ac-hero-soft); }
+${hero} .ac-native-hero-latest-content { min-width: 0; }
+${hero} .ac-native-hero-latest-content img { flex: none; border-radius: .15em; }
+${hero}[data-layout="compact"] { padding: .29em .6em .38em; }
+${hero}[data-layout="compact"] .ac-native-hero-body { margin-block-start: .25em; padding: .37em .51em; gap: .57em; }
+${hero}[data-layout="compact"] .ac-native-hero-art { width: 3em; height: 3em; }
+${hero}[data-layout="compact"] [data-ac-xenia-blade-score] { min-width: 0; padding: .24em .55em; }
+${hero}[data-layout="compact"] .ac-xenia-score-figure strong { font-size: 1.3em; }
+${hero}[data-layout="compact"] > .ac-native-hero-latest {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .12em .53em;
+  margin-block-start: .22em; padding-block: .16em;
+}
+${hero}[data-layout="compact"] .ac-native-hero-latest-content { flex: 1 1 12em; margin: 0; gap: .4em; }
+${hero}[data-layout="compact"] .ac-native-hero-latest-content img { width: 1.5em; height: 1.5em; }
+${hero}[data-layout="compact"] .ac-native-hero-latest-content > div {
+  display: flex; flex: 1; align-items: baseline; gap: .49em; min-width: 0;
+}
+${hero}[data-layout="compact"] .ac-native-hero-latest-content br { display: none; }
+${hero}[data-layout="compact"] .ac-native-hero-latest-content strong {
+  flex: 0 1 auto; min-width: 0; font-size: .86em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+${hero}[data-layout="compact"] .ac-native-hero-latest-content time { flex: none; white-space: nowrap; }
 ${pane} [data-index] > [style*="--background: var(--color-greyneutral-4)"] { background-color: transparent; }
 ${pane} :where(${row}) {
   background-color: #1c2921b8; box-shadow: inset 0 -1px #b2c5ad24;
@@ -101,12 +149,16 @@ ${pane} [data-ac-xenia-score-badge] {
   padding-inline: .5em; margin-inline-end: .6em; white-space: nowrap;
 }
 ${pane} [${NATIVE_CONSOLE_FOCUSED_ROW}] [data-ac-xenia-score-badge] {
-  border-color: #c2db88a8; box-shadow: inset 0 1px #e6f4be69;
+  border-color: #e4ecdca1; box-shadow: inset 0 1px #edf5d969;
 }
 @container ac-blades-hero (max-width: 520px) {
   ${hero} .ac-native-hero-main { display: block; }
-  ${hero} .ac-native-hero-metrics { margin-top: .38em; }
-  ${hero} [data-ac-xenia-blade-score] { min-width: 0; }
+  ${hero} .ac-native-hero-metrics { margin-top: .26em; }
+  ${hero} [data-ac-xenia-blade-score] {
+    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: .15em .51em;
+    min-width: 0; padding: .18em .48em; text-align: start;
+  }
+  ${hero} .ac-xenia-score-label { margin-top: 0; }
 }
 `;
 
@@ -162,7 +214,9 @@ export function XeniaBladesHeroContent({ host, layout, hardware, projection, rea
   useLayoutEffect(() => observeXeniaBladesRows(host.pane, () => currentProjection.current()), [host.pane, locale]);
   const { earned, total } = projection.gamerscore;
   const { nAchieved, nTotal } = projection.model;
-  const latest = layout === "expanded" ? latestNativeHeroUnlock([projection.model]) : undefined;
+  const latest = latestNativeHeroUnlock([projection.model]);
+  const latestCard = latest === undefined ? undefined : <NativeAchievementHeroLatest row={latest}
+    label={t("latestAchievement", undefined, locale)} renderDate={seconds => <NativeAchievementUnlockTime seconds={seconds} />} />;
   const count = t("achievementProgress", { earned: nAchieved, total: nTotal }, locale);
   const score = <div data-ac-xenia-blade-score="">
     <span className="ac-xenia-score-figure">
@@ -183,7 +237,7 @@ export function XeniaBladesHeroContent({ host, layout, hardware, projection, rea
     logo={<img src={xbox360GamerscoreLogoUrl} alt="Xbox 360™" width={344} height={76} />}
     progress={{ earned: nAchieved, total: nTotal, label: count, percent: formatNativeSteamPercent(nTotal > 0 ? nAchieved / nTotal : 0, locale) }}
     decoration={<BladesMetalwork />} metrics={score}
-    latest={latest && <NativeAchievementHeroLatest row={latest} label={t("latestAchievement", undefined, locale)} />}
+    latest={latestCard} compactLatest={latestCard}
     metadata={steamDetails?.totalMinutes !== undefined && <NativeAchievementHeroPlaytime {...steamDetails} />} />;
 }
 

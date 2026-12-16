@@ -14,7 +14,7 @@ const ps4 = theme("ps4");
 const ps5 = theme("ps5");
 const xboxNetwork = theme("xbox-network");
 const playStationGlass = `:is(${ps3}, ${ps4})`;
-const themedControls = `:is(${ps3}, ${ps4}, ${ps5}, ${xboxNetwork})`;
+const themedControls = `:is(${ps3}, ${ps4}, ${ps5}, ${xboxNetwork}, ${blades})`;
 const themedSearch = `${themedControls} input[type="text"]`;
 const softText = ':is([style*="--text-color: var(--color-text-body-subtitle)"], [style*="--text-color: var(--color-text-body-description)"])';
 
@@ -52,6 +52,8 @@ ${focusSelector(playStationGlass)}::after {
 }
 
 ${blades} {
+  --ac-native-achievement-control-focus: #d8f595;
+  --ac-native-achievement-control-fill: #34472e;
   --ac-row-radius: 12px;
   --ac-row-glass: #233529;
   --ac-row-surface:

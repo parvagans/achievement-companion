@@ -1058,6 +1058,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.match(fullList, /Steam’s existing header/u);
     assert.match(fullList, /Steam achievement list/u);
     assert.equal(fullList.match(/<div data-ac-native-achievement-hero-anchor="blades"/gu)?.length, 1);
+    assert.equal(queryClient.getQueryData(["achievements", xeniaId, "globalpercentages"]), undefined);
     assert.doesNotMatch(renderNativeMyAchievements(620, steamViewer), /Gamerscore/u);
     assert.doesNotMatch(renderNativeMyAchievements(xeniaId, "76561198000000003"), /Gamerscore/u);
     assert.doesNotMatch(renderNativeMyAchievements(xeniaId, steamViewer, "/library/app/:appid/achievements/global"), /Gamerscore/u);
@@ -1178,6 +1179,10 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       assert.match(overlay, /Native search/u);
       const theme = appid === ps3Id ? "ps3" : appid === ps4Id ? "ps4" : "blades";
       assert.ok(overlay.includes('data-ac-native-achievement-hero-anchor="' + theme + '"'));
+      if (appid === xeniaId) {
+        assert.equal(queryClient.getQueryData(["achievements", appid, "globalpercentages"]), undefined);
+        assert.doesNotMatch(overlay, /data-ac-native-achievement-hero-anchor="xbox-network"/u);
+      }
       assert.doesNotMatch(renderOverlayAchievements(appid, "76561198000000003"), /data-ac-native-achievement-hero-anchor/u);
       assert.doesNotMatch(renderOverlayAchievements(appid, steamViewer, "full"), /data-ac-native-achievement-hero-anchor/u);
       lifetimeListener({ unAppID: appid, bRunning: false });

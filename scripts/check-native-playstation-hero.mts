@@ -44,7 +44,8 @@ const inputs = [
   { width: 1800, height: 620, label: "Ultrawide constrained height" },
   { width: 1500, height: 764, label: "Measured Steam Machine pane" },
 ];
-const bladesInputs = [...inputs, { width: 520, height: 480, label: "Narrow native pane" }];
+const bladesInputs = [...inputs, { width: 520, height: 480, label: "Narrow native pane" },
+  { ...inputs[0]!, label: "1280×800 at 150% with an earned achievement" }];
 const earnedSubsetInputs = [...inputs, { ...inputs[0]!, label: "1280×800 at 150% with an earned subset" }];
 const specimens: string[] = [];
 let setCss = "";
@@ -175,6 +176,8 @@ for (const locale of ["en", "pl", "de"] as const) {
   nintendoCss = nintendo.NATIVE_NINTENDO_HERO_STYLE;
   const { exports: blades } = loadLocalComponent(`${source}/providers/xenia/achievements-style.tsx`, {
     "../../native-localization": local,
+    "../../assets/unlocked-lock.svg": unlockIcon,
+    "../../decky-native-achievement-dates": achievementDates,
     "../../assets/achievement-badge/xbox-360-gamerscore-logo.png":
       `data:image/png;base64,${readFileSync(resolve(source, "assets/achievement-badge/xbox-360-gamerscore-logo.png")).toString("base64")}`,
   });
@@ -236,8 +239,8 @@ for (const locale of ["en", "pl", "de"] as const) {
       <div data-ac-native-achievement-hero-anchor data-ac-native-achievement-hero-visible>${markup}</div>
       <div class="native-header"><div style="--grid-area:capsule"><img src="${art}"></div>
         <div style="--grid-area:title"><h1>${title}</h1></div><div style="--grid-area:header">Stock summary</div></div>
-      <nav><button>Steam style toggle</button><button>Pin Achievements</button>${network ? "" : "<button>All sets</button>"}<input aria-label="Search"></nav>
-      ${network ? "" : '<div class="native-group">Base Game</div>'}
+      <nav><button>Steam style toggle</button><button>Pin Achievements</button>${xbox ? "" : "<button>All sets</button>"}<input aria-label="Search"></nav>
+      ${xbox ? "" : '<div class="native-group">Base Game</div>'}
       ${Array.from({ length: 20 }, (_, i) => `<div class="native-row" tabindex="0">Achievement ${i + 1}</div>`).join("")}
     </article>`);
   }
@@ -311,6 +314,7 @@ for (const pane of document.querySelectorAll('[data-specimen]')) {
   if (id.startsWith('blades/')) {
     const score = hero.querySelector('.ac-xenia-score-unit');
     const number = score.firstElementChild, symbol = number.nextElementSibling;
+    const stamp = hero.querySelector('.ac-native-achievement-unlock-time');
     const center = el => (el.getBoundingClientRect().top + el.getBoundingClientRect().bottom) / 2;
     check(number.textContent === '/ ' + new Intl.NumberFormat(locale).format(1000), 'localized score kept separate from achievement total');
     check(bar.max === 49, 'provider achievement total');
@@ -319,7 +323,15 @@ for (const pane of document.querySelectorAll('[data-specimen]')) {
       check(getComputedStyle(hero.querySelector('.ac-native-hero-main')).display === 'block', 'score wraps to its own line in a narrow pane');
     }
     check(getComputedStyle(hero.querySelector('[data-ac-xenia-blade-metal]')).pointerEvents === 'none', 'silver does not take input');
-    check(!hero.querySelector('[data-ac-hero-set-summary]'), 'flat provider list does not invent sets');
+    check(!hero.querySelector('[data-ac-hero-set-summary], .ac-native-hero-set-trigger'), 'flat provider list does not invent sets');
+    check((stamp !== null) === (bar.value > 0), 'Blades presents the latest verified unlock in both layouts');
+    if (stamp) {
+      const bounds = stamp.getBoundingClientRect();
+      const latest = stamp.closest('.ac-native-hero-latest').getBoundingClientRect();
+      check(getComputedStyle(stamp.firstElementChild).maskImage !== 'none', 'latest Xbox 360 unlock uses its glyph');
+      check(bounds.width > 0 && bounds.right <= latest.right && bounds.bottom <= latest.bottom,
+        'Xbox 360 localized timestamp fits in the latest unlock strip');
+    }
   }
   if (id.startsWith('xbox-network/')) {
     const score = hero.querySelector('[data-ac-xbox-network-hero-score]');
