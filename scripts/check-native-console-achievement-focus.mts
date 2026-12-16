@@ -58,6 +58,16 @@ const { exports: { NATIVE_NES_HERO_STYLE } } = loadLocalComponent(
     "./decky-native-achievement-mastery-foil": {},
   },
 );
+const { exports: { NATIVE_PS2_HERO_STYLE } } = loadLocalComponent(
+  "src/platform/decky/decky-native-ps2-achievements.tsx", {
+    "./assets/achievement-badge/ps2.svg": "ps2.svg",
+    "./assets/achievement-badge/ps2-controller.svg": "ps2-controller.svg",
+    "./assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "./decky-native-achievement-hero-sets": {},
+    "./decky-native-ra-set-progress-hero": {},
+    "./decky-native-achievement-mastery-foil": {},
+  },
+);
 
 // Check the shipped CSS in Chromium. Steam's input and virtualizer are tested on-device.
 const output = resolve(".tmp/native-console-achievement-focus");
@@ -104,6 +114,7 @@ ${NATIVE_NINTENDO_HERO_STYLE}
 ${NATIVE_PS1_HERO_STYLE}
 ${NATIVE_SNES_HERO_STYLE}
 ${NATIVE_NES_HERO_STYLE}
+${NATIVE_PS2_HERO_STYLE}
 ${NATIVE_RA_ACHIEVEMENT_CONTROLS_CSS}
 ${NATIVE_RA_FILTER_FOCUS_CSS}
 /* Steam's native wrapped Flex regions in the toolbar fixture. */
@@ -276,7 +287,7 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
 check(surfaces.size === 11, 'eleven distinct painted surfaces');
 check(setSurfaces.size === 10 && setFills.size === 10 && !setFills.has('none'), 'distinct set surfaces and progress');
 page.classList.add('show-global');
-for (const theme of ['nes', 'snes']) {
+for (const theme of ['nes', 'snes', 'ps2']) {
   page.dataset.acConsoleAchievementPage = theme;
   const glyph = getComputedStyle(icon, '::before');
   check(glyph.maskImage.includes(theme + '-controller.svg') && glyph.clipPath === 'none',
@@ -294,6 +305,7 @@ for (const [theme, enabledSwitch, searchWell, portalFocus] of [
   ['ps1', 'rgb(168, 220, 202)', 'rgb(32, 43, 47)', 'rgb(171, 235, 218)'],
   ['snes', 'rgb(203, 183, 237)', 'rgb(42, 37, 51)', 'rgb(221, 208, 255)'],
   ['nes', 'rgb(236, 171, 157)', 'rgb(37, 34, 38)', 'rgb(255, 192, 181)'],
+  ['ps2', 'rgb(162, 185, 255)', 'rgb(12, 13, 25)', 'rgb(197, 203, 255)'],
 ]) {
   page.dataset.acConsoleAchievementPage = theme;
   toolbarToggle.setAttribute('aria-checked', 'true');

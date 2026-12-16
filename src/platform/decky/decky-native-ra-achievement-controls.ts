@@ -8,7 +8,7 @@ export const raAchievementControls = {
   option: "data-ac-ra-achievement-filter-option",
 } as const;
 
-export type NativeRaAchievementToolbarTheme = "n64" | "gamecube" | "gba" | "ps1" | "snes" | "nes";
+export type NativeRaAchievementToolbarTheme = "n64" | "gamecube" | "gba" | "ps1" | "snes" | "nes" | "ps2";
 export type NativeRaAchievementToolbarAppearance = NativeRaAchievementToolbarTheme | "native";
 
 interface NativeRaAchievementSetFilter {
@@ -48,7 +48,8 @@ const gbaPage = '[data-ac-console-achievement-page="gba"]';
 const ps1Page = '[data-ac-console-achievement-page="ps1"]';
 const snesPage = '[data-ac-console-achievement-page="snes"]';
 const nesPage = '[data-ac-console-achievement-page="nes"]';
-const theme = `:is(${n64Page}, ${gamecubePage}, ${gbaPage}, ${ps1Page}, ${snesPage}, ${nesPage})`;
+const ps2Page = '[data-ac-console-achievement-page="ps2"]';
+const theme = `:is(${n64Page}, ${gamecubePage}, ${gbaPage}, ${ps1Page}, ${snesPage}, ${nesPage}, ${ps2Page})`;
 const toolbar = `${theme} [${raAchievementControls.toolbar}]`;
 const switches = `${toolbar} [${raAchievementControls.switches}]`;
 const filters = `${toolbar} [${raAchievementControls.filters}]`;
@@ -62,7 +63,8 @@ const gbaOption = `[${raAchievementControls.option}="gba"]`;
 const ps1Option = `[${raAchievementControls.option}="ps1"]`;
 const snesOption = `[${raAchievementControls.option}="snes"]`;
 const nesOption = `[${raAchievementControls.option}="nes"]`;
-const option = `:is(${n64Option}, ${gamecubeOption}, ${gbaOption}, ${ps1Option}, ${snesOption}, ${nesOption})`;
+const ps2Option = `[${raAchievementControls.option}="ps2"]`;
+const option = `:is(${n64Option}, ${gamecubeOption}, ${gbaOption}, ${ps1Option}, ${snesOption}, ${nesOption}, ${ps2Option})`;
 
 export const NATIVE_RA_FILTER_FOCUS_CSS = `
 [${raAchievementControls.option}="native"]:is([data-focused="true"], .gpfocus, :focus-visible) {
@@ -145,6 +147,19 @@ ${nesPage} [${raAchievementControls.toolbar}], ${nesOption} {
   --ac-ra-control-well: #252226;
   --ac-ra-control-option: #302d31;
   --ac-ra-control-text: #fbf5ed;
+}
+${ps2Page} [${raAchievementControls.toolbar}], ${ps2Option} {
+  --ac-ra-control-face: linear-gradient(168deg, #171827, #0c0d19);
+  --ac-ra-control-edge: #6f79a9;
+  --ac-ra-control-focus: #c5cbff;
+  --ac-ra-control-focus-fill: #384372;
+  --ac-ra-control-accent: #a2b9ff;
+  --ac-ra-control-on: linear-gradient(#a2b9ff, #627bcb);
+  --ac-ra-control-selected: #302d55;
+  --ac-ra-control-panel: linear-gradient(163deg, #1d203b, #101222 82%);
+  --ac-ra-control-well: #0c0d19;
+  --ac-ra-control-option: #171827;
+  --ac-ra-control-text: #f2f3ff;
 }
 ${toolbar} {
   box-sizing: border-box;

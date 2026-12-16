@@ -12,7 +12,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     import { createContext, createElement } from "react";
     import { renderToStaticMarkup } from "react-dom/server";
 
-    const logoUrls = new Map(["gog.svg", "game-boy-advance.svg", "nintendo-gamecube.svg", "nintendo-64.svg", "n64-controller.svg", "nintendo-entertainment-system.svg", "nes-controller.svg", "playstation.svg", "ps1-controller.svg", "snes-controller.svg", "ps2.svg", "ps3.svg", "ps4.svg", "ps5.svg", "super-nintendo.svg", "xbox-360.svg", "xbox-360-medallion.svg", "xbox-360-profile-sphere.png", "xbox-360-gamerscore-logo.png"].map(name => [
+    const logoUrls = new Map(["gog.svg", "game-boy-advance.svg", "nintendo-gamecube.svg", "nintendo-64.svg", "n64-controller.svg", "nintendo-entertainment-system.svg", "nes-controller.svg", "playstation.svg", "ps1-controller.svg", "snes-controller.svg", "ps2.svg", "ps2-controller.svg", "ps3.svg", "ps4.svg", "ps5.svg", "super-nintendo.svg", "xbox-360.svg", "xbox-360-medallion.svg", "xbox-360-profile-sphere.png", "xbox-360-gamerscore-logo.png"].map(name => [
       pathToFileURL(resolve("src/platform/decky/assets/achievement-badge", name)).href, name,
     ]));
     logoUrls.set(pathToFileURL(resolve("src/platform/decky/assets/unlocked-lock.svg")).href, "unlocked-lock.svg");
@@ -813,6 +813,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(detailsStore.GetAppDetails(ps2DiscId), opticalDetailsPs2);
     assert.deepEqual(discLaunchRequests, [{ appId: String(ps2DiscId), operation: "verify-ps2-launch", steamId64: steamViewer }]);
+    assert.doesNotMatch(renderOverlayAchievements(ps2DiscId, steamViewer), /data-ac-native-achievement-hero-anchor="ps2"/u);
 
     discLaunchResponse = { status: "verified", romHash: ps2DiscHash };
     projectionFor(String(ps2DiscId)).platformId = "21";
@@ -827,8 +828,11 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.equal(detailsStore.GetAppDetails(ps2DiscId).achievements.nTotal, 3);
     assert.equal(queryClient.getQueryData(["achievements", ps2DiscId, "schema"]).groups[0].achievements.length, 3);
     assert.match(renderOverlayAchievements(ps2DiscId, steamViewer), /data-ac-native-achievement-hero-anchor="ps2"/u);
+    assert.doesNotMatch(renderOverlayAchievements(ps2DiscId, steamViewer, "full"), /data-ac-native-achievement-hero-anchor="ps2"/u);
+    assert.doesNotMatch(renderOverlayAchievements(ps2DiscId, "76561198000000003"), /data-ac-native-achievement-hero-anchor="ps2"/u);
     lifetimeListener({ unAppID: ps2DiscId, bRunning: false });
     assert.equal(queryClient.getQueryData(["achievements", ps2DiscId, "schema"]), undefined);
+    assert.doesNotMatch(renderOverlayAchievements(ps2DiscId, steamViewer), /data-ac-native-achievement-hero-anchor="ps2"/u);
 
     let finishPs2Launch;
     discLaunchResponse = () => new Promise(resolve => { finishPs2Launch = resolve; });

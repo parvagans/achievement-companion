@@ -94,7 +94,9 @@ import { clearGogLibrary, gogQueryAdapter, gogReadIntervalMs, isDeckyGogShortcut
 import { GogAchievementsStyle, GogOverlayStyleToggle, renderGogStyleToggle } from "./providers/gog/achievements-style";
 import type { NativeAchievementHeroSteamDetails } from "./decky-native-achievement-hero";
 import { NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR, readNativeOverlayAchievementLayout } from "./decky-native-achievement-hero-host";
-import { NativePs2AchievementSummary, isNativePs2AchievementPlatform, renderPs2StyleToggle } from "./decky-native-ps2-achievements";
+import {
+  NativePs2AchievementSummary, isNativePs2AchievementPlatform, ps2AchievementStylePreference, renderPs2StyleToggle,
+} from "./decky-native-ps2-achievements";
 import { NativeN64AchievementSummary, isNativeN64AchievementPlatform, n64AchievementStylePreference, renderN64StyleToggle } from "./decky-native-n64-achievements";
 import {
   NativeSnesAchievementSummary, isNativeSnesAchievementPlatform, renderSnesStyleToggle, snesAchievementStylePreference,
@@ -491,6 +493,7 @@ const themedRaToolbarPreferences = {
   ps1: ps1AchievementStylePreference,
   snes: snesAchievementStylePreference,
   nes: nesAchievementStylePreference,
+  ps2: ps2AchievementStylePreference,
 };
 
 type ThemedRaPlatform = keyof typeof themedRaToolbarPreferences;
@@ -502,7 +505,8 @@ function readThemedRaPlatform(projection: NativeRetroAchievementsProjection | un
   if (isNativeGbaAchievementPlatform(projection)) return "gba";
   if (isNativePs1AchievementPlatform(projection)) return "ps1";
   if (isNativeSnesAchievementPlatform(projection)) return "snes";
-  return isNativeNesAchievementPlatform(projection) ? "nes" : undefined;
+  if (isNativeNesAchievementPlatform(projection)) return "nes";
+  return isNativePs2AchievementPlatform(projection) ? "ps2" : undefined;
 }
 
 function readThemedRaToolbarPreference(theme: ThemedRaPlatform): boolean {
