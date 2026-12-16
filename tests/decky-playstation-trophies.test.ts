@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { loadLocalComponent } from "./helpers/render-decky-component";
 
 const viewer = "76561198000000001";
@@ -95,6 +97,53 @@ test("PSN reports personal progress for tracked visible locked trophies without 
   }))).querySubsets[0].model.vecUnachieved[0].psnProgress, 0);
   assert.equal(project(personal, definitions, { ...title, service: "trophy", platforms: ["PS4"] })
     .querySubsets[0].model.vecUnachieved[0].psnProgress, undefined);
+});
+
+test("PS5 hero presents linked PSN grades, collapsed DLC sets, and a localized latest trophy in both layouts", () => {
+  const { psn } = setup();
+  const latestDate = "2026-08-31T12:06:00Z";
+  const projection = psn.projectPsnTrophies({ ...data,
+    trophies: [...data.trophies.slice(0, 2), { ...data.trophies[2], trophyName: "Latest expansion trophy", trophyType: "silver" }],
+    earned: [...data.earned.slice(0, 2), { trophyId: 2, earned: true, earnedDateTime: latestDate }],
+  }, title);
+  assert.ok(projection?.isPs5);
+  const { exports: dates } = loadLocalComponent("src/platform/decky/decky-native-achievement-dates.tsx", {
+    "./decky-native-achievement-actions": loadLocalComponent("src/platform/decky/decky-native-achievement-actions.tsx").exports,
+    "./decky-settings": { useDeckySettings: () => ({ nativeSteamLanguage: "de" }) },
+  });
+  const { exports } = loadLocalComponent("src/platform/decky/decky-native-playstation-trophy-banner.tsx", {
+    "./assets/achievement-badge/ps3.svg": "ps3.svg",
+    "./assets/achievement-badge/ps3-controller.svg": "ps3-controller.svg",
+    "./assets/achievement-badge/ps4.svg": "ps4.svg",
+    "./assets/achievement-badge/ps4-controller.svg": "ps4-controller.svg",
+    "./assets/achievement-badge/ps5.svg": "ps5.svg",
+    "./assets/achievement-badge/ps5-controller.svg": "ps5-controller.svg",
+    "./assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "./decky-native-achievement-dates": dates,
+    "./decky-native-achievement-hero-sets": loadLocalComponent("src/platform/decky/decky-native-achievement-hero-sets.tsx").exports,
+  });
+  for (const surface of ["library", "overlay"]) {
+    assert.match(renderToStaticMarkup(createElement(exports.PlayStationTrophyBanner, { platform: "ps5", projection, surface })),
+      /data-ac-native-achievement-hero-anchor="ps5"/u);
+  }
+  const renderHero = (layout: string, model = projection.model) => renderToStaticMarkup(
+    createElement(exports.PlayStationHeroContent, { platform: "ps5", layout, projection: { ...projection, model },
+      host: { title: "Linked game", portrait: false } }));
+  for (const layout of ["compact", "expanded"]) {
+    const hero = renderHero(layout);
+    assert.match(hero, /src="ps5\.svg" alt="PlayStation 5"/u);
+    assert.match(hero, /<progress[^>]*value="2" max="3"/u);
+    assert.equal((hero.match(/<progress/gu) ?? []).length, 1);
+    assert.match(hero, /alt="Gold"[^>]*\/><span>1<\/span>/u);
+    assert.match(hero, /alt="Silver"[^>]*\/><span>1<\/span>/u);
+    assert.match(hero, /1 \/ 2 complete/u);
+    assert.match(hero, /aria-expanded="false"/u);
+    assert.match(hero, /Latest expansion trophy/u);
+    assert.match(hero, /<time[^>]*class="ac-native-achievement-unlock-time"[^>]*dateTime="2026-08-31T12:06:00\.000Z"[^>]*>.*31\.08\.26,/u);
+  }
+  const withoutDatedTrophy = { ...projection.model,
+    vecHighlight: projection.model.vecHighlight.map((row: Record<string, unknown>) => ({ ...row, rtUnlocked: 0 })), vecAchievedHidden: [] };
+  assert.doesNotMatch(renderHero("compact", withoutDatedTrophy), /ac-native-hero-latest/u);
 });
 
 test("PSN account linking accepts only Sony's authorization page and sends the one-time callback to Decky", async () => {

@@ -109,13 +109,15 @@ interface NativeAchievementHeroProps {
   readonly metadata?: ReactNode;
   readonly metrics: ReactNode;
   readonly latest?: ReactNode;
+  readonly compactLatest?: ReactNode;
   readonly decoration?: ReactNode;
+  readonly bodyDecoration?: ReactNode;
   readonly children?: ReactNode;
 }
 
 export function NativeAchievementHero({
   platform, layout, hardware, title, artwork, artworkIsPortrait, portraitArtwork, fallbackArtwork, label, logo,
-  progress, metadata, metrics, latest, decoration, children,
+  progress, metadata, metrics, latest, compactLatest, decoration, bodyDecoration, children,
 }: NativeAchievementHeroProps): ReactElement {
   const [unavailableArtwork, setUnavailableArtwork] = useState<readonly string[]>([]);
   const portrait = layout === "expanded" && portraitArtwork !== undefined && !unavailableArtwork.includes(portraitArtwork)
@@ -131,6 +133,7 @@ export function NativeAchievementHero({
       <strong className="ac-native-hero-count">{progress.label}</strong>
     </header>
     <div className="ac-native-hero-body">
+      {bodyDecoration}
       {image && <img className="ac-native-hero-art" src={image} alt=""
         data-portrait={image === portrait || (image === artwork && artworkIsPortrait) ? "" : undefined}
         onError={image === portrait || fallbackArtwork !== undefined
@@ -152,6 +155,7 @@ export function NativeAchievementHero({
       </div>
       {layout === "expanded" ? latest : null}
     </div>
+    {layout === "compact" ? compactLatest : null}
   </section>;
 }
 
@@ -161,7 +165,7 @@ export interface NativeAchievementHeroView {
   readonly hardware?: DeckySteamHardware | undefined;
 }
 
-export function AttachedNativeAchievementHero({ platform, style, surface = "library", overlayTrophies, fallback, preserveHeaderActions = platform === "steam", render }: {
+export function AttachedNativeAchievementHero({ platform, style, surface = "library", overlayTrophies, fallback, preserveHeaderActions = true, render }: {
   readonly platform: ConsoleAchievementStyle;
   readonly style: string;
   readonly surface?: NativeAchievementHeroSurface | undefined;
@@ -273,9 +277,10 @@ export function latestNativeHeroUnlock(models: readonly NativeSteamAchievements[
   return latest;
 }
 
-export function NativeAchievementHeroLatest({ row, label }: {
+export function NativeAchievementHeroLatest({ row, label, renderDate }: {
   readonly row: NativeSteamAchievement;
   readonly label: string;
+  readonly renderDate?: (seconds: number) => ReactNode;
 }): ReactElement {
   const date = new Date(row.rtUnlocked * 1000);
   return <aside className="ac-native-hero-latest">
@@ -283,7 +288,8 @@ export function NativeAchievementHeroLatest({ row, label }: {
     <div className="ac-native-hero-latest-content">
       {row.strImage && <img src={row.strImage} alt="" />}
       <div><strong>{row.strName}</strong><br />
-        <time dateTime={date.toISOString()}>{formatNativeSteamDate(date, { dateStyle: "medium" })}</time>
+        {renderDate === undefined ? <time dateTime={date.toISOString()}>{formatNativeSteamDate(date, { dateStyle: "medium" })}</time>
+          : renderDate(row.rtUnlocked)}
       </div>
     </div>
   </aside>;

@@ -120,6 +120,22 @@ test("the overlay resolves its achievement list from Hidden in either a scrollin
   assert.equal(findNativeOverlayAchievementPane(control), undefined);
 });
 
+test("the current overlay uses the running game's identity when Steam shows a generic heading", () => {
+  const header = {
+    hasAttribute: () => false, matches: () => false, querySelector: () => null,
+    firstElementChild: { querySelector: () => ({ textContent: "Achievements" }) },
+    children: [{}, {}],
+  };
+  const identity = { getAttribute: (attribute: string) => attribute === NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR ? "Geometry Wars" : null };
+  const parent = { querySelector: (_selector: string) => identity as typeof identity | null };
+  const anchor = { nextElementSibling: header, parentElement: parent } as unknown as HTMLElement;
+  const pane = {} as HTMLElement;
+  assert.equal(readNativeAchievementHeroHost(anchor, pane, "overlay", true)?.title, "Geometry Wars");
+  assert.equal(readNativeAchievementHeroHost(anchor, pane, "library", true), undefined);
+  parent.querySelector = () => null;
+  assert.equal(readNativeAchievementHeroHost(anchor, pane, "overlay", true), undefined);
+});
+
 test("the hidden achievement action can mount and unmount between the hero and Steam's header", () => {
   assert.ok(NATIVE_ACHIEVEMENT_HERO_HOST_CSS.includes(`+ [${NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS}] + [data-ac-native-achievement-hero-replaced]`));
   for (const surface of ["library", "overlay"] as const) {

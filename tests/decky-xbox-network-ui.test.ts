@@ -3,6 +3,7 @@ import test from "node:test";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { nativeSteamText, type NativeSteamMessage } from "../src/platform/decky/native-localization";
+import { projectXboxNetworkAchievements } from "../src/platform/decky/providers/xbox-network/projection";
 import { loadLocalComponent } from "./helpers/render-decky-component";
 
 test("Graphite Green separates Xbox progress from Gamerscore and toggles independently of Blades", () => {
@@ -13,22 +14,37 @@ test("Graphite Green separates Xbox progress from Gamerscore and toggles indepen
       writeDeckyStorageTextPreservingExisting: (key: string, value: string) => preferences.set(key, value),
     },
   });
+  const { exports: dates } = loadLocalComponent("src/platform/decky/decky-native-achievement-dates.tsx", {
+    "./decky-native-achievement-actions": loadLocalComponent("src/platform/decky/decky-native-achievement-actions.tsx").exports,
+    "./decky-settings": { useDeckySettings: () => ({ nativeSteamLanguage: "de" }) },
+  });
   const { exports } = loadLocalComponent("src/platform/decky/providers/xbox-network/achievements-style.tsx", {
+    "../../assets/achievement-badge/xbox-network-controller.svg": "xbox-network-controller.svg",
+    "../../assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "../../decky-native-achievement-dates": dates,
     "../../decky-native-console-style-preference": storage,
     "@decky/ui": { Toggle: ({ value }: { value: boolean }) => createElement("button", { "aria-pressed": value }) },
   });
   const cover = "https://store-images.s-microsoft.com/image/game-cover";
-  const latest = { strID: "last", strName: "Latest unlock example", strDescription: "", strImage: "",
-    bAchieved: true, bHidden: false, rtUnlocked: 1700000000, flMinProgress: 0, flCurrentProgress: 0, flMaxProgress: 0 };
-  const projection = { model: { nAchieved: 3, nTotal: 7, vecHighlight: [latest], vecAchievedHidden: [], vecUnachieved: [] },
-    gamerscore: { earned: 1200, total: 1300 }, artworkUrl: cover };
+  const latestTime = Date.parse("2026-08-31T12:06:00Z") / 1_000;
+  const projection = projectXboxNetworkAchievements({
+    achievements: [600, 400, 200, 25, 25, 25, 25].map((gamerscore, index) => ({
+      id: String(index), title: index === 0 ? "Latest unlock example" : `Achievement ${index}`, description: "Earn it.",
+      unlocked: index < 3, hidden: false, gamerscore, unlockedAt: index === 0 ? latestTime : undefined,
+      rarityPercent: index === 0 ? 6.6 : undefined,
+    })),
+  }, { id: "41560817", title: "Test game", platforms: ["XboxSeries"], legacy: false, artworkUrl: cover });
+  assert.ok(projection);
+  assert.deepEqual(projection.gamerscore, { earned: 1_200, total: 1_300 });
+  assert.deepEqual(projection.querySubsets, []);
+  assert.equal(projection.model.vecHighlight[0]?.flAchieved, 6.6);
   const props = { projection, standardSummary: createElement("div", null, "Native score") };
   const render = (surface: string) => renderToStaticMarkup(createElement(exports.XboxNetworkAchievementsStyle, { ...props, surface }));
 
   for (const [surface, layout] of [["library", "expanded"], ["overlay", "compact"]]) {
     assert.match(render(surface), /data-ac-native-achievement-hero-anchor="xbox-network"/u);
-    const renderHero = (artwork?: string) => renderToStaticMarkup(createElement(exports.XboxNetworkHeroContent, {
-      projection, layout, host: { title: "Test game", pane: {}, portrait: false, artwork },
+    const renderHero = (artwork?: string, value = projection) => renderToStaticMarkup(createElement(exports.XboxNetworkHeroContent, {
+      projection: value, layout, host: { title: "Test game", pane: {}, portrait: false, artwork },
     }));
     const hero = renderHero();
     assert.match(hero, new RegExp(`data-layout="${layout}"`, "u"));
@@ -38,8 +54,13 @@ test("Graphite Green separates Xbox progress from Gamerscore and toggles indepen
     assert.ok(hero.includes(`class="ac-native-hero-art" src="${cover}"`));
     assert.ok(renderHero("data:image/png;base64,abc").includes(`class="ac-native-hero-art" src="${cover}"`));
     assert.match(renderHero("https://steamloopback.host/customimages/1.png"), /class="ac-native-hero-art" src="https:\/\/steamloopback\.host\/customimages\/1\.png"/u);
-    assert.doesNotMatch(hero, /xbox-360/u);
-    assert.equal(hero.includes("Latest unlock example"), layout === "expanded");
+    assert.doesNotMatch(hero, /xbox-360|ac-native-hero-sets|data-ac-xenia-blade-metal/u);
+    assert.match(renderHero(undefined, { ...projection, legacy: true }), /<svg[^>]*data-ac-xbox-network-symbol=""/u);
+    assert.match(hero, /Latest unlock example/u);
+    assert.match(hero, /<time[^>]*class="ac-native-achievement-unlock-time"[^>]*dateTime="2026-08-31T12:06:00\.000Z"[^>]*>.*31\.08\.26,/u);
+    const undated = { ...projection, model: { ...projection.model,
+      vecHighlight: projection.model.vecHighlight.map(row => ({ ...row, rtUnlocked: 0 })) } };
+    assert.doesNotMatch(renderHero(undefined, undated), /ac-native-hero-latest/u);
   }
   let toggle: ((value: boolean) => void) | undefined;
   assert.match(renderToStaticMarkup(exports.renderXboxNetworkStyleToggle((label: string, value: boolean, onChange: (value: boolean) => void) => {

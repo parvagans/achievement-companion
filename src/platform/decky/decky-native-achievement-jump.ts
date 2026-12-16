@@ -36,6 +36,7 @@ let restoreNativeFilters: (() => void) | undefined;
 
 let returnFocus: {
   readonly appId: number;
+  readonly targetRoute: string | undefined;
   readonly sourcePath: string;
   readonly surface: NativeAchievementJumpSurface;
   readonly key: string;
@@ -89,6 +90,13 @@ export function openNativeSteamAchievements(destination: NativeAchievementDestin
 export function readNativeAchievementJumpReturn(appId: number, surface: NativeAchievementJumpSurface): string | undefined {
   return returnFocus?.visitedList && returnFocus.appId === appId && returnFocus.surface === surface
     && returnFocus.sourcePath === currentNativePath() ? returnFocus.key : undefined;
+}
+
+/** Preserve the destination's row visibility until the user leaves this visit. */
+export function hasNativeAchievementJumpTarget(appId: number): boolean {
+  const targetRoute = returnFocus?.targetRoute;
+  return targetRoute !== undefined && targetRoute === buildDeckyNativeSteamAchievementsRoute(appId)
+    && currentNativePath() === targetRoute;
 }
 
 export function restoreNativeAchievementJumpReturn(
@@ -291,7 +299,8 @@ export function focusNativeAchievementAfterNavigation(
   const route = buildDeckyNativeSteamAchievementsRoute(appId);
   const sourcePath = currentNativePath();
   const sourceAppId = Number(/^\/library\/app\/(\d+)/u.exec(sourcePath)?.[1]) || appId;
-  const origin = { appId: sourceAppId, sourcePath, surface, key: originKey, visitedList: false };
+  const origin = { appId: sourceAppId, targetRoute: targetId === undefined ? undefined : route,
+    sourcePath, surface, key: originKey, visitedList: false };
   returnFocus = origin;
   if (typeof ownerWindow.addEventListener === "function") {
     const windows = new Set([ownerWindow, globalThis.window].filter(Boolean));

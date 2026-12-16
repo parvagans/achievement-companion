@@ -14,17 +14,25 @@ export interface NativeRaAchievementHeroProps {
   readonly steamDetails?: NativeAchievementHeroSteamDetails | undefined;
 }
 
-export function NativeRaAchievementHeroContent({ platform, logo, extraMetrics, projection, model, subsets, steamDetails, host, layout, hardware }: NativeRaAchievementHeroProps & NativeAchievementHeroView & {
+export function NativeRaAchievementHeroContent({ platform, logo, extraMetrics, bodyDecoration, compactLatest, renderLatestDate, setFilter,
+  projection, model, subsets, steamDetails, host, layout, hardware }: NativeRaAchievementHeroProps & NativeAchievementHeroView & {
   readonly platform: "ps1" | "ps2" | "n64" | "snes" | "nes" | "gba" | "gamecube";
   readonly logo: ReactElement;
   readonly extraMetrics?: ReactNode;
+  readonly bodyDecoration?: ReactNode;
+  readonly compactLatest?: boolean;
+  readonly renderLatestDate?: (seconds: number) => ReactNode;
+  readonly setFilter?: { readonly selectedId: number | undefined; select(id: number): void } | undefined;
 }): ReactElement {
   const sets = subsets?.length ? [{ id: 0, name: t("baseTrophySet"), model }, ...subsets] : [];
-  const models = sets.length ? sets.map(set => set.model) : [model];
+  const selected = sets.find(set => set.id === setFilter?.selectedId);
+  const models = selected !== undefined ? [selected.model] : sets.length ? sets.map(set => set.model) : [model];
   const earned = models.reduce((sum, group) => sum + group.nAchieved, 0);
   const total = models.reduce((sum, group) => sum + group.nTotal, 0);
   const percent = formatNativeSteamPercent(total > 0 ? earned / total : 0);
-  const latest = layout === "expanded" ? latestNativeHeroUnlock(models) : undefined;
+  const latest = layout === "expanded" || compactLatest ? latestNativeHeroUnlock(models) : undefined;
+  const latestCard = latest === undefined ? null : <NativeAchievementHeroLatest row={latest} label={t("latestAchievement")}
+    {...(renderLatestDate === undefined ? {} : { renderDate: renderLatestDate })} />;
   const { mode } = projection;
   return <NativeAchievementHero platform={platform} layout={layout} hardware={hardware}
     title={projection.title?.trim() || host.title} label={t("achievements")}
@@ -34,7 +42,8 @@ export function NativeRaAchievementHeroContent({ platform, logo, extraMetrics, p
     logo={logo}
     progress={{ earned, total, label: t("achievementProgress", { earned, total }), percent }}
     metrics={<><span className={`ac-${platform}-hero-mode`}>RetroAchievements{mode === "both" ? "" : mode === "hardcore" ? " · Hardcore" : " · Softcore"}</span>{extraMetrics}</>}
-    latest={latest && <NativeAchievementHeroLatest row={latest} label={t("latestAchievement")} />}>
-    {sets.length > 0 && <NativeAchievementHeroSets kind="achievement" sets={sets} pane={host.pane} />}
+    latest={latestCard} compactLatest={compactLatest ? latestCard : undefined} bodyDecoration={bodyDecoration}>
+    {sets.length > 0 && <NativeAchievementHeroSets kind="achievement" sets={sets} pane={host.pane}
+      {...(setFilter === undefined ? {} : { selectedId: selected?.id, onSelect: setFilter.select })} />}
   </NativeAchievementHero>;
 }

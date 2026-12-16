@@ -40,15 +40,15 @@ ${themedOverlay} [data-index] [data-rbd-draggable-id] {
   --color-greyneutral-4: transparent;
 }
 ${paneFor("n64")}, [data-ac-native-achievement-hero="n64"] {
-  --ac-hero-track: linear-gradient(#111218, #272933);
-  --ac-hero-fill: linear-gradient(180deg, #a4d5ff78, transparent 43%), linear-gradient(90deg, #306ac3, #57a3ff);
-  --ac-hero-fill-highlight: inset 0 1px #b6dcff7a;
-  --ac-set-glass: linear-gradient(173deg, #41424b, #292a32 43%, #23242b);
-  --ac-set-edge: #737681a0;
-  --ac-set-open-edge: #7199d4;
-  --ac-set-reflection: #babcc633;
-  --ac-set-open-reflection: #568cdc;
-  --ac-set-symbol: #d3def3;
+  --ac-hero-track: #121618;
+  --ac-hero-fill: linear-gradient(180deg, #79d48a, #44a55e);
+  --ac-hero-fill-highlight: inset 0 1px #d1ffb85c;
+  --ac-set-glass: linear-gradient(172deg, #353a3d, #2b2e31 52%, #25282a);
+  --ac-set-edge: #5a6064;
+  --ac-set-open-edge: #8dbaff;
+  --ac-set-reflection: #c8d0d014;
+  --ac-set-open-reflection: #8dbaff40;
+  --ac-set-symbol: #dedfd9;
 }
 ${paneFor("nes")}, [data-ac-native-achievement-hero="nes"] {
   --ac-hero-track: linear-gradient(#101012, #2d2b2e);

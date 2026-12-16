@@ -211,7 +211,7 @@ test("Xbox Network publishes native rows, keeps secret metadata out of Steam que
   assert.equal(xboxNetworkQueryAdapter.key(unlocked), 1);
   assert.equal(readNativeHiddenAchievementDetails(hidden)?.title, "Spoiler");
   const queries = buildAchievementQueries(shortcut.appId, viewer, projection.queryBase, projection.querySubsets, xboxNetworkQueryAdapter);
-  assert.deepEqual(queries?.map(row => row.queryKey[2]), ["schema", "user_achievements"]);
+  assert.deepEqual(queries?.map(row => row.queryKey[2]), ["schema", "schema_v2", "user_achievements"]);
   assert.doesNotMatch(JSON.stringify(queries), /Spoiler/u);
   assert.doesNotMatch(JSON.stringify(queries), /game-cover/u);
 

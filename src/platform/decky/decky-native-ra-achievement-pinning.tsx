@@ -9,12 +9,18 @@ import type { NativeRaAchievementSet } from "./decky-native-ra-achievement-sets"
 import { DECKY_VIEWPORT_DIAGNOSTICS } from "./decky-viewport-diagnostics-build";
 import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
 import type { NativeSteamAchievements } from "./decky-native-steam-achievement-types";
-import { readNativeSteamSpoilerNames, type NativeSteamAchievementProgressSource } from "./decky-native-steam-achievement-queries";
+import { isNativeSteamAchievementQueryKey, readNativeSteamAchievementProgress, readNativeSteamAchievementSchema,
+  readNativeSteamSpoilerNames, type NativeSteamAchievementProgressSource } from "./decky-native-steam-achievement-queries";
 import { nativeSteamText } from "./native-localization";
 import { getDeckyQamProviderPalette } from "./decky-qam-provider-palette";
 import { DeckyAchievementLoadingMark } from "./decky-achievement-loading-mark";
 import { qamStateStyles } from "./decky-qam-state-styles";
 import { readNativeGlobalStatsPreference, subscribeNativeGlobalStatsPreference, writeNativeGlobalStatsPreference } from "./decky-native-achievement-global-stats";
+import { NATIVE_RA_FILTER_FOCUS_CSS, raAchievementControls, nativeRaAchievementSetFilter,
+  readNativeRaAchievementSetFilter, type NativeRaAchievementToolbarAppearance, type NativeRaAchievementToolbarTheme } from "./decky-native-ra-achievement-controls";
+import { createNativeAchievementDateDecorator } from "./decky-native-achievement-dates";
+import { NativeRaAchievementSearch } from "./decky-native-ra-achievement-search";
+import { hasNativeAchievementJumpTarget } from "./decky-native-achievement-jump";
 
 const MY_ACHIEVEMENTS_PATH = "/library/app/:appid/achievements/my";
 const EMPTY_SETS: readonly NativeRaAchievementSet[] = [];
@@ -57,6 +63,11 @@ interface PinningOptions {
   // A system key enables the shared preference. Null means the provider has no rates.
   readGlobalStatsSystem?(appId: number, viewer: string): string | null | undefined;
   readSteamQueries?(appId: number, viewer: string): NativeSteamAchievementProgressSource | undefined;
+  themedRaToolbar?: {
+    read(appId: number, viewer: string): NativeRaAchievementToolbarTheme | undefined;
+    readTheme(theme: NativeRaAchievementToolbarTheme): boolean;
+    subscribe(listener: () => void): () => void;
+  };
   watchConsoleToolbar?(appId: number, viewer: string): boolean;
   consoleStyles?: readonly {
     appliesTo(appId: number, viewer: string): boolean;
@@ -202,6 +213,8 @@ function updateGlobalStatsSlot(rendered: ReactNode, controls: ConsoleToolbarCont
 
 interface ConsoleToolbarControls {
   readonly hideStats: boolean;
+  readonly raAppearance: NativeRaAchievementToolbarAppearance | undefined;
+  readonly defaultRaSetToBase: boolean;
   readonly style: ReplaceGlobalStats | undefined;
   readonly extra: ReactElement | undefined;
   readonly globalStats: { readonly enabled: boolean; readonly setEnabled: (enabled: boolean) => void; readonly fallback: boolean } | undefined;
@@ -225,6 +238,45 @@ function SteamSpoilerGroups({ list, reveal }: { readonly list: ReactNode; readon
 }
 
 function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel: Element) => Element) {
+  const subscribeRaToolbar = (listener: () => void) => {
+    const unsubscribe = options.subscribe(listener);
+    const unsubscribeStyle = options.themedRaToolbar?.subscribe(listener);
+    return () => { unsubscribe(); unsubscribeStyle?.(); };
+  };
+  const decorateRaDateList = createNativeAchievementDateDecorator();
+  const markRaFilterOptions = wrapNativeRenderer((rendered, props) => mapNativeChildren(rendered, node => {
+    if (!Object.hasOwn(node.props, "value") || typeof node.type !== "function" || !String(node.type).includes("onItemSelectionChange")) return node;
+    return cloneElement(node, { [raAchievementControls.option]: props["acRaControlAppearance"] });
+  }));
+
+  function decorateRaToolbar(rendered: ReactNode, appearance: NativeRaAchievementToolbarAppearance): ReactNode {
+    if (!isValidElement<Record<string, unknown>>(rendered)) return rendered;
+    const children = rendered.props["children"];
+    if (!Array.isArray(children) || !isValidElement<Record<string, unknown>>(children[0]) || children[0].props["minWidth"] !== "max-content") return rendered;
+    const [left, ...controls] = children as [Element, ...ReactNode[]];
+    const wrap = appearance === "native" ? {} : { wrap: "wrap" };
+    const switches = cloneElement(left, { ...wrap, [raAchievementControls.switches]: "" });
+    const rest = controls.map(control => {
+      if (!isValidElement<Record<string, unknown>>(control)) return control;
+      const entry = control.props["children"];
+      if (isValidElement<Record<string, unknown>>(entry) && typeof entry.props["onTextChange"] === "function") {
+        return cloneElement(control, { [raAchievementControls.search]: "", children: <NativeRaAchievementSearch entry={entry} /> });
+      }
+      if (control.type === "input") return cloneElement(control, { [raAchievementControls.search]: "" });
+      if (control.props["direction"] !== "row") return control;
+      const filters = mapNativeChildren(entry as ReactNode, node => {
+        if (typeof node.type !== "function" || typeof node.props["setTypeFilter"] !== "function") return node;
+        const source = String(node.type);
+        return source.includes("#Achievements_Filter_AllAchievements") || source.includes("#Achievements_Filter_AllSets")
+          ? markRaFilterOptions(cloneElement(node, { acRaControlAppearance: appearance })) : node;
+      });
+      return cloneElement(control, { ...wrap, [raAchievementControls.filters]: "", children: filters });
+    });
+    // Steam uses the native wrap prop to choose grid navigation when controls span two lines.
+    const toolbar = cloneElement(rendered, { ...wrap, [raAchievementControls.toolbar]: "", children: [switches, ...rest] });
+    return appearance === "native" ? <><style>{NATIVE_RA_FILTER_FOCUS_CSS}</style>{toolbar}</> : toolbar;
+  }
+
   let localizer: SteamLocalizer | null | undefined;
   const wrapToolbar = wrapNativeRenderer((rendered, props) => {
     const controls = props["acToolbar"] as ConsoleToolbarControls;
@@ -232,7 +284,8 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
       const candidate = value as Partial<SteamLocalizer> | undefined;
       return typeof candidate?.Localize === "function" && typeof candidate.HasKey === "function" && candidate.HasKey(GLOBAL_STATS_TOKEN);
     }) as SteamLocalizer | undefined) ?? null;
-    return updateGlobalStatsSlot(rendered, controls, localizer?.Localize(GLOBAL_STATS_TOKEN));
+    const toolbar = updateGlobalStatsSlot(rendered, controls, localizer?.Localize(GLOBAL_STATS_TOKEN));
+    return controls.raAppearance === undefined ? toolbar : decorateRaToolbar(toolbar, controls.raAppearance);
   });
   const wrapSpoilerList = wrapNativeRenderer((rendered, props) => <SteamSpoilerGroups list={rendered} reveal={props["acRevealSpoilers"] === true} />);
   const wrapPanel = wrapNativeRenderer((rendered, props) => {
@@ -249,24 +302,30 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
       if (!value) setNativeRevealed(new Set());
       spoilers.setAll(value);
     }, nativeSteamText("showHiddenAchievements")) : undefined;
-    const list = mapNativeChildren(rendered, node => {
-      if (typeof node.type !== "function" || (typeof node.props["setTypeFilter"] !== "function" && spoilers === undefined)) return node;
+    let setFilter: ReturnType<typeof readNativeRaAchievementSetFilter>;
+    const themed = controls.raAppearance !== undefined && controls.raAppearance !== "native";
+    let list = mapNativeChildren(rendered, node => {
+      if (typeof node.type !== "function" || (typeof node.props["setTypeFilter"] !== "function" && spoilers === undefined && !themed)) return node;
       const source = String(node.type);
       if (typeof node.props["setTypeFilter"] === "function" && source.includes(GLOBAL_STATS_TOKEN) && source.includes("setShowGlobalRate")) {
+        if (themed) setFilter = readNativeRaAchievementSetFilter(node.props, controls.defaultRaSetToBase);
         return wrapToolbar(cloneElement(node, { acToolbar: { ...controls, extra: <>{controls.extra}{hidden}</> } }));
       }
-      return spoilers !== undefined && source.includes("revealedHiddenGroups") && source.includes("hintVirtualizeType")
-        ? wrapSpoilerList(cloneElement(node, { acRevealSpoilers: showSpoilers && spoilers.all })) : node;
+      if (!source.includes("revealedHiddenGroups") || !source.includes("hintVirtualizeType")) return node;
+      if (themed) return decorateRaDateList(node);
+      return spoilers !== undefined ? wrapSpoilerList(cloneElement(node, { acRevealSpoilers: showSpoilers && spoilers.all })) : node;
     });
-    if (context === undefined || !isValidElement<Record<string, unknown>>(list)) return list;
-    const manageStats = (controls.globalStats !== undefined || controls.hideStats)
-      && typeof context["showGlobalRate"] === "boolean" && typeof context["setShowGlobalRate"] === "function";
-    return cloneElement(list, { value: {
-      ...context,
-      ...(manageStats ? { showGlobalRate: controls.globalStats?.enabled ?? false,
-        setShowGlobalRate: controls.globalStats?.setEnabled ?? context["setShowGlobalRate"] } : {}),
-      ...(showSpoilers && spoilers.all ? { revealedAchievements: new Set([...Array.from(nativeRevealed as ReadonlySet<string>), ...spoilers.names]) } : {}),
-    } });
+    if (context !== undefined && isValidElement<Record<string, unknown>>(list)) {
+      const manageStats = (controls.globalStats !== undefined || controls.hideStats)
+        && typeof context["showGlobalRate"] === "boolean" && typeof context["setShowGlobalRate"] === "function";
+      list = cloneElement(list, { value: {
+        ...context,
+        ...(manageStats ? { showGlobalRate: controls.globalStats?.enabled ?? false,
+          setShowGlobalRate: controls.globalStats?.setEnabled ?? context["setShowGlobalRate"] } : {}),
+        ...(showSpoilers && spoilers.all ? { revealedAchievements: new Set([...Array.from(nativeRevealed as ReadonlySet<string>), ...spoilers.names]) } : {}),
+      } });
+    }
+    return <nativeRaAchievementSetFilter.Provider value={setFilter}>{list}</nativeRaAchievementSetFilter.Provider>;
   });
 
   function ConsolePanel({ panel, appId, viewer, extra, overlay }: {
@@ -282,14 +341,18 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
     const enabled = useSyncExternalStore(subscribeNativeGlobalStatsPreference, readEnabled, readEnabled);
     const readStyle = () => overlay ? undefined : options.consoleStyles?.find(option => option.appliesTo(appId, viewer))?.render;
     const style = useSyncExternalStore(options.subscribe, readStyle, readStyle);
+    const readRaAppearance = () => {
+      const toolbar = options.themedRaToolbar;
+      const theme = toolbar?.read(appId, viewer);
+      return theme === undefined ? undefined : toolbar?.readTheme(theme) ? theme : "native";
+    };
+    const raAppearance = useSyncExternalStore(subscribeRaToolbar, readRaAppearance, readRaAppearance);
     const client = options.readSteamQueries?.(appId, viewer);
     const subscribeQueries = useCallback((listener: () => void) => client?.getQueryCache().subscribe(({ query }) => {
-      const key = query?.queryKey;
-      if (key?.[0] === "achievements" && key[1] === appId && (key[2] === "schema" || key[2] === "globalpercentages"
-        || (key[2] === "user_achievements" && key[3] === viewer))) listener();
+      if (isNativeSteamAchievementQueryKey(query?.queryKey, appId, viewer)) listener();
     }) ?? (() => undefined), [client, appId, viewer]);
-    const readSchema = () => client?.getQueryData(["achievements", appId, "schema"]);
-    const readProgress = () => client?.getQueryData(["achievements", appId, "user_achievements", viewer]);
+    const readSchema = () => readNativeSteamAchievementSchema(client, appId);
+    const readProgress = () => readNativeSteamAchievementProgress(client, appId, viewer);
     const readRates = () => client?.getQueryData(["achievements", appId, "globalpercentages"]);
     const schema = useSyncExternalStore(subscribeQueries, readSchema, readSchema);
     const progress = useSyncExternalStore(subscribeQueries, readProgress, readProgress);
@@ -299,7 +362,8 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
     const spoilerNames = useMemo(() => readNativeSteamSpoilerNames(schema, progress), [schema, progress]);
     const [showAllSpoilers, setShowAllSpoilers] = useState(false);
     const controls: ConsoleToolbarControls = {
-      hideStats: system === null, style, extra,
+      hideStats: system === null, style, extra, raAppearance,
+      defaultRaSetToBase: panel.props["overlayPinned"] !== true && (overlay || !hasNativeAchievementJumpTarget(appId)),
       globalStats: typeof system !== "string" ? undefined : {
         enabled, fallback: system !== "steam" || steamHasRates,
         setEnabled: next => {
@@ -318,6 +382,7 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
     if (typeof appid !== "number" || typeof targetsteamid !== "string"
       || (extra === undefined && options.readGlobalStatsSystem?.(appid, targetsteamid) === undefined
         && options.readSteamQueries?.(appid, targetsteamid) === undefined
+        && options.themedRaToolbar?.read(appid, targetsteamid) === undefined
         && !options.watchConsoleToolbar?.(appid, targetsteamid)
         && (overlay || !options.consoleStyles?.some(option => option.appliesTo(appid, targetsteamid))))) {
       return wrapPinPanel(panel);
@@ -378,7 +443,8 @@ function isSteamOverlayPage(value: unknown): value is { render: (...args: unknow
   if (component.$$typeof !== Symbol.for("react.forward_ref") || typeof component.render !== "function") return false;
   const source = String(component.render);
   return source.includes("padForHeader") && source.includes("padForFooter") && source.includes("contentMaxWidth")
-    && source.includes("GamepadPage") && Object.getOwnPropertyDescriptor(component, "render")?.writable === true;
+    && (source.includes("GamepadPage") || (source.includes("scrollable") && source.includes("headerVisibility")))
+    && Object.getOwnPropertyDescriptor(component, "render")?.writable === true;
 }
 
 /** Steam's in-game page passes the compact achievement panel through its native layout. */
@@ -387,7 +453,9 @@ export function installNativeRaOverlayAchievementPinning(
   renderNativeHeader?: RenderNativeHeader,
   renderHiddenControl?: RenderNativeHeader,
 ): Patch | undefined {
-  const layout = findModuleExport(isSteamOverlayPage);
+  const runtime = globalThis as { DFL?: { findVar?: (match: (candidate: unknown) => boolean) => unknown } };
+  // The current client keeps this layout private to its Vite module.
+  const layout = findModuleExport(isSteamOverlayPage) ?? runtime.DFL?.findVar?.(isSteamOverlayPage);
   if (!isSteamOverlayPage(layout)) return undefined;
   const wrapPinPanel = createNativeRaPinPanel(options, true);
   const wrapConsolePanel = createConsolePanelWrapper(options, wrapPinPanel);

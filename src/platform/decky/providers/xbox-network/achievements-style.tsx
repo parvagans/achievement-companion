@@ -1,5 +1,8 @@
 import { Toggle } from "@decky/ui";
 import { useLayoutEffect, useSyncExternalStore, type ReactElement } from "react";
+import xboxNetworkController from "../../assets/achievement-badge/xbox-network-controller.svg";
+import unlockedLock from "../../assets/unlocked-lock.svg";
+import { NativeAchievementUnlockTime } from "../../decky-native-achievement-dates";
 import {
   AttachedNativeAchievementHero, latestNativeHeroUnlock, NATIVE_ACHIEVEMENT_HERO_CSS, NativeAchievementHero,
   NativeAchievementHeroLatest, NativeAchievementHeroPlaytime,
@@ -39,7 +42,7 @@ const frame = '[data-ac-console-achievement-frame="xbox-network"]';
 const hero = '[data-ac-native-achievement-hero="xbox-network"]';
 const row = ':is([data-tableindex][tabindex], [data-ac-xbox-network-row])';
 
-const graphiteGreen = `
+export const NATIVE_XBOX_NETWORK_HERO_STYLE = `
 ${pane}, ${frame} {
   --ac-console-header-color: #111416;
   --ac-console-backdrop-color: #111416;
@@ -53,27 +56,53 @@ ${pane} {
   --ac-row-surface: linear-gradient(110deg, #26322a, #212a24 52%, #2d4032);
   --ac-row-edge: inset 0 0 0 2px #92eaa1;
   --ac-row-reflection: none;
+  --ac-rarity-icon-width: 1.2rem;
+  --ac-rarity-icon-mask: url("${xboxNetworkController}");
+  --ac-rarity-glyph: currentColor;
 }
+${pane}, ${hero} { --ac-native-achievement-unlock-icon: url("${unlockedLock}"); }
 ${hero} {
-  --ac-hero-edge: #526457;
-  --ac-hero-radius: .55em;
-  --ac-hero-shadow: inset 0 1px #e4f6e414, 0 4px 14px #080b0a7d;
-  --ac-hero-glass: linear-gradient(112deg, #292e30, #1d2325 57%, #202e25);
-  --ac-hero-reflection: linear-gradient(150deg, #c4d4cb13, transparent 41%);
-  --ac-hero-track: #101711;
-  --ac-hero-fill: linear-gradient(90deg, #50ab65, #92eaa1);
-  --ac-hero-fill-highlight: inset 0 1px #e3ffe861;
-  color: #f0f4f1;
+  --ac-hero-edge: #5d7466;
+  --ac-hero-radius: .43em;
+  --ac-hero-soft: #d3e2d8;
+  --ac-hero-shadow: inset 0 1px #dcece433, inset 0 -2px #09110e8c, 0 4px 11px #080b0a90;
+  --ac-hero-glass: linear-gradient(114deg, #272e2e, #1e2324 49%, #15191a 72%, #1c2a22);
+  --ac-hero-reflection:
+    radial-gradient(ellipse 44% 88% at 98% 109%, #6cad7640, transparent 74%),
+    linear-gradient(154deg, #eef8ee16, transparent 37%);
+  --ac-hero-track: #0e1711;
+  --ac-hero-fill: linear-gradient(180deg, #a4eea9, #68d77b 54%, #44b261);
+  --ac-hero-fill-highlight: inset 0 1px #edfff0a6;
+  color: #eef5ef;
 }
 ${hero} .ac-native-hero-wordmark { inline-size: auto; gap: .45em; color: #a5e8ae; }
 ${hero} [data-ac-xbox-network-symbol] { width: 1.18em; height: 1.18em; }
-${hero} .ac-native-hero-brand { border-color: #c6e7c331; }
-${hero} .ac-native-hero-metadata { color: #bed0c4; }
+${hero} .ac-native-hero-brand { padding-block-end: .23em; border-bottom-color: #a6c3ad59; }
+${hero} .ac-native-hero-count {
+  padding: .13em .46em; border: 1px solid #6c8c739c; border-radius: .24em;
+  background: linear-gradient(161deg, #28382f, #1b2a23); box-shadow: inset 0 1px #d0e7d642;
+}
+${hero} .ac-native-hero-body {
+  gap: .71em; padding: .47em .61em;
+  border: 1px solid #718b7b76; border-radius: .29em;
+  background: linear-gradient(155deg, #243029a8, #151e1bcc 68%, #1c2c22b5);
+  box-shadow: inset 0 2px 6px #101714aa, 0 1px #a5c4ad49;
+}
+${hero} .ac-native-hero-art {
+  border: 1px solid #8dac99; border-radius: .21em; box-sizing: border-box;
+  box-shadow: 0 0 0 1px #17221c, 0 2px 5px #0e1912a8;
+}
+${hero} .ac-native-hero-title { font-weight: 720; text-shadow: 0 1px #101811; }
+${hero} .ac-native-hero-progress > span { color: #d9eedc; }
+${hero} .ac-native-hero-progress > :is(progress, .ac-native-hero-progress-track) {
+  block-size: .43em; border-radius: .13em;
+  box-shadow: inset 0 1px 3px #070d09, 0 1px #a6cfa862, 0 0 .24em #7be88938;
+}
 ${hero}::after {
-  content: ""; z-index: -1; position: absolute; inset: 0 0 0 55%; pointer-events: none;
-  background: radial-gradient(circle, #a5e8ae44 1px, transparent 1.4px) 0 0 / 8px 8px;
+  content: ""; z-index: -1; position: absolute; inset: 0 0 43% 65%; pointer-events: none;
+  background: radial-gradient(circle, #b8e3bf44 .8px, transparent 1.2px) 0 0 / 8px 8px;
   mask-image: linear-gradient(110deg, transparent 7%, #000 84%);
-  opacity: .46;
+  opacity: .3;
 }
 ${hero} [data-ac-xbox-network-hero-score] {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: .22em .55em;
@@ -93,6 +122,32 @@ ${hero}[data-layout="expanded"] [data-ac-xbox-network-hero-score] {
 }
 ${hero}[data-layout="expanded"] [data-ac-xbox-network-hero-score] strong { font-size: 1.65em; }
 ${hero}[data-layout="expanded"] [data-ac-xbox-network-hero-score] > :last-child { flex-basis: 100%; }
+${hero} .ac-native-hero-latest {
+  box-sizing: border-box; flex: 0 1 32%; padding: .34em .5em;
+  border: 1px solid #839f8c8a; border-radius: .25em;
+  background: linear-gradient(155deg, #28372f, #1b2a22); box-shadow: inset 0 1px #d0e9d936;
+}
+${hero} :is(.ac-native-hero-latest-label, .ac-native-hero-latest time) { color: var(--ac-hero-soft); }
+${hero} .ac-native-hero-latest-content { min-width: 0; }
+${hero} .ac-native-hero-latest-content img { flex: none; border-radius: .14em; }
+${hero}[data-layout="compact"] { padding: .29em .6em .38em; }
+${hero}[data-layout="compact"] .ac-native-hero-body { margin-block-start: .25em; padding: .37em .51em; gap: .57em; }
+${hero}[data-layout="compact"] .ac-native-hero-art { width: 3em; height: 3em; }
+${hero}[data-layout="compact"] > .ac-native-hero-latest {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .12em .53em;
+  margin-block-start: .22em; padding-block: .16em;
+}
+${hero}[data-layout="compact"] .ac-native-hero-latest-content { flex: 1 1 12em; margin: 0; gap: .4em; }
+${hero}[data-layout="compact"] .ac-native-hero-latest-content img { width: 1.5em; height: 1.5em; }
+${hero}[data-layout="compact"] .ac-native-hero-latest-content > div {
+  display: flex; flex: 1; align-items: baseline; gap: .49em; min-width: 0;
+}
+${hero}[data-layout="compact"] .ac-native-hero-latest-content br { display: none; }
+${hero}[data-layout="compact"] .ac-native-hero-latest-content strong {
+  flex: 0 1 auto; min-width: 0; font-size: .86em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+${hero}[data-layout="compact"] .ac-native-hero-latest-content time { flex: none; white-space: nowrap; }
 ${pane} [data-index] > [style*="--background: var(--color-greyneutral-4)"] { background-color: transparent; }
 ${pane} :where(${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}])) {
   background-color: #1b2022; box-shadow: inset 0 -1px #77867c38;
@@ -109,7 +164,8 @@ ${pane} [data-ac-xbox-network-row="earned"] [data-ac-xbox-network-score-badge] {
 }
 `;
 
-const style = [NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS, NATIVE_ACHIEVEMENT_HERO_HOST_CSS, NATIVE_ACHIEVEMENT_HERO_CSS, graphiteGreen].join("\n");
+const style = [NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS, NATIVE_ACHIEVEMENT_HERO_HOST_CSS, NATIVE_ACHIEVEMENT_HERO_CSS,
+  NATIVE_XBOX_NETWORK_HERO_STYLE].join("\n");
 
 export function XboxNetworkHeroContent({ host, layout, hardware, projection, steamDetails }: NativeAchievementHeroView & {
   readonly projection: XboxNetworkProjection;
@@ -121,7 +177,9 @@ export function XboxNetworkHeroContent({ host, layout, hardware, projection, ste
     host.pane, () => model, "xboxNetworkScore", "acXboxNetworkRow", "acXboxNetworkScoreBadge",
   ), [host.pane, model, locale]);
   const { nAchieved, nTotal } = model;
-  const latest = layout === "expanded" ? latestNativeHeroUnlock([model]) : undefined;
+  const latest = latestNativeHeroUnlock([model]);
+  const latestCard = latest === undefined ? undefined : <NativeAchievementHeroLatest row={latest}
+    label={t("latestAchievement", undefined, locale)} renderDate={seconds => <NativeAchievementUnlockTime seconds={seconds} />} />;
   const number = (value: number) => formatNativeSteamNumber(value, locale);
   const shortcutArtwork = artworkUrl !== undefined && host.artwork?.startsWith("data:") ? undefined : host.artwork;
   return <NativeAchievementHero platform="xbox-network" layout={layout} hardware={hardware} title={host.title}
@@ -134,7 +192,7 @@ export function XboxNetworkHeroContent({ host, layout, hardware, projection, ste
       percent: formatNativeSteamPercent(nTotal > 0 ? nAchieved / nTotal : 0, locale),
     }}
     metadata={steamDetails?.totalMinutes !== undefined && <NativeAchievementHeroPlaytime {...steamDetails} />}
-    latest={latest && <NativeAchievementHeroLatest row={latest} label={t("latestAchievement", undefined, locale)} />}
+    latest={latestCard} compactLatest={latestCard}
     metrics={gamerscore !== undefined && <div data-ac-xbox-network-hero-score="">
       <strong>{number(gamerscore.earned)} G</strong>
       <span>/ {number(gamerscore.total)} G</span>
@@ -150,6 +208,6 @@ export function XboxNetworkAchievementsStyle({ projection, standardSummary, stea
 }): ReactElement | null {
   const enabled = useSyncExternalStore(preference.subscribe, preference.read, preference.read);
   if (!enabled) return standardSummary ?? null;
-  return <AttachedNativeAchievementHero platform="xbox-network" style={style} surface={surface} fallback={standardSummary}
+  return <AttachedNativeAchievementHero platform="xbox-network" style={style} surface={surface} fallback={standardSummary} preserveHeaderActions
     render={view => <XboxNetworkHeroContent {...view} projection={projection} steamDetails={steamDetails} />} />;
 }

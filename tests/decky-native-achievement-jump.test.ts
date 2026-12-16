@@ -105,13 +105,18 @@ test("the native jump scrolls to the offscreen row and restores only the origina
   try {
     exports.focusNativeAchievementAfterNavigation(document, 7, "ra:12", "up-next", "12");
     assert.equal(exports.readNativeAchievementJumpReturn(7, "up-next"), undefined);
+    assert.equal(exports.hasNativeAchievementJumpTarget(7), false);
     location.pathname = "/routes/library/app/7/achievements/my/individual";
+    assert.equal(exports.hasNativeAchievementJumpTarget(7), true);
+    assert.equal(exports.hasNativeAchievementJumpTarget(9), false);
     scheduled.shift()?.();
     assert.deepEqual(scrolled, [4]);
     rows = [target];
     scheduled.shift()?.();
     assert.deepEqual(focused, [target]);
+    assert.equal(exports.hasNativeAchievementJumpTarget(7), true);
     location.pathname = "/routes/library/app/9/tab/Activity";
+    assert.equal(exports.hasNativeAchievementJumpTarget(7), false);
     assert.equal(exports.readNativeAchievementJumpReturn(9, "up-next"), undefined);
     location.pathname = "/routes/library/app/7/tab/Activity";
     assert.equal(exports.readNativeAchievementJumpReturn(7, "activity"), undefined);

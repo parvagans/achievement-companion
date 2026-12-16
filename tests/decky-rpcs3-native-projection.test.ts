@@ -145,10 +145,12 @@ test("RPCS3 puts verified collection sets into Steam groups with distinct trophy
   assert.equal(await loadDeckyRpcs3NativeProjection(APP_ID, VIEWER), undefined);
 });
 
-test("PS3 hero shows one overall trophy bar and starts with its sets collapsed", async (context) => {
+test("PS3 hero keeps grade totals and collapsed trophy sets with a localized latest unlock in both layouts", async (context) => {
+  const recent = Date.parse("2026-08-31T12:06:00Z") / 1_000;
   mockResponse(context, () => ({ status: "ready", title: "Fixture collection", sets: [
     { ...ready([{ ...trophy, grade: "platinum" }, { ...trophy, id: 1, grade: "silver" }]), title: "First game" },
-    { ...ready([{ ...trophy, grade: "platinum", hidden: true, unlocked: false }, { ...trophy, id: 1, grade: "unknown" }], "NPWR01234_01"), title: "Second game" },
+    { ...ready([{ ...trophy, grade: "platinum", hidden: true, unlocked: false },
+      { ...trophy, id: 1, title: "Latest challenge trophy", grade: "unknown", unlockedAt: recent }], "NPWR01234_01"), title: "Second game" },
   ] }));
   const projection = await loadDeckyRpcs3NativeProjection(APP_ID, VIEWER);
   assert.ok(projection && typeof projection === "object" && "model" in projection);
@@ -160,11 +162,19 @@ test("PS3 hero shows one overall trophy bar and starts with its sets collapsed",
       writeDeckyStorageTextPreservingExisting: (_key: string, value: string) => { saved = value; return true; },
     },
   });
+  const { exports: dates } = loadLocalComponent("src/platform/decky/decky-native-achievement-dates.tsx", {
+    "./decky-native-achievement-actions": loadLocalComponent("src/platform/decky/decky-native-achievement-actions.tsx").exports,
+    "./decky-settings": { useDeckySettings: () => ({ nativeSteamLanguage: "de" }) },
+  });
   const { exports } = loadLocalComponent("src/platform/decky/decky-native-playstation-trophy-banner.tsx", {
     "./assets/achievement-badge/ps3.svg": "ps3.svg",
+    "./assets/achievement-badge/ps3-controller.svg": "ps3-controller.svg",
     "./assets/achievement-badge/ps4.svg": "ps4.svg",
+    "./assets/achievement-badge/ps4-controller.svg": "ps4-controller.svg",
+    "./assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "./decky-native-achievement-dates": dates,
     "./assets/achievement-badge/ps5.svg": "ps5.svg",
-    "./assets/achievement-badge/ps5.svg": "ps5.svg",
+    "./assets/achievement-badge/ps5-controller.svg": "ps5-controller.svg",
     "./decky-native-console-style-preference": preference,
     "./decky-native-achievement-hero-sets": loadLocalComponent("src/platform/decky/decky-native-achievement-hero-sets.tsx").exports,
   });
@@ -173,20 +183,32 @@ test("PS3 hero shows one overall trophy bar and starts with its sets collapsed",
   assert.equal(exports.formatPlayStationHeroTitle("ps4", "Bloodborne [shadPS4]", "Bloodborne [shadPS4]"), "Bloodborne [shadPS4]");
   assert.equal(exports.formatPlayStationHeroTitle("ps4", "My shortcut [shadPS4]", "Bloodborne"), "My shortcut [shadPS4]");
   assert.equal(exports.formatPlayStationHeroTitle("ps4", "Bloodborne [PS4]", "Bloodborne"), "Bloodborne [PS4]");
-  const render = () => renderToStaticMarkup(createElement(exports.PlayStationTrophyBanner, { platform: "ps3", projection }));
-  const banner = renderToStaticMarkup(createElement(exports.PlayStationHeroContent, {
-    platform: "ps3", projection, layout: "compact", host: { title: "Native collection name", artwork: "capsule.png", portrait: false },
-  }));
-  assert.match(banner, /aria-label="Trophy Collection"/u);
-  assert.match(banner, /Native collection name/u);
-  assert.match(banner, /<progress[^>]*value="3" max="4"/u);
-  assert.equal((banner.match(/<progress/gu) ?? []).length, 1);
-  assert.match(banner, /alt="Silver"[^>]*\/><span>1<\/span>/u);
-  assert.match(banner, /alt="Platinum"[^>]*\/><span>1<\/span>/u);
-  assert.match(banner, /Grade unknown: 1/u);
-  assert.match(banner, /1 \/ 2 complete/u);
-  assert.match(banner, /aria-expanded="false"/u);
-  assert.doesNotMatch(banner, /Second game/u);
+  const render = (surface: string) => renderToStaticMarkup(
+    createElement(exports.PlayStationTrophyBanner, { platform: "ps3", projection, surface }));
+  const renderHero = (platform: string, layout: string, model = projection.model) => renderToStaticMarkup(
+    createElement(exports.PlayStationHeroContent, {
+      platform, layout, projection: { ...projection, model },
+      host: { title: "Native collection name", artwork: "capsule.png", portrait: false },
+    }));
+  for (const surface of ["library", "overlay"]) assert.match(render(surface), /data-ac-native-achievement-hero-anchor="ps3"/u);
+  for (const layout of ["compact", "expanded"]) {
+    const banner = renderHero("ps3", layout);
+    assert.match(banner, /aria-label="Trophy Collection"/u);
+    assert.match(banner, /Native collection name/u);
+    assert.match(banner, /<progress[^>]*value="3" max="4"/u);
+    assert.equal((banner.match(/<progress/gu) ?? []).length, 1);
+    assert.match(banner, /alt="Silver"[^>]*\/><span>1<\/span>/u);
+    assert.match(banner, /alt="Platinum"[^>]*\/><span>1<\/span>/u);
+    assert.match(banner, /Grade unknown: 1/u);
+    assert.match(banner, /1 \/ 2 complete/u);
+    assert.match(banner, /aria-expanded="false"/u);
+    assert.doesNotMatch(banner, /Second game/u);
+    assert.match(banner, /Latest challenge trophy/u);
+    assert.match(banner, /<time[^>]*class="ac-native-achievement-unlock-time"[^>]*dateTime="2026-08-31T12:06:00\.000Z"[^>]*>.*31\.08\.26,/u);
+  }
+  const withoutDatedTrophy = { ...projection.model,
+    vecHighlight: projection.model.vecHighlight.map(row => ({ ...row, rtUnlocked: 0 })), vecAchievedHidden: [] };
+  assert.doesNotMatch(renderHero("ps3", "compact", withoutDatedTrophy), /ac-native-hero-latest/u);
 
   let changeStyle: ((enabled: boolean) => void) | undefined;
   renderToStaticMarkup(exports.renderRpcs3StyleToggle((label: string, value: boolean, onChange: (enabled: boolean) => void) => {
@@ -195,7 +217,7 @@ test("PS3 hero shows one overall trophy bar and starts with its sets collapsed",
   }));
   changeStyle?.(false);
   assert.equal(saved, "steam");
-  assert.equal(render(), "");
+  for (const surface of ["library", "overlay"]) assert.equal(render(surface), "");
 });
 
 test("PlayStation styles scope the native scroll surface and clean up retained routes", () => {

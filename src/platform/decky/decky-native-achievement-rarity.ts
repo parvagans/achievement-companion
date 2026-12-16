@@ -28,7 +28,7 @@ ${badge} {
   inline-size: var(--ac-rarity-width, 6.35rem);
   min-block-size: 1.84rem;
   display: grid;
-  grid-template-columns: .95rem minmax(0, 1fr);
+  grid-template-columns: var(--ac-rarity-icon-width, .95rem) minmax(0, 1fr);
   align-items: center;
   gap: .37rem;
   padding: .18rem .52rem;
@@ -59,7 +59,7 @@ ${icon} {
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  inline-size: .95rem;
+  inline-size: var(--ac-rarity-icon-width, .95rem);
   block-size: .95rem;
 }
 ${icon} > svg { display: none; }
@@ -69,6 +69,7 @@ ${icon}::before {
   inline-size: 100%;
   block-size: 100%;
   background: var(--ac-rarity-glyph);
+  mask: var(--ac-rarity-icon-mask, none) center / contain no-repeat;
   clip-path: var(--ac-rarity-facet, none);
   pointer-events: none;
 }
@@ -104,36 +105,26 @@ ${theme("ps3")} {
   --ac-rarity-radius: 999px;
   --ac-rarity-surface: linear-gradient(147deg, #324d66 4%, #13283f 49%, #182b47);
   --ac-rarity-reflection: radial-gradient(ellipse 142% 164% at 15% -63%, transparent 66%, #bedfff5e 68%, #a5c9e921 74%, transparent 77%);
-  --ac-rarity-glyph:
-    radial-gradient(ellipse 154% 93% at 24% -5%, transparent 59%, currentColor 64% 71%, transparent 77%),
-    radial-gradient(ellipse 154% 93% at 64% 24%, transparent 58%, #b8d7f0bc 62% 67%, transparent 74%);
 }
 ${theme("ps4")} {
   --ac-rarity-accent: #addaff;
   --ac-rarity-radius: 5px;
   --ac-rarity-surface: linear-gradient(155deg, #265497, #10275c 53%, #113265);
   --ac-rarity-reflection: linear-gradient(124deg, #92ccff32 17%, transparent 18% 70%, #348eff29 71% 89%, transparent 90%);
-  --ac-rarity-facet: polygon(0 61%, 56% 0, 100% 39%, 39% 100%);
-  --ac-rarity-glyph: linear-gradient(134deg, #f2f8ff 0 34%, currentColor 35% 58%, #4f9ef3 59%);
 }
 ${theme("ps5")} {
-  --ac-rarity-accent: #ebf4ff;
+  --ac-rarity-accent: #e2edf8;
   --ac-rarity-radius: 8px;
-  --ac-rarity-surface: linear-gradient(157deg, #293d5d, #131c2f 54%, #101521);
-  --ac-rarity-reflection: linear-gradient(110deg, #c8dfff30 0%, transparent 45%);
-  --ac-rarity-glyph:
-    linear-gradient(125deg, transparent 29%, currentColor 31% 68%, transparent 71%) left center / 43% 90% no-repeat,
-    linear-gradient(125deg, transparent 29%, #6badff 31% 68%, transparent 71%) right center / 45% 74% no-repeat;
+  --ac-rarity-surface: linear-gradient(160deg, #2c3444, #202532 52%, #151b26);
+  --ac-rarity-reflection: linear-gradient(112deg, #eef6ff24, transparent 45%);
 }
 ${theme("n64")} {
-  --ac-rarity-accent: #d3e2f5;
+  --ac-rarity-accent: #e0e1dc;
   --ac-rarity-radius: 4px;
-  --ac-rarity-surface: linear-gradient(#344353, #212b3a 59%, #263246);
-  --ac-rarity-reflection: linear-gradient(#e0ebff1e, transparent 58%);
-  --ac-rarity-facet: polygon(16% 13%, 84% 13%, 84% 25%, 97% 25%, 97% 90%, 3% 90%, 3% 25%, 16% 25%);
-  --ac-rarity-glyph:
-    linear-gradient(#8d9eb7, #8d9eb7) center 55% / 54% 26% no-repeat,
-    linear-gradient(#edf2f7, #8796ad);
+  --ac-rarity-surface: linear-gradient(#34383b, #242729 68%, #212426);
+  --ac-rarity-reflection: linear-gradient(#f6f7ed14, transparent 52%);
+  --ac-rarity-icon-width: 1.2rem;
+  --ac-rarity-glyph: linear-gradient(currentColor, currentColor);
 }
 ${theme("gba")} {
   --ac-rarity-accent: #d9f3dd;
@@ -184,7 +175,6 @@ ${theme("xbox-network")} {
   --ac-rarity-radius: 5px;
   --ac-rarity-surface: linear-gradient(142deg, #263a36, #152222 47%, #192d24);
   --ac-rarity-reflection: linear-gradient(104deg, #71e89535 12%, transparent 56%);
-  --ac-rarity-glyph: radial-gradient(circle, #79df98 0 31%, transparent 36% 51%, currentColor 55% 63%, transparent 68%);
 }
 ${theme("gog")} {
   --ac-rarity-accent: #f0d7ff;

@@ -3,11 +3,14 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { createNativeAchievementRarityCss } from "../src/platform/decky/decky-native-achievement-rarity";
 import { NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS } from "../src/platform/decky/decky-native-console-achievement-focus";
 import { NATIVE_CONSOLE_FOCUSED_ROW, NATIVE_CONSOLE_HIDDEN_RING } from "../src/platform/decky/decky-native-console-achievement-markers";
 import { NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS } from "../src/platform/decky/decky-native-playstation-list-style";
 import { NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS } from "../src/platform/decky/decky-native-achievement-hero";
+import { NATIVE_RA_ACHIEVEMENT_CONTROLS_CSS, NATIVE_RA_FILTER_FOCUS_CSS, raAchievementControls } from "../src/platform/decky/decky-native-ra-achievement-controls";
 import { loadLocalComponent } from "../tests/helpers/render-decky-component";
 
 const { exports: { NATIVE_ACHIEVEMENT_HERO_SET_CSS } } = loadLocalComponent(
@@ -18,12 +21,89 @@ const { exports: { NATIVE_NINTENDO_HERO_STYLE } } = loadLocalComponent(
   "src/platform/decky/decky-native-nintendo-achievements.tsx", {
     "./assets/achievement-badge/game-boy-advance.svg": "game-boy-advance.svg",
     "./assets/achievement-badge/nintendo-gamecube.svg": "nintendo-gamecube.svg",
+    "./assets/unlocked-lock.svg": "unlocked-lock.svg",
     "./decky-native-achievement-hero-sets": {}, "./decky-native-ra-achievement-hero": {},
+    "./decky-native-ra-set-progress-hero": {}, "./decky-native-achievement-mastery-foil": {},
+  },
+);
+const { exports: { NATIVE_PS1_HERO_STYLE } } = loadLocalComponent(
+  "src/platform/decky/decky-native-ps1-achievements.tsx", {
+    "./assets/achievement-badge/playstation.svg": "playstation.svg",
+    "./assets/achievement-badge/ps1-controller.svg": "ps1-controller.svg",
+    "./assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "./decky-native-achievement-hero-sets": {},
+    "./decky-native-ra-set-progress-hero": {},
+    "./decky-native-achievement-mastery-foil": {},
   },
 );
 
 assert.doesNotMatch(NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS + NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS
-  + NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS + NATIVE_ACHIEVEMENT_HERO_SET_CSS, /:has\(/u);
+  + NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS + NATIVE_ACHIEVEMENT_HERO_SET_CSS
+  + NATIVE_RA_ACHIEVEMENT_CONTROLS_CSS + NATIVE_RA_FILTER_FOCUS_CSS, /:has\(/u);
+const { exports: { NATIVE_SNES_HERO_STYLE } } = loadLocalComponent(
+  "src/platform/decky/decky-native-snes-achievements.tsx", {
+    "./assets/achievement-badge/super-nintendo.svg": "super-nintendo.svg",
+    "./assets/achievement-badge/snes-controller.svg": "snes-controller.svg",
+    "./assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "./decky-native-achievement-hero-sets": {},
+    "./decky-native-ra-set-progress-hero": {},
+    "./decky-native-achievement-mastery-foil": {},
+  },
+);
+const { exports: { NATIVE_NES_HERO_STYLE } } = loadLocalComponent(
+  "src/platform/decky/decky-native-nes-achievements.tsx", {
+    "./assets/achievement-badge/nintendo-entertainment-system.svg": "nintendo-entertainment-system.svg",
+    "./assets/achievement-badge/nes-controller.svg": "nes-controller.svg",
+    "./assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "./decky-native-achievement-hero-sets": {},
+    "./decky-native-ra-set-progress-hero": {},
+    "./decky-native-achievement-mastery-foil": {},
+  },
+);
+const { exports: { NATIVE_PS2_HERO_STYLE } } = loadLocalComponent(
+  "src/platform/decky/decky-native-ps2-achievements.tsx", {
+    "./assets/achievement-badge/ps2.svg": "ps2.svg",
+    "./assets/achievement-badge/ps2-controller.svg": "ps2-controller.svg",
+    "./assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "./decky-native-achievement-hero-sets": {},
+    "./decky-native-ra-set-progress-hero": {},
+    "./decky-native-achievement-mastery-foil": {},
+  },
+);
+let playstationCss = "";
+const { exports: { PlayStationTrophyBanner } } = loadLocalComponent(
+  "src/platform/decky/decky-native-playstation-trophy-banner.tsx", {
+    "./assets/achievement-badge/ps3.svg": "ps3.svg",
+    "./assets/achievement-badge/ps3-controller.svg": "ps3-controller.svg",
+    "./assets/achievement-badge/ps4.svg": "ps4.svg",
+    "./assets/achievement-badge/ps4-controller.svg": "ps4-controller.svg",
+    "./assets/achievement-badge/ps5.svg": "ps5.svg",
+    "./assets/achievement-badge/ps5-controller.svg": "ps5-controller.svg",
+    "./assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "./decky-native-achievement-dates": {},
+    "./decky-native-achievement-hero-sets": {},
+    "./decky-native-achievement-hero": { AttachedNativeAchievementHero: ({ style }: { style: string }) => {
+      playstationCss = style;
+      return null;
+    } },
+  },
+);
+renderToStaticMarkup(createElement(PlayStationTrophyBanner, { platform: "ps3", projection: {} }));
+const { exports: { NATIVE_XBOX_NETWORK_HERO_STYLE } } = loadLocalComponent(
+  "src/platform/decky/providers/xbox-network/achievements-style.tsx", {
+    "@decky/ui": {},
+    "../../assets/achievement-badge/xbox-network-controller.svg": "xbox-network-controller.svg",
+    "../../assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "../../decky-native-achievement-dates": {},
+  },
+);
+const { exports: { NATIVE_XENIA_HERO_STYLE } } = loadLocalComponent(
+  "src/platform/decky/providers/xenia/achievements-style.tsx", {
+    "../../assets/achievement-badge/xbox-360-gamerscore-logo.png": "xbox-360-gamerscore-logo.png",
+    "../../assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "../../decky-native-achievement-dates": {},
+  },
+);
 
 // Check the shipped CSS in Chromium. Steam's input and virtualizer are tested on-device.
 const output = resolve(".tmp/native-console-achievement-focus");
@@ -39,7 +119,8 @@ const nativeRarity = (rate: string, rare = false) => `<div class="native-global-
   <span class="native-global-text" title="Fixture tooltip">${rate}</span>
 </div>`;
 const rows = `
-  <div data-tableindex="0" tabindex="0">Completed Act 1 on Casual <span>10 G</span> <time>Nov 29</time>${nativeRarity("6,6%", true)}</div>
+  <div data-tableindex="0" tabindex="0" data-ac-xbox-network-row="earned">Completed Act 1 on Casual
+    <span data-ac-xbox-network-score-badge data-ac-xenia-score-badge>10 G</span> <time>Nov 29</time>${nativeRarity("6,6%", true)}</div>
   <div data-tableindex="1" tabindex="0"><button aria-label="Pin achievement" aria-pressed="true">Pin</button>
     An unusually long locked achievement whose description wraps onto more than one line.
     <img alt="Grayscale locked trophy" style="filter:grayscale(1)"> ${nativeRarity("100,0 %")}
@@ -67,6 +148,19 @@ ${NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS}
 ${rarityCss}
 ${NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS}
 ${NATIVE_NINTENDO_HERO_STYLE}
+${NATIVE_PS1_HERO_STYLE}
+${NATIVE_SNES_HERO_STYLE}
+${NATIVE_NES_HERO_STYLE}
+${NATIVE_PS2_HERO_STYLE}
+${playstationCss}
+${NATIVE_XBOX_NETWORK_HERO_STYLE}
+${NATIVE_XENIA_HERO_STYLE}
+${NATIVE_RA_ACHIEVEMENT_CONTROLS_CSS}
+${NATIVE_RA_FILTER_FOCUS_CSS}
+/* Steam's native wrapped Flex regions in the toolbar fixture. */
+[${raAchievementControls.toolbar}], [${raAchievementControls.switches}], [${raAchievementControls.filters}] {
+  display: flex; flex-wrap: wrap;
+}
 </style><div id="GamepadUI_Full_Root"><main>${rows}
 <div data-index="3"><div class="steam-achievement-group" style="--background: var(--color-greyneutral-4)"><span>Steam group heading</span></div></div>
 <div data-index="4"><div class="steam-pinned-row" data-rbd-draggable-id="pin"><div data-tableindex="3" tabindex="0">Pinned row</div></div></div>
@@ -77,7 +171,18 @@ ${NATIVE_NINTENDO_HERO_STYLE}
   <div>Native set header fixture <div data-fixture-progress style="--percent: 0.425;"></div></div>
   <span><svg><path fill="currentColor" d="M0 0H10V10H0Z"/></svg></span>
 </div>
-</main><div id="portal-ring"></div></div><pre id="result"></pre><script>
+<div ${raAchievementControls.toolbar}>
+  <div ${raAchievementControls.switches}>
+    <div>Show Global Stats <div id="toolbar-toggle" role="switch" aria-checked="true"><i></i><i></i></div></div>
+  </div>
+  <div ${raAchievementControls.filters}><div role="combobox" tabindex="0">All Sets (3)</div></div>
+  <div ${raAchievementControls.search}><div><input type="text" placeholder="Search"></div></div>
+</div>
+</main><div id="portal-ring"></div>
+<div role="listbox" id="ported-options">
+  <div role="option" aria-selected="true">Base Game</div>
+  <div role="option" aria-selected="false" data-focused="true">Bonus Challenges</div>
+</div></div><pre id="result"></pre><script>
 const page = document.querySelector('main');
 const [earned, locked, hidden] = page.querySelectorAll('[data-tableindex]');
 const pin = locked.querySelector('button');
@@ -118,9 +223,22 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
     const glyph = getComputedStyle(icon, '::before');
     const style = getComputedStyle(badge);
     raritySurfaces.add(style.backgroundImage);
-    rarityGlyphs.add(glyph.backgroundImage);
+    rarityGlyphs.add(glyph.maskImage === 'none' ? glyph.backgroundImage : glyph.maskImage);
     check(style.backgroundImage !== 'none' && style.display === 'grid', theme + ': visible themed rarity in ' + surface);
-    check(glyph.backgroundImage !== 'none' && glyph.animationName === 'none', theme + ': static original rarity symbol');
+    check((glyph.backgroundImage !== 'none' || glyph.maskImage !== 'none') && glyph.animationName === 'none',
+      theme + ': static original rarity symbol');
+    if (theme === 'ps1') check(glyph.clipPath === 'none' && glyph.maskImage.includes('ps1-controller.svg'),
+      'PS1: original controller rarity symbol');
+    check(glyph.maskImage.includes('ps3-controller.svg') === (theme === 'ps3'), theme + ': PS3 controller mask isolation');
+    check(glyph.maskImage.includes('ps4-controller.svg') === (theme === 'ps4'), theme + ': PS4 controller mask isolation');
+    check(glyph.maskImage.includes('ps5-controller.svg') === (theme === 'ps5'), theme + ': PS5 controller mask isolation');
+    check(glyph.maskImage.includes('xbox-network-controller.svg') === (theme === 'xbox-network'),
+      theme + ': Xbox Network controller mask is separate from local Xenia and other providers');
+    if (theme === 'ps5') check(glyph.backgroundImage === 'none', 'PS5 uses the DualSense silhouette as its sole rarity mark');
+    if (['ps3', 'ps4', 'ps5'].includes(theme)) check(glyph.backgroundColor === getComputedStyle(badge).color && glyph.clipPath === 'none',
+      theme + ': controller preserves the rarity color');
+    if (theme === 'xbox-network') check(glyph.backgroundImage === 'none' && glyph.clipPath === 'none'
+      && glyph.backgroundColor === getComputedStyle(badge).color, 'Xbox Network controller shape preserves the rarity color');
     check(glyph.pointerEvents === 'none' && getComputedStyle(icon.querySelector('svg')).display === 'none',
       theme + ': original mark and no input interception');
     const badgeBox = badge.getBoundingClientRect();
@@ -153,7 +271,8 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
     portalRing.toggleAttribute('${NATIVE_CONSOLE_HIDDEN_RING}', !!row);
   };
   page.dataset.acConsoleAchievementPage = theme;
-  check(color(stockGroup) === stockBackground && color(pinnedGroup) === stockBackground, theme + ': library background stays intact');
+  check(color(stockGroup) === (theme === 'blades' ? transparent : stockBackground) && color(pinnedGroup) === stockBackground,
+    theme + ': library list uses its intended group background and keeps the pinned background');
   page.setAttribute('data-ac-console-achievement-overlay', '');
   const expectedOverlay = transparent;
   check(color(stockGroup) === expectedOverlay && color(pinnedGroup) === expectedOverlay, theme + ': overlay row backdrop');
@@ -183,7 +302,17 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
     }
   }
   check((getComputedStyle(earned, '::before').maskImage !== 'none') === (theme === 'ps2'), theme + ': crystal mask isolation');
-  check((getComputedStyle(earned, '::before').clipPath !== 'none') === (theme === 'n64'), theme + ': controller-color facets');
+  if (theme === 'n64') {
+    check(getComputedStyle(earned, '::before').clipPath === 'none', 'N64: focused row has no corner decoration');
+    check(getComputedStyle(earned).boxShadow === 'rgb(141, 186, 255) 0px 0px 0px 2px inset', 'N64: single blue focus edge');
+  }
+  if (theme === 'blades') {
+    const score = earned.querySelector('[data-ac-xenia-score-badge]');
+    check(score.textContent === '10 G' && getComputedStyle(score).borderColor.startsWith('rgba(228, 236, 220,'),
+      'Blades uses its dedicated focused Gamerscore treatment');
+    check(!getComputedStyle(icon, '::before').maskImage.includes('xbox-network-controller.svg'),
+      'Blades does not use the Xbox Network controller glyph');
+  }
   check((getComputedStyle(earned, '::before').backgroundColor === 'rgb(255, 106, 112)') === (theme === 'snes'), theme + ': power light isolation');
   check((getComputedStyle(earned, '::before').backgroundColor === 'rgb(255, 66, 69)') === (theme === 'nes'), theme + ': NES power light isolation');
   check(getComputedStyle(earned, '::before').backgroundImage.startsWith('repeating-linear-gradient') === (theme === 'ps1'), theme + ': memory-card contacts isolation');
@@ -216,6 +345,90 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
 }
 check(surfaces.size === 11, 'eleven distinct painted surfaces');
 check(setSurfaces.size === 10 && setFills.size === 10 && !setFills.has('none'), 'distinct set surfaces and progress');
+page.dataset.acConsoleAchievementPage = 'xbox-network';
+const networkRowBounds = geometry(earned);
+earned.classList.add('gpfocus');
+earned.setAttribute('${NATIVE_CONSOLE_FOCUSED_ROW}', '');
+check(paint(earned) !== 'none' && getComputedStyle(earned).boxShadow === 'rgb(146, 234, 161) 0px 0px 0px 2px inset',
+  'Xbox Network applies its own controller row edge');
+const networkScore = earned.querySelector('[data-ac-xbox-network-score-badge]');
+check(networkScore.textContent === '10 G' && getComputedStyle(networkScore).backgroundColor === 'rgb(28, 48, 35)',
+  'Xbox Network Gamerscore remains a separate earned row badge');
+check(geometry(earned) === networkRowBounds, 'Xbox Network controller focus preserves row geometry');
+earned.classList.remove('gpfocus');
+earned.removeAttribute('${NATIVE_CONSOLE_FOCUSED_ROW}');
+page.classList.add('show-global');
+for (const theme of ['nes', 'snes', 'ps2']) {
+  page.dataset.acConsoleAchievementPage = theme;
+  const glyph = getComputedStyle(icon, '::before');
+  check(glyph.maskImage.includes(theme + '-controller.svg') && glyph.clipPath === 'none',
+    theme + ': controller SVG supplies the rarity glyph silhouette');
+}
+page.classList.remove('show-global');
+const toolbarToggle = page.querySelector('#toolbar-toggle');
+const toolbarFilter = page.querySelector('[role="combobox"]');
+const toolbarSearch = page.querySelector('input[type="text"]');
+const [selectedOption, focusedOption] = document.querySelectorAll('#ported-options [role="option"]');
+for (const [theme, enabledSwitch, searchWell, portalFocus] of [
+  ['n64', 'rgb(120, 201, 137)', 'rgb(25, 27, 29)', 'rgb(141, 186, 255)'],
+  ['gamecube', 'rgb(184, 162, 246)', 'rgb(32, 24, 48)', 'rgb(211, 186, 255)'],
+  ['gba', 'rgb(175, 225, 147)', 'rgb(27, 43, 44)', 'rgb(203, 236, 163)'],
+  ['ps1', 'rgb(168, 220, 202)', 'rgb(32, 43, 47)', 'rgb(171, 235, 218)'],
+  ['snes', 'rgb(203, 183, 237)', 'rgb(42, 37, 51)', 'rgb(221, 208, 255)'],
+  ['nes', 'rgb(236, 171, 157)', 'rgb(37, 34, 38)', 'rgb(255, 192, 181)'],
+  ['ps2', 'rgb(162, 185, 255)', 'rgb(12, 13, 25)', 'rgb(197, 203, 255)'],
+]) {
+  page.dataset.acConsoleAchievementPage = theme;
+  toolbarToggle.setAttribute('aria-checked', 'true');
+  for (const [layout, width] of [['compact', 540], ['expanded', 1050]]) {
+    page.style.width = width + 'px';
+    page.dataset.acNativeAchievementLayout = layout;
+    check(paint(toolbarToggle.firstElementChild).includes(enabledSwitch), theme + ': enabled switch ' + layout);
+    check(paint(toolbarFilter) !== 'none', theme + ': recessed filter trigger ' + layout);
+    check(color(toolbarSearch.parentElement) === searchWell, theme + ': recessed search field ' + layout);
+    check(toolbarSearch.getBoundingClientRect().right <= page.getBoundingClientRect().right, theme + ': search remains inside pane ' + layout);
+  }
+  toolbarToggle.setAttribute('aria-checked', 'false');
+  check(paint(toolbarToggle.firstElementChild) === 'none', theme + ': off switch has no themed fill');
+  for (const option of [selectedOption, focusedOption]) option.setAttribute('${raAchievementControls.option}', theme);
+  check(getComputedStyle(focusedOption).borderColor === portalFocus && color(selectedOption) !== color(focusedOption),
+    theme + ': portaled dropdown distinguishes controller focus from selection');
+  selectedOption.setAttribute('data-focused', 'true');
+  focusedOption.removeAttribute('data-focused');
+  check(getComputedStyle(selectedOption).borderColor === portalFocus && getComputedStyle(focusedOption).borderColor !== portalFocus
+    && selectedOption.getAttribute('aria-selected') === 'true' && focusedOption.getAttribute('aria-selected') === 'false',
+    theme + ': portaled dropdown moves the controller focus without changing selection');
+  selectedOption.removeAttribute('data-focused');
+  focusedOption.setAttribute('data-focused', 'true');
+}
+for (const [theme, expectedOutline, expectedFill] of [
+  ['ps3', 'rgb(210, 232, 255)', 'rgb(35, 59, 85)'],
+  ['ps4', 'rgb(168, 225, 255)', 'rgb(23, 78, 151)'],
+  ['ps5', 'rgb(216, 236, 255)', 'rgb(39, 59, 91)'],
+  ['xbox-network', 'rgb(160, 239, 171)', 'rgb(35, 55, 42)'],
+  ['blades', 'rgb(216, 245, 149)', 'rgb(52, 71, 46)'],
+]) {
+  page.dataset.acConsoleAchievementPage = theme;
+  for (const [layout, width] of [['compact', 540], ['expanded', 1050]]) {
+    page.style.width = width + 'px';
+    page.dataset.acNativeAchievementLayout = layout;
+    for (const control of [toolbarFilter, toolbarSearch, toolbarToggle]) {
+      control.classList.add('gpfocus');
+      const { outlineColor, outlineWidth, outlineStyle } = getComputedStyle(control);
+      check(outlineColor === expectedOutline && outlineStyle === 'solid' && outlineWidth === '1px',
+        theme + ': controller focus stays scoped to Steam controls in ' + layout);
+      control.classList.remove('gpfocus');
+    }
+    toolbarFilter.setAttribute('aria-expanded', 'true');
+    check(color(toolbarFilter) === expectedFill, theme + ': expanded filter retains the focused fill in ' + layout);
+    toolbarFilter.removeAttribute('aria-expanded');
+  }
+}
+delete page.dataset.acConsoleAchievementPage;
+check(paint(toolbarFilter) === 'none', 'filters restore native styling when disabled');
+for (const option of [selectedOption, focusedOption]) option.setAttribute('${raAchievementControls.option}', 'native');
+check(getComputedStyle(focusedOption).outlineStyle === 'solid' && getComputedStyle(selectedOption).outlineStyle === 'none',
+  'native portaled dropdown keeps controller focus when themes are disabled');
 document.getElementById('result').textContent = JSON.stringify({ reduced, failures });
 </script>`);
 

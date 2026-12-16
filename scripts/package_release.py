@@ -90,6 +90,7 @@ REQUIRED_RELATIVE_PATHS: tuple[Path, ...] = (
   Path("licenses/OFL-Atkinson-Hyperlegible-Next.txt"),
   Path("licenses/OFL-Chakra-Petch.txt"),
   Path("licenses/OFL-IBM-Plex-Sans.txt"),
+  Path("licenses/Controllercons-OFL-1.1.txt"),
   Path("licenses/ISC-MIT-Lucide.txt"),
   Path("licenses/GPL-2.0-Emulator-Icons.txt"),
 )

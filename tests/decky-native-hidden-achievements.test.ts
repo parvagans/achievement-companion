@@ -23,8 +23,12 @@ test("native reveal keeps the same locked rows and replaces only opted-in hidden
     cancelQueries: async () => {}, resetQueries: async () => {}, getQueryCache: () => ({ subscribe: () => () => {} }),
   };
   const projection = createSteamAchievementQueryProjection();
-  const schema = () => client.getQueryData(["achievements", appId, "schema"]) as { groups: { achievements: Record<string, unknown>[] }[] };
-  const rows = () => schema().groups[0]!.achievements;
+  const schema = (key = "schema") => client.getQueryData(["achievements", appId, key]) as { groups: { achievements: Record<string, unknown>[] }[] };
+  const rows = () => {
+    const achievements = schema().groups[0]!.achievements;
+    assert.deepEqual(schema("schema_v2").groups[0]!.achievements, achievements);
+    return achievements;
+  };
   const progress = () => client.getQueryData(["achievements", appId, "user_achievements", viewer]);
   const publish = () => projection.publish(client, appId, viewer, model, () => true);
   const present = (all: boolean, selected: string[] = []) => projection.presentHiddenRows(appId, viewer,
@@ -47,7 +51,7 @@ test("native reveal keeps the same locked rows and replaces only opted-in hidden
 
   const differentModel = { ...model, vecUnachieved: model.vecUnachieved.map(item => ({ ...item })) };
   assert.equal(await projection.publish(client, appId, viewer, differentModel, () => true, []), true);
-  assert.doesNotMatch(JSON.stringify(schema()), /spoiler/);
+  assert.doesNotMatch(JSON.stringify(rows()), /spoiler/);
   assert.equal(await publish(), true);
   assert.equal(rows()[1]?.["name"], "Second trophy");
   present(false);

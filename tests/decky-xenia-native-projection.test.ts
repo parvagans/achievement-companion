@@ -83,7 +83,7 @@ test("verified Xenia progress uses namespaced Steam rows and keeps locked secret
   assert.equal(xeniaNativeAchievementQueryAdapter.key(revealed), 0x1_0000_0000);
   const queries = buildAchievementQueries(APP_ID, VIEWER, model, [], xeniaNativeAchievementQueryAdapter);
   assert.doesNotMatch(JSON.stringify({ model, queries }), /Secret title|Secret task|hiddenDetails/);
-  assert.deepEqual(queries?.map((entry) => entry.queryKey[2]), ["schema", "user_achievements"]);
+  assert.deepEqual(queries?.map((entry) => entry.queryKey[2]), ["schema", "schema_v2", "user_achievements"]);
   const schema = queries?.[0]?.value as { groups: readonly { achievements: readonly {
     api_name: string; icon_achieved: string; icon_unachieved: string;
   }[] }[] };
@@ -285,7 +285,7 @@ test("the Xenia Gamerscore card displays the verified score and exposes native a
 });
 
 
-test("the Xbox 360 view starts with Blades styling and remembers the native toggle", () => {
+test("the Xbox 360 view keeps verified Gamerscore, localized latest unlock, and the native fallback in both layouts", async (context) => {
   let saved: string | undefined;
   let changeStyle: ((enabled: boolean) => void) | undefined;
   const { exports: preference } = loadLocalComponent("src/platform/decky/decky-native-console-style-preference.ts", {
@@ -294,53 +294,83 @@ test("the Xbox 360 view starts with Blades styling and remembers the native togg
       writeDeckyStorageTextPreservingExisting: (_key: string, value: string) => { saved = value; return true; },
     },
   });
+  const { exports: dates } = loadLocalComponent("src/platform/decky/decky-native-achievement-dates.tsx", {
+    "./decky-native-achievement-actions": loadLocalComponent("src/platform/decky/decky-native-achievement-actions.tsx").exports,
+    "./decky-settings": { useDeckySettings: () => ({ nativeSteamLanguage: "de" }) },
+  });
   const { exports } = loadLocalComponent("src/platform/decky/providers/xenia/achievements-style.tsx", {
     "../../assets/achievement-badge/xbox-360-gamerscore-logo.png": "xbox-360-gamerscore-logo.png",
+    "../../assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "../../decky-native-achievement-dates": dates,
     "../../decky-native-achievement-jump": {},
     "../../decky-native-console-style-preference": preference,
   });
-  const projection = { gamerscore: { earned: 60, total: 200 }, model: { nAchieved: 3, nTotal: 7 } };
-  const render = () => renderToStaticMarkup(createElement(exports.XeniaAchievementsStyle, {
-    projection,
+  const recent = Date.parse("2026-08-31T12:06:00Z") / 1_000;
+  mockResponse(context, () => ready([10, 20, 30, 35, 35, 35, 35].map((gamerscore, id) => ({
+    ...achievement, id, gamerscore, title: id === 1 ? "Latest Xbox 360 unlock" : `Xbox 360 achievement ${id}`,
+    unlocked: id < 3, unlockedAt: id === 1 ? recent : achievement.unlockedAt,
+  }))));
+  const projection = await loadDeckyXeniaNativeProjection(APP_ID, VIEWER);
+  assert.ok(projection);
+  assert.deepEqual(projection.gamerscore, { earned: 60, total: 200 });
+  const render = (surface: string) => renderToStaticMarkup(createElement(exports.XeniaAchievementsStyle, {
+    projection, surface,
     readProjection: () => undefined,
     standardSummary: createElement("div", null, "Standard Gamerscore"),
   }));
-  const initiallyOn = render();
-  assert.match(initiallyOn, /data-ac-native-achievement-hero-anchor="blades"/u);
-  assert.doesNotMatch(initiallyOn, /:has\(/u);
-  assert.doesNotMatch(initiallyOn, /Standard Gamerscore/u);
+  for (const surface of ["library", "overlay"]) {
+    const initiallyOn = render(surface);
+    assert.match(initiallyOn, /data-ac-native-achievement-hero-anchor="blades"/u);
+    assert.match(initiallyOn, /data-ac-native-achievement-hero-actions/u);
+    assert.doesNotMatch(initiallyOn, /Standard Gamerscore/u);
+  }
   renderToStaticMarkup(exports.renderXeniaBladesToggle((label: string, value: boolean, onChange: (enabled: boolean) => void) => {
     changeStyle = onChange;
     return createElement("button", { role: "switch", "aria-checked": value }, label);
   }));
   changeStyle?.(false);
   assert.equal(saved, "steam");
-  const off = render();
-  assert.match(off, /data-ac-xenia-achievements-style="steam"/u);
-  assert.match(off, /Standard Gamerscore/u);
-  assert.doesNotMatch(off, /xbox-360-gamerscore-logo/u);
+  for (const surface of ["library", "overlay"]) {
+    const off = render(surface);
+    assert.match(off, /data-ac-xenia-achievements-style="steam"/u);
+    assert.match(off, /Standard Gamerscore/u);
+    assert.doesNotMatch(off, /xbox-360-gamerscore-logo|data-ac-native-achievement-hero-anchor/u);
+  }
   changeStyle?.(true);
   assert.equal(saved, "blades");
 
-  assert.match(render(), /data-ac-native-achievement-hero-anchor="blades"/u);
-  const on = renderToStaticMarkup(createElement(exports.XeniaBladesHeroContent, {
-    layout: "compact", host: { title: "Gears of War", pane: {} }, projection, readProjection: () => projection,
+  const renderHero = (layout: string, value = projection) => renderToStaticMarkup(createElement(exports.XeniaBladesHeroContent, {
+    layout, host: { title: "Gears of War", pane: {} }, projection: value, readProjection: () => value,
   }));
-  assert.match(on, /data-ac-native-achievement-hero="blades"/u);
-  assert.match(on, /<img[^>]*src="xbox-360-gamerscore-logo\.png"[^>]*alt="Xbox 360™"/u);
-  assert.match(on, /<strong>60<\/strong><span class="ac-xenia-score-unit"><span>\/ 200<\/span><svg class="ac-xenia-score-symbol"/u);
-  assert.match(on, /value="3" max="7"><\/progress><span>42\.9%<\/span>/u);
-  assert.doesNotMatch(on, /data-ac-trophy-set|data-ac-playstation-style/u);
-  assert.doesNotMatch(on, /Standard Gamerscore/u);
+  for (const layout of ["compact", "expanded"]) {
+    const on = renderHero(layout);
+    assert.match(on, /data-ac-native-achievement-hero="blades"/u);
+    assert.match(on, /<img[^>]*src="xbox-360-gamerscore-logo\.png"[^>]*alt="Xbox 360™"/u);
+    assert.match(on, /<strong>60<\/strong><span class="ac-xenia-score-unit"><span>\/ 200<\/span><svg class="ac-xenia-score-symbol"/u);
+    assert.match(on, /value="3" max="7"><\/progress><span>42\.9%<\/span>/u);
+    assert.doesNotMatch(on, /data-ac-trophy-set|data-ac-playstation-style|Standard Gamerscore/u);
+    assert.match(on, /Latest Xbox 360 unlock/u);
+    assert.match(on, /<time[^>]*class="ac-native-achievement-unlock-time"[^>]*dateTime="2026-08-31T12:06:00\.000Z"[^>]*>.*31\.08\.26,/u);
+  }
+  const undated = { ...projection, model: { ...projection.model,
+    vecHighlight: projection.model.vecHighlight.map(row => ({ ...row, rtUnlocked: 0 })) } };
+  assert.doesNotMatch(renderHero("compact", undated), /ac-native-hero-latest/u);
   changeStyle?.(false);
   assert.equal(saved, "steam");
-  assert.match(render(), /Standard Gamerscore/u);
+  const untracked = renderToStaticMarkup(createElement(exports.XeniaAchievementsStyle, {
+    projection: undefined, surface: "overlay", readProjection: () => undefined,
+    standardSummary: createElement("div", null, "Standard Gamerscore"),
+  }));
+  assert.match(untracked, /Standard Gamerscore/u);
+  assert.doesNotMatch(untracked, /data-ac-native-achievement-hero-anchor/u);
 });
 
 test("Blades decorates verified Xbox rows, preserves hidden achievements and restores recycled rows", () => {
   let id = "xenia:1";
   const { exports } = loadLocalComponent("src/platform/decky/providers/xenia/achievements-style.tsx", {
     "../../assets/achievement-badge/xbox-360-gamerscore-logo.png": "xbox-360-gamerscore-logo.png",
+    "../../assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "../../decky-native-achievement-dates": {},
   });
   let frame: FrameRequestCallback | undefined;
   let notify: () => void = () => {};

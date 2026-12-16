@@ -70,6 +70,7 @@ test("wrong-parent, mismatched identity, and duplicate rows never enter the nati
 test("expanding the native query replaces the live base payload without resetting it", async () => {
   const appId = Number(base.appId);
   const schemaKey = ["achievements", appId, "schema"];
+  const versionedKey = ["achievements", appId, "schema_v2"];
   const cache = new Map<string, unknown>();
   const resets: string[] = [];
   const client = {
@@ -84,10 +85,14 @@ test("expanding the native query replaces the live base payload without resettin
   };
   const sets = buildNativeRaAchievementSets(base, [details("110", "100", [achievement("110", "601")])]);
   const publisher = createSteamAchievementQueryProjection();
+  cache.set(JSON.stringify(versionedKey), { appid: appId, language: "german", groups: [] });
   assert.equal(await publisher.publish(client, appId, viewer, model, () => true), true);
   assert.equal(await publisher.publish(client, appId, viewer, model, () => true, sets), true);
   assert.deepEqual(resets, []);
   assert.deepEqual((client.getQueryData(schemaKey) as { groups: { id: number }[] }).groups.map(set => set.id), [0, 110]);
+  const versioned = client.getQueryData(versionedKey) as { language: string; groups: { id: number }[] };
+  assert.equal(versioned.language, "german");
+  assert.deepEqual(versioned.groups.map(set => set.id), [0, 110]);
   publisher.clear();
-  assert.equal(resets.length, 3);
+  assert.deepEqual(resets.map(key => JSON.parse(key)[2]).sort(), ["globalpercentages", "schema", "schema_v2", "user_achievements"]);
 });
