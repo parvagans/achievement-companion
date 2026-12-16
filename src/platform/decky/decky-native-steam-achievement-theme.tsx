@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactElement } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactElement } from "react";
 import { getSteamHeaderArtworkUrl } from "./decky-steam-game-artwork";
 import {
   AttachedNativeAchievementHero, NATIVE_ACHIEVEMENT_HERO_CSS, NativeAchievementHero, NativeAchievementHeroPlaytime,
@@ -9,6 +9,7 @@ import { NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS } from "./decky-native-console-
 import { createNativeConsoleStylePreference } from "./decky-native-console-style-preference";
 import type { RenderNativeAchievementToggle } from "./decky-native-ra-achievement-pinning";
 import type { NativeSteamAchievementProgressSource } from "./decky-native-steam-achievement-queries";
+import { NATIVE_STEAM_ROW_PROGRESS_CSS, observeNativeSteamRowProgress } from "./decky-native-steam-achievement-row-progress";
 import { formatNativeSteamNumber, formatNativeSteamPercent, nativeSteamText as t, readNativeSteamLocale } from "./native-localization";
 
 const preference = createNativeConsoleStylePreference("ac-steam-native-achievement-style", "steam-themed");
@@ -16,7 +17,7 @@ const hero = '[data-ac-native-achievement-hero="steam"]';
 const pane = '[data-ac-console-achievement-page="steam"]';
 const frame = '[data-ac-console-achievement-frame="steam"]';
 
-const style = [NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS, NATIVE_ACHIEVEMENT_HERO_HOST_CSS, NATIVE_ACHIEVEMENT_HERO_CSS, `
+const style = [NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS, NATIVE_ACHIEVEMENT_HERO_HOST_CSS, NATIVE_ACHIEVEMENT_HERO_CSS, NATIVE_STEAM_ROW_PROGRESS_CSS, `
 ${pane}, ${frame} {
   --ac-console-header-color: #12171d;
   --ac-console-backdrop-color: #171d23;
@@ -106,6 +107,11 @@ function SteamAchievementBackdrop({ appId, portrait, subscribe }: {
   return <SteamAchievementBackdropImage key={sources.join("\n")} sources={sources} />;
 }
 
+function SteamAchievementRowProgress({ pane }: { readonly pane: HTMLElement }): null {
+  useLayoutEffect(() => observeNativeSteamRowProgress(pane), [pane]);
+  return null;
+}
+
 export function NativeSteamGameAchievementStyle({ appId, viewer, client, steamDetails, surface, subscribeArtwork }: {
   readonly appId: number;
   readonly viewer: string;
@@ -132,7 +138,8 @@ export function NativeSteamGameAchievementStyle({ appId, viewer, client, steamDe
 
   const locale = readNativeSteamLocale();
   const { earned, total } = counts;
-  return <AttachedNativeAchievementHero key={`${appId}:${viewer}`} platform="steam" style={style} surface={surface} render={({ host, layout, hardware }) =>
+  return <AttachedNativeAchievementHero key={`${appId}:${viewer}`} platform="steam" style={style} surface={surface} render={({ host, layout, hardware }) => <>
+    <SteamAchievementRowProgress pane={host.pane} />
     <NativeAchievementHero platform="steam" layout={layout} hardware={hardware} title={host.title} label={t("achievements")}
       artwork={host.artwork} artworkIsPortrait={host.portrait} portraitArtwork={steamDetails.portraitArtwork}
       logo={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -144,5 +151,5 @@ export function NativeSteamGameAchievementStyle({ appId, viewer, client, steamDe
       metrics={null}
       decoration={<SteamAchievementBackdrop key={appId} appId={appId} portrait={steamDetails.portraitArtwork} subscribe={subscribeArtwork} />}
     />
-  } />;
+  </>} />;
 }
