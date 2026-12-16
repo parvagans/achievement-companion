@@ -8,7 +8,7 @@ export const raAchievementControls = {
   option: "data-ac-ra-achievement-filter-option",
 } as const;
 
-export type NativeRaAchievementToolbarTheme = "n64" | "gamecube" | "gba" | "ps1";
+export type NativeRaAchievementToolbarTheme = "n64" | "gamecube" | "gba" | "ps1" | "snes";
 export type NativeRaAchievementToolbarAppearance = NativeRaAchievementToolbarTheme | "native";
 
 interface NativeRaAchievementSetFilter {
@@ -46,7 +46,8 @@ const n64Page = '[data-ac-console-achievement-page="n64"]';
 const gamecubePage = '[data-ac-console-achievement-page="gamecube"]';
 const gbaPage = '[data-ac-console-achievement-page="gba"]';
 const ps1Page = '[data-ac-console-achievement-page="ps1"]';
-const theme = `:is(${n64Page}, ${gamecubePage}, ${gbaPage}, ${ps1Page})`;
+const snesPage = '[data-ac-console-achievement-page="snes"]';
+const theme = `:is(${n64Page}, ${gamecubePage}, ${gbaPage}, ${ps1Page}, ${snesPage})`;
 const toolbar = `${theme} [${raAchievementControls.toolbar}]`;
 const switches = `${toolbar} [${raAchievementControls.switches}]`;
 const filters = `${toolbar} [${raAchievementControls.filters}]`;
@@ -58,7 +59,8 @@ const n64Option = `[${raAchievementControls.option}="n64"]`;
 const gamecubeOption = `[${raAchievementControls.option}="gamecube"]`;
 const gbaOption = `[${raAchievementControls.option}="gba"]`;
 const ps1Option = `[${raAchievementControls.option}="ps1"]`;
-const option = `:is(${n64Option}, ${gamecubeOption}, ${gbaOption}, ${ps1Option})`;
+const snesOption = `[${raAchievementControls.option}="snes"]`;
+const option = `:is(${n64Option}, ${gamecubeOption}, ${gbaOption}, ${ps1Option}, ${snesOption})`;
 
 export const NATIVE_RA_FILTER_FOCUS_CSS = `
 [${raAchievementControls.option}="native"]:is([data-focused="true"], .gpfocus, :focus-visible) {
@@ -116,6 +118,18 @@ ${ps1Page} [${raAchievementControls.toolbar}], ${ps1Option} {
   --ac-ra-control-panel: linear-gradient(163deg, #384348, #242e33 76%);
   --ac-ra-control-well: #202b2f;
   --ac-ra-control-option: #2a363a;
+}
+${snesPage} [${raAchievementControls.toolbar}], ${snesOption} {
+  --ac-ra-control-face: linear-gradient(168deg, #555064, #3c354a 75%, #342d43);
+  --ac-ra-control-edge: #8e819d;
+  --ac-ra-control-focus: #ddd0ff;
+  --ac-ra-control-focus-fill: #514266;
+  --ac-ra-control-accent: #bda4ef;
+  --ac-ra-control-on: linear-gradient(#cbb7ed, #8671ae);
+  --ac-ra-control-selected: #463b56;
+  --ac-ra-control-panel: linear-gradient(163deg, #494553, #363041 82%);
+  --ac-ra-control-well: #2a2533;
+  --ac-ra-control-option: #35303f;
 }
 ${toolbar} {
   box-sizing: border-box;

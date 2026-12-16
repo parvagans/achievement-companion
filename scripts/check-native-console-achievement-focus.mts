@@ -38,6 +38,16 @@ const { exports: { NATIVE_PS1_HERO_STYLE } } = loadLocalComponent(
 assert.doesNotMatch(NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS + NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS
   + NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS + NATIVE_ACHIEVEMENT_HERO_SET_CSS
   + NATIVE_RA_ACHIEVEMENT_CONTROLS_CSS + NATIVE_RA_FILTER_FOCUS_CSS, /:has\(/u);
+const { exports: { NATIVE_SNES_HERO_STYLE } } = loadLocalComponent(
+  "src/platform/decky/decky-native-snes-achievements.tsx", {
+    "./assets/achievement-badge/super-nintendo.svg": "super-nintendo.svg",
+    "./assets/achievement-badge/snes-controller.svg": "snes-controller.svg",
+    "./assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "./decky-native-achievement-hero-sets": {},
+    "./decky-native-ra-set-progress-hero": {},
+    "./decky-native-achievement-mastery-foil": {},
+  },
+);
 
 // Check the shipped CSS in Chromium. Steam's input and virtualizer are tested on-device.
 const output = resolve(".tmp/native-console-achievement-focus");
@@ -82,6 +92,7 @@ ${rarityCss}
 ${NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS}
 ${NATIVE_NINTENDO_HERO_STYLE}
 ${NATIVE_PS1_HERO_STYLE}
+${NATIVE_SNES_HERO_STYLE}
 ${NATIVE_RA_ACHIEVEMENT_CONTROLS_CSS}
 ${NATIVE_RA_FILTER_FOCUS_CSS}
 /* Steam's native wrapped Flex regions in the toolbar fixture. */
@@ -253,6 +264,12 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
 }
 check(surfaces.size === 11, 'eleven distinct painted surfaces');
 check(setSurfaces.size === 10 && setFills.size === 10 && !setFills.has('none'), 'distinct set surfaces and progress');
+page.dataset.acConsoleAchievementPage = 'snes';
+page.classList.add('show-global');
+const snesGlyph = getComputedStyle(icon, '::before');
+check(snesGlyph.maskImage.includes('snes-controller.svg') && snesGlyph.clipPath === 'none',
+  'SNES: controller SVG supplies the rarity glyph silhouette');
+page.classList.remove('show-global');
 const toolbarToggle = page.querySelector('#toolbar-toggle');
 const toolbarFilter = page.querySelector('[role="combobox"]');
 const toolbarSearch = page.querySelector('input[type="text"]');
@@ -262,6 +279,7 @@ for (const [theme, enabledSwitch, searchWell, portalFocus] of [
   ['gamecube', 'rgb(184, 162, 246)', 'rgb(32, 24, 48)', 'rgb(211, 186, 255)'],
   ['gba', 'rgb(175, 225, 147)', 'rgb(27, 43, 44)', 'rgb(203, 236, 163)'],
   ['ps1', 'rgb(168, 220, 202)', 'rgb(32, 43, 47)', 'rgb(171, 235, 218)'],
+  ['snes', 'rgb(203, 183, 237)', 'rgb(42, 37, 51)', 'rgb(221, 208, 255)'],
 ]) {
   page.dataset.acConsoleAchievementPage = theme;
   toolbarToggle.setAttribute('aria-checked', 'true');

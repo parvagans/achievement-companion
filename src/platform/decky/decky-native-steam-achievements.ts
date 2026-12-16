@@ -96,7 +96,9 @@ import type { NativeAchievementHeroSteamDetails } from "./decky-native-achieveme
 import { NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR, readNativeOverlayAchievementLayout } from "./decky-native-achievement-hero-host";
 import { NativePs2AchievementSummary, isNativePs2AchievementPlatform, renderPs2StyleToggle } from "./decky-native-ps2-achievements";
 import { NativeN64AchievementSummary, isNativeN64AchievementPlatform, n64AchievementStylePreference, renderN64StyleToggle } from "./decky-native-n64-achievements";
-import { NativeSnesAchievementSummary, isNativeSnesAchievementPlatform, renderSnesStyleToggle } from "./decky-native-snes-achievements";
+import {
+  NativeSnesAchievementSummary, isNativeSnesAchievementPlatform, renderSnesStyleToggle, snesAchievementStylePreference,
+} from "./decky-native-snes-achievements";
 import {
   NativePs1AchievementSummary, isNativePs1AchievementPlatform, ps1AchievementStylePreference, renderPs1StyleToggle,
 } from "./decky-native-ps1-achievements";
@@ -485,6 +487,7 @@ const themedRaToolbarPreferences = {
   gamecube: gameCubeAchievementStylePreference,
   gba: gbaAchievementStylePreference,
   ps1: ps1AchievementStylePreference,
+  snes: snesAchievementStylePreference,
 };
 
 type ThemedRaPlatform = keyof typeof themedRaToolbarPreferences;
@@ -494,7 +497,8 @@ function readThemedRaPlatform(projection: NativeRetroAchievementsProjection | un
   if (isNativeN64AchievementPlatform(projection)) return "n64";
   if (isNativeGameCubeAchievementPlatform(projection)) return "gamecube";
   if (isNativeGbaAchievementPlatform(projection)) return "gba";
-  return isNativePs1AchievementPlatform(projection) ? "ps1" : undefined;
+  if (isNativePs1AchievementPlatform(projection)) return "ps1";
+  return isNativeSnesAchievementPlatform(projection) ? "snes" : undefined;
 }
 
 function readThemedRaToolbarPreference(theme: ThemedRaPlatform): boolean {
