@@ -93,6 +93,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
     "./assets/unlocked-lock.svg": "unlocked-lock.svg",
     "./decky-native-achievement-dates": {},
     "./assets/achievement-badge/ps5.svg": "ps5.svg",
+    "./assets/achievement-badge/ps5-controller.svg": "ps5-controller.svg",
     "./decky-native-console-style-preference": preference,
     "./decky-native-achievement-hero-sets": loadLocalComponent("src/platform/decky/decky-native-achievement-hero-sets.tsx").exports,
   }).exports;

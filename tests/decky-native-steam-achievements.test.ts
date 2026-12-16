@@ -12,7 +12,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     import { createContext, createElement } from "react";
     import { renderToStaticMarkup } from "react-dom/server";
 
-    const logoUrls = new Map(["gog.svg", "game-boy-advance.svg", "nintendo-gamecube.svg", "nintendo-64.svg", "n64-controller.svg", "nintendo-entertainment-system.svg", "nes-controller.svg", "playstation.svg", "ps1-controller.svg", "snes-controller.svg", "ps2.svg", "ps2-controller.svg", "ps3.svg", "ps3-controller.svg", "ps4.svg", "ps4-controller.svg", "ps5.svg", "super-nintendo.svg", "xbox-360.svg", "xbox-360-medallion.svg", "xbox-360-profile-sphere.png", "xbox-360-gamerscore-logo.png"].map(name => [
+    const logoUrls = new Map(["gog.svg", "game-boy-advance.svg", "nintendo-gamecube.svg", "nintendo-64.svg", "n64-controller.svg", "nintendo-entertainment-system.svg", "nes-controller.svg", "playstation.svg", "ps1-controller.svg", "snes-controller.svg", "ps2.svg", "ps2-controller.svg", "ps3.svg", "ps3-controller.svg", "ps4.svg", "ps4-controller.svg", "ps5.svg", "ps5-controller.svg", "super-nintendo.svg", "xbox-360.svg", "xbox-360-medallion.svg", "xbox-360-profile-sphere.png", "xbox-360-gamerscore-logo.png"].map(name => [
       pathToFileURL(resolve("src/platform/decky/assets/achievement-badge", name)).href, name,
     ]));
     logoUrls.set(pathToFileURL(resolve("src/platform/decky/assets/unlocked-lock.svg")).href, "unlocked-lock.svg");
@@ -1305,11 +1305,14 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
         assert.equal(payload.npwr, cloudTitle.npwr);
         cloudFetchCount += 1;
         if (cloudOffline) throw new Error("offline after wake");
+        const trophy = { trophyId: 0, trophyName: "First trophy", trophyDetail: "Trophy text", trophyType: "bronze",
+          trophyHidden: false, trophyGroupId: "default", trophyIconUrl: "https://image.api.playstation.com/example.png" };
+        const tracked = payload.service === "trophy2";
         return { status: "ok", data: {
-          trophies: [{ trophyId: 0, trophyName: "First trophy", trophyDetail: "Trophy text", trophyType: "bronze",
-            trophyHidden: false, trophyGroupId: "default", trophyIconUrl: "https://image.api.playstation.com/example.png" }],
+          trophies: [trophy, ...(tracked ? [{ ...trophy, trophyId: 1, trophyName: "Tracked trophy", trophyProgressTargetValue: "50" }] : [])],
           groups: [],
-          earned: [{ trophyId: 0, earned: cloudEarned, earnedDateTime: "2026-03-30T12:00:00Z", trophyEarnedRate: "52.4" }],
+          earned: [{ trophyId: 0, earned: cloudEarned, earnedDateTime: "2026-03-30T12:00:00Z", trophyEarnedRate: "52.4" },
+            ...(tracked ? [{ trophyId: 1, earned: false, progressRate: 40, progress: "20", trophyEarnedRate: "12.4" }] : [])],
         } };
       };
       const signedOutAsobiId = shortcutId + 85;
@@ -1364,6 +1367,10 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
         delete globalThis.location;
       }
       const verifiedCloudSchema = queryClient.getQueryData(["achievements", cloudId, "schema"]);
+      const readTrackedTrophyProgress = model => {
+        const row = model.vecUnachieved.find(trophy => trophy.strID === "psn:1");
+        return [row.psnProgress, row.flCurrentProgress, row.flMaxProgress, row.flAchieved];
+      };
       window.location.pathname += "/achievements/my/individual";
       const remountedCloudPage = new LibraryPage();
       assert.equal(remountedCloudPage.GetSections(cloud, cloudDetails).has("achievements"), true,
@@ -1371,6 +1378,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       assert.equal(queryClient.getQueryData(["achievements", cloudId, "schema"]), verifiedCloudSchema);
       assert.equal(personalStore.GetMyAchievements(cloudId).data.achieved["psn:0"].bAchieved, true);
       assert.match(renderNativeMyAchievements(cloudId, cloudViewer), /data-ac-native-achievement-hero-anchor="ps5"/u);
+      assert.deepEqual(readTrackedTrophyProgress(detailsStore.GetAchievements(cloudId)), [0.4, 20, 50, 12.4]);
       assert.doesNotMatch(renderNativeMyAchievements(cloudId, "76561198000000004"), /data-ac-native-achievement-hero-anchor="ps5"/u);
       assert.equal(detailsStore.GetAchievements(620), "original-details-620");
 
@@ -1380,16 +1388,18 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       await new Promise(resolve => setImmediate(resolve));
       const cloudSchema = ["achievements", cloudId, "schema"];
       const cloudProgress = ["achievements", cloudId, "user_achievements", cloudViewer];
-      assert.equal(detailsStore.GetAppDetails(cloudId).achievements.nTotal, 1, "the running shortcut exposes Steam's overlay achievement action");
+      assert.equal(detailsStore.GetAppDetails(cloudId).achievements.nTotal, 2, "the running shortcut exposes Steam's overlay achievement action");
       assert.equal(cloudDetails.achievements.nTotal, 0, "projected progress never mutates Steam's shortcut metadata");
       assert.equal(queryClient.getQueryData(cloudSchema).groups[0].achievements[0].api_name, "psn:0");
       assert.equal(queryClient.getQueryData(cloudProgress).achievements[1].unlocked, true);
       assert.match(renderOverlayAchievements(cloudId, cloudViewer), /data-ac-native-achievement-hero-anchor="ps5"/u);
+      assert.deepEqual(readTrackedTrophyProgress(detailsStore.GetAppDetails(cloudId).achievements), [0.4, 20, 50, 12.4]);
       assert.match(renderOverlayAchievements(cloudId, cloudViewer), globalStatsLabel);
       assert.doesNotMatch(renderOverlayAchievements(cloudId, "76561198000000004"), /data-ac-native-achievement-hero-anchor="ps5"/u);
       savedBindings.set("ac-ps5-native-achievement-style", "steam");
       assert.doesNotMatch(renderOverlayAchievements(cloudId, cloudViewer), /data-ac-native-achievement-hero-anchor="ps5"/u);
       assert.equal(queryClient.getQueryData(cloudProgress).achievements[1].unlocked, true, "turning off the style keeps trophies");
+      assert.deepEqual(readTrackedTrophyProgress(detailsStore.GetAppDetails(cloudId).achievements), [0.4, 20, 50, 12.4]);
       savedBindings.delete("ac-ps5-native-achievement-style");
       assert.equal(queryClient.getQueryData(["achievements", cloudId, "globalpercentages"]).percentages[1], 52.4);
       assert.equal(cloudFetchCount, 1, "opening the overlay reuses the fresh trophy response");

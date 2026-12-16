@@ -99,6 +99,7 @@ for (const locale of ["en", "pl", "de"] as const) {
     "./assets/achievement-badge/ps4.svg": asset("ps4.svg"),
     "./assets/achievement-badge/ps4-controller.svg": asset("ps4-controller.svg"),
     "./assets/achievement-badge/ps5.svg": asset("ps5.svg"),
+    "./assets/achievement-badge/ps5-controller.svg": asset("ps5-controller.svg"),
     "./assets/unlocked-lock.svg": unlockIcon,
   });
   renderToStaticMarkup(createElement(exports.PlayStationTrophyBanner, { platform: "ps3", projection: { model: model(0, 0) } }));
@@ -178,7 +179,7 @@ for (const locale of ["en", "pl", "de"] as const) {
   });
   bladesCss = blades.NATIVE_XENIA_HERO_STYLE;
   for (const platform of ["ps1", "ps2", "ps3", "ps4", "ps5", "blades", "n64", "nes", "snes", "gba", "gamecube"]) for (const [index, input] of
-    (platform === "blades" ? bladesInputs : ["nes", "snes", "ps2", "ps3", "ps4"].includes(platform) ? earnedSubsetInputs : inputs).entries()) {
+    (platform === "blades" ? bladesInputs : ["nes", "snes", "ps2", "ps3", "ps4", "ps5"].includes(platform) ? earnedSubsetInputs : inputs).entries()) {
     const layout = resolveNativeAchievementHeroLayout(input.width, input.height);
     const xbox = platform === "blades";
     const newNintendo = platform === "gba" || platform === "gamecube";
@@ -323,8 +324,9 @@ for (const pane of document.querySelectorAll('[data-specimen]')) {
     check(wordmark.alt === 'PlayStation 2' && wordmark.complete && wordmark.naturalWidth > 0,
       'PS2 wordmark identifies the platform and decodes');
   }
-  if (id.startsWith('ps3/') || id.startsWith('ps4/')) {
-    const consoleName = id.startsWith('ps3/') ? 'PlayStation 3' : 'PlayStation 4';
+  const platform = id.split('/')[0];
+  if (['ps3', 'ps4', 'ps5'].includes(platform)) {
+    const consoleName = 'PlayStation ' + platform.slice(-1);
     const wordmark = hero.querySelector('.ac-native-hero-wordmark img');
     const stamp = hero.querySelector('.ac-native-achievement-unlock-time');
     check(wordmark.alt === consoleName && wordmark.complete && wordmark.naturalWidth > 0,
@@ -377,11 +379,6 @@ for (const pane of document.querySelectorAll('[data-specimen]')) {
       check(stampBounds.width > 0 && stampBounds.right <= latestBounds.right && stampBounds.bottom <= latestBounds.bottom,
         'localized timestamp fits in the compact latest unlock strip');
     }
-  }
-  if (id.startsWith('ps5/')) {
-    check(hero.querySelector('.ac-native-hero-wordmark img').alt === 'PlayStation 5', 'original PS5 logo identifies the platform');
-    check(hero.querySelectorAll('.ac-playstation-hero-grades img').length === 4, 'four PS5 trophy grades');
-    check(hero.querySelector('.ac-native-hero-set-trigger') !== null, 'PS5 uses the shared trophy set disclosure');
   }
   const sets = hero.querySelectorAll('[data-ac-trophy-set]');
   check(sets.length === (pane.dataset.setsExpanded === 'true' ? 4 : 0), 'bounded or collapsed sets');

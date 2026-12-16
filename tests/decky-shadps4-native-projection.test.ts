@@ -194,6 +194,7 @@ test("PS4 collections retain verified sets and show the latest earned trophy in 
     "./assets/achievement-badge/ps4.svg": "ps4.svg",
     "./assets/achievement-badge/ps4-controller.svg": "ps4-controller.svg",
     "./assets/achievement-badge/ps5.svg": "ps5.svg",
+    "./assets/achievement-badge/ps5-controller.svg": "ps5-controller.svg",
     "./assets/unlocked-lock.svg": "unlocked-lock.svg",
     "./decky-native-achievement-dates": dates,
     "./decky-native-achievement-hero-sets": loadLocalComponent("src/platform/decky/decky-native-achievement-hero-sets.tsx").exports,
