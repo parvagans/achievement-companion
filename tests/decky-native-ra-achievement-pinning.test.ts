@@ -13,7 +13,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
   raToolbar }: {
   install?: boolean; allowRouteDiscovery?: boolean; overlay?: boolean; withSubsets?: boolean; consoleStats?: boolean;
   hiddenControl?: boolean; consoleProvider?: string; showToolbarStats?: boolean; globalStatsStorage?: Map<string, string>;
-  steamSpoilers?: boolean; localizedStatsLabel?: string; raToolbar?: "n64" | "gamecube" | "gba";
+  steamSpoilers?: boolean; localizedStatsLabel?: string; raToolbar?: "n64" | "gamecube" | "gba" | "ps1";
 } = {}) {
   const calls: string[] = [];
   const rendered: Record<string, unknown>[] = [];
@@ -537,7 +537,7 @@ test("the matching Steam translation lets the toolbar remove stats without remov
   assert.match(f.markup(), /Pin Achievements.*Pin switch/u);
 });
 
-for (const raToolbar of ["n64", "gamecube", "gba"] as const) {
+for (const raToolbar of ["n64", "gamecube", "gba", "ps1"] as const) {
   test(`${raToolbar} keeps native filtering, search, and date parity across library and overlay`, () => {
     for (const overlay of [false, true]) {
       const f = fixture({ overlay, consoleStats: true, withSubsets: true, raToolbar });

@@ -8,7 +8,7 @@ export const raAchievementControls = {
   option: "data-ac-ra-achievement-filter-option",
 } as const;
 
-export type NativeRaAchievementToolbarTheme = "n64" | "gamecube" | "gba";
+export type NativeRaAchievementToolbarTheme = "n64" | "gamecube" | "gba" | "ps1";
 export type NativeRaAchievementToolbarAppearance = NativeRaAchievementToolbarTheme | "native";
 
 interface NativeRaAchievementSetFilter {
@@ -45,7 +45,8 @@ export function readSteamGamepadMainWindow(): Window | undefined {
 const n64Page = '[data-ac-console-achievement-page="n64"]';
 const gamecubePage = '[data-ac-console-achievement-page="gamecube"]';
 const gbaPage = '[data-ac-console-achievement-page="gba"]';
-const theme = `:is(${n64Page}, ${gamecubePage}, ${gbaPage})`;
+const ps1Page = '[data-ac-console-achievement-page="ps1"]';
+const theme = `:is(${n64Page}, ${gamecubePage}, ${gbaPage}, ${ps1Page})`;
 const toolbar = `${theme} [${raAchievementControls.toolbar}]`;
 const switches = `${toolbar} [${raAchievementControls.switches}]`;
 const filters = `${toolbar} [${raAchievementControls.filters}]`;
@@ -56,7 +57,8 @@ const searchField = `${search} > :first-child`;
 const n64Option = `[${raAchievementControls.option}="n64"]`;
 const gamecubeOption = `[${raAchievementControls.option}="gamecube"]`;
 const gbaOption = `[${raAchievementControls.option}="gba"]`;
-const option = `:is(${n64Option}, ${gamecubeOption}, ${gbaOption})`;
+const ps1Option = `[${raAchievementControls.option}="ps1"]`;
+const option = `:is(${n64Option}, ${gamecubeOption}, ${gbaOption}, ${ps1Option})`;
 
 export const NATIVE_RA_FILTER_FOCUS_CSS = `
 [${raAchievementControls.option}="native"]:is([data-focused="true"], .gpfocus, :focus-visible) {
@@ -102,6 +104,18 @@ ${gbaPage} [${raAchievementControls.toolbar}], ${gbaOption} {
   --ac-ra-control-panel: linear-gradient(152deg, #343a5c, #222b42);
   --ac-ra-control-well: #1b2b2c;
   --ac-ra-control-option: #293449;
+}
+${ps1Page} [${raAchievementControls.toolbar}], ${ps1Option} {
+  --ac-ra-control-face: linear-gradient(170deg, #485558, #343f43 70%, #2a3337);
+  --ac-ra-control-edge: #7c9192;
+  --ac-ra-control-focus: #abebda;
+  --ac-ra-control-focus-fill: #2a4d48;
+  --ac-ra-control-accent: #86cbbb;
+  --ac-ra-control-on: linear-gradient(#a8dcca, #579987);
+  --ac-ra-control-selected: #30453f;
+  --ac-ra-control-panel: linear-gradient(163deg, #384348, #242e33 76%);
+  --ac-ra-control-well: #202b2f;
+  --ac-ra-control-option: #2a363a;
 }
 ${toolbar} {
   box-sizing: border-box;

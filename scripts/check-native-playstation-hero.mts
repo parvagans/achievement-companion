@@ -101,8 +101,11 @@ for (const locale of ["en", "pl", "de"] as const) {
   const { exports: ps1 } = loadLocalComponent(`${source}/decky-native-ps1-achievements.tsx`, {
     "./native-localization": local,
     "./decky-native-achievement-hero-sets": sets,
-    "./decky-native-ra-achievement-hero": raHero,
+    "./decky-native-ra-set-progress-hero": raSetProgressHero,
+    "./decky-native-achievement-mastery-foil": masteryFoil,
     "./assets/achievement-badge/playstation.svg": asset("playstation.svg"),
+    "./assets/achievement-badge/ps1-controller.svg": asset("ps1-controller.svg"),
+    "./assets/unlocked-lock.svg": unlockIcon,
   });
   ps1Css = ps1.NATIVE_PS1_HERO_STYLE;
   const { exports: ps2 } = loadLocalComponent(`${source}/decky-native-ps2-achievements.tsx`, {
@@ -159,7 +162,8 @@ for (const locale of ["en", "pl", "de"] as const) {
     const layout = resolveNativeAchievementHeroLayout(input.width, input.height);
     const xbox = platform === "blades";
     const newNintendo = platform === "gba" || platform === "gamecube";
-    const retro = newNintendo || ["ps1", "ps2", "n64", "nes", "snes"].includes(platform);
+    const scopedRa = newNintendo || platform === "ps1";
+    const retro = scopedRa || ["ps2", "n64", "nes", "snes"].includes(platform);
     const earned = (xbox ? [0, 3, 49] : [0, 25, 72])[index % 3]!;
     expandedSets = index === 3 && !xbox;
     firstHook = true;
@@ -187,9 +191,9 @@ for (const locale of ["en", "pl", "de"] as const) {
       readProjection: () => xboxProjection,
       model: main, subsets,
     });
-    const selectedId = newNintendo ? index === 0 ? 0 : index === 6 ? 2 : undefined : undefined;
+    const selectedId = scopedRa ? index === 0 ? 0 : index === 6 ? 2 : undefined : undefined;
     const selectedModel = selectedId === 0 ? main : subsets.find(set => set.id === selectedId)?.model;
-    const markup = renderToStaticMarkup(newNintendo
+    const markup = renderToStaticMarkup(scopedRa
       ? createElement(raControls.nativeRaAchievementSetFilter.Provider, { value: { selectedId, select: () => {} } }, hero)
       : hero);
     const overallEarned = selectedModel?.nAchieved ?? (retro ? earned + subsets.reduce((count, set) => count + set.model.nAchieved, 0) : earned);
@@ -310,13 +314,15 @@ for (const pane of document.querySelectorAll('[data-specimen]')) {
     check(logoBounds.width >= 84 && logoBounds.height >= 10 && logoBounds.right < identity.getBoundingClientRect().left,
       'Nintendo wordmark fits beside the heading');
     check(getComputedStyle(wordmark).filter === 'none', 'Nintendo source colors');
-    check(hero.querySelector('.ac-native-hero-set-trigger') !== null, 'Nintendo uses the shared set disclosure');
+  }
+  if (id.startsWith('ps1/') || id.startsWith('gba/') || id.startsWith('gamecube/')) {
+    check(hero.querySelector('.ac-native-hero-set-trigger') !== null, 'shared set disclosure stays available');
     const selectedTotal = pane.dataset.selectedTotal;
-    if (selectedTotal) check(bar.max === +selectedTotal, 'Nintendo progress follows the selected set at Deck and Steam Machine sizes');
+    if (selectedTotal) check(bar.max === +selectedTotal, 'progress follows the selected set at Deck and Steam Machine sizes');
     const latestStamp = hero.querySelector('.ac-native-achievement-unlock-time');
-    check((latestStamp !== null) === (bar.value > 0), 'Nintendo latest unlock follows the selected set');
+    check((latestStamp !== null) === (bar.value > 0), 'latest unlock follows the selected set');
     if (latestStamp) check(getComputedStyle(latestStamp.firstElementChild).maskImage !== 'none',
-      'Nintendo latest unlock uses the localized date stamp and icon');
+      'latest unlock uses the localized date stamp and icon');
   }
   if (id.startsWith('ps5/')) {
     check(hero.querySelector('.ac-native-hero-wordmark img').alt === 'PlayStation 5', 'original PS5 logo identifies the platform');

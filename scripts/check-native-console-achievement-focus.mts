@@ -24,6 +24,16 @@ const { exports: { NATIVE_NINTENDO_HERO_STYLE } } = loadLocalComponent(
     "./decky-native-ra-set-progress-hero": {}, "./decky-native-achievement-mastery-foil": {},
   },
 );
+const { exports: { NATIVE_PS1_HERO_STYLE } } = loadLocalComponent(
+  "src/platform/decky/decky-native-ps1-achievements.tsx", {
+    "./assets/achievement-badge/playstation.svg": "playstation.svg",
+    "./assets/achievement-badge/ps1-controller.svg": "ps1-controller.svg",
+    "./assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "./decky-native-achievement-hero-sets": {},
+    "./decky-native-ra-set-progress-hero": {},
+    "./decky-native-achievement-mastery-foil": {},
+  },
+);
 
 assert.doesNotMatch(NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS + NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS
   + NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS + NATIVE_ACHIEVEMENT_HERO_SET_CSS
@@ -71,6 +81,7 @@ ${NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS}
 ${rarityCss}
 ${NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS}
 ${NATIVE_NINTENDO_HERO_STYLE}
+${NATIVE_PS1_HERO_STYLE}
 ${NATIVE_RA_ACHIEVEMENT_CONTROLS_CSS}
 ${NATIVE_RA_FILTER_FOCUS_CSS}
 /* Steam's native wrapped Flex regions in the toolbar fixture. */
@@ -139,9 +150,11 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
     const glyph = getComputedStyle(icon, '::before');
     const style = getComputedStyle(badge);
     raritySurfaces.add(style.backgroundImage);
-    rarityGlyphs.add(glyph.backgroundImage);
+    rarityGlyphs.add(glyph.maskImage === 'none' ? glyph.backgroundImage : glyph.maskImage);
     check(style.backgroundImage !== 'none' && style.display === 'grid', theme + ': visible themed rarity in ' + surface);
     check(glyph.backgroundImage !== 'none' && glyph.animationName === 'none', theme + ': static original rarity symbol');
+    if (theme === 'ps1') check(glyph.clipPath === 'none' && glyph.maskImage.includes('ps1-controller.svg'),
+      'PS1: original controller rarity symbol');
     check(glyph.pointerEvents === 'none' && getComputedStyle(icon.querySelector('svg')).display === 'none',
       theme + ': original mark and no input interception');
     const badgeBox = badge.getBoundingClientRect();
@@ -248,6 +261,7 @@ for (const [theme, enabledSwitch, searchWell, portalFocus] of [
   ['n64', 'rgb(120, 201, 137)', 'rgb(25, 27, 29)', 'rgb(141, 186, 255)'],
   ['gamecube', 'rgb(184, 162, 246)', 'rgb(32, 24, 48)', 'rgb(211, 186, 255)'],
   ['gba', 'rgb(175, 225, 147)', 'rgb(27, 43, 44)', 'rgb(203, 236, 163)'],
+  ['ps1', 'rgb(168, 220, 202)', 'rgb(32, 43, 47)', 'rgb(171, 235, 218)'],
 ]) {
   page.dataset.acConsoleAchievementPage = theme;
   toolbarToggle.setAttribute('aria-checked', 'true');

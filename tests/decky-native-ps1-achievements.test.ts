@@ -16,11 +16,28 @@ test("PS1 style verifies the original PlayStation and keeps its preference separ
   const { exports: hero } = loadLocalComponent("src/platform/decky/decky-native-ra-achievement-hero.tsx", {
     "./decky-native-achievement-hero-sets": sets,
   });
+  const { exports: controls } = loadLocalComponent("src/platform/decky/decky-native-ra-achievement-controls.ts");
+  const { exports: dates } = loadLocalComponent("src/platform/decky/decky-native-achievement-dates.tsx", {
+    "./decky-native-achievement-actions": loadLocalComponent("src/platform/decky/decky-native-achievement-actions.tsx").exports,
+    "./decky-settings": { useDeckySettings: () => ({ nativeSteamLanguage: "de" }) },
+  });
+  const { exports: setProgressHero } = loadLocalComponent("src/platform/decky/decky-native-ra-set-progress-hero.tsx", {
+    "./decky-native-achievement-dates": dates,
+    "./decky-native-ra-achievement-controls": controls,
+    "./decky-native-ra-achievement-hero": hero,
+  });
   const { exports: ps1 } = loadLocalComponent("src/platform/decky/decky-native-ps1-achievements.tsx", {
     "./assets/achievement-badge/playstation.svg": "playstation.svg",
+    "./assets/achievement-badge/ps1-controller.svg": "ps1-controller.svg",
+    "./assets/unlocked-lock.svg": "unlocked-lock.svg",
     "./decky-native-console-style-preference": preference,
     "./decky-native-achievement-hero-sets": sets,
-    "./decky-native-ra-achievement-hero": hero,
+    "./decky-native-ra-achievement-controls": controls,
+    "./decky-native-ra-set-progress-hero": setProgressHero,
+    "./decky-native-achievement-mastery-foil": {
+      NATIVE_ACHIEVEMENT_MASTERY_FOIL_CSS: "",
+      NativeAchievementMasteryFoil: () => createElement("aside", { "data-fixture-mastery": "" }),
+    },
   });
   assert.equal(ps1.isNativePs1AchievementPlatform({ platformId: "12" }), true);
   assert.equal(ps1.isNativePs1AchievementPlatform({ platformLabel: "PlayStation" }), true);
@@ -28,23 +45,67 @@ test("PS1 style verifies the original PlayStation and keeps its preference separ
   assert.equal(ps1.isNativePs1AchievementPlatform({ platformId: "21", platformLabel: "PlayStation" }), false);
   assert.equal(ps1.isNativePs1AchievementPlatform({ platformLabel: "PlayStation Portable" }), false);
   assert.equal(ps1.isNativePs1AchievementPlatform({ title: "Spyro the Dragon" }), false);
-  const projection = { title: "Spyro the Dragon", mode: "hardcore", boxArtImageUrl: "cover.png" };
-  const model = { nAchieved: 1, nTotal: 2, vecHighlight: [], vecUnachieved: [], vecAchievedHidden: [] };
+  const projection = { title: "Spyro the Dragon", mode: "hardcore", boxArtImageUrl: "cover.png",
+    achievements: [{ points: 15, isUnlocked: true }, { points: 5, isUnlocked: false }] };
+  const baseDate = Date.parse("2026-08-30T12:06:00Z") / 1000;
+  const bonusDate = Date.parse("2026-08-31T12:06:00Z") / 1000;
+  const model = { nAchieved: 1, nTotal: 2, vecUnachieved: [], vecAchievedHidden: [],
+    vecHighlight: [{ strID: "ra:501", strName: "Latest base unlock", bAchieved: true, rtUnlocked: baseDate }] };
+  const subsets = [
+    { id: 32, name: "Bonus Challenges", projection: { ...projection, achievements: [{ points: 9, isUnlocked: true }] },
+      model: { ...model, nAchieved: 1, nTotal: 1,
+        vecHighlight: [{ strID: "ra:502", strName: "Latest bonus unlock", bAchieved: true, rtUnlocked: bonusDate }] } },
+    { id: 33, name: "Expert Challenges", projection: { ...projection, achievements: [{ points: 6, isUnlocked: false }] },
+      model: { ...model, nAchieved: 0, nTotal: 1, vecHighlight: [] } },
+  ];
   const content = renderToStaticMarkup(createElement(ps1.NativePs1HeroContent, {
     projection, model, layout: "compact", host: { title: "Shortcut", portrait: false, pane: {} },
   }));
   assert.match(content, /src="playstation\.svg" alt="PlayStation"/u);
+  assert.match(content, /src="cover\.png"/u);
   assert.match(content, /value="1" max="2"/u);
   assert.match(content, /RetroAchievements · Hardcore/u);
-  const render = () => renderToStaticMarkup(createElement(ps1.NativePs1AchievementSummary, { projection, model, surface: "overlay" }));
-  assert.match(render(), /data-ac-native-achievement-hero-anchor="ps1"/u);
+  assert.doesNotMatch(content, /ac-native-hero-sets/u);
+  for (const layout of ["compact", "expanded"]) {
+    const renderScoped = (selectedId: number | undefined, options = {}) => renderToStaticMarkup(
+      createElement(controls.nativeRaAchievementSetFilter.Provider, { value: { selectedId, select: () => {} } },
+        createElement(ps1.NativePs1HeroContent, { projection, model, subsets, layout,
+          host: { title: "Shortcut", portrait: false, pane: {} }, ...options })));
+    const baseGame = renderScoped(0);
+    assert.match(baseGame, /value="1" max="2"/u);
+    assert.match(baseGame, /Points · 15 \/ 20/u);
+    assert.match(baseGame, /Latest base unlock/u);
+    assert.doesNotMatch(baseGame, /Latest bonus unlock/u);
+    const bonus = renderScoped(32);
+    assert.match(bonus, /value="1" max="1"/u);
+    assert.match(bonus, /Points · 9 \/ 9/u);
+    assert.match(bonus, /Latest bonus unlock/u);
+    assert.match(bonus, /<time[^>]*dateTime="2026-08-31T12:06:00\.000Z"[^>]*>.*31\.08\.26,/u);
+    assert.doesNotMatch(bonus, /Latest base unlock|data-fixture-mastery/u);
+    const unearned = renderScoped(33);
+    assert.match(unearned, /value="0" max="1"/u);
+    assert.doesNotMatch(unearned, /Latest (?:base|bonus) unlock/u);
+    const allSets = renderScoped(undefined);
+    assert.match(allSets, /value="2" max="4"/u);
+    assert.match(allSets, /Points · 24 \/ 35/u);
+    assert.match(allSets, /Latest bonus unlock/u);
+    const mastered = { model: { ...model, nAchieved: 2 }, subsets: [subsets[0]] };
+    assert.match(renderScoped(0, mastered), /data-fixture-mastery/u);
+    assert.doesNotMatch(renderScoped(0, { ...mastered, setsPending: true }), /data-fixture-mastery/u);
+    assert.doesNotMatch(renderScoped(0, { ...mastered, projection: { ...projection, mode: "softcore" } }), /data-fixture-mastery/u);
+  }
+  const render = (surface: string) => renderToStaticMarkup(createElement(ps1.NativePs1AchievementSummary, { projection, model, surface }));
+  for (const surface of ["library", "overlay"]) assert.match(render(surface), /data-ac-native-achievement-hero-anchor="ps1"/u);
   let setEnabled: ((enabled: boolean) => void) | undefined;
   assert.match(renderToStaticMarkup(ps1.renderPs1StyleToggle((label: string, enabled: boolean, update: typeof setEnabled) => {
     setEnabled = update;
     return createElement("button", { "aria-pressed": enabled }, label);
   })), /aria-pressed="true"[^>]*>PS1 style/u);
-  setEnabled?.(false);
-  assert.equal(render(), "");
+  assert.ok(setEnabled);
+  assert.equal(ps1.ps1AchievementStylePreference.read(), true);
+  setEnabled(false);
+  assert.equal(ps1.ps1AchievementStylePreference.read(), false);
+  for (const surface of ["library", "overlay"]) assert.equal(render(surface), "");
   assert.equal(saved.get("ac-ps1-native-achievement-style"), "steam");
   assert.equal(saved.get("ac-ps2-native-achievement-style"), "ps2");
 });
