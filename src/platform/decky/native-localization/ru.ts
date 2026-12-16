@@ -707,6 +707,7 @@ export const russian = {
   psnProfileTrophies: "Полученные призы",
   psnProfilePs5: "PS5",
   psnProfileVita: "PS Vita",
+  psnChooseConsole: "Выберите консоль",
   psnLinkedTitle: "Привязано к игре «{title}»",
   psnGameTitle: "Название игры PlayStation",
   psnFindSets: "Найти наборы призов",

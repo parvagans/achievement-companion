@@ -1,5 +1,5 @@
 import {
-  isPsnAccount, isPsnTitle, isPsnTitleId, isPsnTitleKey, parsePsnPlayHistory, parsePsnProfileTitles, psnTitleKey, readPsnRecord,
+  getPsnTitleLinkPlatforms, isPsnAccount, isPsnTitle, isPsnTitleId, isPsnTitleKey, parsePsnPlayHistory, parsePsnProfileTitles, psnTitleKey, readPsnRecord,
   type PsnAccount, type PsnProfileTitle, type PsnTitle,
 } from "../../../../providers/playstation/model";
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
@@ -420,6 +420,20 @@ export async function savePsnBinding(shortcut: PsnShortcut, title: PsnTitle, isC
   removeDeckyStorageTextPreservingExisting(`ac-psray-trophies-v1:${viewer}:${appId}`);
   listeners.forEach(listener => listener(appId, false));
   return result.projection;
+}
+
+export function setPsnBindingPlatform(
+  { appId, viewer }: PsnShortcut, expected: PsnBinding, selectedPlatform: string, isCurrent: () => boolean,
+): PsnBinding | undefined {
+  if (!isCurrent()) return undefined;
+  const saved = readLink(appId, viewer);
+  if (saved === undefined || identity(saved.binding) !== identity(expected)
+    || !getPsnTitleLinkPlatforms(saved.binding).includes(selectedPlatform)) return undefined;
+  if (saved.binding.selectedPlatform === selectedPlatform) return saved.binding;
+  const binding = { ...saved.binding, selectedPlatform };
+  if (!writeDeckyStorageTextPreservingExisting(bindingKey(appId, viewer), JSON.stringify({ binding, data: saved.data }))) return undefined;
+  listeners.forEach(listener => listener(appId, false));
+  return binding;
 }
 
 export function removePsnBinding(shortcut: PsnShortcut): boolean {

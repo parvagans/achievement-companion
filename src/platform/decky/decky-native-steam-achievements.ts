@@ -120,7 +120,7 @@ import { installNativeRaOverlayGuides } from "./decky-native-ra-overlay-guides";
 import { DECKY_VIEWPORT_DIAGNOSTICS } from "./decky-viewport-diagnostics-build";
 import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
 import {
-  clearPsnLibrary, loadPsnLibrary, loadPsnRunningProjection, psnQueryAdapter, psnRefreshIntervalMs, readPsnAccount,
+  clearPsnLibrary, loadPsnLibrary, loadPsnRunningProjection, psnQueryAdapter, psnRefreshIntervalMs,
   psnTitleKey, readPsnBinding, readPsnLibrary, readSavedPsnProgress, retryPsnOnReconnect, subscribePsnAccount, subscribePsnBinding,
   type PsnShortcut,
 } from "./providers/playstation/library";
@@ -1015,7 +1015,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     const xboxBinding = readXboxNetworkBinding(appId, shortcut.viewer);
     if (psn ? psnBinding !== undefined : xboxBinding !== undefined) return shortcut;
     if (psnBinding !== undefined || xboxBinding !== undefined
-      || (psn ? readPsnAccount(shortcut.viewer) : readXboxNetworkAccount(shortcut.viewer)) === undefined) return undefined;
+      || (!psn && readXboxNetworkAccount(shortcut.viewer) === undefined)) return undefined;
 
     const match = matchDeckyNetworkShortcut(details, shortcut.title);
     return match?.provider === provider ? { ...shortcut, title: match.title } : undefined;
@@ -1196,7 +1196,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       return createElement(Fragment, null,
         createElement("span", { ref: psnRowsAnchor, hidden: true }),
         platform === undefined ? null : createElement(PlayStationTrophyBanner, {
-          platform, projection, surface: "overlay", decorateOverlayTrophies: false,
+          platform, projection, surface: "overlay", decorateOverlayTrophies: false, preserveHeaderActions: true,
           ...(steamDetails === undefined ? {} : { steamDetails }),
         }));
     }
@@ -1297,7 +1297,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     const projection = useSyncExternalStore(subscribeNativeRaPinning, read, read);
     const platform = useSyncExternalStore(subscribeNativeRaPinning, readPlatform, readPlatform);
     return projection === undefined || platform === undefined ? null : createElement(PlayStationTrophyBanner, {
-      platform, projection, steamDetails: readNativeAchievementHeroSteamDetails(runtime, appId),
+      platform, projection, preserveHeaderActions: true, steamDetails: readNativeAchievementHeroSteamDetails(runtime, appId),
     });
   }
 
@@ -2423,7 +2423,9 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         return originalSections;
       }
       if (isCurrentLibraryRootPage(appId)) nativeSteamPlayBarPage = undefined;
-      const shortcutDetails = rawDetails as NativeShortcutDetails | undefined;
+      const renderedDetails = rawDetails as NativeShortcutDetails | undefined;
+      const shortcutDetails = renderedDetails?.unAppID === undefined && isCurrentLibraryRootPage(appId)
+        ? runtime.appDetailsStore?.GetAppDetails?.(appId) as NativeShortcutDetails | undefined : renderedDetails;
       if (shortcutDetails?.unAppID !== appId) return originalSections;
       const viewer = currentSteamViewer();
       const trophySource = matchLocalTrophyProvider(shortcutDetails)

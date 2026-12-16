@@ -707,6 +707,7 @@ export const german = {
   psnProfileTrophies: "Verdiente Trophäen",
   psnProfilePs5: "PS5",
   psnProfileVita: "PS Vita",
+  psnChooseConsole: "Konsole auswählen",
   psnLinkedTitle: "Mit {title} verknüpft",
   psnGameTitle: "PlayStation-Spieltitel",
   psnFindSets: "Trophäensätze suchen",

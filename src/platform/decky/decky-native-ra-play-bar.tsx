@@ -195,12 +195,15 @@ export function installNativeRaPlayBarAchievementAction(
 
   const patch = afterPatch(playBar, "render", ([props], rendered: ReactNode) => {
     const appId = props.overview?.appid;
-    if (appId === undefined || props.details?.unAppID !== appId
+    const detailsAppId = props.details?.unAppID;
+    if (appId === undefined || (detailsAppId !== undefined && detailsAppId !== appId)
       || !isValidElement(rendered) || typeof rendered.type === "string" || typeof rendered.type === "symbol") return rendered;
-    const showAchievements = NativeIcon !== undefined && isEligible(appId) && !hasAchievementControl(rendered);
-    const showDiscMatch = canMatchDisc?.(appId) === true;
+    const detailsMatch = detailsAppId === appId;
+    const showAchievements = detailsMatch && NativeIcon !== undefined && isEligible(appId) && !hasAchievementControl(rendered);
+    const showDiscMatch = detailsMatch && canMatchDisc?.(appId) === true;
+    // The PSN callback already verifies the current shortcut and its PlayStation link or launch target.
     const showPsnMatch = readPsnMatch?.(appId) !== undefined;
-    const showXboxMatch = readXboxMatch?.(appId) !== undefined;
+    const showXboxMatch = detailsMatch && readXboxMatch?.(appId) !== undefined;
     if (!showAchievements && !showDiscMatch && !showPsnMatch && !showXboxMatch) return rendered;
     const NativeButton = rendered.type as ComponentType<NativeButtonProps & RefAttributes<HTMLDivElement>>;
 

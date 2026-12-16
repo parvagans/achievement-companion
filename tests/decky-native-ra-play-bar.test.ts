@@ -25,7 +25,7 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
 
   interface RowProps {
     overview: { appid: number };
-    details: { unAppID: number };
+    details?: { unAppID: number };
     hasNative?: boolean;
   }
   const NativePanel = (props: Record<string, unknown>) => {
@@ -107,6 +107,8 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
   assert.doesNotMatch(render(88), /Steam trophy/u);
   assert.doesNotMatch(render(88, 77), /Disc Match/u);
   assert.match(render(99), /Play.*aria-label="PlayStation Trophies".*data-ac-psn-symbol="true".*Manage/su);
+  assert.match(renderToStaticMarkup(playBar.render({ overview: { appid: 99 } }, null)), /aria-label="PlayStation Trophies"/u);
+  assert.doesNotMatch(render(99, 77), /PlayStation Trophies/u);
   assert.doesNotMatch(render(88), /PlayStation Trophies/u);
   const psnButton = buttons.find(button => button["aria-label"] === "PlayStation Trophies");
   const activatePsn = psnButton?.["onActivate"] as () => void;

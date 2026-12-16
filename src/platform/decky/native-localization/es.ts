@@ -707,6 +707,7 @@ export const spanish = {
   psnProfileTrophies: "Trofeos ganados",
   psnProfilePs5: "PS5",
   psnProfileVita: "PS Vita",
+  psnChooseConsole: "Elegir consola",
   psnLinkedTitle: "Vinculado a {title}",
   psnGameTitle: "Título del juego de PlayStation",
   psnFindSets: "Buscar listas de trofeos",

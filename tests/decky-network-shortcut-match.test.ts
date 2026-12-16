@@ -70,7 +70,9 @@ test("unrelated launches and lookalike names stick to their existing provider", 
 });
 
 test("existing intentional names work, while known launchers take precedence", () => {
-  assert.deepEqual(match({}, " PSN — Example "), { provider: "psn", title: "Example" });
+  for (const prefix of ["PSN", "PS3", "PS4", "PS5"]) {
+    assert.deepEqual(match({}, ` ${prefix} — Example `), { provider: "psn", title: "Example" });
+  }
   assert.deepEqual(match({}, "Xbox: Example"), { provider: "xbox-network", title: "Example" });
   assert.deepEqual(match({ strShortcutExe: "asobideck" }, "PS5 - Game"), { provider: "psn", title: "Game" });
   assert.deepEqual(match({ strShortcutExe: "asobideck" }, "Xbox: Game"), { provider: "psn", title: "Xbox: Game" });
