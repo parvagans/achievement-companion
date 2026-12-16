@@ -13,8 +13,10 @@ const ps3 = theme("ps3");
 const ps4 = theme("ps4");
 const ps5 = theme("ps5");
 const xboxNetwork = theme("xbox-network");
+const gog = theme("gog");
+const steam = theme("steam");
 const playStationGlass = `:is(${ps3}, ${ps4})`;
-const themedControls = `:is(${ps3}, ${ps4}, ${ps5}, ${xboxNetwork}, ${blades})`;
+const themedControls = `:is(${ps3}, ${ps4}, ${ps5}, ${xboxNetwork}, ${blades}, ${gog}, ${steam})`;
 const themedSearch = `${themedControls} input[type="text"]`;
 const softText = ':is([style*="--text-color: var(--color-text-body-subtitle)"], [style*="--text-color: var(--color-text-body-description)"])';
 

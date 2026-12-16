@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createElement, useEffect, type ReactNode } from "react";
+import * as React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { loadLocalComponent } from "./helpers/render-decky-component";
+
+const source = "src/platform/decky";
+const { exports: dates } = loadLocalComponent(`${source}/decky-native-achievement-dates.tsx`, {
+  "./decky-settings": { useDeckySettings: () => ({ nativeSteamLanguage: "de" }) },
+  "./decky-native-achievement-actions": {},
+});
+const { exports: theme } = loadLocalComponent(`${source}/decky-native-steam-achievement-theme.tsx`, {
+  "./assets/steam.svg": "steam.svg",
+  "./assets/unlocked-lock.svg": "unlocked-lock.svg",
+  "./decky-native-achievement-dates": dates,
+  react: { ...React, useLayoutEffect: useEffect },
+});
+
+const appId = 1583230;
+const newest = Date.parse("2026-08-31T12:06:00Z") / 1000;
+const hash = "d081048291a422432720ec71721d7e6b58add966";
+const row = (internal_key: number, name: string) => ({ internal_key, name, icon_achieved: hash });
+const schema = { groups: [
+  { id: 0, achievements: [row(100, "Base game unlock"), row(101, "Locked secret")] },
+  { id: 23, achievements: [row(200, "Newest earned DLC achievement"), row(200, "Duplicate"), row(201, "Older unlock without a date")] },
+  { id: 24, archived: true, achievements: [row(300, "Archived")] },
+  { id: 25, developeronly: true, achievements: [row(301, "Developer only")] },
+] };
+const progress = { achievements: {
+  100: { unlocked: true, unlock_time: newest - 86_400 },
+  101: { unlocked: false, unlock_time: newest + 1 },
+  200: { unlocked: true, unlock_time: newest },
+  201: { unlocked: true, unlock_time: 0 },
+  300: { unlocked: true, unlock_time: newest + 1 },
+  301: { unlocked: true, unlock_time: newest + 2 },
+} };
+
+test("Steam latest includes earned DLC, ignores unavailable rows and leaves counts and native groups intact", () => {
+  const snapshot = JSON.stringify(schema);
+  const state = theme.readNativeSteamHeroProgress(appId, schema, progress);
+  assert.deepEqual(state, {
+    earned: 3, total: 4, latest: { strName: "Newest earned DLC achievement",
+      strImage: `https://media.steampowered.com/steamcommunity/public/images/apps/${appId}/${hash}.jpg`, rtUnlocked: newest },
+  });
+  assert.equal(JSON.stringify(schema), snapshot);
+  assert.deepEqual(theme.readNativeSteamHeroProgress(appId, schema, { achievements: {} }), { earned: 0, total: 4, latest: undefined });
+  assert.equal(theme.readNativeSteamHeroProgress(appId, undefined, progress), undefined);
+});
+
+test("Steam uses the same latest unlock and regional date in the compact and expanded hero", () => {
+  const state = theme.readNativeSteamHeroProgress(appId, schema, progress);
+  for (const layout of ["compact", "expanded"]) {
+    const markup = renderToStaticMarkup(createElement(theme.SteamAchievementHeroContent, {
+      appId, progress: state, layout,
+      host: { title: "High on Life", artwork: "native.png", portrait: false, pane: { ownerDocument: {} } },
+      steamDetails: { portraitArtwork: "portrait.png" },
+      subscribeArtwork: () => () => {},
+    }) as ReactNode);
+    assert.match(markup, /data-ac-native-achievement-hero="steam"/u);
+    assert.match(markup, /value="3" max="4"/u);
+    assert.match(markup, /Newest earned DLC achievement/u);
+    assert.match(markup, /<time[^>]*dateTime="2026-08-31T12:06:00\.000Z"[^>]*>.*31\.08\.26,/u);
+    assert.match(markup, /ac-steam-achievement-title-art/u);
+    assert.doesNotMatch(markup, /Locked secret|Developer only/u);
+  }
+});

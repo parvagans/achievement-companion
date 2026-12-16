@@ -57,6 +57,8 @@ let nesCss = "";
 let snesCss = "";
 let bladesCss = "";
 let xboxNetworkCss = "";
+let steamCss = "";
+let gogCss = "";
 let nintendoCss = "";
 for (const locale of ["en", "pl", "de"] as const) {
   const local = {
@@ -190,18 +192,34 @@ for (const locale of ["en", "pl", "de"] as const) {
     "../../decky-native-achievement-dates": achievementDates,
   });
   xboxNetworkCss = xboxNetwork.NATIVE_XBOX_NETWORK_HERO_STYLE;
-  for (const platform of ["ps1", "ps2", "ps3", "ps4", "ps5", "blades", "xbox-network", "n64", "nes", "snes", "gba", "gamecube"]) for (const [index, input] of
-    (platform === "blades" ? bladesInputs : ["nes", "snes", "ps2", "ps3", "ps4", "ps5", "xbox-network"].includes(platform) ? earnedSubsetInputs : inputs).entries()) {
+  const { exports: steam } = loadLocalComponent(`${source}/decky-native-steam-achievement-theme.tsx`, {
+    "./native-localization": local,
+    "./assets/unlocked-lock.svg": unlockIcon,
+    "./assets/steam.svg": `data:image/svg+xml;base64,${readFileSync(resolve(source, "assets/steam.svg")).toString("base64")}`,
+    "./decky-native-achievement-dates": achievementDates,
+  });
+  const { exports: gog } = loadLocalComponent(`${source}/providers/gog/achievements-style.tsx`, {
+    "@decky/ui": {},
+    "../../native-localization": local,
+    "../../assets/unlocked-lock.svg": unlockIcon,
+    "../../assets/achievement-badge/gog.svg": asset("gog.svg"),
+    "../../decky-native-achievement-dates": achievementDates,
+  });
+  steamCss = steam.NATIVE_STEAM_HERO_STYLE;
+  gogCss = gog.NATIVE_GOG_HERO_STYLE;
+  for (const platform of ["ps1", "ps2", "ps3", "ps4", "ps5", "blades", "xbox-network", "n64", "nes", "snes", "gba", "gamecube", "steam", "gog"]) for (const [index, input] of
+    (platform === "blades" ? bladesInputs : ["nes", "snes", "ps2", "ps3", "ps4", "ps5", "xbox-network", "steam", "gog"].includes(platform) ? earnedSubsetInputs : inputs).entries()) {
     const layout = resolveNativeAchievementHeroLayout(input.width, input.height);
     const network = platform === "xbox-network";
+    const pc = platform === "steam" || platform === "gog";
     const xbox = platform === "blades" || network;
     const newNintendo = platform === "gba" || platform === "gamecube";
     const scopedRa = newNintendo || ["ps1", "ps2", "nes", "snes"].includes(platform);
     const retro = scopedRa || platform === "n64";
     const earned = (xbox ? [0, 3, 49] : [0, 25, 72])[index % 3]!;
-    expandedSets = index === 3 && !xbox;
+    expandedSets = index === 3 && !xbox && !pc;
     firstHook = true;
-    const title = network ? "Forza Horizon 5" : xbox ? "Gears of War" : platform === "ps1" ? "Spyro the Dragon" : platform === "ps2" ? "Ghost Recon 2" : platform === "ps3" ? "The Last of Us"
+    const title = platform === "steam" ? "High on Life" : platform === "gog" ? "DOOM (2016)" : network ? "Forza Horizon 5" : xbox ? "Gears of War" : platform === "ps1" ? "Spyro the Dragon" : platform === "ps2" ? "Ghost Recon 2" : platform === "ps3" ? "The Last of Us"
       : platform === "ps4" ? "Bloodborne" : platform === "ps5" ? "Astro Bot" : platform === "nes" ? "Super Mario Bros."
         : platform === "snes" ? "Super Mario World" : platform === "gba" ? "Metroid Fusion"
           : platform === "gamecube" ? "Super Mario Sunshine" : "The Legend of Zelda: Ocarina of Time";
@@ -210,7 +228,8 @@ for (const locale of ["en", "pl", "de"] as const) {
       id: i + 1, name: "Dodatkowy zestaw — ein langer Name für einen Zusatzinhalt", model: model(i % 3, 3),
       projection: { achievements: Array.from({ length: 3 }, (_, row) => ({ points: 2, isUnlocked: row < i % 3 })) },
     }));
-    const component = network ? xboxNetwork.XboxNetworkHeroContent : xbox ? blades.XeniaBladesHeroContent
+    const component = platform === "steam" ? steam.SteamAchievementHeroContent : platform === "gog" ? gog.GogHeroContent
+      : network ? xboxNetwork.XboxNetworkHeroContent : xbox ? blades.XeniaBladesHeroContent
       : platform === "ps1" ? ps1.NativePs1HeroContent : platform === "ps2" ? ps2.NativePs2HeroContent
       : platform === "n64" ? n64.NativeN64HeroContent : platform === "nes" ? nes.NativeNesHeroContent
         : platform === "snes" ? snes.NativeSnesHeroContent : newNintendo ? nintendo.NativeNintendoHeroContent : exports.PlayStationHeroContent;
@@ -219,7 +238,8 @@ for (const locale of ["en", "pl", "de"] as const) {
     const hero = createElement(component, {
       platform, layout,
       host: { title: index === 2 ? `${title} — ${"Długie zlokalizowane wydanie kompletne der Spielesammlung ".repeat(3)}` : title,
-        artwork: art, portrait: true, pane: {} },
+        artwork: art, portrait: true, pane: { ownerDocument: {} } },
+      appId: 1583230, progress: { earned, total: main.nTotal, latest: main.vecHighlight[0] }, subscribeArtwork: () => () => {},
       steamDetails: { totalMinutes: 122, recentMinutes: 31, portraitArtwork: art },
       projection: xbox ? xboxProjection : retro
         ? { mode: "hardcore", achievements: Array.from({ length: 72 }, (_, row) => ({ points: 5, isUnlocked: row < earned })) }
@@ -239,8 +259,8 @@ for (const locale of ["en", "pl", "de"] as const) {
       <div data-ac-native-achievement-hero-anchor data-ac-native-achievement-hero-visible>${markup}</div>
       <div class="native-header"><div style="--grid-area:capsule"><img src="${art}"></div>
         <div style="--grid-area:title"><h1>${title}</h1></div><div style="--grid-area:header">Stock summary</div></div>
-      <nav><button>Steam style toggle</button><button>Pin Achievements</button>${xbox ? "" : "<button>All sets</button>"}<input aria-label="Search"></nav>
-      ${xbox ? "" : '<div class="native-group">Base Game</div>'}
+      <nav><button>Steam style toggle</button><button>Pin Achievements</button>${xbox || platform === "gog" ? "" : "<button>All sets</button>"}<input aria-label="Search"></nav>
+      ${xbox || platform === "gog" ? "" : '<div class="native-group">Base Game</div>'}
       ${Array.from({ length: 20 }, (_, i) => `<div class="native-row" tabindex="0">Achievement ${i + 1}</div>`).join("")}
     </article>`);
   }
@@ -270,6 +290,8 @@ ${snesCss}
 ${nintendoCss}
 ${bladesCss}
 ${xboxNetworkCss}
+${steamCss}
+${gogCss}
 ${setCss}
 </style>${specimens.join("\n")}
 <div id="Main"><div id="overlay-frame" style="--gamepad-page-content-max-width: 90vw"><div><div id="overlay-scope">
@@ -311,6 +333,22 @@ for (const pane of document.querySelectorAll('[data-specimen]')) {
   const locale = id.split('/')[1];
   const percent = value => new Intl.NumberFormat(locale, { style:'percent', maximumFractionDigits:1 }).format(value);
   check(bar.nextElementSibling.textContent === percent(bar.position), 'localized hero percent');
+  if (id.startsWith('steam/') || id.startsWith('gog/')) {
+    const steam = id.startsWith('steam/');
+    const stamp = hero.querySelector('.ac-native-achievement-unlock-time');
+    const logo = steam ? hero.querySelector('.ac-steam-hero-symbol') : hero.querySelector('.ac-native-hero-wordmark img');
+    check(steam ? getComputedStyle(logo).maskImage !== 'none' : logo.alt === 'GOG' && logo.naturalWidth > 0,
+      'provider identity stays visible');
+    check(!hero.querySelector('.ac-native-hero-set-trigger'), 'native Steam sets remain in the native list');
+    check((stamp !== null) === (bar.value > 0), 'latest earned achievement appears in both layouts');
+    if (stamp) {
+      const bounds = stamp.getBoundingClientRect();
+      const latest = stamp.closest('.ac-native-hero-latest').getBoundingClientRect();
+      check(getComputedStyle(stamp.firstElementChild).maskImage !== 'none', 'localized date uses the unlock glyph');
+      check(bounds.width > 0 && bounds.right <= latest.right && bounds.bottom <= latest.bottom,
+        'regional timestamp fits in the latest unlock panel');
+    }
+  }
   if (id.startsWith('blades/')) {
     const score = hero.querySelector('.ac-xenia-score-unit');
     const number = score.firstElementChild, symbol = number.nextElementSibling;
