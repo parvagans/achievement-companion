@@ -10,6 +10,10 @@ export type NativeAchievementHeroSurface = "library" | "overlay";
 export const NATIVE_ACHIEVEMENT_HERO_HOST_CSS = `
 ${visibleHeroAnchor} + [${headerMarker}],
 ${visibleHeroAnchor} + [${NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS}] + [${headerMarker}] { display: none; }
+[data-ac-native-achievement-hero-anchor]:not([data-ac-native-achievement-hero-visible], [data-ac-native-achievement-hero-fallback]) { display: none; }
+`;
+
+export const NATIVE_ACHIEVEMENT_HERO_ACTIONS_CSS = `
 ${preservedHeader} {
   display: flex; justify-content: flex-end; align-items: center;
   min-block-size: 0; margin: 0; padding-block: .2em;
@@ -19,7 +23,6 @@ ${preservedHeader} > :has(:is(${interactive})) {
   min-block-size: 0; margin: 0; padding: 0;
 }
 ${preservedHeader} :not(:is(${interactive}), :has(:is(${interactive})), :is(${interactive}) *) { display: none; }
-[data-ac-native-achievement-hero-anchor]:not([data-ac-native-achievement-hero-visible], [data-ac-native-achievement-hero-fallback]) { display: none; }
 `;
 
 export interface NativeAchievementHeroHost {
