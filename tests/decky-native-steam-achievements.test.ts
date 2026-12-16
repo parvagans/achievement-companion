@@ -16,6 +16,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       pathToFileURL(resolve("src/platform/decky/assets/achievement-badge", name)).href, name,
     ]));
     logoUrls.set(pathToFileURL(resolve("src/platform/decky/assets/unlocked-lock.svg")).href, "unlocked-lock.svg");
+    logoUrls.set(pathToFileURL(resolve("src/platform/decky/assets/steam.svg")).href, "steam.svg");
     registerHooks({ load(url, context, next) {
       const logo = logoUrls.get(url);
       if (logo === undefined) return next(url, context);

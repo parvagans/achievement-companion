@@ -105,6 +105,22 @@ const { exports: { NATIVE_XENIA_HERO_STYLE } } = loadLocalComponent(
   },
 );
 
+const { exports: { NATIVE_STEAM_HERO_STYLE } } = loadLocalComponent(
+  "src/platform/decky/decky-native-steam-achievement-theme.tsx", {
+    "./assets/steam.svg": "steam.svg",
+    "./assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "./decky-native-achievement-dates": {},
+  },
+);
+const { exports: { NATIVE_GOG_HERO_STYLE } } = loadLocalComponent(
+  "src/platform/decky/providers/gog/achievements-style.tsx", {
+    "@decky/ui": {},
+    "../../assets/achievement-badge/gog.svg": "gog.svg",
+    "../../assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "../../decky-native-achievement-dates": {},
+  },
+);
+
 // Check the shipped CSS in Chromium. Steam's input and virtualizer are tested on-device.
 const output = resolve(".tmp/native-console-achievement-focus");
 mkdirSync(output, { recursive: true });
@@ -155,6 +171,8 @@ ${NATIVE_PS2_HERO_STYLE}
 ${playstationCss}
 ${NATIVE_XBOX_NETWORK_HERO_STYLE}
 ${NATIVE_XENIA_HERO_STYLE}
+${NATIVE_STEAM_HERO_STYLE}
+${NATIVE_GOG_HERO_STYLE}
 ${NATIVE_RA_ACHIEVEMENT_CONTROLS_CSS}
 ${NATIVE_RA_FILTER_FOCUS_CSS}
 /* Steam's native wrapped Flex regions in the toolbar fixture. */
@@ -407,6 +425,8 @@ for (const [theme, expectedOutline, expectedFill] of [
   ['ps5', 'rgb(216, 236, 255)', 'rgb(39, 59, 91)'],
   ['xbox-network', 'rgb(160, 239, 171)', 'rgb(35, 55, 42)'],
   ['blades', 'rgb(216, 245, 149)', 'rgb(52, 71, 46)'],
+  ['steam', 'rgb(166, 226, 252)', 'rgb(36, 61, 80)'],
+  ['gog', 'rgb(214, 188, 255)', 'rgb(58, 36, 91)'],
 ]) {
   page.dataset.acConsoleAchievementPage = theme;
   for (const [layout, width] of [['compact', 540], ['expanded', 1050]]) {

@@ -278,7 +278,7 @@ export function latestNativeHeroUnlock(models: readonly NativeSteamAchievements[
 }
 
 export function NativeAchievementHeroLatest({ row, label, renderDate }: {
-  readonly row: NativeSteamAchievement;
+  readonly row: Pick<NativeSteamAchievement, "strName" | "strImage" | "rtUnlocked">;
   readonly label: string;
   readonly renderDate?: (seconds: number) => ReactNode;
 }): ReactElement {
