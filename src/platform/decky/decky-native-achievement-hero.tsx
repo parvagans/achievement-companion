@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { observeNativeAchievementHeroHost, readNativeOverlayAchievementLayout, type NativeAchievementHeroHost,
+import { NATIVE_ACHIEVEMENT_HERO_ACTIONS_CSS, observeNativeAchievementHeroHost, readNativeOverlayAchievementLayout, type NativeAchievementHeroHost,
   type NativeAchievementHeroSurface } from "./decky-native-achievement-hero-host";
 import { observeNativeAchievementHeroLayout, type NativeAchievementHeroLayout } from "./decky-native-achievement-hero-layout";
 import { attachNativeConsoleAchievementPage, findNativeConsoleAchievementPane, type ConsoleAchievementStyle } from "./decky-native-console-achievement-backdrop";
@@ -237,7 +237,7 @@ export function AttachedNativeAchievementHero({ platform, style, surface = "libr
   const rarityCss = pane === undefined ? "" : readNativeAchievementRarityCss();
   return <div ref={anchor} data-ac-native-achievement-hero-anchor={platform} data-ac-native-achievement-hero-visible={content === null ? undefined : ""}
     data-ac-native-achievement-hero-fallback={content === null && fallback !== undefined ? "" : undefined}>
-    <style>{style}{NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS}{NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS}{NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS}{rarityCss}</style>
+    <style>{style}{preserveHeaderActions ? NATIVE_ACHIEVEMENT_HERO_ACTIONS_CSS : ""}{NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS}{NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS}{NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS}{rarityCss}</style>
     {content ?? fallback}
   </div>;
 }
