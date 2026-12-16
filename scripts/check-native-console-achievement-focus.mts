@@ -8,6 +8,7 @@ import { NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS } from "../src/platform/decky/deck
 import { NATIVE_CONSOLE_FOCUSED_ROW, NATIVE_CONSOLE_HIDDEN_RING } from "../src/platform/decky/decky-native-console-achievement-markers";
 import { NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS } from "../src/platform/decky/decky-native-playstation-list-style";
 import { NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS } from "../src/platform/decky/decky-native-achievement-hero";
+import { NATIVE_N64_ACHIEVEMENT_CONTROLS_CSS, n64AchievementControls } from "../src/platform/decky/decky-native-n64-achievement-controls";
 import { loadLocalComponent } from "../tests/helpers/render-decky-component";
 
 const { exports: { NATIVE_ACHIEVEMENT_HERO_SET_CSS } } = loadLocalComponent(
@@ -23,7 +24,7 @@ const { exports: { NATIVE_NINTENDO_HERO_STYLE } } = loadLocalComponent(
 );
 
 assert.doesNotMatch(NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS + NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS
-  + NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS + NATIVE_ACHIEVEMENT_HERO_SET_CSS, /:has\(/u);
+  + NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS + NATIVE_ACHIEVEMENT_HERO_SET_CSS + NATIVE_N64_ACHIEVEMENT_CONTROLS_CSS, /:has\(/u);
 
 // Check the shipped CSS in Chromium. Steam's input and virtualizer are tested on-device.
 const output = resolve(".tmp/native-console-achievement-focus");
@@ -67,6 +68,11 @@ ${NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS}
 ${rarityCss}
 ${NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS}
 ${NATIVE_NINTENDO_HERO_STYLE}
+${NATIVE_N64_ACHIEVEMENT_CONTROLS_CSS}
+/* Steam's native wrapped Flex regions in the toolbar fixture. */
+[${n64AchievementControls.toolbar}], [${n64AchievementControls.switches}], [${n64AchievementControls.filters}] {
+  display: flex; flex-wrap: wrap;
+}
 </style><div id="GamepadUI_Full_Root"><main>${rows}
 <div data-index="3"><div class="steam-achievement-group" style="--background: var(--color-greyneutral-4)"><span>Steam group heading</span></div></div>
 <div data-index="4"><div class="steam-pinned-row" data-rbd-draggable-id="pin"><div data-tableindex="3" tabindex="0">Pinned row</div></div></div>
@@ -76,6 +82,13 @@ ${NATIVE_NINTENDO_HERO_STYLE}
   <span><svg><path fill="currentColor" d="M0 0H10V10H0Z"/></svg></span>
   <div>Native set header fixture <div data-fixture-progress style="--percent: 0.425;"></div></div>
   <span><svg><path fill="currentColor" d="M0 0H10V10H0Z"/></svg></span>
+</div>
+<div ${n64AchievementControls.toolbar}>
+  <div ${n64AchievementControls.switches}>
+    <div>Show Global Stats <div id="n64-toggle" role="switch" aria-checked="true"><i></i><i></i></div></div>
+  </div>
+  <div ${n64AchievementControls.filters}><div role="combobox" tabindex="0">All Sets (3)</div></div>
+  <div ${n64AchievementControls.search}><div><input type="text" placeholder="Search"></div></div>
 </div>
 </main><div id="portal-ring"></div></div><pre id="result"></pre><script>
 const page = document.querySelector('main');
@@ -183,7 +196,10 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
     }
   }
   check((getComputedStyle(earned, '::before').maskImage !== 'none') === (theme === 'ps2'), theme + ': crystal mask isolation');
-  check((getComputedStyle(earned, '::before').clipPath !== 'none') === (theme === 'n64'), theme + ': controller-color facets');
+  if (theme === 'n64') {
+    check(getComputedStyle(earned, '::before').clipPath === 'none', 'N64: focused row has no corner decoration');
+    check(getComputedStyle(earned).boxShadow === 'rgb(141, 186, 255) 0px 0px 0px 2px inset', 'N64: single blue focus edge');
+  }
   check((getComputedStyle(earned, '::before').backgroundColor === 'rgb(255, 106, 112)') === (theme === 'snes'), theme + ': power light isolation');
   check((getComputedStyle(earned, '::before').backgroundColor === 'rgb(255, 66, 69)') === (theme === 'nes'), theme + ': NES power light isolation');
   check(getComputedStyle(earned, '::before').backgroundImage.startsWith('repeating-linear-gradient') === (theme === 'ps1'), theme + ': memory-card contacts isolation');
@@ -216,6 +232,21 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
 }
 check(surfaces.size === 11, 'eleven distinct painted surfaces');
 check(setSurfaces.size === 10 && setFills.size === 10 && !setFills.has('none'), 'distinct set surfaces and progress');
+const cartridgeToggle = page.querySelector('#n64-toggle');
+const cartridgeFilter = page.querySelector('[role="combobox"]');
+const cartridgeSearch = page.querySelector('input[type="text"]');
+for (const layout of ['compact', 'expanded']) {
+  page.dataset.acConsoleAchievementPage = 'n64';
+  page.dataset.acNativeAchievementLayout = layout;
+  check(paint(cartridgeToggle.firstElementChild).includes('rgb(120, 201, 137)'), 'N64: green enabled switch ' + layout);
+  check(paint(cartridgeFilter) !== 'none', 'N64: recessed filter trigger ' + layout);
+  check(color(cartridgeSearch.parentElement) === 'rgb(25, 27, 29)', 'N64: recessed search field ' + layout);
+  check(cartridgeSearch.getBoundingClientRect().right <= page.getBoundingClientRect().right, 'N64: search remains inside pane ' + layout);
+}
+cartridgeToggle.setAttribute('aria-checked', 'false');
+check(paint(cartridgeToggle.firstElementChild) === 'none', 'N64: off switch has no green fill');
+delete page.dataset.acConsoleAchievementPage;
+check(paint(cartridgeFilter) === 'none', 'N64: filters restore native styling when disabled');
 document.getElementById('result').textContent = JSON.stringify({ reduced, failures });
 </script>`);
 

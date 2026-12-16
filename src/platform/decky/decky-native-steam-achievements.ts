@@ -95,7 +95,7 @@ import { GogAchievementsStyle, GogOverlayStyleToggle, renderGogStyleToggle } fro
 import type { NativeAchievementHeroSteamDetails } from "./decky-native-achievement-hero";
 import { NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR, readNativeOverlayAchievementLayout } from "./decky-native-achievement-hero-host";
 import { NativePs2AchievementSummary, isNativePs2AchievementPlatform, renderPs2StyleToggle } from "./decky-native-ps2-achievements";
-import { NativeN64AchievementSummary, isNativeN64AchievementPlatform, renderN64StyleToggle } from "./decky-native-n64-achievements";
+import { NativeN64AchievementSummary, isNativeN64AchievementPlatform, n64AchievementStylePreference, renderN64StyleToggle } from "./decky-native-n64-achievements";
 import { NativeSnesAchievementSummary, isNativeSnesAchievementPlatform, renderSnesStyleToggle } from "./decky-native-snes-achievements";
 import { NativePs1AchievementSummary, isNativePs1AchievementPlatform, renderPs1StyleToggle } from "./decky-native-ps1-achievements";
 import { nativeNintendoAchievementThemes } from "./decky-native-nintendo-achievements";
@@ -630,11 +630,15 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   const localAchievementQueries = createSteamAchievementQueryProjection();
   let localViewer: string | undefined;
   let libraryQueryAppId: number | undefined;
+  interface VerifiedRaSets {
+    readonly sets: readonly NativeRaAchievementSet[];
+    readonly complete: boolean;
+  }
   let librarySets: {
     readonly base: NativeRetroAchievementsProjection;
     readonly viewer: string;
     readonly accountRevision: number;
-    sets: readonly NativeRaAchievementSet[];
+    result?: VerifiedRaSets;
   } | undefined;
   interface RunningLocalShortcut {
     readonly provider: LocalTrophyProvider;
@@ -653,6 +657,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       projection?: RunningLocalProjection;
     };
     projection?: NativeRetroAchievementsProjection;
+    subsets?: VerifiedRaSets;
     viewer?: string;
     accountRevision?: number;
   }
@@ -777,9 +782,9 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       const projection = running ?? getProjection(appId);
       if (!account?.hasApiKey || projection === undefined || !row.strID.startsWith("ra:")) return undefined;
       const achievementId = row.strID.slice(3);
-      const libraryChildren = running === undefined && isCurrentLibraryAchievementListPage(appId)
-        ? (readLibraryAchievementSets(projection) ?? []).map(set => set.projection) : [];
-      for (const owner of [projection, ...libraryChildren]) {
+      const sets = running !== undefined ? readRunningAchievementSets(projection)
+        : isCurrentLibraryAchievementListPage(appId) ? readLibraryAchievementSets(projection) : undefined;
+      for (const owner of [projection, ...(sets?.map(set => set.projection) ?? [])]) {
         const achievement = owner.achievements.find(candidate => candidate.achievementId === achievementId);
         if (achievement !== undefined && !isAchievementCompleteForPin(achievement, owner.mode)) {
           return { providerId: "retroachievements", accountId: account.username.toLowerCase(), gameId: owner.raGameId, achievementId, mode: owner.mode };
@@ -830,10 +835,11 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     return "xbox-network:" + (systems.length === 1 ? systems[0] : systems.slice().sort().join("+"));
   }
 
-  function raGlobalStatsSystem(projection: NativeRetroAchievementsProjection | undefined, library = false): string | null | undefined {
+  function raGlobalStatsSystem(projection: NativeRetroAchievementsProjection | undefined,
+    readSets: (base: NativeRetroAchievementsProjection) => readonly NativeRaAchievementSet[] | undefined): string | null | undefined {
     if (projection === undefined) return undefined;
     const available = hasNativeGlobalStats(modelForProjection(projection))
-      || (library && readLibraryAchievementSets(projection)?.some(set => hasNativeGlobalStats(modelForProjection(set.projection))));
+      || readSets(projection)?.some(set => hasNativeGlobalStats(set.model));
     if (!available) return null;
     const systemId = projection.platformId ?? nativeNintendoAchievementThemes.find(theme => theme.matches(projection))?.id;
     return "retroachievements:" + (systemId ?? projection.platformLabel ?? "other");
@@ -882,11 +888,20 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     return queryClient ??= findAchievementQueryClient();
   }
 
+  function hasN64Toolbar(projection: NativeRetroAchievementsProjection | undefined): boolean {
+    return projection !== undefined && isNativeN64AchievementPlatform(projection);
+  }
+
   function installNativeRaPinning(): void {
     if (nativeRaPinningPatched) return;
     try {
       const patch = installNativeRaAchievementPinning({
         isShortcut: (appId) => !disposed && isShortcutAppId(runtime, appId),
+        n64Toolbar: {
+          read: (appId, viewer) => hasN64Toolbar(readOwnRaProjection(appId, viewer)),
+          readTheme: n64AchievementStylePreference.read,
+          subscribe: n64AchievementStylePreference.subscribe,
+        },
         readSteamQueries: readOwnSteamAchievementQueries,
         readAccountRevision: () => getDeckyAccountRevision("retroachievements"),
         readPreparedLocalList: (appId, viewer) => isCurrentLocalAchievementList(appId, viewer)
@@ -896,7 +911,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
           if (isCurrentLocalAchievementList(appId, viewer) && activePage !== undefined && activePage.trophySource !== "retroachievements") {
             return localGlobalStatsSystem(appId, viewer, activePage.trophySource, readLocalLibraryModel(activePage));
           }
-          return raGlobalStatsSystem(readOwnRaProjection(appId, viewer), true);
+          return raGlobalStatsSystem(readOwnRaProjection(appId, viewer), readLibraryAchievementSets);
         },
         watchConsoleToolbar: (appId, viewer) => isCurrentOwnShortcutAchievementList(appId, viewer)
           && (activePage?.appId !== appId || activePage.trophySource === "retroachievements" || activePage.trophySource === "psn"),
@@ -1051,6 +1066,11 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     try {
       const patch = installNativeRaOverlayAchievementPinning({
         isShortcut: (appId) => !disposed && runningAchievements.has(appId),
+        n64Toolbar: {
+          read: (appId, viewer) => viewer === currentSteamViewer() && hasN64Toolbar(readRunningProjection(appId)),
+          readTheme: n64AchievementStylePreference.read,
+          subscribe: n64AchievementStylePreference.subscribe,
+        },
         readSteamQueries: readOwnSteamAchievementQueries,
         readAccountRevision: () => getDeckyAccountRevision("retroachievements"),
         readGlobalStatsSystem: (appId, viewer) => {
@@ -1059,7 +1079,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
           const session = runningAchievements.get(appId);
           if (session === undefined) return undefined;
           return session.local === undefined
-            ? raGlobalStatsSystem(readRunningProjection(appId))
+            ? raGlobalStatsSystem(readRunningProjection(appId), readRunningAchievementSets)
             : localGlobalStatsSystem(appId, viewer, session.local.provider, readRunningLocalModel(session));
         },
         readProjection: (appId, viewer) => viewer === runtime.friendStore?.currentUserSteamID?.ConvertTo64BitString?.()
@@ -1078,6 +1098,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
           const projection = readRunningProjection(appId);
           return projection === undefined ? undefined : resolveNativePinTarget(appId, row, projection);
         },
+        readSubsets: readRunningAchievementSets,
         subscribe: subscribeNativeRaPinning,
       }, (appId, viewer) => {
         if (isOwnNativeSteamGame(appId, viewer)) return readSteamAchievementHero(appId, viewer, "overlay");
@@ -1181,6 +1202,8 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       return session.local === undefined ? readRunningProjection(appId) : readRunningLocalProjection(session);
     };
     const projection = useSyncExternalStore(subscribeNativeRaPinning, readProjection, readProjection);
+    const readSets = () => projection === undefined || "model" in projection ? undefined : readRunningAchievementSetResult(projection);
+    const subsetResult = useSyncExternalStore(subscribeNativeRaPinning, readSets, readSets);
     const psnRowsAnchor = useRef<HTMLSpanElement>(null);
     const psnSurface = useRef<{ model: NativeSteamAchievements; isList: true; isPs5: boolean }>();
     psnSurface.current = isPsn && projection !== undefined && "model" in projection
@@ -1228,7 +1251,8 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     }
     const theme = findNativeRaConsoleTheme(projection);
     return theme === undefined ? null : createElement(theme.Summary, {
-      projection, model: modelForProjection(projection), surface: "overlay", steamDetails,
+      projection, model: modelForProjection(projection), surface: "overlay", steamDetails, subsets: subsetResult?.sets,
+      ...hasN64Toolbar(projection) && { setsPending: subsetResult?.complete !== true },
     });
   }
 
@@ -1244,11 +1268,12 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     const readProjection = () => readOwnRaProjection(appId, viewer);
     const current = useSyncExternalStore(subscribeNativeRaPinning, readProjection, readProjection);
     const theme = current === undefined ? undefined : findNativeRaConsoleTheme(current);
-    const readSets = () => current === undefined || theme === undefined ? undefined : readLibraryAchievementSets(current);
-    const subsets = useSyncExternalStore(subscribeNativeRaPinning, readSets, readSets);
+    const readSets = () => current === undefined || theme === undefined ? undefined : readLibraryAchievementSetResult(current);
+    const subsetResult = useSyncExternalStore(subscribeNativeRaPinning, readSets, readSets);
     if (current === undefined || theme === undefined) return null;
     return createElement(theme.Summary, {
-      projection: current, model: modelForProjection(current), subsets,
+      projection: current, model: modelForProjection(current), subsets: subsetResult?.sets,
+      ...hasN64Toolbar(current) && { setsPending: subsetResult?.complete !== true },
       steamDetails: readNativeAchievementHeroSteamDetails(runtime, appId),
     });
   }
@@ -1759,11 +1784,40 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     }
   }
 
-  function readLibraryAchievementSets(base: NativeRetroAchievementsProjection): readonly NativeRaAchievementSet[] | undefined {
+  async function loadVerifiedRaAchievementSets(base: NativeRetroAchievementsProjection,
+    isCurrent: () => boolean): Promise<VerifiedRaSets | undefined> {
+    const game = base.detailSnapshot?.game;
+    if (game === undefined || !isCurrent()) return undefined;
+    // Load only relationships that the RetroAchievements provider has verified.
+    const relationships = await readDeckyRetroAchievementsVerifiedSubsets(game);
+    const verifiedDetails = [];
+    const batchSize = 3;
+    for (let offset = 0; offset < relationships.length; offset += batchSize) {
+      if (!isCurrent()) return undefined;
+      const batch = await Promise.allSettled(relationships.slice(offset, offset + batchSize).map(async relationship => ({
+        relationship,
+        state: await loadDeckyGameDetailState("retroachievements", relationship.gameId, { entryPoint: "native-achievement-sets" }),
+      })));
+      for (const result of batch) {
+        if (result.status === "fulfilled" && result.value.state.data !== undefined) {
+          verifiedDetails.push({ relationship: result.value.relationship, snapshot: result.value.state.data });
+        }
+      }
+    }
+    if (!isCurrent()) return undefined;
+    const sets = buildNativeRaAchievementSets(base, verifiedDetails);
+    return { sets, complete: sets.length === relationships.length };
+  }
+
+  function readLibraryAchievementSetResult(base: NativeRetroAchievementsProjection): VerifiedRaSets | undefined {
     return librarySets?.base === base
       && librarySets.accountRevision === getDeckyAccountRevision("retroachievements")
       && librarySets.viewer === runtime.friendStore?.currentUserSteamID?.ConvertTo64BitString?.()
-      ? librarySets.sets : undefined;
+      ? librarySets.result : undefined;
+  }
+
+  function readLibraryAchievementSets(base: NativeRetroAchievementsProjection): readonly NativeRaAchievementSet[] | undefined {
+    return readLibraryAchievementSetResult(base)?.sets;
   }
 
   function loadLibraryAchievementSets(base: NativeRetroAchievementsProjection, viewer: string): void {
@@ -1777,7 +1831,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
 
     const accountRevision = getDeckyAccountRevision("retroachievements");
     if (librarySets?.base === base && librarySets.viewer === viewer && librarySets.accountRevision === accountRevision) return;
-    const request = { base, viewer, accountRevision, sets: [] as readonly NativeRaAchievementSet[] };
+    const request: NonNullable<typeof librarySets> = { base, viewer, accountRevision };
     librarySets = request;
     const isCurrent = () => !disposed && librarySets === request && !runningAchievements.has(appId)
       && activePage?.appId === appId && getProjection(appId) === base
@@ -1786,31 +1840,16 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     const isViewingGame = () => isCurrent() && (isCurrentLibraryRootPage(appId) || isCurrentLibraryAchievementListPage(appId));
 
     void (async () => {
-      // Only load relationships the RA provider has already verified.
-      const relationships = await readDeckyRetroAchievementsVerifiedSubsets(game);
-      const verifiedDetails = [];
-      const batchSize = 3;
-      for (let offset = 0; offset < relationships.length; offset += batchSize) {
-        if (!isViewingGame()) return;
-        const batch = await Promise.allSettled(relationships.slice(offset, offset + batchSize).map(async relationship => ({
-          relationship,
-          state: await loadDeckyGameDetailState("retroachievements", relationship.gameId, { entryPoint: "native-achievement-sets" }),
-        })));
-        for (const result of batch) {
-          if (result.status === "fulfilled" && result.value.state.data !== undefined) {
-            verifiedDetails.push({ relationship: result.value.relationship, snapshot: result.value.state.data });
-          }
-        }
-      }
-      if (!isViewingGame()) return;
-      const sets = buildNativeRaAchievementSets(base, verifiedDetails);
-      if (sets.length === 0) return;
-      if (await achievementQueries.publish(client, appId, viewer, modelForProjection(base), isCurrent, sets) && isCurrent()) {
-        request.sets = sets;
-        notifyRevision(appId);
-      }
+      const result = await loadVerifiedRaAchievementSets(base, isViewingGame);
+      if (result === undefined) return;
+      const published = result.sets.length > 0
+        ? await achievementQueries.publish(client, appId, viewer, modelForProjection(base), isCurrent, result.sets)
+        : result.complete && hasN64Toolbar(base);
+      if (!published || !isCurrent()) return;
+      request.result = result;
+      notifyRevision(appId);
     })().catch(() => undefined).finally(() => {
-      if (librarySets === request && request.sets.length === 0) librarySets = undefined;
+      if (librarySets === request && request.result === undefined) librarySets = undefined;
     });
   }
 
@@ -1821,6 +1860,15 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       ? session.projection : undefined;
   }
 
+  function readRunningAchievementSetResult(base: NativeRetroAchievementsProjection): VerifiedRaSets | undefined {
+    const appId = toAppId(base.appId);
+    return appId !== undefined && readRunningProjection(appId) === base ? runningAchievements.get(appId)?.subsets : undefined;
+  }
+
+  function readRunningAchievementSets(base: NativeRetroAchievementsProjection): readonly NativeRaAchievementSet[] | undefined {
+    return readRunningAchievementSetResult(base)?.sets;
+  }
+
   function clearRunningProjection(appId: number, session: RunningAchievements): void {
     const wasVisible = session.projection !== undefined || session.local?.projection !== undefined;
     if (session.local !== undefined) {
@@ -1829,6 +1877,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     }
     delete session.request;
     delete session.projection;
+    delete session.subsets;
     delete session.viewer;
     delete session.accountRevision;
     session.queries.clear();
@@ -1954,16 +2003,27 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       const observed = deckyRaPresence.runningGameId(String(appId));
       if (observed !== undefined && observed !== publishedGameId) return;
       queryClient ??= findAchievementQueryClient();
-      if (queryClient === undefined) return;
-      const published = await session.queries.publish(queryClient, appId, viewer, modelForProjection(projection), isCurrent);
-      if (published && isCurrent()) {
-        const firstMatch = session.projection === undefined && gameId === undefined;
-        session.projection = projection;
-        session.viewer = viewer;
-        session.accountRevision = account;
-        notifyRevision(appId);
-        if (firstMatch) corroborateDeckyRaPresenceLaunch(String(appId), publishedGameId);
-      }
+      const client = queryClient;
+      if (client === undefined) return;
+      const model = modelForProjection(projection);
+      const published = await session.queries.publish(client, appId, viewer, model, isCurrent);
+      if (!published || !isCurrent()) return;
+      const firstMatch = session.projection === undefined && gameId === undefined;
+      session.projection = projection;
+      session.viewer = viewer;
+      session.accountRevision = account;
+      notifyRevision(appId);
+      if (firstMatch) corroborateDeckyRaPresenceLaunch(String(appId), publishedGameId);
+
+      if (!hasN64Toolbar(projection)) return;
+      const isBaseCurrent = () => isCurrent() && session.projection === projection;
+      const result = await loadVerifiedRaAchievementSets(projection, isBaseCurrent);
+      if (result === undefined) return;
+      const setsPublished = result.sets.length > 0
+        ? await session.queries.publish(client, appId, viewer, model, isBaseCurrent, result.sets) : result.complete;
+      if (!setsPublished || !isBaseCurrent()) return;
+      session.subsets = result;
+      notifyRevision(appId);
     })().catch(() => undefined);
   }
 

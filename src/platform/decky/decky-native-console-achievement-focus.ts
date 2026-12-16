@@ -67,23 +67,14 @@ ${blades} {
 
 ${theme("n64")} {
   --ac-row-radius: 6px;
-  --ac-row-glass: #282d3c;
-  --ac-row-surface:
-    linear-gradient(139deg, transparent 77%, #45659a37 77.15%, #3e50774a 87%, #70768d22 87.15%, transparent 96%),
-    linear-gradient(179deg, #4d6084, #343d52 22%, #292d3b 65%, #232634);
-  --ac-row-edge:
-    inset 0 0 0 1px #78a5ef,
-    inset 0 5px 0 -3px #a8c9ff,
-    inset 0 -5px 0 -3px #253d72,
-    0 2px 6px #10141ea6;
-  --ac-row-reflection: linear-gradient(100deg, #a9cbff29, transparent 50%);
+  --ac-row-glass: #2a3749;
+  --ac-row-surface: linear-gradient(180deg, #34465d, #2a3646 58%, #262e39);
+  --ac-row-edge: inset 0 0 0 2px #8dbaff;
+  --ac-row-reflection: none;
 }
-${theme("n64")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #292a33bd; }
-${focusSelector(theme("n64"))}::before {
-  content: ""; position: absolute; z-index: -1; pointer-events: none;
-  right: 12px; bottom: 6px; width: 43px; height: 10px;
-  background: linear-gradient(90deg, #da9d39, #f8d36e 63%, #b98636);
-  clip-path: polygon(0 100%, 14% 14%, 28% 100%, 36% 100%, 50% 14%, 64% 100%, 72% 100%, 86% 14%, 100% 100%);
+${theme("n64")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) {
+  background-color: #25282a;
+  box-shadow: inset 0 1px #ffffff0f, inset 0 -1px #0005;
 }
 ${theme("nes")} {
   --ac-row-radius: 3px;

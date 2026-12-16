@@ -103,6 +103,10 @@ for (const locale of ["en", "pl", "de"] as const) {
     "./decky-native-achievement-hero-sets": sets,
     "./decky-native-ra-achievement-hero": raHero,
     "./assets/achievement-badge/nintendo-64.svg": asset("nintendo-64.svg"),
+    "./assets/achievement-badge/n64-controller.svg": asset("n64-controller.svg"),
+    "./assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "./decky-native-n64-achievement-dates": { NativeAchievementUnlockTime: () => null },
+    "./decky-native-n64-mastery-foil": { NATIVE_N64_MASTERY_FOIL_CSS: "", NativeN64MasteryFoil: () => null },
   });
   n64Css = n64.NATIVE_N64_HERO_STYLE;
   const { exports: nes } = loadLocalComponent(`${source}/decky-native-nes-achievements.tsx`, {

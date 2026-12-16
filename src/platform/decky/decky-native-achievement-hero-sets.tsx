@@ -44,11 +44,13 @@ export const NATIVE_ACHIEVEMENT_HERO_SET_CSS = `
 const isComplete = ({ model }: NativeSteamAchievementSet) => model.nTotal > 0 && model.nAchieved === model.nTotal;
 const setsPerPage = 4;
 
-export function NativeAchievementHeroSets({ sets, pane, readAward, kind = "trophy" }: {
+export function NativeAchievementHeroSets({ sets, pane, readAward, kind = "trophy", selectedId, onSelect }: {
   readonly sets: readonly NativeSteamAchievementSet[];
   readonly pane: HTMLElement;
   readonly readAward?: (set: NativeSteamAchievementSet) => { src: string; label: string } | undefined;
   readonly kind?: "trophy" | "achievement";
+  readonly selectedId?: number | undefined;
+  readonly onSelect?: (id: number) => void;
 }): ReactElement | null {
   const [expanded, setExpanded] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
@@ -77,6 +79,10 @@ export function NativeAchievementHeroSets({ sets, pane, readAward, kind = "troph
   const select = (id: number) => {
     cancel.current?.();
     setUnavailable(false);
+    if (onSelect !== undefined) {
+      onSelect(id);
+      return;
+    }
     cancel.current = focusNativeAchievementSet(pane, id, () => setUnavailable(true));
   };
   const labels = new Map<string, number>();
@@ -99,7 +105,8 @@ export function NativeAchievementHeroSets({ sets, pane, readAward, kind = "troph
         const label = [displayName, count, percent, complete ? t("completeTrophySet") : undefined, award?.label].filter(Boolean).join(", ");
         const onActivate = () => select(id);
         return <Focusable key={id} role="button" tabIndex={0} noFocusRing className="ac-native-hero-set" data-ac-trophy-set={id}
-          aria-label={label} onActivate={onActivate} onClick={onActivate} onOKActionDescription={t(isTrophy ? "showTrophySet" : "showAchievementSet")}>
+          aria-label={label} aria-pressed={onSelect === undefined ? undefined : selectedId === id}
+          onActivate={onActivate} onClick={onActivate} onOKActionDescription={t(isTrophy ? "showTrophySet" : "showAchievementSet")}>
           <span className="ac-native-hero-set-name"><strong>{displayName}</strong><span>
             {award !== undefined && <img src={award.src} alt="" title={award.label} />}
             {complete && <span aria-hidden="true">✓</span>}{count}{percent && <span>({percent})</span>}

@@ -28,7 +28,7 @@ ${badge} {
   inline-size: var(--ac-rarity-width, 6.35rem);
   min-block-size: 1.84rem;
   display: grid;
-  grid-template-columns: .95rem minmax(0, 1fr);
+  grid-template-columns: var(--ac-rarity-icon-width, .95rem) minmax(0, 1fr);
   align-items: center;
   gap: .37rem;
   padding: .18rem .52rem;
@@ -59,7 +59,7 @@ ${icon} {
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  inline-size: .95rem;
+  inline-size: var(--ac-rarity-icon-width, .95rem);
   block-size: .95rem;
 }
 ${icon} > svg { display: none; }
@@ -69,6 +69,7 @@ ${icon}::before {
   inline-size: 100%;
   block-size: 100%;
   background: var(--ac-rarity-glyph);
+  mask: var(--ac-rarity-icon-mask, none) center / contain no-repeat;
   clip-path: var(--ac-rarity-facet, none);
   pointer-events: none;
 }
@@ -126,14 +127,12 @@ ${theme("ps5")} {
     linear-gradient(125deg, transparent 29%, #6badff 31% 68%, transparent 71%) right center / 45% 74% no-repeat;
 }
 ${theme("n64")} {
-  --ac-rarity-accent: #d3e2f5;
+  --ac-rarity-accent: #e0e1dc;
   --ac-rarity-radius: 4px;
-  --ac-rarity-surface: linear-gradient(#344353, #212b3a 59%, #263246);
-  --ac-rarity-reflection: linear-gradient(#e0ebff1e, transparent 58%);
-  --ac-rarity-facet: polygon(16% 13%, 84% 13%, 84% 25%, 97% 25%, 97% 90%, 3% 90%, 3% 25%, 16% 25%);
-  --ac-rarity-glyph:
-    linear-gradient(#8d9eb7, #8d9eb7) center 55% / 54% 26% no-repeat,
-    linear-gradient(#edf2f7, #8796ad);
+  --ac-rarity-surface: linear-gradient(#34383b, #242729 68%, #212426);
+  --ac-rarity-reflection: linear-gradient(#f6f7ed14, transparent 52%);
+  --ac-rarity-icon-width: 1.2rem;
+  --ac-rarity-glyph: linear-gradient(currentColor, currentColor);
 }
 ${theme("gba")} {
   --ac-rarity-accent: #d9f3dd;

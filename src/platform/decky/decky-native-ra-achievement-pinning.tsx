@@ -15,6 +15,11 @@ import { getDeckyQamProviderPalette } from "./decky-qam-provider-palette";
 import { DeckyAchievementLoadingMark } from "./decky-achievement-loading-mark";
 import { qamStateStyles } from "./decky-qam-state-styles";
 import { readNativeGlobalStatsPreference, subscribeNativeGlobalStatsPreference, writeNativeGlobalStatsPreference } from "./decky-native-achievement-global-stats";
+import { N64_NATIVE_FILTER_FOCUS_CSS, n64AchievementControls, nativeN64AchievementSetFilter,
+  readNativeN64AchievementSetFilter } from "./decky-native-n64-achievement-controls";
+import { createN64AchievementDateDecorator } from "./decky-native-n64-achievement-dates";
+import { NativeN64AchievementSearch } from "./decky-native-n64-achievement-search";
+import { hasNativeAchievementJumpTarget } from "./decky-native-achievement-jump";
 
 const MY_ACHIEVEMENTS_PATH = "/library/app/:appid/achievements/my";
 const EMPTY_SETS: readonly NativeRaAchievementSet[] = [];
@@ -57,6 +62,11 @@ interface PinningOptions {
   // A system key enables the shared preference. Null means the provider has no rates.
   readGlobalStatsSystem?(appId: number, viewer: string): string | null | undefined;
   readSteamQueries?(appId: number, viewer: string): NativeSteamAchievementProgressSource | undefined;
+  n64Toolbar?: {
+    read(appId: number, viewer: string): boolean;
+    readTheme(): boolean;
+    subscribe(listener: () => void): () => void;
+  };
   watchConsoleToolbar?(appId: number, viewer: string): boolean;
   consoleStyles?: readonly {
     appliesTo(appId: number, viewer: string): boolean;
@@ -202,6 +212,8 @@ function updateGlobalStatsSlot(rendered: ReactNode, controls: ConsoleToolbarCont
 
 interface ConsoleToolbarControls {
   readonly hideStats: boolean;
+  readonly n64: "native" | "themed" | undefined;
+  readonly defaultN64SetToBase: boolean;
   readonly style: ReplaceGlobalStats | undefined;
   readonly extra: ReactElement | undefined;
   readonly globalStats: { readonly enabled: boolean; readonly setEnabled: (enabled: boolean) => void; readonly fallback: boolean } | undefined;
@@ -225,6 +237,45 @@ function SteamSpoilerGroups({ list, reveal }: { readonly list: ReactNode; readon
 }
 
 function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel: Element) => Element) {
+  const subscribeN64Toolbar = (listener: () => void) => {
+    const unsubscribe = options.subscribe(listener);
+    const unsubscribeStyle = options.n64Toolbar?.subscribe(listener);
+    return () => { unsubscribe(); unsubscribeStyle?.(); };
+  };
+  const decorateN64DateList = createN64AchievementDateDecorator();
+  const markN64FilterOptions = wrapNativeRenderer((rendered, props) => mapNativeChildren(rendered, node => {
+    if (!Object.hasOwn(node.props, "value") || typeof node.type !== "function" || !String(node.type).includes("onItemSelectionChange")) return node;
+    return cloneElement(node, { [n64AchievementControls.option]: props["acN64ControlStyle"] });
+  }));
+
+  function decorateN64Toolbar(rendered: ReactNode, appearance: "native" | "themed"): ReactNode {
+    if (!isValidElement<Record<string, unknown>>(rendered)) return rendered;
+    const children = rendered.props["children"];
+    if (!Array.isArray(children) || !isValidElement<Record<string, unknown>>(children[0]) || children[0].props["minWidth"] !== "max-content") return rendered;
+    const [left, ...controls] = children as [Element, ...ReactNode[]];
+    const wrap = appearance === "themed" ? { wrap: "wrap" } : {};
+    const switches = cloneElement(left, { ...wrap, [n64AchievementControls.switches]: "" });
+    const rest = controls.map(control => {
+      if (!isValidElement<Record<string, unknown>>(control)) return control;
+      const entry = control.props["children"];
+      if (isValidElement<Record<string, unknown>>(entry) && typeof entry.props["onTextChange"] === "function") {
+        return cloneElement(control, { [n64AchievementControls.search]: "", children: <NativeN64AchievementSearch entry={entry} /> });
+      }
+      if (control.type === "input") return cloneElement(control, { [n64AchievementControls.search]: "" });
+      if (control.props["direction"] !== "row") return control;
+      const filters = mapNativeChildren(entry as ReactNode, node => {
+        if (typeof node.type !== "function" || typeof node.props["setTypeFilter"] !== "function") return node;
+        const source = String(node.type);
+        return source.includes("#Achievements_Filter_AllAchievements") || source.includes("#Achievements_Filter_AllSets")
+          ? markN64FilterOptions(cloneElement(node, { acN64ControlStyle: appearance })) : node;
+      });
+      return cloneElement(control, { ...wrap, [n64AchievementControls.filters]: "", children: filters });
+    });
+    // Steam uses the native wrap prop to choose grid navigation when controls span two lines.
+    const toolbar = cloneElement(rendered, { ...wrap, [n64AchievementControls.toolbar]: "", children: [switches, ...rest] });
+    return appearance === "native" ? <><style>{N64_NATIVE_FILTER_FOCUS_CSS}</style>{toolbar}</> : toolbar;
+  }
+
   let localizer: SteamLocalizer | null | undefined;
   const wrapToolbar = wrapNativeRenderer((rendered, props) => {
     const controls = props["acToolbar"] as ConsoleToolbarControls;
@@ -232,7 +283,8 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
       const candidate = value as Partial<SteamLocalizer> | undefined;
       return typeof candidate?.Localize === "function" && typeof candidate.HasKey === "function" && candidate.HasKey(GLOBAL_STATS_TOKEN);
     }) as SteamLocalizer | undefined) ?? null;
-    return updateGlobalStatsSlot(rendered, controls, localizer?.Localize(GLOBAL_STATS_TOKEN));
+    const toolbar = updateGlobalStatsSlot(rendered, controls, localizer?.Localize(GLOBAL_STATS_TOKEN));
+    return controls.n64 === undefined ? toolbar : decorateN64Toolbar(toolbar, controls.n64);
   });
   const wrapSpoilerList = wrapNativeRenderer((rendered, props) => <SteamSpoilerGroups list={rendered} reveal={props["acRevealSpoilers"] === true} />);
   const wrapPanel = wrapNativeRenderer((rendered, props) => {
@@ -249,24 +301,29 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
       if (!value) setNativeRevealed(new Set());
       spoilers.setAll(value);
     }, nativeSteamText("showHiddenAchievements")) : undefined;
-    const list = mapNativeChildren(rendered, node => {
-      if (typeof node.type !== "function" || (typeof node.props["setTypeFilter"] !== "function" && spoilers === undefined)) return node;
+    let setFilter: ReturnType<typeof readNativeN64AchievementSetFilter>;
+    let list = mapNativeChildren(rendered, node => {
+      if (typeof node.type !== "function" || (typeof node.props["setTypeFilter"] !== "function" && spoilers === undefined && controls.n64 !== "themed")) return node;
       const source = String(node.type);
       if (typeof node.props["setTypeFilter"] === "function" && source.includes(GLOBAL_STATS_TOKEN) && source.includes("setShowGlobalRate")) {
+        if (controls.n64 === "themed") setFilter = readNativeN64AchievementSetFilter(node.props, controls.defaultN64SetToBase);
         return wrapToolbar(cloneElement(node, { acToolbar: { ...controls, extra: <>{controls.extra}{hidden}</> } }));
       }
-      return spoilers !== undefined && source.includes("revealedHiddenGroups") && source.includes("hintVirtualizeType")
-        ? wrapSpoilerList(cloneElement(node, { acRevealSpoilers: showSpoilers && spoilers.all })) : node;
+      if (!source.includes("revealedHiddenGroups") || !source.includes("hintVirtualizeType")) return node;
+      if (controls.n64 === "themed") return decorateN64DateList(node);
+      return spoilers !== undefined ? wrapSpoilerList(cloneElement(node, { acRevealSpoilers: showSpoilers && spoilers.all })) : node;
     });
-    if (context === undefined || !isValidElement<Record<string, unknown>>(list)) return list;
-    const manageStats = (controls.globalStats !== undefined || controls.hideStats)
-      && typeof context["showGlobalRate"] === "boolean" && typeof context["setShowGlobalRate"] === "function";
-    return cloneElement(list, { value: {
-      ...context,
-      ...(manageStats ? { showGlobalRate: controls.globalStats?.enabled ?? false,
-        setShowGlobalRate: controls.globalStats?.setEnabled ?? context["setShowGlobalRate"] } : {}),
-      ...(showSpoilers && spoilers.all ? { revealedAchievements: new Set([...Array.from(nativeRevealed as ReadonlySet<string>), ...spoilers.names]) } : {}),
-    } });
+    if (context !== undefined && isValidElement<Record<string, unknown>>(list)) {
+      const manageStats = (controls.globalStats !== undefined || controls.hideStats)
+        && typeof context["showGlobalRate"] === "boolean" && typeof context["setShowGlobalRate"] === "function";
+      list = cloneElement(list, { value: {
+        ...context,
+        ...(manageStats ? { showGlobalRate: controls.globalStats?.enabled ?? false,
+          setShowGlobalRate: controls.globalStats?.setEnabled ?? context["setShowGlobalRate"] } : {}),
+        ...(showSpoilers && spoilers.all ? { revealedAchievements: new Set([...Array.from(nativeRevealed as ReadonlySet<string>), ...spoilers.names]) } : {}),
+      } });
+    }
+    return <nativeN64AchievementSetFilter.Provider value={setFilter}>{list}</nativeN64AchievementSetFilter.Provider>;
   });
 
   function ConsolePanel({ panel, appId, viewer, extra, overlay }: {
@@ -282,6 +339,9 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
     const enabled = useSyncExternalStore(subscribeNativeGlobalStatsPreference, readEnabled, readEnabled);
     const readStyle = () => overlay ? undefined : options.consoleStyles?.find(option => option.appliesTo(appId, viewer))?.render;
     const style = useSyncExternalStore(options.subscribe, readStyle, readStyle);
+    const readN64 = () => options.n64Toolbar?.read(appId, viewer) === true
+      ? options.n64Toolbar.readTheme() ? "themed" : "native" : undefined;
+    const n64 = useSyncExternalStore(subscribeN64Toolbar, readN64, readN64);
     const client = options.readSteamQueries?.(appId, viewer);
     const subscribeQueries = useCallback((listener: () => void) => client?.getQueryCache().subscribe(({ query }) => {
       const key = query?.queryKey;
@@ -299,7 +359,8 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
     const spoilerNames = useMemo(() => readNativeSteamSpoilerNames(schema, progress), [schema, progress]);
     const [showAllSpoilers, setShowAllSpoilers] = useState(false);
     const controls: ConsoleToolbarControls = {
-      hideStats: system === null, style, extra,
+      hideStats: system === null, style, extra, n64,
+      defaultN64SetToBase: n64 === "themed" && panel.props["overlayPinned"] !== true && (overlay || !hasNativeAchievementJumpTarget(appId)),
       globalStats: typeof system !== "string" ? undefined : {
         enabled, fallback: system !== "steam" || steamHasRates,
         setEnabled: next => {
@@ -318,6 +379,7 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
     if (typeof appid !== "number" || typeof targetsteamid !== "string"
       || (extra === undefined && options.readGlobalStatsSystem?.(appid, targetsteamid) === undefined
         && options.readSteamQueries?.(appid, targetsteamid) === undefined
+        && options.n64Toolbar?.read(appid, targetsteamid) !== true
         && !options.watchConsoleToolbar?.(appid, targetsteamid)
         && (overlay || !options.consoleStyles?.some(option => option.appliesTo(appid, targetsteamid))))) {
       return wrapPinPanel(panel);

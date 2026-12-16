@@ -148,13 +148,14 @@ ${theme("ps5")} {
     linear-gradient(168deg, #181d29, #0d0f17 47%, #08090d 91%);
 }
 ${theme("n64")} {
-  --ac-console-header-color: #1b1b22;
-  --ac-console-backdrop-color: #18191f;
+  --ac-console-header-color: #202225;
+  --ac-console-backdrop-color: #1b1d1f;
   --ac-console-backdrop-image:
-    linear-gradient(126deg, transparent 73%, #55658028 73.1% 83%, #33374631 83.1% 90%, transparent 90.15%),
-    linear-gradient(147deg, #908c7015 0 15%, transparent 15.15% 92%, #57607826 92.15%),
-    radial-gradient(ellipse at 86% 9%, #3b3c49, transparent 61%),
-    linear-gradient(155deg, #2c2d36, #1a1b22 60%, #15161b);
+    radial-gradient(ellipse at 50% 0%, #42474752, transparent 55%),
+    linear-gradient(180deg, #2c2f31, #1f2123 37%, #181a1c);
+}
+[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="n64"]${overlay} {
+  --ac-console-backdrop-image: linear-gradient(180deg, #242729, #1b1d1f 65%);
 }
 ${theme("snes")} {
   --ac-console-header-color: #1d1a22;
