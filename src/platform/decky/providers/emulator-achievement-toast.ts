@@ -106,6 +106,21 @@ export function trackEmulatorUnlocks<T extends EmulatorUnlock>(startedAt: number
   };
 }
 
+function findBrowserViewToastAnchor(document: Document): HTMLElement | undefined {
+  type ToastFiber = { readonly return?: ToastFiber; readonly type?: unknown; readonly memoizedProps?: {
+    readonly browser?: { readonly SetBounds?: unknown };
+  } };
+  const candidates = Array.from(document.querySelectorAll<HTMLElement>('div[style*="margin:"]')).filter(element => {
+    const key = Object.keys(element).find(name => name.startsWith("__reactFiber$"));
+    if (key === undefined) return false;
+    const view = (element as unknown as Record<string, ToastFiber | undefined>)[key]?.return;
+    if (typeof view?.memoizedProps?.browser?.SetBounds !== "function" || typeof view.return?.type !== "function") return false;
+    const source = String(view.return.type);
+    return source.includes("notificationtoasts") && source.includes("GetBrowserView") && source.includes("GetRenderElement");
+  });
+  return candidates.length === 1 ? candidates[0] : undefined;
+}
+
 export function placeEmulatorToast(rules: string): (() => void) | undefined {
   const runtime = globalThis as {
     DFL?: { findModule?: (match: (value: { GamepadToastPlaceholder?: unknown } | undefined) => boolean)
@@ -115,10 +130,11 @@ export function placeEmulatorToast(rules: string): (() => void) | undefined {
   const mainDocument = runtime.SteamUIStore?.m_WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow?.document;
   if (!mainDocument?.head) return undefined;
   const toastClasses = runtime.DFL?.findModule?.(value => typeof value?.GamepadToastPlaceholder === "string");
-  if (typeof toastClasses?.GamepadToastPlaceholder !== "string") return undefined;
-  const candidates = mainDocument.getElementsByClassName(toastClasses.GamepadToastPlaceholder);
-  if (candidates.length !== 1) return undefined;
-  const anchor = candidates[0]!;
+  const legacyAnchor = typeof toastClasses?.GamepadToastPlaceholder === "string"
+    ? mainDocument.getElementsByClassName(toastClasses.GamepadToastPlaceholder) : undefined;
+  // The newer Steam notification browser view no longer exports its placeholder class.
+  const anchor = legacyAnchor?.length === 1 ? legacyAnchor[0] : findBrowserViewToastAnchor(mainDocument);
+  if (anchor === undefined) return undefined;
   const owner = String(++placementSequence);
   const marker = "data-ac-emulator-toast-anchor";
   const style = mainDocument.createElement("style");
