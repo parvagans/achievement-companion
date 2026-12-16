@@ -83,7 +83,7 @@ export function matchDeckyNetworkShortcut(
   const provider = providers.values().next().value
     ?? steamInstallProvider(details.strShortcutExe) ?? steamInstallProvider(details.strShortcutStartDir);
   const name = title.trim();
-  const prefix = /^(PlayStation|PSN|PS5|Xbox)\s*[-:–—]\s*(\S.*)$/iu.exec(name);
+  const prefix = /^(PlayStation|PSN|PS[345]|Xbox)\s*[-:–—]\s*(\S.*)$/iu.exec(name);
   const explicit = prefix === null ? undefined
     : { provider: /^xbox$/iu.test(prefix[1]!) ? "xbox-network" as const : "psn" as const, title: prefix[2]! };
   if (provider === undefined || provider === explicit?.provider) return explicit;

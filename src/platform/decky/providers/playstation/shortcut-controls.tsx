@@ -1,4 +1,4 @@
-import { readPsnTrophyStyle } from "../../../../providers/playstation/model";
+import { getPsnTitleLinkPlatforms, readPsnTrophyStyle } from "../../../../providers/playstation/model";
 import { toaster } from "@decky/api";
 import { ButtonItem, PanelSection, PanelSectionRow, ScrollPanel } from "@decky/ui";
 import { useEffect, useState, type ReactElement } from "react";
@@ -13,7 +13,7 @@ import { signInToPlayStation } from "./browser-sign-in";
 import {
   disconnectPsnAccount, loadPsnAccountStatus, psnNeedsReconnect, readPsnAccount,
   readHiddenPsnTitles, setPsnTitleHidden, readPsnBinding, readPreviousPsnTitle, reloadPsnProgress, removePsnBinding, savePsnBinding, searchPsnTitles,
-  subscribePsnAccount, type PsnShortcut, type PsnTitle,
+  setPsnBindingPlatform, subscribePsnAccount, type PsnShortcut, type PsnTitle,
 } from "./library";
 
 const matchScrollProps = {
@@ -108,6 +108,11 @@ function PsnAccountField({ viewer, closeAccountDialog, restoreLauncher }: PsnAcc
   </div>;
 }
 
+function psnConsoleOptions(title: PsnTitle): readonly string[] {
+  const platforms = getPsnTitleLinkPlatforms(title);
+  return platforms.length > 1 && platforms.some(selectedPlatform => readPsnTrophyStyle({ ...title, selectedPlatform })) ? platforms : [];
+}
+
 function PsnTitleMatchDialog({ shortcut, isCurrent, close }: {
   readonly shortcut: PsnShortcut;
   readonly isCurrent: () => boolean;
@@ -119,6 +124,19 @@ function PsnTitleMatchDialog({ shortcut, isCurrent, close }: {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string>();
   const account = readPsnAccount(shortcut.viewer);
+  const consoles = binding === undefined ? [] : psnConsoleOptions(binding);
+
+  function chooseConsole(platform: string): void {
+    if (!platform || busy || binding === undefined || !isCurrent()) return;
+    const updated = setPsnBindingPlatform(shortcut, binding, platform, isCurrent);
+    if (updated === undefined) {
+      setMessage(t("psnLinkFailed"));
+      return;
+    }
+    setBinding(updated);
+    setResults([]);
+    setMessage(undefined);
+  }
 
   async function search() {
     if (busy || !isCurrent()) return;
@@ -175,6 +193,12 @@ function PsnTitleMatchDialog({ shortcut, isCurrent, close }: {
       </PanelSectionRow>
       {binding && <>
         <PanelSectionRow><div>{t("psnLinkedTitle", { title: binding.title })}</div></PanelSectionRow>
+        {consoles.length > 0 && <PanelSectionRow>
+          <DeckySettingsDropdown label={t("qamGamesPlatform")} value={binding.selectedPlatform ?? ""}
+            options={binding.selectedPlatform === undefined ? ["", ...consoles] : consoles}
+            formatOption={platform => platform === "" ? t("psnChooseConsole") : platform === "PSVITA" ? t("psnProfileVita") : platform}
+            disabled={busy || account === undefined} onChange={chooseConsole} />
+        </PanelSectionRow>}
         <PanelSectionRow>
           <ButtonItem layout="below" disabled={busy} description={t("psnRefreshHelp")} onClick={() => void save()}>
             {t("psnRefresh")}
@@ -197,14 +221,16 @@ function PsnTitleMatchDialog({ shortcut, isCurrent, close }: {
           {t("psnFindSets")}
         </ButtonItem>
       </PanelSectionRow>
-      {results.flatMap(set => (set.platforms.length > 1
-        && set.platforms.some(selectedPlatform => readPsnTrophyStyle({ ...set, selectedPlatform }) !== undefined)
-        ? set.platforms : [undefined]).map(platform => <PanelSectionRow key={`${set.npwr}:${set.service}:${platform ?? ""}`}>
-        <ButtonItem layout="below" disabled={busy} description={[...(platform ? [platform] : set.platforms), set.npwr].join(" · ")}
-          onClick={() => void save(platform === undefined ? set : { ...set, selectedPlatform: platform })}>
-          {platform === undefined ? set.title : `${set.title} (${platform})`}
-        </ButtonItem>
-      </PanelSectionRow>))}
+      {results.flatMap(set => {
+        const options = psnConsoleOptions(set);
+        const platforms = options.length > 0 ? options : [undefined];
+        return platforms.map(platform => <PanelSectionRow key={`${set.npwr}:${set.service}:${platform ?? ""}`}>
+          <ButtonItem layout="below" disabled={busy} description={[...(platform ? [platform] : set.platforms), set.npwr].join(" · ")}
+            onClick={() => void save(platform === undefined ? set : { ...set, selectedPlatform: platform })}>
+            {platform === undefined ? set.title : `${set.title} (${platform})`}
+          </ButtonItem>
+        </PanelSectionRow>);
+      })}
       {(busy || message) && <PanelSectionRow><div role="status">{busy ? t("psnChecking") : message}</div></PanelSectionRow>}
       {binding && <PanelSectionRow><ButtonItem layout="below" disabled={busy} onClick={unlink}>{t("psnUnlink")}</ButtonItem></PanelSectionRow>}
     </PanelSection>

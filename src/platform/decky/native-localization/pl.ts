@@ -661,6 +661,7 @@ export const polish = {
   psnProfileTrophies: "Zdobyte trofea",
   psnProfilePs5: "PS5",
   psnProfileVita: "PS Vita",
+  psnChooseConsole: "Wybierz konsolę",
   psnLinkedTitle: "Połączono z grą {title}",
   psnGameTitle: "Tytuł gry PlayStation",
   psnFindSets: "Znajdź zestawy trofeów",

@@ -27,11 +27,18 @@ export interface PsnTitle {
   readonly selectedPlatform?: string;
 }
 
+const legacyPlatformChoices = ["PS3", "PS4"] as const;
+
+export function getPsnTitleLinkPlatforms({ platforms, service }: Pick<PsnTitle, "platforms" | "service">): readonly string[] {
+  return platforms.length === 0 && service === "trophy" ? legacyPlatformChoices : [...new Set(platforms)];
+}
+
 export type PsnTrophyStyle = "ps3" | "ps4" | "ps5";
 
 export function readPsnTrophyStyle(title: PsnTitle | undefined): PsnTrophyStyle | undefined {
   if (title === undefined) return undefined;
-  const platform = title.selectedPlatform ?? (title.platforms.length === 1 ? title.platforms[0] : undefined);
+  const first = title.platforms[0];
+  const platform = title.selectedPlatform ?? (title.platforms.every(candidate => candidate === first) ? first : undefined);
   if (platform === "PS3") return "ps3";
   if (platform === "PS4") return "ps4";
   if (platform === "PS5" && title.service === "trophy2") return "ps5";
@@ -59,12 +66,14 @@ export function isPsnAccount(account: unknown): account is PsnAccount {
 
 export function isPsnTitle(input: unknown): input is PsnTitle {
   const title = readPsnRecord(input);
-  return title !== undefined && isPsnTitleId(title["npwr"])
-    && (title["service"] === "trophy" || title["service"] === "trophy2")
-    && typeof title["title"] === "string" && title["title"].trim() !== ""
-    && Array.isArray(title["platforms"]) && title["platforms"].every(platform => typeof platform === "string")
-    && (title["selectedPlatform"] === undefined || (typeof title["selectedPlatform"] === "string"
-      && title["platforms"].includes(title["selectedPlatform"])));
+  if (title === undefined || !isPsnTitleId(title["npwr"])
+    || (title["service"] !== "trophy" && title["service"] !== "trophy2")
+    || typeof title["title"] !== "string" || title["title"].trim() === ""
+    || !Array.isArray(title["platforms"]) || !title["platforms"].every(platform => typeof platform === "string")) return false;
+  const selected = title["selectedPlatform"];
+  return selected === undefined || (typeof selected === "string" && getPsnTitleLinkPlatforms({
+    platforms: title["platforms"], service: title["service"],
+  }).includes(selected));
 }
 
 export function readPsnArtworkUrl(input: unknown): string {

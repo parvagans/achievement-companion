@@ -1285,7 +1285,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       },
     });
     const cloudTitle = { service: "trophy2", npwr: "NPWR00321_00", title: "Cloud Game", platforms: ["PS5"] };
-    const { finishPsnBrowserSignIn, savePsnBinding, reloadPsnProgress, removePsnBinding } = await import("./src/platform/decky/providers/playstation/library.ts");
+    const { finishPsnBrowserSignIn, readPsnBinding, savePsnBinding, setPsnBindingPlatform, reloadPsnProgress, removePsnBinding } = await import("./src/platform/decky/providers/playstation/library.ts");
     const cleanupCloud = ensureDeckyNativeSteamAchievementsRegistered();
     const now = Date.now;
     try {
@@ -1307,6 +1307,21 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
           earned: [{ trophyId: 0, earned: cloudEarned, earnedDateTime: "2026-03-30T12:00:00Z", trophyEarnedRate: "52.4" }],
         } };
       };
+      const signedOutAsobiId = shortcutId + 85;
+      const signedOutAsobi = { ...shortcut, appid: signedOutAsobiId, display_name: "Unlinked Asobi title" };
+      const signedOutDetails = { unAppID: signedOutAsobiId, strShortcutExe: '"/home/deck/Steam/steamapps/common/Asobi/asobideck"' };
+      overviews.set(signedOutAsobiId, signedOutAsobi);
+      appDetails.set(signedOutAsobiId, signedOutDetails);
+      const signedOutPage = new LibraryPage();
+      signedOutPage._reactInternals = { child: { type: nativePlayBarRenderer } };
+      window.location.pathname = "/library/app/" + signedOutAsobiId;
+      queuedProjectionLoads.push(() => ({ status: "unmatched" }));
+      signedOutPage.GetSections(signedOutAsobi, undefined);
+      await new Promise(resolve => setTimeout(resolve, 110));
+      assert.equal(readPlayBarPsnMatch(signedOutAsobiId)?.appId, signedOutAsobiId,
+        "recognized Asobi shortcuts can open PSN linking before sign-in and before their details render");
+      assert.equal(readPlayBarXboxMatch(signedOutAsobiId), undefined);
+      window.location.pathname = "/library/app/" + cloudId;
       assert.equal(await finishPsnBrowserSignIn(cloudViewer, "state", "one-time-code"), "ok");
       const currentShortcut = readPsnShortcutContext();
       const linked = await savePsnBinding(currentShortcut, cloudTitle, () => true);
@@ -1398,6 +1413,55 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       assert.equal(queryClient.getQueryData(cloudSchema), undefined, "unlinking during play removes the overlay trophy list");
 
       lifetimeListener({ unAppID: cloudId, bRunning: false });
+
+      const asobiCases = [
+        { platforms: ["PS3"], style: "ps3" },
+        { platforms: ["PS4"], style: "ps4" },
+        { platforms: [], style: undefined, recoveryPlatform: "PS3" },
+        { platforms: ["PS3", "PS4", "PSVITA"], style: undefined, recoveryPlatform: "PS4" },
+        { platforms: ["PS3", "PS4", "PSVITA"], selectedPlatform: "PS3", style: "ps3" },
+        { platforms: ["PS3", "PS4", "PSVITA"], selectedPlatform: "PS4", style: "ps4" },
+      ];
+      for (const [index, { style, recoveryPlatform, ...platform }] of asobiCases.entries()) {
+        const appId = shortcutId + 70 + index;
+        const overview = { ...shortcut, appid: appId, display_name: "Asobi trophy shortcut " + index };
+        const details = { unAppID: appId, strShortcutExe: '"/home/deck/Steam/steamapps/common/Asobi/asobideck"', achievements: { nTotal: 0 } };
+        overviews.set(appId, overview);
+        appDetails.set(appId, details);
+        window.location.pathname = "/library/app/" + appId;
+        const page = new LibraryPage();
+        page.GetSections(overview, details);
+        const asobiShortcut = readPlayBarPsnMatch(appId);
+        assert.equal(asobiShortcut?.appId, appId, "the Asobi game exposes the PSN link action");
+        const title = { ...cloudTitle, ...platform, service: "trophy" };
+        assert.equal((await savePsnBinding(asobiShortcut, title, () => true)).model.nTotal, 1);
+        window.location.pathname += "/achievements/my/individual";
+        page.GetSections(overview, details);
+        const consoleHero = /data-ac-native-achievement-hero-anchor="(ps[345])"/u;
+        assert.equal(consoleHero.exec(renderNativeMyAchievements(appId, cloudViewer))?.[1], style,
+          "the library style uses the saved or unambiguous platform");
+
+        window.location.pathname = "/routes/apprunning";
+        lifetimeListener({ unAppID: appId, bRunning: true });
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(detailsStore.GetAppDetails(appId).achievements.nTotal, 1, "the Asobi shortcut exposes the overlay trophy page");
+        assert.equal(consoleHero.exec(renderOverlayAchievements(appId, cloudViewer))?.[1], style,
+          "the overlay style uses the same platform as the library");
+        if (recoveryPlatform !== undefined) {
+          const previousBinding = readPsnBinding(appId, cloudViewer);
+          assert.ok(previousBinding);
+          assert.equal(setPsnBindingPlatform(asobiShortcut, previousBinding, recoveryPlatform, () => true)?.selectedPlatform, recoveryPlatform);
+          await new Promise(resolve => setImmediate(resolve));
+          assert.equal(consoleHero.exec(renderOverlayAchievements(appId, cloudViewer))?.[1], recoveryPlatform.toLowerCase(),
+            "setting the console on an existing link enables its style in the running overlay");
+          window.location.pathname = "/library/app/" + appId + "/achievements/my/individual";
+          page.GetSections(overview, details);
+          assert.equal(consoleHero.exec(renderNativeMyAchievements(appId, cloudViewer))?.[1], recoveryPlatform.toLowerCase(),
+            "the same link enables the matching library style");
+        }
+        lifetimeListener({ unAppID: appId, bRunning: false });
+      }
+
       window.location.pathname = "/library/app/" + cloudId;
       const { loadXboxNetworkAccountStatus, linkXboxNetworkTitle, disconnectXboxNetworkAccount } =
         await import("./src/platform/decky/providers/xbox-network/library.ts");

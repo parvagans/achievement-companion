@@ -77,6 +77,7 @@ test("the hero only replaces the verified passive native header and reuses the a
   assert.equal(readNativeAchievementHeroHost(anchor, pane, "overlay")?.artwork, "image.png");
   header.querySelector = () => ({ interactive: true });
   assert.equal(readNativeAchievementHeroHost(anchor, pane, "overlay"), undefined);
+  assert.equal(readNativeAchievementHeroHost(anchor, pane, "overlay", true)?.preservesActions, true);
 });
 
 test("the overlay resolves its achievement list from Hidden in either a scrolling or fixed toolbar", () => {

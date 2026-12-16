@@ -66,6 +66,7 @@ test("PSN projects ID zero, DLC, timestamps, rarity, and concealed trophies", ()
   assert.equal(psn.psnQueryAdapter.key(project.model.vecHighlight[0]), 1);
   assert.equal(psn.projectPsnTrophies({ ...data, earned: data.earned.slice(0, 2) }, title), undefined);
   assert.equal(psn.projectPsnTrophies(data, { ...title, platforms: ["PS5", "PC"] }).isPs5, false);
+  assert.equal(psn.projectPsnTrophies(data, { ...title, platforms: ["PS5", "PS5"] }).isPs5, true);
   assert.equal(psn.projectPsnTrophies(data, { ...title, platforms: ["PS5", "PC"], selectedPlatform: "PS5" }).isPs5, true);
 });
 
@@ -140,6 +141,37 @@ test("PSN keeps cached progress across restart, expiry and offline startup", asy
   assert.equal(recovered, 1, "an unavailable result must not throttle reconnect");
   assert.equal(projection.model.nAchieved, 2);
   assert.equal(load().readSavedPsnProgress(shortcut.appId, viewer).model.nAchieved, 2);
+});
+
+test("PSN corrects a shared or unidentified legacy console locally and retains saved trophies", async () => {
+  const { psn, load, exchange } = setup();
+  await psn.finishPsnBrowserSignIn(viewer, "state", "one-time");
+  const shared = { ...title, service: "trophy", platforms: ["PS3", "PS4", "PSVITA"] };
+  const unidentified = { ...title, npwr: "NPWR00013_00", service: "trophy", platforms: [] };
+  const otherShortcut = { ...shortcut, appId: shortcut.appId + 1 };
+  await psn.savePsnBinding(shortcut, shared, () => true);
+  await psn.savePsnBinding(otherShortcut, unidentified, () => true);
+  let requests = 0;
+  exchange.backend = () => { requests++; return { status: "unavailable" }; };
+  const seen: [number, boolean][] = [];
+  const unsubscribe = psn.subscribePsnBinding((appId: number, progressOnly: boolean) => seen.push([appId, progressOnly]));
+  const original = psn.readPsnBinding(shortcut.appId, viewer);
+  const noPlatform = psn.readPsnBinding(otherShortcut.appId, viewer);
+  assert.equal(psn.setPsnBindingPlatform(shortcut, original, "PS5", () => true), undefined);
+  assert.equal(psn.setPsnBindingPlatform(shortcut, original, "PS4", () => false), undefined);
+  assert.equal(psn.setPsnBindingPlatform({ ...shortcut, viewer: anotherViewer }, original, "PS4", () => true), undefined);
+  assert.equal(psn.setPsnBindingPlatform(shortcut, original, "PS4", () => true).selectedPlatform, "PS4");
+  assert.equal(psn.setPsnBindingPlatform(shortcut, original, "PS3", () => true), undefined, "a stale modal cannot replace a newer choice");
+  assert.equal(psn.setPsnBindingPlatform(otherShortcut, noPlatform, "PS3", () => true).selectedPlatform, "PS3");
+  assert.equal(requests, 0);
+  assert.deepEqual(seen, [[shortcut.appId, false], [otherShortcut.appId, false]]);
+  unsubscribe();
+  const restarted = load();
+  assert.deepEqual(restarted.readPsnBinding(shortcut.appId, viewer).platforms, shared.platforms);
+  assert.deepEqual(restarted.readPsnBinding(otherShortcut.appId, viewer).platforms, []);
+  assert.equal(restarted.readPsnBinding(otherShortcut.appId, viewer).selectedPlatform, "PS3");
+  assert.equal(restarted.readSavedPsnProgress(shortcut.appId, viewer).model.nAchieved, 1);
+  assert.equal(restarted.readSavedPsnProgress(otherShortcut.appId, viewer).model.nAchieved, 1);
 });
 
 test("PSN Home refreshes and restores its own cached library and hidden games", async () => {

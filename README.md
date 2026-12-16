@@ -47,7 +47,7 @@ Version 0.48.1 adds custom Steam achievement notifications, Game Boy Advance and
 
 1. Open **Add provider → PlayStation → Sign in to PlayStation** in Quick Access. Complete Sony’s sign-in in Steam’s browser and return to Quick Access.
 2. On an Asobi, chiaki-ng, or PXPlay shortcut’s library page, select the PlayStation logo beside **Play** and confirm the title and platform from your trophy history. For a custom launcher, name the shortcut `PSN - Game name` before linking it.
-3. Open **My Achievements** or the in-game **STEAM → Achievements** panel. Both views use the PS3, PS4, or PS5 style for the platform matched to your game. PS5 style shows supported trophy progress along the bottom of each row.
+3. Open **My Achievements** or the in-game **STEAM → Achievements** panel. Both views use the PS3, PS4, or PS5 style for the platform matched to your game. Open the PlayStation button beside **Play** to set the console on an existing link if the trophy set shares platforms or has no console listed. PS5 style shows supported trophy progress along the bottom of each row.
 
 Saved trophies remain available after sleep or restart. Achievement Companion checks for newly synced trophies while the list is open. Use **Refresh trophies** to check on demand or **Disconnect PlayStation account** to remove the saved session and links for your Steam profile.
 

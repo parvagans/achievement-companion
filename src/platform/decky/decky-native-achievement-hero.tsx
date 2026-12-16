@@ -161,12 +161,13 @@ export interface NativeAchievementHeroView {
   readonly hardware?: DeckySteamHardware | undefined;
 }
 
-export function AttachedNativeAchievementHero({ platform, style, surface = "library", overlayTrophies, fallback, render }: {
+export function AttachedNativeAchievementHero({ platform, style, surface = "library", overlayTrophies, fallback, preserveHeaderActions = platform === "steam", render }: {
   readonly platform: ConsoleAchievementStyle;
   readonly style: string;
   readonly surface?: NativeAchievementHeroSurface | undefined;
   readonly overlayTrophies?: NativeSteamAchievements | undefined;
   readonly fallback?: ReactElement | undefined;
+  readonly preserveHeaderActions?: boolean;
   readonly render: (view: NativeAchievementHeroView) => ReactElement | null;
 }): ReactElement {
   const anchor = useRef<HTMLDivElement>(null);
@@ -196,12 +197,12 @@ export function AttachedNativeAchievementHero({ platform, style, surface = "libr
         }
       }
       setHost(next);
-    }, surface, platform === "steam");
+    }, surface, preserveHeaderActions);
     return () => {
       stopHost();
       detach?.();
     };
-  }, [platform, surface]);
+  }, [platform, surface, preserveHeaderActions]);
   useLayoutEffect(() => {
     const element = anchor.current;
     if (element === null) return;
