@@ -9,11 +9,56 @@ import {
 import { setDeckyBackendCallImplementationForTests } from "../src/platform/decky/decky-backend-bridge";
 import { nativeSteamText, type NativeSteamLocale } from "../src/platform/decky/native-localization";
 import { components } from "./helpers/decky-component-declarations";
+import { placeEmulatorToast } from "../src/platform/decky/providers/emulator-achievement-toast";
 import {
   emulatorToastSoundOptions,
   getEmulatorToastLayout,
   resolveEmulatorToastSound,
 } from "../src/platform/decky/providers/emulator-toast-presentation";
+
+test("toast placement uses the original class or the verified notification browser view", () => {
+  const marker = "data-ac-emulator-toast-anchor";
+  const node = () => {
+    const attributes = new Map<string, string>();
+    return { getAttribute: (name: string) => attributes.get(name) ?? null,
+      setAttribute: (name: string, value: string) => attributes.set(name, value),
+      removeAttribute: (name: string) => attributes.delete(name) };
+  };
+  const legacy = node();
+  const browser = { SetBounds() {} };
+  const owner = () => ["notificationtoasts", "GetBrowserView", "GetRenderElement"];
+  const modern = { ...node(), __reactFiber$fixture: { return: { memoizedProps: { browser }, return: { type: owner } } } };
+  const unrelated = { ...node(), __reactFiber$fixture: { return: { memoizedProps: { browser }, return: { type: () => "menu" } } } };
+  let useLegacy = true;
+  let style: { textContent: string } | undefined;
+  const document = { head: { append: (value: { textContent: string }) => { style = value; } },
+    getElementsByClassName: () => [legacy], querySelectorAll: () => [unrelated, modern],
+    createElement: () => ({ textContent: "", remove: () => { style = undefined; } }) };
+  const properties = {
+    DFL: { findModule: () => useLegacy ? { GamepadToastPlaceholder: "legacy" } : undefined },
+    SteamUIStore: { m_WindowStore: { GamepadUIMainWindowInstance: { BrowserWindow: { document } } } },
+  };
+  const originals = Object.keys(properties).map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
+  for (const [name, value] of Object.entries(properties)) Object.defineProperty(globalThis, name, { value, configurable: true });
+  try {
+    for (const expected of [legacy, modern]) {
+      const restore = placeEmulatorToast("left: 50%");
+      assert.ok(restore);
+      assert.ok(expected.getAttribute(marker));
+      assert.equal(unrelated.getAttribute(marker), null);
+      assert.match(style?.textContent ?? "", /left: 50%/u);
+      restore();
+      assert.equal(expected.getAttribute(marker), null);
+      assert.equal(style, undefined);
+      useLegacy = false;
+    }
+  } finally {
+    for (const [name, descriptor] of originals) {
+      if (descriptor === undefined) Reflect.deleteProperty(globalThis, name);
+      else Object.defineProperty(globalThis, name, descriptor);
+    }
+  }
+});
 
 test("Quick Access shows toast and language settings in separate native popup tabs", async () => {
   const settings = normalizeAchievementCompanionSettings({ emulatorToastMode: "ac", nativeSteamLanguage: "pl" });
