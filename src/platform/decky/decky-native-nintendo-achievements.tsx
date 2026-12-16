@@ -9,7 +9,6 @@ import { NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS, NATIVE_CONSOLE_ACHIEVEMENT_PAG
 import { createNativeConsoleStylePreference } from "./decky-native-console-style-preference";
 import { NATIVE_RA_ACHIEVEMENT_CONTROLS_CSS } from "./decky-native-ra-achievement-controls";
 import { NativeAchievementMasteryFoil, NATIVE_ACHIEVEMENT_MASTERY_FOIL_CSS } from "./decky-native-achievement-mastery-foil";
-import { NativeRaAchievementHeroContent } from "./decky-native-ra-achievement-hero";
 import { NativeRaSetProgressHeroContent, type NativeRaSetProgressHeroProps } from "./decky-native-ra-set-progress-hero";
 import type { RenderNativeAchievementToggle } from "./decky-native-ra-achievement-pinning";
 import type { NativeRetroAchievementsProjection } from "./decky-native-retroachievements-projection";
@@ -20,7 +19,7 @@ const definitions = {
   gba: { id: "5", names: ["gameboyadvance", "nintendogameboyadvance", "gba"], label: "gbaStyle" },
   gamecube: { id: "16", names: ["gamecube", "nintendogamecube", "gc", "ngc"], label: "gameCubeStyle" },
 } as const;
-const gbaAchievementStylePreference = createNativeConsoleStylePreference("ac-gba-native-achievement-style", "gba");
+export const gbaAchievementStylePreference = createNativeConsoleStylePreference("ac-gba-native-achievement-style", "gba");
 export const gameCubeAchievementStylePreference = createNativeConsoleStylePreference("ac-gamecube-native-achievement-style", "gamecube");
 
 function matchesNintendoPlatform(platform: NintendoTheme, { platformId, platformLabel }: Pick<NativeRetroAchievementsProjection, "platformId" | "platformLabel">): boolean {
@@ -32,26 +31,39 @@ function matchesNintendoPlatform(platform: NintendoTheme, { platformId, platform
 export function isNativeGameCubeAchievementPlatform(projection: Pick<NativeRetroAchievementsProjection, "platformId" | "platformLabel">): boolean {
   return matchesNintendoPlatform("gamecube", projection);
 }
+
+export function isNativeGbaAchievementPlatform(projection: Pick<NativeRetroAchievementsProjection, "platformId" | "platformLabel">): boolean {
+  return matchesNintendoPlatform("gba", projection);
+}
 const logos = {
   gba: { src: gbaLogo, alt: "Game Boy Advance", width: 402, height: 47 },
   gamecube: { src: gameCubeLogo, alt: "GameCube", width: 3840, height: 866 },
 } as const;
 const gba = '[data-ac-native-achievement-hero="gba"]';
 const gameCube = '[data-ac-native-achievement-hero="gamecube"]';
+const gbaPage = `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="gba"]`;
 const gameCubePage = `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="gamecube"]`;
+const gbaSetControls = ":is(.ac-native-hero-set-trigger, .ac-native-hero-set, .ac-native-hero-set-page)";
 const gameCubeSetControls = ":is(.ac-native-hero-set-trigger, .ac-native-hero-set, .ac-native-hero-set-page)";
 
 export const NATIVE_NINTENDO_HERO_STYLE = `
-${gba}, [${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="gba"] {
-  --ac-hero-track: #142325;
-  --ac-hero-fill: linear-gradient(180deg, #f3ffdb63, transparent 52%), linear-gradient(90deg, #59937f, #a9deb1 68%, #d4efad);
-  --ac-hero-fill-highlight: inset 0 1px #efffd3a1;
-  --ac-set-glass: linear-gradient(155deg, #343d5e, #202b42 55%, #1a2c39);
-  --ac-set-edge: #7580b890;
-  --ac-set-open-edge: #a4d5b6b0;
-  --ac-set-reflection: #c7d7ff49;
-  --ac-set-open-reflection: #9adead;
-  --ac-set-symbol: #dbefe4;
+${gba}, ${gbaPage} {
+  --ac-native-achievement-unlock-icon: url("${unlockedLock}");
+  --ac-gba-screen: #172b26;
+  --ac-gba-screen-edge: #9ab4a478;
+  --ac-gba-power-light: #bbf799;
+  --ac-gba-focus: #d3ecbc;
+  --ac-mastery-icon-opacity: .16;
+  --ac-mastery-fallback: linear-gradient(104deg, #213b32, #285247);
+  --ac-hero-track: #15241d;
+  --ac-hero-fill: linear-gradient(180deg, #c3eba5 0 27%, #9fcc85 28% 80%, #88b671 81%);
+  --ac-hero-fill-highlight: inset 0 1px #edfcd78a;
+  --ac-set-glass: linear-gradient(180deg, #353d55, #252b3e 75%);
+  --ac-set-edge: #8c94ad8c;
+  --ac-set-open-edge: #acd69dc2;
+  --ac-set-reflection: #d0dcff47;
+  --ac-set-open-reflection: #afd69d;
+  --ac-set-symbol: #e2eedf;
 }
 ${gameCube}, ${gameCubePage} {
   --ac-native-achievement-unlock-icon: url("${unlockedLock}");
@@ -73,15 +85,16 @@ ${gameCube}, ${gameCubePage} {
 }
 ${gba}, ${gameCube} { color: #fbf8ff; }
 ${gba} {
-  --ac-hero-edge: #949bd1a6;
+  --ac-gba-meter-segments: repeating-linear-gradient(90deg,
+    transparent 0 calc(10% - 1px), #101e17b5 calc(10% - 1px) 10%);
+  --ac-hero-edge: #7d89a9;
   --ac-hero-radius: 1.05em;
-  --ac-hero-soft: #d4e7e4;
-  --ac-hero-shadow: inset 0 2px #e1dfff70, inset 0 -3px #101623b3, 0 8px 18px #090a17af;
-  --ac-hero-glass: linear-gradient(167deg, #444c78 0%, #293455 27%, #1b2c37 68%, #283c49);
+  --ac-hero-soft: #d2e6d5;
+  --ac-hero-shadow: inset 0 1px #dae4ff77, inset 0 -2px #14172a, 0 4px 11px #0e112322;
+  --ac-hero-glass: linear-gradient(164deg, #48517b, #363b60 32%, #282d49 82%, #323752);
   --ac-hero-reflection:
-    radial-gradient(ellipse at 38% -88%, #c4bfff8a, transparent 75%),
-    linear-gradient(178deg, #b8bfff20, transparent 23%),
-    linear-gradient(155deg, transparent 56%, #97ccaf20 100%);
+    radial-gradient(ellipse 66% 56% at 50% -11%, #c4caff23, transparent 90%),
+    linear-gradient(180deg, #f4edff0e, transparent 26% 82%, #15172a34);
 }
 ${gameCube} {
   --ac-gamecube-focus: #ddd1ff;
@@ -99,9 +112,104 @@ ${gameCube} {
 }
 :is(${gba}, ${gameCube}) .ac-native-hero-wordmark { inline-size: auto; }
 :is(${gba}, ${gameCube}) .ac-native-hero-wordmark img { filter: none; }
-${gba} .ac-native-hero-wordmark img { inline-size: 8.6em; }
-${gba} .ac-native-hero-art { border: 1px solid #aeb9dca0; border-radius: .42em; }
-${gba} .ac-gba-hero-mode { color: #d6ede5; }
+${gba} .ac-native-hero-brand { padding-block-end: .2em; border-bottom-color: #b6bfd139; }
+${gba} .ac-native-hero-wordmark img { inline-size: 8.2em; }
+${gba} .ac-native-hero-count {
+  display: inline-flex; align-items: center; gap: .38em;
+  padding: .14em .46em; border: 1px solid #8e9da46d; border-radius: .32em;
+  background: #222c34; color: #edf2e8; box-shadow: inset 0 1px #cdd8dd20;
+}
+${gba} .ac-native-hero-count::before {
+  content: ""; flex: none; inline-size: .29em; block-size: .29em; border-radius: 50%;
+  background: var(--ac-gba-power-light); box-shadow: 0 0 .28em #aff48b91;
+}
+${gba} .ac-native-hero-body {
+  position: relative; isolation: isolate; gap: .72em; padding: .5em .63em;
+  border: 1px solid var(--ac-gba-screen-edge); border-radius: .47em;
+  background: radial-gradient(ellipse at 50% 117%, #32503b80, transparent 72%), var(--ac-gba-screen);
+  box-shadow: inset 0 2px 6px #0e1716bc, 0 0 0 1px #181d36, 0 1px #c5d0ed3d;
+}
+${gba} .ac-native-hero-art {
+  border: 1px solid #a3baaeb0; border-radius: .23em;
+  box-shadow: 0 0 0 1px #172324, 0 2px 5px #0c17159e;
+}
+${gba} .ac-native-hero-title { color: #f0f8e9; font-weight: 720; text-shadow: 0 1px #111f19; }
+${gba} .ac-native-hero-progress { display: grid; grid-template-columns: minmax(0, 1fr) max-content; }
+${gba} .ac-native-hero-progress > span { grid-area: 1 / 2; color: #dbedc9; }
+${gba} .ac-native-hero-progress > :is(progress, .ac-native-hero-progress-track) {
+  grid-area: 1 / 1; inline-size: 100%; min-inline-size: 0; block-size: .47em; border-radius: .06em;
+  box-shadow: inset 0 1px 3px #0a110c, 0 1px #a5c58a60;
+}
+${gba} .ac-native-hero-progress::after {
+  content: ""; grid-area: 1 / 1; block-size: .47em; border-radius: .06em;
+  background: var(--ac-gba-meter-segments); pointer-events: none;
+}
+${gba} :is(.ac-gba-hero-mode, .ac-gba-hero-scope, .ac-gba-hero-points) { color: #d2e6d5; font-size: .88em; }
+${gba} .ac-gba-hero-scope {
+  flex: 1 1 8em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: #e5f4d2;
+}
+${gba} .ac-gba-hero-points { font-variant-numeric: tabular-nums; }
+${gba} ${gbaSetControls} {
+  border-radius: .33em; border-color: var(--ac-set-edge); background: var(--ac-set-glass);
+  box-shadow: inset 0 1px #dce5f935;
+}
+${gba} .ac-native-hero-set-name > strong { flex: 1 1 10em; min-width: min(100%, 8em); }
+${gba} .ac-native-hero-set[aria-pressed="true"] { background: #354d43; border-color: #a8c99c; }
+${gba} ${gbaSetControls}:is(.gpfocus, [data-focused="true"], :focus-visible) {
+  background: #415850; outline: 2px solid var(--ac-gba-focus); outline-offset: -2px;
+  box-shadow: inset 0 1px #f4ffe4, 0 0 6px #cee8af57;
+}
+${gba} .ac-native-hero-latest {
+  box-sizing: border-box; flex: 0 1 32%; padding: .34em .5em; border: 1px solid #9cadb17d;
+  border-radius: .32em; background: linear-gradient(162deg, #30394b, #272d3c);
+  box-shadow: inset 0 1px #d0dce324;
+}
+${gba} :is(.ac-native-hero-latest-label, .ac-native-hero-latest time) { color: #dbe8dd; }
+${gba} .ac-native-hero-latest-content { min-width: 0; }
+${gba} .ac-native-hero-latest-content img { flex: none; border-radius: .16em; }
+${gba}[data-layout="compact"] { padding: .29em .6em .38em; }
+${gba}[data-layout="compact"] .ac-native-hero-body { margin-block-start: .25em; padding: .37em .51em; gap: .57em; }
+${gba}[data-layout="compact"] .ac-native-hero-art { width: 3em; height: 3em; }
+${gba}[data-layout="compact"] > .ac-native-hero-latest {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .13em .55em;
+  margin-block-start: .22em; padding-block: .16em;
+}
+${gba}[data-layout="compact"] .ac-native-hero-latest-content { flex: 1 1 12em; margin: 0; gap: .4em; }
+${gba}[data-layout="compact"] .ac-native-hero-latest-content img { width: 1.5em; height: 1.5em; }
+${gba}[data-layout="compact"] .ac-native-hero-latest-content > div {
+  display: flex; flex: 1; align-items: baseline; gap: .5em; min-width: 0;
+}
+${gba}[data-layout="compact"] .ac-native-hero-latest-content br { display: none; }
+${gba}[data-layout="compact"] .ac-native-hero-latest-content strong {
+  flex: 0 1 auto; min-width: 0; font-size: .86em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+${gba}[data-layout="compact"] .ac-native-hero-latest-content time { flex: none; white-space: nowrap; }
+${gba} .ac-gba-mastery-glyph {
+  position: absolute; inset: .28em .36em auto auto; pointer-events: none;
+  inline-size: .53em; block-size: .22em; border-radius: .08em;
+  background: var(--ac-gba-power-light); box-shadow: 0 0 .35em #b8f693aa;
+}
+html ${gbaPage} {
+  --ac-rarity-accent: #dceecf;
+  --ac-rarity-radius: 5px;
+  --ac-rarity-surface: linear-gradient(158deg, #354052, #252d3b 52%, #27393b);
+  --ac-rarity-reflection: linear-gradient(170deg, #e1ead627, transparent 45%);
+  --ac-rarity-facet: polygon(18% 18%, 82% 18%, 98% 38%, 98% 63%, 83% 83%, 17% 83%, 2% 63%, 2% 38%);
+  --ac-rarity-glyph:
+    linear-gradient(#1b302c, #1b302c) center / 43% 46% no-repeat,
+    linear-gradient(#253740, #253740) 17% center / 17% 8% no-repeat,
+    linear-gradient(#253740, #253740) 21% center / 5% 23% no-repeat,
+    radial-gradient(circle at 81% 57%, #253740 0 5%, transparent 6%),
+    radial-gradient(circle at 89% 45%, #253740 0 5%, transparent 6%),
+    linear-gradient(currentColor, color-mix(in srgb, currentColor 77%, #374757));
+  --ac-row-radius: 8px;
+  --ac-row-glass: #263d39;
+  --ac-row-surface: linear-gradient(168deg, #3e5264, #31474b 56%, #2b3f3d);
+  --ac-row-edge: inset 0 0 0 2px #c7e4bb, inset 0 4px 8px -5px #edfbd9, 0 0 6px #a2d28c55;
+  --ac-row-reflection: linear-gradient(163deg, #d6e3ff28, transparent 28%, transparent 77%, #b4e1a328);
+}
 ${gameCube} .ac-native-hero-brand { padding-block-end: .24em; border-bottom-color: #b5a7e757; }
 ${gameCube} .ac-native-hero-wordmark img { inline-size: 7.6em; }
 ${gameCube} .ac-native-hero-count {
@@ -196,26 +304,20 @@ html ${gameCubePage} {
 }
 `;
 
-export function GameCubeMasteryGlyph(): ReactElement {
-  return <span className="ac-gamecube-mastery-glyph" aria-hidden="true" />;
-}
-
 const style = [
   NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS, NATIVE_ACHIEVEMENT_HERO_HOST_CSS,
   NATIVE_ACHIEVEMENT_HERO_CSS, NATIVE_ACHIEVEMENT_HERO_SET_CSS, NATIVE_NINTENDO_HERO_STYLE,
+  NATIVE_RA_ACHIEVEMENT_CONTROLS_CSS, NATIVE_ACHIEVEMENT_MASTERY_FOIL_CSS,
 ].join("\n");
-const gameCubeStyle = [style, NATIVE_RA_ACHIEVEMENT_CONTROLS_CSS, NATIVE_ACHIEVEMENT_MASTERY_FOIL_CSS].join("\n");
 
 export function NativeNintendoHeroContent({ platform, ...props }: NativeRaSetProgressHeroProps & NativeAchievementHeroView & {
   readonly platform: NintendoTheme;
 }): ReactElement {
   const logo = <img {...logos[platform]} />;
-  return platform === "gamecube"
-    ? <NativeRaSetProgressHeroContent {...props} platform={platform} logo={logo} renderMastery={models => <>
-      <NativeAchievementMasteryFoil host={props.host} models={models} />
-      <GameCubeMasteryGlyph />
-    </>} />
-    : <NativeRaAchievementHeroContent {...props} platform={platform} logo={logo} />;
+  return <NativeRaSetProgressHeroContent {...props} platform={platform} logo={logo} renderMastery={models => <>
+    <NativeAchievementMasteryFoil host={props.host} models={models} />
+    <span className={`ac-${platform}-mastery-glyph`} aria-hidden="true" />
+  </>} />;
 }
 
 export const nativeNintendoAchievementThemes = (["gba", "gamecube"] as const).map(platform => {
@@ -229,7 +331,7 @@ export const nativeNintendoAchievementThemes = (["gba", "gamecube"] as const).ma
 
   function Summary({ surface, ...props }: NativeRaSetProgressHeroProps & { readonly surface?: NativeAchievementHeroSurface }): ReactElement | null {
     const enabled = useSyncExternalStore(preference.subscribe, preference.read, preference.read);
-    return enabled ? <AttachedNativeAchievementHero platform={platform} style={platform === "gamecube" ? gameCubeStyle : style} surface={surface}
+    return enabled ? <AttachedNativeAchievementHero platform={platform} style={style} surface={surface}
       render={view => <NativeNintendoHeroContent {...props} {...view} platform={platform} />} /> : null;
   }
 

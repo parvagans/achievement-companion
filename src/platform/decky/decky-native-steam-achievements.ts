@@ -98,7 +98,10 @@ import { NativePs2AchievementSummary, isNativePs2AchievementPlatform, renderPs2S
 import { NativeN64AchievementSummary, isNativeN64AchievementPlatform, n64AchievementStylePreference, renderN64StyleToggle } from "./decky-native-n64-achievements";
 import { NativeSnesAchievementSummary, isNativeSnesAchievementPlatform, renderSnesStyleToggle } from "./decky-native-snes-achievements";
 import { NativePs1AchievementSummary, isNativePs1AchievementPlatform, renderPs1StyleToggle } from "./decky-native-ps1-achievements";
-import { gameCubeAchievementStylePreference, isNativeGameCubeAchievementPlatform, nativeNintendoAchievementThemes } from "./decky-native-nintendo-achievements";
+import {
+  gameCubeAchievementStylePreference, gbaAchievementStylePreference, isNativeGameCubeAchievementPlatform,
+  isNativeGbaAchievementPlatform, nativeNintendoAchievementThemes,
+} from "./decky-native-nintendo-achievements";
 import { NativeNesAchievementSummary, isNativeNesAchievementPlatform, renderNesStyleToggle } from "./decky-native-nes-achievements";
 import { renderXeniaBladesToggle, XeniaAchievementsStyle } from "./providers/xenia/achievements-style";
 import { createNativeMyAchievementsEnhancer, installNativeQueryYourStuffSummary, installNativeYourStuffAchievementActions, observeNativeQueryAchievementActions, type NativeAchievementPinTarget, type NativeAchievementRow } from "./decky-native-achievement-actions";
@@ -478,6 +481,7 @@ function findNativeRaConsoleTheme(projection: NativeRetroAchievementsProjection)
 const themedRaToolbarPreferences = {
   n64: n64AchievementStylePreference,
   gamecube: gameCubeAchievementStylePreference,
+  gba: gbaAchievementStylePreference,
 };
 
 type ThemedRaPlatform = keyof typeof themedRaToolbarPreferences;
@@ -485,7 +489,8 @@ type ThemedRaPlatform = keyof typeof themedRaToolbarPreferences;
 function readThemedRaPlatform(projection: NativeRetroAchievementsProjection | undefined): ThemedRaPlatform | undefined {
   if (projection === undefined) return undefined;
   if (isNativeN64AchievementPlatform(projection)) return "n64";
-  return isNativeGameCubeAchievementPlatform(projection) ? "gamecube" : undefined;
+  if (isNativeGameCubeAchievementPlatform(projection)) return "gamecube";
+  return isNativeGbaAchievementPlatform(projection) ? "gba" : undefined;
 }
 
 function readThemedRaToolbarPreference(theme: ThemedRaPlatform): boolean {

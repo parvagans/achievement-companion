@@ -247,10 +247,12 @@ const [selectedOption, focusedOption] = document.querySelectorAll('#ported-optio
 for (const [theme, enabledSwitch, searchWell, portalFocus] of [
   ['n64', 'rgb(120, 201, 137)', 'rgb(25, 27, 29)', 'rgb(141, 186, 255)'],
   ['gamecube', 'rgb(184, 162, 246)', 'rgb(32, 24, 48)', 'rgb(211, 186, 255)'],
+  ['gba', 'rgb(175, 225, 147)', 'rgb(27, 43, 44)', 'rgb(203, 236, 163)'],
 ]) {
   page.dataset.acConsoleAchievementPage = theme;
   toolbarToggle.setAttribute('aria-checked', 'true');
-  for (const layout of ['compact', 'expanded']) {
+  for (const [layout, width] of [['compact', 540], ['expanded', 1050]]) {
+    page.style.width = width + 'px';
     page.dataset.acNativeAchievementLayout = layout;
     check(paint(toolbarToggle.firstElementChild).includes(enabledSwitch), theme + ': enabled switch ' + layout);
     check(paint(toolbarFilter) !== 'none', theme + ': recessed filter trigger ' + layout);
@@ -262,6 +264,13 @@ for (const [theme, enabledSwitch, searchWell, portalFocus] of [
   for (const option of [selectedOption, focusedOption]) option.setAttribute('${raAchievementControls.option}', theme);
   check(getComputedStyle(focusedOption).borderColor === portalFocus && color(selectedOption) !== color(focusedOption),
     theme + ': portaled dropdown distinguishes controller focus from selection');
+  selectedOption.setAttribute('data-focused', 'true');
+  focusedOption.removeAttribute('data-focused');
+  check(getComputedStyle(selectedOption).borderColor === portalFocus && getComputedStyle(focusedOption).borderColor !== portalFocus
+    && selectedOption.getAttribute('aria-selected') === 'true' && focusedOption.getAttribute('aria-selected') === 'false',
+    theme + ': portaled dropdown moves the controller focus without changing selection');
+  selectedOption.removeAttribute('data-focused');
+  focusedOption.setAttribute('data-focused', 'true');
 }
 delete page.dataset.acConsoleAchievementPage;
 check(paint(toolbarFilter) === 'none', 'filters restore native styling when disabled');

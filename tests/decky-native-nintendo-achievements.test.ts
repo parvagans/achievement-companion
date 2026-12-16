@@ -50,6 +50,8 @@ test("GBA and GameCube use verified RA systems and keep independent theme toggle
   }
   assert.equal(gba.matches({ platformLabel: "Game Boy Color" }), false);
   assert.equal(cube.matches({ platformLabel: "Wii" }), false);
+  assert.equal(nintendo.isNativeGbaAchievementPlatform({ platformId: "5" }), true);
+  assert.equal(nintendo.isNativeGbaAchievementPlatform({ platformId: "16", platformLabel: "GBA" }), false);
 
   const projection = { title: "Verified RA title", mode: "hardcore", boxArtImageUrl: "cover.png",
     achievements: [{ points: 15, isUnlocked: true }, { points: 5, isUnlocked: false }] };
@@ -82,34 +84,34 @@ test("GBA and GameCube use verified RA systems and keep independent theme toggle
     { id: 33, name: "Expert Challenges", projection: { ...projection, achievements: [{ points: 6, isUnlocked: false }] },
       model: { ...model, nAchieved: 0, nTotal: 1 } },
   ];
-  for (const layout of ["compact", "expanded"]) {
-    const renderCube = (selectedId: number | undefined, hasSubsets = true, mastered = false, setsPending = false) => renderToStaticMarkup(
+  for (const platform of ["gamecube", "gba"]) for (const layout of ["compact", "expanded"]) {
+    const renderHero = (selectedId: number | undefined, hasSubsets = true, mastered = false, setsPending = false) => renderToStaticMarkup(
       createElement(controls.nativeRaAchievementSetFilter.Provider, { value: { selectedId, select: () => {} } },
-        createElement(nintendo.NativeNintendoHeroContent, { platform: "gamecube", projection,
+        createElement(nintendo.NativeNintendoHeroContent, { platform, projection,
           model: mastered ? { ...baseModel, nAchieved: 2 } : baseModel, subsets: hasSubsets ? subsets : [],
           setsPending, layout, host: { title: "Shortcut", portrait: false, pane: {} } })));
-    const baseGame = renderCube(0);
+    const baseGame = renderHero(0);
     assert.match(baseGame, /value="1" max="2"/u);
     assert.match(baseGame, /Points · 15 \/ 20/u);
     assert.match(baseGame, /Latest base unlock/u);
     assert.doesNotMatch(baseGame, /Latest bonus unlock/u);
-    const bonus = renderCube(32);
+    const bonus = renderHero(32);
     assert.match(bonus, /value="1" max="1"/u);
     assert.match(bonus, /Points · 9 \/ 9/u);
     assert.match(bonus, /Latest bonus unlock/u);
     assert.match(bonus, /<time[^>]*dateTime="2026-08-31T12:06:00\.000Z"[^>]*>.*31\.08\.26,/u);
     assert.doesNotMatch(bonus, /Latest base unlock/u);
-    const unearned = renderCube(33);
+    const unearned = renderHero(33);
     assert.match(unearned, /value="0" max="1"/u);
     assert.doesNotMatch(unearned, /Latest (?:base|bonus) unlock/u);
-    const all = renderCube(undefined);
+    const all = renderHero(undefined);
     assert.match(all, /value="2" max="4"/u);
     assert.match(all, /Points · 24 \/ 35/u);
     assert.match(all, /Latest bonus unlock/u);
-    assert.doesNotMatch(renderCube(undefined, false), /ac-native-hero-sets/u);
+    assert.doesNotMatch(renderHero(undefined, false), /ac-native-hero-sets/u);
     assert.doesNotMatch(bonus, /data-fixture-mastery/u);
-    assert.match(renderCube(0, false, true), /data-fixture-mastery/u);
-    assert.doesNotMatch(renderCube(0, false, true, true), /data-fixture-mastery/u);
+    assert.match(renderHero(0, false, true), /data-fixture-mastery/u);
+    assert.doesNotMatch(renderHero(0, false, true, true), /data-fixture-mastery/u);
   }
 
   let setEnabled: ((enabled: boolean) => void) | undefined;
@@ -118,8 +120,11 @@ test("GBA and GameCube use verified RA systems and keep independent theme toggle
     return createElement("button", { "aria-pressed": enabled }, label);
   })), /aria-pressed="true"[^>]*>GBA style/u);
   assert.ok(setEnabled);
+  assert.equal(nintendo.gbaAchievementStylePreference.read(), true);
   setEnabled(false);
   assert.equal(saved.get("ac-gba-native-achievement-style"), "steam");
+  assert.equal(nintendo.gbaAchievementStylePreference.read(), false);
+  assert.equal(nintendo.gameCubeAchievementStylePreference.read(), true);
   for (const surface of ["library", "overlay"]) {
     assert.equal(renderToStaticMarkup(createElement(gba.Summary, { surface, projection, model })), "");
     assert.match(renderToStaticMarkup(createElement(cube.Summary, { surface, projection, model })), /hero-anchor="gamecube"/u);

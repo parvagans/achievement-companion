@@ -23,6 +23,7 @@ mkdirSync(output, { recursive: true });
 
 const art = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450"><rect width="100%" height="100%" fill="#355986"/></svg>')}`;
 const asset = (file: string) => `data:image/svg+xml,${encodeURIComponent(readFileSync(resolve(source, "assets/achievement-badge", file), "utf8"))}`;
+const unlockIcon = `data:image/svg+xml;base64,${readFileSync(resolve(source, "assets/unlocked-lock.svg")).toString("base64")}`;
 function model(earned: number, total: number): NativeSteamAchievements {
   const row: NativeSteamAchievement = {
     strID: "fixture:1", strName: "A dated trophy for the expanded layout", strDescription: "Fixture", strImage: art,
@@ -85,9 +86,14 @@ for (const locale of ["en", "pl", "de"] as const) {
     "./decky-native-achievement-hero-sets": sets,
   });
   const { exports: raControls } = loadLocalComponent(`${source}/decky-native-ra-achievement-controls.ts`);
+  const { exports: achievementDates } = loadLocalComponent(`${source}/decky-native-achievement-dates.tsx`, {
+    "./native-localization": local,
+    "./decky-settings": { useDeckySettings: () => ({ nativeSteamLanguage: locale }) },
+    "./decky-native-achievement-actions": {},
+  });
   const { exports: raSetProgressHero } = loadLocalComponent(`${source}/decky-native-ra-set-progress-hero.tsx`, {
     "./native-localization": local,
-    "./decky-native-achievement-dates": { NativeAchievementUnlockTime: () => null },
+    "./decky-native-achievement-dates": achievementDates,
     "./decky-native-ra-achievement-controls": raControls,
     "./decky-native-ra-achievement-hero": raHero,
   });
@@ -112,7 +118,7 @@ for (const locale of ["en", "pl", "de"] as const) {
     "./decky-native-ra-achievement-hero": raHero,
     "./assets/achievement-badge/nintendo-64.svg": asset("nintendo-64.svg"),
     "./assets/achievement-badge/n64-controller.svg": asset("n64-controller.svg"),
-    "./assets/unlocked-lock.svg": `data:image/svg+xml;base64,${readFileSync(resolve(source, "assets/unlocked-lock.svg")).toString("base64")}`,
+    "./assets/unlocked-lock.svg": unlockIcon,
     "./decky-native-achievement-mastery-foil": masteryFoil,
     "./decky-native-ra-set-progress-hero": raSetProgressHero,
   });
@@ -134,7 +140,7 @@ for (const locale of ["en", "pl", "de"] as const) {
   const { exports: nintendo } = loadLocalComponent(source + "/decky-native-nintendo-achievements.tsx", {
     "./assets/achievement-badge/game-boy-advance.svg": asset("game-boy-advance.svg"),
     "./assets/achievement-badge/nintendo-gamecube.svg": asset("nintendo-gamecube.svg"),
-    "./assets/unlocked-lock.svg": "unlocked-lock.svg",
+    "./assets/unlocked-lock.svg": unlockIcon,
     "./native-localization": local,
     "./decky-native-achievement-hero-sets": sets,
     "./decky-native-achievement-mastery-foil": masteryFoil,
@@ -170,7 +176,7 @@ for (const locale of ["en", "pl", "de"] as const) {
       : platform === "n64" ? n64.NativeN64HeroContent : platform === "nes" ? nes.NativeNesHeroContent
         : platform === "snes" ? snes.NativeSnesHeroContent : newNintendo ? nintendo.NativeNintendoHeroContent : exports.PlayStationHeroContent;
     const xboxProjection = { model: main, gamerscore: { earned: [0, 30, 1000][index % 3]!, total: 1000 } };
-    const markup = renderToStaticMarkup(createElement(component, {
+    const hero = createElement(component, {
       platform, layout,
       host: { title: index === 2 ? `${title} — ${"Długie zlokalizowane wydanie kompletne der Spielesammlung ".repeat(3)}` : title,
         artwork: art, portrait: true, pane: {} },
@@ -180,10 +186,16 @@ for (const locale of ["en", "pl", "de"] as const) {
         : { model: main, queryBase: model(Math.floor(earned / 2), 36), querySubsets: subsets },
       readProjection: () => xboxProjection,
       model: main, subsets,
-    }));
-    const overallEarned = retro ? earned + subsets.reduce((count, set) => count + set.model.nAchieved, 0) : earned;
+    });
+    const selectedId = newNintendo ? index === 0 ? 0 : index === 6 ? 2 : undefined : undefined;
+    const selectedModel = selectedId === 0 ? main : subsets.find(set => set.id === selectedId)?.model;
+    const markup = renderToStaticMarkup(newNintendo
+      ? createElement(raControls.nativeRaAchievementSetFilter.Provider, { value: { selectedId, select: () => {} } }, hero)
+      : hero);
+    const overallEarned = selectedModel?.nAchieved ?? (retro ? earned + subsets.reduce((count, set) => count + set.model.nAchieved, 0) : earned);
     specimens.push(`<article data-specimen="${platform}/${locale}/${input.label}" data-layout-expected="${layout}"
-      data-count="${overallEarned}" data-sets-expanded="${expandedSets}" style="width:${input.width}px;height:${input.height}px">
+      data-count="${overallEarned}" data-selected-total="${selectedModel?.nTotal ?? ""}"
+      data-sets-expanded="${expandedSets}" style="width:${input.width}px;height:${input.height}px">
       <div data-ac-native-achievement-hero-anchor data-ac-native-achievement-hero-visible>${markup}</div>
       <div class="native-header"><div style="--grid-area:capsule"><img src="${art}"></div>
         <div style="--grid-area:title"><h1>${title}</h1></div><div style="--grid-area:header">Stock summary</div></div>
@@ -299,6 +311,12 @@ for (const pane of document.querySelectorAll('[data-specimen]')) {
       'Nintendo wordmark fits beside the heading');
     check(getComputedStyle(wordmark).filter === 'none', 'Nintendo source colors');
     check(hero.querySelector('.ac-native-hero-set-trigger') !== null, 'Nintendo uses the shared set disclosure');
+    const selectedTotal = pane.dataset.selectedTotal;
+    if (selectedTotal) check(bar.max === +selectedTotal, 'Nintendo progress follows the selected set at Deck and Steam Machine sizes');
+    const latestStamp = hero.querySelector('.ac-native-achievement-unlock-time');
+    check((latestStamp !== null) === (bar.value > 0), 'Nintendo latest unlock follows the selected set');
+    if (latestStamp) check(getComputedStyle(latestStamp.firstElementChild).maskImage !== 'none',
+      'Nintendo latest unlock uses the localized date stamp and icon');
   }
   if (id.startsWith('ps5/')) {
     check(hero.querySelector('.ac-native-hero-wordmark img').alt === 'PlayStation 5', 'original PS5 logo identifies the platform');

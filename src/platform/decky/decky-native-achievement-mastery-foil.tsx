@@ -45,19 +45,19 @@ function readNativeCompletion(host: NativeAchievementHeroHost, classes: Completi
 }
 
 export const NATIVE_ACHIEVEMENT_MASTERY_FOIL_CSS = `
-:is([data-ac-native-achievement-hero="n64"], [data-ac-native-achievement-hero="gamecube"]) .ac-native-hero-body { position: relative; isolation: isolate; }
-:is([data-ac-native-achievement-hero="n64"], [data-ac-native-achievement-hero="gamecube"]) .ac-native-hero-body > .ac-native-mastery-foil {
+[data-ac-native-achievement-hero] > .ac-native-hero-body { position: relative; isolation: isolate; }
+[data-ac-native-achievement-hero] > .ac-native-hero-body > .ac-native-mastery-foil {
   position: absolute;
   z-index: -1;
   inset: 1px;
   overflow: hidden;
   border-radius: inherit;
   pointer-events: none;
-  --completion-icon-opacity: .22;
+  --completion-icon-opacity: var(--ac-mastery-icon-opacity, .22);
 }
 .ac-native-mastery-foil-native { width: 100%; height: 100%; }
 .ac-native-mastery-foil.ac-native-mastery-foil-static {
-  background: linear-gradient(104deg, #263d61, #40314e);
+  background: var(--ac-mastery-fallback, linear-gradient(104deg, #263d61, #40314e));
 }
 .ac-native-mastery-foil-static-tiles {
   display: grid;
