@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { observeNativeAchievementArtwork } from "../src/platform/decky/decky-native-achievement-list-artwork";
+import { NATIVE_HIDDEN_ACHIEVEMENT_ICON } from "../src/platform/decky/decky-native-steam-achievement-conversion";
+import { xeniaGrayscaleIconUrl } from "../src/platform/decky/providers/xenia/grayscale-artwork";
+
+const appId = 2_424_415_519;
+const cachePath = `/clientassets/achievements/${appId}/`;
+const cache = `https://steamloopback.host${cachePath}`;
+const locked = "data-ac-native-list-art-locked";
+const badge = "data:image/png;base64,AAAA";
+const grayscaleBadge = xeniaGrayscaleIconUrl(badge);
+const gogIcon = "https://images.gog.com/title-gac_60.jpg";
+const steamIcon = `${cache}99595a01c7e5d7d96f730821e8c8c56ef65e4f54.jpg`;
+
+function makeImage(api_name: string, unlocked: boolean, icon_achieved: string, icon_unachieved: string, src: string) {
+  const attributes = new Map([["src", src]]);
+  const memoizedProps = { achievement: { api_name, icon_achieved, icon_unachieved }, unlocked };
+  return {
+    __reactFiber$test: { return: { memoizedProps } },
+    memoizedProps,
+    getAttribute: (name: string) => attributes.get(name) ?? null,
+    setAttribute: (name: string, value: string) => void attributes.set(name, value),
+    removeAttribute: (name: string) => void attributes.delete(name),
+    toggleAttribute(name: string, force: boolean) { if (force) attributes.set(name, ""); else attributes.delete(name); },
+    closest: () => ({}),
+  };
+}
+
+test("only this app's mounted provider icons recover from the Steam offline path rewrite", () => {
+  const earned = makeImage("xenia:1", true, cachePath + badge, NATIVE_HIDDEN_ACHIEVEMENT_ICON, cachePath + badge);
+  const cloud = makeImage("gog:1", false, "", cachePath + gogIcon, cache + gogIcon);
+  const hidden = makeImage("psn:2", false, gogIcon, NATIVE_HIDDEN_ACHIEVEMENT_ICON, cache + NATIVE_HIDDEN_ACHIEVEMENT_ICON);
+  const grayscale = makeImage("xenia:2", false, badge, cachePath + grayscaleBadge, cachePath + grayscaleBadge);
+  const native = makeImage("NativeSteamAchievement", true, "99595a01c7e5d7d96f730821e8c8c56ef65e4f54.jpg", "", steamIcon);
+  const wrongApp = makeImage("gog:3", true, gogIcon, "", `https://steamloopback.host/clientassets/achievements/99/${gogIcon}`);
+  const wrongIcon = makeImage("gog:4", true, gogIcon, "", cache + badge);
+  const unsafe = makeImage("gog:5", true, "data:text/html,hi", "", cache + "data:text/html,hi");
+  const untrustedWrapper = xeniaGrayscaleIconUrl("https://example.test/untrusted.png");
+  const unsafeGrayscale = makeImage("xenia:3", false, "", untrustedWrapper, cache + untrustedWrapper);
+  const unrelatedGrayscale = makeImage("gog:7", false, "", grayscaleBadge, cache + grayscaleBadge);
+  const unmodifiedImages = [native, wrongApp, wrongIcon, unsafe, unsafeGrayscale, unrelatedGrayscale];
+  const unmodified = unmodifiedImages.map(image => image.getAttribute("src"));
+  const images = [earned, cloud, hidden, grayscale, ...unmodifiedImages];
+  let shortcut = false;
+  let schedule: (() => void) | undefined;
+  let pending: (() => void) | undefined;
+  const pane = {
+    ownerDocument: { defaultView: {
+      MutationObserver: class { observe() {} disconnect() {} },
+      requestAnimationFrame: (fn: () => void) => { pending = fn; return 1; },
+      cancelAnimationFrame: () => { pending = undefined; },
+    } },
+    contains: (image: ReturnType<typeof makeImage>) => images.includes(image),
+    querySelectorAll: () => [{ querySelectorAll: () => images }],
+  } as unknown as HTMLElement;
+  const stop = observeNativeAchievementArtwork(pane, appId, id => shortcut && id === appId,
+    listener => { schedule = listener; return () => {}; });
+  assert.equal(earned.getAttribute("src"), cachePath + badge);
+  shortcut = true;
+  schedule?.();
+  pending?.();
+  assert.equal(earned.getAttribute("src"), badge);
+  assert.equal(earned.getAttribute(locked), null);
+  assert.equal(cloud.getAttribute("src"), gogIcon);
+  assert.equal(cloud.getAttribute(locked), "");
+  assert.equal(hidden.getAttribute("src"), NATIVE_HIDDEN_ACHIEVEMENT_ICON);
+  assert.equal(grayscale.getAttribute("src"), grayscaleBadge);
+  assert.equal(grayscale.getAttribute(locked), "");
+  assert.deepEqual(unmodifiedImages.map(image => image.getAttribute("src")), unmodified);
+
+  cloud.memoizedProps.achievement = { api_name: "gog:6", icon_achieved: gogIcon, icon_unachieved: badge };
+  cloud.setAttribute("src", cache + badge);
+  schedule?.();
+  pending?.();
+  assert.equal(cloud.getAttribute("src"), badge);
+  native.setAttribute("src", "steam-controlled-new.png");
+  earned.setAttribute("src", "steam-controlled-replacement.png");
+  stop();
+  assert.equal(earned.getAttribute("src"), "steam-controlled-replacement.png");
+  assert.equal(cloud.getAttribute("src"), cache + badge);
+  assert.equal(cloud.getAttribute(locked), null);
+  assert.equal(hidden.getAttribute("src"), cache + NATIVE_HIDDEN_ACHIEVEMENT_ICON);
+  assert.equal(native.getAttribute("src"), "steam-controlled-new.png");
+});

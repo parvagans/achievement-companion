@@ -356,8 +356,10 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     let psnBackend;
     let xboxNetworkBackend;
     let gogBackend;
+    let providerConfigsBackend;
     mock.module("@decky/api", {
       namedExports: { routerHook, async call(route, payload) {
+        if (route === "get_provider_configs") return providerConfigsBackend?.();
         if (route === "playstation_network") return psnBackend?.(payload);
         if (route === "xbox_network") return xboxNetworkBackend?.(payload);
         if (route === "get_gog_shortcut_achievements") return gogBackend?.(payload);
@@ -1800,8 +1802,19 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
           ? "steam" : null,
       },
     });
+    const libraryExport = exportsToFind.indexOf(LibraryPage);
+    const libraryBindings = exportsToFind.splice(libraryExport, 3);
+    assert.deepEqual(libraryBindings, [LibraryPage, activityWrapper, personalStore]);
+    const priorDfl = Object.getOwnPropertyDescriptor(globalThis, "DFL");
+    Object.defineProperty(globalThis, "DFL", {
+      configurable: true, value: { findVar: predicate => libraryBindings.find(predicate) },
+    });
     const cleanupColdLibraries = ensureDeckyNativeSteamAchievementsRegistered();
     try {
+      assert.notEqual(LibraryPage.prototype.GetSections, originalMethods[0].original,
+        "Decky's Vite scope can find and patch the Steam library class without a legacy export");
+      assert.notEqual(ActivityFeed.prototype.render, originalMethods[3].original, "the private Steam activity feed is patched");
+      assert.notEqual(personalStore.GetMyAchievements, originalMethods[5].original, "the private Steam personal achievements store is patched");
       const raRequestsBeforeCold = projectionLoads.length;
       for (const [appId, launchDetails, requests, provider, achievementKey, count] of coldLibraries) {
         appDetails.set(appId, launchDetails);
@@ -1831,6 +1844,23 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
           "PS3 and PS4 direct routes mount the grade decorator with console styles disabled");
       }
       assert.equal(projectionLoads.length, raRequestsBeforeCold);
+
+      const raList = "/routes/library/app/" + shortcutId + "/achievements/my/individual";
+      window.location.pathname = raList;
+      assert.equal(readVersionedSchema(shortcutId), undefined);
+      renderNativeMyAchievements(shortcutId, "76561198000000099");
+      renderNativeMyAchievements(shortcutId, steamViewer, "/library/app/:appid/achievements/global");
+      assert.equal(projectionLoads.length, raRequestsBeforeCold, "other viewers and routes cannot initiate an RA load");
+      renderNativeMyAchievements(shortcutId, steamViewer);
+      renderNativeMyAchievements(shortcutId, steamViewer);
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(projectionLoads.length, raRequestsBeforeCold + 1, "opening the list directly verifies the shortcut once");
+      assert.deepEqual(projectionLoads.at(-1), { appId: String(shortcutId), mode: "both", forceRefresh: false, revalidateOnEntry: true });
+      assertVersionedProjection(shortcutId, steamViewer, "ra:123", 3);
+      assert.equal(queryClient.getQueryData(["achievements", shortcutId, "schema"]).groups[0].achievements.length, 3);
+      window.location.pathname = "/routes/library/home";
+      nativeEvents.dispatchEvent(new Event("popstate"));
+      assert.equal(readVersionedSchema(shortcutId), undefined, "leaving the directly opened list releases its query projection");
 
       followNativeNavigation = true;
       globalThis.location = window.location;
@@ -1894,8 +1924,63 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       delete globalThis.location;
       queryCancellation = undefined;
       cleanupColdLibraries();
+      exportsToFind.splice(libraryExport, 0, ...libraryBindings);
+      if (priorDfl) Object.defineProperty(globalThis, "DFL", priorDfl);
+      else delete globalThis.DFL;
       if (priorStorage) Object.defineProperty(globalThis, "localStorage", priorStorage);
       else delete globalThis.localStorage;
+    }
+
+    const { clearDeckyProviderConfigCache } = await import("./src/platform/decky/providers/provider-config-store.ts");
+    const activeRaPath = "/routes/library/app/" + shortcutId + "/achievements/my/individual";
+    for (const ending of ["active", "no-key", "changed-viewer", "changed-route"]) {
+      clearDeckyProviderConfigCache("retroachievements");
+      window.location.pathname = activeRaPath;
+      const owner = steamViewer;
+      const loadsBefore = projectionLoads.length;
+      let configCalls = 0;
+      let resolveConfig;
+      providerConfigsBackend = () => {
+        configCalls += 1;
+        return new Promise(resolve => { resolveConfig = resolve; });
+      };
+      const cleanupHydrating = ensureDeckyNativeSteamAchievementsRegistered();
+      try {
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(configCalls, 1, "registration hydrates the list already open beneath Decky");
+        if (ending === "no-key") {
+          renderNativeMyAchievements(shortcutId, steamViewer);
+          renderNativeMyAchievements(shortcutId, steamViewer);
+          assert.equal(configCalls, 1, "the already opened list does not start duplicate hydration requests");
+        }
+        assert.equal(projectionLoads.length, loadsBefore, "inactive provider config cannot start a projection");
+        if (ending === "changed-viewer") steamViewer = "76561198000000099";
+        if (ending === "changed-route") {
+          window.location.pathname = "/routes/library/home";
+          window.navigation.dispatchEvent(new Event("currententrychange"));
+        }
+        const configured = { username: "fixture", hasApiKey: true };
+        resolveConfig(ending === "no-key" ? {} : { retroAchievements: configured });
+        await new Promise(resolve => setImmediate(resolve));
+        if (ending === "active") {
+          assert.equal(projectionLoads.length, loadsBefore + 1);
+          assertVersionedProjection(shortcutId, owner, "ra:123", 3);
+        } else {
+          assert.equal(projectionLoads.length, loadsBefore, "a stale or unconfigured visit cannot publish");
+          assert.equal(readVersionedSchema(shortcutId), undefined);
+          if (ending === "no-key") {
+            updateDeckyProviderConfigCache("retroachievements", configured);
+            publishDeckyRaNativeAchievementInvalidation("account-changed");
+            await new Promise(resolve => setImmediate(resolve));
+            assert.equal(projectionLoads.length, loadsBefore + 1, "the same open list recovers when RA is configured");
+            assertVersionedProjection(shortcutId, owner, "ra:123", 3);
+          }
+        }
+      } finally {
+        cleanupHydrating();
+        steamViewer = owner;
+        providerConfigsBackend = undefined;
+      }
     }
   `;
 
