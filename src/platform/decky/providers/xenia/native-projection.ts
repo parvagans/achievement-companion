@@ -5,6 +5,7 @@ import { callDeckyBackendMethod } from "../../decky-backend-bridge";
 import type { NativeSteamAchievementQueryAdapter } from "../../decky-native-steam-achievement-queries";
 import type { NativeSteamAchievement, NativeSteamAchievements } from "../../decky-native-steam-achievement-types";
 import { withNativeHiddenAchievementDetails } from "../../decky-native-hidden-achievement-data";
+import { xeniaGrayscaleIconUrl } from "./grayscale-artwork";
 
 const ACHIEVEMENT_ROW_PATTERN = /^xenia:[0-9A-F]{8}:(0|[1-9][0-9]{0,9})$/u;
 
@@ -19,14 +20,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-// Steam's legacy carousel and current query-based list share these data URLs.
-function grayscaleIconUrl(iconUrl: string): string {
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">'
-    + '<filter id="gray" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/></filter>'
-    + `<image href="${iconUrl}" width="64" height="64" filter="url(#gray)"/></svg>`;
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
-}
-
 function readProjection(response: unknown): DeckyXeniaNativeProjection | undefined {
   const data = parseXeniaAchievementData(response);
   if (data === undefined) return undefined;
@@ -36,7 +29,7 @@ function readProjection(response: unknown): DeckyXeniaNativeProjection | undefin
   for (const achievement of achievements) {
     const { id, title, description, gamerscore, hidden, unlocked: earned, unlockedAt, iconUrl, hiddenDetails } = achievement;
     const concealed = hidden && !earned;
-    const lockedIcon = !earned && iconUrl !== undefined ? grayscaleIconUrl(iconUrl) : undefined;
+    const lockedIcon = !earned && iconUrl !== undefined ? xeniaGrayscaleIconUrl(iconUrl) : undefined;
     const row = withNativeHiddenAchievementDetails({
       strID: `xenia:${titleId}:${id}`,
       strName: concealed ? t("hiddenAchievement") : title,
@@ -101,7 +94,7 @@ export const xeniaNativeAchievementQueryAdapter: NativeSteamAchievementQueryAdap
   unachievedIcon(row) {
     if (row.bHidden) return NATIVE_HIDDEN_ACHIEVEMENT_ICON;
     if (row.strImage === "") return "";
-    return row.bAchieved ? grayscaleIconUrl(row.strImage) : row.strImage;
+    return row.bAchieved ? xeniaGrayscaleIconUrl(row.strImage) : row.strImage;
   },
   includeGlobalPercentages: false,
 };
