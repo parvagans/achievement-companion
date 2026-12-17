@@ -61,7 +61,7 @@ test("Steam uses the same latest unlock and regional date in the compact and exp
     assert.match(markup, /value="3" max="4"/u);
     assert.match(markup, /Newest earned DLC achievement/u);
     assert.match(markup, /<time[^>]*dateTime="2026-08-31T12:06:00\.000Z"[^>]*>.*31\.08\.26,/u);
-    assert.match(markup, /ac-steam-achievement-title-art/u);
+    assert.match(markup, new RegExp(`ac-steam-achievement-title-art.*?/apps/${appId}/library_hero[.]jpg`, "su"));
     assert.doesNotMatch(markup, /Locked secret|Developer only/u);
   }
 });
