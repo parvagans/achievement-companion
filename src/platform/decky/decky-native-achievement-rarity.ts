@@ -1,7 +1,14 @@
 import { NATIVE_CONSOLE_ACHIEVEMENT_PAGE } from "./decky-native-console-achievement-backdrop";
+import { nativeAncestors } from "./decky-native-playstation-list-style";
+import { NATIVE_GLOBAL_STATS_DISABLED } from "./decky-native-achievement-global-stats";
 
 const classKeys = ["ShowGlobalProgress", "GlobalProgressSection", "GlobalProgressIcon", "GlobalProgressText", "Rare"] as const;
 type NativeRarityClasses = Record<typeof classKeys[number], string>;
+const rowSelector = "[data-tableindex]";
+const badgeMarker = "data-ac-native-rarity";
+const iconMarker = "data-ac-native-rarity-icon";
+const textMarker = "data-ac-native-rarity-text";
+const rarityText = /^[\p{Nd}.,\s]+[%٪]$/u;
 
 function isNativeRarityClasses(candidate: unknown): candidate is NativeRarityClasses {
   if (typeof candidate !== "object" || candidate === null) return false;
@@ -10,13 +17,23 @@ function isNativeRarityClasses(candidate: unknown): candidate is NativeRarityCla
 }
 
 export function createNativeAchievementRarityCss(candidate: unknown): string {
-  if (!isNativeRarityClasses(candidate)) return "";
-  const token = (key: keyof NativeRarityClasses) => `[class~="${candidate[key]}"]`;
+  return isNativeRarityClasses(candidate) ? buildNativeAchievementRarityCss(candidate) : "";
+}
+
+function buildNativeAchievementRarityCss(legacy?: NativeRarityClasses): string {
+  const token = (key: keyof NativeRarityClasses) => `[class~="${legacy?.[key]}"]`;
   const pane = `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}]`;
   const theme = (style: string) => `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="${style}"]`;
   const visible = token("ShowGlobalProgress");
-  const badge = `:is(${pane} ${visible}, ${pane}${visible}, ${visible} ${pane}) [data-tableindex] ${token("GlobalProgressSection")}`;
-  const icon = `${badge} > ${token("GlobalProgressIcon")}`;
+  const badge = legacy === undefined ? `${pane}:not(:has([${NATIVE_GLOBAL_STATS_DISABLED}])) ${rowSelector} [${badgeMarker}]`
+    : `:is(${pane} ${visible}, ${pane}${visible}, ${visible} ${pane}) ${rowSelector} ${token("GlobalProgressSection")}`;
+  const icon = `${badge} > ${legacy === undefined ? `[${iconMarker}]` : token("GlobalProgressIcon")}`;
+  const text = `${badge} ${legacy === undefined ? `[${textMarker}]` : token("GlobalProgressText")}`;
+  const rare = `${badge}${legacy === undefined ? `[${badgeMarker}="rare"]` : token("Rare")}`;
+  // Current Steam collapses the badge contents when stats are off. Gate our
+  // fixed-size badge paint on the same toolbar state so the empty shell stays collapsed.
+  const layout = legacy === undefined ? ""
+    : "display: grid; grid-template-columns: var(--ac-rarity-icon-width, .95rem) minmax(0, 1fr);";
 
   return `
 ${pane}[data-ac-native-achievement-layout="expanded"] { --ac-rarity-width: 6.85rem; }
@@ -27,8 +44,7 @@ ${badge} {
   flex: 0 0 auto;
   inline-size: var(--ac-rarity-width, 6.35rem);
   min-block-size: 1.84rem;
-  display: grid;
-  grid-template-columns: var(--ac-rarity-icon-width, .95rem) minmax(0, 1fr);
+  ${layout}
   align-items: center;
   gap: .37rem;
   padding: .18rem .52rem;
@@ -39,12 +55,13 @@ ${badge} {
   box-shadow: inset 0 1px #ffffff18, inset 0 -1px #0007;
   color: var(--ac-rarity-ink);
 }
-${badge}${token("Rare")} {
+${rare} {
   --ac-rarity-ink: #ffe2a5;
   --ac-rarity-edge-color: color-mix(in srgb, #f8c46a 70%, transparent);
   box-shadow: inset 0 1px #fff3cc34, inset 0 -1px #0008, 0 0 6px #ffc86c2e;
 }
-${badge} ${token("GlobalProgressText")} {
+${legacy === undefined ? `${badge} > :last-child { margin-inline-start: auto; }` : ""}
+${text} {
   color: inherit;
   justify-self: end;
   text-align: end;
@@ -188,10 +205,72 @@ ${theme("gog")} {
 
 let resolvedCss: string | undefined;
 
+export const NATIVE_MODERN_ACHIEVEMENT_RARITY_CSS = buildNativeAchievementRarityCss();
+
 export function readNativeAchievementRarityCss(): string {
   if (resolvedCss !== undefined) return resolvedCss;
   const runtime = globalThis as { DFL?: { findModule?: (match: (candidate: unknown) => boolean) => unknown } };
   const css = createNativeAchievementRarityCss(runtime.DFL?.findModule?.(isNativeRarityClasses));
   if (css !== "") resolvedCss = css;
-  return css;
+  return resolvedCss ?? NATIVE_MODERN_ACHIEVEMENT_RARITY_CSS;
+}
+
+function readModernNativeRarityBadge(row: HTMLElement) {
+  const nativeRow = Array.from(nativeAncestors(row)).find(({ memoizedProps: props }) => {
+    const achievement = props?.["achievement"] as { internal_key?: unknown } | undefined;
+    return props != null && typeof achievement?.internal_key === "number" && Object.hasOwn(props, "globalUnlockPercentage");
+  });
+  const rate = nativeRow?.memoizedProps?.["globalUnlockPercentage"];
+  if (typeof rate !== "number" || !Number.isFinite(rate) || rate < 0 || rate > 100) return undefined;
+  for (const svg of row.querySelectorAll("svg")) {
+    const icon = svg.parentElement;
+    const badge = icon?.parentElement;
+    if (icon === null || badge == null || badge.firstElementChild !== icon || badge.childElementCount !== 2 || icon.childElementCount !== 1) continue;
+    const label = badge.lastElementChild;
+    const text = label?.matches("span") ? label : label?.querySelector("span");
+    if (text != null && rarityText.test(text.textContent?.trim() ?? "")) return { badge, icon, text, rare: rate < 10 };
+  }
+  return undefined;
+}
+
+/** Decorate only the live Steam percentage elements and leave their visibility and text intact. */
+export function observeModernNativeAchievementRarity(pane: HTMLElement): () => void {
+  const owner = pane.ownerDocument.defaultView as (Window & typeof globalThis) | null;
+  if (owner === null) return () => undefined;
+  type Badge = NonNullable<ReturnType<typeof readModernNativeRarityBadge>>;
+  const decorated = new Map<HTMLElement, Badge>();
+  const clear = (row: HTMLElement, { badge, icon, text }: Badge): void => {
+    badge.removeAttribute(badgeMarker);
+    icon.removeAttribute(iconMarker);
+    text.removeAttribute(textMarker);
+    decorated.delete(row);
+  };
+  let frame: number | undefined;
+  const update = () => {
+    frame = undefined;
+    const seen = new Set<HTMLElement>();
+    for (const row of pane.querySelectorAll<HTMLElement>(rowSelector)) {
+      const current = readModernNativeRarityBadge(row);
+      if (current === undefined) continue;
+      const previous = decorated.get(row);
+      if (previous !== undefined && (previous.badge !== current.badge || previous.icon !== current.icon || previous.text !== current.text)) {
+        clear(row, previous);
+      }
+      current.badge.setAttribute(badgeMarker, current.rare ? "rare" : "");
+      current.icon.setAttribute(iconMarker, "");
+      current.text.setAttribute(textMarker, "");
+      decorated.set(row, current);
+      seen.add(row);
+    }
+    for (const [row, badge] of decorated) if (!seen.has(row)) clear(row, badge);
+  };
+  const schedule = () => { frame ??= owner.requestAnimationFrame(update); };
+  const observer = new owner.MutationObserver(schedule);
+  observer.observe(pane, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["data-tableindex"] });
+  update();
+  return () => {
+    observer.disconnect();
+    if (frame !== undefined) owner.cancelAnimationFrame(frame);
+    for (const [row, badge] of decorated) clear(row, badge);
+  };
 }

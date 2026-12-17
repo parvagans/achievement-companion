@@ -190,7 +190,7 @@ interface SteamFiber {
   readonly return?: SteamFiber | null;
 }
 
-function* nativeAncestors(element: Element | undefined): Iterable<SteamFiber> {
+export function* nativeAncestors(element: Element | undefined): Iterable<SteamFiber> {
   if (element === undefined) return;
   const key = Object.keys(element).find(name => name.startsWith("__reactFiber$"));
   let fiber = key === undefined ? undefined : (element as unknown as Record<string, SteamFiber>)[key];

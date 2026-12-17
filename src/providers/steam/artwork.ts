@@ -27,7 +27,8 @@ export function normalizeSteamArtworkUrl(
   }
 
   if (appId !== undefined) {
-    return `${STEAM_ARTWORK_BASE_URL}/${Math.trunc(appId)}/${trimmed}.jpg`;
+    const fileName = /\.(?:avif|gif|jpe?g|png|webp)$/iu.test(trimmed) ? trimmed : `${trimmed}.jpg`;
+    return `${STEAM_ARTWORK_BASE_URL}/${Math.trunc(appId)}/${fileName}`;
   }
 
   return trimmed;

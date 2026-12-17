@@ -275,7 +275,7 @@ article { overflow:auto; background:#0b1c36; margin:0 0 2em; }
 .library-shell { position: relative; --basicui-header-height: 40px; }
 .library-shell > header { position: absolute; inset: 0 0 auto; height: var(--basicui-header-height); }
 .library-shell .library-frame { position: relative; box-sizing: border-box; padding-block-start: 60px; }
-.library-shell .library-example { overflow: auto; height: 100px; }
+.library-shell .library-example { overflow: auto; height: 100px; padding-block: 60px; }
 .native-header img { width:42px; } nav { margin: 18px 16px; display:flex; gap:8px; }
 [data-specimen] > :is([data-ac-native-achievement-hero-anchor], .native-header) { margin-inline: 16px; }
 .native-group { margin: 0 1em .3em; padding: 8px; background:#224575; }
@@ -499,8 +499,12 @@ for (const offset of [0, 40, 20]) {
   libraryFrame.style.insetBlockStart = offset + 'px';
   window.dispatchEvent(new Event('resize'));
   const gap = libraryAnchor.firstElementChild.getBoundingClientRect().top - libraryBar.getBoundingClientRect().bottom;
-  if (gap < 0 || gap > 6) failures.push('library hero gap with native frame offset ' + offset + ': ' + gap);
+  if (gap < 8 || gap >= 14) failures.push('library hero gap with native frame offset ' + offset + ': ' + gap);
 }
+const libraryPane = libraryAnchor.parentElement;
+if (getComputedStyle(libraryPane).paddingBlockEnd !== '60px') failures.push('library retains native bottom scroll clearance');
+libraryAnchor.removeAttribute('data-ac-native-achievement-hero-visible');
+if (getComputedStyle(libraryPane).paddingBlockStart !== '60px') failures.push('native header fallback retains Steam padding');
 stopLibrary();
 if (getComputedStyle(libraryFrame).paddingBlockStart !== '60px'
   || libraryFrame.style.getPropertyValue('--ac-console-library-header-clearance') !== '') {

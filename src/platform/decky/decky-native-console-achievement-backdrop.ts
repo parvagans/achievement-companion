@@ -116,6 +116,10 @@ ${themedPage}::after {
 ${themedPage} > * > ${pane}:not(${overlay}) {
   background: none;
 }
+/* Steam's library scroll pane has its own large inset above the original header. */
+#Main ${themedPage} > * > ${pane}:not(${overlay}):has([data-ac-native-achievement-hero-visible]) {
+  padding-block-start: var(--spacing-2, 8px);
+}
 ${theme("ps1")} {
   --ac-console-header-color: #1c2327;
   --ac-console-backdrop-color: #192125;

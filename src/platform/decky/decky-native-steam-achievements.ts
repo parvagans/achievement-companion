@@ -6,7 +6,7 @@ import { formatNativeSteamNumber, nativeSteamText } from "./native-localization"
 import { startDeckySteamAchievementToasts } from "./decky-steam-achievement-toast-runtime";
 import { routerHook } from "@decky/api";
 import { afterPatch, appDetailsClasses, applyHookStubs, beforePatch, callOriginal, createModuleMapping, createReactTreePatcher, findInReactTree, findModuleByExport, findModuleExport, Navigation, removeHookStubs, replacePatch, Tabs, type Patch } from "@decky/ui";
-import { createElement, Fragment, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactElement } from "react";
+import { createElement, Fragment, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactElement } from "react";
 import { type EmulatorToastConsole, type RetroAchievementsAchievementMode } from "@core/settings";
 import { DECKY_GAME_PAGE_ACHIEVEMENT_ROUTE_PATTERN } from "./decky-game-page-achievement-route";
 import {
@@ -682,6 +682,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   const models = new WeakMap<NativeRetroAchievementsProjection, NativeSteamAchievements>();
   const achievementQueries = createSteamAchievementQueryProjection();
   const localAchievementQueries = createSteamAchievementQueryProjection();
+  const hiddenQueryOwners = new WeakMap<typeof localAchievementQueries, object>();
   let localViewer: string | undefined;
   let libraryQueryAppId: number | undefined;
   interface VerifiedRaSets {
@@ -1002,12 +1003,9 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         onOpen: loadLibraryAchievementSets,
         subscribe: subscribeNativeRaPinning,
       }, readLibraryHero, (appId, viewer) => isCurrentOwnShortcutAchievementList(appId, viewer)
-        ? createElement(NativeHiddenAchievementsToggle, {
+        ? createElement(LocalHiddenAchievements, {
             key: `ac-hidden:${appId}:${viewer}`,
-            appId, viewer, projection: localAchievementQueries,
-            subscribe: subscribeNativeRaPinning,
-            readModel: () => isCurrentLocalAchievementList(appId, viewer) && activePage !== undefined
-              ? readLocalLibraryModel(activePage) : undefined,
+            appId, viewer,
           }) : isOwnNativeSteamGame(appId, viewer) ? renderSteamAchievementStyleToggle(renderNativeAchievementToggle) : undefined);
       function readLibraryHero(appId: number, viewer: string): ReactElement | undefined {
         if (isOwnNativeSteamGame(appId, viewer)) return readSteamAchievementHero(appId, viewer, "library");
@@ -1167,12 +1165,9 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         if (disposed || currentSteamViewer() !== viewer || session === undefined) return undefined;
         const style = createElement(RunningOverlayConsoleStyleControl, { appId, viewer });
         if (session.local === undefined) return style;
-        const hidden = createElement(NativeHiddenAchievementsToggle, {
+        const hidden = createElement(LocalHiddenAchievements, {
           key: `ac-hidden:${appId}:${viewer}`,
-          appId, viewer, overlay: true, projection: session.queries,
-          subscribe: subscribeNativeRaPinning,
-          readModel: () => !disposed && runningAchievements.get(appId) === session && currentSteamViewer() === viewer
-            ? readRunningLocalModel(session) : undefined,
+          appId, viewer, overlay: true,
         });
         if (session.local.provider === "gog") {
           return createElement(Fragment, { key: `ac-gog-toolbar:${appId}:${viewer}` }, createElement(GogOverlayStyleToggle), hidden);
@@ -1335,6 +1330,50 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   function isCurrentLocalAchievementList(appId: number, viewer: string): boolean {
     return !disposed && activePage?.appId === appId && activePage.trophySource !== "retroachievements"
       && isCurrentLibraryAchievementListPage(appId) && currentSteamViewer() === viewer;
+  }
+
+  function readLocalHiddenQueryOwner(appId: number, viewer: string, overlay: boolean) {
+    if (disposed || currentSteamViewer() !== viewer) return undefined;
+    const running = runningAchievements.get(appId);
+    if (overlay) return running?.local === undefined ? undefined : running.queries;
+    if (!isCurrentLocalAchievementList(appId, viewer)) return undefined;
+    if (running === undefined) return localAchievementQueries;
+    return running.local?.provider === activePage?.trophySource ? running.queries : undefined;
+  }
+
+  function LocalHiddenAchievements({ appId, viewer, overlay = false }: { appId: number; viewer: string; overlay?: boolean }): ReactElement | null {
+    const readOwner = () => readLocalHiddenQueryOwner(appId, viewer, overlay);
+    const owner = useSyncExternalStore(subscribeNativeRaPinning, readOwner, readOwner);
+    const projection = useMemo(() => {
+      if (owner === undefined) return undefined;
+      // Library and overlay can share a running shortcut's published achievements.
+      // Only the control that last presented rows should clear them on unmount.
+      const scoped = {
+        ...owner,
+        presentHiddenRows(...args: Parameters<typeof owner.presentHiddenRows>) {
+          const [currentApp, currentViewer, rows] = args;
+          if (currentApp !== appId || currentViewer !== viewer) return;
+          if (rows === undefined) {
+            if (hiddenQueryOwners.get(owner) !== scoped) return;
+            hiddenQueryOwners.delete(owner);
+          } else {
+            if (readLocalHiddenQueryOwner(appId, viewer, overlay) !== owner) return;
+            hiddenQueryOwners.set(owner, scoped);
+          }
+          owner.presentHiddenRows(...args);
+        },
+      };
+      return scoped;
+    }, [appId, owner, overlay, viewer]);
+    if (owner === undefined || projection === undefined) return null;
+    return createElement(NativeHiddenAchievementsToggle, { appId, viewer, overlay, projection, subscribe: subscribeNativeRaPinning,
+      readModel: () => {
+        if (readOwner() !== owner) return undefined;
+        if (owner === localAchievementQueries) return activePage === undefined ? undefined : readLocalLibraryModel(activePage);
+        const running = runningAchievements.get(appId);
+        return running?.queries === owner ? readRunningLocalModel(running) : undefined;
+      },
+    });
   }
 
   function renderGogSyncHint(): ReactElement {

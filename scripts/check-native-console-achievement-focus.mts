@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createNativeAchievementRarityCss } from "../src/platform/decky/decky-native-achievement-rarity";
+import { createNativeAchievementRarityCss, NATIVE_MODERN_ACHIEVEMENT_RARITY_CSS } from "../src/platform/decky/decky-native-achievement-rarity";
 import { NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS } from "../src/platform/decky/decky-native-console-achievement-focus";
 import { NATIVE_CONSOLE_FOCUSED_ROW, NATIVE_CONSOLE_HIDDEN_RING } from "../src/platform/decky/decky-native-console-achievement-markers";
 import { NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS } from "../src/platform/decky/decky-native-playstation-list-style";
@@ -158,10 +158,14 @@ main { width:540px; }
 [data-ac-playstation-achievement-set] svg { width:12px; color:#8b929a; }
 ${NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS}
 .native-global-section { display:none; }
-.show-global .native-global-section { display:flex; }
+.show-global .native-global-section, .modern-global-section { display:flex; }
+.modern-global-section { width:max-content; }
+.modern-global-section > * { max-width:0; overflow:hidden; }
+.show-global .modern-global-section > * { max-width:7em; }
 .native-global-icon > svg { width:16px; height:16px; }
 .native-global-text { color:inherit; }
 ${rarityCss}
+${NATIVE_MODERN_ACHIEVEMENT_RARITY_CSS}
 ${NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS}
 ${NATIVE_NINTENDO_HERO_STYLE}
 ${NATIVE_PS1_HERO_STYLE}
@@ -200,7 +204,15 @@ ${NATIVE_RA_FILTER_FOCUS_CSS}
 <div role="listbox" id="ported-options">
   <div role="option" aria-selected="true">Base Game</div>
   <div role="option" aria-selected="false" data-focused="true">Bonus Challenges</div>
-</div></div><pre id="result"></pre><script>
+</div></div><div id="modern-theme" data-ac-console-achievement-page="n64">
+  <div id="modern-toolbar" data-ac-native-global-stats-disabled></div>
+  <div data-tableindex="0">
+    <div class="modern-global-section" data-ac-native-rarity="rare">
+      <div data-ac-native-rarity-icon><svg viewBox="0 0 16 16"></svg></div>
+      <span data-ac-native-rarity-text>6,6%</span>
+    </div>
+  </div>
+</div><pre id="result"></pre><script>
 const page = document.querySelector('main');
 const [earned, locked, hidden] = page.querySelectorAll('[data-tableindex]');
 const pin = locked.querySelector('button');
@@ -219,6 +231,18 @@ const setSurfaces = new Set();
 const setFills = new Set();
 const failures = [];
 const check = (condition, name) => { if (!condition) failures.push(name); };
+const modernPane = document.querySelector('#modern-theme');
+const modernBadge = modernPane.querySelector('[data-ac-native-rarity]');
+check(getComputedStyle(modernBadge).display === 'flex' && getComputedStyle(modernBadge).backgroundImage === 'none'
+  && modernBadge.getBoundingClientRect().width === 0, 'modern rarity keeps the native wrapper collapsed when stats are off');
+modernPane.querySelector('#modern-toolbar').removeAttribute('data-ac-native-global-stats-disabled');
+modernPane.classList.add('show-global');
+check(getComputedStyle(modernBadge).display === 'flex' && getComputedStyle(modernBadge).backgroundImage !== 'none',
+  'modern rarity uses theme paint with Steam stats on');
+check(getComputedStyle(modernBadge.querySelector('[data-ac-native-rarity-text]')).color === 'rgb(255, 226, 165)',
+  'modern rare percentage treatment');
+modernPane.removeAttribute('data-ac-console-achievement-page');
+check(getComputedStyle(modernBadge).backgroundImage === 'none', 'modern rarity leaves Steam theme opt-out alone');
 const stockIcon = getComputedStyle(setIcon).color;
 const stockGroup = page.querySelector('[data-index="3"] > div');
 const pinnedGroup = page.querySelector('.steam-pinned-row');

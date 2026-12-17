@@ -10,10 +10,11 @@ const initialProjection = { raGameId: "31" };
 
 function fixture({ install = true, allowRouteDiscovery = true, overlay = false, withSubsets = false, consoleStats = false, hiddenControl = false,
   consoleProvider, showToolbarStats = true, globalStatsStorage = new Map<string, string>(), steamSpoilers, localizedStatsLabel,
-  raToolbar, steamQueryVersion = "legacy", modernStatsLabel = false }: {
+  raToolbar, steamQueryVersion = "legacy", modernStatsLabel = false, privateStatsLocalizer = false }: {
   install?: boolean; allowRouteDiscovery?: boolean; overlay?: boolean; withSubsets?: boolean; consoleStats?: boolean;
   hiddenControl?: boolean; consoleProvider?: string; showToolbarStats?: boolean; globalStatsStorage?: Map<string, string>;
-  steamSpoilers?: boolean; localizedStatsLabel?: string; modernStatsLabel?: boolean; steamQueryVersion?: "legacy" | "versioned"; raToolbar?: "n64" | "gamecube" | "gba" | "ps1" | "snes" | "nes" | "ps2";
+  steamSpoilers?: boolean; localizedStatsLabel?: string; modernStatsLabel?: boolean; steamQueryVersion?: "legacy" | "versioned";
+  raToolbar?: "n64" | "gamecube" | "gba" | "ps1" | "snes" | "nes" | "ps2"; privateStatsLocalizer?: boolean;
 } = {}) {
   const calls: string[] = [];
   const rendered: Record<string, unknown>[] = [];
@@ -32,9 +33,10 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
   const achievementContext = createContext({ showGlobalRate: false, setShowGlobalRate: (_enabled: boolean) => {}, revealedAchievements: new Set<string>() });
   let changeGlobalStats: ((enabled: boolean) => void) | undefined;
   let changeHidden: ((enabled: boolean) => void) | undefined;
-  let steamRevealAll = false;
+  let steamSpoilerVisibility = { all: false, resetVersion: 0 };
   let individuallyRevealed = new Set<string>();
   let steamGroupsExpanded = false;
+  let steamSpoilerListKey: React.Key | null | undefined;
   let raStyleEnabled = raToolbar !== undefined;
   let nativeSetSelection: { groupid?: number | undefined; id?: string } = { id: "locked" };
   let selectFromHero: ((id: number) => void) | undefined;
@@ -158,9 +160,16 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
   function SteamSpoilerList() {
     const { revealedAchievements } = useContext(achievementContext);
     const revealedHiddenGroups = steamGroupsExpanded;
-    return createElement((_props: Record<string, unknown>) => createElement("div", { "data-spoilers-revealed": revealedAchievements.has("SPOILER") }), {
-      hintVirtualizeType: "element", nRows: 1, getItemKey: () => revealedHiddenGroups ? "r0:1" : "hs0",
-      renderItem: () => createElement("div", null, createElement(() => null, { onReveal: () => { steamGroupsExpanded = true; } })),
+    const renderHiddenSummary = () => createElement(() => null, { key: "summary", onReveal: () => { steamGroupsExpanded = true; } });
+    return createElement(({ renderItem }: { renderItem(index: number): ReactNode }) =>
+      createElement("div", { "data-spoilers-revealed": revealedAchievements.has("SPOILER") }, renderItem(1)), {
+      hintVirtualizeType: "element", nRows: 2, getItemKey: (index: number) => index === 1 ? "r0:2" : revealedHiddenGroups ? "r0:1" : "hs0",
+      renderItem: (index: number) => createElement("div", null, index === 1
+        ? [createElement(() => null, { key: "ordinary", onReveal: () => assert.fail("ordinary rows must keep their own reveal action") }),
+          createElement(DatedRow, { key: "date", tableindex: index, progress: dateProgress })]
+        : steamQueryVersion === "versioned"
+          ? [renderHiddenSummary(), createElement("span", { key: "divider" })]
+          : renderHiddenSummary()),
     });
   }
 
@@ -218,9 +227,21 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
       return createElement("div", { className: "GamepadPage", "data-pads": [padForHeader, padForFooter, contentMaxWidth].join() }, children);
     },
   };
-  const nativeActions = loadLocalComponent("src/platform/decky/decky-native-achievement-actions.tsx").exports;
+  const nativeActions = loadLocalComponent("src/platform/decky/decky-native-achievement-actions.tsx", {
+    react: { ...React, createElement: (...args: Parameters<typeof createElement>) => {
+      const element = createElement(...args);
+      if (Object.hasOwn(element.props, "acRevealSpoilers")) {
+        if (steamSpoilerListKey !== undefined && steamSpoilerListKey !== element.key) steamGroupsExpanded = false;
+        steamSpoilerListKey = element.key;
+      }
+      return element;
+    } },
+  }).exports;
   const { exports } = loadLocalComponent("src/platform/decky/decky-native-ra-achievement-pinning.tsx", {
-    ...(steamSpoilers === true ? { react: { ...React, useState: () => [steamRevealAll, (value: boolean) => { steamRevealAll = value; }],
+    ...(steamSpoilers === true ? { react: { ...React, useState: () => [steamSpoilerVisibility,
+      (update: (previous: typeof steamSpoilerVisibility) => typeof steamSpoilerVisibility) => {
+        steamSpoilerVisibility = update(steamSpoilerVisibility);
+      }],
       useEffect: (effect: () => void) => effect() } } : {}),
     "@decky/ui": {
       Toggle: ({ value, onChange }: { value: boolean; onChange: (enabled: boolean) => void }) => {
@@ -228,7 +249,8 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
         return createElement("button", { role: "switch", "aria-checked": value });
       },
       findModuleExport: (predicate: (value: unknown) => boolean) => allowRouteDiscovery ? [Route, layout,
-        ...(localizedStatsLabel === undefined ? [] : [{ HasKey: (key: string) => key === "#Achievements_Toolbar_ShowGlobalStats", Localize: () => localizedStatsLabel }]),
+        ...(localizedStatsLabel === undefined || privateStatsLocalizer ? []
+          : [{ HasKey: (key: string) => key === "#Achievements_Toolbar_ShowGlobalStats", Localize: () => localizedStatsLabel }]),
       ].find(predicate) : undefined,
       beforePatch: (component: typeof layout, property: "render", callback: (args: unknown[]) => void) => {
         const original = component[property];
@@ -565,10 +587,14 @@ test("Steam-native spoiler games show Hidden in both toolbars and ordinary games
     const spoilers = fixture({ overlay, steamQueryVersion, consoleStats: true, steamSpoilers: true });
     assert.equal(spoilers.render({ appId: 620 }).setPinnedAchievements, spoilers.nativeWrite);
     assert.match(spoilers.markup(), /aria-label="Show hidden achievements".*aria-checked="false"/u);
+    assert.match(spoilers.markup(), /data-tableindex="1".*<time.*31\.08\.26,/u);
     spoilers.revealOneSteamSpoiler();
     spoilers.render({ appId: 620 });
     assert.match(spoilers.markup(), /aria-label="Show hidden achievements".*aria-checked="false"/u);
     assert.match(spoilers.markup(), /data-spoilers-revealed="true"/u);
+    spoilers.changeHidden(false);
+    spoilers.render({ appId: 620 });
+    assert.match(spoilers.markup(), /data-spoilers-revealed="true"/u, "an already-off switch preserves a single native reveal");
     spoilers.changeHidden(true);
     spoilers.render({ appId: 620 });
     assert.match(spoilers.markup(), /aria-label="Show hidden achievements".*aria-checked="true"/u);
@@ -577,6 +603,7 @@ test("Steam-native spoiler games show Hidden in both toolbars and ordinary games
     spoilers.changeHidden(false);
     spoilers.render({ appId: 620 });
     assert.match(spoilers.markup(), /data-spoilers-revealed="false"/u);
+    assert.equal(spoilers.steamGroupsExpanded(), false, "turning off bulk Hidden remounts only the list and restores the group summary");
     spoilers.render({ appId: 620, viewer: "friend" });
     assert.doesNotMatch(spoilers.markup(), /aria-label="Show hidden achievements"/u);
     const ordinary = fixture({ overlay, steamQueryVersion, consoleStats: true, steamSpoilers: false });
@@ -604,7 +631,7 @@ for (const raToolbar of ["n64", "gamecube", "gba", "ps1", "snes", "nes", "ps2"] 
       assert.match(f.markup(), /data-ac-ra-achievement-search="[^"]*"[^>]*><input placeholder="Search" data-fixture-keyboard-handles="true"/u);
       assert.match(f.markup(), /data-fixture-selected-set="all"/u);
       assert.match(f.markup(), /<time[^>]*dateTime="2026-08-31T12:06:00\.000Z"/u);
-      assert.doesNotMatch(f.markup(), /Native unlock date/u);
+      assert.match(f.markup(), /display:var\(--ac-native-row-date-original, inline\)">Native unlock date/u);
       f.initializeBaseFromHero();
       assert.deepEqual(f.readNativeSetSelection(), { id: "locked", groupid: 0 });
       f.render();
@@ -620,7 +647,8 @@ for (const raToolbar of ["n64", "gamecube", "gba", "ps1", "snes", "nes", "ps2"] 
       f.render();
       assert.deepEqual(f.readNativeSetSelection(), { id: "locked", groupid: 32 });
       assert.match(f.markup(), /data-ac-ra-achievement-search=/u);
-      assert.doesNotMatch(f.markup(), /data-fixture-native-wrap|<time/u);
+      assert.doesNotMatch(f.markup(), /data-fixture-native-wrap/u);
+      assert.match(f.markup(), /display:var\(--ac-native-row-date-themed, none\)"><time/u);
       assert.match(f.markup(), /role="option" data-ac-ra-achievement-filter-option="native"/u);
       assert.match(f.markup(), /role="combobox">All Achievements.*<input placeholder="Search"/u);
       assert.match(f.markup(), /Native unlock date/u);
@@ -676,15 +704,39 @@ test("Steam's current stats label keeps one native switch and leaves Hidden, Pin
     assert.equal((f.markup().match(/Show Global Stats/gu) ?? []).length, 1);
     assert.match(f.markup(), /data-fixture-stats-icon="graph">Show Global Stats<\/span><button role="switch" aria-checked="true"/u);
     assert.match(f.markup(), /Pin Achievements.*aria-label="Show hidden achievements".*placeholder="Search"/u);
+    assert.doesNotMatch(f.markup(), /data-ac-native-global-stats-disabled/u);
     f.changeGlobalStats(false);
     f.render({ appId: 620 });
     assert.match(f.markup(), /Show Global Stats<\/span><button role="switch" aria-checked="false"/u);
+    assert.match(f.markup(), /data-ac-native-global-stats-disabled=""/u);
   }
 
   const f = fixture({ modernStatsLabel: true, consoleStats: true, localizedStatsLabel: "Pokaż statystyki globalne" });
   f.render({ appId: 16 });
   assert.match(f.markup(), /data-fixture-stats-icon="graph">PS5 style<\/span>/u);
   assert.equal((f.markup().match(/Pokaż statystyki globalne/gu) ?? []).length, 1);
+});
+
+test("the current client's private localizer keeps one localized stats switch in each native view", (context) => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "DFL");
+  const label = "Pokaż statystyki globalne";
+  const localizer = { HasKey: (key: string) => key === "#Achievements_Toolbar_ShowGlobalStats", Localize: () => label };
+  Object.defineProperty(globalThis, "DFL", { configurable: true, value: {
+    findVar: (predicate: (value: unknown) => boolean) => predicate(localizer) ? localizer : undefined,
+  } });
+  context.after(() => {
+    if (descriptor === undefined) Reflect.deleteProperty(globalThis, "DFL");
+    else Object.defineProperty(globalThis, "DFL", descriptor);
+  });
+  for (const overlay of [false, true]) {
+    const f = fixture({ overlay, consoleStats: true, steamSpoilers: true, steamQueryVersion: "versioned",
+      privateStatsLocalizer: true, localizedStatsLabel: label, modernStatsLabel: true });
+    f.render({ appId: 620 });
+    assert.equal(f.markup().split(label).length - 1, 1);
+    assert.doesNotMatch(f.markup(), /aria-label="Show Global Stats"/u);
+    assert.match(f.markup(), /Pin Achievements.*aria-label="Show hidden achievements".*placeholder="Search"/u);
+    f.patch?.unpatch();
+  }
 });
 
 test("the GOG overlay removes only its Global Stats control", () => {
