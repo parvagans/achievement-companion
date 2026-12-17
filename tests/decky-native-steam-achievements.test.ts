@@ -201,9 +201,11 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       ]);
     }
     const globalStatsLabel = /#Achievements_Toolbar_ShowGlobalStats/u;
+    let captureHiddenControl;
     function NativeAchievementList({ headerContent, title, asPanel }) {
       return createElement("section", null, headerContent, createElement("h2", null, title),
-        asPanel && createElement(NativeOverlayToolbar, { setTypeFilter() {}, setShowGlobalRate() {} }));
+        (asPanel || captureHiddenControl !== undefined)
+          && createElement(NativeOverlayToolbar, { setTypeFilter() {}, setShowGlobalRate() {} }));
     }
     function renderNativeMyAchievements(appId, viewer, path = "/library/app/:appid/achievements/my") {
       return renderToStaticMarkup(new NativeAchievementRoute(path, createElement(NativeAchievementList, {
@@ -508,6 +510,14 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       assert.equal(providerId, "retroachievements");
       assert.equal(gameId, "456");
       return { status: "success", data: projectionFor(String(ps2DiscId)) };
+    } } });
+
+    const hiddenControlUrl = pathToFileURL(resolve("src/platform/decky/decky-native-hidden-achievements.tsx")).href;
+    const { NativeHiddenAchievementsToggle } = await import(hiddenControlUrl);
+    const { nativeHiddenRowPresentation } = await import("./src/platform/decky/decky-native-hidden-achievement-data.ts");
+    mock.module(hiddenControlUrl, { exports: { NativeHiddenAchievementsToggle(props) {
+      captureHiddenControl?.(props);
+      return createElement(NativeHiddenAchievementsToggle, props);
     } } });
 
     const { ensureDeckyNativeSteamAchievementsRegistered, openDeckyLocalEmulatorAchievements, registerDeckyNativeGamePageBackBoundary,
@@ -1155,7 +1165,8 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       strShortcutLaunchOptions: '"/home/deck/Emulation/roms/ps4/shortcuts/Verified title.desktop"' };
     const ps4Fixture = { status: "matched", appId: ps4Id, titleId: "CUSA00900", title: "A PlayStation 4 game", trophies: [
       { id: "NPWR00111_00:0", title: "The trophy", description: "Complete the game.", grade: "platinum", hidden: false, unlocked: true, unlockedAt: 1760000000 },
-      { id: "NPWR00111_00:1", title: "A spoiler", description: "Keep this hidden.", grade: "bronze", hidden: true, unlocked: false },
+      { id: "NPWR00111_00:1", title: "Hidden Trophy", description: "", grade: "bronze", hidden: true, unlocked: false,
+        hiddenDetails: { title: "A spoiler", description: "Keep this hidden." } },
       { id: "NPWR00111_00:2", title: "Another trophy", description: "Play the expansion.", grade: "silver", hidden: false, unlocked: false, groupId: 1, groupTitle: "Expansion" },
       { id: "NPWR00222_00:0", title: "Another set", description: "Play the add-on.", grade: "gold", hidden: false, unlocked: false, setTitle: "Add-on" },
     ] };
@@ -1228,6 +1239,32 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       if (appid === xeniaId) {
         assert.equal(queryClient.getQueryData(["achievements", appid, "globalpercentages"]), undefined);
         assert.doesNotMatch(overlay, /data-ac-native-achievement-hero-anchor="xbox-network"/u);
+      }
+      if (appid === ps4Id) {
+        let overlayControl, libraryControl;
+        captureHiddenControl = props => { overlayControl = props; };
+        renderOverlayAchievements(appid, steamViewer);
+        window.location.pathname = "/library/app/" + appid + "/achievements/my/individual";
+        captureHiddenControl = props => { libraryControl = props; };
+        renderNativeMyAchievements(appid, steamViewer);
+        captureHiddenControl = undefined;
+        assert.ok(overlayControl?.overlay);
+        assert.equal(libraryControl?.overlay, false);
+
+        const reveal = control => nativeHiddenRowPresentation(control.readModel(), true, new Set(), "Reveal");
+        const hiddenRow = () => readVersionedSchema(appid).groups[0].achievements.find(row => row.api_name === "shadps4:NPWR00111_00:1");
+        const libraryRows = reveal(libraryControl);
+        assert.equal(libraryRows.size, 1);
+        libraryControl.projection.presentHiddenRows(appid, steamViewer, libraryRows);
+        assert.equal(hiddenRow().name, "A spoiler", "library Hidden writes to the running shortcut's schema");
+
+        overlayControl.projection.presentHiddenRows(appid, steamViewer, reveal(overlayControl));
+        libraryControl.projection.presentHiddenRows(appid, steamViewer);
+        assert.equal(hiddenRow().name, "A spoiler", "library unmount preserves the overlay's presentation");
+        window.location.pathname = "/routes/apprunning";
+        overlayControl.projection.presentHiddenRows(appid, steamViewer);
+        libraryControl.projection.presentHiddenRows(appid, steamViewer, libraryRows);
+        assert.equal(hiddenRow().hidden, true, "a stale library control cannot reveal achievements after navigation");
       }
       assert.doesNotMatch(renderOverlayAchievements(appid, "76561198000000003"), /data-ac-native-achievement-hero-anchor/u);
       assert.doesNotMatch(renderOverlayAchievements(appid, steamViewer, "full"), /data-ac-native-achievement-hero-anchor/u);

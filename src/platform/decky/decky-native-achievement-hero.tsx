@@ -3,7 +3,8 @@ import { NATIVE_ACHIEVEMENT_HERO_ACTIONS_CSS, observeNativeAchievementHeroHost, 
   type NativeAchievementHeroSurface } from "./decky-native-achievement-hero-host";
 import { observeNativeAchievementHeroLayout, type NativeAchievementHeroLayout } from "./decky-native-achievement-hero-layout";
 import { attachNativeConsoleAchievementPage, findNativeConsoleAchievementPane, type ConsoleAchievementStyle } from "./decky-native-console-achievement-backdrop";
-import { readNativeAchievementRarityCss } from "./decky-native-achievement-rarity";
+import { NATIVE_MODERN_ACHIEVEMENT_RARITY_CSS, observeModernNativeAchievementRarity,
+  readNativeAchievementRarityCss } from "./decky-native-achievement-rarity";
 import { NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS } from "./decky-native-console-achievement-focus";
 import { NATIVE_CONSOLE_SEARCH_TOOLBAR } from "./decky-native-console-achievement-markers";
 import { NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS, observeNativeConsoleAchievementList } from "./decky-native-playstation-list-style";
@@ -20,6 +21,7 @@ const compactPane = `[data-ac-console-achievement-page][${layoutMarker}="compact
 const compactRaToolbar = `${compactPane} [${NATIVE_CONSOLE_SEARCH_TOOLBAR}]`;
 
 export const NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS = `
+[data-ac-console-achievement-page] { --ac-native-row-date-original: none; --ac-native-row-date-themed: inline; }
 ${compactPane} { row-gap: 6px; }
 ${expandedPane} { --ac-native-progress-width: clamp(12.5rem, 17vw, 18rem); --ac-native-progress-height: .5625rem; }
 ${compactPane} > :last-child { row-gap: 12px; }
@@ -232,13 +234,15 @@ export function AttachedNativeAchievementHero({ platform, style, surface = "libr
   const pane = host?.pane;
   useLayoutEffect(() => pane === undefined ? undefined : observeNativeConsoleAchievementList(pane, platform),
     [pane, platform, nativeSteamLanguage]);
+  const rarityCss = pane === undefined ? "" : readNativeAchievementRarityCss();
+  useLayoutEffect(() => pane === undefined || rarityCss !== NATIVE_MODERN_ACHIEVEMENT_RARITY_CSS
+    ? undefined : observeModernNativeAchievementRarity(pane), [pane, rarityCss]);
   const decorateOverlayTrophies = surface === "overlay" && overlayTrophies !== undefined;
   useLayoutEffect(() => pane === undefined || !decorateOverlayTrophies ? undefined
     : observeNativeTrophyGrades(pane.ownerDocument, () => trophyModel.current === undefined
       ? undefined : { model: trophyModel.current, isList: true }, pane), [pane, decorateOverlayTrophies]);
 
   const content = host === undefined ? null : render({ host, layout, hardware });
-  const rarityCss = pane === undefined ? "" : readNativeAchievementRarityCss();
   return <div ref={anchor} data-ac-native-achievement-hero-anchor={platform} data-ac-native-achievement-hero-visible={content === null ? undefined : ""}
     data-ac-native-achievement-hero-fallback={content === null && fallback !== undefined ? "" : undefined}>
     <style>{style}{preserveHeaderActions ? NATIVE_ACHIEVEMENT_HERO_ACTIONS_CSS : ""}{NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS}{NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS}{NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS}{rarityCss}</style>

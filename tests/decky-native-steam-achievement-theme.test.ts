@@ -49,7 +49,13 @@ test("Steam latest includes earned DLC, ignores unavailable rows and leaves coun
 });
 
 test("Steam uses the same latest unlock and regional date in the compact and expanded hero", () => {
-  const state = theme.readNativeSteamHeroProgress(appId, schema, progress);
+  const fileName = "aac6bc76a37fa5158162a349af43cf575606e02f.jpg";
+  const artwork = `https://media.steampowered.com/steamcommunity/public/images/apps/${appId}/${fileName}`;
+  const versionedSchema = { groups: schema.groups.map(group => ({ ...group,
+    achievements: group.achievements.map(row => ({ ...row, icon_achieved: fileName })),
+  })) };
+  const state = theme.readNativeSteamHeroProgress(appId, versionedSchema, progress);
+  assert.equal(state.latest.strImage, artwork);
   for (const layout of ["compact", "expanded"]) {
     const markup = renderToStaticMarkup(createElement(theme.SteamAchievementHeroContent, {
       appId, progress: state, layout,
@@ -60,8 +66,18 @@ test("Steam uses the same latest unlock and regional date in the compact and exp
     assert.match(markup, /data-ac-native-achievement-hero="steam"/u);
     assert.match(markup, /value="3" max="4"/u);
     assert.match(markup, /Newest earned DLC achievement/u);
+    assert.ok(markup.includes(`<img src="${artwork}" alt=""`));
     assert.match(markup, /<time[^>]*dateTime="2026-08-31T12:06:00\.000Z"[^>]*>.*31\.08\.26,/u);
     assert.match(markup, new RegExp(`ac-steam-achievement-title-art.*?/apps/${appId}/library_hero[.]jpg`, "su"));
     assert.doesNotMatch(markup, /Locked secret|Developer only/u);
+  }
+});
+
+test("the Steam hero preserves complete legacy artwork URLs and handles missing artwork", () => {
+  const url = "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/apps/1583230/legacy.jpg";
+  for (const [source, expected] of [[url, url], [undefined, ""]] as const) {
+    const schema = { groups: [{ achievements: [{ internal_key: 200, name: "Latest unlock", icon_achieved: source }] }] };
+    const state = theme.readNativeSteamHeroProgress(appId, schema, progress);
+    assert.equal(state.latest.strImage, expected);
   }
 });

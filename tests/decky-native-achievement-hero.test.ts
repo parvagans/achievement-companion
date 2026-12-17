@@ -9,6 +9,71 @@ import {
 import { NATIVE_CONSOLE_FOCUSED_ROW, NATIVE_CONSOLE_HIDDEN_RING } from "../src/platform/decky/decky-native-console-achievement-markers";
 import { observeNativeConsoleAchievementList, readNativePlayStationItem } from "../src/platform/decky/decky-native-playstation-list-style";
 import { formatNativeSteamPercent } from "../src/platform/decky/native-localization";
+import { observeModernNativeAchievementRarity } from "../src/platform/decky/decky-native-achievement-rarity";
+
+test("modern Steam rarity decorates only rate-backed rows and cleans up recycled DOM", () => {
+  const element = () => {
+    const attributes = new Map<string, string>();
+    return { attributes, setAttribute: (name: string, value: string) => attributes.set(name, value),
+      removeAttribute: (name: string) => attributes.delete(name) };
+  };
+  const row = (rate: number | undefined, shown = "8,5 %") => {
+    const props = { achievement: { internal_key: 17 }, globalUnlockPercentage: rate };
+    const text = { ...element(), textContent: shown, matches: () => true };
+    const icon = { ...element(), childElementCount: 1 };
+    const badge = { ...element(), firstElementChild: icon, lastElementChild: text, childElementCount: 2 };
+    const svg = { parentElement: { ...icon, parentElement: badge } };
+    // Keep the relationship identical to the native two-child badge.
+    badge.firstElementChild = svg.parentElement;
+    return { props, text, icon: svg.parentElement, badge, querySelectorAll: () => [svg],
+      __reactFiber$test: { return: { memoizedProps: props } } };
+  };
+  const rare = row(8.5);
+  const common = row(49, "49%");
+  const unrelated = row(undefined);
+  const notPercentage = row(25, "13 / 20");
+  let rows = [rare, common, unrelated, notPercentage];
+  let update: (() => void) | undefined;
+  let nextFrame: (() => void) | undefined;
+  const pane = {
+    querySelectorAll: () => rows,
+    ownerDocument: { defaultView: {
+      requestAnimationFrame: (cb: () => void) => { nextFrame = cb; return 1; },
+      cancelAnimationFrame() {},
+      MutationObserver: class {
+        constructor(cb: () => void) { update = cb; }
+        observe() {}
+        disconnect() {}
+      },
+    } },
+  } as unknown as HTMLElement;
+  const stop = observeModernNativeAchievementRarity(pane);
+  assert.equal(rare.badge.attributes.get("data-ac-native-rarity"), "rare");
+  assert.equal(common.badge.attributes.get("data-ac-native-rarity"), "");
+  assert.equal(unrelated.badge.attributes.size, 0);
+  assert.equal(notPercentage.badge.attributes.size, 0);
+  assert.equal(rare.text.textContent, "8,5 %");
+  assert.ok(rare.icon.attributes.has("data-ac-native-rarity-icon"));
+  assert.ok(rare.text.attributes.has("data-ac-native-rarity-text"));
+
+  rows = [rare, unrelated];
+  rare.props.globalUnlockPercentage = undefined;
+  update?.();
+  nextFrame?.();
+  assert.equal(common.badge.attributes.size, 0);
+  assert.equal(rare.badge.attributes.size, 0);
+  assert.equal(rare.icon.attributes.size, 0);
+  assert.equal(rare.text.attributes.size, 0);
+  unrelated.props.globalUnlockPercentage = 0;
+  unrelated.text.textContent = "0%";
+  update?.();
+  nextFrame?.();
+  assert.equal(unrelated.badge.attributes.get("data-ac-native-rarity"), "rare");
+  stop();
+  assert.equal(unrelated.badge.attributes.size, 0);
+  assert.equal(unrelated.icon.attributes.size, 0);
+  assert.equal(unrelated.text.attributes.size, 0);
+});
 
 test("the native layout follows the available CSS size rather than the hardware or physical resolution", () => {
   for (const [width, height] of [[854, 534], [1000, 500], [900, 1080], [960, 540]]) {

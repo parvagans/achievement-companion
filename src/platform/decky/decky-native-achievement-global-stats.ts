@@ -1,6 +1,8 @@
 import type { NativeSteamAchievements } from "./decky-native-steam-achievement-types";
 import { readDeckyStorageText, writeDeckyStorageTextPreservingExisting } from "./storage";
 
+export const NATIVE_GLOBAL_STATS_DISABLED = "data-ac-native-global-stats-disabled";
+
 const listeners = new Set<() => void>();
 const changedPreferences = new Map<string, boolean>();
 

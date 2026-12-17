@@ -25,14 +25,16 @@ test("achievement stamps use local regional separators, timezone, and time conve
   assert.equal(formatNativeAchievementUnlockTime(0, "de-DE", "Europe/Berlin"), undefined);
 });
 
-test("the themed RA virtual list only replaces verified earned timestamp slots", () => {
+test("the native virtual date wrapper preserves the slot and supports both Steam progress formats across styles", () => {
   const { createNativeAchievementDateDecorator } = loadDates();
   const seconds = Date.parse("2026-08-31T12:06:00Z") / 1000;
-  const samples = [{ unlocked: true, unlock_time: seconds }, { unlocked: false, unlock_time: seconds }, { unlocked: true, unlock_time: 0 }];
+  const samples = [{ unlocked: true, unlock_time: seconds }, { unlocked: 1, unlock_time: seconds },
+    { unlocked: false, unlock_time: seconds }, { unlocked: true, unlock_time: 0 }];
   type Progress = (typeof samples)[number];
   const keyFor = (index: number) => index;
   function DateSlot({ progress }: { progress: Progress }): ReactElement {
-    return createElement("span", { "data-native-label": progress.unlocked ? "#Achievements_Row_UnlockedOnDate" : "#Achievements_Row_ProgressCount" },
+    return createElement("span", { "data-native-label": progress.unlocked ? "#Achievements_Row_UnlockedOnDate" : "#Achievements_Row_ProgressCount",
+      "data-native-alignment": "end" },
       progress.unlocked ? "Native unlock" : "2 / 3");
   }
   function OtherSlot({ progress }: { progress: Progress }): ReactElement {
@@ -55,11 +57,14 @@ test("the themed RA virtual list only replaces verified earned timestamp slots",
   }
   const decorate = createNativeAchievementDateDecorator();
   const rendered = renderToStaticMarkup(decorate(createElement(NativeList)));
-  assert.equal(rendered.match(/<time\b/gu)?.length, 1);
+  assert.equal(rendered.match(/<time\b/gu)?.length, 2);
+  assert.equal(rendered.match(/data-native-alignment="end"/gu)?.length, 4);
+  assert.equal(rendered.match(/display:var\(--ac-native-row-date-original, inline\)">Native unlock/gu)?.length, 2);
+  assert.equal(rendered.match(/display:var\(--ac-native-row-date-themed, none\)"><time/gu)?.length, 2);
   assert.match(rendered, /dateTime="2026-08-31T12:06:00\.000Z"/u);
   assert.match(rendered, /31\.08\.26,/u);
   assert.match(rendered, /mask:var\(--ac-native-achievement-unlock-icon\)/u);
   assert.match(rendered, /2 \/ 3/u);
   assert.match(rendered, /Native unlock/u);
-  assert.equal(rendered.match(/Date comparison detail/gu)?.length, 2);
+  assert.equal(rendered.match(/Date comparison detail/gu)?.length, 3);
 });

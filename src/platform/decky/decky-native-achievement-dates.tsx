@@ -1,4 +1,4 @@
-import { cloneElement, useCallback, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { cloneElement, isValidElement, useCallback, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import type { NativeSteamLanguage } from "@core/settings";
 import { useDeckySettings } from "./decky-settings";
 import { mapNativeChildren, wrapNativeRenderer } from "./decky-native-achievement-actions";
@@ -83,11 +83,20 @@ interface NativeProgress {
 
 function readUnlockTime(progress: unknown): number | undefined {
   const data = progress as NativeProgress | null | undefined;
-  return data?.unlocked === true && isUnlockTime(data.unlock_time) ? data.unlock_time : undefined;
+  return (data?.unlocked === true || data?.unlocked === 1) && isUnlockTime(data.unlock_time) ? data.unlock_time : undefined;
 }
 
 /** Keep Steam's virtualizer, row renderer, and other metadata. Replace only its verified earned-date slot. */
 export function createNativeAchievementDateDecorator(): ReturnType<typeof wrapNativeRenderer> {
+  const wrapDateSlot = wrapNativeRenderer((rendered, slotProps) => {
+    const seconds = readUnlockTime(slotProps["progress"]);
+    if (seconds === undefined || !isValidElement<{ children?: ReactNode }>(rendered)) return rendered;
+    // The verified theme pane sets these variables. Until then, retain Steam's exact date and layout.
+    return cloneElement(rendered, {}, <>
+      <span style={{ display: "var(--ac-native-row-date-original, inline)" }}>{rendered.props.children}</span>
+      <span style={{ display: "var(--ac-native-row-date-themed, none)" }}><NativeAchievementUnlockTime seconds={seconds} /></span>
+    </>);
+  });
   const wrapRow = wrapNativeRenderer((rendered, rowProps) => {
     const seconds = readUnlockTime(rowProps["progress"]);
     if (seconds === undefined) return rendered;
@@ -95,7 +104,7 @@ export function createNativeAchievementDateDecorator(): ReturnType<typeof wrapNa
       if (typeof node.type !== "function" || readUnlockTime(node.props["progress"]) !== seconds) return node;
       const source = String(node.type);
       if (!source.includes("#Achievements_Row_UnlockedOnDate") || !source.includes("#Achievements_Row_ProgressCount")) return node;
-      return <NativeAchievementUnlockTime key={node.key} seconds={seconds} />;
+      return wrapDateSlot(node);
     });
   });
   return wrapNativeRenderer(rendered => mapNativeChildren(rendered, node => {
