@@ -39,18 +39,21 @@ export function getSteamHeaderArtworkUrl(
   );
 }
 
+export function getSteamLibraryHeroArtworkUrl(appId: number | undefined): string | undefined {
+  return appId !== undefined && Number.isSafeInteger(appId) && appId > 0
+    ? buildSteamStoreArtworkUrl(appId, "library_hero.jpg")
+    : undefined;
+}
+
 export function getSteamHeroArtworkSources(
   game: Pick<NormalizedGame, "appid" | "coverImageUrl" | "boxArtImageUrl">,
   options: { readonly storeHeaderUrl?: string; readonly steamHuntersBannerUrl?: string } = {},
 ): { readonly src?: string; readonly fallbackSrc?: string } {
-  const libraryHeroUrl = game.appid !== undefined && Number.isSafeInteger(game.appid) && game.appid > 0
-    ? buildSteamStoreArtworkUrl(game.appid, "library_hero.jpg")
-    : undefined;
   const legacyHeaderUrl = getSteamHeaderArtworkUrl(game);
   const candidates = [
     legacyHeaderUrl,
     options.storeHeaderUrl,
-    libraryHeroUrl,
+    getSteamLibraryHeroArtworkUrl(game.appid),
     options.steamHuntersBannerUrl,
     game.boxArtImageUrl,
     game.coverImageUrl,

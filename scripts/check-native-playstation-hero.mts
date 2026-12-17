@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createElement, useState } from "react";
@@ -272,6 +272,10 @@ const browserSource = (file: string) => ts.transpileModule(readFileSync(resolve(
 const html = `<!doctype html><meta charset="utf-8"><style>
 body { background:#091529; color:white; font:16px/1.2 Arial,sans-serif; }
 article { overflow:auto; background:#0b1c36; margin:0 0 2em; }
+.library-shell { position: relative; --basicui-header-height: 40px; }
+.library-shell > header { position: absolute; inset: 0 0 auto; height: var(--basicui-header-height); }
+.library-shell .library-frame { position: relative; box-sizing: border-box; padding-block-start: 60px; }
+.library-shell .library-example { overflow: auto; height: 100px; }
 .native-header img { width:42px; } nav { margin: 18px 16px; display:flex; gap:8px; }
 [data-specimen] > :is([data-ac-native-achievement-hero-anchor], .native-header) { margin-inline: 16px; }
 .native-group { margin: 0 1em .3em; padding: 8px; background:#224575; }
@@ -294,7 +298,13 @@ ${steamCss}
 ${gogCss}
 ${setCss}
 </style>${specimens.join("\n")}
-<div id="Main"><div id="overlay-frame" style="--gamepad-page-content-max-width: 90vw"><div><div id="overlay-scope">
+<div id="Main"><section class="BasicUI library-shell">
+  <header id="library-bar">Steam header</header>
+    <div class="library-frame" style="--gamepad-page-content-max-width: 90vw"><div><div class="library-example">
+      <div data-ac-native-achievement-hero-anchor data-ac-native-achievement-hero-visible><section data-ac-native-achievement-hero="steam"></section></div>
+    </div></div></div>
+</section>
+<div id="overlay-frame" style="--gamepad-page-content-max-width: 90vw"><div><div id="overlay-scope">
   <div><div>
     <div data-ac-native-achievement-hero-anchor data-ac-native-achievement-hero-visible><section data-ac-native-achievement-hero="ps2" data-layout="compact"></section></div>
     <div><div style="--grid-area:capsule"></div><div style="--grid-area:title"><h1>Native compact title</h1></div></div>
@@ -481,6 +491,21 @@ for (const pane of document.querySelectorAll('[data-specimen]')) {
   disconnectHost();
   check(getComputedStyle(stock).display !== 'none', 'stock header restored on cleanup');
 }
+const libraryBar = document.querySelector('#library-bar');
+const libraryFrame = document.querySelector('.library-frame');
+const libraryAnchor = libraryFrame.querySelector('[data-ac-native-achievement-hero-anchor]');
+const stopLibrary = attachNativeConsoleAchievementPage(libraryAnchor, 'steam');
+for (const offset of [0, 40, 20]) {
+  libraryFrame.style.insetBlockStart = offset + 'px';
+  window.dispatchEvent(new Event('resize'));
+  const gap = libraryAnchor.firstElementChild.getBoundingClientRect().top - libraryBar.getBoundingClientRect().bottom;
+  if (gap < 0 || gap > 6) failures.push('library hero gap with native frame offset ' + offset + ': ' + gap);
+}
+stopLibrary();
+if (getComputedStyle(libraryFrame).paddingBlockStart !== '60px'
+  || libraryFrame.style.getPropertyValue('--ac-console-library-header-clearance') !== '') {
+  failures.push('library restores stock padding on cleanup');
+}
 const anchor = document.querySelector('#overlay-scope [data-ac-native-achievement-hero-anchor]');
 const overlayLayout = readNativeOverlayAchievementLayout(anchor);
 if (overlayLayout?.scope.id !== 'overlay-scope' || overlayLayout?.pane.id !== 'overlay-list') failures.push('overlay resolves the sibling scroll pane');
@@ -502,7 +527,7 @@ writeFileSync(fixture, html);
 const browser = process.env["AC_LAYOUT_BROWSER"] ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 for (const reduced of [false, true]) {
   const result = spawnSync(browser, ["--headless", "--disable-gpu", "--no-first-run",
-    `--user-data-dir=${output}/profile-${reduced}`, ...(reduced ? ["--force-prefers-reduced-motion"] : []),
+    `--user-data-dir=${mkdtempSync(resolve(output, "profile-"))}`, ...(reduced ? ["--force-prefers-reduced-motion"] : []),
     "--dump-dom", "--window-size=1280,800", pathToFileURL(fixture).href],
   { encoding: "utf8", timeout: 45000, maxBuffer: 8 * 1024 * 1024 });
   if (result.error) throw result.error;

@@ -248,7 +248,8 @@ test("PlayStation styles scope the native scroll surface and clean up retained r
     setAttribute: (attribute: string, value: string) => attributes.set(attribute, value),
     removeAttribute: (attribute: string) => attributes.delete(attribute),
   };
-  const frame = { matches: () => true, firstElementChild: nativeBackdrop,
+  const frame = { matches: () => true, closest: () => null, firstElementChild: nativeBackdrop,
+    style: { removeProperty: () => {} },
     setAttribute: scrollPane.setAttribute, removeAttribute: scrollPane.removeAttribute };
   const framedPane = { ...scrollPane, parentElement: {
     parentElement: frame, previousElementSibling: nativeBackdrop,

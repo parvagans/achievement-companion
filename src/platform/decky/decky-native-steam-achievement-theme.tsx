@@ -3,7 +3,7 @@ import { normalizeSteamArtworkUrl } from "../../providers/steam/artwork";
 import unlockedLock from "./assets/unlocked-lock.svg";
 import steamLogo from "./assets/steam.svg";
 import { NativeAchievementUnlockTime } from "./decky-native-achievement-dates";
-import { getSteamHeaderArtworkUrl } from "./decky-steam-game-artwork";
+import { getSteamHeaderArtworkUrl, getSteamLibraryHeroArtworkUrl } from "./decky-steam-game-artwork";
 import {
   AttachedNativeAchievementHero, NATIVE_ACHIEVEMENT_HERO_CSS, NativeAchievementHero, NativeAchievementHeroLatest,
   NativeAchievementHeroPlaytime, type NativeAchievementHeroSteamDetails, type NativeAchievementHeroView,
@@ -60,13 +60,13 @@ ${hero} .ac-native-hero-count { color: #def2fc; }
 ${hero} .ac-native-hero-progress progress { height: .52em; }
 ${hero} .ac-steam-achievement-title-art {
   position: absolute; inset: 0 0 0 auto; z-index: -1; width: 52%;
-  pointer-events: none; opacity: .46;
+  pointer-events: none; opacity: .66;
   mask-image: linear-gradient(to right, transparent 3%, #000 68%);
 }
 ${hero} .ac-steam-achievement-title-art img { width: 100%; height: 100%; object-fit: cover; object-position: center 38%; }
 ${hero} .ac-native-hero-main { min-width: 0; }
 ${hero} .ac-native-hero-latest {
-  background: linear-gradient(158deg, #2c3b48dc, #17242cdd);
+  background: linear-gradient(158deg, #263745c4, #14212dc4);
   box-sizing: border-box; padding: .38em .6em;
   border: 1px solid #809caf66; border-radius: .36em;
 }
@@ -170,8 +170,12 @@ function SteamAchievementBackdrop({ appId, portrait, subscribe }: {
   useEffect(() => subscribe(appId, sources => setNativeSources(previous =>
     previous.length === sources.length && previous.every((url, index) => url === sources[index]) ? previous : sources,
   )), [appId, subscribe]);
-  const sources = Array.from(new Set([...nativeSources, getSteamHeaderArtworkUrl({ appid: appId }), portrait]))
-    .filter((url): url is string => url !== undefined);
+  const sources = Array.from(new Set([
+    ...nativeSources,
+    getSteamLibraryHeroArtworkUrl(appId),
+    getSteamHeaderArtworkUrl({ appid: appId }),
+    portrait,
+  ])).filter((url): url is string => url !== undefined);
   return <SteamAchievementBackdropImage key={sources.join("\n")} sources={sources} />;
 }
 

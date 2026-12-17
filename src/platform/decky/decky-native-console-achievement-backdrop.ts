@@ -2,6 +2,7 @@ export const NATIVE_CONSOLE_ACHIEVEMENT_PAGE = "data-ac-console-achievement-page
 export const NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY = "data-ac-console-achievement-overlay";
 const frameMarker = "data-ac-console-achievement-frame";
 const nativeBackdropMarker = "data-ac-console-achievement-native-backdrop";
+const headerClearance = "--ac-console-library-header-clearance";
 export type ConsoleAchievementStyle = "ps1" | "ps2" | "ps3" | "ps4" | "ps5" | "blades" | "n64" | "nes" | "snes" | "gba" | "gamecube" | "xbox-network" | "gog" | "steam";
 const owners = new WeakMap<Element, HTMLElement>();
 
@@ -27,9 +28,28 @@ export function attachNativeConsoleAchievementPage(anchor: HTMLElement, platform
       && defaultView.getComputedStyle(previousLayer).position === "absolute" ? previousLayer : undefined;
     owners.set(scope, anchor);
     scope.setAttribute(NATIVE_CONSOLE_ACHIEVEMENT_PAGE, platform);
+    let stopMeasuring: (() => void) | undefined;
     if (frame !== undefined) {
       owners.set(frame, anchor);
       frame.setAttribute(frameMarker, platform);
+      const steamUi = frame.closest(".BasicUI");
+      if (steamUi !== null) {
+        // The current library frame can already start below Steam's header.
+        const measure = () => {
+          if (owners.get(frame) !== anchor) return;
+          const height = defaultView.getComputedStyle(frame).getPropertyValue("--basicui-header-height").trim();
+          if (!/^\d+(?:\.\d+)?px$/u.test(height)) {
+            frame.style.removeProperty(headerClearance);
+            return;
+          }
+          const top = frame.getBoundingClientRect().top - steamUi.getBoundingClientRect().top;
+          const value = `${Math.max(0, Number.parseFloat(height) - Math.max(0, top))}px`;
+          if (frame.style.getPropertyValue(headerClearance) !== value) frame.style.setProperty(headerClearance, value);
+        };
+        measure();
+        defaultView.addEventListener("resize", measure);
+        stopMeasuring = () => defaultView.removeEventListener("resize", measure);
+      }
     }
     if (nativeBackdrop !== undefined) {
       owners.set(nativeBackdrop, anchor);
@@ -38,12 +58,14 @@ export function attachNativeConsoleAchievementPage(anchor: HTMLElement, platform
     if (overlayScope !== undefined) scope.setAttribute(NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY, "");
     else scope.removeAttribute(NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY);
     return () => {
+      stopMeasuring?.();
       if (nativeBackdrop !== undefined && owners.get(nativeBackdrop) === anchor) {
         owners.delete(nativeBackdrop);
         nativeBackdrop.removeAttribute(nativeBackdropMarker);
       }
       if (frame !== undefined && owners.get(frame) === anchor) {
         owners.delete(frame);
+        frame.style.removeProperty(headerClearance);
         frame.removeAttribute(frameMarker);
       }
       if (owners.get(scope) !== anchor) return;
@@ -60,6 +82,7 @@ export function attachNativeConsoleAchievementPage(anchor: HTMLElement, platform
 const pane = `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}]`;
 const overlay = `[${NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY}]`;
 const themedPage = `[${frameMarker}]`;
+const paintedHeader = `var(${headerClearance}, var(--basicui-header-height, 40px))`;
 const theme = (console: ConsoleAchievementStyle) =>
   `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="${console}"], [${frameMarker}="${console}"]`;
 
@@ -71,8 +94,8 @@ ${pane}, ${themedPage}::after {
   background-image: var(--ac-console-backdrop-image);
   background-repeat: no-repeat;
 }
-${themedPage} {
-  padding-block-start: var(--basicui-header-height, revert-layer);
+#Main ${themedPage} {
+  padding-block-start: var(${headerClearance}, var(--basicui-header-height, revert-layer));
 }
 /* Keep Steam's backdrop and its raised fade in one layer beneath the console artwork. */
 ${themedPage} > [${nativeBackdropMarker}] {
@@ -86,8 +109,8 @@ ${themedPage}::after {
   pointer-events: none;
   background-image:
     linear-gradient(to bottom,
-      var(--ac-console-header-color) var(--basicui-header-height, 40px),
-      transparent calc(var(--basicui-header-height, 40px) + 32px)),
+      var(--ac-console-header-color) ${paintedHeader},
+      transparent calc(${paintedHeader} + 32px)),
     var(--ac-console-backdrop-image);
 }
 ${themedPage} > * > ${pane}:not(${overlay}) {
