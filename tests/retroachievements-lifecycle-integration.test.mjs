@@ -58,8 +58,8 @@ test('registered Steam lifecycle verifies real retained projection identity befo
  heartbeat=now+1;now+=2;await presence.ensure('scheduled-validation',true);assert.equal(presence.read().suppressed,undefined);
  cleanup();
  `;
- const r=spawnSync(process.execPath,['--experimental-test-module-mocks','--import','tsx','--input-type=module','-e',script],{encoding:'utf8',timeout:30000});
- assert.equal(r.status,0,r.stdout+r.stderr);
+ const r=spawnSync(process.execPath,['--experimental-test-module-mocks','--import','tsx','--input-type=module'],{input:script,encoding:'utf8',timeout:30000});
+ assert.equal(r.status,0,r.error?.message ?? `${r.stdout ?? ""}${r.stderr ?? ""}`);
 });
 
 
@@ -82,8 +82,8 @@ for (const sequence of [[99], [99,20], [99,20,30], [99,20,99]]) {
  heartbeat=now+1;now+=2;await presence.ensure('scheduled-validation',true);
  assert.equal(presence.read().suppressed,undefined);
  cleanup();`;
-  const r=spawnSync(process.execPath,['--experimental-test-module-mocks','--import','tsx','--input-type=module','-e',script],{encoding:'utf8',timeout:30000});
-  assert.equal(r.status,0,r.stdout+r.stderr);
+  const r=spawnSync(process.execPath,['--experimental-test-module-mocks','--import','tsx','--input-type=module'],{input:script,encoding:'utf8',timeout:30000});
+  assert.equal(r.status,0,r.error?.message ?? `${r.stdout ?? ""}${r.stderr ?? ""}`);
  });
 }
 for(const scenario of ['exit','relaunch','account','identity']){
@@ -105,7 +105,7 @@ for(const scenario of ['exit','relaunch','account','identity']){
  assert.equal(presence.read().suppressed,undefined);assert.equal(recent,0);
  assert.equal(presence.observedSessions()[0].localOwnership,undefined);
  cleanup();`;
- const r=spawnSync(process.execPath,['--experimental-test-module-mocks','--import','tsx','--input-type=module','-e',script],{encoding:'utf8',timeout:30000});
- assert.equal(r.status,0,r.stdout+r.stderr);
+ const r=spawnSync(process.execPath,['--experimental-test-module-mocks','--import','tsx','--input-type=module'],{input:script,encoding:'utf8',timeout:30000});
+ assert.equal(r.status,0,r.error?.message ?? `${r.stdout ?? ""}${r.stderr ?? ""}`);
  });
 }

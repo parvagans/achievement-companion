@@ -30,8 +30,17 @@ function makeImage(api_name: string, unlocked: boolean, icon_achieved: string, i
     setAttribute: (name: string, value: string) => void attributes.set(name, value),
     removeAttribute: (name: string) => void attributes.delete(name),
     toggleAttribute(name: string, force: boolean) { if (force) attributes.set(name, ""); else attributes.delete(name); },
-    closest: () => ({}),
+    nodeType: 1,
+    closest: (): object | null => null,
   };
+}
+
+function makeRow(images: ReturnType<typeof makeImage>[]) {
+  let queries = 0;
+  const row = { nodeType: 1, matches: () => true, querySelectorAll: () => { queries += 1; return images; },
+    closest: (): object => row, get queries() { return queries; } };
+  for (const image of images) image.closest = () => row;
+  return row;
 }
 
 test("only this app's mounted provider icons recover from the Steam offline path rewrite", () => {
@@ -49,6 +58,7 @@ test("only this app's mounted provider icons recover from the Steam offline path
   const unmodifiedImages = [native, wrongApp, wrongIcon, unsafe, unsafeGrayscale, unrelatedGrayscale];
   const unmodified = unmodifiedImages.map(image => image.getAttribute("src"));
   const images = [earned, cloud, hidden, grayscale, ...unmodifiedImages];
+  const mountedRow = makeRow(images);
   let shortcut = false;
   let schedule: (() => void) | undefined;
   let pending: (() => void) | undefined;
@@ -58,8 +68,9 @@ test("only this app's mounted provider icons recover from the Steam offline path
       requestAnimationFrame: (fn: () => void) => { pending = fn; return 1; },
       cancelAnimationFrame: () => { pending = undefined; },
     } },
-    contains: (image: ReturnType<typeof makeImage>) => images.includes(image),
-    querySelectorAll: () => [{ querySelectorAll: () => images }],
+    contains: (element: ReturnType<typeof makeImage> | ReturnType<typeof makeRow>) =>
+      element === mountedRow || images.some(image => image === element),
+    querySelectorAll: () => [mountedRow],
   } as unknown as HTMLElement;
   const stop = observeNativeAchievementArtwork(pane, appId, id => shortcut && id === appId,
     listener => { schedule = listener; return () => {}; });
@@ -103,4 +114,43 @@ test("only this app's mounted provider icons recover from the Steam offline path
   assert.equal(cloud.getAttribute(locked), null);
   assert.equal(hidden.getAttribute("src"), cache + NATIVE_HIDDEN_ACHIEVEMENT_ICON);
   assert.equal(native.getAttribute("src"), "steam-controlled-new.png");
+});
+
+test("artwork changes only scan the touched virtual row and ignore their own cache repair", () => {
+  const icon = "https://images.gog.com/a.jpg";
+  const touched = makeImage("gog:1", false, icon, icon, "locked.png");
+  const untouched = makeImage("gog:2", true, icon, icon, "earned.png");
+  const rows = [makeRow([touched]), makeRow([untouched])];
+  let mutations: ((records: MutationRecord[]) => void) | undefined;
+  let pending: (() => void) | undefined;
+  let paneScans = 0;
+  const pane = {
+    ownerDocument: { defaultView: {
+      MutationObserver: class {
+        constructor(callback: (records: MutationRecord[]) => void) { mutations = callback; }
+        observe() {} disconnect() {}
+      },
+      requestAnimationFrame: (fn: () => void) => { pending = fn; return 1; },
+      cancelAnimationFrame: () => { pending = undefined; },
+    } },
+    contains: (element: unknown) => [...rows, touched, untouched].some(node => node === element),
+    querySelectorAll: () => { paneScans += 1; return rows; },
+  } as unknown as HTMLElement;
+  const stop = observeNativeAchievementArtwork(pane, appId, () => true, () => () => {});
+  assert.equal(paneScans, 1);
+  assert.ok(touched.getAttribute(locked) !== null);
+  touched.memoizedProps.unlocked = true;
+  touched.setAttribute("src", cache + icon);
+  const update = { type: "attributes", attributeName: "src", target: touched } as unknown as MutationRecord;
+  mutations?.([update, update]);
+  const run = pending;
+  pending = undefined;
+  run?.();
+  assert.equal(touched.getAttribute("src"), icon);
+  assert.equal(touched.getAttribute(locked), null);
+  assert.equal(paneScans, 1);
+  assert.deepEqual(rows.map(row => row.queries), [2, 1]);
+  mutations?.([update]);
+  assert.equal(pending, undefined);
+  stop();
 });

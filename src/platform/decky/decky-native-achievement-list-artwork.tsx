@@ -1,13 +1,15 @@
 import { useLayoutEffect, useRef } from "react";
 import { findNativeConsoleAchievementPane } from "./decky-native-console-achievement-backdrop";
 import { readNativeOverlayAchievementLayout } from "./decky-native-achievement-hero-host";
+import { observeChangedNativeAchievementRows } from "./decky-native-achievement-row-observer";
 import { nativeAncestors } from "./decky-native-playstation-list-style";
 import { NATIVE_HIDDEN_ACHIEVEMENT_ICON } from "./decky-native-steam-achievement-conversion";
 import { readXeniaGrayscaleIconSource } from "./providers/xenia/grayscale-artwork";
 
 const artworkMarker = "data-ac-native-list-art";
 const lockedMarker = "data-ac-native-list-art-locked";
-const rowSelector = "[data-tableindex], [data-ac-native-locked-achievement]";
+const rowAttributes = ["data-tableindex", "data-ac-native-locked-achievement"];
+const rowSelector = rowAttributes.map(attribute => `[${attribute}]`).join(", ");
 
 const artworkCss = `
 img[${artworkMarker}] { object-fit: cover; }
@@ -71,12 +73,9 @@ export function readSteamCachedAchievementIcon(source: string | null, cachePath:
 /** Batch updates for mounted virtual rows in the active pane. Steam owns focus, filters, and image loading. */
 export function observeNativeAchievementArtwork(pane: HTMLElement, appId: number, isShortcut: (appId: number) => boolean,
   subscribe: (listener: () => void) => () => void): () => void {
-  const owner = pane.ownerDocument.defaultView as (Window & typeof globalThis) | null;
-  if (owner === null) return () => {};
-  const painted = new Set<HTMLImageElement>();
+  const painted = new Map<HTMLImageElement, HTMLElement>();
   const repaired = new Map<HTMLImageElement, { original: string; replacement: string }>();
   const cachePath = `/clientassets/achievements/${appId}/`;
-  let frame: number | undefined;
   const restore = (image: HTMLImageElement) => {
     const repair = repaired.get(image);
     if (repair === undefined) return;
@@ -89,12 +88,16 @@ export function observeNativeAchievementArtwork(pane: HTMLElement, appId: number
     image.removeAttribute(lockedMarker);
     painted.delete(image);
   };
-  const apply = () => {
-    frame = undefined;
+  const apply = (changedRows?: ReadonlySet<HTMLElement>) => {
     const canRepair = isShortcut(appId);
-    for (const image of painted) if (!pane.contains(image) || image.closest(rowSelector) === null) clear(image);
-    for (const row of pane.querySelectorAll(rowSelector)) {
+    for (const [image, row] of painted) {
+      if (changedRows !== undefined && !changedRows.has(row)) continue;
+      if (!pane.contains(image) || image.closest(rowSelector) !== row) clear(image);
+    }
+    for (const row of changedRows ?? pane.querySelectorAll<HTMLElement>(rowSelector)) {
+      if (!pane.contains(row) || !row.matches(rowSelector)) continue;
       for (const image of row.querySelectorAll("img")) {
+        if (image.closest(rowSelector) !== row) continue;
         const artwork = readNativeAchievementArtwork(image);
         if (artwork === undefined) {
           if (painted.has(image)) clear(image);
@@ -102,7 +105,7 @@ export function observeNativeAchievementArtwork(pane: HTMLElement, appId: number
         }
         image.toggleAttribute(artworkMarker, true);
         image.toggleAttribute(lockedMarker, !artwork.unlocked);
-        painted.add(image);
+        painted.set(image, row);
 
         const src = image.getAttribute("src");
         const repair = repaired.get(image);
@@ -123,16 +126,19 @@ export function observeNativeAchievementArtwork(pane: HTMLElement, appId: number
       }
     }
   };
-  const schedule = () => { if (frame === undefined) frame = owner.requestAnimationFrame(apply); };
-  const observer = new owner.MutationObserver(schedule);
-  observer.observe(pane, { childList: true, subtree: true, attributes: true, attributeFilter: ["src", "data-tableindex"] });
-  const unsubscribe = subscribe(schedule);
-  apply();
+  const observation = observeChangedNativeAchievementRows(pane, {
+    selector: rowSelector, rowAttributes, contentAttributes: ["src"],
+    ignoreMutation(record) {
+      if (record.attributeName !== "src") return false;
+      const image = record.target as HTMLImageElement;
+      return repaired.get(image)?.replacement === image.getAttribute("src");
+    },
+  }, apply);
+  const unsubscribe = subscribe(observation.scheduleFull);
   return () => {
     unsubscribe();
-    observer.disconnect();
-    if (frame !== undefined) owner.cancelAnimationFrame(frame);
-    for (const image of painted) clear(image);
+    observation.stop();
+    for (const image of painted.keys()) clear(image);
   };
 }
 

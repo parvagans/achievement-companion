@@ -1,3 +1,4 @@
+import { observeChangedNativeAchievementRows } from "./decky-native-achievement-row-observer";
 import { NATIVE_CONSOLE_ACHIEVEMENT_PAGE } from "./decky-native-console-achievement-backdrop";
 import { subscribeDeckySettings } from "./decky-settings";
 import { formatNativeSteamPercent } from "./native-localization";
@@ -52,7 +53,6 @@ export function observeNativeSteamRowProgress(pane: HTMLElement): () => void {
   if (owner === null) return () => undefined;
   type Entry = Pick<SteamRowProgress, "source" | "count"> & { bar: HTMLProgressElement; label: HTMLSpanElement };
   const applied = new Map<HTMLElement, Entry>();
-  let frame: number | undefined;
 
   function remove(row: HTMLElement, entry: Entry): void {
     row.removeAttribute(rowMarker);
@@ -62,14 +62,18 @@ export function observeNativeSteamRowProgress(pane: HTMLElement): () => void {
     applied.delete(row);
   }
 
-  function sync(): void {
-    frame = undefined;
-    const seen = new Set<HTMLElement>();
-    for (const row of pane.querySelectorAll<HTMLElement>(`${rowSelector}:has(${nativeProgress})`)) {
-      const progress = readNativeSteamRowProgress(row);
-      if (progress === undefined) continue;
-      seen.add(row);
+  function sync(rows?: ReadonlySet<HTMLElement>): void {
+    const changed = rows ?? new Set([
+      ...applied.keys(),
+      ...pane.querySelectorAll<HTMLElement>(`${rowSelector}:has(${nativeProgress})`),
+    ]);
+    for (const row of changed) {
       const previous = applied.get(row);
+      const progress = row.matches(rowSelector) && pane.contains(row) ? readNativeSteamRowProgress(row) : undefined;
+      if (progress === undefined) {
+        if (previous !== undefined) remove(row, previous);
+        continue;
+      }
       const labelText = ` · ${formatNativeSteamPercent(progress.fraction)}`;
       if (previous?.source === progress.source && previous.count === progress.count && previous.bar.parentElement === row
         && previous.label.parentElement === progress.count) {
@@ -92,21 +96,28 @@ export function observeNativeSteamRowProgress(pane: HTMLElement): () => void {
       progress.count.append(label);
       applied.set(row, { source: progress.source, count: progress.count, bar, label });
     }
-    for (const [row, entry] of applied) if (!seen.has(row)) remove(row, entry);
   }
 
-  const schedule = () => { frame ??= owner.requestAnimationFrame(sync); };
-  const Observer = (owner as Window & typeof globalThis).MutationObserver;
-  const observer = new Observer(changes => {
-    if (changes.some(({ type, target }) => type !== "attributes" || (target as Element).matches(`${nativeProgress}, [${sourceMarker}]`))) schedule();
-  });
-  observer.observe(pane, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["style"] });
-  const unsubscribe = subscribeDeckySettings(schedule);
-  schedule();
+  const ownDecoration = `[${barMarker}], [${labelMarker}]`;
+  const observer = observeChangedNativeAchievementRows(pane, {
+    selector: rowSelector,
+    rowAttributes: ["data-tableindex"],
+    contentAttributes: ["style"],
+    characterData: true,
+    ignoreMutation(record) {
+      if (record.type === "attributes" && record.attributeName === "style") {
+        return !(record.target as Element).matches(`${nativeProgress}, [${sourceMarker}]`);
+      }
+      if (record.type === "childList" && record.removedNodes.length === 0 && record.addedNodes.length > 0) {
+        return [...record.addedNodes].every(node => node.nodeType === 1 && (node as Element).matches(ownDecoration));
+      }
+      return false;
+    },
+  }, sync);
+  const unsubscribe = subscribeDeckySettings(observer.scheduleFull);
   return () => {
-    observer.disconnect();
+    observer.stop();
     unsubscribe();
-    if (frame !== undefined) owner.cancelAnimationFrame(frame);
     for (const [row, entry] of applied) remove(row, entry);
   };
 }

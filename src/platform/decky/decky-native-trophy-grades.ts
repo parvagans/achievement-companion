@@ -139,6 +139,8 @@ export function observeNativeTrophyGrades(
     readonly element: HTMLSpanElement; readonly fraction: number; readonly label: string;
     readonly name: string; readonly earned: boolean; readonly count: string | undefined;
   }>();
+  let indexedModel: NativeSteamAchievements | undefined;
+  let rows = new Map<string, NativeSteamAchievement>();
   let style: HTMLStyleElement | undefined;
   let frame: number | undefined;
   let disposed = false;
@@ -151,7 +153,11 @@ export function observeNativeTrophyGrades(
     const seenProgress = new Set<HTMLElement>();
     if (surface !== undefined) {
       const { model, isList, isPs5 } = surface;
-      const rows = new Map([...model.vecHighlight, ...model.vecAchievedHidden, ...model.vecUnachieved].map(row => [row.strID, row]));
+      if (indexedModel?.vecHighlight !== model.vecHighlight || indexedModel.vecAchievedHidden !== model.vecAchievedHidden
+        || indexedModel.vecUnachieved !== model.vecUnachieved) {
+        indexedModel = model;
+        rows = new Map([...model.vecHighlight, ...model.vecAchievedHidden, ...model.vecUnachieved].map(row => [row.strID, row]));
+      }
       for (const card of root.querySelectorAll<HTMLElement>(isList ? NATIVE_LIST_ROWS : NATIVE_DESCRIPTIONS)) {
         const id = nativeAchievementId(card);
         const row = id === undefined ? undefined : rows.get(id);
@@ -221,7 +227,16 @@ export function observeNativeTrophyGrades(
   };
 
   const Observer = (owner as Window & typeof globalThis).MutationObserver;
-  const observer = new Observer(schedule);
+  const observer = new Observer(records => {
+    const ownDecoration = `[data-ac-trophy-grade], ${decoration}`;
+    if (records.some(record => {
+      const target = record.target.nodeType === 1 ? record.target as Element : record.target.parentElement;
+      if (target?.closest(ownDecoration) != null) return false;
+      return record.type !== "childList" || record.removedNodes.length > 0 || ![...record.addedNodes].every(node =>
+        node.nodeType === 1 && (node as Element).matches(ownDecoration),
+      );
+    })) schedule();
+  });
   observer.observe(root, { childList: true, subtree: true, characterData: true });
   const unsubscribe = subscribe?.(schedule);
   const unsubscribeSettings = subscribeDeckySettings(schedule);

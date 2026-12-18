@@ -1,4 +1,5 @@
 import { NATIVE_CONSOLE_ACHIEVEMENT_PAGE } from "./decky-native-console-achievement-backdrop";
+import { observeChangedNativeAchievementRows } from "./decky-native-achievement-row-observer";
 import { nativeAncestors } from "./decky-native-playstation-list-style";
 import { NATIVE_GLOBAL_STATS_DISABLED } from "./decky-native-achievement-global-stats";
 
@@ -25,7 +26,7 @@ function buildNativeAchievementRarityCss(legacy?: NativeRarityClasses): string {
   const pane = `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}]`;
   const theme = (style: string) => `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="${style}"]`;
   const visible = token("ShowGlobalProgress");
-  const badge = legacy === undefined ? `${pane}:not(:has([${NATIVE_GLOBAL_STATS_DISABLED}])) ${rowSelector} [${badgeMarker}]`
+  const badge = legacy === undefined ? `${pane} ${rowSelector}:not([${NATIVE_GLOBAL_STATS_DISABLED}] *) [${badgeMarker}]`
     : `:is(${pane} ${visible}, ${pane}${visible}, ${visible} ${pane}) ${rowSelector} ${token("GlobalProgressSection")}`;
   const icon = `${badge} > ${legacy === undefined ? `[${iconMarker}]` : token("GlobalProgressIcon")}`;
   const text = `${badge} ${legacy === undefined ? `[${textMarker}]` : token("GlobalProgressText")}`;
@@ -249,8 +250,6 @@ function readModernNativeRarityBadge(row: HTMLElement) {
 
 /** Decorate only the live Steam percentage elements and leave their visibility and text intact. */
 export function observeModernNativeAchievementRarity(pane: HTMLElement): () => void {
-  const owner = pane.ownerDocument.defaultView as (Window & typeof globalThis) | null;
-  if (owner === null) return () => undefined;
   type Badge = NonNullable<ReturnType<typeof readModernNativeRarityBadge>>;
   const decorated = new Map<HTMLElement, Badge>();
   const clear = (row: HTMLElement, { badge, icon, text }: Badge): void => {
@@ -259,32 +258,35 @@ export function observeModernNativeAchievementRarity(pane: HTMLElement): () => v
     text.removeAttribute(textMarker);
     decorated.delete(row);
   };
-  let frame: number | undefined;
-  const update = () => {
-    frame = undefined;
-    const seen = new Set<HTMLElement>();
-    for (const row of pane.querySelectorAll<HTMLElement>(rowSelector)) {
+  const update = (changedRows?: ReadonlySet<HTMLElement>) => {
+    const next = new Map<HTMLElement, Badge>();
+    for (const row of changedRows ?? pane.querySelectorAll<HTMLElement>(rowSelector)) {
+      if (!pane.contains(row) || !row.matches(rowSelector)) continue;
       const current = readModernNativeRarityBadge(row);
-      if (current === undefined) continue;
-      const previous = decorated.get(row);
-      if (previous !== undefined && (previous.badge !== current.badge || previous.icon !== current.icon || previous.text !== current.text)) {
+      if (current !== undefined) next.set(row, current);
+    }
+    for (const [row, previous] of decorated) {
+      if (changedRows !== undefined && !changedRows.has(row)) continue;
+      const current = next.get(row);
+      if (current === undefined || previous.badge !== current.badge || previous.icon !== current.icon || previous.text !== current.text) {
         clear(row, previous);
       }
-      current.badge.setAttribute(badgeMarker, current.rare ? "rare" : "");
-      current.icon.setAttribute(iconMarker, "");
-      current.text.setAttribute(textMarker, "");
-      decorated.set(row, current);
-      seen.add(row);
     }
-    for (const [row, badge] of decorated) if (!seen.has(row)) clear(row, badge);
+    for (const [row, current] of next) {
+      const previous = decorated.get(row);
+      if (previous?.rare !== current.rare) current.badge.setAttribute(badgeMarker, current.rare ? "rare" : "");
+      if (previous === undefined) {
+        current.icon.setAttribute(iconMarker, "");
+        current.text.setAttribute(textMarker, "");
+      }
+      decorated.set(row, current);
+    }
   };
-  const schedule = () => { frame ??= owner.requestAnimationFrame(update); };
-  const observer = new owner.MutationObserver(schedule);
-  observer.observe(pane, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["data-tableindex"] });
-  update();
+  const observation = observeChangedNativeAchievementRows(pane, {
+    selector: rowSelector, rowAttributes: ["data-tableindex"], characterData: true,
+  }, update);
   return () => {
-    observer.disconnect();
-    if (frame !== undefined) owner.cancelAnimationFrame(frame);
+    observation.stop();
     for (const [row, badge] of decorated) clear(row, badge);
   };
 }

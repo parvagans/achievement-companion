@@ -178,7 +178,6 @@ ${theme("ps2")} {
 }
 ${theme("ps2")} ${row} {
   background-color: #12162c8c;
-  transition-duration: 190ms;
 }
 ${focusSelector(theme("ps2"))}::before {
   content: ""; position: absolute; z-index: -1; pointer-events: none; inset: 1px; border-radius: inherit;

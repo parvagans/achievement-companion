@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type R
 import { NATIVE_ACHIEVEMENT_HERO_ACTIONS_CSS, observeNativeAchievementHeroHost, readNativeOverlayAchievementLayout, type NativeAchievementHeroHost,
   type NativeAchievementHeroSurface } from "./decky-native-achievement-hero-host";
 import { observeNativeAchievementHeroLayout, type NativeAchievementHeroLayout } from "./decky-native-achievement-hero-layout";
-import { attachNativeConsoleAchievementPage, findNativeConsoleAchievementPane, type ConsoleAchievementStyle } from "./decky-native-console-achievement-backdrop";
+import { attachNativeConsoleAchievementPage, findNativeConsoleAchievementPane, NATIVE_LIBRARY_ACHIEVEMENT_HERO_ACTIVE, type ConsoleAchievementStyle } from "./decky-native-console-achievement-backdrop";
 import { NATIVE_MODERN_ACHIEVEMENT_RARITY_CSS, observeModernNativeAchievementRarity,
   readNativeAchievementRarityCss } from "./decky-native-achievement-rarity";
 import { NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS } from "./decky-native-console-achievement-focus";
@@ -243,6 +243,12 @@ export function AttachedNativeAchievementHero({ platform, style, surface = "libr
       ? undefined : { model: trophyModel.current, isList: true }, pane), [pane, decorateOverlayTrophies]);
 
   const content = host === undefined ? null : render({ host, layout, hardware });
+  const hasContent = content !== null;
+  useLayoutEffect(() => {
+    if (surface !== "library" || pane === undefined || !hasContent) return;
+    pane.setAttribute(NATIVE_LIBRARY_ACHIEVEMENT_HERO_ACTIVE, "");
+    return () => pane.removeAttribute(NATIVE_LIBRARY_ACHIEVEMENT_HERO_ACTIVE);
+  }, [pane, surface, hasContent]);
   return <div ref={anchor} data-ac-native-achievement-hero-anchor={platform} data-ac-native-achievement-hero-visible={content === null ? undefined : ""}
     data-ac-native-achievement-hero-fallback={content === null && fallback !== undefined ? "" : undefined}>
     <style>{style}{preserveHeaderActions ? NATIVE_ACHIEVEMENT_HERO_ACTIONS_CSS : ""}{NATIVE_ACHIEVEMENT_HERO_LAYOUT_CSS}{NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS}{NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS}{rarityCss}</style>

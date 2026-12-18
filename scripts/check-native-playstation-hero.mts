@@ -496,6 +496,7 @@ const libraryBar = document.querySelector('#library-bar');
 const libraryFrame = document.querySelector('.library-frame');
 const libraryAnchor = libraryFrame.querySelector('[data-ac-native-achievement-hero-anchor]');
 const stopLibrary = attachNativeConsoleAchievementPage(libraryAnchor, 'steam');
+libraryAnchor.parentElement.setAttribute('data-ac-native-library-achievement-hero-active', '');
 for (const offset of [0, 40, 20]) {
   libraryFrame.style.insetBlockStart = offset + 'px';
   window.dispatchEvent(new Event('resize'));
@@ -505,6 +506,7 @@ for (const offset of [0, 40, 20]) {
 const libraryPane = libraryAnchor.parentElement;
 if (getComputedStyle(libraryPane).paddingBlockEnd !== '60px') failures.push('library retains native bottom scroll clearance');
 libraryAnchor.removeAttribute('data-ac-native-achievement-hero-visible');
+libraryPane.removeAttribute('data-ac-native-library-achievement-hero-active');
 if (getComputedStyle(libraryPane).paddingBlockStart !== '60px') failures.push('native header fallback retains Steam padding');
 stopLibrary();
 if (getComputedStyle(libraryFrame).paddingBlockStart !== '60px'
