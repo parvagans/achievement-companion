@@ -1,5 +1,8 @@
-import { createElement, useId, useMemo, type CSSProperties, type ReactElement } from "react";
+import { createElement, useId, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactElement } from "react";
 import type { NativeAchievementHeroHost } from "./decky-native-achievement-hero-host";
+import { readSteamCachedAchievementIcon } from "./decky-native-achievement-list-artwork";
+import { nativeAncestors } from "./decky-native-playstation-list-style";
+import { nativeRetroAchievementsBadgeImage } from "./decky-native-steam-achievement-conversion";
 import type { NativeSteamAchievements } from "./decky-native-steam-achievement-types";
 
 const classKeys = ["CompletionBackgroundContainer", "CompletionBackgroundLayer", "CompletionBackgroundIcons",
@@ -9,7 +12,13 @@ type CompletionRenderer = (props: {
   readonly appid: number;
   readonly steamid: string;
   readonly className: string;
+  readonly backgroundClassName?: string;
+  readonly noStars?: boolean;
 }) => ReactElement;
+
+type CompletionIdentity = { readonly appid: number; readonly steamid: string };
+const steamId = /^\d{17}$/u;
+const earnedRetroBadge = /^https:\/\/(?:i|media)\.retroachievements\.org\/Badge\/\d+\.png$/iu;
 
 function isCompletionClasses(candidate: unknown): candidate is CompletionClasses {
   if (typeof candidate !== "object" || candidate === null) return false;
@@ -34,7 +43,7 @@ function readNativeCompletion(host: NativeAchievementHeroHost, classes: Completi
     for (let depth = 0; fiber != null && depth < 16; depth++, fiber = fiber.return ?? undefined) {
       const { type, memoizedProps } = fiber;
       if (typeof type !== "function" || typeof memoizedProps?.["appid"] !== "number"
-        || typeof memoizedProps["steamid"] !== "string" || !/^\d{17}$/u.test(memoizedProps["steamid"])) continue;
+        || typeof memoizedProps["steamid"] !== "string" || !steamId.test(memoizedProps["steamid"])) continue;
       const source = String(type);
       if (source.includes("CompletionBackgroundContainer") && source.includes("isCompleted")) {
         return { renderer: type as CompletionRenderer, appid: memoizedProps["appid"], steamid: memoizedProps["steamid"] };
@@ -42,6 +51,61 @@ function readNativeCompletion(host: NativeAchievementHeroHost, classes: Completi
     }
   }
   return undefined;
+}
+
+function readModernCompletionIdentity(host: NativeAchievementHeroHost): CompletionIdentity | undefined {
+  for (const { memoizedProps } of nativeAncestors(host.header)) {
+    const value = memoizedProps?.["value"] as { appid?: unknown; targetsteamid?: unknown; showGlobalRate?: unknown } | undefined;
+    if (typeof value?.appid === "number" && Number.isSafeInteger(value.appid) && value.appid > 0
+      && typeof value.targetsteamid === "string" && steamId.test(value.targetsteamid) && typeof value.showGlobalRate === "boolean") {
+      return { appid: value.appid, steamid: value.targetsteamid };
+    }
+  }
+  return undefined;
+}
+
+function isModernCompletionRenderer(candidate: unknown): candidate is CompletionRenderer {
+  if (typeof candidate !== "function") return false;
+  const source = String(candidate);
+  return ["appid", "steamid", "groupid", "backgroundClassName", ".isCompleted", "icon_achieved", "dlcRatio"]
+    .every(signature => source.includes(signature));
+}
+
+function readModernNativeCompletion(host: NativeAchievementHeroHost) {
+  const identity = readModernCompletionIdentity(host);
+  if (identity === undefined) return undefined;
+  const tiles = host.header.querySelector<HTMLElement>('[style*="--tile-width:"]');
+  for (const { type, memoizedProps } of nativeAncestors(tiles ?? undefined)) {
+    if (!isModernCompletionRenderer(type) || memoizedProps?.["appid"] !== identity.appid
+      || memoizedProps["steamid"] !== identity.steamid || memoizedProps["groupid"] !== undefined) continue;
+    const className = memoizedProps["className"];
+    const backgroundClassName = memoizedProps["backgroundClassName"];
+    return { ...identity, renderer: type, className: typeof className === "string" ? className : "",
+      ...(typeof backgroundClassName === "string" ? { backgroundClassName } : {}) };
+  }
+  // The compact Steam overlay has no whole-title completion header.
+  const runtime = globalThis as { DFL?: { findVar?: (match: (candidate: unknown) => boolean) => unknown } };
+  const renderer = runtime.DFL?.findVar?.(isModernCompletionRenderer);
+  return isModernCompletionRenderer(renderer) ? { ...identity, renderer, className: "" } : undefined;
+}
+
+/** Undo Steam's app-specific cache prefix only for this mastery surface's verified earned RA badge URLs. */
+export function observeNativeCompletionArtwork(scope: HTMLElement, appId: number, earnedIcons: readonly string[]): () => void {
+  const owner = scope.ownerDocument.defaultView as (Window & typeof globalThis) | null;
+  if (owner === null) return () => undefined;
+  const eligible = new Set(earnedIcons.filter(icon => earnedRetroBadge.test(icon)));
+  if (eligible.size === 0) return () => undefined;
+  const cachePath = `/clientassets/achievements/${appId}/`;
+  const repair = () => {
+    for (const image of scope.querySelectorAll("svg image[href]")) {
+      const source = readSteamCachedAchievementIcon(image.getAttribute("href"), cachePath);
+      if (source !== undefined && eligible.has(source)) image.setAttribute("href", source);
+    }
+  };
+  const observer = new owner.MutationObserver(repair);
+  observer.observe(scope, { childList: true, subtree: true, attributes: true, attributeFilter: ["href"] });
+  repair();
+  return () => observer.disconnect();
 }
 
 export const NATIVE_ACHIEVEMENT_MASTERY_FOIL_CSS = `
@@ -83,22 +147,39 @@ export function NativeAchievementMasteryFoil({ host, models }: {
   readonly models: readonly NativeSteamAchievements[];
 }): ReactElement {
   const patternId = `ac-ra-earned-${useId().replace(/\W/gu, "")}`;
+  const scope = useRef<HTMLDivElement>(null);
   const classes = useMemo(() => {
     const runtime = globalThis as { DFL?: { findModule?: (match: (candidate: unknown) => boolean) => unknown } };
     const candidate = runtime.DFL?.findModule?.(isCompletionClasses);
     return isCompletionClasses(candidate) ? candidate : undefined;
   }, []);
-  const source = useMemo(() => classes === undefined ? undefined : readNativeCompletion(host, classes), [host, classes]);
-  const icons = useMemo(() => Array.from(new Set(models.filter(model => model.nTotal > 0 && model.nAchieved === model.nTotal)
+  const legacy = useMemo(() => classes === undefined ? undefined : readNativeCompletion(host, classes), [host, classes]);
+  const modern = useMemo(() => classes === undefined ? readModernNativeCompletion(host) : undefined, [host, classes]);
+  const earnedIcons = useMemo(() => Array.from(new Set(models.filter(model => model.nTotal > 0 && model.nAchieved === model.nTotal)
     .flatMap(model => [...model.vecHighlight, ...model.vecAchievedHidden]
-      .filter(row => row.bAchieved && row.strImage).map(row => row.strImage)))).slice(0, 12), [models]);
+      .filter(row => row.bAchieved && row.strImage).map(row => nativeRetroAchievementsBadgeImage(row.strImage, true))))), [models]);
+  const modernAppId = modern?.appid;
+  useLayoutEffect(() => {
+    const element = scope.current;
+    if (element === null || modernAppId === undefined) return;
+    return observeNativeCompletionArtwork(element, modernAppId, earnedIcons);
+  }, [modernAppId, earnedIcons]);
 
-  if (source !== undefined && classes !== undefined) {
-    return <div className="ac-native-mastery-foil" aria-hidden="true">{createElement(source.renderer, {
-      appid: source.appid, steamid: source.steamid, className: `ac-native-mastery-foil-native ${classes.AllGroupsCompleted}`,
+  if (modern !== undefined) {
+    return <div ref={scope} className="ac-native-mastery-foil" aria-hidden="true">{createElement(modern.renderer, {
+      appid: modern.appid, steamid: modern.steamid, className: `ac-native-mastery-foil-native ${modern.className}`,
+      ...("backgroundClassName" in modern ? { backgroundClassName: modern.backgroundClassName } : {}),
+      noStars: false,
     })}</div>;
   }
 
+  if (legacy !== undefined && classes !== undefined) {
+    return <div className="ac-native-mastery-foil" aria-hidden="true">{createElement(legacy.renderer, {
+      appid: legacy.appid, steamid: legacy.steamid, className: `ac-native-mastery-foil-native ${classes.AllGroupsCompleted}`,
+    })}</div>;
+  }
+
+  const icons = earnedIcons.slice(0, 12);
   if (classes === undefined) {
     return <div className="ac-native-mastery-foil ac-native-mastery-foil-static" aria-hidden="true">
       <div className="ac-native-mastery-foil-static-tiles">{icons.map(icon => <img key={icon} src={icon} alt="" decoding="async" />)}</div>
