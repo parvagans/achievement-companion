@@ -17,6 +17,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     ]));
     logoUrls.set(pathToFileURL(resolve("src/platform/decky/assets/unlocked-lock.svg")).href, "unlocked-lock.svg");
     logoUrls.set(pathToFileURL(resolve("src/platform/decky/assets/steam.svg")).href, "steam.svg");
+    logoUrls.set(pathToFileURL(resolve("src/platform/decky/assets/globe.svg")).href, "globe.svg");
     registerHooks({ load(url, context, next) {
       const logo = logoUrls.get(url);
       if (logo === undefined) return next(url, context);

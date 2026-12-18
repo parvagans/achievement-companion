@@ -195,6 +195,7 @@ for (const locale of ["en", "pl", "de"] as const) {
   const { exports: steam } = loadLocalComponent(`${source}/decky-native-steam-achievement-theme.tsx`, {
     "./native-localization": local,
     "./assets/unlocked-lock.svg": unlockIcon,
+    "./assets/globe.svg": `data:image/svg+xml;base64,${readFileSync(resolve(source, "assets/globe.svg")).toString("base64")}`,
     "./assets/steam.svg": `data:image/svg+xml;base64,${readFileSync(resolve(source, "assets/steam.svg")).toString("base64")}`,
     "./decky-native-achievement-dates": achievementDates,
   });

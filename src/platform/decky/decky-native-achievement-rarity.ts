@@ -39,7 +39,7 @@ function buildNativeAchievementRarityCss(legacy?: NativeRarityClasses): string {
 ${pane}[data-ac-native-achievement-layout="expanded"] { --ac-rarity-width: 6.85rem; }
 ${badge} {
   --ac-rarity-ink: var(--ac-rarity-accent);
-  --ac-rarity-edge-color: color-mix(in srgb, var(--ac-rarity-accent) 52%, transparent);
+  --ac-rarity-edge-color: color-mix(in srgb, var(--ac-rarity-accent) var(--ac-rarity-edge-strength, 52%), transparent);
   box-sizing: border-box;
   flex: 0 0 auto;
   inline-size: var(--ac-rarity-width, 6.35rem);
@@ -52,7 +52,7 @@ ${badge} {
   border-radius: var(--ac-rarity-radius);
   background: var(--ac-rarity-reflection), var(--ac-rarity-surface);
   background-repeat: no-repeat;
-  box-shadow: inset 0 1px #ffffff18, inset 0 -1px #0007;
+  box-shadow: var(--ac-rarity-shadow, inset 0 1px #ffffff18, inset 0 -1px #0007);
   color: var(--ac-rarity-ink);
 }
 ${rare} {
@@ -92,12 +92,13 @@ ${icon}::before {
 }
 
 ${theme("steam")} {
-  --ac-rarity-accent: #bae6fa;
+  --ac-rarity-accent: #bddff1;
+  --ac-rarity-edge-strength: 28%;
   --ac-rarity-radius: 6px;
-  --ac-rarity-surface: linear-gradient(160deg, #303f4b, #202c35);
-  --ac-rarity-reflection: linear-gradient(120deg, #c2e8ff21, transparent 56%);
+  --ac-rarity-surface: #1b2b36;
+  --ac-rarity-reflection: none;
+  --ac-rarity-shadow: none;
   --ac-rarity-glyph: currentColor;
-  --ac-rarity-facet: polygon(20% 14%, 80% 14%, 80% 48%, 50% 87%, 20% 48%);
 }
 ${theme("ps1")} {
   --ac-rarity-accent: #bbf2e5;

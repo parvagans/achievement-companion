@@ -107,6 +107,7 @@ const { exports: { NATIVE_XENIA_HERO_STYLE } } = loadLocalComponent(
 
 const { exports: { NATIVE_STEAM_HERO_STYLE } } = loadLocalComponent(
   "src/platform/decky/decky-native-steam-achievement-theme.tsx", {
+    "./assets/globe.svg": "globe.svg",
     "./assets/steam.svg": "steam.svg",
     "./assets/unlocked-lock.svg": "unlocked-lock.svg",
     "./decky-native-achievement-dates": {},
