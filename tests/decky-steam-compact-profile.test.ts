@@ -211,12 +211,12 @@ test("provider and Steam use explicit native entry scopes without changing Retro
     /preferredFocus=\{preferredFocus\}/u,
     "provider cards preserve their controller focusability while accepting the entry target marker",
   );
-  assert.match(bootstrapSource, /preferredFocus=\{index === 0\}/u);
+  assert.match(bootstrapSource, /preferredFocus=\{id === preferredProviderId\}/u);
   assert.match(bootstrapSource, /preferredFocus=\{noConfiguredProviders\}/u);
-  assert.match(bootstrapSource, /if \(index === 0\) setProviderInitialFocusTarget\(element\)/u);
+  assert.match(bootstrapSource, /if \(id === preferredProviderId\) setProviderInitialFocusTarget\(element\)/u);
   assert.match(
     bootstrapSource,
-    /label=\{t\("qamAddProvider"\)\}[\s\S]*if \(noConfiguredProviders && element\) setProviderInitialFocusTarget\(element\)/u,
+    /label=\{t\("qamAddProvider"\)\}[\s\S]*if \(noConfiguredProviders\) setProviderInitialFocusTarget\(element\)/u,
   );
 
   assert.match(

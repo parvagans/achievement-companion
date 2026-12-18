@@ -631,10 +631,24 @@ test("loading completion is render-owned and stale hook completion is ignored af
 });
 
 test("provider dashboard switches start a fresh resource session and restore chooser focus", () => {
+  resetDeckyCompactNavigationForTests();
+  try {
+    for (const providerId of ["steam", "retroachievements"]) {
+      const dashboard = { kind: "provider-dashboard", providerId } as const;
+      setDeckyCompactNavigation(dashboard);
+      returnFromDeckyCompactDestination(dashboard);
+      assert.deepEqual(readDeckyCompactNavigation(), { kind: "provider-chooser", returnToProvider: providerId });
+    }
+  } finally {
+    resetDeckyCompactNavigationForTests();
+  }
+
   const bootstrapSource = readFileSync("src/platform/decky/bootstrap.tsx", "utf8");
   assert.match(bootstrapSource, /const returnToProviderChooser = useCallback\(\(\) => \{[\s\S]*clearDeckyCompactSessionResources\(\);[\s\S]*returnFromDeckyCompactDestination\(compactNavigation\)/u);
   assert.match(bootstrapSource, /returnToProviderChooser = useCallback[\s\S]*setProviderChooserFocusRequest\(\(request\) => request \+ 1\)/u);
   assert.match(bootstrapSource, /const openProviderDashboard = useCallback\(\(providerId: ProviderId\) => \{[\s\S]*clearDeckyCompactSessionResources\(\);[\s\S]*setDeckyCompactNavigation\(\{ kind: "provider-dashboard", providerId \}\)/u);
   assert.match(bootstrapSource, /<DashboardScreen[\s\S]*key=\{selectedProviderId\}[\s\S]*onBackToProviders=\{\(\) => \{[\s\S]*returnToProviderChooser\(\)/u);
   assert.match(bootstrapSource, /compactNavigation.kind !== "provider-chooser" \|\| providerChooserFocusRequest === 0 \|\| providerInitialFocusTargetRef\.current === null/u);
+  assert.match(bootstrapSource, /orderedProviderRows\.find\(row => row.id === returnToProvider\)\?\.id \?\? orderedProviderRows\[0\]\?\.id/u);
+  assert.match(bootstrapSource, /preferredFocus=\{id === preferredProviderId\}[\s\S]*if \(id === preferredProviderId\) setProviderInitialFocusTarget\(element\);/u);
 });

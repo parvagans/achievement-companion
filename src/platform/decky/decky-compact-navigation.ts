@@ -94,7 +94,7 @@ export type DeckyNativeProviderMenuDestination = {
 };
 
 export type DeckyCompactNavigationDestination =
-  | { readonly kind: "provider-chooser" }
+  | { readonly kind: "provider-chooser"; readonly returnToProvider?: ProviderId }
   | { readonly kind: "psn-profile"; readonly returnToGame?: PsnProfileReturn }
   | { readonly kind: "gog-profile"; readonly returnToGame?: GogProfileReturn }
   | {
@@ -174,8 +174,9 @@ export function getDeckyCompactParentDestination(
   switch (destination.kind) {
     case "provider-chooser":
       return undefined;
-    case "provider-menu":
     case "provider-dashboard":
+      return { kind: "provider-chooser", returnToProvider: destination.providerId };
+    case "provider-menu":
     case "xbox-network-profile":
     case "gog-profile":
     case "psn-profile":

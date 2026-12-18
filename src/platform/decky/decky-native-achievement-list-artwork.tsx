@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { findNativeConsoleAchievementPane } from "./decky-native-console-achievement-backdrop";
 import { readNativeOverlayAchievementLayout } from "./decky-native-achievement-hero-host";
+import { nativeAncestors } from "./decky-native-playstation-list-style";
 import { NATIVE_HIDDEN_ACHIEVEMENT_ICON } from "./decky-native-steam-achievement-conversion";
 import { readXeniaGrayscaleIconSource } from "./providers/xenia/grayscale-artwork";
 
@@ -13,31 +14,24 @@ img[${artworkMarker}] { object-fit: cover; }
 img[${artworkMarker}][${lockedMarker}] { filter: grayscale(1); }
 `;
 
-interface ArtworkFiber {
-  readonly memoizedProps?: {
-    readonly achievement?: {
-      readonly api_name?: unknown;
-      readonly strID?: unknown;
-      readonly icon_achieved?: unknown;
-      readonly icon_unachieved?: unknown;
-    };
-    readonly unlocked?: unknown;
+interface ArtworkProps {
+  readonly achievement?: {
+    readonly api_name?: unknown;
+    readonly strID?: unknown;
+    readonly icon_achieved?: unknown;
+    readonly icon_unachieved?: unknown;
   };
-  readonly return?: ArtworkFiber | null;
+  readonly unlocked?: unknown;
 }
 
 function readNativeAchievementArtwork(image: HTMLImageElement) {
-  const key = Object.keys(image).find(name => name.startsWith("__reactFiber$"));
-  if (key === undefined) return undefined;
-  let fiber = (image as unknown as Record<string, ArtworkFiber>)[key];
-  for (let depth = 0; fiber != null && depth < 8; depth++) {
-    const props = fiber.memoizedProps;
+  for (const { memoizedProps } of nativeAncestors(image, 8)) {
+    const props = memoizedProps as ArtworkProps | undefined;
     const achievement = props?.achievement;
     const id = achievement?.api_name ?? achievement?.strID;
     if (typeof id === "string" && id.length > 0 && typeof props?.unlocked === "boolean") {
       return { id, unlocked: props.unlocked, icon: props.unlocked ? achievement?.icon_achieved : achievement?.icon_unachieved };
     }
-    fiber = fiber.return ?? undefined;
   }
   return undefined;
 }

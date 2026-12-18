@@ -17,9 +17,17 @@ test("modern Steam rarity decorates only rate-backed rows and cleans up recycled
     return { attributes, setAttribute: (name: string, value: string) => attributes.set(name, value),
       removeAttribute: (name: string) => attributes.delete(name) };
   };
-  const row = (rate: number | undefined, shown = "8,5 %") => {
+  const row = (rate: number | undefined, shown = "8,5 %", committed?: { key: number; rate: number }) => {
     const props = { achievement: { internal_key: 17 }, globalUnlockPercentage: rate };
-    const text = { ...element(), textContent: shown, matches: () => true };
+    const hostProps = { children: shown };
+    const text = { ...element(), textContent: shown, matches: () => true, __reactProps$test: hostProps,
+      __reactFiber$test: committed === undefined ? undefined : {
+        memoizedProps: { children: "stale" }, return: { memoizedProps: props },
+        alternate: { memoizedProps: hostProps, return: { memoizedProps: {
+          achievement: { internal_key: committed.key }, globalUnlockPercentage: committed.rate,
+        } } },
+      },
+    };
     const icon = { ...element(), childElementCount: 1 };
     const badge = { ...element(), firstElementChild: icon, lastElementChild: text, childElementCount: 2 };
     const svg = { parentElement: { ...icon, parentElement: badge } };
@@ -32,7 +40,9 @@ test("modern Steam rarity decorates only rate-backed rows and cleans up recycled
   const common = row(49, "49%");
   const unrelated = row(undefined);
   const notPercentage = row(25, "13 / 20");
-  let rows = [rare, common, unrelated, notPercentage];
+  const cold = row(undefined, "8,0%", { key: 17, rate: 8 });
+  const otherTitle = row(8, "8,0%", { key: 99, rate: 8 });
+  let rows = [rare, common, unrelated, notPercentage, cold, otherTitle];
   let update: (() => void) | undefined;
   let nextFrame: (() => void) | undefined;
   const pane = {
@@ -52,6 +62,8 @@ test("modern Steam rarity decorates only rate-backed rows and cleans up recycled
   assert.equal(common.badge.attributes.get("data-ac-native-rarity"), "");
   assert.equal(unrelated.badge.attributes.size, 0);
   assert.equal(notPercentage.badge.attributes.size, 0);
+  assert.equal(cold.badge.attributes.get("data-ac-native-rarity"), "rare");
+  assert.equal(otherTitle.badge.attributes.size, 0);
   assert.equal(rare.text.textContent, "8,5 %");
   assert.ok(rare.icon.attributes.has("data-ac-native-rarity-icon"));
   assert.ok(rare.text.attributes.has("data-ac-native-rarity-text"));

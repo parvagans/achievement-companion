@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createElement, forwardRef, type ReactNode } from "react";
+import { createElement, forwardRef, useMemo, type ComponentType, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { nativeSteamText, type NativeSteamLocale } from "../src/platform/decky/native-localization";
 import { loadLocalComponent } from "./helpers/render-decky-component";
@@ -20,6 +20,8 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
   let xboxDialogClosed = 0;
   let opticalShortcutCurrent = true;
   let eligible = true;
+  let nativeGlyphAvailable = true;
+  let nativeStylesAvailable = true;
   let locale: NativeSteamLocale = "en";
   let viewer = "76561198000000001";
 
@@ -37,6 +39,7 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
   const playBar = forwardRef<HTMLElement, RowProps>((props, _ref) => createElement(NativePanel, { className: rowStyles.ActionRow }, [
     createElement("button", { key: "play", className: rowStyles.ActionButtonAndStatusPanel }, "Play"),
     createElement("div", { key: "controls", className: rowStyles.AppButtons }, [
+      createElement("button", { key: "controller", className: menuStyles.ControllerConfigButton }, "Configure Controller"),
       createElement("button", { key: "manage" }, "Manage"),
       props.hasNative ? createElement("button", { key: "steam", className: menuStyles.MiniAchievements }, { pl: "Osiągnięcia Steam", de: "Steam-Erfolge", es: "Logros de Steam", en: "Steam achievements" }[locale]) : null,
     ]),
@@ -45,9 +48,9 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
   const { exports } = loadLocalComponent("src/platform/decky/decky-native-ra-play-bar.tsx", {
     "@decky/ui": {
       findModuleExport: (predicate: (value: unknown, name: string) => boolean) =>
-        predicate(overlayIcon, "OverlayAchievements") ? overlayIcon : undefined,
+        nativeGlyphAvailable && predicate(overlayIcon, "OverlayAchievements") ? overlayIcon : undefined,
       createModuleMapping: (predicate: (value: unknown) => boolean) =>
-        new Map([rowStyles, menuStyles].filter(predicate).map((styles, index) => [index, styles])),
+        new Map((nativeStylesAvailable ? [rowStyles, menuStyles] : []).filter(predicate).map((styles, index) => [index, styles])),
       afterPatch: (target: typeof playBar, name: "render", handler: (args: unknown[], native: ReactNode) => ReactNode) => {
         const original = target[name];
         target[name] = (props, ref) => handler([props, ref], original(props, ref));
@@ -100,7 +103,8 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
     (appId: number) => appId === 100 ? { appId, viewer, title: "Xbox game" } : undefined,
   );
   assert.ok(patch);
-  assert.match(render(77), /Play.*aria-label="Achievements".*Steam trophy.*Manage/u);
+  assert.match(render(77), /Play.*aria-label="Achievements".*Steam trophy.*Configure Controller.*Manage/u);
+  assert.doesNotMatch(render(77), /data-ac-play-bar-trophy/u, "the available Steam icon takes priority over the fallback trophy");
   assert.doesNotMatch(render(620), /Steam trophy|Disc Match/u);
   assert.doesNotMatch(render(77), /Disc Match/u);
   assert.match(render(88), /Play.*aria-label="Disc Match".*ac-optical-disc-icon.*Manage/u);
@@ -180,4 +184,52 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
   assert.equal(xboxDialogClosed, 1, "unloading the integration dismisses the Xbox title dialog");
   assert.doesNotMatch(render(88), /Disc Match/u);
   assert.doesNotMatch(render(77), /Steam trophy/u);
+
+  nativeGlyphAvailable = false;
+  const fallback = exports.installNativeRaPlayBarAchievementAction(playBar, isEligible);
+  assert.ok(fallback, "a client with no exported achievements icon can still mount the action");
+  assert.match(render(77), /Play.*aria-label="Achievements".*data-ac-play-bar-trophy=""[^>]*fill="currentColor".*Configure Controller.*Manage/u);
+  assert.doesNotMatch(render(77, 77, true), /data-ac-play-bar-trophy/u, "Steam's own action takes priority");
+  assert.doesNotMatch(render(620), /data-ac-play-bar-trophy/u);
+  assert.doesNotMatch(render(77, 620), /data-ac-play-bar-trophy/u);
+  (buttons.at(-1)?.["onActivate"] as () => void)();
+  assert.equal(routes.at(-1), "/library/app/77/achievements/my/individual");
+  fallback.unpatch();
+
+  nativeStylesAvailable = false;
+  function ConfigureController() {
+    return createElement(NativePanel, { "aria-label": "#GameAction_ConfigureController", role: "button" }, "Configure Controller");
+  }
+  function Manage() {
+    const label = useMemo(() => "#GameAction_Manage", []);
+    return createElement("div", null, [
+      createElement("div", { key: "status" }),
+      createElement(NativePanel, { key: "manage", className: "live-native-menu-class", direction: "bottom", role: "button",
+        "aria-label": label, onClick() {} }, "Manage"),
+    ]);
+  }
+  function Play() { return createElement("div", null, "Play"); }
+  function Status() { return null; }
+  type ComponentTypeForFixture = ComponentType<Record<string, unknown>>;
+  const modernPlayBar = forwardRef<HTMLElement, RowProps>((props, _ref) => createElement(NativePanel, null, [
+    createElement(Play as ComponentTypeForFixture, { key: "play", bShowStreamingSelector: true, overview: props.overview }),
+    createElement(Status as ComponentTypeForFixture, { key: "status", statusPanelType: 2, overview: props.overview, details: props.details }),
+    createElement(Status as ComponentTypeForFixture, { key: "secondary", statusPanelType: 1, overview: props.overview, details: props.details }),
+    createElement(NativePanel, { key: "actions", className: "live-native-action-row" }, [
+      createElement(ConfigureController as ComponentTypeForFixture, { key: "controller", overview: props.overview }),
+      createElement(Manage as ComponentTypeForFixture, { key: "manage", overview: props.overview }),
+    ]),
+  ])) as unknown as typeof playBar;
+  const modern = exports.installNativeRaPlayBarAchievementAction(modernPlayBar, isEligible, undefined, undefined,
+    (appId: number) => appId === 77 || appId === 100 ? { appId, viewer, title: "Xbox game" } : undefined);
+  assert.ok(modern, "the modern renderer is discovered without either legacy CSS module or glyph");
+  const renderModern = (appId: number, detailsAppId = appId) =>
+    renderToStaticMarkup(modernPlayBar.render({ overview: { appid: appId }, details: { unAppID: detailsAppId } }, null));
+  assert.match(renderModern(77), /Play.*class="live-native-menu-class" aria-label="Achievements".*data-ac-play-bar-trophy="".*Configure Controller.*data-ac-xbox-network-symbol="true".*Manage/su);
+  assert.equal(buttons.at(-1)?.["focusable"], true);
+  assert.match(renderModern(100), /Configure Controller.*data-ac-xbox-network-symbol="true".*Manage/su);
+  assert.doesNotMatch(renderModern(620), /data-ac-play-bar-trophy|data-ac-xbox-network-symbol/u);
+  assert.doesNotMatch(renderModern(100, 620), /data-ac-xbox-network-symbol/u);
+  modern.unpatch();
+  assert.doesNotMatch(renderModern(77), /data-ac-play-bar-trophy/u);
 });
