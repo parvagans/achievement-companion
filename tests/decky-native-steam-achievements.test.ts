@@ -147,10 +147,15 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       GetMyAchievementsByID(appId) { return "original-by-id-" + appId; },
     };
     const appDetails = new Map();
+    const appDataListeners = new Map();
     const detailsStore = {
       GetAppDetails(appId) {
         if (!appDetails.has(appId)) appDetails.set(appId, { unAppID: appId, launchState: "original", achievements: { nTotal: appId === 620 ? 72 : 0 } });
         return appDetails.get(appId);
+      },
+      RegisterForAppData(appId, listener) {
+        appDataListeners.set(appId, listener);
+        return { unregister: () => { if (appDataListeners.get(appId) === listener) appDataListeners.delete(appId); } };
       },
       GetAchievements(appId) { return "original-details-" + appId; },
     };
@@ -357,12 +362,14 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     const discLaunchRequests = [];
     let discLaunchResponse;
     let psnBackend;
+    let shortcutMetadataBackend;
     let xboxNetworkBackend;
     let gogBackend;
     let providerConfigsBackend;
     mock.module("@decky/api", {
       namedExports: { routerHook, async call(route, payload) {
         if (route === "get_provider_configs") return providerConfigsBackend?.();
+        if (route === "get_steam_shortcut_metadata") return shortcutMetadataBackend?.(payload);
         if (route === "playstation_network") return psnBackend?.(payload);
         if (route === "xbox_network") return xboxNetworkBackend?.(payload);
         if (route === "get_gog_shortcut_achievements") return gogBackend?.(payload);
@@ -1422,6 +1429,45 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       assert.equal(readPlayBarPsnMatch(signedOutAsobiId)?.appId, signedOutAsobiId,
         "recognized Asobi shortcuts can open PSN linking before sign-in and before their details render");
       assert.equal(readPlayBarXboxMatch(signedOutAsobiId), undefined);
+      const lateAsobiId = shortcutId + 86;
+      const lateAsobi = { ...shortcut, appid: lateAsobiId, display_name: "Asobi game with late launch options" };
+      const latePage = new LibraryPage();
+      latePage._reactInternals = { child: { type: nativePlayBarRenderer } };
+      overviews.set(lateAsobiId, lateAsobi);
+      appDetails.set(lateAsobiId, { unAppID: signedOutAsobiId, strShortcutExe: "asobi" });
+      window.location.pathname = "/library/app/" + lateAsobiId;
+      projections.set(String(lateAsobiId), undefined);
+      latePage.GetSections(lateAsobi, { unAppID: signedOutAsobiId, strShortcutExe: "asobi" });
+      assert.equal(readPlayBarPsnMatch(lateAsobiId), undefined, "another shortcut's details cannot enable PSN");
+      await new Promise(resolve => setTimeout(resolve, 110));
+      const beforeLateUpdate = latePage.forceUpdates;
+      appDetails.set(lateAsobiId, { unAppID: lateAsobiId, strShortcutExe: "/usr/bin/steam", strShortcutLaunchOptions: "-applaunch 4505440" });
+      assert.ok(appDataListeners.get(lateAsobiId), "the shortcut observes Steam even before details are available");
+      appDataListeners.get(lateAsobiId)();
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(readPlayBarPsnMatch(lateAsobiId)?.appId, lateAsobiId);
+      assert.ok(latePage.forceUpdates > beforeLateUpdate, "Steam finishing the details refreshes the Play bar");
+
+      const fallbackAsobiId = shortcutId + 87;
+      const fallbackAsobi = { ...shortcut, appid: fallbackAsobiId, display_name: "Asobi game with incomplete Steam details" };
+      const blankDetails = { unAppID: fallbackAsobiId, strShortcutExe: "/usr/bin/steam", strShortcutLaunchOptions: "" };
+      const fallbackPage = new LibraryPage();
+      fallbackPage._reactInternals = { child: { type: nativePlayBarRenderer } };
+      overviews.set(fallbackAsobiId, fallbackAsobi);
+      appDetails.set(fallbackAsobiId, blankDetails);
+      shortcutMetadataBackend = payload => payload.appId === String(fallbackAsobiId) ? {
+        appId: payload.appId, exe: blankDetails.strShortcutExe, launchOptions: "-applaunch 4505440",
+      } : undefined;
+      window.location.pathname = "/library/app/" + fallbackAsobiId;
+      queuedProjectionLoads.push(() => ({ status: "unmatched" }));
+      fallbackPage.GetSections(fallbackAsobi, blankDetails);
+      assert.equal(readPlayBarPsnMatch(fallbackAsobiId), undefined);
+      await new Promise(resolve => setTimeout(resolve, 110));
+      assert.equal(readPlayBarPsnMatch(fallbackAsobiId)?.appId, fallbackAsobiId, "the current shortcut record can verify omitted PSN launch options");
+      fallbackPage.GetSections(fallbackAsobi, { ...blankDetails, strShortcutExe: "/usr/bin/editor" });
+      assert.equal(readPlayBarPsnMatch(fallbackAsobiId), undefined, "a changed target cannot use the old shortcut record");
+      shortcutMetadataBackend = undefined;
+
       window.location.pathname = "/library/app/" + cloudId;
       assert.equal(await finishPsnBrowserSignIn(cloudViewer, "state", "one-time-code"), "ok");
       const currentShortcut = readPsnShortcutContext();
@@ -1528,12 +1574,13 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       const asobiCases = [
         { platforms: ["PS3"], style: "ps3" },
         { platforms: ["PS4"], style: "ps4" },
+        { platforms: ["PS5"], service: "trophy2", style: "ps5" },
         { platforms: [], style: undefined, recoveryPlatform: "PS3" },
         { platforms: ["PS3", "PS4", "PSVITA"], style: undefined, recoveryPlatform: "PS4" },
         { platforms: ["PS3", "PS4", "PSVITA"], selectedPlatform: "PS3", style: "ps3" },
         { platforms: ["PS3", "PS4", "PSVITA"], selectedPlatform: "PS4", style: "ps4" },
       ];
-      for (const [index, { style, recoveryPlatform, ...platform }] of asobiCases.entries()) {
+      for (const [index, { style, recoveryPlatform, service = "trophy", ...platform }] of asobiCases.entries()) {
         const appId = shortcutId + 70 + index;
         const overview = { ...shortcut, appid: appId, display_name: "Asobi trophy shortcut " + index };
         const details = { unAppID: appId, strShortcutExe: '"/home/deck/Steam/steamapps/common/Asobi/asobideck"', achievements: { nTotal: 0 } };
@@ -1544,8 +1591,9 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
         page.GetSections(overview, details);
         const asobiShortcut = readPlayBarPsnMatch(appId);
         assert.equal(asobiShortcut?.appId, appId, "the Asobi game exposes the PSN link action");
-        const title = { ...cloudTitle, ...platform, service: "trophy" };
-        assert.equal((await savePsnBinding(asobiShortcut, title, () => true)).model.nTotal, 1);
+        const title = { ...cloudTitle, ...platform, service };
+        const trophyCount = service === "trophy2" ? 2 : 1;
+        assert.equal((await savePsnBinding(asobiShortcut, title, () => true)).model.nTotal, trophyCount);
         window.location.pathname += "/achievements/my/individual";
         page.GetSections(overview, details);
         const consoleHero = /data-ac-native-achievement-hero-anchor="(ps[345])"/u;
@@ -1555,7 +1603,11 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
         window.location.pathname = "/routes/apprunning";
         lifetimeListener({ unAppID: appId, bRunning: true });
         await new Promise(resolve => setImmediate(resolve));
-        assert.equal(detailsStore.GetAppDetails(appId).achievements.nTotal, 1, "the Asobi shortcut exposes the overlay trophy page");
+        assert.equal(detailsStore.GetAppDetails(appId).achievements.nTotal, trophyCount, "the Asobi shortcut exposes the overlay trophy page");
+        if (style === "ps5") {
+          assert.deepEqual(readTrackedTrophyProgress(detailsStore.GetAchievements(appId)), [0.4, 20, 50, 12.4]);
+          assert.deepEqual(readTrackedTrophyProgress(detailsStore.GetAppDetails(appId).achievements), [0.4, 20, 50, 12.4]);
+        }
         assert.equal(consoleHero.exec(renderOverlayAchievements(appId, cloudViewer))?.[1], style,
           "the overlay style uses the same platform as the library");
         if (recoveryPlatform !== undefined) {

@@ -3,6 +3,7 @@ import test from "node:test";
 import { createElement, useEffect, type ReactNode } from "react";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { getNativeSteamAchievementArtworkSources } from "../src/providers/steam/artwork";
 import { loadLocalComponent } from "./helpers/render-decky-component";
 
 const source = "src/platform/decky";
@@ -19,6 +20,7 @@ const { exports: theme } = loadLocalComponent(`${source}/decky-native-steam-achi
 });
 
 const appId = 1583230;
+const steamCache = `https://steamloopback.host/clientassets/achievements/${appId}/`;
 const newest = Date.parse("2026-08-31T12:06:00Z") / 1000;
 const hash = "d081048291a422432720ec71721d7e6b58add966";
 const row = (internal_key: number, name: string) => ({ internal_key, name, icon_achieved: hash });
@@ -42,7 +44,8 @@ test("Steam latest includes earned DLC, ignores unavailable rows and leaves coun
   const state = theme.readNativeSteamHeroProgress(appId, schema, progress);
   assert.deepEqual(state, {
     earned: 3, total: 4, latest: { strName: "Newest earned DLC achievement",
-      strImage: `https://media.steampowered.com/steamcommunity/public/images/apps/${appId}/${hash}.jpg`, rtUnlocked: newest },
+      strImage: `${steamCache}${hash}.jpg`, artworkSources: [`${steamCache}${hash}.jpg`,
+        `https://media.steampowered.com/steamcommunity/public/images/apps/${appId}/${hash}.jpg`], rtUnlocked: newest },
   });
   assert.equal(JSON.stringify(schema), snapshot);
   assert.deepEqual(theme.readNativeSteamHeroProgress(appId, schema, { achievements: {} }), { earned: 0, total: 4, latest: undefined });
@@ -56,7 +59,7 @@ test("Steam uses the same latest unlock and regional date in the compact and exp
     achievements: group.achievements.map(row => ({ ...row, icon_achieved: fileName })),
   })) };
   const state = theme.readNativeSteamHeroProgress(appId, versionedSchema, progress);
-  assert.equal(state.latest.strImage, artwork);
+  assert.deepEqual(state.latest.artworkSources, [`${steamCache}${fileName}`, artwork]);
   for (const layout of ["compact", "expanded"]) {
     const markup = renderToStaticMarkup(createElement(theme.SteamAchievementHeroContent, {
       appId, progress: state, layout,
@@ -67,18 +70,31 @@ test("Steam uses the same latest unlock and regional date in the compact and exp
     assert.match(markup, /data-ac-native-achievement-hero="steam"/u);
     assert.match(markup, /value="3" max="4"/u);
     assert.match(markup, /Newest earned DLC achievement/u);
-    assert.ok(markup.includes(`<img src="${artwork}" alt=""`));
+    assert.ok(markup.includes(`<img src="${steamCache}${fileName}" alt=""`));
     assert.match(markup, /<time[^>]*dateTime="2026-08-31T12:06:00\.000Z"[^>]*>.*31\.08\.26,/u);
     assert.match(markup, new RegExp(`ac-steam-achievement-title-art.*?/apps/${appId}/library_hero[.]jpg`, "su"));
-    assert.doesNotMatch(markup, /Locked secret|Developer only/u);
+    assert.doesNotMatch(markup, /header[.]jpg|Locked secret|Developer only/u);
   }
 });
 
 test("the Steam hero preserves complete legacy artwork URLs and handles missing artwork", () => {
-  const url = "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/apps/1583230/legacy.jpg";
+  const url = "https://cdn.steamstatic.com/other/legacy.jpg";
   for (const [source, expected] of [[url, url], [undefined, ""]] as const) {
     const schema = { groups: [{ achievements: [{ internal_key: 200, name: "Latest unlock", icon_achieved: source }] }] };
     const state = theme.readNativeSteamHeroProgress(appId, schema, progress);
     assert.equal(state.latest.strImage, expected);
   }
+});
+
+
+test("Steam uses the active game's icon cache before its CDN and rejects other games' cached icons", () => {
+  const file = `${hash}.jpg`;
+  const mediaCdn = `https://media.steampowered.com/steamcommunity/public/images/apps/${appId}/${file}`;
+  const steamCdn = `https://cdn.akamai.steamstatic.com/steamcommunity/public/images/apps/${appId}/${file}`;
+  for (const source of [file, hash, `/clientassets/achievements/${appId}/${file}`, steamCache + file]) {
+    assert.deepEqual(getNativeSteamAchievementArtworkSources(appId, source), [steamCache + file, mediaCdn]);
+  }
+  assert.deepEqual(getNativeSteamAchievementArtworkSources(appId, steamCdn), [steamCache + file, steamCdn]);
+  assert.deepEqual(getNativeSteamAchievementArtworkSources(appId, `/clientassets/achievements/123/${file}`), []);
+  assert.deepEqual(getNativeSteamAchievementArtworkSources(appId, `/clientassets/achievements/${appId}/nested/${file}`), []);
 });

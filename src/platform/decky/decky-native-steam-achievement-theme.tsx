@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactElement } from "react";
-import { normalizeSteamArtworkUrl } from "../../providers/steam/artwork";
+import { getNativeSteamAchievementArtworkSources } from "../../providers/steam/artwork";
 import globalStatsGlobe from "./assets/globe.svg";
 import unlockedLock from "./assets/unlocked-lock.svg";
 import steamLogo from "./assets/steam.svg";
 import { NativeAchievementUnlockTime } from "./decky-native-achievement-dates";
-import { getSteamHeaderArtworkUrl, getSteamLibraryHeroArtworkUrl } from "./decky-steam-game-artwork";
+import { getSteamLibraryHeroArtworkUrl } from "./decky-steam-game-artwork";
 import {
   AttachedNativeAchievementHero, NATIVE_ACHIEVEMENT_HERO_CSS, NativeAchievementHero, NativeAchievementHeroLatest,
   NativeAchievementHeroPlaytime, type NativeAchievementHeroSteamDetails, type NativeAchievementHeroView,
@@ -147,7 +147,7 @@ export function readNativeSteamHeroProgress(appId: number, schema: SteamSchema |
   if (!Array.isArray(schema?.groups) || progress?.achievements == null || typeof progress.achievements !== "object") return undefined;
   const keys = new Set<number>();
   let earned = 0;
-  let latest: { strName: string; strImage: string; rtUnlocked: number } | undefined;
+  let latest: { strName: string; strImage: string; artworkSources: readonly string[]; rtUnlocked: number } | undefined;
   for (const group of schema.groups) {
     if (group?.archived || group?.developeronly || !Array.isArray(group?.achievements)) continue;
     for (const row of group.achievements as readonly SteamAchievementSchemaRow[]) {
@@ -161,7 +161,8 @@ export function readNativeSteamHeroProgress(appId: number, schema: SteamSchema |
       if (typeof seconds === "number" && Number.isSafeInteger(seconds) && seconds <= 8.64e12
         && seconds > (latest?.rtUnlocked ?? 0) && typeof row.name === "string" && row.name.trim() !== "") {
         const artwork = typeof row.icon_achieved === "string" ? row.icon_achieved : undefined;
-        latest = { strName: row.name, strImage: normalizeSteamArtworkUrl(artwork, appId) ?? "", rtUnlocked: seconds };
+        const artworkSources = getNativeSteamAchievementArtworkSources(appId, artwork);
+        latest = { strName: row.name, strImage: artworkSources[0] ?? "", artworkSources, rtUnlocked: seconds };
       }
     }
   }
@@ -180,15 +181,14 @@ function SteamAchievementBackdropImage({ sources }: { readonly sources: readonly
     <img key={src} src={src} alt="" decoding="async"
       onError={() => setIndex(index + 1)}
       onLoad={({ currentTarget }) => {
-        if (currentTarget.naturalWidth >= 420) setReadySource(src);
+        if (currentTarget.naturalWidth >= 850 && currentTarget.naturalWidth > currentTarget.naturalHeight * 1.65) setReadySource(src);
         else setIndex(index + 1);
       }} />
   </div>;
 }
 
-function SteamAchievementBackdrop({ appId, portrait, subscribe }: {
+function SteamAchievementBackdrop({ appId, subscribe }: {
   readonly appId: number;
-  readonly portrait: string | undefined;
   readonly subscribe: SubscribeSteamArtwork;
 }): ReactElement {
   const [nativeSources, setNativeSources] = useState<readonly string[]>([]);
@@ -198,8 +198,6 @@ function SteamAchievementBackdrop({ appId, portrait, subscribe }: {
   const sources = Array.from(new Set([
     ...nativeSources,
     getSteamLibraryHeroArtworkUrl(appId),
-    getSteamHeaderArtworkUrl({ appid: appId }),
-    portrait,
   ])).filter((url): url is string => url !== undefined);
   return <SteamAchievementBackdropImage key={sources.join("\n")} sources={sources} />;
 }
@@ -217,7 +215,7 @@ export function SteamAchievementHeroContent({ host, layout, hardware, appId, pro
 }): ReactElement {
   const locale = readNativeSteamLocale(host.pane.ownerDocument.defaultView ?? undefined);
   const { earned, total, latest } = progress;
-  const latestCard = latest === undefined ? undefined : <NativeAchievementHeroLatest row={latest}
+  const latestCard = latest === undefined ? undefined : <NativeAchievementHeroLatest row={latest} artworkSources={latest.artworkSources}
     label={t("latestAchievement", undefined, locale)} renderDate={seconds => <NativeAchievementUnlockTime seconds={seconds} />} />;
   return <>
     <SteamAchievementRowProgress pane={host.pane} />
@@ -228,7 +226,7 @@ export function SteamAchievementHeroContent({ host, layout, hardware, appId, pro
         total: formatNativeSteamNumber(total, locale) }, locale), percent: formatNativeSteamPercent(earned / total, locale) }}
       metadata={steamDetails.totalMinutes !== undefined && <NativeAchievementHeroPlaytime {...steamDetails} />}
       metrics={null} latest={latestCard} compactLatest={latestCard}
-      decoration={<SteamAchievementBackdrop key={appId} appId={appId} portrait={steamDetails.portraitArtwork} subscribe={subscribeArtwork} />}
+      decoration={<SteamAchievementBackdrop key={appId} appId={appId} subscribe={subscribeArtwork} />}
     />
   </>;
 }

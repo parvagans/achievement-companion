@@ -287,16 +287,24 @@ export function latestNativeHeroUnlock(models: readonly NativeSteamAchievements[
   return latest;
 }
 
-export function NativeAchievementHeroLatest({ row, label, renderDate }: {
+function NativeAchievementHeroLatestArtwork({ sources }: { readonly sources: readonly string[] }): ReactElement | null {
+  const [index, setIndex] = useState(0);
+  const src = sources[index];
+  return src === undefined ? null : <img key={src} src={src} alt="" onError={() => setIndex(index + 1)} />;
+}
+
+export function NativeAchievementHeroLatest({ row, label, renderDate, artworkSources }: {
   readonly row: Pick<NativeSteamAchievement, "strName" | "strImage" | "rtUnlocked">;
   readonly label: string;
   readonly renderDate?: (seconds: number) => ReactNode;
+  readonly artworkSources?: readonly string[];
 }): ReactElement {
   const date = new Date(row.rtUnlocked * 1000);
   return <aside className="ac-native-hero-latest">
     <span className="ac-native-hero-latest-label">{label}</span>
     <div className="ac-native-hero-latest-content">
-      {row.strImage && <img src={row.strImage} alt="" />}
+      {artworkSources === undefined ? row.strImage && <img src={row.strImage} alt="" />
+        : <NativeAchievementHeroLatestArtwork key={artworkSources.join("\n")} sources={artworkSources} />}
       <div><strong>{row.strName}</strong><br />
         {renderDate === undefined ? <time dateTime={date.toISOString()}>{formatNativeSteamDate(date, { dateStyle: "medium" })}</time>
           : renderDate(row.rtUnlocked)}

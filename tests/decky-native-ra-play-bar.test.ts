@@ -216,18 +216,22 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
     createElement(Status as ComponentTypeForFixture, { key: "status", statusPanelType: 2, overview: props.overview, details: props.details }),
     createElement(Status as ComponentTypeForFixture, { key: "secondary", statusPanelType: 1, overview: props.overview, details: props.details }),
     createElement(NativePanel, { key: "actions", className: "live-native-action-row" }, [
-      createElement(ConfigureController as ComponentTypeForFixture, { key: "controller", overview: props.overview }),
-      createElement(Manage as ComponentTypeForFixture, { key: "manage", overview: props.overview }),
+      props.overview.appid === 100 ? null
+        : createElement(ConfigureController as ComponentTypeForFixture, { key: "controller", overview: props.overview }),
+      createElement("span", { key: "extra" }, "Another Steam action"),
+      createElement(Manage as ComponentTypeForFixture, { key: "manage", overview: { ...props.overview } }),
     ]),
   ])) as unknown as typeof playBar;
-  const modern = exports.installNativeRaPlayBarAchievementAction(modernPlayBar, isEligible, undefined, undefined,
+  const modern = exports.installNativeRaPlayBarAchievementAction(modernPlayBar, isEligible, undefined,
+    (appId: number) => appId === 100 ? { appId, viewer, title: "PlayStation game" } : undefined,
     (appId: number) => appId === 77 || appId === 100 ? { appId, viewer, title: "Xbox game" } : undefined);
   assert.ok(modern, "the modern renderer is discovered without either legacy CSS module or glyph");
   const renderModern = (appId: number, detailsAppId = appId) =>
     renderToStaticMarkup(modernPlayBar.render({ overview: { appid: appId }, details: { unAppID: detailsAppId } }, null));
-  assert.match(renderModern(77), /Play.*class="live-native-menu-class" aria-label="Achievements".*data-ac-play-bar-trophy="".*Configure Controller.*data-ac-xbox-network-symbol="true".*Manage/su);
+  assert.match(renderModern(77), /Play.*class="ac-modern-play-bar-action" aria-label="Achievements".*data-ac-play-bar-trophy="".*Configure Controller.*data-ac-xbox-network-symbol="true".*Manage/su);
   assert.equal(buttons.at(-1)?.["focusable"], true);
-  assert.match(renderModern(100), /Configure Controller.*data-ac-xbox-network-symbol="true".*Manage/su);
+  assert.match(renderModern(100), /Another Steam action.*data-ac-psn-symbol="true".*data-ac-xbox-network-symbol="true".*live-native-menu-class.*Manage/su);
+  assert.doesNotMatch(renderModern(100), /Configure Controller/u);
   assert.doesNotMatch(renderModern(620), /data-ac-play-bar-trophy|data-ac-xbox-network-symbol/u);
   assert.doesNotMatch(renderModern(100, 620), /data-ac-xbox-network-symbol/u);
   modern.unpatch();

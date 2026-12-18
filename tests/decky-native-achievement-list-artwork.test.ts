@@ -31,6 +31,7 @@ function makeImage(api_name: string, unlocked: boolean, icon_achieved: string, i
     removeAttribute: (name: string) => void attributes.delete(name),
     toggleAttribute(name: string, force: boolean) { if (force) attributes.set(name, ""); else attributes.delete(name); },
     nodeType: 1,
+    tagName: "IMG",
     closest: (): object | null => null,
   };
 }
@@ -71,6 +72,8 @@ test("only this app's mounted provider icons recover from the Steam offline path
     contains: (element: ReturnType<typeof makeImage> | ReturnType<typeof makeRow>) =>
       element === mountedRow || images.some(image => image === element),
     querySelectorAll: () => [mountedRow],
+    addEventListener() {},
+    removeEventListener() {},
   } as unknown as HTMLElement;
   const stop = observeNativeAchievementArtwork(pane, appId, id => shortcut && id === appId,
     listener => { schedule = listener; return () => {}; });
@@ -135,6 +138,8 @@ test("artwork changes only scan the touched virtual row and ignore their own cac
     } },
     contains: (element: unknown) => [...rows, touched, untouched].some(node => node === element),
     querySelectorAll: () => { paneScans += 1; return rows; },
+    addEventListener() {},
+    removeEventListener() {},
   } as unknown as HTMLElement;
   const stop = observeNativeAchievementArtwork(pane, appId, () => true, () => () => {});
   assert.equal(paneScans, 1);
@@ -153,4 +158,35 @@ test("artwork changes only scan the touched virtual row and ignore their own cac
   mutations?.([update]);
   assert.equal(pending, undefined);
   stop();
+});
+
+test("a failed native Steam icon retries its exact alternate source once", () => {
+  const name = "99595a01c7e5d7d96f730821e8c8c56ef65e4f54.jpg";
+  const cdn = "https://media.steampowered.com/steamcommunity/public/images/apps/" + appId + "/" + name;
+  const earned = makeImage("Earned", true, name, "", cachePath + name);
+  const other = makeImage("Other", true, name, "", "/clientassets/achievements/99/" + name);
+  const row = makeRow([earned, other]);
+  let listener: ((event: { target: unknown }) => void) | undefined;
+  const pane = {
+    ownerDocument: { defaultView: { MutationObserver: class { observe() {} disconnect() {} } } },
+    contains: (element: unknown) => element === row || element === earned || element === other,
+    querySelectorAll: () => [row],
+    addEventListener(type: string, handler: typeof listener, capture: boolean) {
+      assert.equal(type, "error");
+      assert.equal(capture, true);
+      listener = handler;
+    },
+    removeEventListener() { listener = undefined; },
+  } as unknown as HTMLElement;
+  const stop = observeNativeAchievementArtwork(pane, appId, () => false, () => () => {});
+  assert.equal(earned.getAttribute("src"), cachePath + name);
+  listener?.({ target: earned });
+  assert.equal(earned.getAttribute("src"), cdn);
+  listener?.({ target: earned });
+  assert.equal(earned.getAttribute("src"), cdn);
+  listener?.({ target: other });
+  assert.equal(other.getAttribute("src"), "/clientassets/achievements/99/" + name);
+  stop();
+  assert.equal(earned.getAttribute("src"), cachePath + name);
+  assert.equal(listener, undefined);
 });

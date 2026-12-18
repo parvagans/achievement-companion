@@ -1,3 +1,4 @@
+import { getNativeSteamAchievementArtworkSources } from "../../providers/steam/artwork";
 import { useLayoutEffect, useRef } from "react";
 import { findNativeConsoleAchievementPane } from "./decky-native-console-achievement-backdrop";
 import { readNativeOverlayAchievementLayout } from "./decky-native-achievement-hero-host";
@@ -74,7 +75,7 @@ export function readSteamCachedAchievementIcon(source: string | null, cachePath:
 export function observeNativeAchievementArtwork(pane: HTMLElement, appId: number, isShortcut: (appId: number) => boolean,
   subscribe: (listener: () => void) => () => void): () => void {
   const painted = new Map<HTMLImageElement, HTMLElement>();
-  const repaired = new Map<HTMLImageElement, { original: string; replacement: string }>();
+  const repaired = new Map<HTMLImageElement, { original: string; replacement: string; steamRowId?: string }>();
   const cachePath = `/clientassets/achievements/${appId}/`;
   const restore = (image: HTMLImageElement) => {
     const repair = repaired.get(image);
@@ -88,6 +89,24 @@ export function observeNativeAchievementArtwork(pane: HTMLElement, appId: number
     image.removeAttribute(lockedMarker);
     painted.delete(image);
   };
+  const repairFailedSteamIcon = (image: HTMLImageElement, artwork: ReturnType<typeof readNativeAchievementArtwork>) => {
+    if (artwork === undefined || typeof artwork.icon !== "string" || providerRowId.test(artwork.id)
+      || isShortcut(appId) || repaired.has(image)) return;
+    const src = image.getAttribute("src");
+    if (src === null) return;
+    const candidates = getNativeSteamAchievementArtworkSources(appId, artwork.icon);
+    const current = src.startsWith(cachePath) ? "https://steamloopback.host" + src : src;
+    const fallback = candidates.find(candidate => candidate !== current);
+    if (!candidates.includes(current) || fallback === undefined) return;
+    repaired.set(image, { original: src, replacement: fallback, steamRowId: artwork.id });
+    image.setAttribute("src", fallback);
+  };
+  const onImageError = (event: Event) => {
+    const image = event.target as HTMLImageElement | null;
+    if (image?.tagName !== "IMG" || !pane.contains(image) || !image.closest(rowSelector)) return;
+    repairFailedSteamIcon(image, readNativeAchievementArtwork(image));
+  };
+  pane.addEventListener("error", onImageError, true);
   const apply = (changedRows?: ReadonlySet<HTMLElement>) => {
     const canRepair = isShortcut(appId);
     for (const [image, row] of painted) {
@@ -110,17 +129,24 @@ export function observeNativeAchievementArtwork(pane: HTMLElement, appId: number
         const src = image.getAttribute("src");
         const repair = repaired.get(image);
         if (repair !== undefined && repair.replacement !== src) repaired.delete(image);
+        if (!canRepair) {
+          if (repair?.steamRowId !== undefined && src === repair.replacement &&
+            (repair.steamRowId !== artwork.id || typeof artwork.icon !== "string"
+              || !getNativeSteamAchievementArtworkSources(appId, artwork.icon).includes(repair.replacement))) restore(image);
+          if (image.complete && image.currentSrc && image.naturalWidth === 0) repairFailedSteamIcon(image, artwork);
+          continue;
+        }
         // Steam's new client treats provider URLs as filenames in its own offline cache.
         // Only repair the exact cache URL for the native row's currently selected icon.
         const rowIcon = typeof artwork.icon === "string" ? readSteamCachedAchievementIcon(artwork.icon, cachePath) ?? artwork.icon : undefined;
-        const cachedIcon = canRepair ? readSteamCachedAchievementIcon(src, cachePath) : undefined;
+        const cachedIcon = readSteamCachedAchievementIcon(src, cachePath);
         if (src !== null && cachedIcon !== undefined && cachedIcon === rowIcon) {
           const icon = providerAchievementIcon(artwork.id, cachedIcon);
           if (icon !== undefined) {
             repaired.set(image, { original: src, replacement: icon });
             image.setAttribute("src", icon);
           }
-        } else if (repair !== undefined && src === repair.replacement && (!canRepair || rowIcon !== src)) {
+        } else if (repair !== undefined && src === repair.replacement && rowIcon !== src) {
           restore(image);
         }
       }
@@ -137,6 +163,7 @@ export function observeNativeAchievementArtwork(pane: HTMLElement, appId: number
   const unsubscribe = subscribe(observation.scheduleFull);
   return () => {
     unsubscribe();
+    pane.removeEventListener("error", onImageError, true);
     observation.stop();
     for (const image of painted.keys()) clear(image);
   };
