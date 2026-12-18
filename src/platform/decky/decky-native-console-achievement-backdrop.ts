@@ -1,4 +1,5 @@
 export const NATIVE_CONSOLE_ACHIEVEMENT_PAGE = "data-ac-console-achievement-page";
+export const NATIVE_LIBRARY_ACHIEVEMENT_HERO_ACTIVE = "data-ac-native-library-achievement-hero-active";
 export const NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY = "data-ac-console-achievement-overlay";
 const frameMarker = "data-ac-console-achievement-frame";
 const nativeBackdropMarker = "data-ac-console-achievement-native-backdrop";
@@ -117,7 +118,7 @@ ${themedPage} > * > ${pane}:not(${overlay}) {
   background: none;
 }
 /* Steam's library scroll pane has its own large inset above the original header. */
-#Main ${themedPage} > * > ${pane}:not(${overlay}):has([data-ac-native-achievement-hero-visible]) {
+#Main ${themedPage} > * > ${pane}[${NATIVE_LIBRARY_ACHIEVEMENT_HERO_ACTIVE}]:not(${overlay}) {
   padding-block-start: var(--spacing-2, 8px);
 }
 ${theme("ps1")} {

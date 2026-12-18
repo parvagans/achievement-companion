@@ -205,8 +205,7 @@ ${NATIVE_RA_FILTER_FOCUS_CSS}
 <div role="listbox" id="ported-options">
   <div role="option" aria-selected="true">Base Game</div>
   <div role="option" aria-selected="false" data-focused="true">Bonus Challenges</div>
-</div></div><div id="modern-theme" data-ac-console-achievement-page="n64">
-  <div id="modern-toolbar" data-ac-native-global-stats-disabled></div>
+</div></div><div id="modern-theme" data-ac-console-achievement-page="n64" data-ac-native-global-stats-disabled>
   <div data-tableindex="0">
     <div class="modern-global-section" data-ac-native-rarity="rare">
       <div data-ac-native-rarity-icon><svg viewBox="0 0 16 16"></svg></div>
@@ -236,7 +235,7 @@ const modernPane = document.querySelector('#modern-theme');
 const modernBadge = modernPane.querySelector('[data-ac-native-rarity]');
 check(getComputedStyle(modernBadge).display === 'flex' && getComputedStyle(modernBadge).backgroundImage === 'none'
   && modernBadge.getBoundingClientRect().width === 0, 'modern rarity keeps the native wrapper collapsed when stats are off');
-modernPane.querySelector('#modern-toolbar').removeAttribute('data-ac-native-global-stats-disabled');
+modernPane.removeAttribute('data-ac-native-global-stats-disabled');
 modernPane.classList.add('show-global');
 check(getComputedStyle(modernBadge).display === 'flex' && getComputedStyle(modernBadge).backgroundImage !== 'none',
   'modern rarity uses theme paint with Steam stats on');

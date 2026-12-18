@@ -19,11 +19,11 @@ test("the four trophy grades have distinct cup icons with accessible text", () =
 });
 
 test("native trophy icons follow recycled rows and leave the native description intact", (context) => {
-  let scheduleMutation: () => void = () => undefined;
+  let mutation: (records: object[]) => void = () => undefined;
   let frame: FrameRequestCallback | undefined;
   let observedRoot: unknown;
   const Observer = class {
-    constructor(schedule: () => void) { scheduleMutation = schedule; }
+    constructor(schedule: (records: object[]) => void) { mutation = schedule; }
     observe(root: unknown) { observedRoot = root; }
     disconnect() {}
   };
@@ -103,12 +103,17 @@ test("native trophy icons follow recycled rows and leave the native description 
   assert.equal(observedRoot, overlayList);
 
   function redraw(): void {
-    scheduleMutation();
-    frame?.(0);
+    mutation([{type: "characterData", target: {nodeType: 3, parentElement: null}}]);
+    const pending = frame;
+    frame = undefined;
+    pending?.(0);
   }
 
   redraw();
   assert.equal(description.children[0]?.dataset["acTrophyGrade"], "silver");
+  mutation([{ type: "childList", target: { nodeType: 1, closest: () => null }, removedNodes: [],
+    addedNodes: [{ nodeType: 1, matches: () => true }] }]);
+  assert.equal(frame, undefined, "a grade's own insertion must not queue another full pass");
   redraw();
   assert.equal(description.children.length, 1);
   assert.equal(description.textContent, row.strDescription);

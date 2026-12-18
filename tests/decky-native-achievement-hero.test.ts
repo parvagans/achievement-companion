@@ -33,8 +33,11 @@ test("modern Steam rarity decorates only rate-backed rows and cleans up recycled
     const svg = { parentElement: { ...icon, parentElement: badge } };
     // Keep the relationship identical to the native two-child badge.
     badge.firstElementChild = svg.parentElement;
-    return { props, text, icon: svg.parentElement, badge, querySelectorAll: () => [svg],
+    let queries = 0;
+    const mounted = { props, text, icon: svg.parentElement, badge, nodeType: 1, matches: () => true,
+      closest: (): object => mounted, querySelectorAll: () => { queries += 1; return [svg]; }, get queries() { return queries; },
       __reactFiber$test: { return: { memoizedProps: props } } };
+    return mounted;
   };
   const rare = row(8.5);
   const common = row(49, "49%");
@@ -43,15 +46,17 @@ test("modern Steam rarity decorates only rate-backed rows and cleans up recycled
   const cold = row(undefined, "8,0%", { key: 17, rate: 8 });
   const otherTitle = row(8, "8,0%", { key: 99, rate: 8 });
   let rows = [rare, common, unrelated, notPercentage, cold, otherTitle];
-  let update: (() => void) | undefined;
+  let update: ((records: MutationRecord[]) => void) | undefined;
   let nextFrame: (() => void) | undefined;
+  let paneScans = 0;
   const pane = {
-    querySelectorAll: () => rows,
+    querySelectorAll: () => { paneScans += 1; return rows; },
+    contains: (element: ReturnType<typeof row>) => rows.includes(element),
     ownerDocument: { defaultView: {
       requestAnimationFrame: (cb: () => void) => { nextFrame = cb; return 1; },
       cancelAnimationFrame() {},
       MutationObserver: class {
-        constructor(cb: () => void) { update = cb; }
+        constructor(cb: (records: MutationRecord[]) => void) { update = cb; }
         observe() {}
         disconnect() {}
       },
@@ -68,18 +73,28 @@ test("modern Steam rarity decorates only rate-backed rows and cleans up recycled
   assert.ok(rare.icon.attributes.has("data-ac-native-rarity-icon"));
   assert.ok(rare.text.attributes.has("data-ac-native-rarity-text"));
 
+  const removed = [common, notPercentage, cold, otherTitle];
   rows = [rare, unrelated];
   rare.props.globalUnlockPercentage = undefined;
-  update?.();
+  update?.([
+    { type: "characterData", attributeName: null, target: { nodeType: 3, parentElement: rare } },
+    { type: "childList", attributeName: null, target: { nodeType: 1, closest: () => null }, addedNodes: [], removedNodes: removed },
+  ] as unknown as MutationRecord[]);
   nextFrame?.();
+  assert.equal(paneScans, 1);
+  assert.equal(common.queries, 1);
+  assert.equal(unrelated.queries, 1, "another mounted row must not be rescanned");
   assert.equal(common.badge.attributes.size, 0);
   assert.equal(rare.badge.attributes.size, 0);
   assert.equal(rare.icon.attributes.size, 0);
   assert.equal(rare.text.attributes.size, 0);
   unrelated.props.globalUnlockPercentage = 0;
   unrelated.text.textContent = "0%";
-  update?.();
+  update?.([{ type: "characterData", attributeName: null, target: { nodeType: 3, parentElement: unrelated } }] as unknown as MutationRecord[]);
   nextFrame?.();
+  assert.equal(paneScans, 1);
+  assert.equal(rare.queries, 2);
+  assert.equal(unrelated.queries, 2);
   assert.equal(unrelated.badge.attributes.get("data-ac-native-rarity"), "rare");
   stop();
   assert.equal(unrelated.badge.attributes.size, 0);
@@ -369,7 +384,7 @@ test("all console styles share Steam row focus and class changes skip virtual li
       toggleAttribute: (name: string, value: boolean) => value ? markers.add(name) : markers.delete(name),
     };
   }
-  for (const platform of ["ps1", "ps2", "ps3", "ps4", "ps5", "blades", "n64", "nes", "snes"] as const) {
+  for (const platform of ["ps1", "ps2", "ps3", "ps4", "ps5", "blades", "n64", "nes", "snes", "gba", "gamecube", "xbox-network", "gog"] as const) {
     const first = { ...node(), matches: () => true };
     const second = { ...node(), matches: () => true };
     const controller = { closest: () => first };
@@ -378,7 +393,7 @@ test("all console styles share Steam row focus and class changes skip virtual li
       __reactFiber$test: { type: () => ".FocusRing", memoizedProps: { target: first } } };
     let gp: typeof controller | typeof wrapped | null = controller;
     let active = { closest: () => second as typeof second | null };
-    let onMutation: ((records: { attributeName: string }[]) => void) | undefined;
+    let onMutation: ((records: { attributeName: string; target: {nodeType: number; classList: { contains(name: string): boolean }}; oldValue: string }[]) => void) | undefined;
     let frame: (() => void) | undefined;
     let listReads = 0;
     let connected = true;
@@ -404,25 +419,29 @@ test("all console styles share Steam row focus and class changes skip virtual li
     assert.equal(second.markers.size, 0);
     assert.equal(ring.markers.has(NATIVE_CONSOLE_HIDDEN_RING), true);
 
+    const focusRecord = (oldValue: string, focused: boolean) => ({ attributeName: "class", oldValue,
+      target: { nodeType: 1, classList: { contains: (name: string) => focused && name === "gpfocus" } } });
     gp = wrapped;
-    onMutation?.([{ attributeName: "class" }]);
+    onMutation?.([focusRecord("old-class", false)]);
+    assert.equal(frame, undefined, "ordinary row classes do not schedule a focus scan");
+    onMutation?.([focusRecord("old-class", true)]);
     frame?.();
     assert.equal(first.markers.size, 0);
     assert.equal(second.markers.has(NATIVE_CONSOLE_FOCUSED_ROW), true);
     assert.equal(listReads, 1);
 
     gp = null;
-    onMutation?.([{ attributeName: "class" }]);
+    onMutation?.([focusRecord("gpfocus old-class", false)]);
     frame?.();
     assert.equal(second.markers.has(NATIVE_CONSOLE_FOCUSED_ROW), true);
     active = { closest: () => null };
-    onMutation?.([{ attributeName: "class" }]);
+    onMutation?.([focusRecord("gpfocus old-class", false)]);
     frame?.();
     assert.equal(second.markers.size, 0);
     assert.equal(ring.markers.size, 0);
 
     gp = controller;
-    onMutation?.([{ attributeName: "class" }]);
+    onMutation?.([focusRecord("gpfocus old-class", false)]);
     frame?.();
     stop();
     assert.equal(first.markers.size, 0);

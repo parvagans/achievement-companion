@@ -1,7 +1,9 @@
 import { afterPatch, beforePatch, findModuleExport, Toggle, type Patch } from "@decky/ui";
-import { cloneElement, createElement, Fragment, isValidElement, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
+import { cloneElement, createElement, Fragment, isValidElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
 import { isAchievementPinned, pinAchievement, unpinAchievement, usePinnedAchievementsForAccounts, useSavedPinnedAchievements } from "./decky-game-overview-preferences";
 import { mapNativeChildren, wrapNativeRenderer, type NativeAchievementPinTarget, type NativeAchievementRow } from "./decky-native-achievement-actions";
+import { findNativeConsoleAchievementPane } from "./decky-native-console-achievement-backdrop";
+import { findNativeOverlayAchievementPane } from "./decky-native-achievement-hero-host";
 import { NativeAchievementListArtwork } from "./decky-native-achievement-list-artwork";
 import { nativeRaPinSetter } from "./decky-native-achievement-navigation-node";
 import type { NativeRetroAchievementsProjection } from "./decky-native-retroachievements-projection";
@@ -178,6 +180,29 @@ function createNativeRaPinPanel(options: PinningOptions, collapseEmptyEditor = f
   };
 }
 
+const disabledStatsPanes = new WeakMap<HTMLElement, number>();
+
+function NativeGlobalStatsDisabled(): ReactElement {
+  const marker = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const element = marker.current;
+    if (element === null) return;
+    const pane = findNativeOverlayAchievementPane(element) ?? findNativeConsoleAchievementPane(element);
+    if (pane === undefined) return;
+    disabledStatsPanes.set(pane, (disabledStatsPanes.get(pane) ?? 0) + 1);
+    pane.setAttribute(NATIVE_GLOBAL_STATS_DISABLED, "");
+    return () => {
+      const count = disabledStatsPanes.get(pane) ?? 0;
+      if (count > 1) disabledStatsPanes.set(pane, count - 1);
+      else {
+        disabledStatsPanes.delete(pane);
+        pane.removeAttribute(NATIVE_GLOBAL_STATS_DISABLED);
+      }
+    };
+  }, []);
+  return <span ref={marker} hidden {...{ [NATIVE_GLOBAL_STATS_DISABLED]: "" }} />;
+}
+
 /** Use Steam's stats switch when present and preserve the rest of its toolbar. */
 function updateGlobalStatsSlot(rendered: ReactNode, controls: ConsoleToolbarControls, localized: string | undefined): ReactNode {
   if (!isValidElement<Record<string, unknown>>(rendered)) return rendered;
@@ -216,7 +241,7 @@ function updateGlobalStatsSlot(rendered: ReactNode, controls: ConsoleToolbarCont
     : items.flatMap((item, index) => index === nativeStatsIndex
       ? [...(controls.hideStats ? [] : [item]), ...styleControl] : [item]).concat(controls.extra);
   if (controls.hideStats || controls.globalStats?.enabled === false) {
-    updatedLeft.push(<span key="ac-global-stats-disabled" hidden {...{ [NATIVE_GLOBAL_STATS_DISABLED]: "" }} />);
+    updatedLeft.push(<NativeGlobalStatsDisabled key="ac-global-stats-disabled" />);
   }
   return cloneElement(rendered, { children: [cloneElement(left, { children: updatedLeft }), ...rest] });
 }

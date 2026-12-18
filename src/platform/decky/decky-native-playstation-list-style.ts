@@ -297,6 +297,7 @@ export function observeNativeConsoleAchievementList(pane: HTMLElement, platform:
   let searchToolbar: Element | undefined;
   let frame: number | undefined;
   let dirty = true;
+  let focusDirty = true;
 
   function restoreLabel(node: Text): void {
     const change = labels.get(node);
@@ -307,26 +308,28 @@ export function observeNativeConsoleAchievementList(pane: HTMLElement, platform:
   function update(): void {
     frame = undefined;
     if (!pane.isConnected) return;
-    if (root !== null && !ring?.isConnected) {
-      ring = findNativeFloatingFocusRing(root, pane);
+    if (focusDirty) {
+      focusDirty = false;
+      // Steam owns navigation. Decorate the row it focused and its verified portal ring.
+      const controllerFocus = pane.querySelector<HTMLElement>(".gpfocus");
+      const active = controllerFocus ?? pane.ownerDocument.activeElement;
+      const row = active?.closest<HTMLElement>(focusRow)
+        ?? (controllerFocus?.childElementCount === 1 && controllerFocus.firstElementChild?.matches(focusRow)
+          ? controllerFocus.firstElementChild as HTMLElement : undefined);
+      const next = row && pane.contains(row) ? row : undefined;
+      if (next !== focusedRow) {
+        focusedRow?.removeAttribute(NATIVE_CONSOLE_FOCUSED_ROW);
+        next?.setAttribute(NATIVE_CONSOLE_FOCUSED_ROW, "");
+        focusedRow = next;
+      }
+      if (next !== undefined && root !== null && !ring?.isConnected) ring = findNativeFloatingFocusRing(root, pane);
+      ring?.toggleAttribute(NATIVE_CONSOLE_HIDDEN_RING, next !== undefined);
     }
-    // Steam owns navigation. Paint only the row it focused and its verified portal ring.
-    const controllerFocus = pane.querySelector<HTMLElement>(".gpfocus");
-    const active = controllerFocus ?? pane.ownerDocument.activeElement;
-    const row = active?.closest<HTMLElement>(focusRow)
-      ?? (controllerFocus?.childElementCount === 1 && controllerFocus.firstElementChild?.matches(focusRow)
-        ? controllerFocus.firstElementChild as HTMLElement : undefined);
-    const next = row && pane.contains(row) ? row : undefined;
-    if (next !== focusedRow) {
-      focusedRow?.removeAttribute(NATIVE_CONSOLE_FOCUSED_ROW);
-      next?.setAttribute(NATIVE_CONSOLE_FOCUSED_ROW, "");
-      focusedRow = next;
-    }
-    ring?.toggleAttribute(NATIVE_CONSOLE_HIDDEN_RING, next !== undefined);
 
     if (!dirty) return;
     dirty = false;
-    if (["ps1", "ps2", "ps5", "n64", "nes", "snes", "gba", "gamecube"].includes(platform)) {
+    if ((searchToolbar === undefined || !pane.contains(searchToolbar))
+      && ["ps1", "ps2", "ps5", "n64", "nes", "snes", "gba", "gamecube"].includes(platform)) {
       const searches = pane.querySelectorAll('[style*="--min-width: 15%"] input');
       const toolbar = [...searches].map(input => input.closest('[style*="--min-width: 15%"]')?.parentElement)
         .find(candidate => candidate?.matches('[style*="--wrap: nowrap"]'));
@@ -371,18 +374,30 @@ export function observeNativeConsoleAchievementList(pane: HTMLElement, platform:
     for (const label of labels.keys()) if (!nextLabels.has(label)) restoreLabel(label);
   }
   const schedule = () => { frame ??= owner.requestAnimationFrame(update); };
+  const scheduleFocus = () => { focusDirty = true; schedule(); };
   const observer = new Observer(records => {
-    if (records.some(record => record.attributeName !== "class")) dirty = true;
-    schedule();
+    for (const record of records) {
+      const element = record.target.nodeType === 1 ? record.target as Element : record.target.parentElement;
+      if (record.attributeName === "class") {
+        const wasFocused = /(?:^|\s)gpfocus(?:\s|$)/u.test(record.oldValue ?? "");
+        if (element?.classList.contains("gpfocus") !== wasFocused) focusDirty = true;
+      } else if (element?.closest(focusRow) == null) {
+        // Percentage and artwork decorators change ordinary rows. Set headings,
+        // empty sections, and row mounts or removals change their outer wrappers.
+        dirty = true;
+        if (record.type === "childList") focusDirty = true;
+      }
+    }
+    if (dirty || focusDirty) schedule();
   });
   observer.observe(pane, { childList: true, subtree: true, characterData: true,
-    attributes: true, attributeFilter: ["data-index", "aria-expanded", "class"] });
-  pane.addEventListener("focusin", schedule);
-  pane.addEventListener("focusout", schedule);
+    attributes: true, attributeOldValue: true, attributeFilter: ["data-index", "aria-expanded", "class"] });
+  pane.addEventListener("focusin", scheduleFocus);
+  pane.addEventListener("focusout", scheduleFocus);
   update();
   return () => {
-    pane.removeEventListener("focusin", schedule);
-    pane.removeEventListener("focusout", schedule);
+    pane.removeEventListener("focusin", scheduleFocus);
+    pane.removeEventListener("focusout", scheduleFocus);
     observer.disconnect();
     if (frame !== undefined) owner.cancelAnimationFrame(frame);
     for (const item of items) item.removeAttribute(emptyAttribute);
