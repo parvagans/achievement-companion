@@ -12,6 +12,7 @@ const { exports: dates } = loadLocalComponent(`${source}/decky-native-achievemen
 });
 const { exports: theme } = loadLocalComponent(`${source}/decky-native-steam-achievement-theme.tsx`, {
   "./assets/steam.svg": "steam.svg",
+  "./assets/globe.svg": "globe.svg",
   "./assets/unlocked-lock.svg": "unlocked-lock.svg",
   "./decky-native-achievement-dates": dates,
   react: { ...React, useLayoutEffect: useEffect },

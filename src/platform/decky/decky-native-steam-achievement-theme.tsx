@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactElement } from "react";
 import { normalizeSteamArtworkUrl } from "../../providers/steam/artwork";
+import globalStatsGlobe from "./assets/globe.svg";
 import unlockedLock from "./assets/unlocked-lock.svg";
 import steamLogo from "./assets/steam.svg";
 import { NativeAchievementUnlockTime } from "./decky-native-achievement-dates";
@@ -20,6 +21,9 @@ import { formatNativeSteamNumber, formatNativeSteamPercent, nativeSteamText as t
 const preference = createNativeConsoleStylePreference("ac-steam-native-achievement-style", "steam-themed");
 const hero = '[data-ac-native-achievement-hero="steam"]';
 const pane = '[data-ac-console-achievement-page="steam"]';
+const compactHero = `${hero}[data-layout="compact"]`;
+const compactOverlay = `${pane}[data-ac-console-achievement-overlay][data-ac-native-achievement-layout="compact"]`;
+const overlayHero = `${compactOverlay} ${compactHero}`;
 const frame = '[data-ac-console-achievement-frame="steam"]';
 
 export const NATIVE_STEAM_HERO_STYLE = `
@@ -30,6 +34,7 @@ ${pane}, ${frame} {
 }
 ${pane}, ${hero} { --ac-native-achievement-unlock-icon: url("${unlockedLock}"); }
 ${pane} {
+  --ac-rarity-icon-mask: url("${globalStatsGlobe}");
   --ac-native-achievement-control-focus: #a6e2fc;
   --ac-native-achievement-control-fill: #243d50;
   --ac-row-radius: 6px;
@@ -39,15 +44,15 @@ ${pane} {
   --ac-row-reflection: linear-gradient(172deg, #afd9f31c, transparent 56%);
 }
 ${hero} {
-  --ac-hero-edge: #526371;
+  --ac-hero-edge: #456171;
   --ac-hero-radius: .6em;
   --ac-hero-soft: #c1cfda;
   --ac-hero-track: #0c141b;
   --ac-hero-fill: linear-gradient(90deg, #2488bd, #68c9f4);
   --ac-hero-fill-highlight: inset 0 1px #cfedff52;
-  --ac-hero-glass: linear-gradient(125deg, #2b3945, #1c272f 48%, #19222a);
-  --ac-hero-reflection: linear-gradient(150deg, #b1dbf322 0%, transparent 42%);
-  --ac-hero-shadow: inset 0 1px #bac9d120, 0 5px 16px #0e141875;
+  --ac-hero-glass: linear-gradient(120deg, #202f3b, #151f28 62%, #101a23);
+  --ac-hero-reflection: linear-gradient(150deg, #a9def614, transparent 46%);
+  --ac-hero-shadow: inset 0 1px #d1e8f116;
   color: #f3f8fc;
 }
 ${hero} .ac-native-hero-wordmark { inline-size: auto; }
@@ -55,42 +60,62 @@ ${hero} .ac-steam-hero-symbol {
   inline-size: 1.22em; block-size: 1.22em; background: #b7e5f8;
   mask: url("${steamLogo}") center / contain no-repeat;
 }
-${hero} .ac-native-hero-brand { border-bottom-color: #9cbfd53d; }
-${hero} .ac-native-hero-count { color: #def2fc; }
-${hero} .ac-native-hero-progress progress { height: .52em; }
+${hero} .ac-native-hero-brand { padding-block-end: .12em; border-block-end: 0; }
+${hero} .ac-native-hero-identity { color: #b6c8d4; }
+${hero} .ac-native-hero-count {
+  color: #f0f8ff; line-height: 1.15; text-shadow: 0 1px 5px #0d161e;
+}
+${hero} .ac-native-hero-progress progress { height: .42em; }
+${hero} .ac-native-hero-progress progress::-webkit-progress-value { border-radius: inherit; }
+${hero} .ac-native-hero-progress span { color: #d3ebfa; }
 ${hero} .ac-steam-achievement-title-art {
-  position: absolute; inset: 0 0 0 auto; z-index: -1; width: 52%;
-  pointer-events: none; opacity: .66;
-  mask-image: linear-gradient(to right, transparent 3%, #000 68%);
+  position: absolute; inset: 0 0 0 auto; z-index: -1; width: 58%;
+  pointer-events: none; opacity: .7;
+  mask-image: linear-gradient(to right, transparent 14%, #000 82%);
 }
 ${hero} .ac-steam-achievement-title-art img { width: 100%; height: 100%; object-fit: cover; object-position: center 38%; }
-${hero} .ac-native-hero-main { min-width: 0; }
 ${hero} .ac-native-hero-latest {
-  background: linear-gradient(158deg, #263745c4, #14212dc4);
-  box-sizing: border-box; padding: .38em .6em;
-  border: 1px solid #809caf66; border-radius: .36em;
+  box-sizing: border-box; padding: .3em .55em;
+  background: linear-gradient(90deg, #101a25b8, #101a256b);
+  border-radius: .26em;
 }
 ${hero} .ac-native-hero-latest-content { min-width: 0; }
 ${hero} .ac-native-hero-latest-content img { flex: none; }
 ${hero} :is(.ac-native-hero-latest-label, .ac-native-hero-latest time) { color: var(--ac-hero-soft); }
-${hero}[data-layout="compact"] { padding: .32em .64em .4em; }
-${hero}[data-layout="compact"] .ac-native-hero-body { margin-block-start: .32em; }
-${hero}[data-layout="compact"] .ac-native-hero-art { width: 3.2em; height: 3.2em; }
-${hero}[data-layout="compact"] > .ac-native-hero-latest {
+${compactHero} { padding: .34em .68em .42em; }
+${compactHero} .ac-native-hero-body { margin-block-start: .2em; }
+${compactHero} .ac-native-hero-title { font-size: 1.31em; }
+${compactHero} .ac-native-hero-art { width: 3em; height: 3em; }
+${compactHero} > .ac-native-hero-latest {
   display: flex; flex-wrap: wrap; align-items: center; gap: .12em .5em;
-  margin-block-start: .3em; padding-block: .16em;
+  margin-block-start: .36em; padding-block: .16em;
 }
-${hero}[data-layout="compact"] .ac-native-hero-latest-content { flex: 1 1 12em; margin: 0; gap: .4em; }
-${hero}[data-layout="compact"] .ac-native-hero-latest-content img { width: 1.5em; height: 1.5em; }
-${hero}[data-layout="compact"] .ac-native-hero-latest-content > div {
+${compactHero} .ac-native-hero-latest-content { flex: 1 1 12em; margin: 0; gap: .4em; }
+${compactHero} .ac-native-hero-latest-content img { width: 1.4em; height: 1.4em; }
+${compactHero} .ac-native-hero-latest-content > div {
   display: flex; flex: 1; align-items: baseline; gap: .48em; min-width: 0;
 }
-${hero}[data-layout="compact"] .ac-native-hero-latest-content br { display: none; }
-${hero}[data-layout="compact"] .ac-native-hero-latest-content strong {
+${compactHero} .ac-native-hero-latest-content br { display: none; }
+${compactHero} .ac-native-hero-latest-content strong {
   flex: 0 1 auto; min-width: 0; font-size: .86em;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-${hero}[data-layout="compact"] .ac-native-hero-latest-content time { flex: none; }
+${compactHero} .ac-native-hero-latest-content time { flex: none; }
+${compactOverlay} > :last-child { row-gap: 5px; }
+${overlayHero} { padding-block: .24em .32em; }
+${overlayHero} .ac-native-hero-body { gap: .55em; }
+${overlayHero} .ac-native-hero-art { width: 2.45em; height: 2.45em; }
+${overlayHero} .ac-native-hero-main {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: .08em .7em;
+}
+${overlayHero} .ac-native-hero-title { font-size: 1.17em; min-inline-size: 0; }
+${overlayHero} .ac-native-hero-metadata { margin-block-start: 0; }
+${overlayHero} .ac-native-hero-progress { flex: 1 1 100%; margin-block-start: .02em; }
+${overlayHero} > .ac-native-hero-latest {
+  margin-block-start: .22em; padding: .16em 0 0;
+  border-block-start: 1px solid #99c5df35; border-radius: 0; background: none;
+}
+${overlayHero} .ac-native-hero-latest-content img { width: 1.25em; height: 1.25em; }
 `;
 
 const style = [NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS, NATIVE_ACHIEVEMENT_HERO_HOST_CSS, NATIVE_ACHIEVEMENT_HERO_CSS,
