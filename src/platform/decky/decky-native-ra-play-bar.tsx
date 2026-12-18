@@ -1,5 +1,5 @@
 import { nativeSteamText as t } from "./native-localization";
-import { afterPatch, createModuleMapping, findModuleExport, type Patch } from "@decky/ui";
+import { afterPatch, createModuleMapping, findModuleExport, playSectionClasses, type Patch } from "@decky/ui";
 import { cloneElement, isValidElement, useLayoutEffect, useRef, type ComponentType, type HTMLAttributes, type ReactElement, type ReactNode, type RefAttributes } from "react";
 import { mapNativeChildren } from "./decky-native-achievement-actions";
 import { openNativeSteamAchievements, restoreNativeAchievementJumpReturn } from "./decky-native-achievement-jump";
@@ -45,17 +45,28 @@ interface PlayBarActionProps {
   readonly NativeButton: NativeButtonComponent;
   readonly buttonClass: string;
 }
-interface PlayBarActions {
-  readonly achievements: boolean;
-  readonly disc: boolean;
-  readonly psn: boolean;
-  readonly xbox: boolean;
-}
-
 const SLOT_KEY = "achievement-companion-native-play-bar-achievements";
 const DISC_MATCH_SLOT_KEY = "ac-native-play-bar-disc-match";
 const PSN_MATCH_SLOT_KEY = "ac-native-play-bar-psn-match";
 const XBOX_MATCH_SLOT_KEY = "ac-native-play-bar-xbox-network-match";
+const modernFallbackButtonClass = "ac-modern-play-bar-action";
+const modernFallbackButtonCss = `
+  .ac-modern-play-bar-action {
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    inline-size: clamp(44px, 5.5vw, 48px);
+    block-size: clamp(44px, 5.5vw, 48px);
+    border-radius: 4px;
+    background: #ffffff19;
+    color: #fff;
+  }
+  .ac-modern-play-bar-action:is(.gpfocus,:focus-visible) {
+    background: #fff;
+    color: #17212c;
+  }
+`;
 
 function nativePlayBarRendererSource(value: unknown): string {
   if (typeof value !== "object" || value === null) return "";
@@ -99,7 +110,8 @@ export function installNativeRaPlayBarAchievementAction(
   if (!isNativeRaPlayBarRenderer(playBar)) return undefined;
   const modern = isModernNativeRaPlayBarRenderer(playBar);
   const rowStyles = modern ? undefined : createModuleMapping(isGamepadPlayBarStyles).values().next().value;
-  const menuStyles = modern ? undefined : createModuleMapping(isNativeMenuStyles).values().next().value;
+  const menuStyles = createModuleMapping(isNativeMenuStyles).values().next().value;
+  const modernButtonClass = playSectionClasses?.MenuButton ?? menuStyles?.MenuButton ?? modernFallbackButtonClass;
   if (!modern && (!isGamepadPlayBarStyles(rowStyles) || !isNativeMenuStyles(menuStyles))) return undefined;
   // Steam's Vite client can keep the ribbon glyph private even when its native button is available.
   const NativeIcon = findModuleExport((value, name) => name === "OverlayAchievements"
@@ -137,9 +149,10 @@ export function installNativeRaPlayBarAchievementAction(
         data-ac-play-bar-achievements="" onOKActionDescription={t("myAchievements")} onActivate={openAchievements} onClick={openAchievements}>
         {NativeIcon === undefined ? <svg data-ac-play-bar-trophy="" aria-hidden="true" focusable="false"
           width={21} height={21} viewBox="0 0 24 24" fill="currentColor">
-          <path d="M6.5 3.5h11V8c0 3-2.4 5.5-5.5 5.5S6.5 11 6.5 8ZM10.9 13h2.2v4.8h-2.2ZM7.8 20.5h8.4v-1.2c0-.9-.7-1.6-1.6-1.6H9.4c-.9 0-1.6.7-1.6 1.6Z" />
-          <path d="M6.5 5.3H4.7c-.6 0-1.1.5-1.1 1.1V7c0 1.9 1.4 3.4 3.3 3.6M17.5 5.3h1.8c.6 0 1.1.5 1.1 1.1V7c0 1.9-1.4 3.4-3.3 3.6"
-            fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" />
+          <path style={{ fill: "currentColor" }}
+            d="M6.5 3.5h11V8c0 3-2.4 5.5-5.5 5.5S6.5 11 6.5 8ZM10.9 13h2.2v4.8h-2.2ZM7.8 20.5h8.4v-1.2c0-.9-.7-1.6-1.6-1.6H9.4c-.9 0-1.6.7-1.6 1.6Z" />
+          <path style={{ fill: "none", stroke: "currentColor" }} strokeWidth={1.8} strokeLinecap="round"
+            d="M6.5 5.3H4.7c-.6 0-1.1.5-1.1 1.1V7c0 1.9 1.4 3.4 3.3 3.6M17.5 5.3h1.8c.6 0 1.1.5 1.1 1.1V7c0 1.9-1.4 3.4-3.3 3.6" />
         </svg> : <NativeIcon />}
       </NativeButton>
     );
@@ -214,7 +227,7 @@ export function installNativeRaPlayBarAchievementAction(
     </NativeButton>;
   }
 
-  function renderProviderActions(props: PlayBarActionProps, actions: Omit<PlayBarActions, "achievements">): ReactNode[] {
+  function renderProviderActions(props: PlayBarActionProps, actions: { disc: boolean; psn: boolean; xbox: boolean }): ReactNode[] {
     const buttons: ReactNode[] = [];
     if (actions.disc) buttons.push(<PlayBarDiscMatchButton key={DISC_MATCH_SLOT_KEY} {...props} />);
     if (actions.psn) buttons.push(<PlayBarAccountMatchButton key={PSN_MATCH_SLOT_KEY} {...props} provider="psn" />);
@@ -222,33 +235,10 @@ export function installNativeRaPlayBarAchievementAction(
     return buttons;
   }
 
-  function modernAction(node: unknown, token: string): node is NativeElement & { type: (props: Record<string, unknown>) => ReactNode } {
-    return isValidElement<Record<string, unknown>>(node) && typeof node.type === "function" && !node.type.prototype?.isReactComponent
-      && String(node.type).includes(token);
-  }
-
-  function ModernPlayBarActions({ controller, manage, appId, NativeButton, actions }: Omit<PlayBarActionProps, "buttonClass"> & {
-    readonly controller: NativeElement;
-    readonly manage: NativeElement & { type: (props: Record<string, unknown>) => ReactNode };
-    readonly actions: PlayBarActions;
-  }): ReactNode {
-    // Let Steam render Manage inside its normal hooks and navigation context.
-    // Its native button provides the live class shared by the action row.
-    const rendered = manage.type(manage.props);
-    if (!isValidElement<Record<string, unknown>>(rendered) || !Array.isArray(rendered.props["children"])) return <>{controller}{rendered}</>;
-    const controls = rendered.props["children"].filter((child: unknown): child is NativeElement =>
-      isValidElement<Record<string, unknown>>(child) && child.props["direction"] === "bottom"
-        && typeof child.props["onClick"] === "function" && typeof child.props["aria-label"] === "string"
-        && typeof child.props["className"] === "string");
-    if (controls.length !== 1) return <>{controller}{rendered}</>;
-    const buttonClass = controls[0]!.props["className"] as string;
-    const controlProps = { appId, NativeButton, buttonClass };
-    return <>
-      {actions.achievements && <PlayBarAchievementButton {...controlProps} />}
-      {controller}
-      {renderProviderActions(controlProps, actions)}
-      {rendered}
-    </>;
+  function isModernManageAction(node: unknown, appId: number): node is NativeElement {
+    return isValidElement<Record<string, unknown>>(node) && typeof node.type === "function"
+      && String(node.type).includes("#GameAction_Manage")
+      && (node.props["overview"] as PlayBarProps["overview"])?.appid === appId;
   }
 
   const patch = afterPatch(playBar, "render", ([props], rendered: ReactNode) => {
@@ -266,14 +256,21 @@ export function installNativeRaPlayBarAchievementAction(
     const NativeButton = rendered.type as NativeButtonComponent;
 
     if (modern) return mapNativeChildren(rendered, node => {
-      const children = node.props["children"];
-      if (node.type !== rendered.type || !Array.isArray(children) || children.length !== 2) return node;
-      const [controller, manage] = children as readonly unknown[];
-      if (!modernAction(controller, "#GameAction_ConfigureController") || !modernAction(manage, "#GameAction_Manage")
-        || controller.props["overview"] !== props.overview || manage.props["overview"] !== props.overview) return node;
-      return cloneElement(node, { children: <ModernPlayBarActions controller={controller} manage={manage}
-        appId={appId} NativeButton={NativeButton}
-        actions={{ achievements: showAchievements, disc: showDiscMatch, psn: showPsnMatch, xbox: showXboxMatch }} /> });
+      const nativeChildren = node.props["children"] as ReactNode;
+      if (node.type !== rendered.type) return node;
+      const children = Array.isArray(nativeChildren) ? nativeChildren : [nativeChildren];
+      const manageIndex = children.findIndex(child => isModernManageAction(child, appId));
+      if (manageIndex === -1) return node;
+
+      const controlProps = { appId, NativeButton, buttonClass: modernButtonClass };
+      const injected = renderProviderActions(controlProps, { disc: showDiscMatch, psn: showPsnMatch, xbox: showXboxMatch });
+      // Keep Manage and the other native controls in their own React components.
+      const actions = [...children.slice(0, manageIndex), ...injected, ...children.slice(manageIndex)];
+      if (showAchievements) actions.unshift(<PlayBarAchievementButton key={SLOT_KEY} {...controlProps} />);
+      if (modernButtonClass === modernFallbackButtonClass) {
+        actions.push(<style key={modernFallbackButtonClass}>{modernFallbackButtonCss}</style>);
+      }
+      return cloneElement(node, { children: actions });
     });
 
     if (rowStyles === undefined || menuStyles === undefined) return rendered;
