@@ -68,7 +68,7 @@ function providerAchievementIcon(rowId: string, icon: string): string | undefine
   return undefined;
 }
 
-function readSteamCachedAchievementIcon(source: string | null, cachePath: string): string | undefined {
+export function readSteamCachedAchievementIcon(source: string | null, cachePath: string): string | undefined {
   const steamOrigin = "https://steamloopback.host";
   const path = source?.startsWith(steamOrigin + "/") ? source.slice(steamOrigin.length) : source;
   return path?.startsWith(cachePath) ? path.slice(cachePath.length) : undefined;
