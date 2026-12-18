@@ -1036,6 +1036,8 @@ function DeckyBootstrapStateBridge(): JSX.Element {
     const row = providerRows.get(id);
     return row === undefined ? [] : [{ ...row, id }];
   });
+  const returnToProvider = compactNavigation.kind === "provider-chooser" ? compactNavigation.returnToProvider : undefined;
+  const preferredProviderId = orderedProviderRows.find(row => row.id === returnToProvider)?.id ?? orderedProviderRows[0]?.id;
   const noConfiguredProviders = orderedProviderRows.length === 0;
   const openProviderSettings = (onClose: () => void): void => {
     const orderedProviders = orderedProviderRows.map(({ id, label }) => ({ id, label }));
@@ -1330,7 +1332,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                 <ProviderMenuSection>
                   <ProviderMenuSectionRow>
                     <Focusable
-                      // Prefer the first provider on entry, then let Steam restore the last focused card.
+                      // On entry, prefer the returned provider or the first available card.
                       {...(!providerListHasReceivedFocus
                         ? { navEntryPreferPosition: NavEntryPositionPreferences.PREFERRED_CHILD }
                         : {})}
@@ -1339,18 +1341,18 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                       data-ac-qam-provider-stack={!nativeProviderMenu ? "true" : undefined}
                     >
                       <DeckyQamProviderGroup label={t("qamProviders")} palette={settings.theme}>
-                        {orderedProviderRows.map(({ id, label, iconSrc, elementRef, onClick }, index) => (
+                        {orderedProviderRows.map(({ id, label, iconSrc, elementRef, onClick }) => (
                           <ProviderLauncherCard
                             key={id}
                             native={nativeProviderMenu}
                             providerId={id}
                             iconSrc={iconSrc}
                             label={label}
-                            preferredFocus={index === 0}
+                            preferredFocus={id === preferredProviderId}
                             onFocused={() => setProviderListHasReceivedFocus(true)}
                             elementRef={element => {
                               elementRef?.(element);
-                              if (index === 0) setProviderInitialFocusTarget(element);
+                              if (id === preferredProviderId) setProviderInitialFocusTarget(element);
                             }}
                             onClick={onClick}
                           />
@@ -1360,7 +1362,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                           preferredFocus={noConfiguredProviders}
                           elementRef={element => {
                             addProviderEntry.current = element;
-                            if (noConfiguredProviders && element) setProviderInitialFocusTarget(element);
+                            if (noConfiguredProviders) setProviderInitialFocusTarget(element);
                           }}
                           onFocused={() => setProviderListHasReceivedFocus(true)}
                           onSelect={() => openDeckyNativeProviderSettingsModal({

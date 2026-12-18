@@ -2019,6 +2019,126 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
         providerConfigsBackend = undefined;
       }
     }
+
+    updateDeckyProviderConfigCache("retroachievements", { username: "fixture", hasApiKey: true });
+    const queryExport = exportsToFind.indexOf(queryClient);
+    exportsToFind.splice(queryExport, 1);
+    const dflBeforeLateQuery = Object.getOwnPropertyDescriptor(globalThis, "DFL");
+    let exposeQueryClient = false;
+    Object.defineProperty(globalThis, "DFL", { configurable: true, value: {
+      findVar: predicate => exposeQueryClient && predicate(queryClient) ? queryClient : undefined,
+    } });
+    const loadsBeforeLateQuery = projectionLoads.length;
+    window.location.pathname = activeRaPath;
+    const cleanupLateQuery = ensureDeckyNativeSteamAchievementsRegistered();
+    try {
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(projectionLoads.length, loadsBeforeLateQuery + 1, "provider projection verifies while the query client is unavailable");
+      assert.equal(readVersionedSchema(shortcutId), undefined);
+      exposeQueryClient = true;
+      renderNativeMyAchievements(shortcutId, "76561198000000099");
+      renderNativeMyAchievements(shortcutId, steamViewer, "/library/app/:appid/achievements/global");
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(readVersionedSchema(shortcutId), undefined, "another viewer or route cannot take ownership");
+      renderNativeMyAchievements(shortcutId, steamViewer);
+      renderNativeMyAchievements(shortcutId, steamViewer);
+      await new Promise(resolve => setImmediate(resolve));
+      assertVersionedProjection(shortcutId, steamViewer, "ra:123", 3);
+      assert.equal(queryClient.getQueryData(["achievements", shortcutId, "schema"]).groups[0].achievements.length, 3);
+      assert.equal(projectionLoads.length, loadsBeforeLateQuery + 1, "the native list republishes without a new provider request");
+      window.location.pathname = "/routes/library/home";
+      nativeEvents.dispatchEvent(new Event("popstate"));
+      assert.equal(readVersionedSchema(shortcutId), undefined, "the restored query is released on leaving the visit");
+      cleanupLateQuery();
+
+      exposeQueryClient = false;
+      window.location.pathname = activeRaPath;
+      const ownerBeforeSwitch = steamViewer;
+      const replacementViewer = "76561198000000098";
+      const loadsBeforeViewerSwitch = projectionLoads.length;
+      const cleanupViewerSwitch = ensureDeckyNativeSteamAchievementsRegistered();
+      try {
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(projectionLoads.length, loadsBeforeViewerSwitch + 1);
+        assert.equal(detailsStore.GetAchievements(shortcutId).nTotal, 3);
+        assert.equal(readVersionedSchema(shortcutId), undefined);
+
+        steamViewer = undefined;
+        assert.equal(detailsStore.GetAchievements(shortcutId), "original-details-" + shortcutId);
+        steamViewer = ownerBeforeSwitch;
+        assert.equal(detailsStore.GetAchievements(shortcutId).nTotal, 3);
+        assert.equal(projectionLoads.length, loadsBeforeViewerSwitch + 1, "a temporarily unavailable viewer does not reverify");
+
+        steamViewer = replacementViewer;
+        exposeQueryClient = true;
+        assert.equal(detailsStore.GetAchievements(shortcutId), "original-details-" + shortcutId,
+          "the new viewer cannot read the previous viewer’s verified achievement model");
+        let finishReplacement;
+        queuedProjectionLoads.push(() => new Promise(resolve => { finishReplacement = resolve; }));
+        renderNativeMyAchievements(shortcutId, ownerBeforeSwitch);
+        renderNativeMyAchievements(shortcutId, replacementViewer);
+        renderNativeMyAchievements(shortcutId, replacementViewer);
+        assert.equal(projectionLoads.length, loadsBeforeViewerSwitch + 2, "the new viewer verifies just once");
+        assert.equal(projectionLoads.at(-1).revalidateOnEntry, true);
+        assert.equal(readVersionedSchema(shortcutId), undefined, "a late query client cannot transfer an earlier verification");
+        finishReplacement(projectionFor(shortcutId));
+        await new Promise(resolve => setImmediate(resolve));
+        assertVersionedProjection(shortcutId, replacementViewer, "ra:123", 3);
+        assert.equal(queryClient.getQueryData(["achievements", shortcutId, "user_achievements", ownerBeforeSwitch]), undefined);
+      } finally {
+        cleanupViewerSwitch();
+        steamViewer = ownerBeforeSwitch;
+      }
+
+      for (const ending of ["published", "stopped", "stopped-during-publication", "unloaded"]) {
+        exposeQueryClient = false;
+        const previousObservedGame = observedGame;
+        observedGame = undefined;
+        window.location.pathname = "/routes/apprunning";
+        const loadsBeforeLaunch = projectionLoads.length;
+        const cleanupRunningLateQuery = ensureDeckyNativeSteamAchievementsRegistered();
+        try {
+          lifetimeListener({ unAppID: shortcutId, bRunning: true });
+          await new Promise(resolve => setImmediate(resolve));
+          assert.equal(projectionLoads.length, loadsBeforeLaunch + 1, "the game verifies before the query client is available");
+          assert.equal(readVersionedSchema(shortcutId), undefined);
+          if (ending === "stopped") lifetimeListener({ unAppID: shortcutId, bRunning: false });
+          if (ending === "unloaded") cleanupRunningLateQuery();
+          exposeQueryClient = true;
+          renderOverlayAchievements(shortcutId, "76561198000000099");
+          await new Promise(resolve => setImmediate(resolve));
+          assert.equal(readVersionedSchema(shortcutId), undefined, "another viewer cannot resume the running publication");
+          let allowPublication;
+          if (ending === "stopped-during-publication") queryCancellation = new Promise(resolve => { allowPublication = resolve; });
+          try {
+            renderOverlayAchievements(shortcutId, steamViewer);
+            renderOverlayAchievements(shortcutId, steamViewer);
+            if (allowPublication !== undefined) lifetimeListener({ unAppID: shortcutId, bRunning: false });
+          } finally {
+            allowPublication?.();
+            queryCancellation = undefined;
+          }
+          await new Promise(resolve => setImmediate(resolve));
+          if (ending === "published") {
+            assertVersionedProjection(shortcutId, steamViewer, "ra:123", 3);
+            assert.equal(queryClient.getQueryData(["achievements", shortcutId, "schema"]).groups[0].achievements.length, 3);
+            lifetimeListener({ unAppID: shortcutId, bRunning: false });
+            assert.equal(readVersionedSchema(shortcutId), undefined);
+          } else {
+            assert.equal(readVersionedSchema(shortcutId), undefined, "stopped and unloaded sessions cannot publish late");
+          }
+          assert.equal(projectionLoads.length, loadsBeforeLaunch + 1, "the native overlay never re-queries the provider");
+        } finally {
+          cleanupRunningLateQuery();
+          observedGame = previousObservedGame;
+        }
+      }
+    } finally {
+      cleanupLateQuery();
+      exportsToFind.splice(queryExport, 0, queryClient);
+      if (dflBeforeLateQuery) Object.defineProperty(globalThis, "DFL", dflBeforeLateQuery);
+      else delete globalThis.DFL;
+    }
   `;
 
   const result = spawnSync(

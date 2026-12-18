@@ -188,13 +188,22 @@ interface SteamFiber {
   readonly type?: unknown;
   readonly memoizedProps?: Record<string, unknown> | null;
   readonly return?: SteamFiber | null;
+  readonly alternate?: SteamFiber | null;
 }
 
-export function* nativeAncestors(element: Element | undefined): Iterable<SteamFiber> {
+export function* nativeAncestors(element: Element | undefined, limit = 24): Iterable<SteamFiber> {
   if (element === undefined) return;
   const key = Object.keys(element).find(name => name.startsWith("__reactFiber$"));
-  let fiber = key === undefined ? undefined : (element as unknown as Record<string, SteamFiber>)[key];
-  for (let depth = 0; fiber != null && depth < 24; depth++, fiber = fiber.return ?? undefined) yield fiber;
+  if (key === undefined) return;
+  const state = element as unknown as Record<string, unknown>;
+  let fiber = state[key] as SteamFiber | undefined;
+  const hostProps = state[key.replace("__reactFiber$", "__reactProps$")];
+  // React leaves the attached Fiber in place when its alternate commits an update.
+  // The host's current props distinguish the two when React updated this element.
+  if (hostProps != null && fiber?.memoizedProps !== hostProps && fiber?.alternate?.memoizedProps === hostProps) {
+    fiber = fiber.alternate;
+  }
+  for (let depth = 0; fiber != null && depth < limit; depth++, fiber = fiber.return ?? undefined) yield fiber;
 }
 
 export function readNativePlayStationItem(item: HTMLElement): {

@@ -13,11 +13,18 @@ const grayscaleBadge = xeniaGrayscaleIconUrl(badge);
 const gogIcon = "https://images.gog.com/title-gac_60.jpg";
 const steamIcon = `${cache}99595a01c7e5d7d96f730821e8c8c56ef65e4f54.jpg`;
 
+interface HostFiber {
+  memoizedProps?: Record<string, unknown>;
+  return?: HostFiber;
+  alternate?: HostFiber;
+}
+
 function makeImage(api_name: string, unlocked: boolean, icon_achieved: string, icon_unachieved: string, src: string) {
   const attributes = new Map([["src", src]]);
   const memoizedProps = { achievement: { api_name, icon_achieved, icon_unachieved }, unlocked };
   return {
-    __reactFiber$test: { return: { memoizedProps } },
+    __reactFiber$test: { return: { memoizedProps } } as HostFiber,
+    __reactProps$test: undefined as Record<string, unknown> | undefined,
     memoizedProps,
     getAttribute: (name: string) => attributes.get(name) ?? null,
     setAttribute: (name: string, value: string) => void attributes.set(name, value),
@@ -69,6 +76,20 @@ test("only this app's mounted provider icons recover from the Steam offline path
   assert.equal(grayscale.getAttribute(locked), "");
   assert.deepEqual(unmodifiedImages.map(image => image.getAttribute("src")), unmodified);
 
+  // React commits the earned image props to an alternate without replacing the DOM node.
+  const earnedGogIcon = "https://images.gog.com/title-gac_61.jpg";
+  const committedHostProps = { src: cache + earnedGogIcon };
+  cloud.__reactProps$test = committedHostProps;
+  cloud.__reactFiber$test.alternate = { memoizedProps: committedHostProps, return: { memoizedProps: {
+    achievement: { api_name: "gog:1", icon_achieved: earnedGogIcon, icon_unachieved: gogIcon }, unlocked: true,
+  } } };
+  cloud.setAttribute("src", cache + earnedGogIcon);
+  schedule?.();
+  pending?.();
+  assert.equal(cloud.getAttribute("src"), earnedGogIcon);
+  assert.equal(cloud.getAttribute(locked), null);
+
+  cloud.__reactProps$test = undefined;
   cloud.memoizedProps.achievement = { api_name: "gog:6", icon_achieved: gogIcon, icon_unachieved: badge };
   cloud.setAttribute("src", cache + badge);
   schedule?.();

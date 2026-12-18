@@ -215,20 +215,33 @@ export function readNativeAchievementRarityCss(): string {
   return resolvedCss ?? NATIVE_MODERN_ACHIEVEMENT_RARITY_CSS;
 }
 
+function readNativeRarityRowProps(element: Element) {
+  for (const { memoizedProps } of nativeAncestors(element)) {
+    const achievement = memoizedProps?.["achievement"] as { internal_key?: unknown } | undefined;
+    if (memoizedProps != null && typeof achievement?.internal_key === "number"
+      && Object.hasOwn(memoizedProps, "globalUnlockPercentage")) {
+      return { key: achievement.internal_key, rate: memoizedProps["globalUnlockPercentage"] };
+    }
+  }
+  return undefined;
+}
+
 function readModernNativeRarityBadge(row: HTMLElement) {
-  const nativeRow = Array.from(nativeAncestors(row)).find(({ memoizedProps: props }) => {
-    const achievement = props?.["achievement"] as { internal_key?: unknown } | undefined;
-    return props != null && typeof achievement?.internal_key === "number" && Object.hasOwn(props, "globalUnlockPercentage");
-  });
-  const rate = nativeRow?.memoizedProps?.["globalUnlockPercentage"];
-  if (typeof rate !== "number" || !Number.isFinite(rate) || rate < 0 || rate > 100) return undefined;
+  const rowProps = readNativeRarityRowProps(row);
+  if (rowProps === undefined) return undefined;
   for (const svg of row.querySelectorAll("svg")) {
     const icon = svg.parentElement;
     const badge = icon?.parentElement;
     if (icon === null || badge == null || badge.firstElementChild !== icon || badge.childElementCount !== 2 || icon.childElementCount !== 1) continue;
     const label = badge.lastElementChild;
     const text = label?.matches("span") ? label : label?.querySelector("span");
-    if (text != null && rarityText.test(text.textContent?.trim() ?? "")) return { badge, icon, text, rare: rate < 10 };
+    if (text == null || !rarityText.test(text.textContent?.trim() ?? "")) continue;
+    // The label mounts again when Steam first resolves rates, even if the row
+    // itself has not committed new DOM props. Prefer the updated row it belongs to.
+    const current = readNativeRarityRowProps(text);
+    if (current !== undefined && current.key !== rowProps.key) continue;
+    const { rate } = current ?? rowProps;
+    if (typeof rate === "number" && Number.isFinite(rate) && rate >= 0 && rate <= 100) return { badge, icon, text, rare: rate < 10 };
   }
   return undefined;
 }
