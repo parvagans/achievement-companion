@@ -76,30 +76,24 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       onGameInfoToggle() {}
       forceUpdate() { this.forceUpdates += 1; }
     }
-    class ActivityFeed {
-      constructor(props) { this.props = props; }
-      render() { return "original-activity-" + this.props.appid; }
-      ShowMoreContent() {}
-      async OnPostStatusClicked() {}
+    function SteamTabContainer({ children }) { return children; }
+    function SteamActivityTab({ setSections }) { return setSections.has("activity") ? "Steam activity" : "Other native activity"; }
+    const nativeActivity = createElement(SteamTabContainer, null, createElement(SteamActivityTab, { setSections: new Set(["activity", "friends"]) }));
+    const nativeCommunity = createElement(SteamTabContainer, null, createElement("div", null, "Native community"));
+    function tabContent(id) {
+      return tabsPrimitive.type(consoleTabProps).tabs.find(tab => tab.id === id)?.content;
     }
-    function activityWrapper() { return { type: ActivityFeed }; }
+    function activityItem() {
+      return tabContent("WhatsNew").props.children[1];
+    }
     function assertLocalActivity(appid, provider, nativeId) {
-      const activity = new ActivityFeed({ appid }).render();
+      const activity = activityItem();
+      assert.equal(activity.props.appId, appid);
       assert.equal(activity.props.source, provider);
       assert.deepEqual(activity.props.items.map(item => item.nativeId), [nativeId]);
       assert.equal(activity.props.items[0].unlockedAt, 1760000000000);
       assert.equal(activity.props.items[0].achievement.unlockMode, undefined);
     }
-    activityWrapper.toString = () => "function fr(){AppDetailsActivitySectionDays;nDaysToDisplay}";
-    class CommunityFeed {
-      constructor(props) { this.props = props; }
-      render() { return "original-community-" + this.props.appid; }
-      BindInnerContainer() {}
-      AutoLoadAdditionalContent() {}
-      LoadAdditionalContent() {}
-    }
-    function communityWrapper() { return { type: CommunityFeed }; }
-    communityWrapper.toString = () => "function rt(ot){const ht=a.useId();return jsx(ut,{labelId:ht,...ot})}";
     const tabsPrimitive = { type(props) { return props; } };
     const queries = new Map();
     const queryListeners = new Set();
@@ -235,7 +229,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
         }),
       }));
     }
-    const exportsToFind = [LibraryPage, activityWrapper, personalStore, observable, queryClient, NativeAchievementRoute];
+    const exportsToFind = [LibraryPage, personalStore, observable, queryClient, NativeAchievementRoute];
     const findModuleExport = (predicate) => exportsToFind.find(predicate);
     const findModuleByExport = (predicate) => predicate(NativeCommunityBody) ? nativeCommunityModule : undefined;
     function NativeQueryProgress() { return createElement("div", null, "Native query progress"); }
@@ -282,15 +276,12 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       toString: () => "function({nRemaining}){return css().RemainderContainer}",
     });
     const createModuleMapping = (predicate) => new Map([
-      ["community", { communityWrapper }],
       ["your-stuff", { achievementSection, remainder }],
     ].filter(([, module]) => predicate(module)));
     const originalMethods = [
       [LibraryPage.prototype, "GetSections"],
       [NativeCommunitySection, "type"],
       [NativeAchievementRoute.prototype, "render"],
-      [ActivityFeed.prototype, "render"],
-      [CommunityFeed.prototype, "render"],
       [personalStore, "GetMyAchievements"],
       [personalStore, "GetGlobalAchievements"],
       [detailsStore, "GetAchievements"],
@@ -632,11 +623,12 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     }
     assert.deepEqual([...shortcutSections], ["notes", "achievements", "activity", "community"]);
     assert.equal(projectionLoads.length, 1);
-    const originalTabs = [{ id: "WhatsNew", title: "Activity" }, { id: "YourStuff", title: "Your Stuff" }];
+    const originalTabs = [{ id: "WhatsNew", title: "Activity", content: nativeActivity },
+      { id: "YourStuff", title: "Your Stuff", content: createElement("div", null, "Native Your Stuff") }];
     const nativeSelections = [];
     const nativeTabProps = { tabs: originalTabs, activeTab: "WhatsNew", onShowTab: (id) => nativeSelections.push(id) };
     const consoleTabs = Object.freeze([
-      ...originalTabs, { id: "Community", title: "Community" }, { id: "GameInfo", title: "Game Info" },
+      ...originalTabs, { id: "Community", title: "Community", content: nativeCommunity }, { id: "GameInfo", title: "Game Info" },
     ]);
     const consoleTabProps = { ...nativeTabProps, tabs: consoleTabs };
     const consoleTabIds = ["WhatsNew", "YourStuff"];
@@ -658,29 +650,38 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     routeRecords[0].callback(routeProps);
     const raRoute = routeProps.renderFunc();
     const raRouteChildren = raRoute.props.children;
-    assert.equal(raRouteChildren.length, 2);
+    assert.equal(raRouteChildren.length, 3);
+    assert.equal(raRouteChildren.find(child => child.type.name === "NativeLibraryProviderTab")?.props.appId, shortcutId);
     assert.equal(raRouteChildren[0].props["data-achievement-companion-native-achievement-spacing"], "true");
     assert.match(raRouteChildren[0].props.children, /padding-inline-start: 46px !important/u);
-    assert.equal(raRouteChildren[1].type.name, "DeckyNativeGamePageBackBoundary");
+    assert.ok(raRouteChildren.some(child => child.type.name === "DeckyNativeGamePageBackBoundary"));
     window.location.pathname = "/library/app/620";
     const steamRouteChildren = routeProps.renderFunc().props.children;
     assert.equal(steamRouteChildren.length, 1);
     assert.equal(steamRouteChildren[0].props["data-achievement-companion-native-achievement-spacing"], "true");
     assert.equal(steamRouteChildren[0].props.children, raRouteChildren[0].props.children);
     window.location.pathname = "/library/app/" + shortcutId;
-    const activityContent = new ActivityFeed({ appid: shortcutId }).render();
+    const activityContent = activityItem();
+    assert.equal(tabContent("WhatsNew").type, SteamTabContainer);
+    assert.deepEqual([...tabContent("WhatsNew").props.children[0].props.setSections], ["friends"]);
+    assert.deepEqual([...nativeActivity.props.children.props.setSections], ["activity", "friends"]);
+    const raYourStuff = tabContent("YourStuff");
+    assert.equal(raYourStuff.type.name, "NativeYourStuffArtwork");
+    assert.equal(raYourStuff.props.appId, shortcutId);
+    assert.equal(raYourStuff.props.children, originalTabs[1].content);
     assert.equal(activityContent.type.name, "DeckyNativeRetroAchievementsActivity");
     assert.equal(activityContent.props.appId, shortcutId);
     assert.equal(activityContent.props.items[0].achievement.achievementId, "123");
-    const communityContent = new CommunityFeed({ appid: shortcutId }).render();
+    const communityContent = tabContent("Community").props.children;
     assert.equal(communityContent.type.name, "DeckyRetroAchievementsCommunityResource");
     assert.deepEqual(communityContent.props.snapshot, projectionFor(shortcutId).detailSnapshot);
     assert.equal(communityContent.props.achievementsAvailableSince, "2020-01-01");
     assert.ok(communityContent.props.primitives.Section);
-    assert.equal(new ActivityFeed({ appid: 620 }).render(), "original-activity-620");
-    assert.equal(new ActivityFeed({ appid: highSteamId }).render(), "original-activity-" + highSteamId);
-    assert.equal(new CommunityFeed({ appid: 620 }).render(), "original-community-620");
-    assert.equal(new CommunityFeed({ appid: highSteamId }).render(), "original-community-" + highSteamId);
+    window.location.pathname = "/library/app/620";
+    assert.equal(tabContent("WhatsNew"), nativeActivity);
+    assert.equal(tabContent("Community"), nativeCommunity);
+    assert.equal(tabContent("YourStuff"), originalTabs[1].content);
+    window.location.pathname = "/library/app/" + shortcutId;
     assert.equal(detailsStore.GetAchievements(shortcutId).vecHighlight[0].strID, "ra:123");
     assert.deepEqual(Object.keys(personalStore.GetMyAchievements(shortcutId).data.achieved), ["ra:123"]);
     const schemaKey = ["achievements", shortcutId, "schema"];
@@ -742,11 +743,11 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     const revisionWritesBeforeRefresh = observableBoxes[0].writes;
     publishDeckyRaNativeAchievementInvalidation("provider-refreshed");
     assert.equal(observableBoxes[0].writes, revisionWritesBeforeRefresh);
-    assert.equal(new ActivityFeed({ appid: shortcutId }).render().type.name, "DeckyNativeRetroAchievementsActivity");
+    assert.equal(activityItem().type.name, "DeckyNativeRetroAchievementsActivity");
     publishDeckyRaNativeAchievementInvalidation("account-changed");
     assert.deepEqual(readNativeRows(), [], "account invalidation clears the native query projection");
     assert.equal(observableBoxes[0].writes > revisionWritesBeforeRefresh, true);
-    assert.equal(new ActivityFeed({ appid: shortcutId }).render(), "original-activity-" + shortcutId);
+    assert.equal(tabContent("WhatsNew"), nativeActivity);
 
     for (const failure of [
       { status: "unavailable", appId: String(shortcutId), reason: "detail-unavailable" },
@@ -1015,7 +1016,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.equal(personalStore.GetMyAchievements(ps3Id).data.achieved["rpcs3:NPWR12345_00:0"].bAchieved, true);
     assert.equal(detailsStore.GetAppDetails(ps3Id).achievements.nTotal, 0, "a game that is not running keeps Steam’s original menu data");
     assert.equal(detailsStore.GetAchievements(620), "original-details-620");
-    assert.equal(new ActivityFeed({ appid: ps3Id }).render(), "original-activity-" + ps3Id);
+    assert.equal(tabContent("WhatsNew"), nativeActivity);
     assert.equal(observedGame, undefined);
 
     let finishOldOwner;
@@ -1157,7 +1158,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     window.location.pathname = "/library/app/" + xeniaId;
     steamViewer = "76561198000000002";
     assert.doesNotMatch(queryYourStuff(xeniaId), /Gamerscore/u);
-    assert.equal(new ActivityFeed({ appid: xeniaId }).render(), "original-activity-" + xeniaId);
+    assert.equal(tabContent("WhatsNew"), nativeActivity);
     assert.doesNotMatch(renderToStaticMarkup(achievementSection.type({ details: xeniaDetails })), /Gamerscore/u);
     assert.equal(playBarEligible(xeniaId), false);
     xeniaResponse = { status: "unavailable", reason: "needs-profile" };
@@ -1514,6 +1515,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       assert.equal(detailsStore.GetAchievements(cloudId).nAchieved, 1);
       assert.equal(cloudPage.GetSections(cloud, cloudDetails).has("achievements"), true);
       assert.equal(readPlayBarPsnMatch(cloudId)?.appId, cloudId, "existing PSN links retain their match action");
+      assert.deepEqual(tabsPrimitive.type(consoleTabProps).tabs.map(tab => tab.id), consoleTabIds, "PSN keeps only Activity and Your Stuff");
       assert.equal(readPlayBarXboxMatch(cloudId), undefined, "a PSN shortcut never offers to link Xbox");
       assertTrophyCaption(cloudId, cloudDetails, { bronze: 1 });
       assert.equal(queryClient.getQueryData(["achievements", cloudId, "schema"]).groups[0].achievements[0].api_name, "psn:0");
@@ -1778,6 +1780,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       assert.equal(detailsStore.GetAchievements(cloudId).nTotal, 2);
       assert.equal(cloudPage.GetSections(cloud, cloudDetails).has("achievements"), true);
       assert.equal(readPlayBarXboxMatch(cloudId)?.appId, cloudId, "existing Xbox links retain their match action");
+      assert.deepEqual(tabsPrimitive.type(consoleTabProps).tabs.map(tab => tab.id), consoleTabIds, "Xbox Network keeps only Activity and Your Stuff");
       assert.match(queryYourStuff(cloudId), /data-ac-native-xbox-network-gamerscore="true"[^>]*>Gamerscore 15 \/ 40 G/u);
       assert.equal(queryClient.getQueryData(cloudSchema).groups[0].achievements[0].api_name, "xbox-network:1297287341:1");
       assertVersionedProjection(cloudId, cloudViewer, "xbox-network:1297287341:1", 2);
@@ -1927,8 +1930,8 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       },
     });
     const libraryExport = exportsToFind.indexOf(LibraryPage);
-    const libraryBindings = exportsToFind.splice(libraryExport, 3);
-    assert.deepEqual(libraryBindings, [LibraryPage, activityWrapper, personalStore]);
+    const libraryBindings = exportsToFind.splice(libraryExport, 2);
+    assert.deepEqual(libraryBindings, [LibraryPage, personalStore]);
     const priorDfl = Object.getOwnPropertyDescriptor(globalThis, "DFL");
     Object.defineProperty(globalThis, "DFL", {
       configurable: true, value: { findVar: predicate => libraryBindings.find(predicate) },
@@ -1937,8 +1940,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     try {
       assert.notEqual(LibraryPage.prototype.GetSections, originalMethods[0].original,
         "Decky's Vite scope can find and patch the Steam library class without a legacy export");
-      assert.notEqual(ActivityFeed.prototype.render, originalMethods[3].original, "the private Steam activity feed is patched");
-      assert.notEqual(personalStore.GetMyAchievements, originalMethods[5].original, "the private Steam personal achievements store is patched");
+      assert.notEqual(personalStore.GetMyAchievements, originalMethods[3].original, "the private Steam personal achievements store is patched");
       const raRequestsBeforeCold = projectionLoads.length;
       for (const [appId, launchDetails, requests, provider, achievementKey, count] of coldLibraries) {
         appDetails.set(appId, launchDetails);

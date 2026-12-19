@@ -1,4 +1,4 @@
-import type { PsnTitle } from "../../../../providers/playstation/model";
+import type { PsnTitle, PsnTrophyStyle } from "../../../../providers/playstation/model";
 import { parsePsnTrophies } from "../../../../providers/playstation/trophies";
 import { NATIVE_HIDDEN_ACHIEVEMENT_ICON } from "../../decky-native-steam-achievement-conversion";
 import type { NativeSteamAchievementQueryAdapter, NativeSteamAchievementSet } from "../../decky-native-steam-achievement-queries";
@@ -8,6 +8,7 @@ import { nativeSteamText } from "../../native-localization";
 
 export interface PsnProjection {
   readonly title: string;
+  readonly platform: PsnTrophyStyle | undefined;
   readonly isPs5: boolean;
   readonly model: NativeSteamAchievements;
   readonly queryBase: NativeSteamAchievements;
@@ -22,7 +23,7 @@ function model(rows: readonly NativeSteamAchievement[]): NativeSteamAchievements
   };
 }
 
-export function projectPsnTrophies(input: unknown, title: PsnTitle): PsnProjection | undefined {
+export function projectPsnTrophies(input: unknown, title: PsnTitle, extraSet = false): PsnProjection | undefined {
   const data = parsePsnTrophies(input, title);
   if (data === undefined) return undefined;
   const rows: NativeSteamAchievement[] = [];
@@ -31,7 +32,7 @@ export function projectPsnTrophies(input: unknown, title: PsnTitle): PsnProjecti
   for (const trophy of data.trophies) {
     const concealed = trophy.hidden && !trophy.unlocked;
     const row: NativeSteamAchievement = {
-      strID: `psn:${trophy.id}`, trophyGrade: trophy.grade, bAchieved: trophy.unlocked, bHidden: trophy.hidden,
+      strID: extraSet ? `psn:${title.service}:${title.npwr}:${trophy.id}` : `psn:${trophy.id}`, trophyGrade: trophy.grade, bAchieved: trophy.unlocked, bHidden: trophy.hidden,
       strName: concealed ? nativeSteamText("hiddenTrophy") : trophy.name,
       strDescription: concealed ? "" : trophy.description ?? "",
       strImage: concealed ? NATIVE_HIDDEN_ACHIEVEMENT_ICON : trophy.artworkUrl,
@@ -52,12 +53,39 @@ export function projectPsnTrophies(input: unknown, title: PsnTitle): PsnProjecti
     .sort(([a], [b]) => Number(a) - Number(b)).map(([id, groupRows]) => ({
       id: Number(id), name: data.groupNames.get(id) || nativeSteamText("trophyGroup", { id: Number(id) }), model: model(groupRows),
     }));
-  return { title: title.title, isPs5: data.isPs5, model: model(rows), queryBase: model(base), querySubsets: subsets };
+  return {
+    title: title.title, platform: data.platform, isPs5: data.platform === "ps5",
+    model: model(rows), queryBase: model(base), querySubsets: subsets,
+  };
+}
+
+export function projectPsnTrophyCollection(
+  sets: readonly { readonly binding: PsnTitle; readonly data: unknown }[], title: string,
+): PsnProjection | undefined {
+  const [first, ...others] = sets;
+  if (first === undefined) return undefined;
+  const primary = projectPsnTrophies(first.data, first.binding);
+  if (primary === undefined || others.length === 0) return primary;
+  const querySubsets = [...primary.querySubsets];
+  const rows = [...primary.model.vecHighlight, ...primary.model.vecUnachieved];
+  let groupId = Math.max(0, ...querySubsets.map(group => group.id));
+  for (const { binding, data } of others) {
+    const projection = projectPsnTrophies(data, binding, true);
+    if (projection === undefined) return undefined;
+    querySubsets.push({ id: ++groupId, name: binding.title, model: projection.model });
+    rows.push(...projection.model.vecHighlight, ...projection.model.vecUnachieved);
+  }
+  return { ...primary, title, model: model(rows), querySubsets };
 }
 
 export const psnQueryAdapter: NativeSteamAchievementQueryAdapter = {
   // Sony starts at zero while Steam's injected query keys must be positive.
-  key: row => /^psn:\d+$/u.test(row.strID) ? Number(row.strID.slice(4)) + 1 : undefined,
+  key(row, groupId = 0) {
+    if (/^psn:\d+$/u.test(row.strID)) return Number(row.strID.slice(4)) + 1;
+    const extra = /^psn:(?:trophy|trophy2):NPWR\d{5,8}_\d{2}:(\d+)$/u.exec(row.strID);
+    const number = Number(extra?.[1]);
+    return groupId > 0 && number < 1_000_000 ? groupId * 1_000_000 + number + 1 : undefined;
+  },
   achievedIcon: row => row.strImage,
   unachievedIcon: row => row.bHidden ? NATIVE_HIDDEN_ACHIEVEMENT_ICON : row.strImage,
   includeGlobalPercentages: true,

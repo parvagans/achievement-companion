@@ -6,7 +6,6 @@ import { resetDeckyCompactNavigation } from "@platform/decky/decky-compact-navig
 import { resetDeckyCompactAchievementPageState } from "@platform/decky/decky-compact-achievement-page-state";
 import { ensureDeckyGamePageAchievementRoutePatchRegistered } from "@platform/decky/decky-game-page-achievement-bubble";
 import { ensureDeckyNativeSteamAchievementsRegistered } from "@platform/decky/decky-native-steam-achievements";
-import { cancelDeckyPsnSignIn } from "@platform/decky/providers/playstation/browser-sign-in";
 import { openDeckyUpdatesFromNotification } from "@platform/decky/decky-navigation";
 import {
   installAchievementCompanionRuntimeDebug,
@@ -71,7 +70,6 @@ export default definePlugin(() => {
     icon: <AchievementCompanionIcon />,
     onDismount() {
       clearAchievementCompanionThemes();
-      cancelDeckyPsnSignIn();
       stopDeckyUpdateSystem();
       removeDeckyCompactCancelBridges();
       resetDeckyCompactNavigation();

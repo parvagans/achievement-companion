@@ -83,6 +83,17 @@ test("compact overlay uses Steam's callable renderer only with its own verified 
   });
 });
 
+test("Your Stuff can mount the native completion renderer with its verified shortcut identity", () => {
+  withDecky({ findModule: () => undefined, findVar: (filter: (value: unknown) => boolean) =>
+    filter(SteamCompletion) ? SteamCompletion : undefined }, () => {
+    const result = renderToStaticMarkup(React.createElement(NativeAchievementMasteryFoil, {
+      identity: { appid, steamid }, models: models as unknown as readonly NativeSteamAchievements[],
+    }));
+    assert.match(result, /ac-native-mastery-foil-native/u);
+    assert.match(result, new RegExp(`data-app="${appid}" data-viewer="${steamid}"`, "u"));
+  });
+});
+
 test("legacy Steam completion uses the existing renderer and its completed CSS class", () => {
   const classes = {
     CompletionBackgroundContainer: "container", CompletionBackgroundLayer: "layer", CompletionBackgroundIcons: "icons",

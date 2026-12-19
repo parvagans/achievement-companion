@@ -13,6 +13,14 @@ export interface NativeRaSetProgressHeroProps extends Omit<NativeRaAchievementHe
   readonly setsPending?: boolean | undefined;
 }
 
+export function areNativeRaAchievementSetsMastered(
+  groups: readonly Pick<NativeRaAchievementSet, "model" | "projection">[],
+): boolean {
+  return groups.length > 0 && groups.every(({ model, projection }) => model.nTotal > 0 && model.nAchieved === model.nTotal
+    && (projection.mode === "hardcore" || (projection.achievements.length === model.nTotal
+      && projection.achievements.every(row => isRetroAchievementsUnlockedInMode(row, "hardcore")))));
+}
+
 export function NativeRaSetProgressHeroContent({ platform, logo, renderMastery, ...props }:
   NativeRaSetProgressHeroProps & NativeAchievementHeroView & {
     readonly platform: NativeRaAchievementToolbarTheme;
@@ -38,9 +46,7 @@ export function NativeRaSetProgressHeroContent({ platform, logo, renderMastery, 
     if (row.isUnlocked) earned += row.points;
   }
 
-  const mastered = !props.setsPending && groups.every(({ model, projection }) => model.nTotal > 0 && model.nAchieved === model.nTotal
-    && (projection.mode === "hardcore" || (projection.achievements.length === model.nTotal
-      && projection.achievements.every(row => isRetroAchievementsUnlockedInMode(row, "hardcore")))));
+  const mastered = !props.setsPending && areNativeRaAchievementSetsMastered(groups);
   return <NativeRaAchievementHeroContent {...props} platform={platform} setFilter={setFilter} logo={logo}
     extraMetrics={<>
       {selected && <span className={`ac-${platform}-hero-scope`} title={selected.name}>{selected.name}</span>}

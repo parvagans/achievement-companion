@@ -4,6 +4,7 @@ interface ShortcutLaunch {
   readonly strShortcutExe?: string;
   readonly strShortcutStartDir?: string;
   readonly strShortcutLaunchOptions?: string;
+  readonly tags?: readonly string[];
 }
 
 const steamLaunchers: Readonly<Record<string, NetworkProvider>> = {
@@ -13,9 +14,10 @@ const steamLaunchers: Readonly<Record<string, NetworkProvider>> = {
   "5120830": "xbox-network", // XBPlayer
 };
 
-const playStationClient = /^(?:(?:io\.github\.streetpea\.)?chiaki(?:-ng|-deck|4deck)?|pxplay|psplay|ps remote play|asobi(?:deck)?)$/iu;
+const playStationClient = /^(?:(?:io\.github\.streetpea\.)?chiaki(?:-ng|-deck|4deck)?|pxplay|psplay|ps remote play|asobi(?:[ _-]?deck|[ _-]+remote[ _-]+play)?)$/iu;
 const xboxClient = /^(?:(?:io\.github\.unknownskl\.)?greenlight|(?:(?:net\.studio08|net\.stvansol)\.)?xbplay|xbplay remote play for xbox|xbplayer|xcloud)$/iu;
-const steamInstall = /(?:^|[\\/])steamapps[\\/]common[\\/](Asobi(?: Remote Play Playtest)?|Studio08|XBPlayer)(?:[\\/]|$)/iu;
+const asobiTag = /^asobi(?::? remote play(?: playtest)?)?$/iu;
+const steamInstall = /(?:^|[\\/])steamapps[\\/]common[\\/](Asobi(?: Remote Play(?: Playtest)?| Playtest)?|Studio08|XBPlayer)(?:[\\/]|$)/iu;
 
 function commandTokens(text: string | undefined): string[] {
   return (text ?? "").match(/(?:"[^"]*"|'[^']*'|[^\s"'])+/gu)?.map(token =>
@@ -63,7 +65,7 @@ export function matchDeckyNetworkShortcut(
   const steam = tokens.findIndex(token => /^steam$/iu.test(executableName(token)));
   for (const [index, token] of tokens.entries()) {
     const appId = /^steam:\/\/(?:run|launch|rungameid)\/(\d+)(?=$|[/?#])/iu.exec(token)?.[1]
-      ?? (steam !== -1 && index > steam && /^-applaunch(?:=\d+)?$/iu.test(token)
+      ?? (steam !== -1 && index > steam && /^--?applaunch(?:=\d+)?$/iu.test(token)
         ? token.split("=")[1] ?? tokens[index + 1] : undefined);
     if (appId !== undefined && Object.hasOwn(steamLaunchers, appId)) providers.add(steamLaunchers[appId]!);
     if (isXboxStreamingUrl(token)) providers.add("xbox-network");
@@ -81,7 +83,8 @@ export function matchDeckyNetworkShortcut(
   }
   if (providers.size > 1) return undefined;
   const provider = providers.values().next().value
-    ?? steamInstallProvider(details.strShortcutExe) ?? steamInstallProvider(details.strShortcutStartDir);
+    ?? steamInstallProvider(details.strShortcutExe) ?? steamInstallProvider(details.strShortcutStartDir)
+    ?? (details.tags?.some(tag => asobiTag.test(tag.trim())) ? "psn" : undefined);
   const name = title.trim();
   const prefix = /^(PlayStation|PSN|PS[345]|Xbox)\s*[-:–—]\s*(\S.*)$/iu.exec(name);
   const explicit = prefix === null ? undefined

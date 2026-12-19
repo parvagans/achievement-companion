@@ -19,14 +19,22 @@
 
 Achievement Companion is a Decky Loader plugin for Steam Deck, Steam Machine, and compatible SteamOS systems. See **RetroAchievements**, local console achievements, PlayStation Network trophies, Xbox Network achievements, and GOG achievements via Heroic in Steam’s native **My Achievements** and in-game **STEAM → Achievements**. Get **custom unlock and completion toasts** for Steam, PS2, PS3, PS4, and Xbox 360. Use **Quick Access** to browse your providers and check progress.
 
-[Install](#installation) · [Native Steam achievements](#native-steam-integration) · [Custom toasts](#in-game-emulator-achievement-toasts) · [Quick Access](#quick-access-menu) · [Latest release](https://github.com/parvagans/achievement-companion/releases/latest)
+[Install](#installation) · [What’s new](#whats-new-from-0470-through-0501) · [Native Steam achievements](#native-steam-integration) · [Custom toasts](#in-game-emulator-achievement-toasts) · [Quick Access](#quick-access-menu) · [Latest release](https://github.com/parvagans/achievement-companion/releases/latest)
+
+## What's new from 0.47.0 through 0.50.1
+
+- **Achievements in Steam.** Open **My Achievements** from the Play row or **STEAM → Achievements** in game. Steam, console, and provider styles show progress, latest unlocks, and global rarity where available. Steam style uses your custom library Hero artwork when set. Multi-set RetroAchievements games open on **Base Game**, with **All Sets** available for a combined view.
+- **More providers in Quick Access.** Browse PlayStation Network trophies, Xbox Network achievements, GOG progress from Heroic, and local emulator totals. Open a linked game directly in Steam’s achievement list.
+- **Custom achievement notifications.** Preview unlock and completion toasts for Steam and supported emulators. Choose the style, position, size, and a separate sound for each.
+- **Make it yours.** Save style and Global Stats preferences per system, reveal hidden achievements, pin individual goals, and reorder your Quick Access providers.
+
+[Full 0.50.1 release notes](docs/release-notes/0.50.1.md)
 
 ## Native Steam integration
 
-Version 0.49.0 adds a Steam achievement style, a Play-row achievements shortcut, and custom Steam achievement notifications. [What’s new in 0.49.0](docs/release-notes/0.49.0.md)
-
 | Source | What you can see in Steam | Setup |
 | --- | --- | --- |
+| Steam | Unlocks, tracked progress, global rarity, and custom library Hero artwork in Steam style | Open a Steam game’s achievement list. Add Steam in Quick Access to browse its provider Home |
 | RetroAchievements | Hardcore and Softcore progress, badges, unlock dates, and verified subsets | Connect your RetroAchievements account and open a matched non-Steam shortcut |
 | PS3 · RPCS3 | Local trophy grades, artwork, unlock dates, and trophy sets. Optional Quick Access trophy totals | Launch the game once with your RPCS3 profile. Enable **RPCS3** under **Add provider** for totals |
 | PS4 · shadPS4 | Local trophy grades, artwork, unlock dates, and trophy groups. Optional Quick Access trophy totals | Launch the game once with your shadPS4 profile. Enable **shadPS4** under **Add provider** for totals |
@@ -45,8 +53,8 @@ Version 0.49.0 adds a Steam achievement style, a Play-row achievements shortcut,
 
 ### PlayStation Network trophies
 
-1. Open **Add provider → PlayStation → Sign in to PlayStation** in Quick Access. Complete Sony’s sign-in in Steam’s browser and return to Quick Access.
-2. On an Asobi, chiaki-ng, or PXPlay shortcut’s library page, select the PlayStation logo beside **Play** and confirm the title and platform from your trophy history. For a custom launcher, name the shortcut `PSN - Game name` before linking it.
+1. Open **Add provider → PlayStation** in Quick Access. Use **Open PlayStation** to sign in on Sony’s site, then open **Sony’s token page** in the same browser. Return to PlayStation settings, paste only the `npsso` value, and choose **Connect**. Keep the token private.
+2. Launch the game on PlayStation and let the trophy list sync first. On an Asobi, chiaki-ng, or PXPlay shortcut’s library page, select the PlayStation logo beside **Play** and confirm the title and platform from your trophy history. For a custom launcher, name the shortcut `PSN - Game name` before linking it.
 3. Open **My Achievements** or the in-game **STEAM → Achievements** panel. Both views use the PS3, PS4, or PS5 style for the platform matched to your game. Open the PlayStation button beside **Play** to set the console on an existing link if the trophy set shares platforms or has no console listed. PS5 style shows supported trophy progress along the bottom of each row.
 
 Saved trophies remain available after sleep or restart. Achievement Companion checks for newly synced trophies while the list is open. Use **Refresh trophies** to check on demand or **Disconnect PlayStation account** to remove the saved session and links for your Steam profile.
@@ -98,7 +106,7 @@ Use **Provider Settings → Provider order** to rearrange the providers on the Q
 - **Home** shows Up Next, your Continue rail, and recent unlocks. Select **Last Played** or **Now Playing** to open that game. The header thumbtack opens **Pinned Achievements**.
 - **Game and All Games** put progress, achievements, search, and filters in Quick Access. RetroAchievements can also filter the library by platform. Press **B** to return to the item you opened.
 - **Stats and Achievement History** show provider progress and unlocks. The activity calendar is always visible in Stats. History loads more rows as you scroll. Press **Y** to return to the top. SteamHunters adds optional Steam insights when data is available.
-- **Provider Settings** manages connected providers, refreshes, recent unlock counts, and RetroAchievements’ Hardcore and Softcore modes. **Plugin Settings** includes appearance, game badges, notifications, language, and updates. The **Add provider** setup panel uses the same scroll arrows as the settings dialogs. **What’s New** opens the latest release on GitHub.
+- **Provider Settings** manages connected providers, refreshes, recent unlock counts, and RetroAchievements’ Hardcore and Softcore modes. **Plugin Settings** includes appearance, game badges, notifications, language, and updates. **Diagnostics** shows device and provider information and lets you copy a support report. **What’s New** opens the latest release on GitHub.
 
 ## Languages
 
@@ -123,7 +131,7 @@ Check for updates under **Plugin Settings → Updates**. Decky asks you to confi
 
 ## Privacy and support
 
-Provider requests go directly to the connected services. Decky stores credentials locally, and validated achievement snapshots stay on your device. PlayStation sign-in runs on Sony’s page in the Steam browser.
+Provider requests go directly to the connected services. Decky stores credentials locally, and validated achievement snapshots stay on your device. PlayStation setup uses an NPSSO token from Sony’s site.
 
 - Report a reproducible bug in [GitHub Issues](https://github.com/parvagans/achievement-companion/issues).
 - Ask a question, share an idea, or start a conversation in [GitHub Discussions](https://github.com/parvagans/achievement-companion/discussions).

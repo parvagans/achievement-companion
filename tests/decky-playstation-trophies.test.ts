@@ -53,6 +53,26 @@ function setup() {
   return { psn: load(), load, storage, exchange, diagnostics };
 }
 
+test("linked PSN shortcuts get game-page trophy badges on PS3, PS4, and PS5", () => {
+  const { psn } = setup();
+  const { exports: { resolvePsnLibraryBadge } } = loadLocalComponent("src/platform/decky/providers/playstation/library-badge.ts", {
+    "./library": psn,
+  });
+  for (const platform of ["PS3", "PS4", "PS5"]) {
+    const linkedTitle = { ...title, service: platform === "PS5" ? "trophy2" : "trophy", platforms: [platform] };
+    const badge = resolvePsnLibraryBadge(psn.projectPsnTrophies(data, linkedTitle), "en");
+    assert.equal(badge?.provider, platform.toLowerCase());
+    assert.equal(badge?.countLabel, "1 / 3");
+    assert.equal(badge?.progress, 1 / 3);
+    assert.equal(badge?.variant, "in-progress");
+  }
+  const legacy = { ...title, service: "trophy", platforms: [] };
+  assert.equal(resolvePsnLibraryBadge(psn.projectPsnTrophies(data, legacy), "en")?.provider, "psn");
+  const legacyPs4 = { ...legacy, selectedPlatform: "PS4" };
+  assert.equal(resolvePsnLibraryBadge(psn.projectPsnTrophies(data, legacyPs4), "en")?.provider, "ps4");
+  assert.equal(resolvePsnLibraryBadge(undefined, "en"), undefined);
+});
+
 test("PSN projects ID zero, DLC, timestamps, rarity, and concealed trophies", () => {
   const { psn } = setup();
   const project = psn.projectPsnTrophies(data, title);
@@ -70,6 +90,49 @@ test("PSN projects ID zero, DLC, timestamps, rarity, and concealed trophies", ()
   assert.equal(psn.projectPsnTrophies(data, { ...title, platforms: ["PS5", "PC"] }).isPs5, false);
   assert.equal(psn.projectPsnTrophies(data, { ...title, platforms: ["PS5", "PS5"] }).isPs5, true);
   assert.equal(psn.projectPsnTrophies(data, { ...title, platforms: ["PS5", "PC"], selectedPlatform: "PS5" }).isPs5, true);
+});
+
+test("a PSN collection persists independent trophy sets with overlapping trophy IDs", async () => {
+  const { psn, load, exchange } = setup();
+  const collection = { ...shortcut, title: "Uncharted: The Nathan Drake Collection" };
+  const games = ["Drake’s Fortune Remastered", "Among Thieves Remastered", "Drake’s Deception Remastered"].map((name, index) => ({
+    ...title, service: "trophy", platforms: ["PS4"], npwr: `NPWR0002${index}_00`, title: name,
+  }));
+  await psn.finishPsnBrowserSignIn(viewer, "state", "code");
+  assert.equal((await psn.savePsnBinding(collection, games[0], () => true)).model.nTotal, 3);
+  assert.equal((await psn.savePsnBinding(collection, games[1], () => true, true)).model.nTotal, 6);
+  const linked = await psn.savePsnBinding(collection, games[2], () => true, true);
+  assert.equal(linked.title, collection.title);
+  assert.equal(linked.model.nTotal, 9);
+  assert.equal(linked.model.nAchieved, 3);
+  const { exports: { resolvePsnLibraryBadge } } = loadLocalComponent("src/platform/decky/providers/playstation/library-badge.ts", {
+    "./library": psn,
+  });
+  assert.equal(resolvePsnLibraryBadge(linked, "en")?.countLabel, "3 / 9");
+  assert.equal(resolvePsnLibraryBadge(linked, "en")?.provider, "ps4");
+  assert.deepEqual(linked.querySubsets.map((group: { name: string }) => group.name), ["Expansion", games[1]?.title, games[2]?.title]);
+  const rows = [linked.queryBase, ...linked.querySubsets.map((group: {model: unknown}) => group.model)]
+    .flatMap((model, group) => [...model.vecHighlight, ...model.vecUnachieved].map(row => [row, group]));
+  assert.equal(new Set(rows.map(([row]) => row.strID)).size, 9);
+  assert.equal(new Set(rows.map(([row, group]) => psn.psnQueryAdapter.key(row, group))).size, 9);
+  assert.equal(await psn.savePsnBinding(collection, games[2], () => true, true), "save-failed");
+  assert.equal(await psn.savePsnBinding(collection, title, () => true, true), "save-failed");
+  const restarted = load();
+  assert.deepEqual(restarted.readPsnBoundTitles(collection.appId, viewer).map((set: { npwr: string }) => set.npwr), games.map(game => game.npwr));
+  assert.equal(restarted.readSavedPsnProgress(collection.appId, anotherViewer), undefined);
+  const refreshed: string[] = [];
+  exchange.backend = payload => {
+    refreshed.push(String(payload.npwr));
+    if (payload.npwr === games[1]?.npwr) return { status: "unavailable" };
+    return { status: "ok", data: { ...data, earned: data.earned.map(row => ({ ...row, earned: false })) } };
+  };
+  const latest = await restarted.reloadPsnProgress(collection.appId, viewer, () => true);
+  assert.deepEqual(refreshed, games.map(game => game.npwr));
+  assert.equal(latest.model.nTotal, 9);
+  assert.equal(latest.model.nAchieved, 1, "The set that could not refresh retains its saved unlock");
+  assert.equal(restarted.removePsnTrophySet(collection, restarted.psnTitleKey(games[0])), true);
+  assert.equal(restarted.readSavedPsnProgress(collection.appId, viewer).model.nTotal, 6);
+  assert.equal(restarted.readPsnBinding(collection.appId, viewer).npwr, games[1]?.npwr);
 });
 
 test("PSN reports personal progress for tracked visible locked trophies without using global rarity", () => {
@@ -596,23 +659,21 @@ test("both token links close the provider dialog before opening Steam's browser 
     "../../decky-standard-modal": {},
     "../../decky-settings-dropdown": {},
     "../../assets/achievement-badge/playstation.svg": "playstation.svg",
-    "./browser-sign-in": {},
     "../../decky-text-field": { DeckyTextField: () => createElement("input", { type: "password" }) },
     "../../decky-credential-text-field": { getDeckyCredentialTextFieldMaskStyle: () => ({}) },
     "../../decky-steam-shortcut-metadata": { readDeckySteamShortcutViewer: () => currentViewer },
     "../../native-localization": { nativeSteamText: (key: string) => key },
-    "./library": { readPsnAccount: () => undefined, readHiddenPsnTitles: () => [], psnNeedsReconnect: () => false },
+    "./library": { readPsnAccount: (id: string) => id === anotherViewer ? account : undefined, readHiddenPsnTitles: () => [], psnNeedsReconnect: () => false },
   });
   const render = (reopened = false) => {
     if (reopened) { state = []; closed = false; }
     hook = 0;
     handlers.clear();
-    return renderToStaticMarkup(createElement(exports.PsnAccountControls, { closeAccountDialog: () => { closed = true; }, restoreLauncher: () => undefined }));
+    return renderToStaticMarkup(createElement(exports.PsnAccountControls, { closeAccountDialog: () => { closed = true; } }));
   };
-  render();
-  assert.ok(handlers.has("psnManualSignIn"));
-  handlers.get("psnManualSignIn")!();
-  render();
+  assert.match(render(), /type="password"/u);
+  assert.equal(handlers.has("psnSignIn"), false);
+  assert.equal(handlers.has("psnReconnect"), false);
   handlers.get("psnManualOpenSony")!();
   assert.equal(closed, true);
   assert.deepEqual(opened, []);
@@ -624,5 +685,8 @@ test("both token links close the provider dialog before opening Steam's browser 
   frames.shift()!(0);
   assert.deepEqual(opened, ["https://store.playstation.com/", "https://ca.account.sony.com/api/v1/ssocookie"]);
   currentViewer = anotherViewer;
-  assert.doesNotMatch(render(true), /type="password"/u);
+  assert.doesNotMatch(render(true), /type="password"/u, "another signed-in account does not inherit the open form");
+  assert.ok(handlers.has("psnManualSignIn"));
+  handlers.get("psnManualSignIn")!();
+  assert.match(render(), /type="password"/u);
 });

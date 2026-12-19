@@ -1,5 +1,5 @@
 import {
-  getPsnTitleLinkPlatforms, isPsnAccount, isPsnTitle, isPsnTitleId, isPsnTitleKey, parsePsnPlayHistory, parsePsnProfileTitles, psnTitleKey, readPsnRecord,
+  getPsnTitleLinkPlatforms, readPsnTrophyStyle, isPsnAccount, isPsnTitle, isPsnTitleId, isPsnTitleKey, parsePsnPlayHistory, parsePsnProfileTitles, psnTitleKey, readPsnRecord,
   type PsnAccount, type PsnProfileTitle, type PsnTitle,
 } from "../../../../providers/playstation/model";
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
@@ -11,7 +11,7 @@ import {
   readDeckyStorageText, removeDeckyStorageTextPreservingExisting, removeDeckyStorageTextsByPrefix,
   writeDeckyStorageTextPreservingExisting,
 } from "../../storage";
-import { projectPsnTrophies, type PsnProjection } from "./projection";
+import { projectPsnTrophies, projectPsnTrophyCollection, type PsnProjection } from "./projection";
 
 export { psnTitleKey } from "../../../../providers/playstation/model";
 export type { PsnAccount, PsnProfileTitle, PsnTitle } from "../../../../providers/playstation/model";
@@ -274,10 +274,58 @@ const bindingPrefix = (viewer: string) => `ac-psn-link-v1:${viewer}:`;
 const bindingKey = (appId: number, viewer: string) => `${bindingPrefix(viewer)}${appId}`;
 const identity = (binding: PsnBinding) => JSON.stringify([binding.account, binding.npwr, binding.service, binding.selectedPlatform]);
 
-interface SavedLink {
+interface SavedSet {
   readonly binding: PsnBinding;
   readonly data: unknown;
+}
+
+interface SavedLink extends SavedSet {
+  readonly additional?: readonly SavedSet[];
+  readonly collectionTitle?: string;
   projection?: PsnProjection | undefined;
+}
+
+function readSavedSet(input: unknown): SavedSet | undefined {
+  const entry = readPsnRecord(input);
+  const binding = entry?.["binding"];
+  return entry && isPsnTitle(binding) && "account" in binding && typeof binding.account === "string"
+    ? { binding: binding as PsnBinding, data: entry["data"] } : undefined;
+}
+
+function readSavedLink(input: Record<string, unknown> | undefined): SavedLink | undefined {
+  const primary = readSavedSet(input);
+  if (input === undefined || primary === undefined) return undefined;
+  const saved = input["additional"];
+  const additional: SavedSet[] = [];
+  const keys = new Set([psnTitleKey(primary.binding)]);
+  if (Array.isArray(saved)) for (const raw of saved) {
+    const entry = readSavedSet(raw);
+    if (entry === undefined || entry.binding.account !== primary.binding.account
+      || !canAddPsnTrophySet(primary.binding, entry.binding) || keys.has(psnTitleKey(entry.binding))) continue;
+    keys.add(psnTitleKey(entry.binding));
+    additional.push(entry);
+  }
+  const title = input["collectionTitle"];
+  return { ...primary,
+    ...(additional.length === 0 ? {} : { additional }),
+    ...(typeof title === "string" && title.trim() ? { collectionTitle: title } : {}),
+  };
+}
+
+export function canAddPsnTrophySet(primary: PsnTitle, title: PsnTitle): boolean {
+  const platform = readPsnTrophyStyle(primary);
+  return platform !== undefined && platform === readPsnTrophyStyle(title)
+    && psnTitleKey(primary) !== psnTitleKey(title);
+}
+
+function projectLink(link: SavedLink): PsnProjection | undefined {
+  return link.projection ??= projectPsnTrophyCollection([link, ...link.additional ?? []], link.collectionTitle ?? link.binding.title);
+}
+
+function saveLink(appId: number, viewer: string, { projection: _projection, ...link }: SavedLink): boolean {
+  const key = bindingKey(appId, viewer);
+  const text = JSON.stringify(link);
+  return readDeckyStorageText(key) === text || writeDeckyStorageTextPreservingExisting(key, text);
 }
 const links = new Map<string, { text: string | undefined; link: SavedLink | undefined }>();
 
@@ -286,10 +334,7 @@ function readLink(appId: number, viewer: string): SavedLink | undefined {
   const text = readDeckyStorageText(key);
   let cached = links.get(key);
   if (cached?.text !== text) {
-    const saved = readRecord(text);
-    const binding = saved?.["binding"];
-    const link = saved && isPsnTitle(binding) && "account" in binding && typeof binding.account === "string"
-      ? { binding: binding as PsnBinding, data: saved["data"] } : undefined;
+    const link = readSavedLink(readRecord(text));
     cached = { text, link };
     if (links.size >= 24) links.clear();
     links.set(key, cached);
@@ -302,6 +347,11 @@ export function readPsnBinding(appId: number, viewer: string): PsnBinding | unde
   return readLink(appId, viewer)?.binding;
 }
 
+export function readPsnBoundTitles(appId: number, viewer: string): readonly PsnBinding[] {
+  const link = readLink(appId, viewer);
+  return link === undefined ? [] : [link.binding, ...link.additional?.map(set => set.binding) ?? []];
+}
+
 export function readPsnLinkedShortcuts(viewer: string): ReadonlyMap<string, number> {
   type Overview = { readonly appid?: number };
   const appStore = (globalThis as { appStore?: { GetAllApps?(): Iterable<Overview>; allApps?: Iterable<Overview> } }).appStore;
@@ -310,10 +360,10 @@ export function readPsnLinkedShortcuts(viewer: string): ReadonlyMap<string, numb
     for (const app of appStore?.GetAllApps?.() ?? appStore?.allApps ?? []) {
       const { appid } = app;
       if (typeof appid !== "number" || !isNativeSteamShortcutOverview(app, appid)) continue;
-      const binding = readPsnBinding(appid, viewer);
-      if (binding === undefined) continue;
-      const key = psnTitleKey(binding);
-      if (!shortcuts.has(key)) shortcuts.set(key, appid);
+      for (const binding of readPsnBoundTitles(appid, viewer)) {
+        const key = psnTitleKey(binding);
+        if (!shortcuts.has(key)) shortcuts.set(key, appid);
+      }
     }
   } catch { /* Missing Steam library data leaves the rows read only. */ }
   return shortcuts;
@@ -322,7 +372,7 @@ export function readPsnLinkedShortcuts(viewer: string): ReadonlyMap<string, numb
 export function readSavedPsnProgress(appId: number, viewer: string): PsnProjection | undefined {
   const saved = readLink(appId, viewer);
   if (saved === undefined) return undefined;
-  return saved.projection ??= projectPsnTrophies(saved.data, saved.binding);
+  return projectLink(saved);
 }
 
 type Failure = Exclude<PsnStatus, "ok" | "invalid-token"> | "save-failed";
@@ -404,39 +454,53 @@ function readRemote(appId: number, viewer: string, binding: PsnBinding, entryPoi
   return pending.request;
 }
 
-function isBound(appId: number, viewer: string, binding: PsnBinding): boolean {
-  const current = readPsnBinding(appId, viewer);
-  return current !== undefined && identity(current) === identity(binding);
-}
-
-function persistProgress(appId: number, viewer: string, binding: PsnBinding, data: unknown): boolean {
-  if (!isBound(appId, viewer, binding)) return false;
-  const key = bindingKey(appId, viewer);
-  const text = JSON.stringify({ binding, data });
-  return readDeckyStorageText(key) !== text && writeDeckyStorageTextPreservingExisting(key, text);
+async function refreshPsnLink(
+  appId: number, viewer: string, entryPoint: string, isCurrent: () => boolean, force = false,
+): Promise<Result> {
+  const link = readLink(appId, viewer);
+  if (link === undefined || !isCurrent()) return "save-failed";
+  const expected = readDeckyStorageText(bindingKey(appId, viewer));
+  const current = () => isCurrent() && readPsnAccount(viewer)?.id === link.binding.account
+    && readDeckyStorageText(bindingKey(appId, viewer)) === expected;
+  const completed: SavedSet[] = [];
+  let succeeded = false;
+  let failure: Failure = "unavailable";
+  for (const set of [link, ...link.additional ?? []]) {
+    if (!current()) return "save-failed";
+    const result = await readRemote(appId, viewer, set.binding, entryPoint, force);
+    if (typeof result === "string") {
+      failure = result;
+      completed.push({ binding: set.binding, data: set.data });
+    } else {
+      succeeded = true;
+      completed.push({ binding: set.binding, data: result.data });
+    }
+  }
+  if (!current()) return "save-failed";
+  if (!succeeded) return failure;
+  const [primary, ...additional] = completed;
+  if (primary === undefined) return "save-failed";
+  const next = { ...link, ...primary, projection: undefined, ...(additional.length ? { additional } : {}) };
+  const projection = projectLink(next);
+  if (projection === undefined) return "unavailable";
+  saveLink(appId, viewer, next);
+  return projection;
 }
 
 export async function loadPsnRunningProjection(appId: number, viewer: string, force = false): Promise<PsnProjection | undefined> {
-  const binding = readPsnBinding(appId, viewer);
-  if (binding === undefined) return undefined;
-  const result = await readRemote(appId, viewer, binding, "steam-overlay", force);
-  if (!isBound(appId, viewer, binding)) return undefined;
-  if (typeof result === "string") return readSavedPsnProgress(appId, viewer);
-  persistProgress(appId, viewer, binding, result.data);
-  return result.projection;
+  const result = await refreshPsnLink(appId, viewer, "steam-overlay", () => true, force);
+  return typeof result === "string" ? readSavedPsnProgress(appId, viewer) : result;
 }
 
 export async function reloadPsnProgress(appId: number, viewer: string, isCurrent: () => boolean): Promise<Result> {
-  const binding = readPsnBinding(appId, viewer);
-  if (binding === undefined || !isCurrent()) return "save-failed";
-  const result = await readRemote(appId, viewer, binding, "native-game-page", true);
-  if (!isCurrent() || !isBound(appId, viewer, binding)) return "save-failed";
-  if (typeof result === "string") return result;
-  if (persistProgress(appId, viewer, binding, result.data)) listeners.forEach(listener => listener(appId, true));
-  return result.projection;
+  const key = bindingKey(appId, viewer);
+  const before = readDeckyStorageText(key);
+  const result = await refreshPsnLink(appId, viewer, "native-game-page", isCurrent, true);
+  if (typeof result !== "string" && before !== readDeckyStorageText(key)) listeners.forEach(listener => listener(appId, true));
+  return result;
 }
 
-export async function savePsnBinding(shortcut: PsnShortcut, title: PsnTitle, isCurrent: () => boolean): Promise<Result> {
+export async function savePsnBinding(shortcut: PsnShortcut, title: PsnTitle, isCurrent: () => boolean, append = false): Promise<Result> {
   const { appId, viewer } = shortcut;
   const started = Date.now();
   const validTitle = isPsnTitle(title);
@@ -452,6 +516,9 @@ export async function savePsnBinding(shortcut: PsnShortcut, title: PsnTitle, isC
     return "save-failed";
   }
   const binding: PsnBinding = { ...title, account: account.id };
+  const previous = append ? readLink(appId, viewer) : undefined;
+  if (append && (previous === undefined || !canAddPsnTrophySet(previous.binding, binding)
+    || previous.additional?.some(set => psnTitleKey(set.binding) === psnTitleKey(binding)))) return "save-failed";
   const expected = readDeckyStorageText(bindingKey(appId, viewer));
   const result = await readRemote(appId, viewer, binding, "native-game-page", true);
   if (typeof result === "string") {
@@ -462,15 +529,19 @@ export async function savePsnBinding(shortcut: PsnShortcut, title: PsnTitle, isC
     report("context-changed");
     return "save-failed";
   }
-  if (!writeDeckyStorageTextPreservingExisting(bindingKey(appId, viewer), JSON.stringify({ binding, data: result.data }))) {
+  const set = { binding, data: result.data };
+  const next = previous === undefined ? set : { ...previous, projection: undefined, collectionTitle: shortcut.title,
+    additional: [...previous.additional ?? [], set] };
+  const projection = projectLink(next);
+  if (projection === undefined || !saveLink(appId, viewer, next)) {
     report("storage-error");
     return "save-failed";
   }
-  report("saved", result.projection.model.nTotal);
+  report("saved", projection.model.nTotal);
   removeDeckyStorageTextPreservingExisting(`ac-psray-binding-v1:${viewer}:${appId}`);
   removeDeckyStorageTextPreservingExisting(`ac-psray-trophies-v1:${viewer}:${appId}`);
   listeners.forEach(listener => listener(appId, false));
-  return result.projection;
+  return projection;
 }
 
 export function setPsnBindingPlatform(
@@ -482,9 +553,22 @@ export function setPsnBindingPlatform(
     || !getPsnTitleLinkPlatforms(saved.binding).includes(selectedPlatform)) return undefined;
   if (saved.binding.selectedPlatform === selectedPlatform) return saved.binding;
   const binding = { ...saved.binding, selectedPlatform };
-  if (!writeDeckyStorageTextPreservingExisting(bindingKey(appId, viewer), JSON.stringify({ binding, data: saved.data }))) return undefined;
+  if (saved.additional?.some(set => !canAddPsnTrophySet(binding, set.binding))
+    || !saveLink(appId, viewer, { ...saved, binding })) return undefined;
   listeners.forEach(listener => listener(appId, false));
   return binding;
+}
+
+export function removePsnTrophySet({ appId, viewer }: PsnShortcut, setKey: string): boolean {
+  const link = readLink(appId, viewer);
+  if (link?.additional === undefined) return false;
+  const sets = [link, ...link.additional].filter(set => psnTitleKey(set.binding) !== setKey);
+  const [primary, ...additional] = sets;
+  if (primary === undefined || sets.length === link.additional.length + 1
+    || !saveLink(appId, viewer, { binding: primary.binding, data: primary.data,
+      ...(additional.length ? { additional, ...(link.collectionTitle === undefined ? {} : { collectionTitle: link.collectionTitle }) } : {}) })) return false;
+  listeners.forEach(listener => listener(appId, false));
+  return true;
 }
 
 export function removePsnBinding(shortcut: PsnShortcut): boolean {
@@ -538,20 +622,16 @@ export function loadPsnLibrary(scope: LibraryScope, onReady: (projection: PsnPro
     if (saved !== undefined) queueMicrotask(() => { if (next === active && scope.isCurrent()) onReady(saved); });
   }
   if (entry.pending || (!scope.reload && entry.retryAfter > Date.now())) return;
-  const binding = readPsnBinding(appId, viewer);
-  if (binding === undefined) return;
   const target = entry;
   target.pending = true;
-  void readRemote(appId, viewer, binding, "native-game-page", scope.reload).then(result => {
+  void refreshPsnLink(appId, viewer, "native-game-page", scope.isCurrent, scope.reload).then(result => {
     target.pending = false;
     target.retryAfter = Date.now() + psnRefreshIntervalMs;
-    if (typeof result === "string" || !isBound(appId, viewer, binding)) return;
-    persistProgress(appId, viewer, binding, result.data);
-    if (target !== active || !scope.isCurrent()) return;
-    if (target.projection !== result.projection && JSON.stringify(target.projection) !== JSON.stringify(result.projection)) {
-      target.projection = result.projection;
+    if (typeof result === "string" || target !== active || !scope.isCurrent()) return;
+    if (target.projection !== result && JSON.stringify(target.projection) !== JSON.stringify(result)) {
+      target.projection = result;
       notifyPsnLibrary();
-      onReady(result.projection);
+      onReady(result);
     }
   });
 }

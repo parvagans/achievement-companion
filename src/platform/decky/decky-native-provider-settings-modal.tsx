@@ -88,7 +88,7 @@ function ProviderOrderEditor({ providers, onBack }: { providers: readonly Ordere
 }
 
 export function DeckyNativeProviderSettingsModalContent({
-  initialProvider, advancedBack, chooseProvider = false, settingsProviders, orderedProviders, close, restoreLauncher,
+  initialProvider, advancedBack, chooseProvider = false, settingsProviders, orderedProviders, close,
 }: {
   readonly initialProvider: SettingsProvider;
   readonly advancedBack: MutableRefObject<(() => void) | undefined>;
@@ -96,7 +96,6 @@ export function DeckyNativeProviderSettingsModalContent({
   readonly settingsProviders?: readonly SettingsProvider[];
   readonly orderedProviders?: readonly OrderedProvider[];
   readonly close: () => void;
-  readonly restoreLauncher: () => void;
 }): JSX.Element {
   const [provider, setProvider] = useState<SettingsProvider | undefined>(chooseProvider ? undefined : initialProvider);
   const [advanced, setAdvanced] = useState(false);
@@ -211,7 +210,7 @@ export function DeckyNativeProviderSettingsModalContent({
       </DialogButton>}
       {(!providerTabs || !showSettings) && <Focusable hidden={advanced} flow-children="column" {...{ childFocusDisabled: advanced, focusable: false }}>
         {localEmulator !== undefined ? <DeckyLocalEmulatorProviderSettings kind={localEmulator} />
-          : provider === "playstation" ? <PsnAccountControls closeAccountDialog={close} restoreLauncher={restoreLauncher} />
+          : provider === "playstation" ? <PsnAccountControls closeAccountDialog={close} />
           : provider === "xbox-network" ? <XboxNetworkAccountControls closeAccountDialog={close} />
           : provider === "steam" ? <DeckySteamProviderCredentialsForm native config={configs.steam}
             statusLabel={t("qamAccountStatus")} saveLabel={t("qamSaveAccount")} onSave={writeValidatedDeckySteamProviderConfig}
@@ -265,6 +264,6 @@ export function openDeckyNativeProviderSettingsModal({
     renderContent: close => <DeckyNativeProviderSettingsModalContent initialProvider={startingProvider ?? "retroachievements"}
       advancedBack={advancedBack} chooseProvider={launchChooser} {...(!launchChooser && settingsProviders !== undefined ? { settingsProviders } : {})}
       {...(orderedProviders === undefined ? {} : { orderedProviders })}
-      close={close} restoreLauncher={onClose} />,
+      close={close} />,
   });
 }
