@@ -3,11 +3,11 @@ import type { DeckyGamePageAchievementBadgePresentation } from "../../decky-game
 import { formatNativeSteamNumber, nativeSteamText as t, readNativeSteamLocale, type NativeSteamLocale } from "../../native-localization";
 import { readPsnLibrary, subscribePsnLibrary, type PsnProjection } from "./library";
 
-export function resolvePsnPs5LibraryBadge(
+export function resolvePsnLibraryBadge(
   projection: PsnProjection | undefined,
   locale: NativeSteamLocale,
 ): DeckyGamePageAchievementBadgePresentation | undefined {
-  if (projection?.isPs5 !== true) return undefined;
+  if (projection === undefined) return undefined;
   const { nAchieved, nTotal, vecHighlight } = projection.model;
   if (nTotal === 0) return undefined;
   const platinum = vecHighlight.some(trophy => trophy.bAchieved && trophy.trophyGrade === "platinum");
@@ -17,7 +17,7 @@ export function resolvePsnPs5LibraryBadge(
   const accessibleStatus = t(platinum ? "platinumEarned" : completed ? "trophiesEarned" : "inProgress");
   return {
     ariaLabel: [t("myAchievements"), projection.title, t("playStationTrophiesEarned", { earned, total }), accessibleStatus].join(". "),
-    provider: "ps5",
+    provider: projection.platform ?? "psn",
     variant: platinum || completed ? "perfected" : "in-progress",
     statusLabel: t(platinum ? "badgePlatinum" : completed ? "badgeComplete" : "badgeProgress"),
     countLabel: `${earned} / ${total}`,
@@ -25,12 +25,12 @@ export function resolvePsnPs5LibraryBadge(
   };
 }
 
-export function useDeckyPsnPs5LibraryBadge(appId: string) {
+export function useDeckyPsnLibraryBadge(appId: string) {
   const read = useCallback(() => readPsnLibrary(Number(appId)), [appId]);
   const projection = useSyncExternalStore(subscribePsnLibrary, read, () => undefined);
   const locale = readNativeSteamLocale();
   return useMemo(() => {
-    const presentation = resolvePsnPs5LibraryBadge(projection, locale);
+    const presentation = resolvePsnLibraryBadge(projection, locale);
     return presentation === undefined ? undefined : { presentation, ready: true, notice: undefined };
   }, [projection, locale]);
 }

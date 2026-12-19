@@ -143,6 +143,21 @@ class PlayStationTests(unittest.TestCase):
     self.assertEqual(self.call("disconnect"), {"status": "disconnected"})
     self.assertEqual(self.call("status"), {"status": "disconnected"})
 
+  def test_title_search_supports_regional_word_order_and_trophy_ids(self):
+    titles = [
+      {"title": "Ratchet & Clank: Into the Nexus", "npwr": "NPWR00003_00"},
+      {"title": "Ratchet & Clank: Rift Apart", "npwr": "NPWR00004_00"},
+      {"title": "Secret Agent Clank", "npwr": "NPWR00005_00"},
+    ]
+    self.connect()
+    with patch.object(self.api, "_library", return_value=titles):
+      def search(query):
+        return [item["npwr"] for item in self.call("search", account="12345", query=query)["titles"]]
+      self.assertEqual(search("Ratchet & Clank: Nexus (PS3)"), ["NPWR00003_00"])
+      self.assertEqual(search("secret agent clank (PS4)"), ["NPWR00005_00"])
+      self.assertEqual(search("npwr00005_00"), ["NPWR00005_00"])
+      self.assertEqual(search("Atlantis: The Sunken City"), [])
+
   def test_revoked_session_requests_reconnect_without_logging_credentials(self):
     self.connect()
     self.time += 3600

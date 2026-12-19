@@ -23,7 +23,6 @@ test("plugin initialization isolates optional setup failure and teardown continu
       "@platform/decky/decky-compact-achievement-page-state": { resetDeckyCompactAchievementPageState: () => released.push("page") },
       "@platform/decky/decky-game-page-achievement-bubble": { ensureDeckyGamePageAchievementRoutePatchRegistered: start("badge") },
       "@platform/decky/decky-native-steam-achievements": { ensureDeckyNativeSteamAchievementsRegistered: start("native") },
-      "@platform/decky/providers/playstation/browser-sign-in": { cancelDeckyPsnSignIn: () => released.push("psn") },
       "@platform/decky/decky-runtime-debug": {
         installAchievementCompanionRuntimeDebug: start("debug"),
         removeAchievementCompanionRuntimeDebug: () => released.push("debug"),
@@ -36,7 +35,7 @@ test("plugin initialization isolates optional setup failure and teardown continu
     assert.ok(plugin.content);
     plugin.onDismount();
     plugin.onDismount();
-    for (const name of ["badge", "native", "debug", "themes", "psn", "bridges", "navigation", "page"]) {
+    for (const name of ["badge", "native", "debug", "themes", "bridges", "navigation", "page"]) {
       assert.equal(released.filter(item => item === name).length, name === failure ? 0 : 1, name);
     }
     assert.ok(started.includes("native"));

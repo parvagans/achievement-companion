@@ -6,6 +6,7 @@ import {
 } from "@core/settings";
 import steamIconUrl from "./assets/steam.svg";
 import infoIconUrl from "./assets/info.svg";
+import playStationIconUrl from "./assets/achievement-badge/playstation.svg";
 import ps3IconUrl from "./assets/achievement-badge/ps3.svg";
 import ps4IconUrl from "./assets/achievement-badge/ps4.svg";
 import ps5IconUrl from "./assets/achievement-badge/ps5.svg";
@@ -56,9 +57,10 @@ export function resolveDeckyGamePageAchievementBadgeProviderIconUrl(
   variant?: DeckyGamePageAchievementBadgeVariant,
 ): string {
   if (variant === "loading" || provider === undefined) return infoIconUrl;
-  if (provider === "rpcs3") return ps3IconUrl;
-  if (provider === "shadps4") return ps4IconUrl;
+  if (provider === "rpcs3" || provider === "ps3") return ps3IconUrl;
+  if (provider === "shadps4" || provider === "ps4") return ps4IconUrl;
   if (provider === "ps5") return ps5IconUrl;
+  if (provider === "psn") return playStationIconUrl;
   if (provider === "gog") return gogIconUrl;
   if (provider === "xenia") return xbox360IconUrl;
   if (provider === "xbox-network") return XBOX_NETWORK_SYMBOL_URL;
@@ -271,7 +273,8 @@ export function DeckyGamePageAchievementBadgeVisual({
   const dimensions = GAME_PAGE_BADGE_DIMENSIONS[size];
   const { provider, variant, statusLabel } = presentation;
   const providerIconUrl = resolveDeckyGamePageAchievementBadgeProviderIconUrl(provider, variant);
-  const isConsole = provider === "rpcs3" || provider === "shadps4" || provider === "xenia" || provider === "ps5";
+  const isConsole = provider === "rpcs3" || provider === "shadps4" || provider === "xenia"
+    || provider === "ps3" || provider === "ps4" || provider === "ps5" || provider === "psn";
   const statusScale = variant === "loading" && statusLabel.length >= 12 ? .62
     : isConsole && statusLabel.length >= 9 ? .8 : undefined;
 

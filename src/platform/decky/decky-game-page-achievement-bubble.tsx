@@ -41,7 +41,7 @@ import {
 } from "./decky-game-page-achievement-summary";
 import { openNativeSteamAchievements, restoreNativeAchievementJumpReturn } from "./decky-native-achievement-jump";
 import { deckyDiagnosticLogger } from "./decky-diagnostic-logger";
-import { useDeckyPsnPs5LibraryBadge } from "./providers/playstation/library-badge";
+import { useDeckyPsnLibraryBadge } from "./providers/playstation/library-badge";
 import { useDeckyXboxNetworkLibraryBadge } from "./providers/xbox-network/library-badge";
 import { useDeckyGogLibraryBadge } from "./providers/gog/library-badge";
 import {
@@ -868,7 +868,7 @@ function useDeckyGamePageAchievementRouteBadgePlacement(): {
 const localBadgeNavigation = {
   rpcs3: { label: "RPCS3" },
   shadps4: { label: "shadPS4" },
-  ps5: { label: "PS5" },
+  psn: { label: "PlayStation Network" },
   xenia: { label: "Xenia" },
   gog: { label: "GOG" },
   "xbox-network": { label: "Xbox Network" },
@@ -965,14 +965,13 @@ function DeckyGamePageAchievementRouteBadgeEnabled({
   const rpcs3Badge = useDeckyRpcs3LibraryBadge(appId);
   const xeniaBadge = useDeckyXeniaLibraryBadge(appId);
   const shadPs4Badge = useDeckyShadPs4LibraryBadge(appId);
-  const ps5Badge = useDeckyPsnPs5LibraryBadge(appId);
+  const psnBadge = useDeckyPsnLibraryBadge(appId);
   const xboxNetworkBadge = useDeckyXboxNetworkLibraryBadge(appId);
   const gogBadge = useDeckyGogLibraryBadge(appId);
-  const localBadge = rpcs3Badge ?? xeniaBadge ?? shadPs4Badge ?? ps5Badge ?? xboxNetworkBadge ?? gogBadge;
-  const localProvider = rpcs3Badge !== undefined ? "rpcs3"
+  const localBadge = psnBadge ?? rpcs3Badge ?? xeniaBadge ?? shadPs4Badge ?? xboxNetworkBadge ?? gogBadge;
+  const localProvider = psnBadge !== undefined ? "psn" : rpcs3Badge !== undefined ? "rpcs3"
     : xeniaBadge !== undefined ? "xenia" : shadPs4Badge !== undefined ? "shadps4"
-      : ps5Badge !== undefined ? "ps5" : xboxNetworkBadge !== undefined ? "xbox-network"
-        : gogBadge !== undefined ? "gog" : undefined;
+      : xboxNetworkBadge !== undefined ? "xbox-network" : gogBadge !== undefined ? "gog" : undefined;
   const summary = useGamePageAchievementSummary(localProvider !== undefined ? undefined : appId);
   const badgeCompletionStatus = resolveDeckyGamePageAchievementBadgeCompletionStatus(summary);
   const locale = readNativeSteamLocale();
@@ -1026,8 +1025,9 @@ function DeckyGamePageAchievementRouteBadgeEnabled({
         : presentation.provider === "retroachievements" ? "RetroAchievements"
           : presentation.provider === "steam" || presentation.provider === undefined ? "Steam"
             : presentation.provider === "xbox-network" ? t("xboxNetworkProvider")
-              : presentation.provider === "ps5" || presentation.provider === "gog" ? localBadgeNavigation[presentation.provider].label
-            : t("localEmulator", { name: localBadgeNavigation[presentation.provider].label }),
+              : presentation.provider === "ps3" || presentation.provider === "ps4" || presentation.provider === "ps5" ? presentation.provider.toUpperCase()
+                : presentation.provider === "psn" || presentation.provider === "gog" ? localBadgeNavigation[presentation.provider].label
+                  : t("localEmulator", { name: localBadgeNavigation[presentation.provider].label }),
       iconUrl,
       rendered: presentation !== undefined && iconUrl !== undefined,
     });

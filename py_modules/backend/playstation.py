@@ -226,6 +226,13 @@ def _search_text(value: str) -> str:
   return "".join(char for char in normalized if char.isalnum())
 
 
+def _search_words(value: str) -> set[str]:
+  normalized = unicodedata.normalize("NFKD", value.casefold())
+  without_accents = "".join(char for char in normalized if not unicodedata.combining(char))
+  words = "".join(char if char.isalnum() else " " for char in without_accents).split()
+  return set(words) - {"a", "an", "and", "in", "into", "of", "the", "to", "ps3", "ps4", "ps5"}
+
+
 def _play_date(value: Any) -> int | None:
   if not isinstance(value, str) or len(value) > 40:
     return None
@@ -426,11 +433,40 @@ class PlayStationNetwork:
     return result
 
   def _search(self, viewer: str, account: str, lang: str, query: str, npwr: str | None) -> list:
-    titles = self._library(viewer, account, lang)
     name = _search_text(query)
-    matches = [title for title in titles if (npwr and title["npwr"] == npwr)
-               or (name and name in _search_text(title["title"]))]
-    return sorted(matches, key=lambda title: (title["npwr"] != npwr, _search_text(title["title"]) != name))[:20]
+    words = _search_words(query)
+    typed_id = query.strip().upper()
+    if _NPWR.fullmatch(typed_id):
+      npwr = typed_id
+
+    def ranked(titles: list[dict]) -> list[dict]:
+      matches: list[tuple[int, dict]] = []
+      for title in titles:
+        label = _search_text(title["title"])
+        if title["npwr"] == npwr:
+          rank = 0
+        elif label == name and name:
+          rank = 1
+        elif name and name in label:
+          rank = 2
+        elif len(words) >= 2 and words <= _search_words(title["title"]):
+          rank = 3
+        else:
+          continue
+        matches.append((rank, title))
+      return [title for _, title in sorted(matches, key=lambda match: match[0])[:20]]
+
+    # A search soon after opening a game can see a cached library from before
+    # Sony added its trophy list. Refresh an older snapshot once on a miss.
+    titles = self._library(viewer, account, lang)
+    matches = ranked(titles)
+    cached = self._titles.get((account, lang))
+    if not matches and (name or npwr) and cached and cached[0] - time.monotonic() <= 90:
+      matches = ranked(self._library(viewer, account, lang, force=True))
+    with self._lock:
+      if self._read_session(viewer).get("accountId") != account:
+        raise PlayStationError("disconnected")
+    return matches
 
   def _trophies(self, viewer: str, account: str, lang: str, npwr: str, service: str) -> dict:
     request = self._api(viewer, account, lang)

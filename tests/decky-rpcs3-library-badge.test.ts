@@ -46,6 +46,7 @@ test("Classic console badges use their own logos and renders completion check on
   const { exports } = loadLocalComponent("src/platform/decky/decky-game-page-achievement-badge-theme.tsx", {
     "./assets/steam.svg": "steam.svg",
     "./assets/info.svg": "info.svg",
+    "./assets/achievement-badge/playstation.svg": "playstation.svg",
     "./assets/achievement-badge/ps3.svg": "ps3.svg",
     "./assets/achievement-badge/ps4.svg": "ps4.svg",
     "./assets/achievement-badge/ps5.svg": "ps5.svg",
@@ -62,6 +63,9 @@ test("Classic console badges use their own logos and renders completion check on
   }));
   assert.match(render(4), /src="ps3.svg"/u);
   assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("shadps4", "perfected"), "ps4.svg");
+  assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("ps3", "in-progress"), "ps3.svg");
+  assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("ps4", "in-progress"), "ps4.svg");
+  assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("psn", "in-progress"), "playstation.svg");
   assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("ps5", "in-progress"), "ps5.svg");
   assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("xenia", "in-progress"), "xbox-360.svg");
   assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("xbox-network", "in-progress"), "xbox-network.svg");

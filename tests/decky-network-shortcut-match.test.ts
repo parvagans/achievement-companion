@@ -16,6 +16,9 @@ test("PSN recognizes Asobi's desktop and Steam launchers alongside chiaki-ng and
     { strShortcutExe: '"/home/deck/Applications/PXPlay-linux-x86_64.AppImage"' },
     { strShortcutExe: '"/usr/bin/bash"', strShortcutLaunchOptions: '-lc \'exec "/home/deck/My Files/Asobi/asobideck"\'' },
     { strShortcutExe: "./wrapper", strShortcutStartDir: '"/mnt/SD/steamapps/common/Asobi Remote Play Playtest/"' },
+    { strShortcutExe: '"/home/deck/Applications/Asobi-Deck.AppImage"' },
+    { strShortcutExe: "/usr/bin/steam", strShortcutLaunchOptions: "--applaunch=4505440" },
+    { strShortcutExe: "./wrapper", tags: ["Favorites", "Asobi: Remote Play"] },
   ];
   for (const command of commandLines) {
     assert.deepEqual(match(command, "A PlayStation game"), { provider: "psn", title: "A PlayStation game" }, JSON.stringify(command));

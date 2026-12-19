@@ -133,7 +133,8 @@ export function DeckyGamePageAchievementBadgeMinimal({
     presentation.variant,
   );
   const { provider, variant } = presentation;
-  const isConsoleLogo = variant !== "loading" && (provider === "rpcs3" || provider === "shadps4" || provider === "xenia" || provider === "ps5");
+  const isConsoleLogo = variant !== "loading" && (provider === "rpcs3" || provider === "shadps4" || provider === "xenia"
+    || provider === "ps3" || provider === "ps4" || provider === "ps5");
   const providerIconWidth = isConsoleLogo ? Math.round(dimensions.providerIcon * 1.8) : dimensions.providerIcon;
   const statusIcon = renderMinimalStatusIcon(presentation, dimensions);
 

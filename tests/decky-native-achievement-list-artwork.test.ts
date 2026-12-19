@@ -190,3 +190,28 @@ test("a failed native Steam icon retries its exact alternate source once", () =>
   assert.equal(earned.getAttribute("src"), cachePath + name);
   assert.equal(listener, undefined);
 });
+
+test("Your Stuff repairs shortcut carousel images across providers and preserves native placeholders", () => {
+  const providers = ["ra", "rpcs3", "shadps4", "xenia", "psn", "xbox-network", "gog"];
+  const images = providers.map(provider => {
+    const icon = provider === "ra" ? "https://i.retroachievements.org/Badge/396364.png" : badge;
+    return makeImage(`${provider}:test`, true, cachePath + icon, "", cache + icon);
+  });
+  const hidden = makeImage("psn:hidden", false, badge, NATIVE_HIDDEN_ACHIEVEMENT_ICON, "native-hidden.png");
+  const media = makeImage("native-media", true, badge, "", cache + badge);
+  const tiles = [...images, hidden, media].map(img => Object.assign(img, { matches: () => true, closest: () => img }));
+  const pane = {
+    ownerDocument: { defaultView: { MutationObserver: class { observe() {} disconnect() {} } } },
+    contains: (element: unknown) => tiles.some(tile => tile === element),
+    querySelectorAll: (selector: string) => { assert.equal(selector, "img"); return tiles; },
+    addEventListener() {},
+    removeEventListener() {},
+  } as unknown as HTMLElement;
+  const stop = observeNativeAchievementArtwork(pane, appId, () => true, () => () => {}, "your-stuff");
+  assert.equal(tiles[0]?.getAttribute("src"), "https://i.retroachievements.org/Badge/396364.png");
+  for (const tile of images.slice(1)) assert.equal(tile.getAttribute("src"), badge);
+  assert.equal(hidden.getAttribute("src"), "native-hidden.png");
+  assert.equal(media.getAttribute("src"), cache + badge);
+  stop();
+  for (const tile of images) assert.ok(tile.getAttribute("src")?.startsWith(cache));
+});

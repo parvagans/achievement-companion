@@ -1,7 +1,7 @@
 import { DECKY_PSN_NATIVE_DIAGNOSTICS } from "./decky-psn-native-diagnostics-build";
 import { observePsnNativeAchievementLoad } from "./decky-psn-native-diagnostics";
 import { getNativeSteamAchievementArtworkSources } from "../../providers/steam/artwork";
-import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { isSupportCaptureActive, subscribeSupportDiagnostics } from "./decky-support-diagnostics";
 import { findNativeConsoleAchievementPane } from "./decky-native-console-achievement-backdrop";
 import { readNativeOverlayAchievementLayout } from "./decky-native-achievement-hero-host";
@@ -13,9 +13,9 @@ import { readXeniaGrayscaleIconSource } from "./providers/xenia/grayscale-artwor
 const artworkMarker = "data-ac-native-list-art";
 const lockedMarker = "data-ac-native-list-art-locked";
 const rowAttributes = ["data-tableindex", "data-ac-native-locked-achievement"];
-const rowSelector = rowAttributes.map(attribute => `[${attribute}]`).join(", ");
+const listRowSelector = rowAttributes.map(attribute => `[${attribute}]`).join(", ");
 
-const artworkCss = `
+export const nativeAchievementArtworkCss = `
 img[${artworkMarker}] { object-fit: cover; }
 img[${artworkMarker}][${lockedMarker}] { filter: grayscale(1); }
 `;
@@ -76,7 +76,9 @@ export function readSteamCachedAchievementIcon(source: string | null, cachePath:
 
 /** Batch updates for mounted virtual rows in the active pane. Steam owns focus, filters, and image loading. */
 export function observeNativeAchievementArtwork(pane: HTMLElement, appId: number, isShortcut: (appId: number) => boolean,
-  subscribe: (listener: () => void) => () => void): () => void {
+  subscribe: (listener: () => void) => () => void, surface: "list" | "your-stuff" = "list"): () => void {
+  const yourStuff = surface === "your-stuff";
+  const rowSelector = yourStuff ? "img" : listRowSelector;
   const painted = new Map<HTMLImageElement, HTMLElement>();
   const repaired = new Map<HTMLImageElement, { original: string; replacement: string; steamRowId?: string }>();
   const cachePath = `/clientassets/achievements/${appId}/`;
@@ -118,10 +120,10 @@ export function observeNativeAchievementArtwork(pane: HTMLElement, appId: number
     }
     for (const row of changedRows ?? pane.querySelectorAll<HTMLElement>(rowSelector)) {
       if (!pane.contains(row) || !row.matches(rowSelector)) continue;
-      for (const image of row.querySelectorAll("img")) {
+      for (const image of yourStuff ? [row as HTMLImageElement] : row.querySelectorAll("img")) {
         if (image.closest(rowSelector) !== row) continue;
         const artwork = readNativeAchievementArtwork(image);
-        if (artwork === undefined) {
+        if (artwork === undefined || (yourStuff && !providerRowId.test(artwork.id))) {
           if (painted.has(image)) clear(image);
           continue;
         }
@@ -156,7 +158,7 @@ export function observeNativeAchievementArtwork(pane: HTMLElement, appId: number
     }
   };
   const observation = observeChangedNativeAchievementRows(pane, {
-    selector: rowSelector, rowAttributes, contentAttributes: ["src"],
+    selector: rowSelector, rowAttributes: yourStuff ? [] : rowAttributes, contentAttributes: ["src"],
     ignoreMutation(record) {
       if (record.attributeName !== "src") return false;
       const image = record.target as HTMLImageElement;
@@ -170,6 +172,23 @@ export function observeNativeAchievementArtwork(pane: HTMLElement, appId: number
     observation.stop();
     for (const image of painted.keys()) clear(image);
   };
+}
+
+/** Observe the native carousel without replacing its controller targets or image effects. */
+export function NativeYourStuffArtwork({ appId, children, subscribe }: {
+  readonly appId: number;
+  readonly children: ReactNode;
+  readonly subscribe: (listener: () => void) => () => void;
+}): JSX.Element {
+  const host = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (host.current === null) return;
+    return observeNativeAchievementArtwork(host.current, appId, () => true, subscribe, "your-stuff");
+  }, [appId, subscribe]);
+  return <div ref={host} data-ac-your-stuff-artwork="" style={{ display: "contents" }}>
+    <style>{nativeAchievementArtworkCss}</style>
+    {children}
+  </div>;
 }
 
 export function NativeAchievementListArtwork({ appId, isShortcut, overlay, subscribe }: {
@@ -208,5 +227,5 @@ export function NativeAchievementListArtwork({ appId, isShortcut, overlay, subsc
     observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
     return () => { observer.disconnect(); cleanup?.(); };
   }, [appId, capturing, overlay]);
-  return <><span ref={anchor} data-ac-native-list-artwork-anchor="" hidden /><style>{artworkCss}</style></>;
+  return <><span ref={anchor} data-ac-native-list-artwork-anchor="" hidden /><style>{nativeAchievementArtworkCss}</style></>;
 }
