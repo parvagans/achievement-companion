@@ -1,3 +1,4 @@
+import { recordSupportDiagnostic } from "./decky-support-diagnostics";
 import type { ToastNotification } from "@decky/api";
 import { emulatorToastDurationMs, emulatorToastGapMs, isUInt32 } from "./providers/emulator-achievement-toast";
 
@@ -121,9 +122,12 @@ export function createSteamAchievementToastListener({
         return;
       }
       activeToast = displayed;
+      recordSupportDiagnostic({ provider: "steam", operation: "toast", surface: "steam-overlay",
+        outcome: displayed ? "succeeded" : "not-observed", detail: displayed ? "display-accepted" : "display-unavailable" });
       if (displayed && completion && completionKey !== undefined) completed.add(completionKey);
     } catch {
-      // A missed notification must not interrupt Steam's own event dispatch.
+      if (isCurrent()) recordSupportDiagnostic({ provider: "steam", operation: "toast", surface: "steam-overlay",
+        outcome: "failed", detail: "rejected" });
     } finally {
       if (!disposed && captured === revision) {
         timer = setTimeout(() => {
@@ -147,6 +151,8 @@ export function createSteamAchievementToastListener({
       if (seen.has(key) || queue.length >= 12) return;
       seen.set(key, timestamp);
       queue.push(unlock);
+      recordSupportDiagnostic({ provider: "steam", operation: "unlock", surface: "steam-overlay",
+        outcome: "succeeded", detail: "detected" });
       if (timer === undefined && !busy) timer = setTimeout(() => { void showNext(); }, debounceMs);
     },
     settingsChanged() {

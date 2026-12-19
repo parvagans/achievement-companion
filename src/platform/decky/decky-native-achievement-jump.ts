@@ -1,3 +1,4 @@
+import { tracePsnNativeDiagnostic } from "./decky-psn-native-diagnostics";
 import { getNativeAchievementListIndex, getNativeAchievementVirtualIndex } from "./decky-native-achievement-jump-model";
 import { readNativeRowNavigationNode } from "./decky-native-achievement-navigation-node";
 import { buildDeckyNativeSteamAchievementsRoute } from "./decky-game-page-achievement-route";
@@ -78,6 +79,7 @@ export function openNativeSteamAchievements(destination: NativeAchievementDestin
     focusNativeAchievementAfterNavigation(document, appId, targetId, surface, originKey, virtualKey, origin);
   }
   opening = { source, route, started: Date.now() };
+  tracePsnNativeDiagnostic("achievement-open", "requested", { appId, surface: "library" });
   try {
     host.navigate(route);
   } catch (error) {

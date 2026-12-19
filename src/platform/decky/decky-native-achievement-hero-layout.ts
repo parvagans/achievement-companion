@@ -2,12 +2,15 @@ import type { NativeAchievementLayoutPreference } from "@core/settings";
 
 export type NativeAchievementHeroLayout = "compact" | "expanded";
 
+const expandedWidth = 980;
+const expandedHeight = 560;
+
 /** GamepadUI scales its CSS viewport independently of the physical display. */
 export function resolveNativeAchievementHeroLayout(
   width: number, height: number, preference: NativeAchievementLayoutPreference = "auto",
 ): NativeAchievementHeroLayout {
   if (preference !== "auto") return preference;
-  return width >= 980 && height >= 560 ? "expanded" : "compact";
+  return width >= expandedWidth && height >= expandedHeight ? "expanded" : "compact";
 }
 
 export function observeNativeAchievementHeroLayout(
@@ -22,7 +25,10 @@ export function observeNativeAchievementHeroLayout(
   const owner = pane.ownerDocument.defaultView;
   let current: NativeAchievementHeroLayout | undefined;
   const update = () => {
-    const layout = resolveNativeAchievementHeroLayout(pane.clientWidth, pane.clientHeight);
+    // A handheld viewport cannot contain an expanded pane. Avoid a synchronous
+    // layout read while the native page is still committing rows and the header.
+    const compactViewport = owner !== null && (owner.innerWidth < expandedWidth || owner.innerHeight < expandedHeight);
+    const layout = compactViewport ? "compact" : resolveNativeAchievementHeroLayout(pane.clientWidth, pane.clientHeight);
     if (layout === current) return;
     current = layout;
     onChange(layout);

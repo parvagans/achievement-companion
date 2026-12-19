@@ -23,6 +23,7 @@ const softText = ':is([style*="--text-color: var(--color-text-body-subtitle)"], 
 export const NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS = `
 ${page} ${row} {
   border-radius: var(--ac-row-radius);
+  scroll-margin-block: .375rem;
 }
 ${page} ${nativeTableRow} { min-block-size: 4.5rem; }
 ${page}[data-ac-native-achievement-layout="expanded"] ${nativeTableRow} { min-block-size: 5rem; }
@@ -36,6 +37,9 @@ ${page} :where([data-tableindex][tabindex]) {
 }
 ${focused} {
   isolation: isolate;
+  /* Virtual rows meet edge to edge. Paint the focused row's bottom edge and
+     shadow above the next row without shifting either row. */
+  z-index: 1;
   outline: none;
   background: var(--ac-row-surface) var(--ac-row-glass);
   box-shadow: var(--ac-row-edge);
@@ -67,8 +71,7 @@ ${blades} {
   --ac-row-edge:
     inset 0 0 0 1px #c9ec8cf2,
     inset 0 5px 10px -8px #f4f7ecea,
-    inset 0 -7px 15px -11px #c9ff56cf,
-    0 0 9px #a4d63855;
+    inset 0 -7px 15px -11px #c9ff56cf;
   --ac-row-reflection:
     radial-gradient(ellipse 38% 13% at 33% 0%, #fffef0a6, #e4e9d958 45%, transparent 100%),
     radial-gradient(ellipse 32% 53% at 87% 122%, #b3ee534e, transparent 86%),
@@ -77,14 +80,22 @@ ${blades} {
 
 ${theme("n64")} {
   --ac-row-radius: 6px;
-  --ac-row-glass: #2a3749;
-  --ac-row-surface: linear-gradient(180deg, #34465d, #2a3646 58%, #262e39);
-  --ac-row-edge: inset 0 0 0 2px #8dbaff;
-  --ac-row-reflection: none;
+  --ac-row-glass: #282d3c;
+  --ac-row-surface:
+    linear-gradient(139deg, transparent 77%, #45659a37 77.15%, #3e50774a 87%, #70768d22 87.15%, transparent 96%),
+    linear-gradient(179deg, #4d6084, #343d52 22%, #292d3b 65%, #232634);
+  --ac-row-edge:
+    inset 0 0 0 1px #78a5ef,
+    inset 0 5px 0 -3px #a8c9ff,
+    inset 0 -5px 0 -3px #253d72;
+  --ac-row-reflection: linear-gradient(100deg, #a9cbff29, transparent 50%);
 }
-${theme("n64")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) {
-  background-color: #25282a;
-  box-shadow: inset 0 1px #ffffff0f, inset 0 -1px #0005;
+${theme("n64")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #292a33bd; }
+${focusSelector(theme("n64"))}::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  right: 12px; bottom: 6px; width: 43px; height: 10px;
+  background: linear-gradient(90deg, #da9d39, #f8d36e 63%, #b98636);
+  clip-path: polygon(0 100%, 14% 14%, 28% 100%, 36% 100%, 50% 14%, 64% 100%, 72% 100%, 86% 14%, 100% 100%);
 }
 ${theme("nes")} {
   --ac-row-radius: 3px;
@@ -93,8 +104,7 @@ ${theme("nes")} {
   --ac-row-edge:
     inset 0 0 0 1px #ff8e86,
     inset 0 5px 8px -7px #f7ded4,
-    inset 0 -3px #1a1819a6,
-    0 0 5px #ff625a5c;
+    inset 0 -3px #1a1819a6;
   --ac-row-reflection:
     linear-gradient(102deg, #ecdfd715, transparent 48%),
     repeating-linear-gradient(90deg, #09080a44 0 2px, #dbcec019 2px 3px, transparent 3px 6px) right 6px top / 36px 28% no-repeat;
@@ -112,8 +122,7 @@ ${theme("snes")} {
   --ac-row-edge:
     inset 0 0 0 1px #dbc6fc,
     inset 0 4px 8px -6px #f4e3ff,
-    inset 0 -3px #241b37a6,
-    0 0 8px #9175c04d;
+    inset 0 -3px #241b37a6;
   --ac-row-reflection: linear-gradient(103deg, #e0cafa1c, transparent 58%);
 }
 ${theme("snes")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #282430cf; }
@@ -126,7 +135,7 @@ ${theme("gba")} {
   --ac-row-radius: 9px;
   --ac-row-glass: #26394a;
   --ac-row-surface: linear-gradient(172deg, #56658d, #394a6c 24%, #263b4c 72%, #2d4a4b);
-  --ac-row-edge: inset 0 0 0 1px #b4c7f5, inset 0 3px 7px -5px #f7effa, 0 0 6px #8997ce62;
+  --ac-row-edge: inset 0 0 0 1px #b4c7f5, inset 0 3px 7px -5px #f7effa;
   --ac-row-reflection:
     linear-gradient(112deg, #d2e0ff36, transparent 44%),
     linear-gradient(176deg, transparent 64%, #a5e1b724 100%);
@@ -136,7 +145,7 @@ ${theme("gamecube")} {
   --ac-row-radius: 6px;
   --ac-row-glass: #392b52;
   --ac-row-surface: linear-gradient(155deg, #655589, #4a3b6b 34%, #372b53 77%, #48375e);
-  --ac-row-edge: inset 0 0 0 1px #d4bcfa, inset 0 4px 8px -6px #ffeaff, 0 0 7px #b196ef70;
+  --ac-row-edge: inset 0 0 0 1px #d4bcfa, inset 0 4px 8px -6px #ffeaff;
   --ac-row-reflection:
     radial-gradient(ellipse 56% 326% at 94% -128%, transparent 61%, #e6cdfc47 62% 65%, transparent 66%),
     linear-gradient(143deg, transparent 66%, #bd9cf826 67%, transparent 98%);
@@ -149,8 +158,7 @@ ${theme("ps1")} {
   --ac-row-edge:
     inset 0 0 0 1px #bcded5,
     inset 0 5px 8px -7px #e1fbf2,
-    inset 0 -3px #162b2a94,
-    0 0 7px #6ab29c66;
+    inset 0 -3px #162b2a94;
   --ac-row-reflection: linear-gradient(106deg, #ddfff018, transparent 55%);
 }
 ${theme("ps1")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #252e32d6; }
@@ -169,8 +177,7 @@ ${theme("ps2")} {
   --ac-row-edge:
     inset 0 0 0 1px #8fbbff,
     inset 0 5px 9px -8px #dcefff,
-    inset 0 -6px 12px -8px #76daff,
-    0 0 9px #5274ff86;
+    inset 0 -6px 12px -8px #76daff;
   --ac-row-reflection:
     radial-gradient(circle at 62% 83%, #e5edff 0 1px, #76daff 2px, #284fff75 4px, transparent 11px),
     radial-gradient(circle at 69% 29%, #e5edff 0 1px, #76daff 2px, #284fff59 5px, transparent 12px),
@@ -198,8 +205,7 @@ ${ps3} {
     linear-gradient(180deg, #304660, #233b55 23%, #172b42 70%, #142438);
   --ac-row-edge:
     inset 0 0 0 1px #d2e8ff,
-    inset 0 5px 10px -8px #f0f6ffcf,
-    0 0 7px #b4cfe64d;
+    inset 0 5px 10px -8px #f0f6ffcf;
   --ac-row-reflection:
     radial-gradient(ellipse 115% 131% at 28% 202%, transparent 89%, #a5c1dc38 93%, #d5e1ee55 94%, transparent 97%),
     radial-gradient(ellipse 51% 9% at 36% 0%, #f0f6ffad, transparent);
@@ -231,8 +237,7 @@ ${ps5} {
   --ac-row-edge:
     inset 0 0 0 1px #d8ecff,
     inset 0 7px 12px -10px #f6f7fb,
-    inset 0 -8px 15px -11px #70aefa,
-    0 0 7px #70aefa3d;
+    inset 0 -8px 15px -11px #70aefa;
   --ac-row-reflection:
     radial-gradient(ellipse 43% 14% at 22% 0%, #f6f7fbb3, #e2edf838 47%, transparent),
     radial-gradient(ellipse 42% 23% at 83% 108%, #aad9ff65, #5296e829 56%, transparent);
@@ -253,8 +258,7 @@ ${ps4} {
     linear-gradient(112deg, #123b78, #102954 49%, #155bac);
   --ac-row-edge:
     inset 0 0 0 1px #a8e1ff,
-    inset 0 6px 10px -9px #e1f3ff,
-    0 0 8px #46a9ff76;
+    inset 0 6px 10px -9px #e1f3ff;
   --ac-row-reflection:
     linear-gradient(129deg, transparent 61%, #9edbff35 61.2%, #46a9ff00 63.4%, transparent 67%),
     linear-gradient(113deg, transparent 72%, #46a9ff24 72.2%, #a4dbff32 78%, transparent 78.3%);

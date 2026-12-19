@@ -1,3 +1,4 @@
+import { recordSupportDiagnostic } from "../decky-support-diagnostics";
 import type { EmulatorToastConsole, EmulatorToastPreferences } from "@core/settings";
 import { useLayoutEffect, useRef } from "react";
 import { callDeckyBackendMethod } from "../decky-backend-bridge";
@@ -80,8 +81,9 @@ export async function previewSteamAchievementToast() {
   });
 }
 
-function playBuiltInChime(isCurrent: () => boolean, completion: boolean): (() => void) | undefined {
-  if (typeof AudioContext !== "function") return undefined;
+function playBuiltInChime(isCurrent: () => boolean, completion: boolean,
+  report: (played: boolean) => void): (() => void) | undefined {
+  if (typeof AudioContext !== "function") { report(false); return undefined; }
   try {
     const audio = new AudioContext();
     const stop = () => { if (audio.state !== "closed") void audio.close().catch(() => undefined); };
@@ -103,23 +105,30 @@ function playBuiltInChime(isCurrent: () => boolean, completion: boolean): (() =>
         note.stop(time + 0.23);
         if (offset === notes.at(-1)?.[1]) note.onended = stop;
       }
-    }).catch(stop);
+      report(true);
+    }).catch(() => { report(false); stop(); });
     return stop;
   } catch {
+    report(false);
     return undefined;
   }
 }
 
-export function createEmulatorToastPlayback(sound: ToastSound, isCurrent: () => boolean) {
+export function createEmulatorToastPlayback(sound: ToastSound, isCurrent: () => boolean, source?: AchievementToastSource) {
+  const report = (played: boolean): void => {
+    if (source !== undefined) recordSupportDiagnostic({ provider: source, operation: "toast-audio", surface: "steam-overlay",
+      outcome: played ? "succeeded" : "failed", detail: played ? "playback-started" : "playback-blocked" });
+  };
   let played = false;
   return (): (() => void) | undefined => {
     if (played || !isCurrent()) return undefined;
     played = true;
-    if (sound === "chime" || sound === "completion-chime") return playBuiltInChime(isCurrent, sound === "completion-chime");
-    if (typeof sound === "string" || typeof Audio !== "function") return undefined;
+    if (sound === "chime" || sound === "completion-chime") return playBuiltInChime(isCurrent, sound === "completion-chime", report);
+    if (typeof sound === "string") return undefined;
+    if (typeof Audio !== "function") { report(false); return undefined; }
     const audio = new Audio(sound.audio);
     const timer = setTimeout(() => audio.pause(), emulatorToastDurationMs);
-    void audio.play().catch(() => undefined);
+    void audio.play().then(() => report(true), () => report(false));
     return () => {
       clearTimeout(timer);
       audio.pause();

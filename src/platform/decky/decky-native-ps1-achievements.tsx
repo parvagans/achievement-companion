@@ -116,23 +116,6 @@ ${hero} .ac-native-hero-latest-content img { flex: none; border-radius: .16em; }
 ${hero}[data-layout="compact"] { padding: .29em .59em .38em; }
 ${hero}[data-layout="compact"] .ac-native-hero-body { margin-block-start: .25em; padding: .37em .5em; gap: .56em; }
 ${hero}[data-layout="compact"] .ac-native-hero-art { width: 3em; height: 3em; }
-${hero}[data-layout="compact"] > .ac-native-hero-latest {
-  display: flex; flex-wrap: wrap; align-items: center; gap: .12em .53em;
-  margin-block-start: .22em; padding-block: .16em; border-color: #879697;
-  background: linear-gradient(180deg, #d0dad5, #c4cfcc); box-shadow: inset 0 1px #ebf4efae;
-}
-${hero}[data-layout="compact"] > .ac-native-hero-latest :is(.ac-native-hero-latest-label, time) { color: #354946; }
-${hero}[data-layout="compact"] .ac-native-hero-latest-content { flex: 1 1 12em; margin: 0; gap: .41em; }
-${hero}[data-layout="compact"] .ac-native-hero-latest-content img { width: 1.5em; height: 1.5em; }
-${hero}[data-layout="compact"] .ac-native-hero-latest-content > div {
-  display: flex; flex: 1; align-items: baseline; gap: .49em; min-width: 0;
-}
-${hero}[data-layout="compact"] .ac-native-hero-latest-content br { display: none; }
-${hero}[data-layout="compact"] .ac-native-hero-latest-content strong {
-  flex: 0 1 auto; min-width: 0; font-size: .86em;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-${hero}[data-layout="compact"] .ac-native-hero-latest-content time { flex: none; white-space: nowrap; }
 ${hero} .ac-ps1-mastery-glyph {
   position: absolute; inset: .23em .33em auto auto; pointer-events: none;
   inline-size: .82em; block-size: .82em; opacity: .8; color: #c9e8e0;
@@ -149,7 +132,7 @@ html ${page} {
   --ac-row-radius: 6px;
   --ac-row-glass: #283c3b;
   --ac-row-surface: linear-gradient(163deg, #4b6665, #384e4f 52%, #2c3c40);
-  --ac-row-edge: inset 0 0 0 2px #c7e9dc, inset 0 4px 8px -5px #f0fff4, 0 0 6px #95d1bd61;
+  --ac-row-edge: inset 0 0 0 2px #c7e9dc, inset 0 4px 8px -5px #f0fff4;
   --ac-row-reflection: linear-gradient(143deg, #e3fff518, transparent 44%, transparent 76%, #a3d8c92b);
 }
 `;

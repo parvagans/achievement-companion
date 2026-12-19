@@ -6,6 +6,7 @@ import json
 import re
 import sys
 import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping
@@ -26,7 +27,7 @@ from backend.ra_scheduler import RaScheduler
 from backend.ra_state import RaStateStore
 from backend.ra_coordinator import RaCoordinator, account_scope, resource_identity
 from backend.ra_history import RaHistorySynchronizer
-from backend.playstation import PlayStationNetwork
+from backend.playstation import PlayStationNetwork, probe_psn_browser_network
 from backend.xbox_network import XboxNetwork
 from backend.tls import get_backend_http_ssl_context as _backend_get_backend_http_ssl_context
 from backend.tls import get_backend_http_ssl_context_source as _backend_get_backend_http_ssl_context_source
@@ -35,6 +36,7 @@ from backend.redaction import is_secret_key as _is_secret_key
 from backend.redaction import redact_text as _redact_text
 from backend.redaction import redact_value as _redact_value
 from backend.diagnostics import sanitize_diagnostic_event as _sanitize_diagnostic_event
+from backend.diagnostics import sanitize_psn_native_diagnostic as _sanitize_psn_native_diagnostic
 from backend.provider_config import build_retroachievements_config_view as _build_retroachievements_config_view
 from backend.provider_config import build_steam_config_view as _build_steam_config_view
 from backend.provider_config import clear_provider_config as _provider_clear_provider_config
@@ -553,6 +555,32 @@ class Plugin:
       return removed_any
 
     return False
+
+  async def run_psn_browser_network_diagnostic(self) -> None:
+    now = time.monotonic()
+    if now < getattr(self, "_psn_browser_probe_next", 0):
+      return
+    self._psn_browser_probe_next = now + 15
+    await self.record_psn_native_diagnostic({"stage": "psn-network-probe", "outcome": "started", "surface": "qam"})
+    for result in await asyncio.to_thread(probe_psn_browser_network):
+      await self.record_psn_native_diagnostic(result)
+
+  async def record_psn_native_diagnostic(self, payload: dict[str, Any]) -> bool:
+    event = _sanitize_psn_native_diagnostic(payload)
+    if event is None:
+      return False
+    destination = LOGS_PATH / "psn-native-diagnostics.jsonl"
+    event["timeUtc"] = datetime.now(timezone.utc).isoformat()
+    line = json.dumps(event, separators=(",", ":")) + "\n"
+    try:
+      with _LOG_FILE_LOCK:
+        if destination.is_file() and destination.stat().st_size >= 1024 * 1024:
+          destination.replace(destination.with_suffix(".jsonl.1"))
+        with destination.open("a", encoding="utf-8") as file:
+          file.write(line)
+      return True
+    except OSError:
+      return False
 
   async def record_diagnostic_event(self, payload: dict[str, Any]) -> bool:
     return _record_diagnostic_event(payload)

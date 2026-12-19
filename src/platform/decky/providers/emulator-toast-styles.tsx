@@ -266,7 +266,7 @@ export async function showEmulatorConsoleToast(
 export async function showConsoleStyleAchievementToast(
   style: EmulatorToastConsole, source: AchievementToastSource, preferences: EmulatorToastPreferences,
   unlock: ToastContent, heading: string, sound: ToastSound, isCurrent: () => boolean,
-  play = createEmulatorToastPlayback(sound, isCurrent),
+  play = createEmulatorToastPlayback(sound, isCurrent, source),
 ): Promise<ToastNotification | undefined> {
   const { toaster } = await import("@decky/api");
   if (!isCurrent()) return undefined;

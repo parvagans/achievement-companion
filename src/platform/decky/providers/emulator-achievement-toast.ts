@@ -1,5 +1,6 @@
 import type { ToastNotification } from "@decky/api";
 import type { EmulatorToastConsole } from "@core/settings";
+import { providerRequestOutcome, recordSupportDiagnostic } from "../decky-support-diagnostics";
 import { deckyDiagnosticLogger } from "../decky-diagnostic-logger";
 import type { NativeTrophyGrade } from "../decky-native-steam-achievement-types";
 
@@ -186,6 +187,7 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
     showing = false;
   }
 
+  let lastPollStatus: string | undefined;
   function showNext() {
     if (show === undefined || disposed || showing || viewer !== currentViewer()) return;
     const next = queue.shift();
@@ -195,9 +197,16 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
     const revision = queueRevision;
     const isCurrent = () => !disposed && revision === queueRevision && viewer === owner && currentViewer() === owner;
     void show(next.unlock, isCurrent, next.completed).then(shown => {
-      if (isCurrent()) notification = shown;
-      else shown?.dismiss();
-    }).catch(() => undefined);
+      if (isCurrent()) {
+        notification = shown;
+        recordSupportDiagnostic({ provider: providerId, operation: "toast", surface: "steam-overlay",
+          outcome: shown === undefined ? "not-observed" : "succeeded",
+          detail: shown === undefined ? "display-unavailable" : "display-accepted" });
+      } else shown?.dismiss();
+    }).catch(() => {
+      if (isCurrent()) recordSupportDiagnostic({ provider: providerId, operation: "toast", surface: "steam-overlay",
+        outcome: "failed", detail: "rejected" });
+    });
     nextToast = setTimeout(() => {
       notification = undefined;
       showing = false;
@@ -213,6 +222,7 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
       viewer = owner;
       source = undefined;
       snapshotRevision = undefined;
+      lastPollStatus = undefined;
       clearQueue();
     }
     let delay = unavailablePollMs;
@@ -221,6 +231,12 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
         const result = await load(owner, launch, snapshotRevision) as { status?: string } | undefined;
         if (disposed) return;
         if (currentViewer() === owner) {
+          const status = result?.status ?? "unavailable";
+          if (status !== "unchanged" && status !== "ready" && status !== lastPollStatus) {
+            recordSupportDiagnostic({ provider: providerId, operation: "profile-scan", surface: "steam-overlay",
+              outcome: providerRequestOutcome(status), detail: status });
+            lastPollStatus = status;
+          }
           if (result?.status === "disabled" || result?.status === "unmatched") {
             clearQueue();
             return;
@@ -231,12 +247,21 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
           } else if (result?.status === "ready") {
             const snapshot = readSnapshot(result, readRow);
             if (snapshot !== undefined) {
+              if (lastPollStatus !== "ready") {
+                recordSupportDiagnostic({ provider: providerId, operation: "profile-scan", surface: "steam-overlay",
+                  outcome: "succeeded", detail: "ready" });
+                lastPollStatus = "ready";
+              }
               if (source !== undefined && source !== snapshot.source) clearQueue();
               source = snapshot.source;
               snapshotRevision = snapshot.revision;
               const observedAt = Date.now();
               const unlocks = tracker.observe(snapshot, observedAt);
               if (unlocks.length > 0) {
+                recordSupportDiagnostic({ provider: providerId, operation: "unlock", surface: "steam-overlay",
+                  outcome: "succeeded", detail: "detected", count: unlocks.length });
+                if (show === undefined) recordSupportDiagnostic({ provider: providerId, operation: "toast", surface: "steam-overlay",
+                  outcome: "skipped", detail: "disabled" });
                 const completed = selectCompletion?.(snapshot, unlocks, owner);
                 if (show !== undefined) queue.push(...unlocks.map(unlock => ({ unlock, completed: unlock === completed })));
                 if (onUnlock !== undefined) {

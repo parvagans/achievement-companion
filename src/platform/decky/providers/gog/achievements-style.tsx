@@ -111,21 +111,6 @@ ${hero}[data-layout="compact"] { padding: .29em .6em .38em; }
 ${hero}[data-layout="compact"] .ac-native-hero-wordmark img { inline-size: 1.56em; block-size: 1.56em; }
 ${hero}[data-layout="compact"] .ac-native-hero-body { margin-block-start: .25em; padding: .32em .51em; gap: .57em; }
 ${hero}[data-layout="compact"] .ac-native-hero-art { width: 3em; height: 3em; }
-${hero}[data-layout="compact"] > .ac-native-hero-latest {
-  display: flex; flex-wrap: wrap; align-items: center; gap: .12em .53em;
-  margin-block-start: .22em; padding-block: .16em;
-}
-${hero}[data-layout="compact"] .ac-native-hero-latest-content { flex: 1 1 12em; margin: 0; gap: .4em; }
-${hero}[data-layout="compact"] .ac-native-hero-latest-content img { width: 1.5em; height: 1.5em; }
-${hero}[data-layout="compact"] .ac-native-hero-latest-content > div {
-  display: flex; flex: 1; align-items: baseline; gap: .49em; min-width: 0;
-}
-${hero}[data-layout="compact"] .ac-native-hero-latest-content br { display: none; }
-${hero}[data-layout="compact"] .ac-native-hero-latest-content strong {
-  flex: 0 1 auto; min-width: 0; font-size: .86em;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-${hero}[data-layout="compact"] .ac-native-hero-latest-content time { flex: none; white-space: nowrap; }
 `;
 
 const style = [NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS, NATIVE_ACHIEVEMENT_HERO_HOST_CSS, NATIVE_ACHIEVEMENT_HERO_CSS,
@@ -151,7 +136,7 @@ export function GogHeroContent({ host, layout, hardware, model, steamDetails }: 
       percent: formatNativeSteamPercent(nTotal > 0 ? nAchieved / nTotal : 0, locale),
     }}
     metadata={steamDetails?.totalMinutes !== undefined && <NativeAchievementHeroPlaytime {...steamDetails} />}
-    metrics={null} latest={latestCard} compactLatest={latestCard} />;
+    metrics={null} latest={latestCard} />;
 }
 
 export function GogAchievementsStyle({ model, steamDetails, surface }: {

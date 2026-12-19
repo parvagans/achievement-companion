@@ -233,14 +233,20 @@ const failures = [];
 const check = (condition, name) => { if (!condition) failures.push(name); };
 const modernPane = document.querySelector('#modern-theme');
 const modernBadge = modernPane.querySelector('[data-ac-native-rarity]');
-check(getComputedStyle(modernBadge).display === 'flex' && getComputedStyle(modernBadge).backgroundImage === 'none'
-  && modernBadge.getBoundingClientRect().width === 0, 'modern rarity keeps the native wrapper collapsed when stats are off');
+const statsDisabled = 'data-ac-native-global-stats-disabled';
+const rarityIsHidden = badge => getComputedStyle(badge).display === 'none' && badge.getBoundingClientRect().width === 0;
+check(rarityIsHidden(modernBadge), 'modern rarity has no badge shell when stats are off');
 modernPane.removeAttribute('data-ac-native-global-stats-disabled');
 modernPane.classList.add('show-global');
 check(getComputedStyle(modernBadge).display === 'flex' && getComputedStyle(modernBadge).backgroundImage !== 'none',
   'modern rarity uses theme paint with Steam stats on');
 check(getComputedStyle(modernBadge.querySelector('[data-ac-native-rarity-text]')).color === 'rgb(255, 226, 165)',
   'modern rare percentage treatment');
+modernPane.setAttribute(statsDisabled, '');
+check(rarityIsHidden(modernBadge) && getComputedStyle(modernBadge.querySelector('svg')).display === 'none',
+  'modern rarity hides immediately while Steam is still showing its percentage');
+modernPane.removeAttribute(statsDisabled);
+check(modernBadge.getBoundingClientRect().width > 0, 'modern rarity returns after turning stats back on');
 modernPane.removeAttribute('data-ac-console-achievement-page');
 check(getComputedStyle(modernBadge).backgroundImage === 'none', 'modern rarity leaves Steam theme opt-out alone');
 const stockIcon = getComputedStyle(setIcon).color;
@@ -294,6 +300,11 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
     check(percentage.textContent === '6,6%' && percentage.title === 'Fixture tooltip', theme + ': source percentage and tooltip');
     const hiddenBadge = hidden.querySelector('.native-global-section');
     check(hiddenBadge === null, theme + ': row without rates remains clear');
+    page.setAttribute(statsDisabled, '');
+    check(rarityIsHidden(badge) && rarityIsHidden(commonBadge) && earned.querySelector('time').getBoundingClientRect().width > 0,
+      theme + ': stats switch hides both rates immediately while Steam is still showing them');
+    page.removeAttribute(statsDisabled);
+    check(getComputedStyle(badge).display === 'grid', theme + ': stats on restores themed rarity');
     page.classList.remove('show-global');
     check(getComputedStyle(badge).backgroundImage === 'none' && getComputedStyle(badge).display === 'none', theme + ': global stats off');
   }
@@ -345,8 +356,9 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
   }
   check((getComputedStyle(earned, '::before').maskImage !== 'none') === (theme === 'ps2'), theme + ': crystal mask isolation');
   if (theme === 'n64') {
-    check(getComputedStyle(earned, '::before').clipPath === 'none', 'N64: focused row has no corner decoration');
-    check(getComputedStyle(earned).boxShadow === 'rgb(141, 186, 255) 0px 0px 0px 2px inset', 'N64: single blue focus edge');
+    check(getComputedStyle(earned, '::before').clipPath.startsWith('polygon('), 'N64: original gold corner accents');
+    check(getComputedStyle(earned).boxShadow.includes('rgb(120, 165, 239)') &&
+      getComputedStyle(earned).boxShadow.split('inset').length === 4, 'N64: original beveled focus edge');
   }
   if (theme === 'blades') {
     const score = earned.querySelector('[data-ac-xenia-score-badge]');
@@ -363,6 +375,13 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
   check(reflection(earned).animationName === 'none', theme + ': static focus reflection');
   check(reflection(earned).pointerEvents === 'none' && reflection(earned).zIndex === '-1', theme + ': reflection layer');
   check(getComputedStyle(earned).outlineStyle === 'none', theme + ': console edge replaces native row outline');
+  const edge = getComputedStyle(earned).boxShadow;
+  check((edge.match(/inset/g) || []).length === edge.split('rgb').length - 1,
+    theme + ': focus paint stays inside the row');
+  check(getComputedStyle(earned).zIndex === '1' && getComputedStyle(locked).zIndex === 'auto',
+    theme + ': focused frame paints above the next row');
+  check(parseFloat(getComputedStyle(earned).scrollMarginBlockEnd) > 0,
+    theme + ': focused frame has clearance at the bottom of the scroll area');
   earned.classList.remove('gpfocus');
   markFocus(locked);
   check(paint(locked) !== 'none' && paint(earned) === 'none', theme + ': keyboard/pointer focus fallback');

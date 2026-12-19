@@ -233,6 +233,8 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
   assert.match(renderModern(100), /Another Steam action.*data-ac-psn-symbol="true".*data-ac-xbox-network-symbol="true".*live-native-menu-class.*Manage/su);
   assert.doesNotMatch(renderModern(100), /Configure Controller/u);
   assert.doesNotMatch(renderModern(620), /data-ac-play-bar-trophy|data-ac-xbox-network-symbol/u);
+  assert.match(renderModern(100, 620), /data-ac-psn-symbol="true"/u,
+    "verified PSN actions survive a stale Play bar details prop");
   assert.doesNotMatch(renderModern(100, 620), /data-ac-xbox-network-symbol/u);
   modern.unpatch();
   assert.doesNotMatch(renderModern(77), /data-ac-play-bar-trophy/u);

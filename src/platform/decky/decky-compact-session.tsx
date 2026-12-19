@@ -6,7 +6,6 @@ import {
 } from "./decky-compact-session-lifecycle";
 import { setDeckyCompactCancelBridgesEnabled } from "./decky-compact-cancel-bridge";
 import { hasActiveDeckyCompactPopup } from "./decky-compact-popup-state";
-import { DECKY_VIEWPORT_DIAGNOSTICS } from "./decky-viewport-diagnostics-build";
 import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
 
 /**
@@ -38,6 +37,6 @@ export function DeckyCompactSession({ children }: { readonly children: ReactNode
   // owning tree mounted so Steam can return focus to the original trigger.
   return <>
     {isVisible || hasActiveDeckyCompactPopup() ? children : null}
-    {DECKY_VIEWPORT_DIAGNOSTICS && isVisible && <DeckyViewportReadout surface="quick-access" />}
+    {isVisible && <DeckyViewportReadout surface="quick-access" />}
   </>;
 }

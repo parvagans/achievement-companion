@@ -1,13 +1,15 @@
+import socket
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "py_modules"))
 
-from backend.playstation import PlayStationError, PlayStationNetwork
+from backend.playstation import PlayStationError, PlayStationNetwork, _manual_authorization_code, probe_psn_browser_network
 
 
 class PlayStationTests(unittest.TestCase):
@@ -91,6 +93,39 @@ class PlayStationTests(unittest.TestCase):
   def connect(self):
     session = self.call("begin-sign-in")
     return self.call("finish-sign-in", state=session["state"], authorizationCode=self.code)
+
+  def test_manual_login_uses_sony_code_without_storing_the_supplied_token(self):
+    token = "A" * 64
+    with patch("backend.playstation._manual_authorization_code", return_value=self.code) as exchange:
+      self.assertEqual(self.call("manual-sign-in", npssoToken="wrong")["status"], "invalid-authorization")
+      exchange.assert_not_called()
+      result = self.call("manual-sign-in", npssoToken=token)
+      self.assertEqual(exchange.call_args.args[0], token)
+      self.assertEqual(len(exchange.call_args.args[1]), 32)
+    self.assertEqual(result["status"], "ok")
+    self.assertEqual(self.call("status"), result)
+    self.assertNotIn(token, (self.settings / "playstation-sessions.json").read_text())
+    self.assertNotIn(token, str(self.logs))
+
+  def test_manual_redirect_requires_sony_callback_and_matching_state(self):
+    token = "A" * 64
+    state = "local-state"
+    with patch("backend.playstation.build_opener") as build:
+      opener = build.return_value
+      for redirect, expected in (
+        ("com.scee.psxandroid.scecompcall://redirect/?state=local-state&code=expected", "expected"),
+        ("com.scee.psxandroid.scecompcall://redirect/?state=other&code=expected", None),
+        ("https://example.com/?state=local-state&code=expected", None),
+      ):
+        opener.open.side_effect = HTTPError("https://ca.account.sony.com", 302, "Found", {"Location": redirect}, None)
+        if expected is not None:
+          self.assertEqual(_manual_authorization_code(token, state), expected)
+        else:
+          with self.assertRaises(PlayStationError):
+            _manual_authorization_code(token, state)
+        request = opener.open.call_args.args[0]
+        self.assertEqual(urlsplit(request.full_url).hostname, "ca.account.sony.com")
+        self.assertEqual(request.get_header("Cookie"), f"npsso={token}")
 
   def test_connection_verifies_account_and_renews_after_restart(self):
     connected = self.connect()
@@ -201,6 +236,46 @@ class PlayStationTests(unittest.TestCase):
       self.assertEqual(self.call("finish-sign-in", state=session["state"], authorizationCode=self.code),
                        {"status": "invalid-authorization"})
     self.assertEqual(self.calls, [])
+
+
+  def test_browser_network_probe_uses_its_own_state_and_follows_only_sony(self):
+    session = self.call("begin-sign-in")
+    sign_in_page = "https://my.account.sony.com/signin/?state=redirect-private"
+    response = MagicMock()
+    response.__enter__.return_value = response
+    response.code = 200
+    opener = MagicMock()
+    opener.open.side_effect = [
+      HTTPError("https://ca.account.sony.com", 302, "Found", {"Location": sign_in_page}, None),
+      response,
+    ]
+    with patch("backend.playstation.build_opener", return_value=opener):
+      events = probe_psn_browser_network()
+    first, second = [entry.args[0] for entry in opener.open.call_args_list]
+    self.assertNotEqual(parse_qs(urlsplit(first.full_url).query)["state"], [session["state"]])
+    self.assertEqual(second.full_url, sign_in_page)
+    self.assertTrue(all(not request.has_header("Authorization") and not request.has_header("Cookie")
+                        for request in (first, second)))
+    self.assertEqual([(event["site"], event["httpStatus"]) for event in events],
+                     [("sony-authorization", 302), ("sony-sign-in", 200)])
+    self.assertNotIn("redirect-private", str(events))
+    self.assertEqual(self.call("finish-sign-in", state=session["state"], authorizationCode=self.code)["status"], "ok")
+
+  def test_browser_network_probe_reports_dns_error_and_does_not_follow_other_hosts(self):
+    opener = MagicMock()
+    opener.open.side_effect = URLError(socket.gaierror(-2, "private resolver error"))
+    with patch("backend.playstation.build_opener", return_value=opener):
+      events = probe_psn_browser_network()
+    self.assertEqual(events[0]["outcome"], "dns-error")
+    self.assertNotIn("private resolver error", str(events))
+    opener.reset_mock()
+    opener.open.side_effect = HTTPError("https://ca.account.sony.com", 302, "Found",
+                                       {"Location": "https://other.invalid/private"}, None)
+    with patch("backend.playstation.build_opener", return_value=opener):
+      events = probe_psn_browser_network()
+    self.assertEqual(events[0]["outcome"], "unexpected-redirect")
+    self.assertEqual(opener.open.call_count, 1)
+    self.assertNotIn("other.invalid", str(events))
 
 
 if __name__ == "__main__":

@@ -66,21 +66,6 @@ ${compactTrophyHero} { padding: .29em .6em .38em; }
 ${compactTrophyHero} .ac-native-hero-body { margin-block-start: .25em; padding: .37em .51em; gap: .57em; }
 ${compactTrophyHero} .ac-native-hero-art { width: 3em; height: 3em; }
 ${compactTrophyHero} .ac-native-hero-metrics { gap: .23em .65em; }
-${compactTrophyHero} > .ac-native-hero-latest {
-  display: flex; flex-wrap: wrap; align-items: center; gap: .12em .53em;
-  margin-block-start: .22em; padding-block: .16em;
-}
-${compactTrophyHero} .ac-native-hero-latest-content { flex: 1 1 12em; margin: 0; gap: .4em; }
-${compactTrophyHero} .ac-native-hero-latest-content img { width: 1.5em; height: 1.5em; }
-${compactTrophyHero} .ac-native-hero-latest-content > div {
-  display: flex; flex: 1; align-items: baseline; gap: .49em; min-width: 0;
-}
-${compactTrophyHero} .ac-native-hero-latest-content br { display: none; }
-${compactTrophyHero} .ac-native-hero-latest-content strong {
-  flex: 0 1 auto; min-width: 0; font-size: .86em;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-${compactTrophyHero} .ac-native-hero-latest-content time { flex: none; white-space: nowrap; }
 ${ps4Hero} {
   --ac-ps4-focus: #b5e3ff;
   --ac-hero-radius: .27em;

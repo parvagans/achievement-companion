@@ -53,6 +53,10 @@ test("native trophy icons follow recycled rows and leave the native description 
   };
   const cardAttributes = new Map<string, string>();
   const card = {
+    nodeType: 1,
+    matches: () => true,
+    parentElement: null,
+    closest: (selector: string): unknown => selector.includes("tableindex") ? card : null,
     querySelectorAll: () => [description],
     children: [] as HTMLImageElement[],
     isConnected: true,
@@ -64,8 +68,10 @@ test("native trophy icons follow recycled rows and leave the native description 
     },
     __reactFiber$test: { memoizedProps: { achievement: { api_name: row.strID } } },
   };
+  let listSearches = 0;
   const overlayList = {
-    querySelectorAll: (selector: string) => selector.includes("tableindex") ? [card] : [description],
+    contains: (element: unknown) => element === card || element === description,
+    querySelectorAll: (selector: string) => { listSearches++; return selector.includes("tableindex") ? [card] : [description]; },
   };
   const styles: unknown[] = [];
   const document = {
@@ -103,7 +109,7 @@ test("native trophy icons follow recycled rows and leave the native description 
   assert.equal(observedRoot, overlayList);
 
   function redraw(): void {
-    mutation([{type: "characterData", target: {nodeType: 3, parentElement: null}}]);
+    mutation([{ type: "characterData", target: { nodeType: 3, parentElement: card }, addedNodes: [], removedNodes: [] }]);
     const pending = frame;
     frame = undefined;
     pending?.(0);
@@ -111,6 +117,9 @@ test("native trophy icons follow recycled rows and leave the native description 
 
   redraw();
   assert.equal(description.children[0]?.dataset["acTrophyGrade"], "silver");
+  assert.equal(listSearches, 1);
+  mutation([{ type: "characterData", target: { nodeType: 3, parentElement: null }, addedNodes: [], removedNodes: [] }]);
+  assert.equal(frame, undefined, "text changes outside trophy rows do not schedule reconciliation");
   mutation([{ type: "childList", target: { nodeType: 1, closest: () => null }, removedNodes: [],
     addedNodes: [{ nodeType: 1, matches: () => true }] }]);
   assert.equal(frame, undefined, "a grade's own insertion must not queue another full pass");
@@ -125,6 +134,7 @@ test("native trophy icons follow recycled rows and leave the native description 
   assert.equal(readProgress()?.content[1]?.textContent, "39%");
   assert.equal(readProgress()?.content[2]?.textContent, "39 / 100");
   assert.equal(cardAttributes.get("data-ac-psn-trophy-progress-row"), "partial");
+  assert.equal(listSearches, 1, "recycled rows do not scan the whole list again");
   assert.equal(styles.length, 1);
   surface = { model: { ...model, vecUnachieved: [{ ...recycled, flCurrentProgress: 45, psnProgress: .45 }, hidden] }, isList: true };
   updateModel?.();

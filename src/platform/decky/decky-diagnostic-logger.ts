@@ -1,5 +1,6 @@
 import type { DiagnosticLogger } from "@core/platform";
 import type { ResourceState } from "@core/cache";
+import { recordSupportDiagnostic } from "./decky-support-diagnostics";
 import { callDeckyBackendMethod } from "./decky-backend-bridge";
 
 export type DeckyDiagnosticEvent =
@@ -50,6 +51,19 @@ export interface DeckyDiagnosticEventPayload {
 export async function recordDeckyDiagnosticEvent(
   payload: DeckyDiagnosticEventPayload,
 ): Promise<void> {
+  const { event, providerId, resource, source, errorKind, durationMs } = payload;
+  if (resource !== "achievement-toast" && resource !== "achievement-clip" &&
+      (/^(?:resource_refresh|dashboard_refresh|steam_library_scan)_(?:started|completed|failed)$/u.test(event))) {
+    const operation = event.startsWith("steam_library_scan") ? "library-scan" : "provider-sync";
+    const outcome = event.endsWith("_started") ? "started" : event.endsWith("_failed") ? "failed" : source === "cache" ? "cached" : "succeeded";
+    queueMicrotask(() => recordSupportDiagnostic({ ...(providerId === undefined ? {} : { provider: providerId }), operation, outcome,
+      ...(errorKind === undefined ? {} : { detail: errorKind }), ...(durationMs === undefined ? {} : { durationMs }) },
+    true, source === "live"));
+  } else if (event === "ps2_shortcut_resolution") {
+    const outcome = payload.catalogueOutcome === "matched" ? "succeeded" : payload.errorKind ? "failed" : "not-observed";
+    queueMicrotask(() => recordSupportDiagnostic({ provider: "pcsx2", operation: "shortcut-match", outcome,
+      ...(errorKind === undefined ? {} : { detail: errorKind }) }));
+  }
   try {
     await callDeckyBackendMethod<boolean>("record_diagnostic_event", payload);
   } catch {
@@ -87,7 +101,7 @@ export async function logDeckyResourceRefresh<T>(
       ...context,
       durationMs: Date.now() - startedAt,
       source: state.isStale || state.status === "stale" ? "cache" : context.forceRefresh && !failed ? "live" : "unknown",
-      ...(failed ? { errorKind: state.error?.kind ?? "unknown" } : {}),
+      ...(state.error !== undefined || failed ? { errorKind: state.error?.kind ?? "unknown" } : {}),
     });
     return state;
   } catch (cause) {

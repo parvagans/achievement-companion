@@ -338,9 +338,11 @@ function settingsHarness({ showFails = false } = {}) {
       PanelSection: Panel, PanelSectionRow: Panel, ToggleField: Panel,
       DropdownItem: ({ label }: { label: ReactNode }) => createElement("div", null, label),
     },
-    react: { useState },
+    react: { useLayoutEffect, useRef, useState },
     "./decky-modal-scroll": modalScroll,
     "./decky-standard-modal": standard,
+    "./decky-diagnostics-settings": { DeckyDiagnosticsSettings: () => createElement("div", null, "Diagnostics") },
+    "./decky-steam-gamepad-focus": { requestDeckySteamGamepadFocusAfterMount: () => undefined },
     "./decky-compact-dropdown-popup-guard": { useDeckyCompactDropdownPopupGuard: () => undefined },
     "./decky-settings": { useDeckySettings: () => DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS },
     "./decky-emulator-toast-settings": { DeckyEmulatorToastSettings: () => createElement("div", null, "Toast options") },
@@ -516,10 +518,11 @@ test("Plugin Settings uses the same native horizontal tabs and vertical scroll g
   assert.equal(popup.props.strTitle, "Plugin Settings");
   assert.match(updates, /role="tablist" data-native-focus-flow="left-right"/u);
   assert.match(updates, /data-native-scroll-flow="column"/u);
+  assert.match(updates, /data-ac-steam-content-layout="wide"/u);
   assert.match(updates, /Update options/u);
   assert.deepEqual(harness.buttons.filter(({ selected }) => selected).map(({ label }) => label), ["Updates"]);
   assert.deepEqual(harness.buttons.filter(({ preferredFocus }) => preferredFocus).map(({ label }) => label), ["Updates"]);
-  assert.equal(harness.buttons.length, 5);
+  assert.equal(harness.buttons.length, 6);
   assert.ok(harness.buttons.every(({ focusable }) => focusable));
 
   harness.buttons.find(({ label }) => label === "Notifications")!.onClick();

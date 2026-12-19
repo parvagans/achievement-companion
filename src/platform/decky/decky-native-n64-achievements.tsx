@@ -118,20 +118,6 @@ ${hero} .ac-native-hero-latest {
 ${hero} .ac-native-hero-latest-label { font-weight: 650; color: #bfc9c4; }
 ${hero} .ac-native-hero-latest-content { min-inline-size: 0; gap: .45em; }
 ${hero} .ac-native-hero-latest-content img { flex: none; border-radius: .18em; }
-${hero}[data-layout="compact"] > .ac-native-hero-latest {
-  display: flex; flex-wrap: wrap; align-items: center; gap: .15em .7em;
-  margin-block-start: .25em; padding-block: .2em;
-}
-${hero}[data-layout="compact"] > .ac-native-hero-latest .ac-native-hero-latest-content { flex: 1 1 12em; margin: 0; }
-${hero}[data-layout="compact"] > .ac-native-hero-latest .ac-native-hero-latest-content img { width: 1.55em; height: 1.55em; }
-${hero}[data-layout="compact"] > .ac-native-hero-latest .ac-native-hero-latest-content > div {
-  display: flex; align-items: baseline; gap: .5em; min-inline-size: 0;
-}
-${hero}[data-layout="compact"] > .ac-native-hero-latest .ac-native-hero-latest-content br { display: none; }
-${hero}[data-layout="compact"] > .ac-native-hero-latest .ac-native-hero-latest-content strong {
-  font-size: .86em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-${hero}[data-layout="compact"] > .ac-native-hero-latest .ac-native-hero-latest-content time { flex: none; }
 `;
 
 const style = [

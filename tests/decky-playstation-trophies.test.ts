@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { loadLocalComponent } from "./helpers/render-decky-component";
@@ -139,6 +139,7 @@ test("PS5 hero presents linked PSN grades, collapsed DLC sets, and a localized l
     assert.match(hero, /1 \/ 2 complete/u);
     assert.match(hero, /aria-expanded="false"/u);
     assert.match(hero, /Latest expansion trophy/u);
+    assert.match(hero, /<aside class="ac-native-hero-latest">.*<\/aside><\/div><\/section>$/u);
     assert.match(hero, /<time[^>]*class="ac-native-achievement-unlock-time"[^>]*dateTime="2026-08-31T12:06:00\.000Z"[^>]*>.*31\.08\.26,/u);
   }
   const withoutDatedTrophy = { ...projection.model,
@@ -315,4 +316,313 @@ test("switching PSN accounts or unlinking discards in-flight responses from a pr
   assert.equal((await psn.savePsnBinding(shortcut, title, () => true)).model.nAchieved, 1);
   assert.equal(psn.removePsnBinding(shortcut), true);
   assert.equal(psn.readSavedPsnProgress(shortcut.appId, viewer), undefined);
+});
+
+function setupPsnBrowserView(t: TestContext, matchOwner = true) {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const events: string[] = [];
+  const diagnostics: unknown[] = [];
+  const loaded: Array<[string, string]> = [];
+  const exchanged: Array<[string, string, string]> = [];
+  const cancelled: Array<[string, string]> = [];
+  function createBrowser(kind: "managed" | "direct") {
+    const listeners = new Map<string, (...args: any[]) => void>();
+    return {
+      listeners,
+      on: (event: string, callback: (...args: any[]) => void) => listeners.set(event, callback),
+      off: (event: string) => listeners.delete(event),
+      SetBounds: () => { events.push(kind + ":bounds"); },
+      LoadURL: (url: string) => {
+        events.push(kind + ":navigation");
+        loaded.push([kind, url]);
+      },
+      SetBlockedProtocols: (protocol: string) => assert.equal(protocol, "com.scee.psxandroid.scecompcall"),
+      SetWindowStackingOrder() {},
+      SetVisible: (visible: boolean) => { if (visible) events.push(kind + ":visible"); },
+      EnableSteamInput() {},
+      SetFocus: (focused: boolean) => { if (focused) events.push(kind + ":focus"); },
+    };
+  }
+  const managed = createBrowser("managed");
+  const direct = createBrowser("direct");
+  const SteamClient = {
+    Browser: { GetBrowserID: async () => 53 },
+    BrowserView: {
+      Create: (options: unknown) => {
+        assert.deepEqual(options, { parentPopupBrowserID: 53, bOnlyAllowTrustedPopups: true });
+        events.push("direct:create");
+        return direct;
+      },
+      Destroy: (browser: unknown) => {
+        assert.equal(browser, direct);
+        events.push("direct:destroy");
+      },
+    },
+  };
+  const owner = { SteamClient, addEventListener() {}, removeEventListener() {} };
+  const otherWindow = { BrowserWindow: {}, CreateBrowserView: () => assert.fail("a different Steam window must not open sign-in") };
+  const ownerInstance = {
+    BrowserWindow: owner,
+    CreateBrowserView: (name: string, options: { ownerWindow: unknown; bOnlyAllowTrustedPopups: boolean }) => {
+      assert.equal(typeof name, "string");
+      assert.equal(options.ownerWindow, owner);
+      assert.equal(options.bOnlyAllowTrustedPopups, true);
+      events.push("managed:create");
+      return {
+        GetBrowser: () => managed,
+        LoadURL: managed.LoadURL,
+        Destroy: () => { events.push("managed:destroy"); },
+      };
+    },
+  };
+  const globals = {
+    SteamClient,
+    g_PopupManager: {
+      GetPopupForWindow: (window: unknown) => {
+        assert.equal(window, owner);
+        return {
+          RegisterChildBrowserView: (browser: unknown) => {
+            const kind = browser === managed ? "managed" : "direct";
+            return { Unregister: () => { events.push(kind + ":unregister"); } };
+          },
+        };
+      },
+    },
+    SteamUIStore: {
+      GetFocusedWindowInstance: () => otherWindow,
+      WindowStore: { GamepadUIMainWindowInstance: matchOwner ? ownerInstance : otherWindow },
+    },
+    ResizeObserver: class {
+      constructor(callback: () => void) { resize = callback; }
+      observe() {}
+      disconnect() {}
+    },
+  };
+  let resize: (() => void) | undefined;
+  let cleanup: (() => void) | undefined;
+  const previous = Object.entries(globals).map(([name, value]) => {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    return [name, descriptor] as const;
+  });
+  t.after(() => {
+    cleanup?.();
+    for (const [name, descriptor] of previous) {
+      if (descriptor === undefined) Reflect.deleteProperty(globalThis, name);
+      else Object.defineProperty(globalThis, name, descriptor);
+    }
+  });
+  const state = "a".repeat(32);
+  const authorizationUrl = "https://ca.account.sony.com/api/authz/v3/oauth/authorize?state=" + state;
+  const callback = (code: string) => "com.scee.psxandroid.scecompcall://redirect?code=" + code + "&state=" + state;
+  let width = 0;
+  const ownerDocument = { defaultView: owner };
+  const { exports } = loadLocalComponent("src/platform/decky/providers/playstation/browser-sign-in.tsx", {
+    react: {
+      useRef: () => ({ current: { ownerDocument, getBoundingClientRect: () => ({ x: 0, y: 0, width, height: 300 }) } }),
+      useEffect: (effect: () => () => void) => { cleanup = effect(); },
+      useState: () => [true, () => undefined],
+    },
+    "../../decky-compact-popup-state": { beginDeckyCompactPopup: () => () => { events.push("qam:released"); } },
+    "../../decky-standard-modal": { openDeckyStandardModal: (options: any) => {
+      const component = options.renderContent(() => {
+        cleanup?.();
+        cleanup = undefined;
+        options.onClose();
+      }).props.children;
+      component.type(component.props);
+    } },
+    "../../native-localization": { nativeSteamText: (key: string) => key },
+    "../../decky-psn-native-diagnostics-build": { DECKY_PSN_NATIVE_DIAGNOSTICS: true },
+    "../../decky-psn-native-diagnostics": {
+      tracePsnNativeDiagnostic: (stage: string, outcome: string, details: unknown) => {
+        diagnostics.push({ stage, outcome, details });
+        events.push(outcome);
+      },
+      probeDeckyPsnBrowserNetwork: () => { events.push("probe"); },
+    },
+    "./library": {
+      beginPsnBrowserSignIn: async () => ({ authorizationUrl, state }),
+      cancelPsnBrowserSignIn: async (account: string, authState: string) => { cancelled.push([account, authState]); },
+      finishPsnBrowserSignIn: async (account: string, authState: string, code: string) => {
+        exchanged.push([account, authState, code]);
+        return "ok";
+      },
+    },
+  });
+  return {
+    events, diagnostics, loaded, managed, direct, exchanged, cancelled, state, authorizationUrl, callback,
+    open: () => exports.signInToPlayStation(viewer, () => true, () => { events.push("qam:restored"); }) as Promise<string>,
+    mount: () => new Promise<void>(resolve => setImmediate(resolve)),
+    show: () => { width = 420; resize?.(); resize?.(); },
+    cancel: () => exports.cancelDeckyPsnSignIn(),
+  };
+}
+
+test("a stalled Steam-managed PSN view falls back to one direct view without exposing callback data", async t => {
+  const view = setupPsnBrowserView(t);
+  const result = view.open();
+  await view.mount();
+  assert.ok(view.events.includes("browser-managed"));
+  assert.ok(view.events.includes("waiting-for-bounds"));
+  assert.deepEqual(view.loaded, []);
+  view.show();
+  assert.deepEqual(view.loaded, [["managed", view.authorizationUrl]]);
+  assert.ok(view.events.indexOf("managed:bounds") < view.events.indexOf("managed:navigation"));
+  assert.ok(view.events.indexOf("managed:navigation") < view.events.indexOf("managed:visible"));
+  assert.ok(view.events.indexOf("managed:visible") < view.events.indexOf("managed:focus"));
+  const staleCallback = view.managed.listeners.get("blocked-request");
+  assert.ok(staleCallback);
+  view.managed.listeners.get("start-request")?.("https://my.account.sony.com/signin");
+  view.managed.listeners.get("page-security")?.("https://my.account.sony.com/signin", { bIsSecure: true, bHasCertError: true });
+  view.managed.listeners.get("set-title")?.("private-page-title");
+  t.mock.timers.tick(9_999);
+  assert.equal(view.loaded.length, 1);
+  t.mock.timers.tick(1);
+  await view.mount();
+  assert.deepEqual(view.loaded, [["managed", view.authorizationUrl], ["direct", view.authorizationUrl]]);
+  assert.ok(view.events.includes("browser-direct"));
+  assert.ok(view.events.indexOf("managed:unregister") < view.events.indexOf("managed:destroy"));
+  assert.ok(view.events.indexOf("managed:destroy") < view.events.indexOf("direct:create"));
+  assert.ok(view.events.indexOf("direct:navigation") < view.events.indexOf("direct:visible"));
+  assert.ok(view.events.indexOf("direct:visible") < view.events.indexOf("direct:focus"));
+  assert.equal(view.events.filter(event => event === "probe").length, 1);
+  assert.equal(view.events.filter(event => event === "browser-retry").length, 1);
+  assert.equal(view.managed.listeners.size, 0);
+  staleCallback(view.callback("stale-secret-code"));
+  assert.deepEqual(view.exchanged, []);
+  view.direct.listeners.get("finished-request")?.("https://my.account.sony.com/signin?private=sign-in-cookie-detail");
+  view.direct.listeners.get("blocked-request")?.(view.callback("example-secret-code"));
+  assert.equal(await result, "ok");
+  assert.deepEqual(view.exchanged, [[viewer, view.state, "example-secret-code"]]);
+  assert.deepEqual(view.cancelled, []);
+  assert.ok(view.events.includes("page-loaded"));
+  assert.ok(view.events.includes("callback-received"));
+  for (const event of ["managed:unregister", "managed:destroy", "direct:unregister", "direct:destroy", "qam:restored", "qam:released"]) {
+    assert.equal(view.events.filter(item => item === event).length, 1, event);
+  }
+  assert.equal(view.direct.listeners.size, 0);
+  assert.doesNotMatch(JSON.stringify(view.diagnostics), /https:|code=|state=|secret-code|sign-in-cookie-detail|private-page-title|aaaaaaaa/u);
+});
+
+test("a Steam-managed PSN view reaching Sony sign-in stays open without creating a fallback", async t => {
+  const view = setupPsnBrowserView(t);
+  const result = view.open();
+  await view.mount();
+  view.show();
+  view.managed.listeners.get("page-security")?.("https://my.account.sony.com/signin", { bIsSecure: true, bHasCertError: false });
+  t.mock.timers.tick(10_000);
+  assert.deepEqual(view.loaded, [["managed", view.authorizationUrl]]);
+  view.managed.listeners.get("finished-request")?.("https://my.account.sony.com/signin");
+  t.mock.timers.tick(30_000);
+  assert.deepEqual(view.loaded, [["managed", view.authorizationUrl]]);
+  assert.ok(!view.events.includes("browser-retry"));
+  assert.ok(!view.events.includes("page-timeout"));
+  view.cancel();
+  assert.equal(await result, "cancelled");
+  assert.deepEqual(view.cancelled, [[viewer, view.state]]);
+  assert.equal(view.events.filter(event => event === "managed:destroy").length, 1);
+});
+
+test("PSN uses a direct browser only when no Steam WindowInstance owns the modal", async t => {
+  const view = setupPsnBrowserView(t, false);
+  const result = view.open();
+  await view.mount();
+  view.show();
+  assert.deepEqual(view.loaded, [["direct", view.authorizationUrl]]);
+  t.mock.timers.tick(30_000);
+  assert.equal(await result, "unavailable");
+  assert.ok(view.events.includes("page-timeout"));
+  assert.ok(!view.events.includes("browser-retry"));
+  assert.deepEqual(view.loaded, [["direct", view.authorizationUrl]]);
+  assert.deepEqual(view.cancelled, [[viewer, view.state]]);
+  assert.equal(view.events.filter(event => event === "direct:destroy").length, 1);
+});
+
+test("PSN diagnostic probe calls Decky without an argument and records a rejected dispatch", async () => {
+  const calls: unknown[][] = [];
+  const { exports } = loadLocalComponent("src/platform/decky/decky-psn-native-diagnostics.ts", {
+    "./decky-psn-native-diagnostics-build": { DECKY_PSN_NATIVE_DIAGNOSTICS: true },
+    "./decky-backend-bridge": { callDeckyBackendMethod: async (...args: unknown[]) => {
+      calls.push(args);
+      if (args[0] === "run_psn_browser_network_diagnostic") throw new Error("unavailable");
+    } },
+  });
+  exports.probeDeckyPsnBrowserNetwork();
+  await new Promise<void>(resolve => setImmediate(resolve));
+  assert.deepEqual(calls, [
+    ["run_psn_browser_network_diagnostic"],
+    ["record_psn_native_diagnostic", { stage: "psn-network-probe", outcome: "dispatched", surface: "qam" }],
+    ["record_psn_native_diagnostic", { stage: "psn-network-probe", outcome: "dispatch-failed", surface: "qam" }],
+  ]);
+});
+
+test("both token links close the provider dialog before opening Steam's browser and resume token entry", t => {
+  const handlers = new Map<string, () => void>();
+  const frames: FrameRequestCallback[] = [];
+  const opened: string[] = [];
+  let closed = false;
+  let hook = 0;
+  let state: unknown[] = [];
+  let currentViewer = viewer;
+  const oldFrame = Object.getOwnPropertyDescriptor(globalThis, "requestAnimationFrame");
+  Object.defineProperty(globalThis, "requestAnimationFrame", { configurable: true, value: (callback: FrameRequestCallback) => frames.push(callback) });
+  t.after(() => {
+    if (oldFrame === undefined) Reflect.deleteProperty(globalThis, "requestAnimationFrame");
+    else Object.defineProperty(globalThis, "requestAnimationFrame", oldFrame);
+  });
+  const Container = ({ children }: { children: React.ReactNode }) => createElement("div", null, children);
+  const { exports } = loadLocalComponent("src/platform/decky/providers/playstation/shortcut-controls.tsx", {
+    react: {
+      useState: (initial: unknown) => {
+        const index = hook++;
+        if (!(index in state)) state[index] = typeof initial === "function" ? initial() : initial;
+        return [state[index], (next: unknown) => { state[index] = next; }];
+      },
+      useEffect: () => undefined,
+    },
+    "@decky/api": { toaster: { toast: () => undefined } },
+    "@decky/ui": { PanelSectionRow: Container,
+      ButtonItem({ children, onClick }: { children: string; onClick: () => void }) {
+        handlers.set(children, onClick);
+        return createElement("button", null, children);
+      },
+      Navigation: { NavigateToExternalWeb: (url: string) => {
+        assert.equal(closed, true);
+        opened.push(url);
+      } },
+    },
+    "../../decky-native-achievement-jump": {},
+    "../../decky-standard-modal": {},
+    "../../decky-settings-dropdown": {},
+    "../../assets/achievement-badge/playstation.svg": "playstation.svg",
+    "./browser-sign-in": {},
+    "../../decky-text-field": { DeckyTextField: () => createElement("input", { type: "password" }) },
+    "../../decky-credential-text-field": { getDeckyCredentialTextFieldMaskStyle: () => ({}) },
+    "../../decky-steam-shortcut-metadata": { readDeckySteamShortcutViewer: () => currentViewer },
+    "../../native-localization": { nativeSteamText: (key: string) => key },
+    "./library": { readPsnAccount: () => undefined, readHiddenPsnTitles: () => [], psnNeedsReconnect: () => false },
+  });
+  const render = (reopened = false) => {
+    if (reopened) { state = []; closed = false; }
+    hook = 0;
+    handlers.clear();
+    return renderToStaticMarkup(createElement(exports.PsnAccountControls, { closeAccountDialog: () => { closed = true; }, restoreLauncher: () => undefined }));
+  };
+  render();
+  assert.ok(handlers.has("psnManualSignIn"));
+  handlers.get("psnManualSignIn")!();
+  render();
+  handlers.get("psnManualOpenSony")!();
+  assert.equal(closed, true);
+  assert.deepEqual(opened, []);
+  frames.shift()!(0);
+  assert.deepEqual(opened, ["https://store.playstation.com/"]);
+  assert.match(render(true), /type="password"/u);
+  handlers.get("psnManualOpenToken")!();
+  assert.equal(closed, true);
+  frames.shift()!(0);
+  assert.deepEqual(opened, ["https://store.playstation.com/", "https://ca.account.sony.com/api/v1/ssocookie"]);
+  currentViewer = anotherViewer;
+  assert.doesNotMatch(render(true), /type="password"/u);
 });

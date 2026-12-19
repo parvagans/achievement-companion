@@ -41,7 +41,7 @@ export function NativeRaSetProgressHeroContent({ platform, logo, renderMastery, 
   const mastered = !props.setsPending && groups.every(({ model, projection }) => model.nTotal > 0 && model.nAchieved === model.nTotal
     && (projection.mode === "hardcore" || (projection.achievements.length === model.nTotal
       && projection.achievements.every(row => isRetroAchievementsUnlockedInMode(row, "hardcore")))));
-  return <NativeRaAchievementHeroContent {...props} platform={platform} setFilter={setFilter} compactLatest logo={logo}
+  return <NativeRaAchievementHeroContent {...props} platform={platform} setFilter={setFilter} logo={logo}
     extraMetrics={<>
       {selected && <span className={`ac-${platform}-hero-scope`} title={selected.name}>{selected.name}</span>}
       {pointsAvailable && total > 0 && <span className={`ac-${platform}-hero-points`}>

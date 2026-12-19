@@ -8,7 +8,6 @@ import { NativeAchievementListArtwork } from "./decky-native-achievement-list-ar
 import { nativeRaPinSetter } from "./decky-native-achievement-navigation-node";
 import type { NativeRetroAchievementsProjection } from "./decky-native-retroachievements-projection";
 import type { NativeRaAchievementSet } from "./decky-native-ra-achievement-sets";
-import { DECKY_VIEWPORT_DIAGNOSTICS } from "./decky-viewport-diagnostics-build";
 import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
 import type { NativeSteamAchievements } from "./decky-native-steam-achievement-types";
 import { isNativeSteamAchievementQueryKey, readNativeSteamAchievementProgress, readNativeSteamAchievementSchema,
@@ -53,9 +52,8 @@ function appendNativeHeader(panel: Element, surface: "my-achievements" | "in-gam
   const { appid, targetsteamid, headerContent } = panel.props;
   const header = typeof appid === "number" && typeof targetsteamid === "string"
     ? renderHeader?.(appid, targetsteamid) : undefined;
-  const diagnostic = DECKY_VIEWPORT_DIAGNOSTICS && typeof appid === "number"
-    ? <DeckyViewportReadout surface={surface} /> : undefined;
   if (typeof appid !== "number") return panel;
+  const diagnostic = <DeckyViewportReadout key={appid} surface={surface} />;
   const artwork = <NativeAchievementListArtwork key={`${appid}:${targetsteamid}`} appId={appid} isShortcut={isShortcut}
     overlay={surface === "in-game-overlay"} subscribe={subscribe} />;
   return cloneElement(panel, {

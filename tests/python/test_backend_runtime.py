@@ -682,6 +682,26 @@ class BackendRuntimeTests(unittest.TestCase):
       self.assertNotIn("must-not-appear", log_text)
       self.assertTrue((module.LOGS_PATH / "achievement-companion.log.1").is_file())
 
+  def test_psn_network_diagnostic_route_invokes_probe_and_writes_sanitized_log(self) -> None:
+    with tempfile.TemporaryDirectory() as temp_dir:
+      root = Path(temp_dir)
+      module = load_main_module(root / "settings", root / "logs")
+      module.LOGS_PATH.mkdir(parents=True)
+      plugin = module.Plugin()
+      with patch.object(module, "probe_psn_browser_network", return_value=[
+        {"stage": "psn-network-probe", "outcome": "http-response", "site": "sony-sign-in",
+         "httpStatus": 200, "durationMs": 16, "url": "https://my.account.sony.com/?state=private"}
+      ]) as probe:
+        asyncio.run(plugin.run_psn_browser_network_diagnostic())
+        asyncio.run(plugin.run_psn_browser_network_diagnostic())
+        probe.assert_called_once_with()
+      path = module.LOGS_PATH / "psn-native-diagnostics.jsonl"
+      rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+      self.assertEqual([row["outcome"] for row in rows], ["started", "http-response"])
+      self.assertEqual(rows[1]["httpStatus"], 200)
+      self.assertNotIn("url", rows[1])
+
+
   def test_backend_diagnostic_event_redacts_secret_like_fields_and_urls(self) -> None:
     with tempfile.TemporaryDirectory() as temp_dir:
       original_logger = FAKE_DECKY.logger

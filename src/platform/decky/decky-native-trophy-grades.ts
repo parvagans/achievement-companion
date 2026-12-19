@@ -134,7 +134,7 @@ export function observeNativeTrophyGrades(
 ): () => void {
   const owner = document.defaultView;
   if (owner === null || root === null) return () => undefined;
-  const mounted = new Map<HTMLElement, HTMLImageElement>();
+  const mounted = new Map<HTMLElement, { readonly card: HTMLElement; readonly icon: HTMLImageElement }>();
   const progressByRow = new Map<HTMLElement, {
     readonly element: HTMLSpanElement; readonly fraction: number; readonly label: string;
     readonly name: string; readonly earned: boolean; readonly count: string | undefined;
@@ -144,11 +144,17 @@ export function observeNativeTrophyGrades(
   let style: HTMLStyleElement | undefined;
   let frame: number | undefined;
   let disposed = false;
+  let indexedSurface: Pick<TrophyGradeSurface, "isList" | "isPs5"> | undefined;
+  let fullPass = true;
+  const dirtyCards = new Set<HTMLElement>();
 
   function sync(): void {
     frame = undefined;
     if (disposed) return;
     const surface = getSurface();
+    let full = fullPass || surface?.isList !== indexedSurface?.isList || surface?.isPs5 !== indexedSurface?.isPs5;
+    fullPass = false;
+    indexedSurface = surface;
     const seen = new Set<HTMLElement>();
     const seenProgress = new Set<HTMLElement>();
     if (surface !== undefined) {
@@ -156,9 +162,12 @@ export function observeNativeTrophyGrades(
       if (indexedModel?.vecHighlight !== model.vecHighlight || indexedModel.vecAchievedHidden !== model.vecAchievedHidden
         || indexedModel.vecUnachieved !== model.vecUnachieved) {
         indexedModel = model;
+        full = true;
         rows = new Map([...model.vecHighlight, ...model.vecAchievedHidden, ...model.vecUnachieved].map(row => [row.strID, row]));
       }
-      for (const card of root.querySelectorAll<HTMLElement>(isList ? NATIVE_LIST_ROWS : NATIVE_DESCRIPTIONS)) {
+      const cards = full ? root.querySelectorAll<HTMLElement>(isList ? NATIVE_LIST_ROWS : NATIVE_DESCRIPTIONS) : Array.from(dirtyCards);
+      for (const card of cards) {
+        if (!card.isConnected || !full && !card.matches(NATIVE_LIST_ROWS)) continue;
         const id = nativeAchievementId(card);
         const row = id === undefined ? undefined : rows.get(id);
         const grade = row?.trophyGrade;
@@ -192,7 +201,7 @@ export function observeNativeTrophyGrades(
           }
         }
         const descriptor = nativeTrophyGradeIcon(grade);
-        const previous = mounted.get(host);
+        const previous = mounted.get(host)?.icon;
         if (previous?.parentElement === host && previous.dataset["acTrophyGrade"] === grade && previous.alt === descriptor.alt) continue;
         previous?.remove();
         const icon = document.createElement("img");
@@ -202,20 +211,21 @@ export function observeNativeTrophyGrades(
         icon.dataset["acTrophyGrade"] = grade;
         Object.assign(icon.style, nativeTrophyGradeIconStyle);
         host.prepend(icon);
-        mounted.set(host, icon);
+        mounted.set(host, { card, icon });
       }
     }
-    mounted.forEach((icon, host) => {
-      if (seen.has(host) && host.isConnected) return;
+    mounted.forEach(({ card, icon }, host) => {
+      if (host.isConnected && (!full && !dirtyCards.has(card) || seen.has(host))) return;
       icon.remove();
       mounted.delete(host);
     });
     progressByRow.forEach(({ element }, card) => {
-      if (seenProgress.has(card) && card.isConnected) return;
+      if (card.isConnected && (!full && !dirtyCards.has(card) || seenProgress.has(card))) return;
       element.remove();
       card.removeAttribute(progressRow);
       progressByRow.delete(card);
     });
+    dirtyCards.clear();
     if (progressByRow.size === 0) {
       style?.remove();
       style = undefined;
@@ -226,28 +236,56 @@ export function observeNativeTrophyGrades(
     if (!disposed && frame === undefined) frame = owner.requestAnimationFrame(sync);
   };
 
+  const scheduleFull = (): void => {
+    fullPass = true;
+    schedule();
+  };
+  const ownDecoration = `[data-ac-trophy-grade], ${decoration}`;
+  const affectedCards = (node: Node, includeDescendants = false): void => {
+    const element = node.nodeType === 1 ? node as Element : node.parentElement;
+    for (let card = element?.closest<HTMLElement>(NATIVE_LIST_ROWS); card != null && root.contains(card);
+      card = card.parentElement?.closest<HTMLElement>(NATIVE_LIST_ROWS)) dirtyCards.add(card);
+    if (includeDescendants && node.nodeType === 1 && element?.firstElementChild != null) {
+      for (const card of element.querySelectorAll<HTMLElement>(NATIVE_LIST_ROWS)) dirtyCards.add(card);
+    }
+  };
   const Observer = (owner as Window & typeof globalThis).MutationObserver;
   const observer = new Observer(records => {
-    const ownDecoration = `[data-ac-trophy-grade], ${decoration}`;
-    if (records.some(record => {
+    for (const record of records) {
       const target = record.target.nodeType === 1 ? record.target as Element : record.target.parentElement;
-      if (target?.closest(ownDecoration) != null) return false;
-      return record.type !== "childList" || record.removedNodes.length > 0 || ![...record.addedNodes].every(node =>
-        node.nodeType === 1 && (node as Element).matches(ownDecoration),
-      );
-    })) schedule();
+      if (target?.closest(ownDecoration) != null) continue;
+      if (record.type === "childList" && record.removedNodes.length === 0 && [...record.addedNodes]
+        .every(node => node.nodeType === 1 && (node as Element).matches(ownDecoration))) continue;
+      if (indexedSurface?.isList !== true) {
+        scheduleFull();
+        return;
+      }
+      if (record.type === "attributes" && record.attributeName === "data-tableindex") dirtyCards.add(record.target as HTMLElement);
+      affectedCards(record.target);
+      for (const node of record.addedNodes) affectedCards(node, true);
+      for (const node of record.removedNodes) {
+        if (node.nodeType !== 1) continue;
+        // A removed subtree can contain a row which no longer has a path to the root.
+        const removed = node as Element;
+        if (removed.matches(NATIVE_LIST_ROWS) || removed.firstElementChild !== null && removed.querySelector(NATIVE_LIST_ROWS) !== null) {
+          schedule();
+        }
+      }
+    }
+    if (dirtyCards.size > 0) schedule();
   });
-  observer.observe(root, { childList: true, subtree: true, characterData: true });
-  const unsubscribe = subscribe?.(schedule);
-  const unsubscribeSettings = subscribeDeckySettings(schedule);
-  schedule();
+  observer.observe(root, { childList: true, subtree: true, characterData: true,
+    attributes: true, attributeFilter: ["data-tableindex", "src"] });
+  const unsubscribe = subscribe?.(scheduleFull);
+  const unsubscribeSettings = subscribeDeckySettings(scheduleFull);
+  scheduleFull();
   return () => {
     disposed = true;
     unsubscribe?.();
     unsubscribeSettings();
     observer.disconnect();
     if (frame !== undefined) owner.cancelAnimationFrame(frame);
-    mounted.forEach(icon => icon.remove());
+    mounted.forEach(({ icon }) => icon.remove());
     mounted.clear();
     progressByRow.forEach(({ element }, card) => {
       element.remove();

@@ -17,7 +17,9 @@ export function findNativeConsoleAchievementPane(anchor: HTMLElement): HTMLEleme
   return undefined;
 }
 
-export function attachNativeConsoleAchievementPage(anchor: HTMLElement, platform: ConsoleAchievementStyle, overlayScope?: HTMLElement): (() => void) | undefined {
+export function attachNativeConsoleAchievementPage(anchor: HTMLElement, platform: ConsoleAchievementStyle,
+  overlayScope?: HTMLElement, layoutPane?: HTMLElement,
+): (() => void) | undefined {
   const { defaultView } = anchor.ownerDocument;
   if (defaultView === null || !anchor.isConnected) return;
   const attach = (scope: HTMLElement) => {
@@ -27,12 +29,9 @@ export function attachNativeConsoleAchievementPage(anchor: HTMLElement, platform
     const previousLayer = frame === undefined ? null : scope.parentElement?.previousElementSibling;
     const nativeBackdrop = previousLayer != null && previousLayer === frame?.firstElementChild
       && defaultView.getComputedStyle(previousLayer).position === "absolute" ? previousLayer : undefined;
-    owners.set(scope, anchor);
-    scope.setAttribute(NATIVE_CONSOLE_ACHIEVEMENT_PAGE, platform);
     let stopMeasuring: (() => void) | undefined;
     if (frame !== undefined) {
       owners.set(frame, anchor);
-      frame.setAttribute(frameMarker, platform);
       const steamUi = frame.closest(".BasicUI");
       if (steamUi !== null) {
         // The current library frame can already start below Steam's header.
@@ -47,11 +46,15 @@ export function attachNativeConsoleAchievementPage(anchor: HTMLElement, platform
           const value = `${Math.max(0, Number.parseFloat(height) - Math.max(0, top))}px`;
           if (frame.style.getPropertyValue(headerClearance) !== value) frame.style.setProperty(headerClearance, value);
         };
+        // Read Steam's native geometry before AC's markers invalidate layout.
         measure();
         defaultView.addEventListener("resize", measure);
         stopMeasuring = () => defaultView.removeEventListener("resize", measure);
       }
+      frame.setAttribute(frameMarker, platform);
     }
+    owners.set(scope, anchor);
+    scope.setAttribute(NATIVE_CONSOLE_ACHIEVEMENT_PAGE, platform);
     if (nativeBackdrop !== undefined) {
       owners.set(nativeBackdrop, anchor);
       nativeBackdrop.setAttribute(nativeBackdropMarker, "");
@@ -76,7 +79,7 @@ export function attachNativeConsoleAchievementPage(anchor: HTMLElement, platform
     };
   };
   if (overlayScope !== undefined) return overlayScope.contains(anchor) ? attach(overlayScope) : undefined;
-  const pane = findNativeConsoleAchievementPane(anchor);
+  const pane = layoutPane ?? findNativeConsoleAchievementPane(anchor);
   return pane === undefined ? undefined : attach(pane);
 }
 

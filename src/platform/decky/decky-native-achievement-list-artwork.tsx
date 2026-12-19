@@ -1,5 +1,8 @@
+import { DECKY_PSN_NATIVE_DIAGNOSTICS } from "./decky-psn-native-diagnostics-build";
+import { observePsnNativeAchievementLoad } from "./decky-psn-native-diagnostics";
 import { getNativeSteamAchievementArtworkSources } from "../../providers/steam/artwork";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { isSupportCaptureActive, subscribeSupportDiagnostics } from "./decky-support-diagnostics";
 import { findNativeConsoleAchievementPane } from "./decky-native-console-achievement-backdrop";
 import { readNativeOverlayAchievementLayout } from "./decky-native-achievement-hero-host";
 import { observeChangedNativeAchievementRows } from "./decky-native-achievement-row-observer";
@@ -176,12 +179,34 @@ export function NativeAchievementListArtwork({ appId, isShortcut, overlay, subsc
   readonly subscribe: (listener: () => void) => () => void;
 }): JSX.Element {
   const anchor = useRef<HTMLSpanElement>(null);
+  const capturing = useSyncExternalStore(subscribeSupportDiagnostics, isSupportCaptureActive, isSupportCaptureActive);
   useLayoutEffect(() => {
     const element = anchor.current;
     if (element === null) return;
     const pane = (overlay ? readNativeOverlayAchievementLayout(element)?.pane : undefined)
       ?? findNativeConsoleAchievementPane(element);
-    if (pane !== undefined) return observeNativeAchievementArtwork(pane, appId, isShortcut, subscribe);
+    if (pane === undefined) return;
+    return observeNativeAchievementArtwork(pane, appId, isShortcut, subscribe);
   }, [appId, isShortcut, overlay, subscribe]);
+  useLayoutEffect(() => {
+    const element = anchor.current;
+    if (element === null || (!capturing && !DECKY_PSN_NATIVE_DIAGNOSTICS)) return;
+    const readPane = () => overlay ? readNativeOverlayAchievementLayout(element)?.pane : findNativeConsoleAchievementPane(element);
+    const pane = readPane();
+    if (pane !== undefined) return observePsnNativeAchievementLoad(pane, appId, overlay);
+    // Steam may mount the header before adding the scroll pane.
+    const host = element.parentElement?.parentElement?.parentElement;
+    const owner = element.ownerDocument.defaultView;
+    if (host == null || owner === null) return;
+    let cleanup: (() => void) | undefined;
+    const observer = new owner.MutationObserver(() => {
+      const current = readPane();
+      if (current === undefined) return;
+      observer.disconnect();
+      cleanup = observePsnNativeAchievementLoad(current, appId, overlay);
+    });
+    observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
+    return () => { observer.disconnect(); cleanup?.(); };
+  }, [appId, capturing, overlay]);
   return <><span ref={anchor} data-ac-native-list-artwork-anchor="" hidden /><style>{artworkCss}</style></>;
 }

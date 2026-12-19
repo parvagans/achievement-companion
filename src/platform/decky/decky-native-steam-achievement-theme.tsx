@@ -4,7 +4,7 @@ import globalStatsGlobe from "./assets/globe.svg";
 import unlockedLock from "./assets/unlocked-lock.svg";
 import steamLogo from "./assets/steam.svg";
 import { NativeAchievementUnlockTime } from "./decky-native-achievement-dates";
-import { getSteamLibraryHeroArtworkUrl } from "./decky-steam-game-artwork";
+import { getSteamAchievementHeroBackdropSources, type SteamAchievementHeroArtworkSource } from "./decky-steam-game-artwork";
 import {
   AttachedNativeAchievementHero, NATIVE_ACHIEVEMENT_HERO_CSS, NativeAchievementHero, NativeAchievementHeroLatest,
   NativeAchievementHeroPlaytime, type NativeAchievementHeroSteamDetails, type NativeAchievementHeroView,
@@ -13,7 +13,8 @@ import { NATIVE_ACHIEVEMENT_HERO_HOST_CSS, type NativeAchievementHeroSurface } f
 import { NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS } from "./decky-native-console-achievement-backdrop";
 import { createNativeConsoleStylePreference } from "./decky-native-console-style-preference";
 import type { RenderNativeAchievementToggle } from "./decky-native-ra-achievement-pinning";
-import { isNativeSteamAchievementQueryKey, readNativeSteamAchievementProgress, readNativeSteamAchievementSchema,
+import { isNativeSteamAchievementQueryKey, observeLateNativeSteamAchievementQueryClient,
+  readNativeSteamAchievementProgress, readNativeSteamAchievementSchema,
   type NativeSteamAchievementProgressSource } from "./decky-native-steam-achievement-queries";
 import { NATIVE_STEAM_ROW_PROGRESS_CSS, observeNativeSteamRowProgress } from "./decky-native-steam-achievement-row-progress";
 import { formatNativeSteamNumber, formatNativeSteamPercent, nativeSteamText as t, readNativeSteamLocale } from "./native-localization";
@@ -86,21 +87,6 @@ ${compactHero} { padding: .34em .68em .42em; }
 ${compactHero} .ac-native-hero-body { margin-block-start: .2em; }
 ${compactHero} .ac-native-hero-title { font-size: 1.31em; }
 ${compactHero} .ac-native-hero-art { width: 3em; height: 3em; }
-${compactHero} > .ac-native-hero-latest {
-  display: flex; flex-wrap: wrap; align-items: center; gap: .12em .5em;
-  margin-block-start: .36em; padding-block: .16em;
-}
-${compactHero} .ac-native-hero-latest-content { flex: 1 1 12em; margin: 0; gap: .4em; }
-${compactHero} .ac-native-hero-latest-content img { width: 1.4em; height: 1.4em; }
-${compactHero} .ac-native-hero-latest-content > div {
-  display: flex; flex: 1; align-items: baseline; gap: .48em; min-width: 0;
-}
-${compactHero} .ac-native-hero-latest-content br { display: none; }
-${compactHero} .ac-native-hero-latest-content strong {
-  flex: 0 1 auto; min-width: 0; font-size: .86em;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-${compactHero} .ac-native-hero-latest-content time { flex: none; }
 ${compactOverlay} > :last-child { row-gap: 5px; }
 ${overlayHero} { padding-block: .24em .32em; }
 ${overlayHero} .ac-native-hero-body { gap: .55em; }
@@ -111,11 +97,6 @@ ${overlayHero} .ac-native-hero-main {
 ${overlayHero} .ac-native-hero-title { font-size: 1.17em; min-inline-size: 0; }
 ${overlayHero} .ac-native-hero-metadata { margin-block-start: 0; }
 ${overlayHero} .ac-native-hero-progress { flex: 1 1 100%; margin-block-start: .02em; }
-${overlayHero} > .ac-native-hero-latest {
-  margin-block-start: .22em; padding: .16em 0 0;
-  border-block-start: 1px solid #99c5df35; border-radius: 0; background: none;
-}
-${overlayHero} .ac-native-hero-latest-content img { width: 1.25em; height: 1.25em; }
 `;
 
 const style = [NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS, NATIVE_ACHIEVEMENT_HERO_HOST_CSS, NATIVE_ACHIEVEMENT_HERO_CSS,
@@ -171,18 +152,21 @@ export function readNativeSteamHeroProgress(appId: number, schema: SteamSchema |
 
 type SteamHeroProgress = NonNullable<ReturnType<typeof readNativeSteamHeroProgress>>;
 
-type SubscribeSteamArtwork = (appId: number, onChange: (sources: readonly string[]) => void) => () => void;
+type SubscribeSteamArtwork = (appId: number, onChange: (sources: readonly SteamAchievementHeroArtworkSource[]) => void) => () => void;
 
-function SteamAchievementBackdropImage({ sources }: { readonly sources: readonly string[] }): ReactElement | null {
+function SteamAchievementBackdropImage({ sources }: { readonly sources: readonly SteamAchievementHeroArtworkSource[] }): ReactElement | null {
   const [index, setIndex] = useState(0);
   const [readySource, setReadySource] = useState<string>();
-  const src = sources[index];
-  return src === undefined ? null : <div className="ac-steam-achievement-title-art" aria-hidden="true" hidden={readySource !== src}>
-    <img key={src} src={src} alt="" decoding="async"
+  const source = sources[index];
+  if (source === undefined) return null;
+  const { url, custom } = source;
+  return <div className="ac-steam-achievement-title-art" aria-hidden="true" hidden={readySource !== url}>
+    <img key={url} src={url} alt="" decoding="async"
       onError={() => setIndex(index + 1)}
       onLoad={({ currentTarget }) => {
-        if (currentTarget.naturalWidth >= 850 && currentTarget.naturalWidth > currentTarget.naturalHeight * 1.65) setReadySource(src);
-        else setIndex(index + 1);
+        if (currentTarget.naturalWidth >= 850 && (custom || currentTarget.naturalWidth > currentTarget.naturalHeight * 1.65)) {
+          setReadySource(url);
+        } else setIndex(index + 1);
       }} />
   </div>;
 }
@@ -191,15 +175,12 @@ function SteamAchievementBackdrop({ appId, subscribe }: {
   readonly appId: number;
   readonly subscribe: SubscribeSteamArtwork;
 }): ReactElement {
-  const [nativeSources, setNativeSources] = useState<readonly string[]>([]);
-  useEffect(() => subscribe(appId, sources => setNativeSources(previous =>
-    previous.length === sources.length && previous.every((url, index) => url === sources[index]) ? previous : sources,
+  const [sources, setSources] = useState(() => getSteamAchievementHeroBackdropSources(appId));
+  useEffect(() => subscribe(appId, next => setSources(previous =>
+    previous.length === next.length && previous.every(({ url, custom }, index) =>
+      url === next[index]?.url && custom === next[index]?.custom) ? previous : next,
   )), [appId, subscribe]);
-  const sources = Array.from(new Set([
-    ...nativeSources,
-    getSteamLibraryHeroArtworkUrl(appId),
-  ])).filter((url): url is string => url !== undefined);
-  return <SteamAchievementBackdropImage key={sources.join("\n")} sources={sources} />;
+  return <SteamAchievementBackdropImage key={sources.map(({ url, custom }) => `${custom}:${url}`).join("\n")} sources={sources} />;
 }
 
 function SteamAchievementRowProgress({ pane }: { readonly pane: HTMLElement }): null {
@@ -225,21 +206,27 @@ export function SteamAchievementHeroContent({ host, layout, hardware, appId, pro
       progress={{ earned, total, label: t("steamAchievementProgress", { earned: formatNativeSteamNumber(earned, locale),
         total: formatNativeSteamNumber(total, locale) }, locale), percent: formatNativeSteamPercent(earned / total, locale) }}
       metadata={steamDetails.totalMinutes !== undefined && <NativeAchievementHeroPlaytime {...steamDetails} />}
-      metrics={null} latest={latestCard} compactLatest={latestCard}
+      metrics={null} latest={latestCard}
       decoration={<SteamAchievementBackdrop key={appId} appId={appId} subscribe={subscribeArtwork} />}
     />
   </>;
 }
 
-export function NativeSteamGameAchievementStyle({ appId, viewer, client, steamDetails, surface, subscribeArtwork }: {
+export function NativeSteamGameAchievementStyle({ appId, viewer, client: initialClient, discoverClient, steamDetails, surface, subscribeArtwork }: {
   readonly appId: number;
   readonly viewer: string;
   readonly client: NativeSteamAchievementProgressSource | undefined;
+  readonly discoverClient: () => NativeSteamAchievementProgressSource | undefined;
   readonly steamDetails: NativeAchievementHeroSteamDetails;
   readonly surface: NativeAchievementHeroSurface;
   readonly subscribeArtwork: SubscribeSteamArtwork;
 }): ReactElement | null {
   const enabled = useSyncExternalStore(preference.subscribe, preference.read, preference.read);
+  const [discoveredClient, setDiscoveredClient] = useState<NativeSteamAchievementProgressSource>();
+  const client = initialClient ?? discoveredClient;
+  useEffect(() => enabled && client === undefined
+    ? observeLateNativeSteamAchievementQueryClient(discoverClient, setDiscoveredClient)
+    : undefined, [enabled, client, discoverClient]);
   const subscribe = useCallback((listener: () => void) => {
     if (!enabled || client === undefined) return () => undefined;
     return client.getQueryCache().subscribe(({ query }) => {
