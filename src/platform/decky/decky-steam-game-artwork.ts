@@ -45,6 +45,23 @@ export function getSteamLibraryHeroArtworkUrl(appId: number | undefined): string
     : undefined;
 }
 
+export interface SteamAchievementHeroArtworkSource {
+  readonly url: string;
+  readonly custom: boolean;
+}
+
+export function getSteamAchievementHeroBackdropSources(
+  appId: number, custom: readonly string[] = [], library: readonly (string | undefined)[] = [],
+): readonly SteamAchievementHeroArtworkSource[] {
+  const sources = new Map<string, SteamAchievementHeroArtworkSource>();
+  for (const [urls, isCustom] of [[custom, true], [[...library, getSteamLibraryHeroArtworkUrl(appId)], false]] as const) {
+    for (const url of urls) {
+      if (typeof url === "string" && url.trim() && !sources.has(url)) sources.set(url, { url, custom: isCustom });
+    }
+  }
+  return [...sources.values()];
+}
+
 export function getSteamHeroArtworkSources(
   game: Pick<NormalizedGame, "appid" | "coverImageUrl" | "boxArtImageUrl">,
   options: { readonly storeHeaderUrl?: string; readonly steamHuntersBannerUrl?: string } = {},

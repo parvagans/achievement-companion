@@ -65,19 +65,20 @@ test("Quick Access shows toast and language settings in separate native popup ta
   let active: string | undefined;
   const { PluginSettingsModalContent } = await components("decky-plugin-settings-modal.tsx", ["pluginSettingsTabs", "PluginSettingsModalContent"], {
     createElement, Fragment, t: nativeSteamText, useDeckySettings: () => settings,
+    useLayoutEffect: () => undefined, useRef: () => ({ current: null }),
     useState: (initial: string) => [active ?? initial, (id: string) => { active = id; }],
     DeckyModalTabs: "modal-tabs", DeckyModalScroll: "modal-scroll", PanelSection: "section",
     ThemeDropdown: "theme", NativeAchievementLayoutDropdown: "achievement-layout-dropdown", DeckyResetAppearanceButton: "reset",
-    GamePageBadgeSettingsFields: "badge", DeckyNotificationSettings: "toast-settings",
+    GamePageBadgeSettingsFields: "badge", DeckyNotificationSettings: "toast-settings", DeckyDiagnosticsSettings: "diagnostics-settings",
     NativeSteamLanguageDropdown: "language-dropdown",
   });
   const [tabs, theme] = PluginSettingsModalContent().props.children;
   assert.equal(tabs.props.active, "theme");
-  assert.deepEqual(tabs.props.tabs.map(({ label }: { label: string }) => label), ["Theme", "Game Badge", "Notifications", "Language"]);
+  assert.deepEqual(tabs.props.tabs.map(({ label }: { label: string }) => label), ["Theme", "Game Badge", "Notifications", "Language", "Diagnostics"]);
   assert.equal(theme.key, "theme");
 
   const rows = () => PluginSettingsModalContent().props.children[1].props.children.props.children.filter(Boolean);
-  tabs.props.onSelect("notifications");
+  tabs.props.onFocusTab("notifications");
   const [toast] = rows();
   assert.equal(rows().length, 1);
   assert.equal(toast.type, "toast-settings");
@@ -88,6 +89,27 @@ test("Quick Access shows toast and language settings in separate native popup ta
   assert.equal(language.type, "language-dropdown");
   assert.equal(language.props.value, "pl");
   assert.equal(language.props.native, true);
+
+  tabs.props.onFocusTab("diagnostics");
+  const [diagnosticsTabs, diagnostics] = PluginSettingsModalContent().props.children;
+  assert.equal(diagnosticsTabs.props.active, "diagnostics");
+  assert.equal(diagnostics.key, "diagnostics");
+  assert.deepEqual(rows().map((row: ReturnType<typeof createElement>) => row.type), ["diagnostics-settings"]);
+});
+
+test("Diagnostics keeps only the supported OS and Steam version fields", async () => {
+  const { readSteamVersions } = await components("decky-diagnostics-settings.tsx", ["versionString", "readSteamVersions"], {});
+  const runtime = {
+    SteamClient: { System: { GetSystemInfo: async () => ({
+      sOSName: "SteamOS Holo", sOSVersionId: "3.7.20", sOSBuildId: "20260301.1", nSteamVersion: 1770065420,
+      deviceId: "private-device-id", hostname: "private-hostname",
+    }) } },
+  };
+  assert.deepEqual(await readSteamVersions(runtime), { steamOS: "3.7.20 · 20260301.1", steam: "1770065420" });
+  assert.deepEqual(await readSteamVersions({ SteamClient: { System: { GetSystemInfo: () => ({
+    sOSName: "Other Linux", sOSVersionId: "281.5", nSteamVersion: "/private/path",
+  }) } } }), {});
+  assert.deepEqual(await readSteamVersions({ SteamClient: { System: {} } }), {});
 });
 
 test("notification settings open on Steam and switch to the existing native emulator controls", async () => {

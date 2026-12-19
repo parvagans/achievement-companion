@@ -68,5 +68,42 @@ class BackendDiagnosticsTests(unittest.TestCase):
     })
 
 
+  def test_psn_native_diagnostics_only_accept_known_vocabulary_and_measurements(self) -> None:
+    result = diagnostics.sanitize_psn_native_diagnostic({
+      "stage": "psn-request",
+      "outcome": "ok",
+      "operation": "search",
+      "appId": 2**31 + 1,
+      "surface": "library",
+      "durationMs": 12.9,
+      "count": 10**400,
+      "flags": True,
+      "platform": "TOKEN",
+      "viewer": "76561198000000000",
+      "query": "Game title",
+      "launchOptions": "/home/deck/private",
+      "token": "secret",
+    })
+    self.assertEqual(result, {"stage": "psn-request", "outcome": "ok", "operation": "search",
+                              "surface": "library", "appId": 2**31 + 1, "durationMs": 12})
+    self.assertIsNone(diagnostics.sanitize_psn_native_diagnostic({"stage": "psn-request", "outcome": "private text"}))
+    self.assertIsNone(diagnostics.sanitize_psn_native_diagnostic({"stage": ["psn-request"], "outcome": "ok"}))
+
+
+  def test_psn_browser_trace_keeps_only_the_host_class_and_error_number(self) -> None:
+    result = diagnostics.sanitize_psn_native_diagnostic({
+      "stage": "psn-browser",
+      "outcome": "navigation-error",
+      "site": "sony-sign-in",
+      "errorCode": -118,
+      "surface": "qam",
+      "durationMs": 20000,
+      "url": "https://my.account.sony.com/?code=private",
+      "state": "private",
+    })
+    self.assertEqual(result, {"stage": "psn-browser", "outcome": "navigation-error", "site": "sony-sign-in",
+                              "errorCode": -118, "surface": "qam", "durationMs": 20000})
+
+
 if __name__ == "__main__":
   unittest.main()

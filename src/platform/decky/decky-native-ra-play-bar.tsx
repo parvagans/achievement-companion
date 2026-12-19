@@ -1,3 +1,4 @@
+import { tracePsnNativeDiagnostic } from "./decky-psn-native-diagnostics";
 import { nativeSteamText as t } from "./native-localization";
 import { afterPatch, createModuleMapping, findModuleExport, playSectionClasses, type Patch } from "@decky/ui";
 import { cloneElement, isValidElement, useLayoutEffect, useRef, type ComponentType, type HTMLAttributes, type ReactElement, type ReactNode, type RefAttributes } from "react";
@@ -244,37 +245,50 @@ export function installNativeRaPlayBarAchievementAction(
   const patch = afterPatch(playBar, "render", ([props], rendered: ReactNode) => {
     const appId = props.overview?.appid;
     const detailsAppId = props.details?.unAppID;
-    if (appId === undefined || (detailsAppId !== undefined && detailsAppId !== appId)
-      || !isValidElement(rendered) || typeof rendered.type === "string" || typeof rendered.type === "symbol") return rendered;
+    if (appId === undefined || (!modern && detailsAppId !== undefined && detailsAppId !== appId)) return rendered;
+    // PSN verifies the current shortcut from the route and matching app details independently of stale Play bar props.
+    const showPsnMatch = readPsnMatch?.(appId) !== undefined;
+    const tracePlacement = (outcome: string) => {
+      if (showPsnMatch) tracePsnNativeDiagnostic("play-bar", outcome, { appId, surface: "play-bar" }, true);
+    };
+    if (!isValidElement(rendered) || typeof rendered.type === "string" || typeof rendered.type === "symbol") {
+      tracePlacement("renderer-unsupported");
+      return rendered;
+    }
     const detailsMatch = detailsAppId === appId;
     const showAchievements = detailsMatch && isEligible(appId) && !hasAchievementControl(rendered);
     const showDiscMatch = detailsMatch && canMatchDisc?.(appId) === true;
-    // The PSN callback already verifies the current shortcut and its PlayStation link or launch target.
-    const showPsnMatch = readPsnMatch?.(appId) !== undefined;
     const showXboxMatch = detailsMatch && readXboxMatch?.(appId) !== undefined;
     if (!showAchievements && !showDiscMatch && !showPsnMatch && !showXboxMatch) return rendered;
     const NativeButton = rendered.type as NativeButtonComponent;
 
-    if (modern) return mapNativeChildren(rendered, node => {
-      const nativeChildren = node.props["children"] as ReactNode;
-      if (node.type !== rendered.type) return node;
-      const children = Array.isArray(nativeChildren) ? nativeChildren : [nativeChildren];
-      const manageIndex = children.findIndex(child => isModernManageAction(child, appId));
-      if (manageIndex === -1) return node;
+    let psnActionPlaced = false;
+    const traceActionRow = () => tracePlacement(psnActionPlaced ? "action-injected" : "action-row-missing");
+    if (modern) {
+      const output = mapNativeChildren(rendered, node => {
+        const nativeChildren = node.props["children"] as ReactNode;
+        if (node.type !== rendered.type) return node;
+        const children = Array.isArray(nativeChildren) ? nativeChildren : [nativeChildren];
+        const manageIndex = children.findIndex(child => isModernManageAction(child, appId));
+        if (manageIndex === -1) return node;
+        psnActionPlaced = showPsnMatch;
 
-      const controlProps = { appId, NativeButton, buttonClass: modernButtonClass };
-      const injected = renderProviderActions(controlProps, { disc: showDiscMatch, psn: showPsnMatch, xbox: showXboxMatch });
-      // Keep Manage and the other native controls in their own React components.
-      const actions = [...children.slice(0, manageIndex), ...injected, ...children.slice(manageIndex)];
-      if (showAchievements) actions.unshift(<PlayBarAchievementButton key={SLOT_KEY} {...controlProps} />);
-      if (modernButtonClass === modernFallbackButtonClass) {
-        actions.push(<style key={modernFallbackButtonClass}>{modernFallbackButtonCss}</style>);
-      }
-      return cloneElement(node, { children: actions });
-    });
+        const controlProps = { appId, NativeButton, buttonClass: modernButtonClass };
+        const injected = renderProviderActions(controlProps, { disc: showDiscMatch, psn: showPsnMatch, xbox: showXboxMatch });
+        // Keep Manage and the other native controls in their own React components.
+        const actions = [...children.slice(0, manageIndex), ...injected, ...children.slice(manageIndex)];
+        if (showAchievements) actions.unshift(<PlayBarAchievementButton key={SLOT_KEY} {...controlProps} />);
+        if (modernButtonClass === modernFallbackButtonClass) {
+          actions.push(<style key={modernFallbackButtonClass}>{modernFallbackButtonCss}</style>);
+        }
+        return cloneElement(node, { children: actions });
+      });
+      traceActionRow();
+      return output;
+    }
 
     if (rowStyles === undefined || menuStyles === undefined) return rendered;
-    return mapNativeChildren(rendered, (node) => {
+    const output = mapNativeChildren(rendered, (node) => {
       const className = node.props["className"];
       if (typeof className !== "string" || !className.split(/\s+/u).includes(rowStyles.AppButtons)) return node;
       const nativeChildren = node.props["children"] as ReactNode;
@@ -297,6 +311,7 @@ export function installNativeRaPlayBarAchievementAction(
         <PlayBarAchievementButton key={SLOT_KEY} {...controlProps} />,
         <style key="ac-native-play-bar-achievements-dedupe">{keepOneAchievementControl}</style>,
       );
+      psnActionPlaced = showPsnMatch;
       if (injected.length === 0) return node;
 
       return cloneElement(node, { children: [
@@ -304,6 +319,8 @@ export function installNativeRaPlayBarAchievementAction(
         ...children,
       ] });
     });
+    traceActionRow();
+    return output;
   });
   const unpatch = patch.unpatch.bind(patch);
   patch.unpatch = () => {

@@ -161,7 +161,7 @@ export function PlayStationHeroContent({ platform, projection, steamDetails, hos
     progress={{ earned: model.nAchieved, total: model.nTotal, label: t("playStationTrophiesEarned", {
       earned: model.nAchieved, total: model.nTotal,
     }), percent }}
-    latest={latestCard} compactLatest={latestCard}
+    latest={latestCard}
     metrics={<ul className="ac-playstation-hero-grades">
       {grades.map(grade => {
         const icon = nativeTrophyGradeIcon(grade);

@@ -1,3 +1,5 @@
+import { findNativeConsoleAchievementPane } from "./decky-native-console-achievement-backdrop";
+
 const headerMarker = "data-ac-native-achievement-hero-replaced";
 const actionsMarker = "data-ac-native-achievement-hero-actions";
 export const NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS = "data-ac-native-hidden-achievement-controls";
@@ -40,6 +42,10 @@ function nativeAchievementHeaderSibling(anchor: HTMLElement): Element | null {
   return sibling?.hasAttribute(NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS) ? sibling.nextElementSibling : sibling;
 }
 
+function nativeOverlayAchievementIdentity(anchor: HTMLElement): Element | null {
+  return anchor.parentElement?.querySelector(":scope > [" + NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR + "]") ?? null;
+}
+
 /** Both Steam headers use named grid slots. The compact overlay omits the summary slot. */
 export function readNativeAchievementHeroHost(
   anchor: HTMLElement, pane: HTMLElement, surface: NativeAchievementHeroSurface = "library", preserveHeaderActions = false,
@@ -58,8 +64,7 @@ export function readNativeAchievementHeroHost(
     && header.firstElementChild?.querySelector("h1,[role='heading']")) {
     // The compact Steam header now shows a generic heading and the aggregate count.
     // Use the game identity supplied by the owning Steam overlay, not that heading.
-    const overlayTitle = anchor.parentElement?.querySelector(`:scope > [${NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR}]`)
-      ?.getAttribute(NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR)?.trim();
+    const overlayTitle = nativeOverlayAchievementIdentity(anchor)?.getAttribute(NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR)?.trim();
     if (overlayTitle) return { header, pane, title: overlayTitle, portrait: false, preservesActions };
   }
   if (header.children.length !== expectedSlots || capsule === undefined || !title
@@ -91,6 +96,69 @@ export function findNativeOverlayAchievementPane(control: HTMLElement): HTMLElem
   return undefined;
 }
 
+interface NativeAchievementHeroPane {
+  readonly pane: HTMLElement;
+  readonly overlayScope?: HTMLElement;
+}
+
+/** Wait for Steam to commit the surrounding layout before binding the header and list. */
+export function observeNativeAchievementHeroPane(
+  anchor: HTMLElement, surface: NativeAchievementHeroSurface, onReady: (layout: NativeAchievementHeroPane) => void,
+): () => void {
+  const { body, defaultView: owner } = anchor.ownerDocument;
+  if (owner === null) return () => undefined;
+  const read = (): NativeAchievementHeroPane | undefined => {
+    if (surface === "overlay") {
+      const layout = readNativeOverlayAchievementLayout(anchor);
+      return layout === undefined ? undefined : { pane: layout.pane, overlayScope: layout.scope };
+    }
+    const pane = findNativeConsoleAchievementPane(anchor);
+    return pane === undefined ? undefined : { pane };
+  };
+  const initial = read();
+  if (initial !== undefined) {
+    onReady(initial);
+    return () => undefined;
+  }
+
+  const options = { childList: true, attributes: true, attributeFilter: ["class", "style"] };
+  const observeCandidates = () => {
+    observer.disconnect();
+    if (surface === "overlay") {
+      const headerRegion = anchor.parentElement?.parentElement;
+      for (const candidate of [anchor.parentElement, headerRegion, headerRegion?.parentElement, headerRegion?.nextElementSibling]) {
+        if (candidate != null && candidate !== body) observer.observe(candidate, options);
+      }
+    } else {
+      for (let parent = anchor.parentElement; parent !== null && parent !== body; parent = parent.parentElement) {
+        observer.observe(parent, options);
+      }
+    }
+  };
+  const Observer = (owner as Window & typeof globalThis).MutationObserver;
+  const observer = new Observer(retry);
+  let frame: number | undefined;
+  function stop(): void {
+    observer.disconnect();
+    if (frame !== undefined) owner?.cancelAnimationFrame(frame);
+    frame = undefined;
+  }
+  function retry(): void {
+    const next = read();
+    if (next === undefined) observeCandidates();
+    else {
+      stop();
+      onReady(next);
+    }
+  }
+  observeCandidates();
+  frame = owner.requestAnimationFrame(() => {
+    frame = undefined;
+    retry();
+  });
+  return stop;
+}
+
 export function observeNativeAchievementHeroHost(
   anchor: HTMLElement,
   pane: HTMLElement,
@@ -103,6 +171,7 @@ export function observeNativeAchievementHeroHost(
   if (parent === null || owner === null) return () => undefined;
   let current: NativeAchievementHeroHost | undefined;
   let observedHeader: Element | null = null;
+  let observedIdentity: Element | null = null;
   const Observer = (owner as Window & typeof globalThis).MutationObserver;
   const headerObserver = new Observer(update);
   const parentObserver = new Observer(update);
@@ -115,10 +184,13 @@ export function observeNativeAchievementHeroHost(
 
   function update(): void {
     const header = nativeAchievementHeaderSibling(anchor);
-    if (header !== observedHeader) {
+    const identity = surface === "overlay" ? nativeOverlayAchievementIdentity(anchor) : null;
+    if (header !== observedHeader || identity !== observedIdentity) {
       headerObserver.disconnect();
       observedHeader?.removeEventListener("load", update, true);
       observedHeader = header;
+      observedIdentity = identity;
+      if (identity !== null) headerObserver.observe(identity, { attributeFilter: [NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR] });
       if (header !== null) {
         headerObserver.observe(header, { childList: true, subtree: true, characterData: true,
           attributes: true, attributeFilter: ["src", "srcset", "style", "role", "tabindex", "href"] });

@@ -3,6 +3,7 @@ import test from "node:test";
 import { createElement, useEffect, type ReactNode } from "react";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { getSteamAchievementHeroBackdropSources, getSteamLibraryHeroArtworkUrl } from "../src/platform/decky/decky-steam-game-artwork";
 import { getNativeSteamAchievementArtworkSources } from "../src/providers/steam/artwork";
 import { loadLocalComponent } from "./helpers/render-decky-component";
 
@@ -97,4 +98,22 @@ test("Steam uses the active game's icon cache before its CDN and rejects other g
   assert.deepEqual(getNativeSteamAchievementArtworkSources(appId, steamCdn), [steamCache + file, steamCdn]);
   assert.deepEqual(getNativeSteamAchievementArtworkSources(appId, `/clientassets/achievements/123/${file}`), []);
   assert.deepEqual(getNativeSteamAchievementArtworkSources(appId, `/clientassets/achievements/${appId}/nested/${file}`), []);
+});
+
+test("custom Steam library heroes take precedence over Steam artwork and stable CDN fallback", () => {
+  const localHero = "https://steamloopback.host/custom-image.jpg";
+  const secondLocalHero = "https://steamloopback.host/custom-image.png";
+  const currentHero = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1583230/art/library_hero.jpg";
+  const cdn = getSteamLibraryHeroArtworkUrl(appId);
+  assert.deepEqual(getSteamAchievementHeroBackdropSources(appId, [localHero, secondLocalHero], [localHero, currentHero, cdn]), [
+    { url: localHero, custom: true },
+    { url: secondLocalHero, custom: true },
+    { url: currentHero, custom: false },
+    { url: cdn, custom: false },
+  ]);
+  assert.deepEqual(getSteamAchievementHeroBackdropSources(appId, [], [undefined, "", currentHero]), [
+    { url: currentHero, custom: false },
+    { url: cdn, custom: false },
+  ]);
+  assert.deepEqual(getSteamAchievementHeroBackdropSources(appId), [{ url: cdn, custom: false }]);
 });

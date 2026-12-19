@@ -4,7 +4,7 @@ import { loadLocalComponent } from "./helpers/render-decky-component";
 import { observeNativeAchievementHeroLayout, resolveNativeAchievementHeroLayout } from "../src/platform/decky/decky-native-achievement-hero-layout";
 import {
   findNativeOverlayAchievementPane, NATIVE_ACHIEVEMENT_HERO_HOST_CSS, NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS,
-  NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR, observeNativeAchievementHeroHost, readNativeAchievementHeroHost,
+  NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR, observeNativeAchievementHeroHost, observeNativeAchievementHeroPane, readNativeAchievementHeroHost,
 } from "../src/platform/decky/decky-native-achievement-hero-host";
 import { NATIVE_CONSOLE_FOCUSED_ROW, NATIVE_CONSOLE_HIDDEN_RING } from "../src/platform/decky/decky-native-console-achievement-markers";
 import { observeNativeConsoleAchievementList, readNativePlayStationItem } from "../src/platform/decky/decky-native-playstation-list-style";
@@ -115,6 +115,7 @@ test("the native layout follows the available CSS size rather than the hardware 
   let disconnected = false;
   const callbacks = new Map<string, () => void>();
   const owner = {
+    innerWidth: 854, innerHeight: 534,
     ResizeObserver: class {
       constructor(update: () => void) { resize = update; }
       observe() {}
@@ -123,14 +124,21 @@ test("the native layout follows the available CSS size rather than the hardware 
     addEventListener: (type: string, handler: () => void) => callbacks.set(type, handler),
     removeEventListener: (type: string) => callbacks.delete(type),
   };
-  const pane = { clientWidth: 854, clientHeight: 470, scrollTop: 240, ownerDocument: { defaultView: owner } };
+  let paneWidth = 854;
+  let paneHeight = 470;
+  let paneReads = 0;
+  const pane = { get clientWidth() { paneReads++; return paneWidth; }, get clientHeight() { paneReads++; return paneHeight; },
+    scrollTop: 240, ownerDocument: { defaultView: owner } };
   const layouts: string[] = [];
   const stop = observeNativeAchievementHeroLayout(pane as unknown as HTMLElement, layout => layouts.push(layout));
   resize?.();
-  pane.clientWidth = 1280;
-  pane.clientHeight = 660;
+  assert.equal(paneReads, 0, "a handheld-sized CSS viewport can skip synchronous pane measurements");
+  owner.innerWidth = 1280;
+  owner.innerHeight = 720;
+  paneWidth = 1280;
+  paneHeight = 660;
   resize?.();
-  pane.clientHeight = 540;
+  paneHeight = 540;
   callbacks.get("resize")?.();
   assert.deepEqual(layouts, ["compact", "expanded", "compact"]);
   assert.equal(pane.scrollTop, 240);
@@ -212,6 +220,83 @@ test("the overlay resolves its achievement list from Hidden in either a scrollin
   assert.equal(findNativeOverlayAchievementPane(control), undefined);
 });
 
+test("a styled hero waits for the native library or overlay scroll pane to hydrate", () => {
+  for (const surface of ["library", "overlay"] as const) {
+    class Element {
+      childElementCount = 0;
+      parentElement: Element | null = null;
+      nextElementSibling: Element | null = null;
+      overflowY = "visible";
+      readonly isConnected = true;
+      readonly ownerDocument = ownerDocument;
+    }
+    const observed = new Set<Element>();
+    let onMutation: (() => void) | undefined;
+    let nextFrame: (() => void) | undefined;
+    const ownerDocument = {
+      body: null as Element | null,
+      defaultView: {
+        HTMLElement: Element,
+        getComputedStyle: (element: Element) => ({ overflowY: element.overflowY }),
+        MutationObserver: class {
+          constructor(callback: () => void) { onMutation = callback; }
+          observe(target: Element, options: MutationObserverInit) {
+            assert.equal(options.subtree, undefined);
+            observed.add(target);
+          }
+          disconnect() { observed.clear(); }
+        },
+        requestAnimationFrame: (callback: () => void) => { nextFrame = callback; return 1; },
+        cancelAnimationFrame: () => { nextFrame = undefined; },
+      },
+    };
+    ownerDocument.body = new Element();
+    const scope = new Element();
+    const header = new Element();
+    const wrapper = new Element();
+    const anchor = new Element();
+    const scrollPane = surface === "overlay" ? new Element() : scope;
+    scope.parentElement = ownerDocument.body;
+    scope.childElementCount = 1;
+    header.parentElement = scope;
+    wrapper.parentElement = header;
+    anchor.parentElement = wrapper;
+    const ready: object[] = [];
+    const start = () => observeNativeAchievementHeroPane(anchor as unknown as HTMLElement, surface, layout => ready.push(layout));
+
+    const cancel = start();
+    assert.equal(observed.has(scope), true);
+    assert.ok(nextFrame);
+    cancel();
+    assert.equal(observed.size, 0);
+    assert.equal(nextFrame, undefined);
+
+    const dispose = start();
+    if (surface === "overlay") {
+      // Steam can add the list sibling before assigning its scroll style.
+      scope.childElementCount = 2;
+      header.nextElementSibling = scrollPane;
+      scrollPane.parentElement = scope;
+      onMutation?.();
+      assert.equal(observed.has(scrollPane), true);
+    }
+    assert.equal(ready.length, 0);
+    scrollPane.overflowY = "auto";
+    onMutation?.();
+    assert.deepEqual(ready, [surface === "overlay" ? { pane: scrollPane, overlayScope: scope } : { pane: scope }]);
+    assert.equal(observed.size, 0);
+    assert.equal(nextFrame, undefined);
+    dispose();
+
+    // A native layout that was already ready does not need a discovery observer.
+    const stopWarm = start();
+    assert.equal(ready.length, 2);
+    assert.equal(observed.size, 0);
+    assert.equal(nextFrame, undefined);
+    stopWarm();
+  }
+});
+
 test("the current overlay uses the running game's identity when Steam shows a generic heading", () => {
   const header = {
     hasAttribute: () => false, matches: () => false, querySelector: () => null,
@@ -226,6 +311,50 @@ test("the current overlay uses the running game's identity when Steam shows a ge
   assert.equal(readNativeAchievementHeroHost(anchor, pane, "library", true), undefined);
   parent.querySelector = () => null;
   assert.equal(readNativeAchievementHeroHost(anchor, pane, "overlay", true), undefined);
+});
+
+test("the overlay adopts a late game title without waiting for Steam's generic header to change", () => {
+  let title = "";
+  const observers = new Map<object, { options: MutationObserverInit; update: () => void }>();
+  const attributes = new Set<string>();
+  const header = {
+    hasAttribute: () => false, matches: () => false, querySelector: () => null,
+    firstElementChild: { querySelector: () => ({ textContent: "Achievements" }) },
+    children: [{}, {}],
+    addEventListener() {}, removeEventListener() {},
+    setAttribute: (name: string) => attributes.add(name),
+    removeAttribute: (name: string) => attributes.delete(name),
+  };
+  const identity = { getAttribute: () => title };
+  const anchor = {
+    nextElementSibling: header,
+    parentElement: { querySelector: () => identity },
+    ownerDocument: { defaultView: { MutationObserver: class {
+      private readonly nodes = new Set<object>();
+      constructor(private readonly update: () => void) {}
+      observe(node: object, options: MutationObserverInit) {
+        this.nodes.add(node);
+        observers.set(node, { options, update: this.update });
+      }
+      disconnect() {
+        for (const node of this.nodes) observers.delete(node);
+        this.nodes.clear();
+      }
+    } } },
+  };
+  const changes: (string | undefined)[] = [];
+  const stop = observeNativeAchievementHeroHost(anchor as unknown as HTMLElement, {} as HTMLElement,
+    host => changes.push(host?.title), "overlay");
+  assert.deepEqual(changes, []);
+  assert.equal(attributes.size, 0);
+  assert.deepEqual(observers.get(identity)?.options.attributeFilter, [NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR]);
+  title = "Geometry Wars";
+  observers.get(identity)?.update();
+  assert.deepEqual(changes, ["Geometry Wars"]);
+  assert.equal(attributes.size, 1);
+  stop();
+  assert.equal(observers.size, 0);
+  assert.equal(attributes.size, 0);
 });
 
 test("the hidden achievement action can mount and unmount between the hero and Steam's header", () => {
@@ -251,7 +380,7 @@ test("the hidden achievement action can mount and unmount between the hero and S
       addEventListener() {}, removeEventListener() {} };
     const anchor = {
       nextElementSibling: controls as typeof controls | typeof header,
-      parentElement: {}, ownerDocument: { defaultView: { MutationObserver: class {
+      parentElement: { querySelector: () => null }, ownerDocument: { defaultView: { MutationObserver: class {
         constructor(update: () => void) { callbacks.push(update); }
         observe(node: unknown) { observed.push(node); }
         disconnect() {}
@@ -384,13 +513,18 @@ test("all console styles share Steam row focus and class changes skip virtual li
       toggleAttribute: (name: string, value: boolean) => value ? markers.add(name) : markers.delete(name),
     };
   }
-  for (const platform of ["ps1", "ps2", "ps3", "ps4", "ps5", "blades", "n64", "nes", "snes", "gba", "gamecube", "xbox-network", "gog"] as const) {
+  for (const platform of ["ps1", "ps2", "ps3", "ps4", "ps5", "blades", "n64", "nes", "snes", "gba", "gamecube", "xbox-network", "gog", "steam"] as const) {
     const first = { ...node(), matches: () => true };
     const second = { ...node(), matches: () => true };
     const controller = { closest: () => first };
     const wrapped = { closest: () => null, childElementCount: 1, firstElementChild: second };
     const ring = { ...node(), isConnected: true, childElementCount: 0, style: { left: "0", width: "10px", height: "10px" },
       __reactFiber$test: { type: () => ".FocusRing", memoizedProps: { target: first } } };
+    function focusPortal({ navTarget }: { navTarget: unknown }) { return navTarget; }
+    const portal = { ...node(), isConnected: true, contains: () => false, children: [],
+      __reactFiber$test: { type: focusPortal, memoizedProps: { navTarget: first, bFocusWithin: false, refMeasure: undefined } } };
+    const usesModernPortal = platform !== "blades";
+    const ringLayer = usesModernPortal ? portal : ring;
     let gp: typeof controller | typeof wrapped | null = controller;
     let active = { closest: () => second as typeof second | null };
     let onMutation: ((records: { attributeName: string; target: {nodeType: number; classList: { contains(name: string): boolean }}; oldValue: string }[]) => void) | undefined;
@@ -401,7 +535,7 @@ test("all console styles share Steam row focus and class changes skip virtual li
       get activeElement() { return active; },
       defaultView: {
         MutationObserver: class {
-          constructor(callback: typeof onMutation) { onMutation = callback; }
+          constructor(callback: typeof onMutation) { onMutation ??= callback; }
           observe() {}
           disconnect() { connected = false; }
         },
@@ -409,7 +543,7 @@ test("all console styles share Steam row focus and class changes skip virtual li
       },
     };
     const pane = {
-      ownerDocument, isConnected: true, closest: () => ({ children: [{ contains: () => false, children: [ring] }] }),
+      ownerDocument, isConnected: true, closest: () => ({ children: [usesModernPortal ? portal : { contains: () => false, children: [ring] }] }),
       querySelector: () => gp, contains: (row: unknown) => row === first || row === second,
       querySelectorAll: (selector: string) => { if (selector === "[data-index]") listReads++; return []; },
       addEventListener() {}, removeEventListener() {},
@@ -417,7 +551,7 @@ test("all console styles share Steam row focus and class changes skip virtual li
     const stop = observeNativeConsoleAchievementList(pane, platform);
     assert.equal(first.markers.has(NATIVE_CONSOLE_FOCUSED_ROW), true);
     assert.equal(second.markers.size, 0);
-    assert.equal(ring.markers.has(NATIVE_CONSOLE_HIDDEN_RING), true);
+    assert.equal(ringLayer.markers.has(NATIVE_CONSOLE_HIDDEN_RING), true);
 
     const focusRecord = (oldValue: string, focused: boolean) => ({ attributeName: "class", oldValue,
       target: { nodeType: 1, classList: { contains: (name: string) => focused && name === "gpfocus" } } });
@@ -428,7 +562,7 @@ test("all console styles share Steam row focus and class changes skip virtual li
     frame?.();
     assert.equal(first.markers.size, 0);
     assert.equal(second.markers.has(NATIVE_CONSOLE_FOCUSED_ROW), true);
-    assert.equal(listReads, 1);
+    assert.equal(listReads, platform === "steam" ? 0 : 1);
 
     gp = null;
     onMutation?.([focusRecord("gpfocus old-class", false)]);
@@ -438,14 +572,14 @@ test("all console styles share Steam row focus and class changes skip virtual li
     onMutation?.([focusRecord("gpfocus old-class", false)]);
     frame?.();
     assert.equal(second.markers.size, 0);
-    assert.equal(ring.markers.size, 0);
+    assert.equal(ringLayer.markers.size, 0);
 
     gp = controller;
     onMutation?.([focusRecord("gpfocus old-class", false)]);
     frame?.();
     stop();
     assert.equal(first.markers.size, 0);
-    assert.equal(ring.markers.size, 0);
+    assert.equal(ringLayer.markers.size, 0);
     assert.equal(connected, false);
   }
 });

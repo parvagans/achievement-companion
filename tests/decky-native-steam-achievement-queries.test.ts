@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   isNativeSteamAchievementQueryKey,
+  observeLateNativeSteamAchievementQueryClient,
   readNativeAchievementSchemaTarget,
   readNativeSteamAchievementProgress,
   readNativeSteamAchievementSchema,
@@ -11,6 +12,46 @@ import {
 const appId = 620;
 const viewer = "76561198000000000";
 const friend = "76561198000000001";
+
+test("a native achievements view finds a late Steam cache and stops checking once ready", context => {
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  const cache = { getQueryData: () => undefined, getQueryCache: () => ({ subscribe: () => () => {} }) };
+  let available = false;
+  let checks = 0;
+  let discoveries = 0;
+  const stop = observeLateNativeSteamAchievementQueryClient(() => {
+    checks++;
+    return available ? cache : undefined;
+  }, found => {
+    discoveries++;
+    assert.equal(found, cache);
+  });
+  context.mock.timers.tick(100);
+  assert.equal(checks, 1);
+  assert.equal(discoveries, 0);
+  available = true;
+  context.mock.timers.tick(200);
+  assert.equal(checks, 2);
+  assert.equal(discoveries, 1);
+  context.mock.timers.runAll();
+  assert.equal(checks, 2);
+  stop();
+});
+
+test("late Steam cache discovery is bounded and closes with the native view", context => {
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  let checks = 0;
+  const neverAvailable = () => { checks++; return undefined; };
+  const cancel = observeLateNativeSteamAchievementQueryClient(neverAvailable, () => assert.fail("cache unavailable"));
+  context.mock.timers.tick(100);
+  cancel();
+  context.mock.timers.runAll();
+  assert.equal(checks, 1);
+  observeLateNativeSteamAchievementQueryClient(neverAvailable, () => assert.fail("cache unavailable"));
+  for (const delay of [100, 200, 400, 800, 1_600, 2_000]) context.mock.timers.tick(delay);
+  context.mock.timers.runAll();
+  assert.equal(checks, 7);
+});
 
 test("Steam's active schema and local progress work with legacy and other viewers' cached progress", () => {
   const values = new Map<string, unknown>();

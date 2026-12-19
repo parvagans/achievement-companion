@@ -1,4 +1,6 @@
-import { useLayoutEffect, useRef, type ReactElement } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore, type ReactElement } from "react";
+import { isSupportCaptureActive, subscribeSupportDiagnostics } from "./decky-support-diagnostics";
+import { DECKY_VIEWPORT_DIAGNOSTICS } from "./decky-viewport-diagnostics-build";
 import { readNativeOverlayAchievementLayout } from "./decky-native-achievement-hero-host";
 import { NATIVE_CONSOLE_ACHIEVEMENT_PAGE } from "./decky-native-console-achievement-backdrop";
 
@@ -11,6 +13,53 @@ const surfaces = {
 } as const;
 
 export type DeckyViewportSurface = keyof typeof surfaces;
+
+export const supportViewportSurfaces = ["quick-access", "my-achievements", "in-game-overlay", "dialog"] as const;
+type SupportViewportSurface = typeof supportViewportSurfaces[number];
+
+type SupportViewport = {
+  readonly viewport: string;
+  readonly area: string;
+  readonly contentWidth?: number;
+  readonly scrollHeight?: number;
+  readonly layout?: string;
+  readonly style?: string;
+};
+
+let capturing = false;
+let supportViewports: Partial<Record<SupportViewportSurface, SupportViewport>> = {};
+const supportListeners = new Set<() => void>();
+
+export function subscribeSupportViewports(listener: () => void): () => void {
+  supportListeners.add(listener);
+  return () => { supportListeners.delete(listener); };
+}
+export function readSupportViewportCapture(): boolean { return capturing; }
+export function readSupportViewports() { return supportViewports; }
+
+export function setSupportViewportCapture(enabled: boolean): void {
+  if (capturing === enabled) return;
+  capturing = enabled;
+  if (enabled) supportViewports = {};
+  supportListeners.forEach(listener => listener());
+}
+
+function readCombinedCapture(): boolean { return capturing || isSupportCaptureActive(); }
+function subscribeCombinedCapture(listener: () => void): () => void {
+  const size = subscribeSupportViewports(listener);
+  const attempt = subscribeSupportDiagnostics(listener);
+  return () => { size(); attempt(); };
+}
+
+function saveSupportViewport(surface: DeckyViewportSurface, result: ReturnType<typeof readDeckyViewportDiagnostic>): void {
+  if (!readCombinedCapture() || surface === "library-game" || result === undefined) return;
+  const { snapshot, area } = result;
+  const owner = area.ownerDocument?.defaultView;
+  if (area.clientWidth < 2 || area.clientHeight < 2 || !owner || owner.innerWidth < 2 || owner.innerHeight < 2) return;
+  if (JSON.stringify(supportViewports[surface]) === JSON.stringify(snapshot)) return;
+  supportViewports = { ...supportViewports, [surface]: snapshot };
+  supportListeners.forEach(listener => listener());
+}
 
 function findScrollablePane(anchor: HTMLElement, owner: Window): HTMLElement | undefined {
   for (let parent = anchor.parentElement; parent !== null && parent !== anchor.ownerDocument.body; parent = parent.parentElement) {
@@ -35,11 +84,20 @@ export function readDeckyViewportDiagnostic(anchor: HTMLElement, surface: DeckyV
     ?? (overlay?.scope ?? themedPane)?.querySelector("[data-ac-native-achievement-hero]")
     ?.getAttribute("data-layout") ?? (surface === "quick-access" || overlay !== undefined ? "compact" : undefined);
   const hardware = responsive?.getAttribute("data-ac-responsive-hardware");
+  const style = (overlay?.scope ?? themedPane)?.getAttribute?.(NATIVE_CONSOLE_ACHIEVEMENT_PAGE);
   const dimensions = `Viewport ${owner.innerWidth} × ${owner.innerHeight} CSS px · Scale ${Number(owner.devicePixelRatio.toFixed(3))}×`;
   const areaLabel = measuredPane === undefined ? "Content" : "Pane";
   const width = surface === "quick-access" && responsive !== null ? responsive.clientWidth : area.clientWidth;
   return {
     area,
+    snapshot: {
+      viewport: `Viewport ${Number((owner.visualViewport?.width ?? owner.innerWidth).toFixed(1))} × ${Number((owner.visualViewport?.height ?? owner.innerHeight).toFixed(1))} CSS px · DPR ${Number(owner.devicePixelRatio.toFixed(3))}`,
+      area: `${areaLabel} ${area.clientWidth} × ${area.clientHeight}`,
+      ...(responsive == null ? {} : { contentWidth: responsive.clientWidth }),
+      ...(area.scrollHeight > 0 ? { scrollHeight: area.scrollHeight } : {}),
+      ...(layout === undefined ? {} : { layout }),
+      ...(style == null ? {} : { style }),
+    } satisfies SupportViewport,
     text: `${dimensions}\n${areaLabel} ${width} × ${area.clientHeight}${layout ? ` · Layout ${layout}` : ""}${hardware ? ` · Hardware ${hardware}` : ""}`,
   };
 }
@@ -55,29 +113,32 @@ function showActiveReadout(mounted: Set<MountedReadout>): void {
   for (const entry of mounted) entry.output.hidden = entry !== active;
 }
 
-function mountReadout(anchor: HTMLElement, surface: DeckyViewportSurface, section?: string): (() => void) | undefined {
+function mountReadout(anchor: HTMLElement, surface: DeckyViewportSurface, section: string | undefined, showOverlay: boolean): (() => void) | undefined {
   const document = anchor.ownerDocument;
   const view = document.defaultView;
   const parent = anchor.parentElement;
   if (view === null || parent === null) return;
   const owner = view;
   const { label, priority } = surfaces[surface];
-  const output = document.createElement("output");
-  output.setAttribute("data-ac-viewport-readout", surface);
-  output.setAttribute("aria-hidden", "true");
-  Object.assign(output.style, {
-    position: "fixed", right: "10px", bottom: "calc(var(--basicui-footer-height, 42px) + 6px)",
-    zIndex: "2147483647", pointerEvents: "none", color: "#f0f7ff", background: "#0d1828",
-    border: "1px solid #477898", borderRadius: "5px", padding: "5px 8px", maxWidth: "calc(100vw - 20px)",
-    boxSizing: "border-box", font: "12px/1.35 system-ui, sans-serif",
-    fontVariantNumeric: "tabular-nums", whiteSpace: "pre-line", overflowWrap: "anywhere",
-  });
-  document.body.append(output);
-  const mounted = readouts.get(document) ?? new Set<MountedReadout>();
-  const entry = { output, priority };
-  readouts.set(document, mounted);
-  mounted.add(entry);
-  showActiveReadout(mounted);
+  const overlay = showOverlay ? (() => {
+    const output = document.createElement("output");
+    output.setAttribute("data-ac-viewport-readout", surface);
+    output.setAttribute("aria-hidden", "true");
+    Object.assign(output.style, {
+      position: "fixed", right: "10px", bottom: "calc(var(--basicui-footer-height, 42px) + 6px)",
+      zIndex: "2147483647", pointerEvents: "none", color: "#f0f7ff", background: "#0d1828",
+      border: "1px solid #477898", borderRadius: "5px", padding: "5px 8px", maxWidth: "calc(100vw - 20px)",
+      boxSizing: "border-box", font: "12px/1.35 system-ui, sans-serif",
+      fontVariantNumeric: "tabular-nums", whiteSpace: "pre-line", overflowWrap: "anywhere",
+    });
+    document.body.append(output);
+    const mounted = readouts.get(document) ?? new Set<MountedReadout>();
+    const entry = { output, priority };
+    readouts.set(document, mounted);
+    mounted.add(entry);
+    showActiveReadout(mounted);
+    return { output, mounted, entry };
+  })() : undefined;
 
   let frame: number | undefined;
   let lastArea: HTMLElement | undefined;
@@ -96,6 +157,11 @@ function mountReadout(anchor: HTMLElement, surface: DeckyViewportSurface, sectio
       resize?.observe(value.area);
       lastArea = value.area;
     }
+    if (surface !== "dialog" || !parent?.querySelector('[data-ac-modal-scroll="plugin-settings"]')) {
+      saveSupportViewport(surface, value);
+    }
+    if (overlay === undefined) return;
+    const { output } = overlay;
     const text = `AC Viewport Test · ${label}${section ? ` · ${section}` : ""}\n${value.text}`;
     if (output.textContent !== text) output.textContent = text;
   }
@@ -110,17 +176,23 @@ function mountReadout(anchor: HTMLElement, surface: DeckyViewportSurface, sectio
     if (frame !== undefined) owner.cancelAnimationFrame(frame);
     owner.removeEventListener("resize", schedule);
     owner.visualViewport?.removeEventListener("resize", schedule);
-    output.remove();
-    mounted.delete(entry);
-    showActiveReadout(mounted);
+    if (overlay !== undefined) {
+      overlay.output.remove();
+      overlay.mounted.delete(overlay.entry);
+      showActiveReadout(overlay.mounted);
+    }
   };
 }
 
-export function DeckyViewportReadout({ surface, section }: {
+export function DeckyViewportReadout({ surface, section, liveOverlay = DECKY_VIEWPORT_DIAGNOSTICS }: {
   readonly surface: DeckyViewportSurface;
   readonly section?: string;
-}): ReactElement {
+  readonly liveOverlay?: boolean;
+}): ReactElement | null {
+  const capture = useSyncExternalStore(subscribeCombinedCapture, readCombinedCapture, readCombinedCapture);
   const anchor = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => anchor.current === null ? undefined : mountReadout(anchor.current, surface, section), [surface, section]);
-  return <span ref={anchor} hidden aria-hidden="true" />;
+  const enabled = capture || liveOverlay;
+  useLayoutEffect(() => anchor.current === null || !enabled ? undefined
+    : mountReadout(anchor.current, surface, section, liveOverlay), [surface, section, enabled, liveOverlay]);
+  return enabled ? <span ref={anchor} hidden aria-hidden="true" /> : null;
 }

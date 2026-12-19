@@ -19,6 +19,13 @@ export default deckyPlugin({
       return "export const DECKY_VIEWPORT_DIAGNOSTICS = true;";
     },
   }, {
+    name: "psn-native-diagnostics-test-build",
+    transform(_code, id) {
+      if (process.env.AC_BUILD_PSN_NATIVE_DIAGNOSTICS !== "1" ||
+        !id.replaceAll("\\", "/").endsWith("/decky-psn-native-diagnostics-build.ts")) return null;
+      return "export const DECKY_PSN_NATIVE_DIAGNOSTICS = true;";
+    },
+  }, {
     name: "inline-achievement-companion-assets",
     resolveId(source, importer) {
       if (importer === undefined || !source.startsWith("./")) return null;

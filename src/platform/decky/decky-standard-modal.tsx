@@ -5,7 +5,6 @@ import { registerDeckyPopupCancel } from "./decky-popup-cancel";
 import { beginDeckyCompactPopup } from "./decky-compact-popup-state";
 import { takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
 import { preserveModalAncestorScrollWhileFocused } from "./decky-modal-close-scroll";
-import { DECKY_VIEWPORT_DIAGNOSTICS } from "./decky-viewport-diagnostics-build";
 import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
 
 // Steam already bounds its inner overlay host between the header and footer.
@@ -37,6 +36,10 @@ export function getDeckySteamModalFrameLayout(contentPath: string): string {
 const steamContentBody = "> .DialogContent_InnerWidth > [role='dialog'] > .DialogBody > .DialogBodyText > [data-ac-steam-content-layout]";
 const steamContentFrame = `.DialogContent:has(${steamContentBody})`;
 const steamContentLayout = `${getDeckySteamModalFrameLayout(steamContentBody)}
+  ${steamContentFrame}:has([data-ac-steam-content-layout="wide"]) {
+    width: min(780px, calc(100% - 32px));
+    min-width: 0;
+  }
   ${steamContentFrame}:has([data-ac-modal-scroll-cue]) .DialogFooter {
     margin-block-start: 2px;
     padding-block-start: 4px;
@@ -97,6 +100,7 @@ export function openDeckyStandardModal({
   parent,
   viewportSafe = false,
   fitSteamContent = false,
+  wide = false,
   preserveCompactSession = false,
   stabilizeCloseFocus = false,
 }: {
@@ -109,6 +113,7 @@ export function openDeckyStandardModal({
   readonly parent?: EventTarget | undefined;
   readonly viewportSafe?: boolean;
   readonly fitSteamContent?: boolean;
+  readonly wide?: boolean;
   readonly preserveCompactSession?: boolean;
   readonly stabilizeCloseFocus?: boolean;
 }): void {
@@ -142,7 +147,7 @@ export function openDeckyStandardModal({
   };
   try {
     const body = renderContent(closeModal, focusCloseButton);
-    const content = fitSteamContent ? <><style data-ac-steam-content-layout>{steamContentLayout}</style>{body}</> : body;
+    const content = fitSteamContent ? <><style data-ac-steam-content-layout={wide ? "wide" : ""}>{steamContentLayout}</style>{body}</> : body;
     const dialog = <ConfirmModal
       strTitle={renderTitle?.(closeModal) ?? title}
       strOKButtonText={<span ref={closeLabelRef}>{closeLabel}</span>}
@@ -151,7 +156,7 @@ export function openDeckyStandardModal({
       onOK={closeModal}
       onCancel={closeModal}
     >
-      {DECKY_VIEWPORT_DIAGNOSTICS ? <>{content}<DeckyViewportReadout surface="dialog" /></> : content}
+      {content}<DeckyViewportReadout surface="dialog" />
     </ConfirmModal>;
     modal = showModal(
       onBack === undefined ? dialog : <ConfirmModalWithBack {...dialog.props}

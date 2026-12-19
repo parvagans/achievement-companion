@@ -14,13 +14,12 @@ export interface NativeRaAchievementHeroProps {
   readonly steamDetails?: NativeAchievementHeroSteamDetails | undefined;
 }
 
-export function NativeRaAchievementHeroContent({ platform, logo, extraMetrics, bodyDecoration, compactLatest, renderLatestDate, setFilter,
+export function NativeRaAchievementHeroContent({ platform, logo, extraMetrics, bodyDecoration, renderLatestDate, setFilter,
   projection, model, subsets, steamDetails, host, layout, hardware }: NativeRaAchievementHeroProps & NativeAchievementHeroView & {
   readonly platform: "ps1" | "ps2" | "n64" | "snes" | "nes" | "gba" | "gamecube";
   readonly logo: ReactElement;
   readonly extraMetrics?: ReactNode;
   readonly bodyDecoration?: ReactNode;
-  readonly compactLatest?: boolean;
   readonly renderLatestDate?: (seconds: number) => ReactNode;
   readonly setFilter?: { readonly selectedId: number | undefined; select(id: number): void } | undefined;
 }): ReactElement {
@@ -30,7 +29,7 @@ export function NativeRaAchievementHeroContent({ platform, logo, extraMetrics, b
   const earned = models.reduce((sum, group) => sum + group.nAchieved, 0);
   const total = models.reduce((sum, group) => sum + group.nTotal, 0);
   const percent = formatNativeSteamPercent(total > 0 ? earned / total : 0);
-  const latest = layout === "expanded" || compactLatest ? latestNativeHeroUnlock(models) : undefined;
+  const latest = latestNativeHeroUnlock(models);
   const latestCard = latest === undefined ? null : <NativeAchievementHeroLatest row={latest} label={t("latestAchievement")}
     {...(renderLatestDate === undefined ? {} : { renderDate: renderLatestDate })} />;
   const { mode } = projection;
@@ -42,7 +41,7 @@ export function NativeRaAchievementHeroContent({ platform, logo, extraMetrics, b
     logo={logo}
     progress={{ earned, total, label: t("achievementProgress", { earned, total }), percent }}
     metrics={<><span className={`ac-${platform}-hero-mode`}>RetroAchievements{mode === "both" ? "" : mode === "hardcore" ? " · Hardcore" : " · Softcore"}</span>{extraMetrics}</>}
-    latest={latestCard} compactLatest={compactLatest ? latestCard : undefined} bodyDecoration={bodyDecoration}>
+    latest={latestCard} bodyDecoration={bodyDecoration}>
     {sets.length > 0 && <NativeAchievementHeroSets kind="achievement" sets={sets} pane={host.pane}
       {...(setFilter === undefined ? {} : { selectedId: selected?.id, onSelect: setFilter.select })} />}
   </NativeAchievementHero>;

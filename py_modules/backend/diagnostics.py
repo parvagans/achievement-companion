@@ -144,3 +144,58 @@ def sanitize_diagnostic_event(payload: Mapping[str, Any]) -> dict[str, Any] | No
     "message": DIAGNOSTIC_EVENT_MESSAGES[event],
     "fields": fields,
   }
+
+
+_PSN_NATIVE_OUTCOMES = {
+  "shortcut": frozenset(("no-page", "excluded-source", "optical-disc", "no-shortcut-context", "existing-link", "conflicting-link",
+                         "recognized-launch", "other-provider", "needs-launch-metadata", "local-record-mismatch",
+                         "recognized-local-record", "unrecognized-launch", "metadata-loaded", "metadata-unavailable",
+                         "steam-details-loaded", "recognized-steam-details")),
+  "play-bar": frozenset(("action-injected", "renderer-unsupported", "action-row-missing", "app-mismatch")),
+  "match-dialog": frozenset(("open", "close", "account-ready", "account-missing")),
+  "psn-browser": frozenset(("modal-opened", "host-unavailable", "parent-ready", "browser-created", "waiting-for-bounds", "browser-retry",
+                            "browser-managed", "browser-direct", "popup-registered", "popup-unregistered", "page-loading", "window-title-ready",
+                            "navigation-started", "request-started", "page-secure", "page-loaded", "navigation-error",
+                            "callback-received", "callback-rejected", "browser-closed", "setup-timeout", "page-timeout",
+                            "sign-in-timeout", "browser-unavailable")),
+  "psn-network-probe": frozenset(("dispatched", "dispatch-failed", "started", "http-response", "timeout", "dns-error", "tls-error",
+                                   "connection-error", "unexpected-redirect")),
+  "psn-request": frozenset(("ok", "disconnected", "reconnect", "invalid-authorization", "no-progress", "rate-limited", "unavailable")),
+  "search": frozenset(("results", "empty", "disconnected", "invalid-results")),
+  "trophies": frozenset(("cache-hit", "request-joined", "projected", "projection-failed")),
+  "link-save": frozenset(("start", "context-changed", "disconnected", "invalid-title", "storage-error", "saved",
+                         "reconnect", "no-progress", "rate-limited", "unavailable")),
+  "achievement-open": frozenset(("requested",)),
+  "achievement-view": frozenset(("pane-mounted", "first-row", "first-row-art", "style-ready", "hero-art",
+                                 "observation-complete", "observation-ended", "long-tasks")),
+}
+_PSN_NATIVE_OPERATIONS = frozenset(("status", "begin-sign-in", "finish-sign-in", "manual-sign-in", "cancel-sign-in", "disconnect",
+                                    "search", "trophies", "library", "play-history"))
+_PSN_NATIVE_NUMBERS = {
+  "appId": 2**32-1, "count": 100000, "durationMs": 600000, "flags": 65535,
+  "width": 16384, "height": 16384, "scalePercent": 1000, "httpStatus": 599, "attemptNo": 2,
+}
+
+
+def sanitize_psn_native_diagnostic(payload: Any) -> dict[str, Any] | None:
+  """Accept only known event vocabulary and bounded numeric counters."""
+  if not isinstance(payload, Mapping):
+    return None
+  stage, outcome = payload.get("stage"), payload.get("outcome")
+  if not isinstance(stage, str) or not isinstance(outcome, str) or outcome not in _PSN_NATIVE_OUTCOMES.get(stage, ()):
+    return None
+  fields = {"stage": stage, "outcome": outcome}
+  for name, allowed in (("surface", ("library", "overlay", "play-bar", "qam")),
+                        ("platform", ("PS3", "PS4", "PS5")), ("operation", _PSN_NATIVE_OPERATIONS),
+                        ("site", ("sony-authorization", "sony-sign-in", "callback", "other"))):
+    value = payload.get(name)
+    if isinstance(value, str) and value in allowed:
+      fields[name] = value
+  for name, maximum in _PSN_NATIVE_NUMBERS.items():
+    value = payload.get(name)
+    if not isinstance(value, bool) and isinstance(value, (int, float)) and 0 <= value <= maximum:
+      fields[name] = int(value)
+  error_code = payload.get("errorCode")
+  if type(error_code) is int and -999 <= error_code <= 999:
+    fields["errorCode"] = error_code
+  return fields

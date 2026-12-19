@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { NATIVE_ACHIEVEMENT_HERO_ACTIONS_CSS, observeNativeAchievementHeroHost, readNativeOverlayAchievementLayout, type NativeAchievementHeroHost,
+import { NATIVE_ACHIEVEMENT_HERO_ACTIONS_CSS, observeNativeAchievementHeroHost, observeNativeAchievementHeroPane, type NativeAchievementHeroHost,
   type NativeAchievementHeroSurface } from "./decky-native-achievement-hero-host";
 import { observeNativeAchievementHeroLayout, type NativeAchievementHeroLayout } from "./decky-native-achievement-hero-layout";
-import { attachNativeConsoleAchievementPage, findNativeConsoleAchievementPane, NATIVE_LIBRARY_ACHIEVEMENT_HERO_ACTIVE, type ConsoleAchievementStyle } from "./decky-native-console-achievement-backdrop";
+import { attachNativeConsoleAchievementPage, NATIVE_LIBRARY_ACHIEVEMENT_HERO_ACTIVE, type ConsoleAchievementStyle } from "./decky-native-console-achievement-backdrop";
 import { NATIVE_MODERN_ACHIEVEMENT_RARITY_CSS, observeModernNativeAchievementRarity,
   readNativeAchievementRarityCss } from "./decky-native-achievement-rarity";
 import { NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS } from "./decky-native-console-achievement-focus";
@@ -80,10 +80,13 @@ export const NATIVE_ACHIEVEMENT_HERO_CSS = `
 .ac-native-hero-metrics:empty { display: none; }
 .ac-native-hero-metrics > .ac-native-hero-sets { margin-inline-start: auto; }
 .ac-native-hero-metrics { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .28em .8em; margin-top: .25em; }
-.ac-native-hero-latest { overflow-wrap: anywhere; min-width: 0; }
-.ac-native-hero-latest-label { display: block; color: #c9d9ee; font-size: .8em; }
+.ac-native-hero-body > .ac-native-hero-latest {
+  flex: 0 0 min(31%, 17em); min-width: 0; box-sizing: border-box;
+  overflow-wrap: anywhere; padding-inline-start: .65em; border-inline-start: 1px solid #b1dbff47;
+}
+.ac-native-hero-latest-label { display: block; color: #c9d9ee; font-size: .85em; }
 .ac-native-hero-latest time { color: #c9d9ee; font-size: .83em; }
-.ac-native-hero-latest img { width: 2.15em; height: 2.15em; border-radius: .2em; object-fit: contain; }
+.ac-native-hero-latest img { flex: none; width: 2.4em; height: 2.4em; border-radius: .2em; object-fit: contain; }
 .ac-native-hero-latest-content { display: flex; align-items: center; gap: .45em; margin-top: .22em; }
 [data-ac-native-achievement-hero][data-layout="expanded"] { padding: .78em 1.08em .85em; }
 [data-layout="expanded"] > .ac-native-hero-brand .ac-native-hero-identity { font-size: .97em; }
@@ -92,7 +95,7 @@ export const NATIVE_ACHIEVEMENT_HERO_CSS = `
 [data-layout="expanded"] > .ac-native-hero-body .ac-native-hero-art { width: 5.3em; height: 5.3em; }
 [data-layout="expanded"] > .ac-native-hero-body .ac-native-hero-art[data-portrait] { width: 4.2em; height: 6.05em; }
 [data-layout="expanded"] > .ac-native-hero-body .ac-native-hero-latest {
-  width: min(28%, 17em); padding-inline-start: .9em; border-inline-start: 1px solid #b1dbff47;
+  flex-basis: min(28%, 17em); padding-inline-start: .9em;
 }
 `;
 
@@ -111,7 +114,6 @@ interface NativeAchievementHeroProps {
   readonly metadata?: ReactNode;
   readonly metrics: ReactNode;
   readonly latest?: ReactNode;
-  readonly compactLatest?: ReactNode;
   readonly decoration?: ReactNode;
   readonly bodyDecoration?: ReactNode;
   readonly children?: ReactNode;
@@ -119,7 +121,7 @@ interface NativeAchievementHeroProps {
 
 export function NativeAchievementHero({
   platform, layout, hardware, title, artwork, artworkIsPortrait, portraitArtwork, fallbackArtwork, label, logo,
-  progress, metadata, metrics, latest, compactLatest, decoration, bodyDecoration, children,
+  progress, metadata, metrics, latest, decoration, bodyDecoration, children,
 }: NativeAchievementHeroProps): ReactElement {
   const [unavailableArtwork, setUnavailableArtwork] = useState<readonly string[]>([]);
   const portrait = layout === "expanded" && portraitArtwork !== undefined && !unavailableArtwork.includes(portraitArtwork)
@@ -155,9 +157,8 @@ export function NativeAchievementHero({
         </div>
         <div className="ac-native-hero-metrics">{metrics}{children}</div>
       </div>
-      {layout === "expanded" ? latest : null}
+      {latest}
     </div>
-    {layout === "compact" ? compactLatest : null}
   </section>;
 }
 
@@ -177,6 +178,7 @@ export function AttachedNativeAchievementHero({ platform, style, surface = "libr
   readonly render: (view: NativeAchievementHeroView) => ReactElement | null;
 }): ReactElement {
   const anchor = useRef<HTMLDivElement>(null);
+  const [layoutScope, setLayoutScope] = useState<HTMLElement>();
   const [host, setHost] = useState<NativeAchievementHeroHost>();
   const [layout, setLayout] = useState<NativeAchievementHeroLayout>("compact");
   const [hardware, setHardware] = useState<DeckySteamHardware>();
@@ -186,46 +188,46 @@ export function AttachedNativeAchievementHero({ platform, style, surface = "libr
   useLayoutEffect(() => {
     const element = anchor.current;
     if (element === null) return;
-    const overlayLayout = surface === "overlay" ? readNativeOverlayAchievementLayout(element) : undefined;
-    if (surface === "overlay" && overlayLayout === undefined) return;
-    const pane = overlayLayout?.pane ?? findNativeConsoleAchievementPane(element);
-    if (pane === undefined) return;
-    const requireVerifiedHost = overlayLayout !== undefined || platform === "ps1" || platform === "ps5"
-      || platform === "n64" || platform === "snes" || platform === "nes" || platform === "gba" || platform === "gamecube"
-      || platform === "xbox-network" || platform === "gog" || platform === "steam";
-    let detach = requireVerifiedHost ? undefined : attachNativeConsoleAchievementPage(element, platform);
-    const stopHost = observeNativeAchievementHeroHost(element, pane, next => {
-      if (requireVerifiedHost) {
-        if (next !== undefined) detach ??= attachNativeConsoleAchievementPage(element, platform, overlayLayout?.scope);
-        else {
-          detach?.();
-          detach = undefined;
+    setHost(undefined);
+    setLayoutScope(undefined);
+    let stopHost: (() => void) | undefined;
+    let detach: (() => void) | undefined;
+    const stopDiscovery = observeNativeAchievementHeroPane(element, surface, ({ pane, overlayScope }) => {
+      // The overlay header and scroll list share one surface.
+      setLayoutScope(overlayScope ?? pane);
+      const requireVerifiedHost = overlayScope !== undefined || platform === "ps1" || platform === "ps5"
+        || platform === "n64" || platform === "snes" || platform === "nes" || platform === "gba" || platform === "gamecube"
+        || platform === "xbox-network" || platform === "gog" || platform === "steam";
+      if (!requireVerifiedHost) detach = attachNativeConsoleAchievementPage(element, platform, undefined, pane);
+      stopHost = observeNativeAchievementHeroHost(element, pane, next => {
+        if (requireVerifiedHost) {
+          if (next !== undefined) detach ??= attachNativeConsoleAchievementPage(element, platform, overlayScope, pane);
+          else {
+            detach?.();
+            detach = undefined;
+          }
         }
-      }
-      setHost(next);
-    }, surface, preserveHeaderActions);
+        setHost(next);
+      }, surface, preserveHeaderActions);
+    });
     return () => {
-      stopHost();
+      stopDiscovery();
+      stopHost?.();
       detach?.();
     };
   }, [platform, surface, preserveHeaderActions]);
   useLayoutEffect(() => {
-    const element = anchor.current;
-    if (element === null) return;
-    // The overlay header and scroll list share one surface. Measuring just the list
-    // would change the result as the header grows or an achievement set expands.
-    const layoutScope = surface === "overlay" ? readNativeOverlayAchievementLayout(element)?.scope
-      : findNativeConsoleAchievementPane(element);
-    if (layoutScope === undefined) return;
-    const stopLayout = observeNativeAchievementHeroLayout(layoutScope, next => {
-      layoutScope.setAttribute(layoutMarker, next);
+    const scope = layoutScope;
+    if (scope === undefined) return;
+    const stopLayout = observeNativeAchievementHeroLayout(scope, next => {
+      scope.setAttribute(layoutMarker, next);
       setLayout(next);
     }, nativeAchievementLayout);
     return () => {
       stopLayout();
-      layoutScope.removeAttribute(layoutMarker);
+      scope.removeAttribute(layoutMarker);
     };
-  }, [platform, surface, nativeAchievementLayout]);
+  }, [layoutScope, nativeAchievementLayout]);
   useEffect(() => {
     let active = true;
     void loadDeckySteamHardware().then(result => { if (active) setHardware(result); });

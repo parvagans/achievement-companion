@@ -1,5 +1,7 @@
+import { tracePsnNativeDiagnostic } from "./decky-psn-native-diagnostics";
 import { readPsnTrophyStyle } from "../../providers/playstation/model";
 import { NativeSteamGameAchievementStyle, renderSteamAchievementStyleToggle } from "./decky-native-steam-achievement-theme";
+import { getSteamAchievementHeroBackdropSources, type SteamAchievementHeroArtworkSource } from "./decky-steam-game-artwork";
 import { matchDeckyNetworkShortcut } from "./decky-network-shortcut-match";
 import { runDeckyCleanup } from "./decky-cleanup";
 import { formatNativeSteamNumber, nativeSteamText } from "./native-localization";
@@ -71,6 +73,7 @@ import { invalidateDeckyRaShortcutHashMatch } from "./decky-ra-shortcut-hash-cac
 import { invalidateDeckyRetroAchievementsMasteredGameDetail } from "./decky-retroachievements-mastered-detail-cache";
 import { invalidateDeckyRetroAchievementsGameProgress, loadDeckyGameDetailState, readDeckyRetroAchievementsVerifiedSubsets } from "./decky-app-services";
 import { getDeckyAccountRevision } from "./decky-account-revision";
+import { recordSupportDiagnostic } from "./decky-support-diagnostics";
 import { deckyDiagnosticLogger } from "./decky-diagnostic-logger";
 import { corroborateDeckyRaPresenceLaunch, deckyRaPresence, notifyDeckyRaPresenceLifecycle, stopDeckyRaPresence } from "./decky-retroachievements-presence";
 import { readDeckySettings, subscribeDeckySettings } from "./decky-settings";
@@ -151,6 +154,7 @@ interface SteamAppOverview {
 
 interface SteamAppDetailsStore {
   GetAppDetails?(appId: number): unknown;
+  GetHeroImage?(overview: SteamAppOverview): { readonly strHeroURL?: string };
   GetHeroImages?(overview: SteamAppOverview): { readonly rgHeroImages?: readonly string[] };
   RegisterForAppData?(appId: number, listener: () => void): { unregister(): void };
   GetAchievements(appId: number): unknown;
@@ -228,6 +232,7 @@ interface SteamObservableFactory {
 interface NativeSteamRuntimeWindow {
   appStore?: {
     GetAppOverviewByAppID(appId: number): SteamAppOverview | null;
+    GetCustomHeroImageURLs?(overview: SteamAppOverview): readonly string[];
     GetCustomVerticalCapsuleURLs?(overview: SteamAppOverview): readonly string[];
     GetVerticalCapsuleURLForApp?(overview: SteamAppOverview): string | undefined;
   };
@@ -238,7 +243,12 @@ interface NativeSteamRuntimeWindow {
   appAchievementProgressCache?: SteamAchievementProgressCache;
   friendStore?: { readonly currentUserSteamID?: { GetAccountID?(): number; ConvertTo64BitString?(): string } };
   SteamClient?: {
-    Apps?: { RunGame?(appId: string, launchOptions: string, flags: number, launchSource: number): void };
+    Apps?: {
+      RunGame?(appId: string, launchOptions: string, flags: number, launchSource: number): void;
+      RegisterForAppDetails?(appId: number, listener: (details: NativeShortcutDetails & {
+        readonly strLaunchOptions?: string;
+      }) => void): { unregister(): void };
+    };
     GameSessions?: {
       RegisterForAppLifetimeNotifications?(callback: (event: { unAppID?: number; bRunning?: boolean }) => void): { unregister?(): void };
     };
@@ -748,9 +758,11 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     rendered?: NativeShortcutDetails | undefined;
     viewer?: string | undefined;
     fallback?: NativeShortcutDetails | undefined;
+    steamDetails?: NativeShortcutDetails | undefined;
     observing?: boolean;
     unregister?: () => void;
     actionKey?: string;
+    storeRevision?: string | undefined;
   } | undefined;
   let raLibraryConfigVisit: { appId: number; viewer: string; identity: string } | undefined;
   let preparedLocalList: {
@@ -923,18 +935,29 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     return overview?.appid === appId && overview.app_type === 1;
   }
 
-  function subscribeSteamAchievementHeroArtwork(appId: number, onChange: (sources: readonly string[]) => void): () => void {
+  function subscribeSteamAchievementHeroArtwork(appId: number, onChange: (sources: readonly SteamAchievementHeroArtworkSource[]) => void): () => void {
     const detailsStore = runtime.appDetailsStore;
     const update = () => {
       const overview = runtime.appStore?.GetAppOverviewByAppID(appId);
-      if (disposed || overview?.appid !== appId) return;
+      if (disposed || overview?.appid !== appId || overview.app_type !== 1) return;
+      let custom: readonly string[] = [];
+      let library: readonly (string | undefined)[] = [];
       try {
-        const heroes = detailsStore?.GetHeroImages?.(overview)?.rgHeroImages;
-        const sources = Array.isArray(heroes) ? heroes : [];
-        onChange(sources.filter((url): url is string => typeof url === "string" && url.length > 0));
+        const urls = runtime.appStore?.GetCustomHeroImageURLs?.(overview);
+        if (Array.isArray(urls)) custom = urls;
       } catch {
-        onChange([]);
+        // The default hero can still load when Steam's optional custom art lookup fails.
       }
+      try {
+        const hero = detailsStore?.GetHeroImage?.(overview)?.strHeroURL;
+        const details = (hero === undefined || custom.length > 0
+          ? detailsStore?.GetAppDetails?.(appId) : undefined) as { readonly libraryAssets?: { readonly strHeroURL?: string } } | undefined;
+        const legacy = hero === undefined ? detailsStore?.GetHeroImages?.(overview)?.rgHeroImages : undefined;
+        library = [hero, details?.libraryAssets?.strHeroURL, ...(Array.isArray(legacy) ? legacy : [])];
+      } catch {
+        // Keep custom artwork and the high-resolution Steam CDN fallback.
+      }
+      onChange(getSteamAchievementHeroBackdropSources(appId, custom, library));
     };
     update();
     try {
@@ -945,18 +968,26 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     }
   }
 
+  function discoverAchievementQueryClient() {
+    if (disposed) return undefined;
+    try {
+      return queryClient ??= findAchievementQueryClient();
+    } catch {
+      return undefined;
+    }
+  }
+
   function readSteamAchievementHero(appId: number, viewer: string, surface: "library" | "overlay"): ReactElement {
-    queryClient ??= findAchievementQueryClient();
+    const client = discoverAchievementQueryClient();
     return createElement(NativeSteamGameAchievementStyle, {
-      key: appId + ":" + viewer, appId, viewer, client: queryClient,
+      key: appId + ":" + viewer, appId, viewer, client, discoverClient: discoverAchievementQueryClient,
       subscribeArtwork: subscribeSteamAchievementHeroArtwork,
       surface, steamDetails: readNativeAchievementHeroSteamDetails(runtime, appId),
     });
   }
 
   function readOwnSteamAchievementQueries(appId: number, viewer: string) {
-    if (!isOwnNativeSteamGame(appId, viewer)) return undefined;
-    return queryClient ??= findAchievementQueryClient();
+    return isOwnNativeSteamGame(appId, viewer) ? discoverAchievementQueryClient() : undefined;
   }
 
   function installNativeRaPinning(): void {
@@ -1082,30 +1113,63 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   function readPlayBarNetworkMatch(appId: number, provider: "psn" | "xbox-network"): PsnShortcut | undefined {
     const page = activePage?.appId === appId ? activePage : undefined;
     const visit = shortcutPlayBar?.appId === appId ? shortcutPlayBar : undefined;
-    if (disposed || !isCurrentLibraryRootPage(appId) || (page === undefined && visit === undefined)
-      || (page !== undefined && (page.opticalDisc || (page.trophySource !== provider
-        && page.trophySource !== "retroachievements"))) || getProjection(appId) !== undefined) return undefined;
-    const details = readPlayBarShortcutDetails(appId, visit?.rendered ?? page?.shortcutDetails) ?? {};
-    if (isDeckyOpticalDiscShortcut(details)) return undefined;
-    const shortcut = readPsnShortcutContext(details);
-    if (shortcut?.appId !== appId) return undefined;
+    if (disposed || !isCurrentLibraryRootPage(appId)) return undefined;
     const psn = provider === "psn";
+    const trace = (outcome: string, details?: NativeShortcutDetails) => {
+      if (!psn) return;
+      if (page === undefined && visit === undefined && !isShortcutAppId(runtime, appId)) return;
+      const flags = (details?.strShortcutExe ? 1 : 0) | (details?.strShortcutLaunchOptions ? 2 : 0)
+        | (details?.strShortcutStartDir ? 4 : 0);
+      tracePsnNativeDiagnostic("shortcut", outcome, { appId, surface: "play-bar", flags }, true);
+    };
+    if (page === undefined && visit === undefined) { trace("no-page"); return undefined; }
+    if (page?.opticalDisc) { trace("optical-disc"); return undefined; }
+    if ((page !== undefined && page.trophySource !== provider && page.trophySource !== "retroachievements")
+      || getProjection(appId) !== undefined) { trace("excluded-source"); return undefined; }
+    const details = readPlayBarShortcutDetails(appId, visit?.rendered ?? page?.shortcutDetails, psn ? visit?.storeRevision : undefined) ?? {};
+    if (isDeckyOpticalDiscShortcut(details)) { trace("optical-disc", details); return undefined; }
+    const shortcut = readPsnShortcutContext(details);
+    if (shortcut?.appId !== appId) { trace("no-shortcut-context", details); return undefined; }
     const psnBinding = readPsnBinding(appId, shortcut.viewer);
     const xboxBinding = readXboxNetworkBinding(appId, shortcut.viewer);
-    if (psn ? psnBinding !== undefined : xboxBinding !== undefined) return shortcut;
+    if (psn ? psnBinding !== undefined : xboxBinding !== undefined) { trace("existing-link", details); return shortcut; }
     if (psnBinding !== undefined || xboxBinding !== undefined
-      || (!psn && readXboxNetworkAccount(shortcut.viewer) === undefined)) return undefined;
+      || (!psn && readXboxNetworkAccount(shortcut.viewer) === undefined)) { trace("conflicting-link", details); return undefined; }
 
     const match = matchDeckyNetworkShortcut(details, shortcut.title);
-    if (match !== undefined) return match.provider === provider ? { ...shortcut, title: match.title } : undefined;
+    if (match !== undefined) {
+      trace(match.provider === provider ? "recognized-launch" : "other-provider", details);
+      return match.provider === provider ? { ...shortcut, title: match.title } : undefined;
+    }
+    const steamDetails = visit?.viewer === shortcut.viewer ? visit?.steamDetails : undefined;
+    if (steamDetails !== undefined) {
+      if (isDeckyOpticalDiscShortcut(steamDetails) || matchLocalTrophyProvider(steamDetails) !== undefined) {
+        trace("excluded-source", steamDetails);
+        return undefined;
+      }
+      const steamMatch = matchDeckyNetworkShortcut(steamDetails, shortcut.title);
+      if (steamMatch !== undefined) {
+        trace(steamMatch.provider === provider ? "recognized-steam-details" : "other-provider", steamDetails);
+        return steamMatch.provider === provider ? { ...shortcut, title: steamMatch.title } : undefined;
+      }
+    }
     // The local shortcut record can contain launch options omitted by Steam's app-details reply.
     // Trust it only for this visit, viewer, and target.
     const fallback = provider === "psn" && visit?.viewer === shortcut.viewer ? visit?.fallback : undefined;
-    if (fallback === undefined || !compatibleShortcutTarget(details, fallback)
+    if (fallback === undefined) {
+      trace(details.strShortcutExe && details.strShortcutLaunchOptions && details.strShortcutStartDir
+        ? "unrecognized-launch" : "needs-launch-metadata", details);
+      return undefined;
+    }
+    if (!compatibleShortcutTarget(details, fallback)
       || (details.strShortcutLaunchOptions && details.strShortcutLaunchOptions !== fallback.strShortcutLaunchOptions)
       || (details.strShortcutStartDir && details.strShortcutStartDir !== fallback.strShortcutStartDir)
-      || isDeckyOpticalDiscShortcut(fallback) || matchLocalTrophyProvider(fallback) !== undefined) return undefined;
+      || isDeckyOpticalDiscShortcut(fallback) || matchLocalTrophyProvider(fallback) !== undefined) {
+      trace("local-record-mismatch", details);
+      return undefined;
+    }
     const verified = matchDeckyNetworkShortcut(fallback, shortcut.title);
+    trace(verified?.provider === provider ? "recognized-local-record" : "unrecognized-launch", fallback);
     return verified?.provider === provider ? { ...shortcut, title: verified.title } : undefined;
   }
 
@@ -1116,13 +1180,18 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     return !renderedTarget || !storedTarget || renderedTarget === storedTarget;
   }
 
-  function readPlayBarShortcutDetails(appId: number, rendered?: NativeShortcutDetails): NativeShortcutDetails | undefined {
+  function readPlayBarShortcutDetails(appId: number, rendered?: NativeShortcutDetails, storeRevision?: string): NativeShortcutDetails | undefined {
     const current = rendered?.unAppID === appId || rendered?.unAppID === undefined ? rendered : undefined;
     const stored = runtime.appDetailsStore?.GetAppDetails?.(appId) as NativeShortcutDetails | undefined;
     if (stored?.unAppID !== appId || !compatibleShortcutTarget(current, stored)) return current;
     const exe = current?.strShortcutExe || stored.strShortcutExe;
-    const options = current?.strShortcutLaunchOptions ?? stored.strShortcutLaunchOptions;
-    const startDir = current?.strShortcutStartDir ?? stored.strShortcutStartDir;
+    // A verified PSN visit may use newer Steam data that arrived after a blank rendering.
+    // An ordinary blank edit continues to take precedence over a stale store entry.
+    const storeUpdated = storeRevision !== undefined && nativeShortcutLaunchIdentity(stored) === storeRevision;
+    const options = (storeUpdated ? current?.strShortcutLaunchOptions?.trim() || undefined
+      : current?.strShortcutLaunchOptions) ?? stored.strShortcutLaunchOptions;
+    const startDir = (storeUpdated ? current?.strShortcutStartDir?.trim() || undefined
+      : current?.strShortcutStartDir) ?? stored.strShortcutStartDir;
     return {
       unAppID: appId,
       ...(exe !== undefined ? { strShortcutExe: exe } : {}),
@@ -1137,6 +1206,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     if (visit.observing && visit.viewer === viewer) return;
     visit.unregister?.();
     visit.fallback = undefined;
+    visit.steamDetails = undefined;
     visit.observing = true;
     visit.viewer = viewer;
     const actionKey = () => JSON.stringify([readPlayBarPsnMatch(appId)?.title, readPlayBarXboxMatch(appId)?.title]);
@@ -1151,20 +1221,62 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       scheduleGameInfoSync();
       queueMicrotask(() => { if (isCurrent()) visit.instance.forceUpdate?.(); });
     };
+    const storeIdentity = () => {
+      const stored = runtime.appDetailsStore?.GetAppDetails?.(appId) as NativeShortcutDetails | undefined;
+      return stored?.unAppID === appId ? nativeShortcutLaunchIdentity(stored) : undefined;
+    };
+    visit.storeRevision = undefined;
+    let lastStoreIdentity = storeIdentity();
+    const unsubscribers: (() => void)[] = [];
+    visit.unregister = () => { for (const unsubscribe of unsubscribers) unsubscribe(); };
     try {
-      const subscription = runtime.appDetailsStore?.RegisterForAppData?.(appId, update);
-      visit.unregister = () => subscription?.unregister();
+      const subscription = runtime.appDetailsStore?.RegisterForAppData?.(appId, () => {
+        if (!isCurrent()) return;
+        const revision = storeIdentity();
+        if (revision !== lastStoreIdentity) visit.storeRevision = revision;
+        lastStoreIdentity = revision;
+        update();
+      });
+      if (subscription !== undefined) unsubscribers.push(() => subscription.unregister());
     } catch { /* Older clients may omit the app-data subscription. */ }
     if (viewer === undefined || readPlayBarPsnMatch(appId) !== undefined || readPlayBarXboxMatch(appId) !== undefined) return;
     const details = readPlayBarShortcutDetails(appId, visit.rendered);
-    if (isDeckyOpticalDiscShortcut(details ?? {}) || matchLocalTrophyProvider(details) !== undefined
+    if (isDeckyOpticalDiscShortcut(details ?? {}) || matchLocalTrophyProvider(details) !== undefined) return;
+    try {
+      // Asobi uses Steam shortcuts. Steam can deliver their launch data directly
+      // before its library-page store catches up, including edits made in Gaming Mode.
+      const subscription = runtime.SteamClient?.Apps?.RegisterForAppDetails?.(appId, live => {
+        if (!isCurrent() || live?.unAppID !== appId) return;
+        const launchOptions = live.strShortcutLaunchOptions || live.strLaunchOptions;
+        if (!live.strShortcutExe && !launchOptions && !live.strShortcutStartDir) return;
+        visit.steamDetails = {
+          unAppID: appId,
+          ...(live.strShortcutExe ? { strShortcutExe: live.strShortcutExe } : {}),
+          ...(launchOptions ? { strShortcutLaunchOptions: launchOptions } : {}),
+          ...(live.strShortcutStartDir ? { strShortcutStartDir: live.strShortcutStartDir } : {}),
+        };
+        const flags = (live.strShortcutExe ? 1 : 0) | (launchOptions ? 2 : 0) | (live.strShortcutStartDir ? 4 : 0);
+        tracePsnNativeDiagnostic("shortcut", "steam-details-loaded", { appId, surface: "play-bar", flags }, true);
+        update();
+      });
+      if (subscription !== undefined) unsubscribers.push(() => subscription.unregister());
+    } catch { /* The local shortcut record can still provide launch data. */ }
+    if (readPlayBarPsnMatch(appId) !== undefined || readPlayBarXboxMatch(appId) !== undefined
       || (details?.strShortcutExe && details.strShortcutLaunchOptions && details.strShortcutStartDir)) return;
     void loadDeckySteamShortcutMetadata(String(appId)).then(metadata => {
-      if (!isCurrent() || metadata?.appId !== String(appId) || metadata.opticalDisc !== undefined) return;
+      if (!isCurrent()) return;
+      if (metadata?.appId !== String(appId) || metadata.opticalDisc !== undefined) {
+        tracePsnNativeDiagnostic("shortcut", "metadata-unavailable", { appId, surface: "play-bar" }, true);
+        return;
+      }
       visit.fallback = { unAppID: appId, strShortcutExe: metadata.exe ?? "",
         strShortcutStartDir: metadata.startDir ?? "", strShortcutLaunchOptions: metadata.launchOptions ?? "" };
+      const flags = (metadata.exe ? 1 : 0) | (metadata.launchOptions ? 2 : 0) | (metadata.startDir ? 4 : 0);
+      tracePsnNativeDiagnostic("shortcut", "metadata-loaded", { appId, surface: "play-bar", flags }, true);
       update();
-    }).catch(() => undefined);
+    }).catch(() => {
+      if (isCurrent()) tracePsnNativeDiagnostic("shortcut", "metadata-unavailable", { appId, surface: "play-bar" }, true);
+    });
   }
 
   function clearShortcutPlayBar(): void {
@@ -1871,6 +1983,14 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
           publication = localAchievementQueries.publish(queryClient, page.appId, viewer,
             projection.queryBase ?? projection.model, () => isCurrent() && !runningAchievements.has(page.appId),
             projection.querySubsets, adapter, preparedLoad !== undefined);
+          void publication.then(published => {
+            if (isCurrent()) recordSupportDiagnostic({ provider: page.trophySource, operation: "native-publication", surface: "library",
+              outcome: published ? "succeeded" : "not-observed", detail: published ? "query-published" : "query-not-published",
+              count: projection.model.nTotal });
+          }).catch(() => undefined);
+        } else if (queryClient === undefined) {
+          recordSupportDiagnostic({ provider: page.trophySource, operation: "native-publication", surface: "library",
+            outcome: "not-observed", detail: "query-cache-unavailable" });
         }
       } catch {
         // The app-details store patches remain usable without the query transport.
@@ -2035,6 +2155,8 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       libraryQueryVisit = visit;
       void achievementQueries.publish(queryClient, appId, viewer, model, isCurrent).then(published => {
         if (libraryQueryVisit !== visit) return;
+        recordSupportDiagnostic({ provider: "retroachievements", operation: "native-publication", surface: "library",
+          outcome: published ? "succeeded" : "not-observed", detail: published ? "query-published" : "query-not-published", count: model.nTotal });
         if (!published) libraryQueryVisit = undefined;
         if (published && findNativeRaConsoleTheme(projection) !== undefined) loadLibraryAchievementSets(projection, viewer);
       });
@@ -2188,7 +2310,12 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         readonly model: NativeSteamAchievements;
       } = projection;
       return session.queries.publish(queryClient, appId, viewer, grouped.queryBase ?? grouped.model,
-        keepQueriesDuringRefresh ? isSessionCurrent : isCurrent, grouped.querySubsets ?? [], provider.adapter);
+        keepQueriesDuringRefresh ? isSessionCurrent : isCurrent, grouped.querySubsets ?? [], provider.adapter).then(published => {
+        if (isSessionCurrent()) recordSupportDiagnostic({ provider: local.provider, operation: "native-publication", surface: "overlay",
+          outcome: published ? "succeeded" : "not-observed", detail: published ? "query-published" : "query-not-published",
+          count: grouped.model.nTotal });
+        return published;
+      });
     };
     const saved = network && local.projection === undefined
       ? local.provider === "psn" ? readSavedPsnProgress(appId, viewer) : readSavedXboxNetworkProgress(appId, viewer)
@@ -2769,6 +2896,12 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
           clearShortcutPlayBar();
           shortcutPlayBar = { appId, instance: this };
           scheduleGameInfoSync();
+        }
+        const previous = shortcutPlayBar.rendered;
+        if (previous !== undefined && renderedDetails !== undefined
+          && nativeShortcutLaunchIdentity(previous) !== nativeShortcutLaunchIdentity(renderedDetails)) {
+          shortcutPlayBar.storeRevision = undefined;
+          shortcutPlayBar.steamDetails = undefined;
         }
         shortcutPlayBar.rendered = renderedDetails;
       }

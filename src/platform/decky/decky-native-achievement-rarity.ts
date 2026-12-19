@@ -26,18 +26,20 @@ function buildNativeAchievementRarityCss(legacy?: NativeRarityClasses): string {
   const pane = `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}]`;
   const theme = (style: string) => `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="${style}"]`;
   const visible = token("ShowGlobalProgress");
-  const badge = legacy === undefined ? `${pane} ${rowSelector}:not([${NATIVE_GLOBAL_STATS_DISABLED}] *) [${badgeMarker}]`
-    : `:is(${pane} ${visible}, ${pane}${visible}, ${visible} ${pane}) ${rowSelector} ${token("GlobalProgressSection")}`;
+  const section = legacy === undefined ? `[${badgeMarker}]` : token("GlobalProgressSection");
+  const badge = legacy === undefined ? `${pane} ${rowSelector} ${section}`
+    : `:is(${pane} ${visible}, ${pane}${visible}, ${visible} ${pane}) ${rowSelector} ${section}`;
   const icon = `${badge} > ${legacy === undefined ? `[${iconMarker}]` : token("GlobalProgressIcon")}`;
   const text = `${badge} ${legacy === undefined ? `[${textMarker}]` : token("GlobalProgressText")}`;
   const rare = `${badge}${legacy === undefined ? `[${badgeMarker}="rare"]` : token("Rare")}`;
-  // Current Steam collapses the badge contents when stats are off. Gate our
-  // fixed-size badge paint on the same toolbar state so the empty shell stays collapsed.
+  // Hide the entire section as soon as the toolbar turns stats off. Steam
+  // can keep its own contents visible during the exit animation.
   const layout = legacy === undefined ? ""
     : "display: grid; grid-template-columns: var(--ac-rarity-icon-width, .95rem) minmax(0, 1fr);";
 
   return `
 ${pane}[data-ac-native-achievement-layout="expanded"] { --ac-rarity-width: 6.85rem; }
+[${NATIVE_GLOBAL_STATS_DISABLED}] ${rowSelector} ${section} { display: none !important; }
 ${badge} {
   --ac-rarity-ink: var(--ac-rarity-accent);
   --ac-rarity-edge-color: color-mix(in srgb, var(--ac-rarity-accent) var(--ac-rarity-edge-strength, 52%), transparent);

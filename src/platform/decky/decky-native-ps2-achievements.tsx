@@ -119,22 +119,6 @@ ${hero}[data-layout="compact"] { --ac-ps2-crystal-size: min(30%, 11.5em); paddin
 ${hero}[data-layout="compact"] .ac-native-hero-body { margin-block-start: .25em; padding: .37em .51em; gap: .57em; }
 ${hero}[data-layout="compact"] .ac-native-hero-art { width: 3em; height: 3em; }
 ${hero}[data-layout="compact"] .ac-ps2-hero-scope { flex-basis: 0; }
-${hero}[data-layout="compact"] > .ac-native-hero-latest {
-  display: flex; flex-wrap: wrap; align-items: center; gap: .12em .53em;
-  margin-block-start: .22em; padding-block: .16em;
-  background: linear-gradient(164deg, #222438, #191b2b);
-}
-${hero}[data-layout="compact"] .ac-native-hero-latest-content { flex: 1 1 12em; margin: 0; gap: .4em; }
-${hero}[data-layout="compact"] .ac-native-hero-latest-content img { width: 1.5em; height: 1.5em; }
-${hero}[data-layout="compact"] .ac-native-hero-latest-content > div {
-  display: flex; flex: 1; align-items: baseline; gap: .49em; min-width: 0;
-}
-${hero}[data-layout="compact"] .ac-native-hero-latest-content br { display: none; }
-${hero}[data-layout="compact"] .ac-native-hero-latest-content strong {
-  flex: 0 1 auto; min-width: 0; font-size: .86em;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-${hero}[data-layout="compact"] .ac-native-hero-latest-content time { flex: none; white-space: nowrap; }
 html ${page} {
   --ac-rarity-accent: #d3dcff;
   --ac-rarity-radius: 4px;

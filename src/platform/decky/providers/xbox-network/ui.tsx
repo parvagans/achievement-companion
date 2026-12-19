@@ -1,4 +1,5 @@
 import { toaster } from "@decky/api";
+import { recordSupportDiagnostic } from "../../decky-support-diagnostics";
 import { ButtonItem, Field, Navigation, PanelSection, PanelSectionRow, ScrollPanel } from "@decky/ui";
 import { useEffect, useState, type ReactElement } from "react";
 import { getDeckyCredentialTextFieldMaskStyle } from "../../decky-credential-text-field";
@@ -152,6 +153,10 @@ function XboxNetworkTitleMatchDialog({ shortcut, isCurrent, close }: {
     try {
       const matches = await searchXboxNetworkTitles(shortcut, title);
       if (!isCurrent()) return;
+      recordSupportDiagnostic({ provider: "xbox-network", operation: "title-search", surface: "play-bar",
+        outcome: typeof matches === "string" ? "failed" : matches.length === 0 ? "skipped" : "succeeded",
+        detail: typeof matches === "string" ? matches : matches.length === 0 ? "empty" : "results",
+        ...(typeof matches === "string" ? {} : { count: matches.length }) });
       if (typeof matches === "string") {
         setMessage(t(statusMessage(matches, "xboxNetworkSearchFailed")));
       } else {
@@ -169,6 +174,9 @@ function XboxNetworkTitleMatchDialog({ shortcut, isCurrent, close }: {
       const result = match === undefined ? await refreshXboxNetworkBinding(shortcut.appId, shortcut.viewer, isCurrent)
         : await linkXboxNetworkTitle(shortcut, match, isCurrent);
       if (!isCurrent()) return;
+      recordSupportDiagnostic({ provider: "xbox-network", operation: match === undefined ? "trophy-sync" : "link-save",
+        outcome: typeof result === "string" ? "failed" : "succeeded", surface: "play-bar",
+        detail: typeof result === "string" ? result : match === undefined ? "projected" : "saved" });
       if (typeof result === "string") {
         const fallback = result === "save-failed" ? "xboxNetworkLinkFailed" : "xboxNetworkLoadFailed";
         setMessage(t(statusMessage(result, fallback)));

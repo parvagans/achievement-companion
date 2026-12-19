@@ -8,7 +8,7 @@ test("standard modal exposes its existing native Close action without adding ano
   let shown: any, focusClose: (() => boolean) | undefined, closes = 0, unregisters = 0;
   const targets: unknown[] = [];
   const { openDeckyStandardModal } = await components("decky-standard-modal.tsx", ["openDeckyStandardModal"], {
-    DECKY_VIEWPORT_DIAGNOSTICS: false,
+    DeckyViewportReadout: () => null,
     createElement, createRef, ConfirmModal: "native-confirm",
     takeDeckySteamGamepadFocus: (target: unknown) => { targets.push(target); return target !== undefined; },
     showModal: (element: unknown) => { shown = element; return { Close: () => { closes++; } }; },
@@ -16,7 +16,8 @@ test("standard modal exposes its existing native Close action without adding ano
   });
   openDeckyStandardModal({ title: "Pinned Achievements", renderContent: (_close: unknown, focus: () => boolean) => { focusClose = focus; return "notes"; } });
   assert.equal(shown.type, "native-confirm");
-  assert.equal(shown.props.children, "notes", "no new content wrapper or focus owner");
+  assert.equal(shown.props.children[0], "notes", "no new content wrapper or focus owner");
+  assert.equal(shown.props.children[1].type(), null, "the inactive diagnostic readout adds no focus target");
   const label = shown.props.strOKButtonText;
   assert.equal(label.type, "span");
   assert.equal(label.props.children, "Close");

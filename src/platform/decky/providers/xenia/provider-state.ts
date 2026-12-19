@@ -3,6 +3,7 @@ import {
   isLocalEmulatorProfileId, isLocalEmulatorTitleId, maxLocalEmulatorGames, parseLocalEmulatorProviderResult,
   readLocalEmulatorRecord, unavailableLocalEmulatorProviderResult, type LocalEmulatorProviderKind, type LocalEmulatorProviderResult,
 } from "../../../../providers/local-emulators/profile";
+import { providerRequestOutcome, recordSupportDiagnostic } from "../../decky-support-diagnostics";
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
 import { readDeckySteamShortcutViewer } from "../../decky-steam-shortcut-metadata";
 import { readDeckyStorageText, writeDeckyStorageTextPreservingExisting } from "../../storage";
@@ -148,6 +149,8 @@ export async function refreshDeckyLocalEmulatorProvider(
 
   const pending = { ...previous, loading: true };
   publish(key, pending);
+  const started = Date.now();
+  recordSupportDiagnostic({ provider: kind, operation: "profile-scan", outcome: "started", surface: "qam" });
   let result: LocalEmulatorProviderResult = unavailableLocalEmulatorProviderResult;
   try {
     const method = kind === "xenia" ? "get_xenia_profile_summary" : "get_local_trophy_profile_summary";
@@ -164,6 +167,9 @@ export async function refreshDeckyLocalEmulatorProvider(
     return;
   }
   publish(key, { ...pending, result, loading: false, checkedAt: Date.now() });
+  recordSupportDiagnostic({ provider: kind, operation: "profile-scan", outcome: providerRequestOutcome(result.status),
+    detail: result.status, surface: "qam", durationMs: Date.now() - started,
+    ...(result.status === "ready" ? { count: result.games.length } : {}) }, true, result.status === "ready");
 }
 
 export function refreshDeckyRpcs3ProviderAfterDiscMatch(viewer = readDeckySteamShortcutViewer()): void {

@@ -4,6 +4,7 @@ import {
 } from "../../../../providers/playstation/model";
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
 import { deckyDiagnosticLogger } from "../../decky-diagnostic-logger";
+import { tracePsnNativeDiagnostic } from "../../decky-psn-native-diagnostics";
 import { isNativeSteamShortcutOverview } from "../../decky-native-steam-achievement-contract";
 import { readNativeSteamLocale } from "../../native-localization";
 import {
@@ -38,16 +39,21 @@ interface BackendResult {
   readonly data?: unknown;
 }
 
-async function request(action: string, viewer: string, fields: Record<string, unknown> = {}): Promise<BackendResult> {
+async function request(action: string, viewer: string, fields: Record<string, unknown> = {}, appId?: number): Promise<BackendResult> {
+  const started = Date.now();
+  let response: BackendResult = { status: "unavailable" };
   try {
     const result = await callDeckyBackendMethod<BackendResult | undefined>("playstation_network", {
       action, viewer, language: readNativeSteamLocale(), ...fields,
     });
-    if (result !== undefined && result !== null && psnStatuses.has(result.status)) return result;
+    if (result !== undefined && result !== null && psnStatuses.has(result.status)) response = result;
   } catch {
     // Keep saved progress if Decky is restarting or the provider is offline.
   }
-  return { status: "unavailable" };
+  tracePsnNativeDiagnostic("psn-request", response.status, {
+    appId, operation: action, durationMs: Date.now() - started, count: Array.isArray(response.titles) ? response.titles.length : undefined,
+  });
+  return response;
 }
 
 const psnStatuses = new Set<PsnStatus>(["ok", "disconnected", "reconnect", "invalid-authorization", "no-progress", "rate-limited", "unavailable"]);
@@ -120,7 +126,16 @@ export async function cancelPsnBrowserSignIn(viewer: string, state: string): Pro
 }
 
 export async function finishPsnBrowserSignIn(viewer: string, state: string, authorizationCode: string): Promise<PsnStatus> {
-  const result = await request("finish-sign-in", viewer, { state, authorizationCode });
+  return applySignIn(viewer, await request("finish-sign-in", viewer, { state, authorizationCode }));
+}
+
+export async function connectPsnWithToken(viewer: string, npssoToken: string): Promise<PsnStatus> {
+  const token = npssoToken.trim();
+  if (!/^[A-Za-z0-9_-]{64}$/u.test(token)) return "invalid-authorization";
+  return applySignIn(viewer, await request("manual-sign-in", viewer, { npssoToken: token }));
+}
+
+function applySignIn(viewer: string, result: BackendResult): PsnStatus {
   if (result.status !== "ok") return result.status;
   if (!isPsnAccount(result.account)) return "unavailable";
   updateAccount(viewer, result.account, false, true);
@@ -155,15 +170,25 @@ export function readPreviousPsnTitle(shortcut: PsnShortcut): { title: string; np
 }
 
 export async function searchPsnTitles(shortcut: PsnShortcut, title: string): Promise<readonly PsnTitle[] | PsnStatus> {
-  const account = readPsnAccount(shortcut.viewer);
-  if (account === undefined) return "disconnected";
+  const { appId, viewer } = shortcut;
+  const account = readPsnAccount(viewer);
+  if (account === undefined) {
+    tracePsnNativeDiagnostic("search", "disconnected", { appId });
+    return "disconnected";
+  }
   const old = readPreviousPsnTitle(shortcut);
-  const result = await request("search", shortcut.viewer, {
+  const result = await request("search", viewer, {
     account: account.id, query: title.trim(), ...(old?.title === title.trim() ? { npwr: old.npwr } : {}),
-  });
-  reportAccountResult(shortcut.viewer, account, result.status);
+  }, appId);
+  reportAccountResult(viewer, account, result.status);
   if (result.status !== "ok") return result.status;
-  return Array.isArray(result.titles) ? result.titles.filter(isPsnTitle) : "unavailable";
+  if (!Array.isArray(result.titles)) {
+    tracePsnNativeDiagnostic("search", "invalid-results", { appId });
+    return "unavailable";
+  }
+  const titles = result.titles.filter(isPsnTitle);
+  tracePsnNativeDiagnostic("search", titles.length > 0 ? "results" : "empty", { appId, count: titles.length });
+  return titles;
 }
 
 const profileLibraryKey = (viewer: string) => `ac-psn-profile-library-v1:${viewer}`;
@@ -339,14 +364,19 @@ function readRemote(appId: number, viewer: string, binding: PsnBinding, entryPoi
   const now = Date.now();
   const cached = remote.get(key);
   if (cached?.pending || (cached && (force && !cached.rateLimited ? cached.startedAt + 3_000 > now : cached.until > now))) {
+    tracePsnNativeDiagnostic("trophies", cached.pending ? "request-joined" : "cache-hit", { appId }, true);
     return cached.request;
   }
   const account = readPsnAccount(viewer);
   if (account?.id !== binding.account) return Promise.resolve("disconnected");
   const load = async (): Promise<RemoteResult> => {
-    const result = await request("trophies", viewer, { account: binding.account, npwr: binding.npwr, service: binding.service });
+    const result = await request("trophies", viewer, { account: binding.account, npwr: binding.npwr, service: binding.service }, appId);
     if (remote.get(key)?.request === pending.request) reportAccountResult(viewer, account, result.status);
+    const projectionStarted = Date.now();
     const projection = result.status === "ok" ? projectPsnTrophies(result.data, binding) : undefined;
+    tracePsnNativeDiagnostic("trophies", projection === undefined ? "projection-failed" : "projected", {
+      appId, count: projection?.model.nTotal, durationMs: Date.now() - projectionStarted,
+    });
     const outcome: RemoteResult = projection !== undefined ? { projection, data: result.data }
       : result.status === "ok" || result.status === "invalid-authorization" ? "unavailable" : result.status;
     void deckyDiagnosticLogger.record({
@@ -408,14 +438,35 @@ export async function reloadPsnProgress(appId: number, viewer: string, isCurrent
 
 export async function savePsnBinding(shortcut: PsnShortcut, title: PsnTitle, isCurrent: () => boolean): Promise<Result> {
   const { appId, viewer } = shortcut;
+  const started = Date.now();
+  const validTitle = isPsnTitle(title);
+  const platform = validTitle ? title.selectedPlatform ?? (title.platforms.length === 1 ? title.platforms[0] : undefined) : undefined;
+  const report = (outcome: string, count?: number) => tracePsnNativeDiagnostic("link-save", outcome, {
+    appId, count, durationMs: Date.now() - started, platform: platform === "PS3" || platform === "PS4" || platform === "PS5" ? platform : undefined,
+  });
+  report("start");
   const account = readPsnAccount(viewer);
-  if (!isCurrent() || account === undefined || !isPsnTitle(title)) return "save-failed";
+  const staleContext = !isCurrent() ? "context-changed" : account === undefined ? "disconnected" : !validTitle ? "invalid-title" : undefined;
+  if (staleContext !== undefined || account === undefined) {
+    report(staleContext ?? "disconnected");
+    return "save-failed";
+  }
   const binding: PsnBinding = { ...title, account: account.id };
   const expected = readDeckyStorageText(bindingKey(appId, viewer));
   const result = await readRemote(appId, viewer, binding, "native-game-page", true);
-  if (typeof result === "string") return result;
-  if (!isCurrent() || readPsnAccount(viewer)?.id !== account.id || expected !== readDeckyStorageText(bindingKey(appId, viewer))
-    || !writeDeckyStorageTextPreservingExisting(bindingKey(appId, viewer), JSON.stringify({ binding, data: result.data }))) return "save-failed";
+  if (typeof result === "string") {
+    report(result);
+    return result;
+  }
+  if (!isCurrent() || readPsnAccount(viewer)?.id !== account.id || expected !== readDeckyStorageText(bindingKey(appId, viewer))) {
+    report("context-changed");
+    return "save-failed";
+  }
+  if (!writeDeckyStorageTextPreservingExisting(bindingKey(appId, viewer), JSON.stringify({ binding, data: result.data }))) {
+    report("storage-error");
+    return "save-failed";
+  }
+  report("saved", result.projection.model.nTotal);
   removeDeckyStorageTextPreservingExisting(`ac-psray-binding-v1:${viewer}:${appId}`);
   removeDeckyStorageTextPreservingExisting(`ac-psray-trophies-v1:${viewer}:${appId}`);
   listeners.forEach(listener => listener(appId, false));

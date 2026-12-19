@@ -133,21 +133,6 @@ ${hero} .ac-native-hero-latest-content img { flex: none; border-radius: .14em; }
 ${hero}[data-layout="compact"] { padding: .29em .6em .38em; }
 ${hero}[data-layout="compact"] .ac-native-hero-body { margin-block-start: .25em; padding: .37em .51em; gap: .57em; }
 ${hero}[data-layout="compact"] .ac-native-hero-art { width: 3em; height: 3em; }
-${hero}[data-layout="compact"] > .ac-native-hero-latest {
-  display: flex; flex-wrap: wrap; align-items: center; gap: .12em .53em;
-  margin-block-start: .22em; padding-block: .16em;
-}
-${hero}[data-layout="compact"] .ac-native-hero-latest-content { flex: 1 1 12em; margin: 0; gap: .4em; }
-${hero}[data-layout="compact"] .ac-native-hero-latest-content img { width: 1.5em; height: 1.5em; }
-${hero}[data-layout="compact"] .ac-native-hero-latest-content > div {
-  display: flex; flex: 1; align-items: baseline; gap: .49em; min-width: 0;
-}
-${hero}[data-layout="compact"] .ac-native-hero-latest-content br { display: none; }
-${hero}[data-layout="compact"] .ac-native-hero-latest-content strong {
-  flex: 0 1 auto; min-width: 0; font-size: .86em;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-${hero}[data-layout="compact"] .ac-native-hero-latest-content time { flex: none; white-space: nowrap; }
 ${pane} [data-index] > [style*="--background: var(--color-greyneutral-4)"] { background-color: transparent; }
 ${pane} :where(${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}])) {
   background-color: #1b2022; box-shadow: inset 0 -1px #77867c38;
@@ -192,7 +177,7 @@ export function XboxNetworkHeroContent({ host, layout, hardware, projection, ste
       percent: formatNativeSteamPercent(nTotal > 0 ? nAchieved / nTotal : 0, locale),
     }}
     metadata={steamDetails?.totalMinutes !== undefined && <NativeAchievementHeroPlaytime {...steamDetails} />}
-    latest={latestCard} compactLatest={latestCard}
+    latest={latestCard}
     metrics={gamerscore !== undefined && <div data-ac-xbox-network-hero-score="">
       <strong>{number(gamerscore.earned)} G</strong>
       <span>/ {number(gamerscore.total)} G</span>

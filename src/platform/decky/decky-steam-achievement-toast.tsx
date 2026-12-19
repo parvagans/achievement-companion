@@ -57,7 +57,7 @@ export async function showSteamAchievement(
     !preview && readSteamAchievementSoundSetting() !== "disabled");
   if (!isCurrent()) return undefined;
   const playback = createEmulatorToastPlayback(sound, () => isCurrent()
-    && (preview || readSteamAchievementSoundSetting() === "disabled"));
+    && (preview || readSteamAchievementSoundSetting() === "disabled"), preview ? undefined : "steam");
   const heading = t(completion ? "steamToastAllUnlocked" : "xeniaAchievementUnlocked");
   const title = completion && unlock.game ? unlock.game : unlock.title;
   const art = completion ? unlock.gameArt ?? unlock.art : unlock.art;

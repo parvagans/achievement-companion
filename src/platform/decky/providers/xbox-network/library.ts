@@ -2,6 +2,7 @@ import {
   isXboxNetworkTitleId, parseXboxNetworkAccount, parseXboxNetworkTitle, readXboxNetworkRecord,
   type XboxNetworkAccount, type XboxNetworkTitle,
 } from "../../../../providers/xbox-network/model";
+import { providerRequestOutcome, recordSupportDiagnostic } from "../../decky-support-diagnostics";
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
 import { isNativeSteamShortcutOverview } from "../../decky-native-steam-achievement-contract";
 import { readNativeSteamLocale } from "../../native-localization";
@@ -47,13 +48,25 @@ function isViewer(viewer: string): boolean {
 
 async function request(action: string, viewer: string, fields: Record<string, unknown> = {}): Promise<BackendResult> {
   if (!isViewer(viewer)) return { status: "invalid-request" };
+  const started = Date.now();
+  const operation = action === "connect" || action === "disconnect" ? "sign-in" :
+    action === "search" ? "title-search" : "provider-sync";
+  const report = (status: XboxNetworkStatus): void => {
+    const sync = action !== "status" && action !== "search" && action !== "disconnect";
+    recordSupportDiagnostic({ provider: "xbox-network", operation, outcome: providerRequestOutcome(status), step: action, detail: status,
+      durationMs: Date.now() - started }, sync);
+  };
   try {
     const response = readXboxNetworkRecord(await callDeckyBackendMethod<unknown>("xbox_network", {
       action, viewer, language: readNativeSteamLocale(), ...fields,
     }));
     const status = statuses.find(value => value === response?.["status"]);
-    if (response !== undefined && status !== undefined) return { ...response, status };
+    if (response !== undefined && status !== undefined) {
+      report(status);
+      return { ...response, status };
+    }
   } catch { /* Offline views use the latest saved data. */ }
+  report("unavailable");
   return { status: "unavailable" };
 }
 

@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { DropdownItem, PanelSection, PanelSectionRow, ToggleField } from "@decky/ui";
 import {
   ACHIEVEMENT_COMPANION_THEME_OPTIONS,
@@ -28,7 +28,9 @@ import { DeckyAppearanceSettingsRow, renderAppearanceDropdownValue } from "./dec
 import { DeckyResetAppearanceButton } from "./decky-reset-appearance-button";
 import { NATIVE_QAM_FIELD_INDENT } from "./decky-native-provider-menu-button";
 import { DeckyModalScroll, DeckyModalTabs } from "./decky-modal-scroll";
+import { DeckyDiagnosticsSettings } from "./decky-diagnostics-settings";
 import { openDeckyStandardModal } from "./decky-standard-modal";
+import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
 import { getDeckyGamePageAchievementBadgeColorPreview } from "./decky-game-page-achievement-badge-colors";
 import { nativeSteamText as t, type NativeSteamMessage } from "./native-localization";
 import { steamTheme } from "./steam-theme";
@@ -138,6 +140,7 @@ const pluginSettingsTabs = [
   { id: "badge", text: "qamBadgeTab" },
   { id: "notifications", text: "qamNotificationsTab" },
   { id: "language", text: "qamLanguage" },
+  { id: "diagnostics", text: "qamDiagnosticsTab" },
 ] as const;
 
 type PluginSettingsSection = (typeof pluginSettingsTabs)[number]["id"];
@@ -145,8 +148,12 @@ type PluginSettingsSection = (typeof pluginSettingsTabs)[number]["id"];
 function PluginSettingsModalContent({ initialSection = "theme" }: { readonly initialSection?: PluginSettingsSection } = {}): JSX.Element {
   const settings = useDeckySettings();
   const [section, setSection] = useState<PluginSettingsSection>(initialSection);
+  const initialTab = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => initialTab.current?.classList.contains("gpfocus")
+    ? undefined : requestDeckySteamGamepadFocusAfterMount(initialTab.current), [initialSection]);
   return <>
-    <DeckyModalTabs label={t("qamPluginSettings")} active={section} onSelect={setSection}
+    <DeckyModalTabs label={t("qamPluginSettings")} active={section} onSelect={setSection} onFocusTab={setSection}
+      setButton={(id, button) => { if (id === initialSection) initialTab.current = button; }}
       tabs={pluginSettingsTabs.map(({ id, text }) => ({ id, label: t(text) }))} />
     <DeckyModalScroll key={section} kind="plugin-settings">
       <PanelSection>
@@ -158,6 +165,7 @@ function PluginSettingsModalContent({ initialSection = "theme" }: { readonly ini
         {section === "badge" && <GamePageBadgeSettingsFields settings={settings} native />}
         {section === "notifications" && <DeckyNotificationSettings settings={settings} />}
         {section === "language" && <NativeSteamLanguageDropdown value={settings.nativeSteamLanguage} native />}
+        {section === "diagnostics" && <DeckyDiagnosticsSettings />}
       </PanelSection>
     </DeckyModalScroll>
   </>;
@@ -168,7 +176,7 @@ export function openDeckyPluginSettingsModal({ initialSection, onClose }: {
   readonly onClose?: () => void;
 } = {}): void {
   openDeckyStandardModal({
-    title: t("qamPluginSettings"), closeLabel: t("close"), viewportSafe: true, fitSteamContent: true, preserveCompactSession: true,
+    title: t("qamPluginSettings"), closeLabel: t("close"), viewportSafe: true, fitSteamContent: true, wide: true, preserveCompactSession: true,
     renderContent: () => <PluginSettingsModalContent {...(initialSection === undefined ? {} : { initialSection })} />,
     ...(onClose === undefined ? {} : { onClose }),
   });

@@ -26,7 +26,7 @@ const hiddenEye = `data:image/svg+xml,${encodeURIComponent(
 )}`;
 
 export const NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS = `
-${focusRoot} [${NATIVE_CONSOLE_HIDDEN_RING}] { visibility: hidden; }
+${focusRoot} [${NATIVE_CONSOLE_HIDDEN_RING}] { visibility: hidden; opacity: 0; }
 ${page} ${nativeRow} img[src="${NATIVE_HIDDEN_ACHIEVEMENT_ICON}"] { content: url("${hiddenEye}") / ""; }
 ${page} [${emptyAttribute}] {
   height: 0 !important; min-height: 0 !important; max-height: 0 !important;
@@ -264,9 +264,16 @@ function localizeSetPercentage(header: HTMLElement, locale: NativeSteamLocale, l
 }
 
 /** Steam projects its controller ring into a sibling portal. Verify the renderer before marking it. */
-function findNativeFloatingFocusRing(root: Element, pane: HTMLElement): Element | undefined {
+export function findNativeFloatingFocusRing(root: Element, pane: HTMLElement): Element | undefined {
   for (const portal of root.children) {
     if (portal.contains(pane)) continue;
+    // The current client mounts the ring inside a persistent portal. The portal
+    // can be empty until Steam finishes moving focus and measuring the row.
+    for (const { type, memoizedProps } of nativeAncestors(portal, 5)) {
+      if (typeof type === "function" && memoizedProps != null && Object.hasOwn(memoizedProps, "navTarget")
+        && Object.hasOwn(memoizedProps, "bFocusWithin") && Object.hasOwn(memoizedProps, "refMeasure")
+        && String(type).includes("navTarget")) return portal;
+    }
     for (const candidate of portal.children) {
       const style = (candidate as HTMLElement).style;
       if (candidate.childElementCount !== 0 || !style?.left || !style.width || !style.height) continue;
@@ -281,11 +288,10 @@ function findNativeFloatingFocusRing(root: Element, pane: HTMLElement): Element 
 
 /** Decorate only the currently mounted Steam virtual rows and remove markers on teardown. */
 export function observeNativeConsoleAchievementList(pane: HTMLElement, platform: ConsoleAchievementStyle | "steam"): () => void {
-  if (platform === "steam") return () => undefined;
   const view = pane.ownerDocument.defaultView;
   if (view === null) return () => undefined;
   const owner = view;
-  const root = pane.closest("#GamepadUI_Full_Root")
+  const root = pane.closest(focusRoot)
     ?? pane.parentElement?.closest(overlay)?.parentElement ?? null;
   const Observer = (owner as Window & typeof globalThis).MutationObserver;
   const items = new Set<HTMLElement>();
@@ -296,7 +302,7 @@ export function observeNativeConsoleAchievementList(pane: HTMLElement, platform:
   let focusedRow: HTMLElement | undefined;
   let searchToolbar: Element | undefined;
   let frame: number | undefined;
-  let dirty = true;
+  let dirty = platform !== "steam";
   let focusDirty = true;
 
   function restoreLabel(node: Text): void {
@@ -384,7 +390,7 @@ export function observeNativeConsoleAchievementList(pane: HTMLElement, platform:
       } else if (element?.closest(focusRow) == null) {
         // Percentage and artwork decorators change ordinary rows. Set headings,
         // empty sections, and row mounts or removals change their outer wrappers.
-        dirty = true;
+        if (platform !== "steam") dirty = true;
         if (record.type === "childList") focusDirty = true;
       }
     }
@@ -392,6 +398,10 @@ export function observeNativeConsoleAchievementList(pane: HTMLElement, platform:
   });
   observer.observe(pane, { childList: true, subtree: true, characterData: true,
     attributes: true, attributeOldValue: true, attributeFilter: ["data-index", "aria-expanded", "class"] });
+  const portalObserver = new Observer(() => {
+    if (focusedRow !== undefined && !ring?.isConnected) scheduleFocus();
+  });
+  if (root !== null) portalObserver.observe(root, { childList: true });
   pane.addEventListener("focusin", scheduleFocus);
   pane.addEventListener("focusout", scheduleFocus);
   update();
@@ -399,6 +409,7 @@ export function observeNativeConsoleAchievementList(pane: HTMLElement, platform:
     pane.removeEventListener("focusin", scheduleFocus);
     pane.removeEventListener("focusout", scheduleFocus);
     observer.disconnect();
+    portalObserver.disconnect();
     if (frame !== undefined) owner.cancelAnimationFrame(frame);
     for (const item of items) item.removeAttribute(emptyAttribute);
     for (const header of headers) header.removeAttribute(setAttribute);

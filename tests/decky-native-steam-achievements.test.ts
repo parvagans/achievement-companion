@@ -148,6 +148,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     };
     const appDetails = new Map();
     const appDataListeners = new Map();
+    const steamDetailsListeners = new Map();
     const detailsStore = {
       GetAppDetails(appId) {
         if (!appDetails.has(appId)) appDetails.set(appId, { unAppID: appId, launchState: "original", achievements: { nTotal: appId === 620 ? 72 : 0 } });
@@ -348,6 +349,12 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       appAchievementProgressCache: progressCache,
       friendStore: { currentUserSteamID: { ConvertTo64BitString: () => steamViewer } },
       SteamClient: {
+        Apps: {
+          RegisterForAppDetails(appId, listener) {
+            steamDetailsListeners.set(appId, listener);
+            return { unregister: () => { if (steamDetailsListeners.get(appId) === listener) steamDetailsListeners.delete(appId); } };
+          },
+        },
         GameSessions: {
           RegisterForAppLifetimeNotifications(callback) {
             lifetimeListener = callback;
@@ -1441,7 +1448,10 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       assert.equal(readPlayBarPsnMatch(lateAsobiId), undefined, "another shortcut's details cannot enable PSN");
       await new Promise(resolve => setTimeout(resolve, 110));
       const beforeLateUpdate = latePage.forceUpdates;
-      appDetails.set(lateAsobiId, { unAppID: lateAsobiId, strShortcutExe: "/usr/bin/steam", strShortcutLaunchOptions: "-applaunch 4505440" });
+      const lateRender = { unAppID: lateAsobiId, strShortcutExe: "/usr/bin/steam", strShortcutLaunchOptions: "", strShortcutStartDir: "" };
+      latePage.GetSections(lateAsobi, lateRender);
+      assert.equal(readPlayBarPsnMatch(lateAsobiId), undefined, "blank render details cannot verify the launch on their own");
+      appDetails.set(lateAsobiId, { ...lateRender, strShortcutLaunchOptions: "-applaunch 4505440" });
       assert.ok(appDataListeners.get(lateAsobiId), "the shortcut observes Steam even before details are available");
       appDataListeners.get(lateAsobiId)();
       await new Promise(resolve => setImmediate(resolve));
@@ -1467,6 +1477,30 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       fallbackPage.GetSections(fallbackAsobi, { ...blankDetails, strShortcutExe: "/usr/bin/editor" });
       assert.equal(readPlayBarPsnMatch(fallbackAsobiId), undefined, "a changed target cannot use the old shortcut record");
       shortcutMetadataBackend = undefined;
+
+      const liveAsobiId = shortcutId + 88;
+      const liveAsobi = { ...shortcut, appid: liveAsobiId, display_name: "New Asobi shortcut" };
+      const livePage = new LibraryPage();
+      livePage._reactInternals = { child: { type: nativePlayBarRenderer } };
+      const partialDetails = { unAppID: liveAsobiId, strShortcutExe: "/usr/bin/steam", strShortcutLaunchOptions: "--silent" };
+      overviews.set(liveAsobiId, liveAsobi);
+      projections.set(String(liveAsobiId), undefined);
+      appDetails.set(liveAsobiId, partialDetails);
+      window.location.pathname = "/library/app/" + liveAsobiId;
+      queuedProjectionLoads.push(() => ({ status: "unmatched" }));
+      livePage.GetSections(liveAsobi, partialDetails);
+      await new Promise(resolve => setTimeout(resolve, 110));
+      const onSteamDetails = steamDetailsListeners.get(liveAsobiId);
+      assert.ok(onSteamDetails, "unknown shortcuts get their live Steam app-details request");
+      assert.equal(readPlayBarPsnMatch(liveAsobiId), undefined);
+      onSteamDetails({ unAppID: fallbackAsobiId, strShortcutExe: "asobideck" });
+      assert.equal(readPlayBarPsnMatch(liveAsobiId), undefined, "a different shortcut's reply is ignored");
+      onSteamDetails({ unAppID: liveAsobiId, strShortcutExe: "/usr/bin/steam", strLaunchOptions: "-applaunch 4505440" });
+      assert.equal(readPlayBarPsnMatch(liveAsobiId)?.appId, liveAsobiId,
+        "Steam's direct app-details reply can supply launch options the library store missed");
+      assert.equal(readPlayBarXboxMatch(liveAsobiId), undefined);
+      onSteamDetails({ unAppID: liveAsobiId, strShortcutExe: "/usr/bin/editor" });
+      assert.equal(readPlayBarPsnMatch(liveAsobiId), undefined, "a new non-Asobi target removes the action");
 
       window.location.pathname = "/library/app/" + cloudId;
       assert.equal(await finishPsnBrowserSignIn(cloudViewer, "state", "one-time-code"), "ok");

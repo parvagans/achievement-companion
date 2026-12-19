@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 import re
 import secrets
+import socket
+import ssl
 import threading
 import time
 import unicodedata
@@ -15,7 +17,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 from urllib.request import HTTPSHandler, HTTPRedirectHandler, Request, build_opener
 
 from backend.secrets import clear_secret_api_key, load_secret_api_key, save_secret_api_key
@@ -38,6 +40,7 @@ _STEAM_ID = re.compile(r"[1-9]\d{16}")
 _PSN_ID = re.compile(r"\d{1,20}")
 _ONLINE_ID = re.compile(r"[A-Za-z0-9_-]{1,32}")
 _AUTH_CODE = re.compile(r"[A-Za-z0-9._~-]{1,512}")
+_MANUAL_TOKEN = re.compile(r"[A-Za-z0-9_-]{64}")
 _LOGIN_LIFETIME = 600
 _SERVICES = {"trophy", "trophy2"}
 _PAGE_SIZE = 100
@@ -56,6 +59,82 @@ class PlayStationError(Exception):
 class _NoRedirect(HTTPRedirectHandler):
   def redirect_request(self, *args, **kwargs):
     return None
+
+
+def _authorization_url(state: str) -> str:
+  query = urlencode({"access_type": "offline", "client_id": _CLIENT_ID, "redirect_uri": _REDIRECT,
+                     "response_type": "code", "scope": _SCOPE, "state": state})
+  return f"{_AUTH}/authorize?{query}"
+
+
+def _manual_authorization_code(token: str, state: str) -> str:
+  # Sony issues the short-lived code for a user who already signed in.
+  # Don't follow redirects carrying the supplied credential.
+  opener = build_opener(_NoRedirect(), HTTPSHandler(context=get_backend_http_ssl_context()))
+  request = Request(_authorization_url(state), headers={"Cookie": f"npsso={token}"})
+  try:
+    with opener.open(request, timeout=10):
+      raise PlayStationError("invalid-authorization")
+  except HTTPError as error:
+    with error:
+      if error.code == 429:
+        raise PlayStationError("rate-limited") from None
+      if error.code >= 500:
+        raise PlayStationError("unavailable") from None
+      if error.code != 302:
+        raise PlayStationError("invalid-authorization") from None
+      location = error.headers.get("Location", "")
+  except OSError:
+    raise PlayStationError("unavailable") from None
+  parsed = urlsplit(location)
+  if (f"{parsed.scheme}://{parsed.netloc}" != _REDIRECT or parsed.path not in ("", "/") or parsed.fragment):
+    raise PlayStationError("invalid-authorization")
+  fields = parse_qs(parsed.query, keep_blank_values=True, max_num_fields=16)
+  codes = fields.get("code", [])
+  if fields.get("state") != [state] or "error" in fields or len(codes) != 1 or not _AUTH_CODE.fullmatch(codes[0]):
+    raise PlayStationError("invalid-authorization")
+  return codes[0]
+
+
+def probe_psn_browser_network() -> list[dict[str, Any]]:
+  """Check Sony's public sign-in redirects without touching an account or a live login."""
+  url = _authorization_url(secrets.token_urlsafe(24))
+  opener = build_opener(_NoRedirect(), HTTPSHandler(context=get_backend_http_ssl_context()))
+  events = []
+  for site in ("sony-authorization", "sony-sign-in"):
+    started = time.monotonic()
+    fields: dict[str, Any] = {"stage": "psn-network-probe", "site": site, "surface": "qam"}
+    try:
+      try:
+        response = opener.open(Request(url, headers={"Accept": "text/html"}), timeout=5)
+      except HTTPError as error:
+        # HTTP redirects are intentionally surfaced by _NoRedirect.
+        response = error
+      with response:
+        fields["httpStatus"] = response.code
+        redirect = response.headers.get("Location", "") if 300 <= response.code < 400 else ""
+      fields["outcome"] = "http-response"
+    except (OSError, ValueError) as error:
+      reason = error.reason if isinstance(error, URLError) else error
+      fields["outcome"] = ("dns-error" if isinstance(reason, socket.gaierror) else
+                           "tls-error" if isinstance(reason, ssl.SSLError) else
+                           "timeout" if isinstance(reason, TimeoutError) else "connection-error")
+      redirect = ""
+    fields["durationMs"] = (time.monotonic() - started) * 1000
+    events.append(fields)
+    if not redirect or site == "sony-sign-in":
+      break
+    try:
+      target = urljoin(url, redirect)
+      parsed = urlsplit(target)
+    except ValueError:
+      fields["outcome"] = "unexpected-redirect"
+      break
+    if parsed.scheme != "https" or parsed.netloc != "my.account.sony.com":
+      fields["outcome"] = "unexpected-redirect"
+      break
+    url = target
+  return events
 
 
 def _request(url: str, *, headers: dict | None = None, form: dict | None = None) -> dict:
@@ -190,9 +269,7 @@ class PlayStationNetwork:
     state = secrets.token_urlsafe(24)
     with self._lock:
       self._browser_login = (viewer, state, time.monotonic() + _LOGIN_LIFETIME)
-    query = urlencode({"access_type": "offline", "client_id": _CLIENT_ID, "redirect_uri": _REDIRECT,
-                       "response_type": "code", "scope": _SCOPE, "state": state})
-    return {"status": "ok", "authorizationUrl": f"{_AUTH}/authorize?{query}", "state": state}
+    return {"status": "ok", "authorizationUrl": _authorization_url(state), "state": state}
 
   def _finish_browser_login(self, viewer: str, state: Any, code: Any) -> dict:
     if not isinstance(state, str) or not isinstance(code, str) or not _AUTH_CODE.fullmatch(code):
@@ -202,22 +279,36 @@ class PlayStationNetwork:
       if pending is None or pending[:2] != (viewer, state) or pending[2] <= time.monotonic():
         raise PlayStationError("invalid-authorization")
       self._browser_login = None
-      try:
-        session = _token_fields(self._token_request({"code": code, "redirect_uri": _REDIRECT,
-                                "grant_type": "authorization_code", "token_format": "jwt"}))
-      except PlayStationError as error:
-        if error.status == "unauthorized":
-          raise PlayStationError("invalid-authorization") from None
-        raise
-      account = self._read(_ACCOUNT, session["access"], "en-US").get("accountId")
-      if not isinstance(account, str) or not _PSN_ID.fullmatch(account):
-        raise PlayStationError("invalid-response")
-      online_id = self._read(f"{_PROFILE}/{account}/profiles", session["access"], "en-US").get("onlineId")
-      if not isinstance(online_id, str) or not _ONLINE_ID.fullmatch(online_id):
-        raise PlayStationError("invalid-response")
-      session.update(accountId=account, onlineId=online_id)
-      self._save_session(viewer, session)
-      return self._public_session(session)
+      return self._exchange_sign_in(viewer, code)
+
+  def _finish_manual_login(self, viewer: str, raw: Any) -> dict:
+    token = raw.strip() if isinstance(raw, str) else ""
+    if not _MANUAL_TOKEN.fullmatch(token):
+      raise PlayStationError("invalid-authorization")
+    with self._lock:
+      code = _manual_authorization_code(token, secrets.token_urlsafe(24))
+      result = self._exchange_sign_in(viewer, code)
+      if self._browser_login is not None and self._browser_login[0] == viewer:
+        self._browser_login = None
+      return result
+
+  def _exchange_sign_in(self, viewer: str, code: str) -> dict:
+    try:
+      session = _token_fields(self._token_request({"code": code, "redirect_uri": _REDIRECT,
+                              "grant_type": "authorization_code", "token_format": "jwt"}))
+    except PlayStationError as error:
+      if error.status == "unauthorized":
+        raise PlayStationError("invalid-authorization") from None
+      raise
+    account = self._read(_ACCOUNT, session["access"], "en-US").get("accountId")
+    if not isinstance(account, str) or not _PSN_ID.fullmatch(account):
+      raise PlayStationError("invalid-response")
+    online_id = self._read(f"{_PROFILE}/{account}/profiles", session["access"], "en-US").get("onlineId")
+    if not isinstance(online_id, str) or not _ONLINE_ID.fullmatch(online_id):
+      raise PlayStationError("invalid-response")
+    session.update(accountId=account, onlineId=online_id)
+    self._save_session(viewer, session)
+    return self._public_session(session)
 
   @staticmethod
   def _public_session(session: dict) -> dict:
@@ -382,13 +473,15 @@ class PlayStationNetwork:
     if not isinstance(payload, dict):
       return {"status": "invalid-request"}
     action, viewer = payload.get("action"), payload.get("viewer")
-    if action not in ("begin-sign-in", "finish-sign-in", "cancel-sign-in", "disconnect", "status", "search", "library", "play-history", "trophies") or not isinstance(viewer, str) or not _STEAM_ID.fullmatch(viewer):
+    if action not in ("begin-sign-in", "finish-sign-in", "manual-sign-in", "cancel-sign-in", "disconnect", "status", "search", "library", "play-history", "trophies") or not isinstance(viewer, str) or not _STEAM_ID.fullmatch(viewer):
       return {"status": "invalid-request"}
     try:
       if action == "begin-sign-in":
         return self._begin_browser_login(viewer)
       if action == "finish-sign-in":
         return self._finish_browser_login(viewer, payload.get("state"), payload.get("authorizationCode"))
+      if action == "manual-sign-in":
+        return self._finish_manual_login(viewer, payload.get("npssoToken"))
       if action == "cancel-sign-in":
         with self._lock:
           if self._browser_login is not None and self._browser_login[:2] == (viewer, payload.get("state")):

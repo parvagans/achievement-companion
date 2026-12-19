@@ -1,9 +1,11 @@
+import { tracePsnNativeDiagnostic } from "../../decky-psn-native-diagnostics";
 import { getPsnTitleLinkPlatforms, readPsnTrophyStyle } from "../../../../providers/playstation/model";
 import { toaster } from "@decky/api";
-import { ButtonItem, PanelSection, PanelSectionRow, ScrollPanel } from "@decky/ui";
+import { ButtonItem, Navigation, PanelSection, PanelSectionRow, ScrollPanel } from "@decky/ui";
 import { useEffect, useState, type ReactElement } from "react";
 import { openNativeSteamAchievements } from "../../decky-native-achievement-jump";
 import { openDeckyStandardModal } from "../../decky-standard-modal";
+import { getDeckyCredentialTextFieldMaskStyle } from "../../decky-credential-text-field";
 import { DeckyTextField } from "../../decky-text-field";
 import { DeckySettingsDropdown } from "../../decky-settings-dropdown";
 import playStationLogo from "../../assets/achievement-badge/playstation.svg";
@@ -11,7 +13,7 @@ import { readDeckySteamShortcutViewer } from "../../decky-steam-shortcut-metadat
 import { formatNativeSteamNumber, nativeSteamText as t, type NativeSteamMessage } from "../../native-localization";
 import { signInToPlayStation } from "./browser-sign-in";
 import {
-  disconnectPsnAccount, loadPsnAccountStatus, psnNeedsReconnect, readPsnAccount,
+  connectPsnWithToken, disconnectPsnAccount, loadPsnAccountStatus, psnNeedsReconnect, readPsnAccount,
   readHiddenPsnTitles, setPsnTitleHidden, readPsnBinding, readPreviousPsnTitle, reloadPsnProgress, removePsnBinding, savePsnBinding, searchPsnTitles,
   setPsnBindingPlatform, subscribePsnAccount, type PsnShortcut, type PsnTitle,
 } from "./library";
@@ -29,6 +31,12 @@ export function PsnPlayStationSymbol({ size = 23 }: { readonly size?: number }):
     backgroundColor: "currentColor", mask: `url("${playStationLogo}") center / contain no-repeat`,
   }} />;
 }
+
+const manualPages = {
+  playstation: "https://store.playstation.com/",
+  token: "https://ca.account.sony.com/api/v1/ssocookie",
+} as const;
+let manualSignInReturn: { readonly viewer: string; readonly expiresAt: number } | undefined;
 
 interface PsnAccountControlsProps {
   readonly closeAccountDialog: () => void;
@@ -50,6 +58,9 @@ function PsnAccountField({ viewer, closeAccountDialog, restoreLauncher }: PsnAcc
   const [expired, setExpired] = useState(() => psnNeedsReconnect(viewer));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<NativeSteamMessage>();
+  const [showManual, setShowManual] = useState(() =>
+    manualSignInReturn?.viewer === viewer && manualSignInReturn.expiresAt > Date.now());
+  const [token, setToken] = useState("");
 
   useEffect(() => subscribePsnAccount(changedViewer => {
     if (changedViewer !== viewer) return;
@@ -70,10 +81,41 @@ function PsnAccountField({ viewer, closeAccountDialog, restoreLauncher }: PsnAcc
         browserOpening = true;
         closeAccountDialog();
       });
+      if (result === "ok" && manualSignInReturn?.viewer === viewer) manualSignInReturn = undefined;
       if (result === "cancelled" || result === "ok") return;
       if (browserOpening) toaster.toast({ title: "PlayStation", body: t("psnConnectFailed") });
       else setMessage("psnConnectFailed");
     } finally { if (!browserOpening) setBusy(false); }
+  }
+
+  function openManualPage(page: keyof typeof manualPages): void {
+    if (busy || readDeckySteamShortcutViewer() !== viewer) return;
+    manualSignInReturn = { viewer, expiresAt: Date.now() + 15 * 60_000 };
+    setToken("");
+    closeAccountDialog();
+    // Steam otherwise opens the page underneath the native provider dialog.
+    requestAnimationFrame(() => {
+      if (readDeckySteamShortcutViewer() !== viewer) return;
+      try { Navigation.NavigateToExternalWeb(manualPages[page]); }
+      catch { toaster.toast({ title: "PlayStation", body: t("psnConnectFailed") }); }
+    });
+  }
+
+  async function connectManually() {
+    if (busy || readDeckySteamShortcutViewer() !== viewer || !/^[A-Za-z0-9_-]{64}$/u.test(token.trim())) return;
+    setBusy(true);
+    setMessage(undefined);
+    setToken("");
+    try {
+      const result = await connectPsnWithToken(viewer, token);
+      if (readDeckySteamShortcutViewer() !== viewer) return;
+      if (result === "ok") {
+        if (manualSignInReturn?.viewer === viewer) manualSignInReturn = undefined;
+        setShowManual(false);
+      }
+      setMessage(result === "ok" ? "psnManualConnected"
+        : result === "invalid-authorization" ? "psnManualInvalid" : "psnConnectFailed");
+    } finally { setBusy(false); }
   }
 
   async function disconnect() {
@@ -82,6 +124,7 @@ function PsnAccountField({ viewer, closeAccountDialog, restoreLauncher }: PsnAcc
     setMessage(undefined);
     try {
       const removed = await disconnectPsnAccount(viewer);
+      if (removed && manualSignInReturn?.viewer === viewer) manualSignInReturn = undefined;
       setMessage(removed ? "psnDisconnected" : "psnConnectFailed");
     } finally { setBusy(false); }
   }
@@ -94,6 +137,23 @@ function PsnAccountField({ viewer, closeAccountDialog, restoreLauncher }: PsnAcc
     <PanelSectionRow><ButtonItem layout="below" disabled={busy} onClick={() => void connect()}>
       {t(account ? "psnReconnect" : "psnSignIn")}
     </ButtonItem></PanelSectionRow>
+    <PanelSectionRow><ButtonItem layout="below" disabled={busy} onClick={() => {
+      if (showManual && manualSignInReturn?.viewer === viewer) manualSignInReturn = undefined;
+      setShowManual(!showManual);
+      setToken("");
+      setMessage(undefined);
+    }}>{t(showManual ? "psnManualClose" : "psnManualSignIn")}</ButtonItem></PanelSectionRow>
+    {showManual && <>
+      <PanelSectionRow><p style={{ margin: 0 }}>{t("psnManualHelp")}</p></PanelSectionRow>
+      <PanelSectionRow><ButtonItem layout="below" disabled={busy}
+        onClick={() => openManualPage("playstation")}>{t("psnManualOpenSony")}</ButtonItem></PanelSectionRow>
+      <PanelSectionRow><ButtonItem layout="below" disabled={busy}
+        onClick={() => openManualPage("token")}>{t("psnManualOpenToken")}</ButtonItem></PanelSectionRow>
+      <PanelSectionRow><DeckyTextField label={t("psnManualToken")} bIsPassword value={token} disabled={busy}
+        autoComplete="off" autoCorrect="off" spellCheck={false} style={getDeckyCredentialTextFieldMaskStyle()} onChange={event => setToken(event.currentTarget.value.slice(0, 128))} /></PanelSectionRow>
+      <PanelSectionRow><ButtonItem layout="below" disabled={busy || !/^[A-Za-z0-9_-]{64}$/u.test(token.trim())}
+        onClick={() => void connectManually()}>{t("psnManualConnect")}</ButtonItem></PanelSectionRow>
+    </>}
     {account && hidden.length > 0 && <PanelSectionRow>
       <DeckySettingsDropdown label={t("xeniaProviderRestoreGame")} value="" options={["", ...hidden.map(game => game.id)]}
         disabled={busy} formatOption={id => hidden.find(game => game.id === id)?.title ?? t("xeniaProviderChooseHiddenGame")}
@@ -123,8 +183,26 @@ function PsnTitleMatchDialog({ shortcut, isCurrent, close }: {
   const [results, setResults] = useState<readonly PsnTitle[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string>();
-  const account = readPsnAccount(shortcut.viewer);
+  const [account, setAccount] = useState(() => readPsnAccount(shortcut.viewer));
   const consoles = binding === undefined ? [] : psnConsoleOptions(binding);
+
+  useEffect(() => {
+    const viewer = shortcut.viewer;
+    const syncAccount = () => {
+      setAccount(readPsnAccount(viewer));
+      setBinding(readPsnBinding(shortcut.appId, viewer));
+    };
+    const unsubscribe = subscribePsnAccount(changedViewer => {
+      if (changedViewer === viewer) syncAccount();
+    });
+    syncAccount();
+    void loadPsnAccountStatus(viewer);
+    return unsubscribe;
+  }, [shortcut.appId, shortcut.viewer]);
+  useEffect(() => {
+    tracePsnNativeDiagnostic("match-dialog", account === undefined ? "account-missing" : "account-ready",
+      { appId: shortcut.appId, surface: "play-bar" }, true);
+  }, [account, shortcut.appId]);
 
   function chooseConsole(platform: string): void {
     if (!platform || busy || binding === undefined || !isCurrent()) return;
@@ -245,12 +323,17 @@ export function openPsnTitleMatch(
 ): (() => void) | undefined {
   let dismiss: (() => void) | undefined;
   let closed = false;
+  tracePsnNativeDiagnostic("match-dialog", "open", { appId: shortcut.appId, surface: "play-bar" });
   openDeckyStandardModal({
     title: t("psnTrophies"),
     closeLabel: t("close"),
     parent,
     viewportSafe: true,
-    onClose: () => { closed = true; onClose(); },
+    onClose: () => {
+      closed = true;
+      tracePsnNativeDiagnostic("match-dialog", "close", { appId: shortcut.appId, surface: "play-bar" });
+      onClose();
+    },
     renderContent: close => {
       dismiss = close;
       return <PsnTitleMatchDialog shortcut={shortcut} close={close} isCurrent={() => {

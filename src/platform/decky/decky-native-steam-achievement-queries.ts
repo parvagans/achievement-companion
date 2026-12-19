@@ -30,6 +30,27 @@ interface QueryClient {
 
 export type NativeSteamAchievementProgressSource = Pick<QueryClient, "getQueryData" | "getQueryCache">;
 
+/** Steam can mount either achievements view before its cache module is discoverable. */
+export function observeLateNativeSteamAchievementQueryClient(
+  readClient: () => NativeSteamAchievementProgressSource | undefined,
+  onReady: (client: NativeSteamAchievementProgressSource) => void,
+): () => void {
+  const delays = [100, 200, 400, 800, 1_600, 2_000];
+  let attempt = 0;
+  let timer: ReturnType<typeof setTimeout>;
+  function retry(): void {
+    const client = readClient();
+    if (client !== undefined) {
+      onReady(client);
+      return;
+    }
+    const delay = delays[++attempt];
+    if (delay !== undefined) timer = setTimeout(retry, delay);
+  }
+  timer = setTimeout(retry, delays[0]);
+  return () => clearTimeout(timer);
+}
+
 export function isNativeSteamAchievementQueryKey(key: readonly unknown[] | undefined, appId: number, viewer: string): boolean {
   if (key?.[0] !== "achievements" || key[1] !== appId) return false;
   switch (key[2]) {

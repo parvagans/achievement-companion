@@ -120,21 +120,6 @@ ${hero}[data-layout="compact"] .ac-native-hero-body { margin-block-start: .25em;
 ${hero}[data-layout="compact"] .ac-native-hero-art { width: 3em; height: 3em; }
 ${hero}[data-layout="compact"] [data-ac-xenia-blade-score] { min-width: 0; padding: .24em .55em; }
 ${hero}[data-layout="compact"] .ac-xenia-score-figure strong { font-size: 1.3em; }
-${hero}[data-layout="compact"] > .ac-native-hero-latest {
-  display: flex; flex-wrap: wrap; align-items: center; gap: .12em .53em;
-  margin-block-start: .22em; padding-block: .16em;
-}
-${hero}[data-layout="compact"] .ac-native-hero-latest-content { flex: 1 1 12em; margin: 0; gap: .4em; }
-${hero}[data-layout="compact"] .ac-native-hero-latest-content img { width: 1.5em; height: 1.5em; }
-${hero}[data-layout="compact"] .ac-native-hero-latest-content > div {
-  display: flex; flex: 1; align-items: baseline; gap: .49em; min-width: 0;
-}
-${hero}[data-layout="compact"] .ac-native-hero-latest-content br { display: none; }
-${hero}[data-layout="compact"] .ac-native-hero-latest-content strong {
-  flex: 0 1 auto; min-width: 0; font-size: .86em;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-${hero}[data-layout="compact"] .ac-native-hero-latest-content time { flex: none; white-space: nowrap; }
 ${pane} [data-index] > [style*="--background: var(--color-greyneutral-4)"] { background-color: transparent; }
 ${pane} :where(${row}) {
   background-color: #1c2921b8; box-shadow: inset 0 -1px #b2c5ad24;
@@ -237,7 +222,7 @@ export function XeniaBladesHeroContent({ host, layout, hardware, projection, rea
     logo={<img src={xbox360GamerscoreLogoUrl} alt="Xbox 360™" width={344} height={76} />}
     progress={{ earned: nAchieved, total: nTotal, label: count, percent: formatNativeSteamPercent(nTotal > 0 ? nAchieved / nTotal : 0, locale) }}
     decoration={<BladesMetalwork />} metrics={score}
-    latest={latestCard} compactLatest={latestCard}
+    latest={latestCard}
     metadata={steamDetails?.totalMinutes !== undefined && <NativeAchievementHeroPlaytime {...steamDetails} />} />;
 }
 
