@@ -1,7 +1,8 @@
-name: Publish release
+name: Release checks
 
 on:
   push:
+    branches: ["0.x"]
     tags:
       - "v*.*.*"
 
@@ -43,14 +44,14 @@ jobs:
           python-version: "3.12"
       - run: node scripts/run-tests.mjs --python-only
 
-  publish:
-    name: Build and publish GitHub release
+  build:
+    name: Build and verify release
     needs: [node-tests, python-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
     steps:
-      - name: Check out the tagged source
+      - name: Check out the source
         uses: actions/checkout@v4
 
       - name: Set up pnpm
@@ -70,6 +71,7 @@ jobs:
           python-version: "3.12"
 
       - name: Verify tag matches the canonical version
+        if: github.ref_type == 'tag'
         shell: bash
         run: |
           version="$(sed -n 's/^version=//p' version.properties | tr -d '\r\n')"
@@ -87,10 +89,19 @@ jobs:
           pnpm version:check
           pnpm typecheck
 
+      - name: Verify the native helper and frontend on 0.x
+        if: github.ref_type == 'branch'
+        run: |
+          bash scripts/build-ra-hash.sh
+          python tests/native/test_ra_hash.py bin/ac-rhash
+          pnpm build
+
       - name: Prepare verified release assets
+        if: github.ref_type == 'tag'
         run: pnpm release:prepare
 
       - name: Publish the GitHub release
+        if: github.ref_type == 'tag'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
