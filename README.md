@@ -143,15 +143,17 @@ Support ongoing development by starring the repo or contributing on Ko-fi. [GitH
 
 ### Community contributors
 
-**[@fajerblade](https://github.com/fajerblade) · Testing & QA, design feedback and feature ideas**
+**[@fajerblade](https://github.com/fajerblade) — Quality Assurance & Product Feedback**
 
-We first thanked @fajerblade in the [0.43.0 release notes](docs/release-notes/0.43.0.md). His work across Steam Deck and Steam Machine has continued ever since.
+@fajerblade has supported testing and development since [v0.43.0](docs/release-notes/0.43.0.md).
 
-- He tested console achievements, PlayStation trophies, the earlier PSRay integration and console themes. His screenshots and bug reports helped pinpoint layout and in-game overlay issues on Steam Machine.
-- He spotted that the PSN linking button appeared on new Asobi shortcuts but was missing on older ones. He shared diagnostic logs, tested successive builds and confirmed that linking worked again.
-- His *Uncharted: The Nathan Drake Collection* example showed why a single shortcut needs to support multiple trophy sets. He also suggested richer game metadata and descriptions in the player’s language for **Game Info**.
-
-Thank you for sticking with the tricky cases and coming back to verify the fixes.
+- Proposing [RPCS3 trophy integration on Steam game pages](https://github.com/parvagans/achievement-companion/issues/6).
+- Suggesting [achievement matching for physical PS2 and PS3 discs](https://github.com/parvagans/achievement-companion/issues/6#issuecomment-7192904860) and testing Disc Match on Steam Machine.
+- Compatibility testing on Steam Deck and Steam Machine.
+- Testing PlayStation Network linking, trophy tracking and emulator integrations.
+- Reporting bugs, sharing diagnostic logs and verifying fixes across releases.
+- Reviewing interface layouts, console themes and in-game overlays.
+- Suggesting improvements to game metadata, localization and trophy set support.
 
 ### Projects and services
 
