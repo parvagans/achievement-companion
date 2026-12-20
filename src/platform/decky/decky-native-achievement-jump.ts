@@ -24,7 +24,7 @@ const GROUP_HEADER_SELECTOR = "[tabindex='0'], [role='button'], button";
 let pendingJump: { readonly window: Window; readonly timer: number; readonly generation: number } | undefined;
 let generation = 0;
 
-type NativeAchievementJumpSurface = "activity" | "up-next" | "badge" | "your-stuff" | "play-bar";
+type NativeAchievementJumpSurface = "activity" | "up-next" | "badge" | "your-stuff" | "play-bar" | "game-info";
 let opening: { readonly source: string; readonly route: string; readonly started: number } | undefined;
 interface NativeAchievementNavigationHost {
   navigate(route: string): void;

@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any, Mapping
 from urllib.parse import parse_qs, urlsplit
 
+from .http import ProviderRequestError, request_json
+from .tls import get_backend_http_ssl_context
 from .steam_shortcuts import _STEAM_INDIVIDUAL_ID_BASE, iter_steam_account_shortcut_rows, load_steam_account_shortcut
 
 _FLATPAK = "com.heroicgameslauncher.hgl"
@@ -189,6 +191,27 @@ def load_gog_shortcut_achievements(
       or len({row["id"] for row in achievements if row is not None}) != len(achievements)):
     return {"status": "unavailable"}
   return {"status": "ok", "titleId": product_id, "accountId": account_id, "achievements": achievements}
+
+
+def load_gog_public_game_info(product_id: Any) -> dict[str, Any]:
+  if not isinstance(product_id, str) or not _PRODUCT_ID.fullmatch(product_id):
+    return {}
+  try:
+    data = request_json(provider_id="gog", provider_label="GOG", base_url="https://api.gog.com/",
+                        path=f"products/{product_id}", query={"expand": "description"}, auth_query={},
+                        get_ssl_context=get_backend_http_ssl_context, timeout_seconds=6)
+  except (OSError, ProviderRequestError, ValueError):
+    return {}
+  if not isinstance(data, dict) or str(data.get("id")) != product_id:
+    return {}
+  description = data.get("description")
+  return {
+    "id": product_id,
+    "description": {key: value for key in ("lead", "full")
+                    if isinstance(description, dict) and isinstance(value := description.get(key), str) and len(value) <= 48_000},
+    "slug": data.get("slug") if isinstance(data.get("slug"), str) else None,
+    "release_date": data.get("release_date") if isinstance(data.get("release_date"), str) else None,
+  }
 
 
 def load_gog_library(steam_id: str, *, home: Path) -> dict[str, Any]:

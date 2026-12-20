@@ -11,6 +11,7 @@ export interface PsnProjection {
   readonly platform: PsnTrophyStyle | undefined;
   readonly isPs5: boolean;
   readonly model: NativeSteamAchievements;
+  readonly collection?: readonly { readonly title: string; readonly earned: number; readonly total: number; readonly target?: string | undefined }[];
   readonly queryBase: NativeSteamAchievements;
   readonly querySubsets: readonly NativeSteamAchievementSet[];
 }
@@ -66,16 +67,20 @@ export function projectPsnTrophyCollection(
   if (first === undefined) return undefined;
   const primary = projectPsnTrophies(first.data, first.binding);
   if (primary === undefined || others.length === 0) return primary;
+  const summarize = (projection: PsnProjection) => ({ title: projection.title, earned: projection.model.nAchieved,
+    total: projection.model.nTotal, target: (projection.model.vecHighlight[0] ?? projection.model.vecUnachieved.find(row => !row.bHidden))?.strID });
+  const collection = [summarize(primary)];
   const querySubsets = [...primary.querySubsets];
   const rows = [...primary.model.vecHighlight, ...primary.model.vecUnachieved];
   let groupId = Math.max(0, ...querySubsets.map(group => group.id));
   for (const { binding, data } of others) {
     const projection = projectPsnTrophies(data, binding, true);
     if (projection === undefined) return undefined;
+    collection.push(summarize(projection));
     querySubsets.push({ id: ++groupId, name: binding.title, model: projection.model });
     rows.push(...projection.model.vecHighlight, ...projection.model.vecUnachieved);
   }
-  return { ...primary, title, model: model(rows), querySubsets };
+  return { ...primary, title, model: model(rows), collection, querySubsets };
 }
 
 export const psnQueryAdapter: NativeSteamAchievementQueryAdapter = {

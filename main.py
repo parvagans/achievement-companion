@@ -20,7 +20,7 @@ if _PLUGIN_PY_MODULES_DIR_TEXT not in sys.path:
 import decky
 from backend.credentials import CredentialTransaction
 from backend.disc_matches import DiscMatchStore, get_disc_shortcut, probe_disc
-from backend.gog_heroic import load_gog_library, load_gog_shortcut_achievements
+from backend.gog_heroic import load_gog_library, load_gog_public_game_info, load_gog_shortcut_achievements
 from backend.http import ProviderRequestError as _ProviderRequestError
 from backend.http import request_json as _backend_request_json
 from backend.ra_scheduler import RaScheduler
@@ -969,6 +969,10 @@ class Plugin:
 
   async def get_gog_shortcut_achievements(self, payload: dict[str, Any]) -> dict[str, Any]:
     return await self._get_local_shortcut_data(payload, load_gog_shortcut_achievements, provider="gog")
+
+  async def get_gog_public_game_info(self, payload: dict[str, Any]) -> dict[str, Any]:
+    product_id = payload.get("productId") if isinstance(payload, dict) else None
+    return await asyncio.to_thread(load_gog_public_game_info, product_id)
 
   async def get_gog_library(self, payload: dict[str, Any]) -> dict[str, Any]:
     viewer = payload.get("steamId64") if isinstance(payload, dict) else None
