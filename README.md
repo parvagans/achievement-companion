@@ -141,9 +141,17 @@ Support ongoing development by starring the repo or contributing on Ko-fi. [GitH
 
 ## Credits and acknowledgements
 
-### Testing & QA
+### Community contributors
 
-Thank you to [@fajerblade](https://github.com/fajerblade), our **Testing & QA contributor**, for testing console achievements and PlayStation trophies on Steam Deck and Steam Machine. Their screenshots and diagnostic logs helped us track down PSN shortcut issues. They also verified the fixes and shared design feedback on Game Info.
+**[@fajerblade](https://github.com/fajerblade) · Testing & QA, design feedback and feature ideas**
+
+We first thanked @fajerblade in the [0.43.0 release notes](docs/release-notes/0.43.0.md). His work across Steam Deck and Steam Machine has continued ever since.
+
+- He tested console achievements, PlayStation trophies, the earlier PSRay integration and console themes. His screenshots and bug reports helped pinpoint layout and in-game overlay issues on Steam Machine.
+- He spotted that the PSN linking button appeared on new Asobi shortcuts but was missing on older ones. He shared diagnostic logs, tested successive builds and confirmed that linking worked again.
+- His *Uncharted: The Nathan Drake Collection* example showed why a single shortcut needs to support multiple trophy sets. He also suggested richer game metadata and descriptions in the player’s language for **Game Info**.
+
+Thank you for sticking with the tricky cases and coming back to verify the fixes.
 
 ### Projects and services
 
