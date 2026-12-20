@@ -141,7 +141,11 @@ Support ongoing development by starring the repo or contributing on Ko-fi. [GitH
 
 ## Credits and acknowledgements
 
-Thanks to **@fajerblade** for testing console achievements and PlayStation trophies on Steam Machine and sharing screenshots, bug reports, and design feedback. [@fajerblade](https://github.com/fajerblade)
+### Testing & QA
+
+Thank you to [@fajerblade](https://github.com/fajerblade), our **Testing & QA contributor**, for testing console achievements and PlayStation trophies on Steam Deck and Steam Machine. Their screenshots and diagnostic logs helped us track down PSN shortcut issues. They also verified the fixes and shared design feedback on Game Info.
+
+### Projects and services
 
 - Decky Loader and `@decky/ui` provide the plugin host and Game Mode controls. [Decky Loader](https://decky.xyz/) · [Decky frontend library](https://github.com/SteamDeckHomebrew/decky-frontend-lib)
 - RetroAchievements provides achievements, and rcheevos provides ROM hashing. nod, libchdr, and LZ4 support disc formats and compression. [RetroAchievements](https://retroachievements.org/) · [rcheevos](https://github.com/RetroAchievements/rcheevos) · [Third-Party Notices](THIRD_PARTY_NOTICES.md)
