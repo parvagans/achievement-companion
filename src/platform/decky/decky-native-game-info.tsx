@@ -8,7 +8,8 @@ import { readGameInfo, type ConsoleGameInfo, type GameInfoScope } from "./decky-
 import { takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
 import { playDeckySteamNavigationSound } from "./decky-steam-navigation-sound";
 import { findDeckyScrollContainerAncestor } from "./decky-scroll-viewport";
-import { loadSteamStoreGameInfo, readPublicStoreText } from "./decky-steam-store-artwork";
+import { readPublicStoreText } from "./decky-public-store-text";
+import { loadSteamStoreGameInfo } from "./decky-steam-store-artwork";
 import { formatNativeSteamDate, formatNativeSteamNumber, nativeSteamText as t, readNativeSteamLocale, type NativeSteamMessage } from "./native-localization";
 import { loadCatalogGameInfo, readBundledGameInfo, type GameFacts } from "./decky-game-info-catalog";
 
