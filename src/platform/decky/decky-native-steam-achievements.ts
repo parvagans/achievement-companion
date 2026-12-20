@@ -1,4 +1,4 @@
-import { nativeAncestors } from "./decky-native-playstation-list-style";
+import { observeShortcutMedia } from "./decky-shortcut-media";
 import { NativeYourStuffArtwork, nativeAchievementArtworkCss, observeNativeAchievementArtwork } from "./decky-native-achievement-list-artwork";
 import { NativeLibraryProviderTab } from "./decky-native-library-provider-tab";
 import { NativeAchievementMasteryFoil, NATIVE_ACHIEVEMENT_MASTERY_FOIL_CSS } from "./decky-native-achievement-mastery-foil";
@@ -70,8 +70,7 @@ import { getNativeLocalActivityItems, getNativeRetroAchievementsActivityItems, h
 import { DeckyNativeRetroAchievementsActivity, type NativeSteamActivityStyles } from "./decky-native-retroachievements-activity";
 import type { NativeSteamCommunitySectionPrimitives } from "./decky-native-retroachievements-community";
 import { DeckyRetroAchievementsCommunityResource } from "./decky-retroachievements-community-resource";
-import { renderDeckyNativeRetroAchievementsGameInfo } from "./decky-native-retroachievements-game-info";
-import { createNativeLocalGameInfoSection, SHOW_NATIVE_LOCAL_GAME_INFO } from "./decky-native-local-game-info";
+import { NativeGameInfo, type NativeGameInfoModel } from "./decky-native-game-info";
 import { subscribeDeckyRaNativeAchievementInvalidation } from "./decky-ra-native-achievement-invalidation";
 import { invalidateDeckyRaShortcutHashMatch } from "./decky-ra-shortcut-hash-cache";
 import { invalidateDeckyRetroAchievementsMasteredGameDetail } from "./decky-retroachievements-mastered-detail-cache";
@@ -781,10 +780,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     nativeRaPinningListeners.add(listener);
     return () => { nativeRaPinningListeners.delete(listener); };
   };
-  const localGameInfo = createNativeLocalGameInfoSection();
-  let gameInfoMount: { readonly native: HTMLElement; readonly host: HTMLElement; readonly originalDisplay: string; projection: NativeRetroAchievementsProjection } | undefined;
   let gameInfoSyncTimer: ReturnType<typeof setTimeout> | undefined;
-  let gameInfoSyncAttempts = 0;
   let gameInfoObservedDocument: Document | undefined;
   let gameInfoObserver: MutationObserver | undefined;
   let stopNativeAchievementClassifications: (() => void) | undefined;
@@ -1779,7 +1775,6 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     clearPsnLibrary();
     clearXboxNetworkLibrary();
     clearGogLibrary();
-    localGameInfo.clear();
   }
 
   function readLibraryShortcut(appId: number) {
@@ -2586,14 +2581,6 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     }
   }
 
-  function clearGameInfoMount(): void {
-    const mount = gameInfoMount;
-    if (mount === undefined) return;
-    gameInfoMount = undefined;
-    mount.host.remove();
-    mount.native.style.display = mount.originalDisplay;
-  }
-
   function syncGameInfo(): void {
     if (disposed) return;
     const page = activePage;
@@ -2616,8 +2603,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       stopNativeQueryAchievementActions?.();
       gameInfoObservedDocument = ownerDocument;
       gameInfoObserver = new MutationObserver(() => {
-        if (/\/tab\/GameInfo\/?$/u.test(window.location.pathname) || gameInfoMount !== undefined
-          || localGameInfo.hasActiveVisit()) scheduleGameInfoSync();
+        if (/\/tab\/GameInfo\/?$/u.test(window.location.pathname)) scheduleGameInfoSync();
       });
       gameInfoObserver.observe(ownerDocument.body, { childList: true, subtree: true });
       stopNativeAchievementClassifications = observeNativeAchievementClassifications(ownerDocument, () => {
@@ -2659,87 +2645,10 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         loadLibraryAchievementSets(projection, viewer);
       }
     }
-    if (page === undefined || !isCurrentGameInfoPage(page)) {
-      clearGameInfoMount();
-      localGameInfo.clear();
-      gameInfoSyncAttempts = 0;
-      return;
-    }
-    const gameInfoFiber = findSteamFiber(pageFiber?._reactInternals, (fiber) =>
-      typeof fiber.type === "function" && String(fiber.type).includes("GetCollectionListForAppID"),
-    );
-    if (page.trophySource !== "retroachievements" && isNetworkAchievementProvider(page.trophySource)) {
-      clearGameInfoMount();
-      localGameInfo.clear();
-      return;
-    }
-    if (page.trophySource !== "retroachievements") {
-      clearGameInfoMount();
-      const viewer = currentSteamViewer();
-      if (viewer === undefined || page.trophySource === "gog") { localGameInfo.clear(); return; }
-      const container = findSteamFiber(gameInfoFiber?.child, (fiber) => fiber.stateNode?.nodeType === 1)?.stateNode;
-      localGameInfo.sync({
-        appId: page.appId, identity: page.identity, viewer, provider: page.trophySource,
-        isCurrent: () => !disposed && activePage === page && isCurrentGameInfoPage(page) && currentSteamViewer() === viewer,
-      }, container);
-      if (container === undefined) retryGameInfoSync();
-      else gameInfoSyncAttempts = 0;
-      return;
-    }
-    localGameInfo.clear();
-    const projection = page.verified ? getProjection(page.appId) : undefined;
-    if (projection === undefined) { clearGameInfoMount(); return; }
-    // The native cover component owns the non-Steam notice and portrait.
-    // Its siblings are Quick Links and Steam's collection section, which stay intact.
-    const coverFiber = findSteamFiber(gameInfoFiber?.child, (fiber) =>
-      typeof fiber.type === "function"
-      && typeof (fiber.type as { readonly prototype?: { readonly setBoxHeight?: unknown } }).prototype?.setBoxHeight === "function",
-    );
-    const panels = ownerDocument?.querySelectorAll<HTMLElement>('[role="tabpanel"][id$="GameInfo_Content"]') ?? [];
-    let committedCover: HTMLElement | undefined;
-    for (const panel of panels) {
-      for (const host of panel.querySelectorAll<HTMLElement>("div")) {
-        const ownsCover = Array.from(nativeAncestors(host, 12)).some(({ type, memoizedProps }) =>
-          typeof type === "function" && typeof type.prototype?.setBoxHeight === "function"
-          && (memoizedProps?.["overview"] as SteamAppOverview | undefined)?.appid === page.appId);
-        if (ownsCover) { committedCover = host; break; }
-      }
-      if (committedCover !== undefined) break;
-    }
-    // The class instance can still point at an alternate after a tab change.
-    const native = committedCover ?? findSteamFiber(coverFiber?.child, (fiber) => fiber.stateNode?.nodeType === 1)?.stateNode;
-    if (native === undefined || native.parentElement === null || !native.isConnected) {
-      clearGameInfoMount();
-      retryGameInfoSync();
-      return;
-    }
-    gameInfoSyncAttempts = 0;
-    if (gameInfoMount?.native === native && gameInfoMount.host.isConnected) {
-      if (gameInfoMount.projection !== projection) {
-        gameInfoMount.projection = projection;
-        renderDeckyNativeRetroAchievementsGameInfo(gameInfoMount.host, projection);
-      }
-      return;
-    }
-    clearGameInfoMount();
-    const host = native.ownerDocument.createElement("div");
-    host.dataset["achievementCompanionNativeGameInfoHost"] = "true";
-    native.parentElement.insertBefore(host, native);
-    const originalDisplay = native.style.display;
-    native.style.display = "none";
-    gameInfoMount = { native, host, originalDisplay, projection };
-    renderDeckyNativeRetroAchievementsGameInfo(host, projection);
   }
 
   function isCurrentGameInfoPage(page: ActivePage): boolean {
-    return (page.trophySource === "retroachievements" || (SHOW_NATIVE_LOCAL_GAME_INFO && page.trophySource !== "gog"))
-      && isCurrentLibraryRootPage(page.appId) && /\/tab\/GameInfo\/?$/u.test(window.location.pathname);
-  }
-
-  function retryGameInfoSync(): void {
-    if (gameInfoSyncAttempts >= 20) return;
-    gameInfoSyncAttempts += 1;
-    scheduleGameInfoSync();
+    return isCurrentLibraryRootPage(page.appId) && /\/tab\/GameInfo\/?$/u.test(window.location.pathname);
   }
 
   function scheduleGameInfoSync(): void {
@@ -3038,7 +2947,74 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     });
   }
 
-  function readProviderLibraryTab(appId: number, tab: "WhatsNew" | "YourStuff" | "Community"): ReactElement | undefined {
+  function readGameInfoModel(appId: number): NativeGameInfoModel | undefined {
+    const overview = runtime.appStore?.GetAppOverviewByAppID(appId);
+    if (overview?.appid !== appId || !overview.display_name || !isCurrentLibraryRootPage(appId)) return undefined;
+    const page = activePage?.appId === appId ? activePage : undefined;
+    const shortcut = isNativeSteamShortcutOverview(overview, appId);
+    if ((shortcut && page === undefined) || (!shortcut && overview.app_type !== 1)) return undefined;
+    const viewer = currentSteamViewer();
+    const source = page?.trophySource;
+    const ra = source === "retroachievements" && page?.verified ? getProjection(appId) : undefined;
+    if (shortcut && source === "retroachievements" && ra === undefined) return undefined;
+    const psn = source === "psn" && viewer !== undefined ? readPsnLibrary(appId) ?? readSavedPsnProgress(appId, viewer) : undefined;
+    const xbox = source === "xbox-network" ? readXboxNetworkLibrary(appId) : undefined;
+    const xboxBinding = source === "xbox-network" && viewer !== undefined ? readXboxNetworkBinding(appId, viewer) : undefined;
+    const psnBinding = source === "psn" && viewer !== undefined ? readPsnBinding(appId, viewer) : undefined;
+    const psnStyle = psn?.platform ?? readPsnTrophyStyle(psnBinding);
+    const names = { retroachievements: "RetroAchievements", psn: "PlayStation Network", "xbox-network": "Xbox Network",
+      rpcs3: "RPCS3", shadps4: "shadPS4", xenia: "Xenia Canary", gog: "GOG · Heroic" } as const;
+    const playstation = { ps3: "PlayStation 3", ps4: "PlayStation 4", ps5: "PlayStation 5" } as const;
+    const xboxPlatforms = { Xbox360: "Xbox 360", XboxOne: "Xbox One", XboxSeries: "Xbox Series X|S", PC: "PC" } as Readonly<Record<string, string>>;
+    const xboxEditions = xboxBinding?.legacy ? ["Xbox 360"] : [...new Set((xboxBinding?.platforms ?? [])
+      .map(value => xboxPlatforms[value]).filter((value): value is string => !!value))];
+    const xboxPlatform = xboxEditions.length === 1 ? xboxEditions[0] : undefined;
+    const psnEditions = [...new Set(psnBinding?.platforms.map(code =>
+      ({ PS3: "PlayStation 3", PS4: "PlayStation 4", PS5: "PlayStation 5", PSVITA: "PlayStation Vita" } as Record<string, string>)[code])
+      .filter((name): name is string => !!name))];
+    const platform = ra?.platformLabel?.trim() || (source === "psn" ? (psnStyle === undefined ? undefined : playstation[psnStyle]) : source === "xbox-network" ? xboxPlatform
+      : source === "rpcs3" ? playstation.ps3 : source === "shadps4" ? playstation.ps4 : source === "xenia" ? "Xbox 360"
+      : source === "gog" || !shortcut ? "PC" : undefined);
+    const provider = source === undefined ? "Steam" : names[source];
+    const native = source === "xenia" ? readDeckyXeniaLibraryProjection(appId)
+      : source === "rpcs3" ? readDeckyRpcs3LibraryProjection(appId) : source === "shadps4" ? readDeckyShadPs4LibraryProjection(appId) : undefined;
+    const model = psn?.model ?? (page === undefined ? undefined : readLocalLibraryModel(page));
+    const local = viewer !== undefined && page !== undefined && (source === "rpcs3" || source === "shadps4" || source === "xenia")
+      ? { appId, viewer, provider: source, identity: page.identity,
+        isCurrent: () => !disposed && activePage === page && isCurrentGameInfoPage(page) && currentSteamViewer() === viewer } : undefined;
+    const customHero = runtime.appStore?.GetCustomHeroImageURLs?.(overview) ?? [];
+    const steamHero = shortcut ? [] : getSteamAchievementHeroBackdropSources(appId, [], [runtime.appDetailsStore?.GetHeroImage?.(overview)?.strHeroURL]).map(item => item.url);
+    const earned = model?.nAchieved ?? ra?.earned;
+    const total = model?.nTotal ?? ra?.total;
+    const achievements = earned !== undefined && total !== undefined && total > 0
+      ? nativeSteamText(source === "psn" || source === "rpcs3" || source === "shadps4" ? "playStationTrophiesEarned" : "achievementProgress", {
+        earned: formatNativeSteamNumber(earned), total: formatNativeSteamNumber(total),
+      }) : undefined;
+    const date = ra?.releaseDate;
+    const releaseDate = ra?.releaseDateGranularity === "year" ? date?.slice(0, 4)
+      : ra?.releaseDateGranularity === "month" ? date?.slice(0, 7) : date;
+    const rawProgress = !shortcut ? runtime.appDetailsStore?.GetAchievements(appId) as { readonly nAchieved?: number; readonly nTotal?: number } | undefined : undefined;
+    const steamAchievements = rawProgress && typeof rawProgress.nAchieved === "number" && typeof rawProgress.nTotal === "number" && rawProgress.nTotal > 0
+      ? nativeSteamText("achievementProgress", { earned: formatNativeSteamNumber(rawProgress.nAchieved), total: formatNativeSteamNumber(rawProgress.nTotal) }) : undefined;
+    return { appId, steam: !shortcut, platform, provider, local,
+      title: psn?.title ?? xbox?.title ?? xboxBinding?.title ?? native?.title ?? ra?.title ?? overview.display_name,
+      cover: readNativeAchievementHeroSteamDetails(runtime, appId).portraitArtwork ?? ra?.boxArtImageUrl ?? xbox?.artworkUrl,
+      hero: [...customHero, ...steamHero], releaseDate, developer: ra?.developer, publisher: ra?.publisher, genre: ra?.genre,
+      since: ra?.achievementsAvailableSince, achievements: achievements ?? steamAchievements,
+      titleId: psn?.collection ? undefined : psnBinding?.npwr ?? xboxBinding?.id ?? (source === "gog" ? readGogLibrary(appId)?.titleId : undefined),
+      gamerscore: xbox?.gamerscore ?? (source === "xenia" ? readDeckyXeniaLibraryProjection(appId)?.gamerscore : undefined),
+      platforms: source === "xbox-network" ? xboxEditions : source === "psn" && !platform ? psnEditions : undefined, raId: ra?.raGameId,
+      sets: psn?.collection, gogId: source === "gog" ? readGogLibrary(appId)?.titleId : undefined };
+  }
+
+  function readProviderLibraryTab(appId: number, tab: "WhatsNew" | "YourStuff" | "Community" | "GameInfo"): ReactElement | undefined {
+    if (tab === "GameInfo") {
+      if (disposed || !window.location.pathname.replace(/\/$/u, "").endsWith(`/app/${appId}/tab/GameInfo`)) return undefined;
+      const model = readGameInfoModel(appId);
+      return model === undefined ? undefined : createElement(NativeGameInfo, {
+        key: `${appId}:${currentSteamViewer() ?? ""}:${model.local?.identity ?? model.provider}`, model,
+      });
+    }
     const page = activePage;
     if (disposed || page?.appId !== appId || !isCurrentLibraryRootPage(appId)) return undefined;
     const projection = page.trophySource === "retroachievements" && page.verified ? getProjection(appId) : undefined;
@@ -3057,6 +3033,12 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     return createElement(Fragment, null,
       createElement("style", null, NATIVE_ACHIEVEMENT_MASTERY_FOIL_CSS),
       createElement(NativeAchievementMasteryFoil, { identity: { appid: appId, steamid: viewer }, models: groups.map(group => group.model) }));
+  }
+
+  function observeMedia(appId: number, notify: (id?: string) => void) {
+    if (!isShortcutAppId(runtime, appId)) return;
+    return observeShortcutMedia(appId, discoverAchievementQueryClient(),
+      id => runtime.appStore?.GetAppOverviewByAppID(id), notify);
   }
 
   function observeYourStuffLibraryArtwork(pane: HTMLElement, appId: number): () => void {
@@ -3115,7 +3097,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     const page = activePage;
     return !disposed && page?.appId === appId && isCurrentLibraryRootPage(appId)
       && page.trophySource !== "retroachievements"
-      && (tab === "Community" || !SHOW_NATIVE_LOCAL_GAME_INFO || page.trophySource === "gog");
+      && tab === "Community";
   }
 
   function enhanceLibraryTabsProps(props: LibraryTabProps): LibraryTabProps {
@@ -3213,11 +3195,11 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
                 "data-achievement-companion-native-achievement-spacing": "true",
                 children: nativeAchievementSpacingCss,
               }));
-              if (isShortcutAppId(runtime, appId) && isCurrentLibraryRootPage(appId)) {
+              if (isCurrentLibraryRootPage(appId)) {
                 withoutSpacing.push(createElement(NativeLibraryProviderTab, {
                   key: nativeLibraryProviderTabKey, appId,
                   subscribe: subscribeNativeRaPinning, readContent: readProviderLibraryTab,
-                  observeArtwork: observeYourStuffLibraryArtwork, readMastery: renderYourStuffMastery,
+                  observeMedia, observeArtwork: observeYourStuffLibraryArtwork, readMastery: renderYourStuffMastery,
                   shouldHideTab: shouldHideLibraryTab, artworkCss: nativeAchievementArtworkCss,
                 }));
               }
@@ -3482,7 +3464,6 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     managedAppIds.clear();
     gameInfoObserver?.disconnect();
     if (gameInfoSyncTimer !== undefined) clearTimeout(gameInfoSyncTimer);
-    clearGameInfoMount();
     for (const patch of patches.reverse()) patch.unpatch();
     notifyAllRevisions();
     revisions.clear();

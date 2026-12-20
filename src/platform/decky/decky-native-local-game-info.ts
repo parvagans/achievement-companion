@@ -1,8 +1,5 @@
 import { callDeckyBackendMethod } from "./decky-backend-bridge";
 
-// Keep the console metadata integration wired while its library tab is hidden.
-export const SHOW_NATIVE_LOCAL_GAME_INFO = false;
-
 const systems = {
   rpcs3: { label: "PlayStation 3", method: "get_rpcs3_shortcut_game_info", titleId: /^[A-Z]{4}[0-9]{5}$/u },
   shadps4: { label: "PlayStation 4", method: "get_shadps4_shortcut_game_info", titleId: /^CUSA[0-9]{5}$/u },
@@ -11,7 +8,7 @@ const systems = {
 
 export type NativeLocalGameInfoProvider = keyof typeof systems;
 
-interface GameInfoScope {
+export interface GameInfoScope {
   readonly appId: number;
   readonly identity: string;
   readonly viewer: string;
@@ -19,7 +16,7 @@ interface GameInfoScope {
   readonly isCurrent: () => boolean;
 }
 
-interface ConsoleGameInfo {
+export interface ConsoleGameInfo {
   readonly platform: string;
   readonly title: string | undefined;
   readonly titleId: string;
@@ -37,7 +34,7 @@ function displayText(value: unknown, limit: number): string | undefined {
   return value.trim() || undefined;
 }
 
-async function readGameInfo(scope: GameInfoScope): Promise<ConsoleGameInfo | undefined> {
+export async function readGameInfo(scope: GameInfoScope): Promise<ConsoleGameInfo | undefined> {
   const system = systems[scope.provider];
   const response = await callDeckyBackendMethod<unknown>(system.method, {
     appid: String(scope.appId), steamId64: scope.viewer,

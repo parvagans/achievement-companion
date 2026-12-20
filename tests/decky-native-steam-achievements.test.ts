@@ -631,7 +631,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       ...originalTabs, { id: "Community", title: "Community", content: nativeCommunity }, { id: "GameInfo", title: "Game Info" },
     ]);
     const consoleTabProps = { ...nativeTabProps, tabs: consoleTabs };
-    const consoleTabIds = ["WhatsNew", "YourStuff"];
+    const consoleTabIds = ["WhatsNew", "YourStuff", "GameInfo"];
     const insertedTabs = tabsPrimitive.type(nativeTabProps);
     assert.deepEqual(insertedTabs.tabs.map((tab) => tab.id), ["WhatsNew", "AchievementCompanionUpNext", "YourStuff"]);
     assert.equal(insertedTabs.tabs[1].content.type.name, "DeckyNativeUpNext");
@@ -657,7 +657,8 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.ok(raRouteChildren.some(child => child.type.name === "DeckyNativeGamePageBackBoundary"));
     window.location.pathname = "/library/app/620";
     const steamRouteChildren = routeProps.renderFunc().props.children;
-    assert.equal(steamRouteChildren.length, 1);
+    assert.equal(steamRouteChildren.length, 2);
+    assert.equal(steamRouteChildren.find(child => child.type.name === "NativeLibraryProviderTab")?.props.appId, 620);
     assert.equal(steamRouteChildren[0].props["data-achievement-companion-native-achievement-spacing"], "true");
     assert.equal(steamRouteChildren[0].props.children, raRouteChildren[0].props.children);
     window.location.pathname = "/library/app/" + shortcutId;
@@ -956,19 +957,19 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.equal(filteredRpcs3Tabs.onShowTab, rpcs3TabProps.onShowTab);
     assert.equal(filteredRpcs3Tabs.tabs[1], consoleTabs[1], "Steam owns the remaining tabs");
     assert.deepEqual(tabsPrimitive.type({ ...rpcs3TabProps, tabs: consoleTabs.filter(tab => tab.id !== "Community") })
-      .tabs.map(tab => tab.id), consoleTabIds, "Game Info stays hidden when Steam already omits Community");
+      .tabs.map(tab => tab.id), consoleTabIds, "Game Info stays available when Steam already omits Community");
     const unrelatedTabs = { ...rpcs3TabProps, tabs: consoleTabs.slice(1) };
     assert.equal(tabsPrimitive.type(unrelatedTabs), unrelatedTabs, "unrelated Steam tabs are untouched");
     const communityTabProps = { ...rpcs3TabProps, activeTab: "Community" };
     window.location.pathname += "/tab/Community";
-    assert.deepEqual(tabsPrimitive.type(communityTabProps).tabs.map(tab => tab.id), [...consoleTabIds, "Community"],
-      "an already-open Community route stays valid while Game Info remains hidden");
+    assert.deepEqual(tabsPrimitive.type(communityTabProps).tabs.map(tab => tab.id), ["WhatsNew", "YourStuff", "Community", "GameInfo"],
+      "an already-open Community route stays valid alongside Game Info");
     communityTabProps.onShowTab("YourStuff");
     assert.deepEqual(rpcs3Selections, ["YourStuff"]);
     rpcs3Selections.length = 0;
     window.location.pathname = "/library/app/" + ps3Id + "/tab/GameInfo";
     const retainedGameInfo = tabsPrimitive.type({ ...rpcs3TabProps, activeTab: "GameInfo" });
-    assert.deepEqual(retainedGameInfo.tabs.map(tab => tab.id), [...consoleTabIds, "GameInfo"],
+    assert.deepEqual(retainedGameInfo.tabs.map(tab => tab.id), consoleTabIds,
       "an already-open Game Info route can still navigate out");
     retainedGameInfo.onShowTab("YourStuff");
     assert.deepEqual(rpcs3Selections, ["YourStuff"]);
@@ -1097,7 +1098,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.equal(rpcs3Requests.length, oldRpcs3Requests, "Xenia stays outside RPCS3");
     assert.deepEqual([...xeniaPage.GetSections(xbox, xeniaDetails)], ["notes", "achievements", "activity"]);
     assertLocalActivity(xeniaId, "xenia", "xenia:4D53085B:0");
-    assert.deepEqual(tabsPrimitive.type(consoleTabProps).tabs.map(tab => tab.id), consoleTabIds, "Xenia hides Community and Game Info");
+    assert.deepEqual(tabsPrimitive.type(consoleTabProps).tabs.map(tab => tab.id), consoleTabIds, "Xenia preserves Game Info");
     assert.equal(playBarEligible(xeniaId), true);
     assert.equal(playBarEligible(ps3Id), false);
     const xeniaModel = detailsStore.GetAchievements(xeniaId);
@@ -1195,7 +1196,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.deepEqual([projectionLoads.length, xeniaRequests.length, rpcs3Requests.length], existingProviders);
     assert.deepEqual([...ps4Page.GetSections(playStation, ps4Details)], ["notes", "achievements", "activity"]);
     assertLocalActivity(ps4Id, "shadps4", "shadps4:NPWR00111_00:0");
-    assert.deepEqual(tabsPrimitive.type(consoleTabProps).tabs.map(tab => tab.id), consoleTabIds, "shadPS4 hides Community and Game Info");
+    assert.deepEqual(tabsPrimitive.type(consoleTabProps).tabs.map(tab => tab.id), consoleTabIds, "shadPS4 preserves Game Info");
     assert.equal(playBarEligible(ps4Id), true);
     assert.equal(playBarEligible(xeniaId), false);
     const ps4Model = detailsStore.GetAchievements(ps4Id);
@@ -1515,7 +1516,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       assert.equal(detailsStore.GetAchievements(cloudId).nAchieved, 1);
       assert.equal(cloudPage.GetSections(cloud, cloudDetails).has("achievements"), true);
       assert.equal(readPlayBarPsnMatch(cloudId)?.appId, cloudId, "existing PSN links retain their match action");
-      assert.deepEqual(tabsPrimitive.type(consoleTabProps).tabs.map(tab => tab.id), consoleTabIds, "PSN keeps only Activity and Your Stuff");
+      assert.deepEqual(tabsPrimitive.type(consoleTabProps).tabs.map(tab => tab.id), consoleTabIds, "PSN keeps Game Info with Activity and Your Stuff");
       assert.equal(readPlayBarXboxMatch(cloudId), undefined, "a PSN shortcut never offers to link Xbox");
       assertTrophyCaption(cloudId, cloudDetails, { bronze: 1 });
       assert.equal(queryClient.getQueryData(["achievements", cloudId, "schema"]).groups[0].achievements[0].api_name, "psn:0");
@@ -1780,7 +1781,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       assert.equal(detailsStore.GetAchievements(cloudId).nTotal, 2);
       assert.equal(cloudPage.GetSections(cloud, cloudDetails).has("achievements"), true);
       assert.equal(readPlayBarXboxMatch(cloudId)?.appId, cloudId, "existing Xbox links retain their match action");
-      assert.deepEqual(tabsPrimitive.type(consoleTabProps).tabs.map(tab => tab.id), consoleTabIds, "Xbox Network keeps only Activity and Your Stuff");
+      assert.deepEqual(tabsPrimitive.type(consoleTabProps).tabs.map(tab => tab.id), consoleTabIds, "Xbox Network keeps Game Info with Activity and Your Stuff");
       assert.match(queryYourStuff(cloudId), /data-ac-native-xbox-network-gamerscore="true"[^>]*>Gamerscore 15 \/ 40 G/u);
       assert.equal(queryClient.getQueryData(cloudSchema).groups[0].achievements[0].api_name, "xbox-network:1297287341:1");
       assertVersionedProjection(cloudId, cloudViewer, "xbox-network:1297287341:1", 2);
@@ -1861,7 +1862,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       const gogPage = new LibraryPage();
       gogPage.GetSections(gog, gogDetails);
       const gogTabs = tabsPrimitive.type(consoleTabProps);
-      assert.deepEqual(gogTabs.tabs.map(tab => tab.id), consoleTabIds, "GOG keeps Activity and Your Stuff");
+      assert.deepEqual(gogTabs.tabs.map(tab => tab.id), consoleTabIds, "GOG keeps Game Info with Activity and Your Stuff");
       await new Promise(resolve => setImmediate(resolve));
       assert.equal(detailsStore.GetAchievements(gogId).nTotal, 2);
       for (const markup of [legacyYourStuff(gogDetails), queryYourStuff(gogId)]) {

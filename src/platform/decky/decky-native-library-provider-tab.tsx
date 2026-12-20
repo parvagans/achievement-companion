@@ -1,9 +1,11 @@
+import { ShortcutMedia } from "./decky-shortcut-media";
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactElement } from "react";
 import { createPortal } from "react-dom";
-import { GamepadButton, Navigation, type GamepadEvent } from "@decky/ui";
+import { GamepadButton, type GamepadEvent } from "@decky/ui";
+import { takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
 import { nativeAncestors } from "./decky-native-playstation-list-style";
 
-type ProviderTab = "WhatsNew" | "YourStuff" | "Community";
+type ProviderTab = "WhatsNew" | "YourStuff" | "Community" | "GameInfo";
 type RestrictedTab = "Community" | "GameInfo";
 type TabVisibility = (appId: number, tab: RestrictedTab) => boolean;
 
@@ -27,8 +29,11 @@ function restrictNativeLibraryTabs(root: HTMLElement, appId: number, shouldHideT
     })).filter((tab): tab is { element: HTMLElement; id: string } => tab.id !== undefined);
   };
   const blocked = (id: string) => (id === "Community" || id === "GameInfo") && shouldHideTab(appId, id);
-  const showTab = (tab: string) => {
-    if (tab === "WhatsNew" || tab === "YourStuff") Navigation.Navigate(`/library/app/${appId}/tab/${tab}`);
+  // Steam selects the tab on focus. Routing alone can leave GamepadUI on
+  // a hidden Community node, even when the visible panel changed.
+  const showTab = ({ element, id }: { element: HTMLElement; id: string }) => {
+    if (blocked(id)) return;
+    if (!takeDeckySteamGamepadFocus(element)) element.click();
   };
   let redirecting: HTMLElement | undefined;
   const sync = () => {
@@ -48,34 +53,41 @@ function restrictNativeLibraryTabs(root: HTMLElement, appId: number, shouldHideT
     // A client reload can restore a tab that is unsupported for this shortcut.
     if (redirecting !== selected.element) {
       redirecting = selected.element;
-      showTab("YourStuff");
+      const fallback = tabs.find(tab => tab.id === "YourStuff");
+      if (fallback) showTab(fallback);
     }
   };
   const onButton = (rawEvent: Event) => {
     const event = rawEvent as GamepadEvent;
     const button = event.detail?.button;
-    if (event.defaultPrevented || hidden.size === 0
-      || (button !== GamepadButton.BUMPER_LEFT && button !== GamepadButton.BUMPER_RIGHT)) return;
+    if (event.defaultPrevented || hidden.size === 0) return;
+    const horizontal = event.type === "vgp_ondirection";
+    const left = horizontal ? GamepadButton.DIR_LEFT : GamepadButton.BUMPER_LEFT;
+    const right = horizontal ? GamepadButton.DIR_RIGHT : GamepadButton.BUMPER_RIGHT;
+    if (button !== left && button !== right) return;
     const target = event.target as Element | null;
     const pane = target?.closest?.('[role="tablist"], [role="tabpanel"]');
     if (pane == null || !root.contains(pane)) return;
+    if (horizontal && !target?.closest('[role="tab"]')) return;
     const tabs = readTabs().filter(({ id }) => !blocked(id));
     const index = tabs.findIndex(({ element }) => element.getAttribute("aria-selected") === "true");
     if (index < 0 || tabs.length < 2) return;
-    const step = button === GamepadButton.BUMPER_LEFT ? -1 : 1;
+    const step = button === left ? -1 : 1;
     const next = tabs[(index + step + tabs.length) % tabs.length];
     if (next === undefined) return;
     event.preventDefault();
     event.stopPropagation();
-    showTab(next.id);
+    showTab(next);
   };
   const observer = new owner.MutationObserver(sync);
   observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-selected"] });
   root.addEventListener("vgp_onbuttondown", onButton, true);
+  root.addEventListener("vgp_ondirection", onButton, true);
   sync();
   return () => {
     observer.disconnect();
     root.removeEventListener("vgp_onbuttondown", onButton, true);
+    root.removeEventListener("vgp_ondirection", onButton, true);
     for (const element of hidden.keys()) restore(element);
   };
 }
@@ -105,7 +117,14 @@ function readSelectedTab(root: HTMLElement, appId: number): NativeTab | undefine
   const panelId = selected?.getAttribute("aria-controls") || (labelId ? labelId + "_Content" : "");
   const panel = panelId ? root.ownerDocument.getElementById(panelId) : null;
   if (panel === null || !root.contains(panel) || panel.getAttribute("role") !== "tabpanel") return undefined;
-  const id = /(?:»|:)(WhatsNew|YourStuff|Community)_Content$/u.exec(panelId)?.[1];
+  const id = /(?:»|:)(WhatsNew|YourStuff|Community|GameInfo)_Content$/u.exec(panelId)?.[1];
+  if (id === "GameInfo") {
+    const stockCover = Array.from(panel.querySelectorAll<HTMLElement>("div")).find(element =>
+      Array.from(nativeAncestors(element, 12)).some(({ type, memoizedProps }) =>
+        typeof type === "function" && typeof type.prototype?.setBoxHeight === "function"
+        && (memoizedProps?.["overview"] as { readonly appid?: number } | undefined)?.appid === appId));
+    return { id, panel, stockFeed: stockCover };
+  }
   if (id === "YourStuff") return { id, panel, rail: readYourStuffRail(panel, appId) };
   if (id === "WhatsNew" || id === "Community") return { id, panel, stockFeed: readStockFeed(panel, appId, id) };
   return undefined;
@@ -127,10 +146,11 @@ function readStockFeed(panel: HTMLElement, appId: number, tab: "WhatsNew" | "Com
   return undefined;
 }
 
-export function NativeLibraryProviderTab({ appId, subscribe, readContent, observeArtwork, readMastery, shouldHideTab, artworkCss }: {
+export function NativeLibraryProviderTab({ appId, subscribe, readContent, observeMedia, observeArtwork, readMastery, shouldHideTab, artworkCss }: {
   readonly appId: number;
   readonly subscribe: (listener: () => void) => () => void;
   readonly readContent: (appId: number, tab: ProviderTab) => ReactElement | undefined;
+  readonly observeMedia: (appId: number, notify: (id?: string) => void) => (() => void) | undefined;
   readonly observeArtwork: (pane: HTMLElement, appId: number) => () => void;
   readonly readMastery: (appId: number, rail: HTMLElement) => ReactElement | undefined;
   readonly shouldHideTab: TabVisibility;
@@ -176,6 +196,30 @@ export function NativeLibraryProviderTab({ appId, subscribe, readContent, observ
   const mastery = tab === "YourStuff" && rail !== undefined ? readMastery(appId, rail) : undefined;
   const hasMastery = mastery !== undefined;
   useLayoutEffect(() => {
+    const root = anchor.current?.parentElement;
+    if (tab !== "GameInfo" || pane === undefined || host === undefined || root == null) return;
+    const enter = (rawEvent: Event) => {
+      const event = rawEvent as GamepadEvent;
+      const button = event.detail?.button;
+      if (event.defaultPrevented || (event.type === "vgp_ondirection"
+        ? button !== GamepadButton.DIR_DOWN : button !== GamepadButton.OK)) return;
+      const target = event.target as HTMLElement | null;
+      const selectedTab = target?.closest('[role="tab"][aria-selected="true"][id$="GameInfo"]');
+      if (!selectedTab || selectedTab.getAttribute("aria-controls") !== pane.id) return;
+      const reader = host.querySelector<HTMLElement>(".ac-info-read");
+      if (!takeDeckySteamGamepadFocus(reader)) return;
+      pane.scrollTop = 0;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    root.addEventListener("vgp_ondirection", enter, true);
+    root.addEventListener("vgp_onbuttondown", enter, true);
+    return () => {
+      root.removeEventListener("vgp_ondirection", enter, true);
+      root.removeEventListener("vgp_onbuttondown", enter, true);
+    };
+  }, [host, pane, tab]);
+  useLayoutEffect(() => {
     if (tab === "YourStuff" && pane !== undefined && !pane.querySelector("[data-ac-your-stuff-artwork]")) {
       return observeArtwork(pane, appId);
     }
@@ -184,17 +228,18 @@ export function NativeLibraryProviderTab({ appId, subscribe, readContent, observ
     if (pane === undefined || !hasContent || (tab === "YourStuff" && rail === undefined)) return;
     const existing = tab === "YourStuff" ? caption : tab === "Community" ? "[data-achievement-companion-native-community]"
       : "[data-achievement-companion-ra-activity], [data-ac-native-local-activity]";
-    if (pane.querySelector(existing) !== null) return;
+    if (pane.querySelector(tab === "GameInfo" ? "[data-ac-native-game-info]" : existing) !== null) return;
     const mount = pane.ownerDocument.createElement("div");
     if (tab === "YourStuff") rail?.before(mount);
-    else if (tab === "WhatsNew") pane.prepend(mount);
+    else if (tab === "GameInfo" && stockFeed !== undefined) stockFeed.before(mount);
+    else if (tab === "WhatsNew" || tab === "GameInfo") pane.prepend(mount);
     else pane.append(mount);
     setHost(mount);
     return () => {
       mount.remove();
       setHost(previous => previous === mount ? undefined : previous);
     };
-  }, [appId, hasContent, pane, rail, tab]);
+  }, [appId, hasContent, pane, rail, stockFeed, tab]);
   useLayoutEffect(() => {
     if (stockFeed === undefined || !hasContent) return;
     const display = stockFeed.style.display;
@@ -209,6 +254,7 @@ export function NativeLibraryProviderTab({ appId, subscribe, readContent, observ
 
   return <>
     <span ref={anchor} data-ac-library-provider-tab-anchor="" hidden />
+    {tab === "YourStuff" && pane && <ShortcutMedia key={appId} appId={appId} panel={pane} rail={rail} observe={observeMedia} />}
     {tab === "YourStuff" && <style>{artworkCss}</style>}
     {host !== undefined && pane?.contains(host) && content !== undefined ? createPortal(content, host) : null}
     {rail !== undefined && mastery !== undefined ? createPortal(mastery, rail) : null}
