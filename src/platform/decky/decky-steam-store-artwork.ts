@@ -1,16 +1,11 @@
 import { useEffect, useState } from "react";
 
 import { readNativeSteamLocale } from "./native-localization";
+import { readPublicStoreText } from "./decky-public-store-text";
 import type { GameFacts } from "./decky-game-info-catalog";
 
 interface SteamStoreGame extends GameFacts { readonly header?: string | undefined }
 const storeRequests = new Map<string, Promise<SteamStoreGame | undefined>>();
-
-export function readPublicStoreText(value: unknown): string | undefined {
-  if (typeof value !== "string") return undefined;
-  const cleaned = value.replace(/<[^>]*>/gu, "").replace(/&amp;/gu, "&").replace(/&#39;/gu, "'").trim();
-  return cleaned ? cleaned.slice(0, 1200) : undefined;
-}
 
 function formatStoreArray(value: unknown): string | undefined {
   return Array.isArray(value) ? value.slice(0, 5).map(readPublicStoreText).filter(Boolean).join(", ") || undefined : undefined;

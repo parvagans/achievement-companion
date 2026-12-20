@@ -2459,7 +2459,7 @@ test("compact provider menu opens native plugin settings and retains native cont
     ["ac-rosewood", "Rosewood"], ["ac-solarized", "Solarized"], ["ac-steam", "Steam"], ["ac-steam-decky", "Steam/Decky"],
     ["ac-terminal", "Terminal"], ["ac-velvet", "Velvet"],
   ]) {
-    assert.match(source, new RegExp(`\\{ data: "${id}", label: "${label.replace(/[()]/gu, "\\$&")}" \\}`, "u"));
+    assert.ok(source.includes(`{ data: "${id}", label: "${label}" }`), `Missing theme ${id}`);
   }
   assert.match(source, /\/\/ \{ data: "ac-dune", label: "Dune" \}/u);
   assert.match(source, /\/\/ \{ data: "ac-pocket-lcd", label: "Pocket LCD" \}/u);
