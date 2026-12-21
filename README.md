@@ -21,14 +21,17 @@ Achievement Companion is a Decky Loader plugin for Steam Deck, Steam Machine, an
 
 [Install](#installation) · [What’s new](#whats-new-from-0470-through-0501) · [Native Steam achievements](#native-steam-integration) · [Custom toasts](#in-game-emulator-achievement-toasts) · [Quick Access](#quick-access-menu) · [Latest release](https://github.com/parvagans/achievement-companion/releases/latest)
 
-## What's new from 0.47.0 through 0.50.1
+## What's new from 0.47.0 through 0.51.0
+
+- **Game Info in five languages.** Matched non-Steam shortcuts can show a game overview, story, and gameplay details in your chosen language, including offline descriptions for thousands of titles. Steam games keep Valve’s original **Game Info** tab.
+- **Wii style.** Open a matched Wii game’s achievements in your library or in game for a light blue theme with controller focus cues and rarity badges.
 
 - **Achievements in Steam.** Open **My Achievements** from the Play row or **STEAM → Achievements** in game. Steam, console, and provider styles show progress, latest unlocks, and global rarity where available. Steam style uses your custom library Hero artwork when set. Multi-set RetroAchievements games open on **Base Game**, with **All Sets** available for a combined view.
 - **More providers in Quick Access.** Browse PlayStation Network trophies, Xbox Network achievements, GOG progress from Heroic, and local emulator totals. Open a linked game directly in Steam’s achievement list.
 - **Custom achievement notifications.** Preview unlock and completion toasts for Steam and supported emulators. Choose the style, position, size, and a separate sound for each.
 - **Make it yours.** Save style and Global Stats preferences per system, reveal hidden achievements, pin individual goals, and reorder your Quick Access providers.
 
-[Full 0.50.1 release notes](docs/release-notes/0.50.1.md)
+[Full 0.51.0 release notes](docs/release-notes/0.51.0.md)
 
 ## Native Steam integration
 
@@ -45,7 +48,7 @@ Achievement Companion is a Decky Loader plugin for Steam Deck, Steam Machine, an
 
 - Open **My Achievements** from a game’s library page, or press **STEAM → Achievements** while a supported shortcut is running. Select an individual unlock from **Activity** or **Up Next** to jump to its row. Press **B** to return to the game page.
 - Native Steam games with achievements have a shortcut to **My Achievements** beside **Play**. **Steam style** is available in both the library and the in-game list.
-- Choose a console style in **My Achievements**, or use Steam’s standard appearance. Supported styles include PS1, PS2, PS3, PS4, PS5, Xbox 360 Blades, NES, SNES, N64, Game Boy Advance, and GameCube. Open **Plugin Settings → Theme → Achievement Layout** to choose **Automatic**, **Compact**, or **Expanded**. Automatic adapts to the available space in both the library and the in-game overlay.
+- Choose a console style in **My Achievements**, or use Steam’s standard appearance. Supported styles include PS1, PS2, PS3, PS4, PS5, Xbox 360 Blades, NES, SNES, N64, Game Boy Advance, GameCube, and Wii. Open **Plugin Settings → Theme → Achievement Layout** to choose **Automatic**, **Compact**, or **Expanded**. Automatic adapts to the available space in both the library and the in-game overlay.
 - Use **Pin Achievements** to save multiple targets in supported games. Where available, **Hidden** reveals all hidden rows. With the switch off, press **A** on a hidden row to reveal it individually.
 - **Show Global Stats** starts on when a provider publishes unlock rates. Your choice for each system applies in the library and in-game achievements views.
 - Matched RetroAchievements shortcuts also surface **Your Stuff**, **Activity**, **Up Next**, **Community**, and **Game Info**. Use **Guides** in the in-game STEAM menu for available RetroAchievements resources.
@@ -110,7 +113,7 @@ Use **Provider Settings → Provider order** to rearrange the providers on the Q
 
 ## Languages
 
-Choose **English, German, Spanish, Polish, or Russian** under **Plugin Settings → Language**, or have Achievement Companion follow Steam. The five languages are supported across Quick Access, settings, dialogs, game-page badges, native **My Achievements**, the in-game **STEAM → Achievements** panel, and Achievement Companion’s text in AC and Steam-style toasts. Game and achievement names and descriptions come from Steam, the emulator, or the connected provider.
+Choose **English, German, Spanish, Polish, or Russian** under **Plugin Settings → Language**, or have Achievement Companion follow Steam. The five languages are supported across Quick Access, settings, dialogs, game-page badges, native **My Achievements**, the in-game **STEAM → Achievements** panel, and Achievement Companion’s text in AC and Steam-style toasts. Game Info uses the same language preference without requiring an API key. Some descriptions are machine translated. Coverage varies by game, and achievement names and descriptions depend on the provider.
 
 ## Installation
 

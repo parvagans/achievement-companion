@@ -196,7 +196,7 @@ export function AttachedNativeAchievementHero({ platform, style, surface = "libr
       // The overlay header and scroll list share one surface.
       setLayoutScope(overlayScope ?? pane);
       const requireVerifiedHost = overlayScope !== undefined || platform === "ps1" || platform === "ps5"
-        || platform === "n64" || platform === "snes" || platform === "nes" || platform === "gba" || platform === "gamecube"
+        || platform === "n64" || platform === "snes" || platform === "nes" || platform === "gba" || platform === "gamecube" || platform === "wii"
         || platform === "xbox-network" || platform === "gog" || platform === "steam";
       if (!requireVerifiedHost) detach = attachNativeConsoleAchievementPage(element, platform, undefined, pane);
       stopHost = observeNativeAchievementHeroHost(element, pane, next => {

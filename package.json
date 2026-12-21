@@ -17,6 +17,7 @@
     "package:release": "node scripts/version/check-version.mjs && python scripts/package_release.py",
     "check:release": "python scripts/check_release_artifact.py",
     "release:prepare": "node scripts/prepare-release.mjs",
+    "game-info:translate": "python scripts/translate_game_info.py",
     "test": "node scripts/run-tests.mjs",
     "test:node": "node scripts/run-tests.mjs --node-only",
     "test:python": "node scripts/run-tests.mjs --python-only"

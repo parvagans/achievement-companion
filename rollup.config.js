@@ -1,3 +1,5 @@
+import { gzipSync, gunzipSync } from "node:zlib";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +14,35 @@ const inlineAssetSuffix = "?ac-inline-asset";
 
 export default deckyPlugin({
   plugins: [{
+    name: "game-info-language-packs",
+    transform(code, id) {
+      if (!id.endsWith("decky-game-info-pack.ts")) return null;
+      const { name } = JSON.parse(readFileSync(new URL("./plugin.json", import.meta.url), "utf8"));
+      const urls = {};
+      for (const locale of ["en", "de", "es", "pl", "ru"]) {
+        const path = resolve(dirname(id), "game-info-packs", locale + ".gz");
+        this.addWatchFile(path);
+        // A Deck reads just one small slice of a language, even with a full catalog.
+        const rows = JSON.parse(gunzipSync(readFileSync(path)));
+        const groups = Array.from({ length: 16 }, () => ({}));
+        for (const [key, row] of Object.entries(rows)) {
+          if (key.startsWith("edition:")) {
+            for (const group of groups) group[key] = row;
+          } else if (row.revision) {
+            groups[Number(key.slice(1)) % groups.length][key] = row;
+          }
+        }
+        urls[locale] = groups.map((group, index) => {
+          const source = gzipSync(JSON.stringify(group));
+          const hash = createHash("sha256").update(source).digest("hex").slice(0, 16);
+          const fileName = "assets/game-info-" + locale + "-" + index + "-" + hash + ".bin";
+          this.emitFile({ type: "asset", fileName, source });
+          return "http://127.0.0.1:1337/plugins/" + encodeURIComponent(name) + "/" + fileName;
+        });
+      }
+      return { code: code.replace("__AC_GAME_INFO_URLS__", JSON.stringify(urls)), map: null };
+    },
+  }, {
     name: "viewport-diagnostics-test-build",
     transform(_code, id) {
       if (process.env.AC_BUILD_VIEWPORT_DIAGNOSTICS !== "1" ||
