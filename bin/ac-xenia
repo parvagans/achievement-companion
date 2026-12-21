@@ -213,16 +213,21 @@ def _logged_profile_names(log: Path, home: Path) -> dict[str, str]:
     if _local_path(log, home) != log:
       return {}
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    path_before = log.lstat()
+    if not stat.S_ISREG(path_before.st_mode):
+      return {}
     with os.fdopen(os.open(log, flags), "rb") as stream:
       before = os.fstat(stream.fileno())
-      if not stat.S_ISREG(before.st_mode):
+      if not stat.S_ISREG(before.st_mode) or not os.path.samestat(path_before, before):
         return {}
       beginning = stream.read(_PROFILE_LOG_WINDOW)
       ending = b""
       if before.st_size > _PROFILE_LOG_WINDOW:
         stream.seek(max(_PROFILE_LOG_WINDOW, before.st_size - _PROFILE_LOG_WINDOW))
         ending = stream.read(_PROFILE_LOG_WINDOW).partition(b"\n")[2]
-      if _stamp(os.fstat(stream.fileno())) != _stamp(before) or _stamp(log.lstat()) != _stamp(before):
+      # Windows can report different ctimes for path and handle queries.
+      # Verify identity above, then check each snapshot against its own source.
+      if _stamp(os.fstat(stream.fileno())) != _stamp(before) or _stamp(log.lstat()) != _stamp(path_before):
         return {}
   except (OSError, ValueError, RuntimeError):
     return {}
