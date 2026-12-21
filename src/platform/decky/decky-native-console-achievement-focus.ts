@@ -318,6 +318,8 @@ ${filterPanel} > :first-child {
   padding-inline-start: 0;
   gap: .22rem .72rem;
 }
+/* Steam renders search separately. Keep it beside the dropdowns below the switches. */
+${steam} [data-ac-console-toolbar] > :first-child { flex-basis: 100%; }
 ${filterPanel} [role="combobox"]:not(.gpfocus, :focus-visible, [aria-expanded="true"]) {
   border-radius: var(--ac-row-radius);
   background-color: #0002;
