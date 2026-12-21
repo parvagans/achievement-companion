@@ -110,18 +110,18 @@ ${focusSelector(theme("nes"))}::before {
 ${theme("snes")} {
   --ac-row-radius: 6px;
   --ac-row-glass: #32273f;
-  --ac-row-surface: linear-gradient(180deg, #685782 0%, #4b3b62 19%, #33283f 79%, #372e46);
+  --ac-row-surface: linear-gradient(180deg, #7056ac 0%, #523d91 19%, #332864 79%, #473578);
   --ac-row-edge:
-    inset 0 0 0 1px #dbc6fc,
+    inset 0 0 0 2px #fff3bd,
     inset 0 4px 8px -6px #f4e3ff,
     inset 0 -3px #241b37a6;
   --ac-row-reflection: linear-gradient(103deg, #e0cafa1c, transparent 58%);
 }
-${theme("snes")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #282430cf; }
+${theme("snes")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #201e35cc; }
 ${focusSelector(theme("snes"))}::before {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
   right: 9px; bottom: 7px; width: 5px; height: 5px; border-radius: 50%;
-  background: #ff6a70; box-shadow: 0 0 4px #ff51588a;
+  background: #ff676d; box-shadow: -8px 0 #ffda57, -16px 0 #57dda6, -24px 0 #76acff;
 }
 ${theme("gba")} {
   --ac-row-radius: 9px;

@@ -191,12 +191,13 @@ ${theme("n64")} {
   --ac-console-backdrop-image: linear-gradient(180deg, #242729, #1b1d1f 65%);
 }
 ${theme("snes")} {
-  --ac-console-header-color: #1d1a22;
-  --ac-console-backdrop-color: #19171e;
+  --ac-console-header-color: #17152b;
+  --ac-console-backdrop-color: #100e1d;
   --ac-console-backdrop-image:
-    radial-gradient(ellipse at 10% 0%, #53465e6b, transparent 54%),
+    radial-gradient(ellipse at 10% 0%, #7963bc78, transparent 54%),
+    linear-gradient(174deg, transparent 61%, #cdc9ff26 61.15%, #08071d80 61.45%, transparent 63%),
     linear-gradient(174deg, transparent 66%, #cabcd016 66.15%, #0e0c1460 66.45%, transparent 68%),
-    linear-gradient(156deg, #302a36, #211d28 52%, #16141b);
+    linear-gradient(156deg, #373251, #211d38 52%, #131124);
 }
 ${theme("gba")} {
   --ac-console-header-color: #242455;

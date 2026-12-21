@@ -171,14 +171,14 @@ ${ps1Page} [${raAchievementControls.toolbar}], ${ps1Option} {
   --ac-ra-control-option: #2a363a;
 }
 ${snesPage} [${raAchievementControls.toolbar}], ${snesOption} {
-  --ac-ra-control-face: linear-gradient(168deg, #555064, #3c354a 75%, #342d43);
-  --ac-ra-control-edge: #8e819d;
-  --ac-ra-control-focus: #ddd0ff;
-  --ac-ra-control-focus-fill: #514266;
-  --ac-ra-control-accent: #bda4ef;
-  --ac-ra-control-on: linear-gradient(#cbb7ed, #8671ae);
-  --ac-ra-control-selected: #463b56;
-  --ac-ra-control-panel: linear-gradient(163deg, #494553, #363041 82%);
+  --ac-ra-control-face: linear-gradient(168deg, #5a5480, #393456 75%, #232139);
+  --ac-ra-control-edge: #aaa3c7;
+  --ac-ra-control-focus: #fff3bd;
+  --ac-ra-control-focus-fill: #53398c;
+  --ac-ra-control-accent: #dac6ff;
+  --ac-ra-control-on: linear-gradient(#dfccff, #9872e3);
+  --ac-ra-control-selected: #493581;
+  --ac-ra-control-panel: linear-gradient(163deg, #433c67, #29253f 82%);
   --ac-ra-control-well: #2a2533;
   --ac-ra-control-option: #35303f;
 }
