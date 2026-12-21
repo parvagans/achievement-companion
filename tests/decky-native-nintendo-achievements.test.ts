@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { nativeSteamText } from "../src/platform/decky/native-localization";
 import { loadLocalComponent } from "./helpers/render-decky-component";
 
-test("GBA and GameCube use verified RA systems and keep independent theme toggles for both native views", () => {
+test("GBA, GameCube and Wii use verified RA systems and keep independent theme toggles for both native views", () => {
   const saved = new Map<string, string>();
   const preferences = loadLocalComponent("src/platform/decky/decky-native-console-style-preference.ts", {
     "./storage": {
@@ -30,6 +30,7 @@ test("GBA and GameCube use verified RA systems and keep independent theme toggle
   const nintendo = loadLocalComponent("src/platform/decky/decky-native-nintendo-achievements.tsx", {
     "./assets/achievement-badge/game-boy-advance.svg": "game-boy-advance.svg",
     "./assets/achievement-badge/nintendo-gamecube.svg": "nintendo-gamecube.svg",
+    "./assets/achievement-badge/wii.svg": "wii.svg",
     "./assets/unlocked-lock.svg": "unlocked-lock.svg",
     "./decky-native-console-style-preference": preferences,
     "./decky-native-achievement-hero-sets": sets,
@@ -41,8 +42,8 @@ test("GBA and GameCube use verified RA systems and keep independent theme toggle
     "./decky-native-ra-achievement-hero": hero,
     "./decky-native-ra-set-progress-hero": setProgressHero,
   }).exports;
-  const [gba, cube] = nintendo.nativeNintendoAchievementThemes;
-  for (const [theme, id, label] of [[gba, "5", "Nintendo - Game Boy Advance"], [cube, "16", "Nintendo GameCube"]] as const) {
+  const [gba, cube, wii] = nintendo.nativeNintendoAchievementThemes;
+  for (const [theme, id, label] of [[gba, "5", "Nintendo - Game Boy Advance"], [cube, "16", "Nintendo GameCube"], [wii, "19", "Nintendo Wii"]] as const) {
     assert.equal(theme.matches({ platformId: id }), true);
     assert.equal(theme.matches({ platformLabel: label }), true);
     assert.equal(theme.matches({ platformId: "2", platformLabel: label }), false);
@@ -50,6 +51,8 @@ test("GBA and GameCube use verified RA systems and keep independent theme toggle
   }
   assert.equal(gba.matches({ platformLabel: "Game Boy Color" }), false);
   assert.equal(cube.matches({ platformLabel: "Wii" }), false);
+  assert.equal(wii.matches({ platformLabel: "Wii U" }), false);
+  assert.equal(wii.matches({ platformId: "20", platformLabel: "Wii" }), false);
   assert.equal(nintendo.isNativeGbaAchievementPlatform({ platformId: "5" }), true);
   assert.equal(nintendo.isNativeGbaAchievementPlatform({ platformId: "16", platformLabel: "GBA" }), false);
 
@@ -57,7 +60,7 @@ test("GBA and GameCube use verified RA systems and keep independent theme toggle
     achievements: [{ points: 15, isUnlocked: true }, { points: 5, isUnlocked: false }] };
   const model = { nAchieved: 3, nTotal: 7, vecHighlight: [], vecUnachieved: [], vecAchievedHidden: [] };
   for (const [theme, key, wordmark, artwork] of [
-    [gba, "gba", "Game Boy Advance", "game-boy-advance.svg"], [cube, "gamecube", "GameCube", "nintendo-gamecube.svg"],
+    [wii, "wii", "Wii", "wii.svg"], [gba, "gba", "Game Boy Advance", "game-boy-advance.svg"], [cube, "gamecube", "GameCube", "nintendo-gamecube.svg"],
   ] as const) {
     const markup = renderToStaticMarkup(createElement(nintendo.NativeNintendoHeroContent, {
       platform: key, projection, model, layout: "compact", host: { title: "Shortcut", portrait: false, pane: {} },
@@ -84,7 +87,7 @@ test("GBA and GameCube use verified RA systems and keep independent theme toggle
     { id: 33, name: "Expert Challenges", projection: { ...projection, achievements: [{ points: 6, isUnlocked: false }] },
       model: { ...model, nAchieved: 0, nTotal: 1 } },
   ];
-  for (const platform of ["gamecube", "gba"]) for (const layout of ["compact", "expanded"]) {
+  for (const platform of ["gamecube", "gba", "wii"]) for (const layout of ["compact", "expanded"]) {
     const renderHero = (selectedId: number | undefined, hasSubsets = true, mastered = false, setsPending = false) => renderToStaticMarkup(
       createElement(controls.nativeRaAchievementSetFilter.Provider, { value: { selectedId, select: () => {} } },
         createElement(nintendo.NativeNintendoHeroContent, { platform, projection,
@@ -114,6 +117,14 @@ test("GBA and GameCube use verified RA systems and keep independent theme toggle
     assert.doesNotMatch(renderHero(0, false, true, true), /data-fixture-mastery/u);
   }
 
+  assert.equal(nintendo.wiiAchievementStylePreference.read(), true);
+  nintendo.wiiAchievementStylePreference.set(false);
+  assert.equal(saved.get("ac-wii-native-achievement-style"), "steam");
+  for (const surface of ["library", "overlay"]) {
+    assert.equal(renderToStaticMarkup(createElement(wii.Summary, { surface, projection, model })), "");
+  }
+  assert.equal(nintendo.gameCubeAchievementStylePreference.read(), true);
+  nintendo.wiiAchievementStylePreference.set(true);
   let setEnabled: ((enabled: boolean) => void) | undefined;
   assert.match(renderToStaticMarkup(gba.render((label: string, enabled: boolean, update: typeof setEnabled) => {
     setEnabled = update;
@@ -131,6 +142,7 @@ test("GBA and GameCube use verified RA systems and keep independent theme toggle
   }
   for (const locale of ["en", "de", "es", "pl", "ru"] as const) {
     assert.match(nativeSteamText("gbaStyle", undefined, locale), /GBA/u);
+    assert.match(nativeSteamText("wiiStyle", undefined, locale), /Wii/u);
     assert.match(nativeSteamText("gameCubeStyle", undefined, locale), /GameCube/u);
   }
 });

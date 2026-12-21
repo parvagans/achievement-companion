@@ -1,3 +1,4 @@
+import { loadGameInfoPack, readPackCopy, type GameInfoPack } from "./decky-game-info-pack";
 import { localizedGameCopy } from "./decky-game-info-copy";
 import { DialogButton, Focusable, GamepadButton, Navigation, type GamepadEvent } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
@@ -263,6 +264,18 @@ export function NativeGameInfo({ model }: { readonly model: NativeGameInfoModel 
   }, [appId, platform, title, model.title, model.platforms?.join("|"), model.raId, steam, locale]);
   const wikidataId = catalogFacts?.wikidataId;
   const copy = localizedGameCopy(wikidataId, locale);
+  const [pack, setPack] = useState<{ locale: typeof locale; data: GameInfoPack }>();
+  const needsPack = !copy && !!(wikidataId || bundled);
+  useEffect(() => {
+    if (!needsPack) return;
+    let active = true;
+    void loadGameInfoPack(locale, wikidataId).then(data => {
+      if (active) setPack({ locale, data });
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [needsPack, locale, wikidataId]);
+  const { local: translated, wiki, url: packUrl } = readPackCopy(pack?.locale === locale && !copy ? pack.data : undefined,
+    wikidataId, bundled?.editionKey);
   const englishArticle = catalogFacts?.englishArticle;
   useEffect(() => {
     let active = true;
@@ -278,15 +291,15 @@ export function NativeGameInfo({ model }: { readonly model: NativeGameInfoModel 
   const badges = [...new Set([model.provider, ...(platform ? [platform] : model.platforms ?? [])])];
   const facts: GameFacts = {
     description: copy?.description ?? localized?.description ?? (steam && locale !== "en" ? storeInfo?.description : undefined)
-      ?? model.description ?? bundled?.description ?? catalogFacts?.description ?? storeInfo?.description ?? reference?.description,
-    story: copy?.story ?? localized?.story ?? bundled?.story ?? catalogFacts?.story ?? reference?.story,
-    gameplay: copy?.gameplay ?? localized?.gameplay ?? bundled?.gameplay ?? reference?.gameplay,
-    edition: bundled?.edition,
+      ?? translated?.description ?? wiki?.description ?? model.description ?? bundled?.description ?? catalogFacts?.description ?? storeInfo?.description ?? reference?.description,
+    story: copy?.story ?? localized?.story ?? translated?.story ?? wiki?.story ?? bundled?.story ?? catalogFacts?.story ?? reference?.story,
+    gameplay: copy?.gameplay ?? localized?.gameplay ?? translated?.gameplay ?? wiki?.gameplay ?? bundled?.gameplay ?? reference?.gameplay,
+    edition: translated?.edition ?? bundled?.edition,
     modes: catalogFacts?.modes,
     releaseDate: model.releaseDate ?? storeInfo?.releaseDate ?? bundled?.releaseDate ?? catalogFacts?.releaseDate,
     developer: model.developer ?? storeInfo?.developer ?? bundled?.developer ?? catalogFacts?.developer,
     publisher: model.publisher ?? storeInfo?.publisher ?? bundled?.publisher ?? catalogFacts?.publisher,
-    genre: copy?.genre ?? storeInfo?.genre ?? (locale !== "en" ? catalogFacts?.genre : undefined) ?? model.genre ?? bundled?.genre ?? catalogFacts?.genre,
+    genre: copy?.genre ?? storeInfo?.genre ?? (locale !== "en" ? catalogFacts?.genre : undefined) ?? translated?.genre ?? model.genre ?? bundled?.genre ?? catalogFacts?.genre,
     players: model.players ?? storeInfo?.players ?? bundled?.players ?? catalogFacts?.players,
     series: bundled?.series ?? catalogFacts?.series,
     sourceUrl: storeInfo?.sourceUrl ?? bundled?.sourceUrl ?? catalogFacts?.sourceUrl,
@@ -317,6 +330,8 @@ export function NativeGameInfo({ model }: { readonly model: NativeGameInfoModel 
     ["gameInfoGameplay", facts.gameplay], ["gameInfoEdition", facts.edition]] satisfies readonly [NativeSteamMessage, string | undefined][];
   const showReference = reference && [facts.description, facts.story, facts.gameplay].some(part =>
     part !== undefined && [reference.description, reference.story, reference.gameplay].includes(part));
+  const showPackSource = packUrl && wiki && [facts.description, facts.story, facts.gameplay].some(part =>
+    part !== undefined && [wiki.description, wiki.story, wiki.gameplay].includes(part));
   const split = /^Dragon Ball Z:\s+(.+)$/u.exec(title);
   const moveFromAction = (event: GamepadEvent) => {
     const root = rootRef.current;
@@ -367,7 +382,9 @@ export function NativeGameInfo({ model }: { readonly model: NativeGameInfoModel 
           {prose.map(([label, value]) => value && <section key={label}>
             <h2>{t(label)}</h2><p>{value}</p>
           </section>)}
-          {showReference && <p className="ac-info-credit">{t("gameInfoWikiCredit")}</p>}
+          {(showReference || showPackSource) && <p className="ac-info-credit">
+            {t(showPackSource && locale !== "en" ? "gameInfoWikiTranslated" : "gameInfoWikiCredit")}
+          </p>}
         </div>}
         {(visible.length > 0 || metascore) && <Focusable ref={details} className="ac-info-panel ac-info-detail"
           role="region" aria-label={t("gameInfoDetails")} tabIndex={0} noFocusRing
@@ -402,7 +419,10 @@ export function NativeGameInfo({ model }: { readonly model: NativeGameInfoModel 
           onClick={() => Navigation.NavigateToExternalWeb(sourceUrl)}>{t("gameInfoSource")}</DialogButton>}
         {showReference && <DialogButton data-ac-game-info-action="reference" className="ac-info-open" onGamepadDirection={moveFromAction}
           onClick={() => Navigation.NavigateToExternalWeb(reference.url)}>{t("gameInfoWikiArticle")}</DialogButton>}
-        {showReference && <DialogButton data-ac-game-info-action="license" className="ac-info-open" onGamepadDirection={moveFromAction}
+        {showPackSource && (!showReference || reference.url !== packUrl) &&
+          <DialogButton data-ac-game-info-action="original" className="ac-info-open" onGamepadDirection={moveFromAction}
+            onClick={() => Navigation.NavigateToExternalWeb(packUrl)}>{t("gameInfoWikiArticle")} (EN)</DialogButton>}
+        {(showReference || showPackSource) && <DialogButton data-ac-game-info-action="license" className="ac-info-open" onGamepadDirection={moveFromAction}
           onClick={() => Navigation.NavigateToExternalWeb("https://creativecommons.org/licenses/by-sa/4.0/")}>CC BY-SA 4.0</DialogButton>}
       </Focusable>
     </section>

@@ -1,7 +1,7 @@
 {
   "name": "steam-deck-achievement-companion",
   "private": true,
-  "version": "0.50.1",
+  "version": "0.51.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/parvagans/achievement-companion.git"
@@ -19,6 +19,7 @@
     "release:prepare": "node scripts/prepare-release.mjs",
     "update:test:prepare": "node scripts/update/prepare-local-update.mjs",
     "update:test:serve": "node scripts/update/serve-local-update.mjs",
+    "game-info:translate": "python scripts/translate_game_info.py",
     "test": "node scripts/run-tests.mjs",
     "test:node": "node scripts/run-tests.mjs --node-only",
     "test:python": "node scripts/run-tests.mjs --python-only"

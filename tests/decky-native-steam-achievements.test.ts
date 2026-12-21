@@ -12,7 +12,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     import { createContext, createElement } from "react";
     import { renderToStaticMarkup } from "react-dom/server";
 
-    const logoUrls = new Map(["gog.svg", "game-boy-advance.svg", "nintendo-gamecube.svg", "nintendo-64.svg", "n64-controller.svg", "nintendo-entertainment-system.svg", "nes-controller.svg", "playstation.svg", "ps1-controller.svg", "snes-controller.svg", "ps2.svg", "ps2-controller.svg", "ps3.svg", "ps3-controller.svg", "ps4.svg", "ps4-controller.svg", "ps5.svg", "ps5-controller.svg", "super-nintendo.svg", "xbox-network-controller.svg", "xbox-360.svg", "xbox-360-medallion.svg", "xbox-360-profile-sphere.png", "xbox-360-gamerscore-logo.png"].map(name => [
+    const logoUrls = new Map(["gog.svg", "game-boy-advance.svg", "nintendo-gamecube.svg", "wii.svg", "nintendo-64.svg", "n64-controller.svg", "nintendo-entertainment-system.svg", "nes-controller.svg", "playstation.svg", "ps1-controller.svg", "snes-controller.svg", "ps2.svg", "ps2-controller.svg", "ps3.svg", "ps3-controller.svg", "ps4.svg", "ps4-controller.svg", "ps5.svg", "ps5-controller.svg", "super-nintendo.svg", "xbox-network-controller.svg", "xbox-360.svg", "xbox-360-medallion.svg", "xbox-360-profile-sphere.png", "xbox-360-gamerscore-logo.png"].map(name => [
       pathToFileURL(resolve("src/platform/decky/assets/achievement-badge", name)).href, name,
     ]));
     logoUrls.set(pathToFileURL(resolve("src/platform/decky/assets/unlocked-lock.svg")).href, "unlocked-lock.svg");
@@ -659,6 +659,13 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     const steamRouteChildren = routeProps.renderFunc().props.children;
     assert.equal(steamRouteChildren.length, 2);
     assert.equal(steamRouteChildren.find(child => child.type.name === "NativeLibraryProviderTab")?.props.appId, 620);
+    window.location.pathname = "/library/app/620/tab/GameInfo";
+    const steamTabs = steamRouteChildren.find(child => child.type.name === "NativeLibraryProviderTab");
+    assert.equal(steamTabs.props.readContent(620, "GameInfo"), undefined, "Steam keeps its own Game Info");
+    window.location.pathname = "/library/app/" + shortcutId + "/tab/GameInfo";
+    const raTabs = raRouteChildren.find(child => child.type.name === "NativeLibraryProviderTab");
+    assert.ok(raTabs.props.readContent(shortcutId, "GameInfo"), "RA shortcuts retain AC Game Info");
+    window.location.pathname = "/library/app/620";
     assert.equal(steamRouteChildren[0].props["data-achievement-companion-native-achievement-spacing"], "true");
     assert.equal(steamRouteChildren[0].props.children, raRouteChildren[0].props.children);
     window.location.pathname = "/library/app/" + shortcutId;

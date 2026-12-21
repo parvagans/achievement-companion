@@ -113,7 +113,7 @@ import {
   NativePs1AchievementSummary, isNativePs1AchievementPlatform, ps1AchievementStylePreference, renderPs1StyleToggle,
 } from "./decky-native-ps1-achievements";
 import {
-  gameCubeAchievementStylePreference, gbaAchievementStylePreference, isNativeGameCubeAchievementPlatform,
+  wiiAchievementStylePreference, isNativeWiiAchievementPlatform, gameCubeAchievementStylePreference, gbaAchievementStylePreference, isNativeGameCubeAchievementPlatform,
   isNativeGbaAchievementPlatform, nativeNintendoAchievementThemes,
 } from "./decky-native-nintendo-achievements";
 import {
@@ -485,6 +485,7 @@ function findNativeRaConsoleTheme(projection: NativeRetroAchievementsProjection)
 
 const themedRaToolbarPreferences = {
   n64: n64AchievementStylePreference,
+  wii: wiiAchievementStylePreference,
   gamecube: gameCubeAchievementStylePreference,
   gba: gbaAchievementStylePreference,
   ps1: ps1AchievementStylePreference,
@@ -498,6 +499,7 @@ type ThemedRaPlatform = keyof typeof themedRaToolbarPreferences;
 function readThemedRaPlatform(projection: NativeRetroAchievementsProjection | undefined): ThemedRaPlatform | undefined {
   if (projection === undefined) return undefined;
   if (isNativeN64AchievementPlatform(projection)) return "n64";
+  if (isNativeWiiAchievementPlatform(projection)) return "wii";
   if (isNativeGameCubeAchievementPlatform(projection)) return "gamecube";
   if (isNativeGbaAchievementPlatform(projection)) return "gba";
   if (isNativePs1AchievementPlatform(projection)) return "ps1";
@@ -2952,7 +2954,9 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     if (overview?.appid !== appId || !overview.display_name || !isCurrentLibraryRootPage(appId)) return undefined;
     const page = activePage?.appId === appId ? activePage : undefined;
     const shortcut = isNativeSteamShortcutOverview(overview, appId);
-    if ((shortcut && page === undefined) || (!shortcut && overview.app_type !== 1)) return undefined;
+    // Keep Steam's own Game Info on native games. Restore this guard to re-enable AC there.
+    // if ((shortcut && page === undefined) || (!shortcut && overview.app_type !== 1)) return undefined;
+    if (!shortcut || page === undefined) return undefined;
     const viewer = currentSteamViewer();
     const source = page?.trophySource;
     const ra = source === "retroachievements" && page?.verified ? getProjection(appId) : undefined;

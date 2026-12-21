@@ -141,6 +141,45 @@ ${theme("gba")} {
     linear-gradient(176deg, transparent 64%, #a5e1b724 100%);
 }
 ${theme("gba")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #222f46bb; }
+${theme("wii")} {
+  --ac-row-radius: 1rem;
+  --ac-row-glass: #e7faff;
+  --ac-row-surface: linear-gradient(177deg,#fff,#e2f9ff 60%,#c2edfa);
+  --ac-row-edge: inset 0 0 0 3px #009acf, inset 0 0 0 5px #fff;
+  --ac-row-reflection: linear-gradient(175deg,#fff7 40%,transparent 41%);
+}
+${theme("wii")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) {
+  background: linear-gradient(#fff,#f2f7f8);
+  box-shadow: inset 0 0 0 1px #b1c6cd, inset 0 -3px #deeaed;
+}
+${theme("wii")} ${row}, ${theme("wii")} ${row} [style*="--text-color:"] {
+  color: #203d4d;
+  text-shadow: none;
+}
+${theme("wii")} ${row} ${softText} { color: #425f70; }
+html ${theme("wii")} ${nativeTableRow} { border-bottom-color: transparent; }
+html ${focusSelector(theme("wii"))} {
+  border-bottom-color: #009acf;
+  box-shadow: var(--ac-row-edge);
+}
+/* Steam also paints a white outline on this pseudo-element. Keep the gloss inside the cyan rim. */
+html ${focusSelector(theme("wii"))}::after {
+  inset: 5px;
+  outline: none !important;
+  border-radius: calc(var(--ac-row-radius) - 5px);
+}
+html ${focusSelector(theme("wii"))}::before {
+  content: "";
+  position: absolute;
+  bottom: .6rem;
+  right: 4.65rem;
+  width: .42rem;
+  height: .22rem;
+  border-radius: 1px;
+  background: #00ace8;
+  box-shadow: .6rem 0 #83cde2, 1.2rem 0 #83cde2, 1.8rem 0 #83cde2;
+  pointer-events: none;
+}
 ${theme("gamecube")} {
   --ac-row-radius: 6px;
   --ac-row-glass: #392b52;

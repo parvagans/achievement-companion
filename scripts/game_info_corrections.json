@@ -1,0 +1,373 @@
+{
+  "de": {
+    "edition:Gears of War": {
+      "description": "In Epics Third-Person-Shooter für die Xbox 360 kämpft der Delta-Trupp um den Planeten Sera.",
+      "story": "Die Locust sind aus der Tiefe vorgedrungen und haben die Menschheit an den Rand der Vernichtung gebracht. Marcus Fenix kommt aus dem Gefängnis frei und sucht mit Dominic Santiago nach einem Weg, die Tunnel der Locust anzugreifen.",
+      "gameplay": "Wechsle von Deckung zu Deckung und lade im richtigen Moment nach. Falle Gegnern in die Flanke oder setze die Kettensäge des Lancers ein. Ein zweiter Spieler kann als Dom mitkämpfen."
+    },
+    "Q193581": {
+      "description": "In Valves Ego-Shooter Half-Life 2 aus dem Jahr 2004 schließt du dich als Gordon Freeman dem Widerstand gegen die Combine an.",
+      "story": "Seit dem Vorfall in Black Mesa haben die Combine die Erde erobert. Nach rund zwanzig Jahren in Stasis findet sich Gordon auf Geheiß des G-Man in einem Zug nach City 17 wieder.",
+      "gameplay": "Zwischen Feuergefechten steuerst du Fahrzeuge und nutzt die Physik der Spielwelt, um Rätsel zu lösen. Mit Pheromonen lockst du Ameisenlöwen an und hetzt sie auf deine Gegner."
+    },
+    "edition:Batman: Arkham Asylum Game of the Year Edition": {
+      "description": "In diesem Einzelspieler-Abenteuer erkundest du als Batman die Insel Arkham."
+    },
+    "edition:Batman: Arkham City - Game of the Year Edition": {
+      "description": "Im zweiten Arkham-Spiel von Rocksteady wird ein ganzer Stadtteil von Gotham abgeriegelt und zum Gefängnis."
+    },
+    "edition:Bloodborne": {
+      "description": "Das Action-Rollenspiel von FromSoftware spielt in Yharnam. Die Stadt war einst für ihre Blutheilung berühmt, doch heute streifen Bestien durch die Straßen."
+    },
+    "edition:Call of Duty: Modern Warfare II": {
+      "description": "In der Fortsetzung von 2022 führt Infinity Ward die Geschichte der neu aufgelegten Modern-Warfare-Reihe mit Price, Ghost, Soap und Gaz weiter."
+    },
+    "edition:DOOM (2016)": {
+      "description": "Mit DOOM von 2016 führt id Software die Serie zurück in eine Forschungsanlage der UAC auf dem Mars."
+    },
+    "edition:Geometry Wars Evolved²": {
+      "description": "Ein Raumschiff, ein leuchtendes Raster und sechs Spielmodi. Der Arcade-Shooter von Bizarre Creations hat seine Wurzeln in einem Minispiel aus der Garage von Project Gotham Racing 2."
+    },
+    "edition:God of War HD": {
+      "description": "Im ersten God of War legst du dich als Krieger aus Sparta mit den Göttern der griechischen Mythologie an."
+    },
+    "edition:Halo: CE Anniversary": {
+      "description": "Die erste Halo-Kampagne mit überarbeiteter Grafik für Xbox 360."
+    },
+    "edition:Ratchet & Clank: Into the Nexus": {
+      "description": "Mit diesem kurzen Abenteuer von Ratchet und Clank schließt Insomniac die Future-Saga auf PS3 ab."
+    },
+    "edition:The Last of Us": {
+      "description": "Im PS3-Original von Naughty Dog begleiten wir Joel und Ellie auf ihrer Reise durch die unter Quarantäne stehenden USA."
+    },
+    "edition:Uncharted: The Nathan Drake Collection": {
+      "description": "Für diese PS4-Sammlung hat Bluepoint Drake’s Fortune, Among Thieves und Drake’s Deception überarbeitet. Jedes Spiel hat eigene Trophäen."
+    },
+    "edition:2048": {
+      "genre": "Denkspiel",
+      "description": "Verschiebe die Zahlen auf einem Feld mit vier mal vier Kästchen. Gleiche Zahlen verschmelzen zu ihrem doppelten Wert. Ziel ist ein Stein mit der Zahl 2048.",
+      "gameplay": "Jeder Zug bewegt alle Steine. Halte den größten in einer Ecke und lass Platz, um kleinere Paare zusammenzuführen."
+    },
+    "edition:Blackjack": {
+      "genre": "Kartenspiel",
+      "description": "Versuche, näher an 21 Punkte zu kommen als die Bank, ohne diesen Wert zu übersteigen.",
+      "gameplay": "Ziehe eine weitere Karte oder bleibe bei deiner Punktzahl. Ein Ass und eine Zehn oder eine Bildkarte ergeben auf Anhieb einen Blackjack."
+    },
+    "edition:Attack from Space": {
+      "genre": "Arcade-Shooter",
+      "description": "In diesem Arcade-Shooter greifen die Gegner in vier Wellen an.",
+      "gameplay": "Wehre alle vier Wellen ab, um eine Runde zu schaffen. Der Angriff beginnt von vorn. Wie viele Runden hältst du durch?"
+    },
+    "edition:Videocart-03: Video Blackjack": {
+      "genre": "Kartenspiel",
+      "description": "Setze in dieser Blackjack-Version für den Fairchild Channel F deine Chips gegen die Bank.",
+      "gameplay": "Überbiete die Bank, ohne über 21 zu kommen. Auch mit drei oder mehr Karten sind 21 Punkte möglich, doch nur die ersten beiden Karten können einen Blackjack ergeben."
+    },
+    "edition:The Brick Wall": {
+      "genre": "Arcade",
+      "description": "Dein kleiner Panzer verteidigt eine bröckelnde Mauer gegen einen viel größeren Gegner.",
+      "gameplay": "Schieße Ziegel in die Lücken, die der Beschuss hinterlässt. Hält die Mauer bis zum Ablauf der Zeit, hast du die Runde geschafft."
+    },
+    "edition:Crystball": {
+      "genre": "Breakout-Spiel",
+      "description": "Eine Wand aus Steinen füllt den Bildschirm des Supervision. Nur dein Schläger hält den Ball im Spiel.",
+      "gameplay": "Fange den Ball mit dem Schläger ab und lenke ihn zurück in die Mauer. Nach dem letzten Stein wartet ein neues Muster."
+    },
+    "edition:Pokémon Pinball mini": {
+      "genre": "Flipper",
+      "description": "Digda ist dein erster Partner in diesem Flipperspiel mit 90 Leveln für die Hosentasche.",
+      "gameplay": "Befördere in jedes Loch einen Pokéball. Im Quest-Modus warten 70 Level, in Time Attack und Score Attack jeweils zehn weitere."
+    }
+  },
+  "pl": {
+    "Q3276923": {
+      "description": "Magical★Taruruto-kun to japońska platformówka studia Game Freak, wydana przez Segę w 1992 roku na konsolę Mega Drive. Powstała na podstawie mangi i anime Tatsuyi Egawy. To piąta gra z serii i jedyna na tę konsolę. W 2022 roku trafiła na japońską wersję Mega Drive Mini 2, a rok później ukazało się nieoficjalne tłumaczenie na angielski."
+    },
+    "edition:Gears of War": {
+      "genre": "Strzelanka trzecioosobowa",
+      "description": "W strzelance studia Epic na konsolę Xbox 360 oddział Delta walczy o planetę Sera.",
+      "story": "Horda Szarańczy wyszła spod ziemi, stawiając ludzkość na skraju zagłady. Marcus Fenix wychodzi z więzienia i razem z Dominikiem Santiago szuka sposobu na zniszczenie tuneli Szarańczy.",
+      "gameplay": "Przemieszczaj się między osłonami, przeładowuj broń w odpowiednim momencie i atakuj z flanki. W zwarciu użyj piły łańcuchowej Lancera. Drugi gracz może dołączyć do kampanii jako Dom."
+    },
+    "Q193581": {
+      "description": "Half-Life 2 to strzelanka pierwszoosobowa studia Valve z 2004 roku. Jako Gordon Freeman dołączasz do ruchu oporu, który walczy o wyzwolenie Ziemi spod władzy Kombinatu.",
+      "story": "Od katastrofy w Black Mesa minęło około dwudziestu lat. Ziemię podbił Kombinat, a G-Man wybudza Gordona ze stazy i umieszcza go w pociągu do City 17.",
+      "gameplay": "Między strzelaninami prowadzisz pojazdy i rozwiązujesz zagadki, wykorzystując fizykę przedmiotów. Feromony pozwalają przywołać mrówkolwy i skierować je na wrogów."
+    },
+    "edition:Batman: Arkham Asylum Game of the Year Edition": {
+      "description": "Samotna wyprawa Batmana na wyspę Arkham.",
+      "story": "Batman odwozi Jokera do zakładu w Arkham. Szybko wychodzi na jaw, że złoczyńca dał się schwytać, by przejąć wyspę. Personel trafia w ręce Jokera.",
+      "gameplay": "W trybie detektywa tropisz ślady, a w walce łączysz kontry w płynne serie. Z gargulców i szybów wentylacyjnych zaskakujesz uzbrojonych przeciwników."
+    },
+    "edition:Batman: Arkham City - Game of the Year Edition": {
+      "description": "W drugiej części serii studia Rocksteady całą dzielnicę Gotham otoczono murem i zamieniono w więzienie.",
+      "story": "Hugo Strange zna tożsamość Batmana. Gdy Bruce Wayne trafia do Arkham City, musi odkryć, co kryje się za Protokołem 10. Tymczasem Joker i gangi walczą o ulice.",
+      "gameplay": "Szybuj nad dachami, planuj zasadzki i łącz kontry z użyciem gadżetów. Możesz też wykonywać misje Kobiety-Kota i szukać trofeów Człowieka-Zagadki.",
+      "edition": "Edycja Gry Roku zawiera misje Kobiety-Kota, dodatek Harley Quinn’s Revenge oraz pakiety wyzwań Robina i Nightwinga."
+    },
+    "edition:Bloodborne": {
+      "description": "W grze RPG akcji studia FromSoftware trafiasz do Yharnam. Miasto słynące z leczenia krwią opanowały bestie.",
+      "story": "Przybywasz tu w poszukiwaniu lekarstwa, lecz wkrótce wciąga cię noc łowów. Ślady zarazy prowadzą przez opustoszałe dzielnice do instytucji, którym miasto zawdzięcza swoją sławę.",
+      "gameplay": "Zmieniaj formę broni w trakcie serii ciosów. Celnym strzałem przerwiesz atak, a szybkim kontratakiem odzyskasz część utraconego zdrowia. Pod miastem czekają opcjonalne lochy Kielicha."
+    },
+    "edition:Call of Duty: Modern Warfare II": {
+      "description": "W kontynuacji Modern Warfare z 2022 roku do akcji wracają Price, Ghost, Soap i Gaz.",
+      "story": "Trzy lata po utworzeniu grupy Task Force 141 trop skradzionych pocisków prowadzi z Al Mazrah do Las Almas. Tam zespół współpracuje z meksykańskimi siłami specjalnymi i wchodzi w konflikt z kartelem.",
+      "gameplay": "W kampanii skradasz się, walczysz na krótkim dystansie i prowadzisz pojazdy. W sieci możesz zagrać w sześcioosobowym zespole lub wziąć udział w dużych bitwach w trybie Wojna naziemna."
+    },
+    "edition:DOOM (2016)": {
+      "description": "W wydanej w 2016 roku odsłonie serii studio id Software zabiera cię z powrotem do ośrodka badawczego UAC na Marsie.",
+      "story": "UAC czerpie energię z piekła. Kiedy przez wyrwę do bazy wdzierają się demony, budzi się Doom Slayer. By powstrzymać inwazję, musi dotrzeć do jej źródła.",
+      "gameplay": "Na arenach liczy się ciągły ruch. Dobijaj oszołomione demony z bliska, by odzyskać zdrowie, a gdy zabraknie amunicji, sięgnij po piłę łańcuchową. Runy i modyfikacje broni pozwalają dostosować styl walki."
+    },
+    "edition:Geometry Wars Evolved²": {
+      "description": "Jeden statek, neonowa siatka i sześć trybów gry. Ta strzelanka studia Bizarre Creations wywodzi się z minigry ukrytej w garażu w Project Gotham Racing 2.",
+      "gameplay": "Zbieraj pozostawione przez przeciwników Geomy, by zwiększać mnożnik punktów. W Deadline masz trzy minuty, w King strzelasz tylko z kurczących się stref, a w Pacifism twoją jedyną bronią są wybuchające bramki. Pozostałe tryby to Evolved, Waves i Sequence.",
+      "edition": "Wersja na Xbox 360 oferuje rankingi dla jednego gracza oraz lokalną współpracę i rywalizację dla maksymalnie czterech osób."
+    },
+    "edition:God of War HD": {
+      "description": "W pierwszej części God of War jako spartański wojownik stajesz do walki z bogami greckich mitów.",
+      "story": "Kratos wciąż ponosi konsekwencje przysięgi złożonej Aresowi. Gdy bóg wojny oblega Ateny, Atena wysyła Kratosa po puszkę Pandory, która może dać śmiertelnikowi moc zabicia boga.",
+      "gameplay": "Walcz Ostrzami Chaosu, władaj magią olimpijskich bogów i rozwiązuj zagadki w świątyni Pandory. Oczy Gorgon i pióra Feniksa zwiększają zapasy zdrowia i magii.",
+      "edition": "Studio Bluepoint odświeżyło grę z PS2 z 2005 roku. Na PS3 działa ona w 720p i 60 klatkach na sekundę oraz ma własny zestaw trofeów."
+    },
+    "edition:Halo: CE Anniversary": {
+      "description": "Odświeżona wersja pierwszej kampanii Halo na Xbox 360.",
+      "story": "Uciekając przed Przymierzem, załoga Pillar of Autumn odkrywa świat w kształcie pierścienia. Master Chief i Cortana lądują na jego powierzchni, by chronić ocalałych i poznać przeznaczenie konstrukcji.",
+      "gameplay": "Prowadź pojazdy Warthog i korzystaj z broni Przymierza. Podczas gry możesz przełączać się między oryginalną a odświeżoną grafiką. Terminale skrywają opowieści o pierścieniu i jego strażniku."
+    },
+    "edition:Ratchet & Clank: Into the Nexus": {
+      "description": "Studio Insomniac zamyka sagę Future na PS3 krótką przygodą Ratcheta i Clanka.",
+      "story": "Bohaterowie zgłaszają się do eskorty więźniarki Vendry Prog. Gdy ucieka, ruszają jej śladem do odległego sektora Zarkov i odkrywają jej związek z istotami z innego wymiaru.",
+      "gameplay": "Ulepszaj broń i gadżety, twórz przejścia za pomocą wiązek grawitacyjnych i pomagaj Clankowi rozwiązywać zagadki w dwuwymiarowych etapach."
+    },
+    "edition:The Last of Us": {
+      "description": "W oryginalnej grze studia Naughty Dog na PS3 Joel i Ellie przemierzają objęte kwarantanną Stany Zjednoczone.",
+      "story": "Dwadzieścia lat po wybuchu epidemii przemytnik Joel podejmuje się wyprowadzenia Ellie ze strefy kwarantanny w Bostonie. Na terenach zajętych przez wojsko, zarażonych i innych ocalałych mogą liczyć tylko na siebie.",
+      "gameplay": "Nasłuchuj kroków i odwracaj uwagę wrogów butelkami lub cegłami, by oszczędzić amunicję. Z tych samych materiałów powstają apteczki i koktajle Mołotowa. Co przyda ci się bardziej?"
+    },
+    "edition:Uncharted: The Nathan Drake Collection": {
+      "description": "Studio Bluepoint odświeżyło na PS4 trzy gry z serii Uncharted. Drake’s Fortune, Among Thieves i Drake’s Deception mają osobne zestawy trofeów.",
+      "story": "Nathan Drake szuka El Dorado, Szambali i zaginionego miasta Ubar. W kolejnych wyprawach towarzyszą mu Elena Fisher i Victor Sullivan.",
+      "gameplay": "Wspinaj się po ruinach, rozwiązuj zagadki z pomocą notatnika Drake’a i przeskakuj między osłonami podczas strzelanin. Kolekcja obejmuje trzy kampanie dla jednego gracza."
+    },
+    "Q11314000": {
+      "description": "Super Mahjong Taikai to gra w madżonga, którą firma Koei (obecnie Koei Tecmo) wydała w Japonii we wrześniu 1992 roku."
+    },
+    "Q3279171": {
+      "description": "SNK vs. Capcom: The Match of the Millennium to bijatyka z 1999 roku, w której spotykają się postacie obu firm. Grę stworzyło i wydało SNK na konsolę Neo Geo Pocket Color."
+    },
+    "Q63315199": {
+      "description": "Whispers of a Machine to przygodówka typu point and click stworzona przez Clifftop Games i Faravid Interactive. Gra ukazała się w kwietniu 2019 roku nakładem Raw Fury."
+    },
+    "edition:2048": {
+      "genre": "Gra logiczna",
+      "description": "Przesuwaj płytki na planszy o wymiarach 4 × 4. Dwie identyczne płytki łączą się w jedną o podwójnej wartości. Celem jest uzyskanie liczby 2048.",
+      "gameplay": "Każdy ruch przesuwa wszystkie płytki. Trzymaj największą w rogu i zostaw miejsce na łączenie mniejszych par."
+    },
+    "edition:Blackjack": {
+      "genre": "Gra karciana",
+      "description": "Zdobądź wynik bliższy 21 niż krupier, nie przekraczając tej liczby.",
+      "gameplay": "Dobierz kartę albo pozostań przy obecnym wyniku. As i dziesiątka lub figura w pierwszym rozdaniu dają blackjacka."
+    },
+    "edition:Attack from Space": {
+      "genre": "Strzelanka zręcznościowa",
+      "description": "W tej strzelance zręcznościowej wrogowie nacierają w czterech kolejnych falach.",
+      "gameplay": "Odeprzyj wszystkie cztery fale, by zakończyć rundę. Atak rozpocznie się od nowa. Ile rund zdołasz przetrwać?"
+    },
+    "edition:Videocart-03: Video Blackjack": {
+      "genre": "Gra karciana",
+      "description": "W tej wersji blackjacka na konsolę Fairchild Channel F obstawiasz żetony w grze przeciwko krupierowi.",
+      "gameplay": "Przebij wynik krupiera, nie przekraczając 21. Możesz zdobyć 21 punktów trzema kartami lub większą ich liczbą, ale tylko dwie pierwsze karty mogą dać blackjacka."
+    },
+    "edition:The Brick Wall": {
+      "genre": "Gra zręcznościowa",
+      "description": "Małym czołgiem bronisz ceglanego muru przed ostrzałem znacznie większej maszyny.",
+      "gameplay": "Wystrzeliwuj cegły w wyrwy po pociskach. Jeśli mur wytrzyma do końca odliczania, przejdziesz do następnego etapu."
+    },
+    "edition:Crystball": {
+      "genre": "Gra zręcznościowa",
+      "description": "Na ekranie konsoli Supervision wyrasta ściana z klocków. Tylko twoja paletka chroni piłkę przed upadkiem.",
+      "gameplay": "Przesuwaj paletkę pod piłkę, by odbić ją w stronę ściany. Po rozbiciu ostatniego klocka pojawi się nowy układ."
+    },
+    "edition:Pokémon Pinball mini": {
+      "genre": "Pinball",
+      "description": "Diglett jest twoim pierwszym partnerem w tej kieszonkowej grze w pinball z 90 planszami.",
+      "gameplay": "Traf Poké Ballem do każdego otworu. Tryb Quest oferuje 70 plansz, a Time Attack i Score Attack po dziesięć."
+    }
+  },
+  "es": {
+    "Q193581": {
+      "description": "En Half-Life 2, el juego de disparos en primera persona que Valve lanzó en 2004, Gordon Freeman se une a la resistencia para liberar la Tierra.",
+      "story": "Tras el desastre de Black Mesa, la Alianza conquistó la Tierra. Unos veinte años después, G-Man saca a Gordon de su letargo y lo deja en un tren rumbo a Ciudad 17.",
+      "gameplay": "Entre tiroteos conduces vehículos y resuelves puzles aprovechando la física de los objetos. Con las feromonas puedes atraer a las hormigas león y lanzarlas contra tus enemigos."
+    },
+    "edition:Batman: Arkham Asylum Game of the Year Edition": {
+      "description": "Una aventura para un jugador en la que encarnas a Batman en la isla de Arkham."
+    },
+    "edition:Batman: Arkham City - Game of the Year Edition": {
+      "description": "En la segunda entrega de la saga Arkham de Rocksteady, un distrito entero de Gotham se convierte en una prisión amurallada."
+    },
+    "edition:Bloodborne": {
+      "description": "Este juego de rol y acción de FromSoftware transcurre en Yharnam, una ciudad famosa por sus tratamientos con sangre y ahora infestada de bestias."
+    },
+    "edition:Call of Duty: Modern Warfare II": {
+      "description": "En esta secuela de 2022, Infinity Ward retoma la campaña de la nueva saga Modern Warfare con Price, Ghost, Soap y Gaz."
+    },
+    "edition:DOOM (2016)": {
+      "description": "En DOOM, la entrega de 2016, id Software nos lleva de vuelta a un centro de investigación de la UAC en Marte."
+    },
+    "edition:Gears of War": {
+      "description": "En el primer Gears of War de Epic para Xbox 360, el pelotón Delta combate por el planeta Sera en tiroteos donde aprovechar la cobertura es crucial."
+    },
+    "edition:Geometry Wars Evolved²": {
+      "description": "Una nave, una cuadrícula de neón y seis modos de juego. Esta secuela de Bizarre Creations tiene su origen en un minijuego del garaje de Project Gotham Racing 2."
+    },
+    "edition:God of War HD": {
+      "description": "En el primer God of War encarnas a un guerrero espartano que desafía a los dioses de la mitología griega."
+    },
+    "edition:Halo: CE Anniversary": {
+      "description": "La primera campaña de Halo, remasterizada para Xbox 360."
+    },
+    "edition:Ratchet & Clank: Into the Nexus": {
+      "description": "Insomniac cierra la saga Future de PS3 con una aventura más breve de Ratchet y Clank."
+    },
+    "edition:The Last of Us": {
+      "description": "En la aventura original de Naughty Dog para PS3, Joel y Ellie cruzan unos Estados Unidos en cuarentena."
+    },
+    "edition:Uncharted: The Nathan Drake Collection": {
+      "description": "Bluepoint remasterizó Drake’s Fortune, Among Thieves y Drake’s Deception para PS4. Cada juego conserva su propia lista de trofeos."
+    },
+    "Q112435277": {
+      "story": "Liv reaparece años después, ahora como integrante de la empresa militar privada Reactor. Al seguirla hasta una comisaría, Zan conoce a Jen Kellen, una bruja de las tormentas que trabaja como investigadora privada y sigue la pista de Dessa Banks, médica de la mafia."
+    },
+    "Q117004828": {
+      "description": "Life by You era un simulador de vida que el ya desaparecido estudio Paradox Tectonic desarrollaba para Paradox Interactive. El proyecto se canceló."
+    },
+    "Q2624299": {
+      "story": "Cinco años después de los sucesos de Contra III: The Alien Wars, un grupo de élite se enfrenta a las amenazas alienígenas que aún persisten y a las facciones militares rebeldes."
+    },
+    "Q4353715": {
+      "description": "Magic Pengel: The Quest for Color es un juego de rol de 2002 desarrollado por Garakuta-Studio y Taito para PlayStation 2. En Japón se conoce como Garakuta Meisaku Gekijō Rakugaki Ōkoku. Agetec lo publicó en Norteamérica y Zuntata compuso la banda sonora."
+    },
+    "Q600707": {
+      "story": "El 17 de marzo de 2004, unos dos años después de los sucesos de Silent Assassin, el agente 47 recibe un disparo que lo deja gravemente herido durante una misión en París para la Agencia Internacional de Contratos (ICA)."
+    },
+    "edition:2048": {
+      "genre": "Puzle",
+      "description": "Desliza fichas en un tablero de cuatro por cuatro. Dos fichas iguales se fusionan y duplican su valor. El objetivo es formar una ficha de 2048.",
+      "gameplay": "Cada movimiento desplaza todas las fichas. Guarda la más alta en una esquina y deja espacio para combinar las pequeñas."
+    },
+    "edition:Blackjack": {
+      "genre": "Juego de cartas",
+      "description": "Intenta acercarte más a 21 que la banca sin pasarte.",
+      "gameplay": "Pide otra carta o plántate. Si recibes un as y un diez o una figura en el reparto inicial, tienes un blackjack natural."
+    },
+    "edition:Attack from Space": {
+      "genre": "Juego de disparos",
+      "description": "En este juego de disparos arcade, los enemigos atacan en cuatro oleadas consecutivas.",
+      "gameplay": "Supera las cuatro oleadas para completar una ronda. El ataque vuelve a empezar y tendrás que resistir otro ciclo."
+    },
+    "edition:Videocart-03: Video Blackjack": {
+      "genre": "Juego de cartas",
+      "description": "Apuesta tus fichas contra la banca en esta versión del blackjack para Fairchild Channel F.",
+      "gameplay": "Supera a la banca sin pasarte de 21. Puedes sumar 21 con tres cartas o más, pero solo las dos primeras pueden darte un blackjack natural."
+    },
+    "edition:The Brick Wall": {
+      "genre": "Arcade",
+      "description": "Tu pequeño tanque defiende un muro de ladrillos del fuego de otro tanque mucho mayor.",
+      "gameplay": "Dispara ladrillos para tapar los huecos que dejan los proyectiles. Si el muro aguanta hasta que se acabe el tiempo, pasas de nivel."
+    },
+    "edition:Crystball": {
+      "genre": "Rompebloques",
+      "description": "Una pared de bloques llena la pantalla de la Supervision. Solo tienes una pala para mantener la bola en juego.",
+      "gameplay": "Desliza la pala bajo la bola para devolverla contra la pared. Al romper el último bloque aparece una nueva disposición."
+    },
+    "edition:Pokémon Pinball mini": {
+      "genre": "Pinball",
+      "description": "Diglett es tu primer compañero en este pinball de bolsillo con 90 niveles.",
+      "gameplay": "Mete una Poké Ball en cada agujero. Hay 70 niveles en el modo Quest y otros diez en cada uno de los modos Time Attack y Score Attack."
+    }
+  },
+  "ru": {
+    "Q193581": {
+      "description": "Half-Life 2 — шутер от первого лица, выпущенный Valve в 2004 году. В роли Гордона Фримена вы вступаете в Сопротивление, чтобы освободить Землю от власти Альянса.",
+      "story": "После катастрофы в «Чёрной Мезе» Альянс захватил Землю. Спустя почти двадцать лет G-Man выводит Гордона из стазиса, и тот оказывается в поезде до Сити-17.",
+      "gameplay": "Между перестрелками вы управляете транспортом и решаете головоломки, используя физические свойства предметов. С помощью феромонов можно призвать муравьиных львов и натравить их на врагов."
+    },
+    "edition:Batman: Arkham Asylum Game of the Year Edition": {
+      "description": "В этой одиночной игре вы исследуете остров Аркхем в роли Бэтмена."
+    },
+    "edition:Batman: Arkham City - Game of the Year Edition": {
+      "description": "Во второй игре серии Arkham от Rocksteady целый район Готэма обнесли стеной и превратили в тюрьму."
+    },
+    "edition:Bloodborne": {
+      "description": "Действие ролевого экшена от FromSoftware разворачивается в Ярнаме. Город, некогда знаменитый своим кровослужением, наводнили чудовища."
+    },
+    "edition:Call of Duty: Modern Warfare II": {
+      "description": "В продолжении перезапущенной серии Modern Warfare от Infinity Ward, вышедшем в 2022 году, в бой возвращаются Прайс, Гоуст, Соуп и Газ."
+    },
+    "edition:DOOM (2016)": {
+      "description": "В DOOM 2016 года студия id Software возвращает игроков на марсианскую исследовательскую базу ОАК."
+    },
+    "edition:Gears of War": {
+      "description": "В первой части Gears of War от Epic для Xbox 360 отряд «Дельта» сражается за планету Сера. В перестрелках главное — вовремя занять укрытие."
+    },
+    "edition:Geometry Wars Evolved²": {
+      "description": "Один корабль, неоновая сетка и шесть режимов игры. Шутер от Bizarre Creations вырос из мини-игры в гараже Project Gotham Racing 2."
+    },
+    "edition:God of War HD": {
+      "description": "В первой части God of War спартанский воин бросает вызов богам Древней Греции."
+    },
+    "edition:Halo: CE Anniversary": {
+      "description": "Обновлённая версия первой кампании Halo для Xbox 360."
+    },
+    "edition:Ratchet & Clank: Into the Nexus": {
+      "description": "Этим коротким приключением Рэтчета и Кланка студия Insomniac завершает серию Future на PS3."
+    },
+    "edition:The Last of Us": {
+      "description": "В оригинальной игре Naughty Dog для PS3 Джоэл и Элли путешествуют по территории США в условиях карантина."
+    },
+    "edition:Uncharted: The Nathan Drake Collection": {
+      "description": "Для этого сборника на PS4 студия Bluepoint обновила Drake’s Fortune, Among Thieves и Drake’s Deception. У каждой игры свой набор призов."
+    },
+    "Q120336444": {
+      "description": "Even If Tempest — японская игра в жанре отомэ от студии unico. Компания Voltage выпустила её 9 июня 2022 года."
+    },
+    "edition:2048": {
+      "genre": "Головоломка",
+      "description": "Сдвигайте плитки на поле 4 × 4. Две плитки с одинаковым числом сливаются в одну с удвоенным значением. Цель — получить число 2048.",
+      "gameplay": "За один ход сдвигаются все плитки. Держите самую крупную в углу и оставляйте место для объединения пар."
+    },
+    "edition:Blackjack": {
+      "genre": "Карточная игра",
+      "description": "Наберите больше очков, чем дилер, не превысив 21.",
+      "gameplay": "Возьмите ещё карту или остановитесь. Если первые две карты — туз и десятка или картинка, у вас блэкджек."
+    },
+    "edition:Attack from Space": {
+      "genre": "Аркадный шутер",
+      "description": "В этом аркадном шутере противники атакуют четырьмя волнами подряд.",
+      "gameplay": "Отбейте все четыре волны, чтобы завершить раунд. Затем атака начнётся снова. Сколько раундов вы продержитесь?"
+    },
+    "edition:Videocart-03: Video Blackjack": {
+      "genre": "Карточная игра",
+      "description": "Делайте ставки и играйте против дилера в этой версии блэкджека для Fairchild Channel F.",
+      "gameplay": "Обойдите дилера, не набрав больше 21 очка. Собрать 21 можно и тремя картами, но блэкджек дают только первые две."
+    },
+    "edition:The Brick Wall": {
+      "genre": "Аркада",
+      "description": "Ваш маленький танк защищает кирпичную стену от огня куда более крупной машины.",
+      "gameplay": "Стреляйте кирпичами, чтобы заделать бреши от снарядов. Если стена продержится до конца отсчёта, вы пройдёте уровень."
+    },
+    "edition:Crystball": {
+      "genre": "Арканоид",
+      "description": "Экран Supervision заполняет стена из блоков. В вашем распоряжении лишь одна ракетка.",
+      "gameplay": "Подставляйте ракетку под падающий мяч, чтобы отбить его обратно в стену. Разбейте последний блок, и на экране появится новая комбинация."
+    },
+    "edition:Pokémon Pinball mini": {
+      "genre": "Пинбол",
+      "description": "Диглетт станет вашим первым напарником в этом карманном пинболе с 90 уровнями.",
+      "gameplay": "Отправьте по покеболу в каждую лунку. В режиме Quest вас ждут 70 уровней, а в Time Attack и Score Attack — ещё по десять."
+    }
+  }
+}

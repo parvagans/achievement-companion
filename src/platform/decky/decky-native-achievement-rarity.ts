@@ -59,7 +59,7 @@ ${badge} {
   color: var(--ac-rarity-ink);
 }
 ${rare} {
-  --ac-rarity-ink: #ffe2a5;
+  --ac-rarity-ink: var(--ac-rare-ink, #ffe2a5);
   --ac-rarity-edge-color: color-mix(in srgb, #f8c46a 70%, transparent);
   box-shadow: inset 0 1px #fff3cc34, inset 0 -1px #0008, 0 0 6px #ffc86c2e;
 }
@@ -156,6 +156,22 @@ ${theme("gba")} {
     radial-gradient(circle at 85% 50%, #c9efab 0 1px, transparent 1.5px),
     linear-gradient(currentColor, #80b49e) 42% center / 51% 42% no-repeat,
     linear-gradient(#9ea9e5,#536087) center / 100% 70% no-repeat;
+}
+${theme("wii")} {
+  --ac-rarity-accent: #006891;
+  --ac-rarity-radius: 2rem;
+  --ac-rarity-surface: linear-gradient(#fff,#d5f4ff);
+  --ac-rarity-reflection: linear-gradient(165deg,#fff8,transparent 58%);
+  --ac-rarity-shadow: inset 0 -2px #acd4e1;
+  --ac-rarity-glyph: currentColor;
+  --ac-rarity-icon-width: 1.24rem;
+  --ac-rarity-icon-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 24'%3E%3Cg transform='rotate(26 10 12)'%3E%3Crect x='5' y='1' width='10' height='22' rx='2.5' fill='none' stroke='black' stroke-width='2'/%3E%3Cpath d='M9 3h2v2h2v2h-2v2H9V7H7V5h2Z'/%3E%3Ccircle cx='10' cy='12' r='1.8'/%3E%3Ccircle cx='10' cy='17' r='1'/%3E%3Ccircle cx='10' cy='20' r='1'/%3E%3C/g%3E%3C/svg%3E");
+  --ac-rare-ink: #79500a;
+}
+${rare.replaceAll(pane, theme("wii"))} {
+  --ac-rarity-surface: linear-gradient(#fffaf0,#ffe7a7);
+  --ac-rarity-edge-color: #c28a24;
+  box-shadow: inset 0 -2px #f4d184;
 }
 ${theme("gamecube")} {
   --ac-rarity-accent: #eee0ff;

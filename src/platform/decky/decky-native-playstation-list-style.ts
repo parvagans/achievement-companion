@@ -8,7 +8,7 @@ const emptyAttribute = "data-ac-playstation-empty-section";
 const setAttribute = "data-ac-playstation-achievement-set";
 const paneFor = (platform: string) => `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="${platform}"]`;
 const playStationPane = `:is(${["ps1", "ps2", "ps3", "ps4", "ps5"].map(paneFor).join(",")})`;
-const retroSetPanes = ["n64", "nes", "snes", "gba", "gamecube"].map(paneFor).join(", ");
+const retroSetPanes = ["n64", "nes", "snes", "gba", "gamecube", "wii"].map(paneFor).join(", ");
 const setPane = `:is(${playStationPane}, ${retroSetPanes})`;
 const overlay = `[${NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY}]`;
 const page = `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}]`;
@@ -335,7 +335,7 @@ export function observeNativeConsoleAchievementList(pane: HTMLElement, platform:
     if (!dirty) return;
     dirty = false;
     if ((searchToolbar === undefined || !pane.contains(searchToolbar))
-      && ["ps1", "ps2", "ps5", "n64", "nes", "snes", "gba", "gamecube"].includes(platform)) {
+      && ["ps1", "ps2", "ps5", "n64", "nes", "snes", "gba", "gamecube", "wii"].includes(platform)) {
       const searches = pane.querySelectorAll('[style*="--min-width: 15%"] input');
       const toolbar = [...searches].map(input => input.closest('[style*="--min-width: 15%"]')?.parentElement)
         .find(candidate => candidate?.matches('[style*="--wrap: nowrap"]'));

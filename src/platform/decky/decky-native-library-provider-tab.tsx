@@ -197,7 +197,7 @@ export function NativeLibraryProviderTab({ appId, subscribe, readContent, observ
   const hasMastery = mastery !== undefined;
   useLayoutEffect(() => {
     const root = anchor.current?.parentElement;
-    if (tab !== "GameInfo" || pane === undefined || host === undefined || root == null) return;
+    if (!hasContent || tab !== "GameInfo" || pane === undefined || host === undefined || root == null) return;
     const enter = (rawEvent: Event) => {
       const event = rawEvent as GamepadEvent;
       const button = event.detail?.button;
@@ -218,7 +218,7 @@ export function NativeLibraryProviderTab({ appId, subscribe, readContent, observ
       root.removeEventListener("vgp_ondirection", enter, true);
       root.removeEventListener("vgp_onbuttondown", enter, true);
     };
-  }, [host, pane, tab]);
+  }, [hasContent, host, pane, tab]);
   useLayoutEffect(() => {
     if (tab === "YourStuff" && pane !== undefined && !pane.querySelector("[data-ac-your-stuff-artwork]")) {
       return observeArtwork(pane, appId);

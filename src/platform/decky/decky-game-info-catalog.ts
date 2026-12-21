@@ -1,6 +1,7 @@
 import { GAME_INFO_CATALOG } from "./decky-game-info-catalog-data";
 
 export interface GameFacts {
+  readonly editionKey?: string | undefined;
   readonly igdbUrl?: string | undefined;
   readonly engine?: string | undefined;
   readonly description?: string | undefined;
@@ -26,9 +27,36 @@ interface CatalogEntry extends GameFacts {
 }
 
 // Original summaries and edition-specific facts. Catalog matches always require a known platform.
-const catalog: readonly CatalogEntry[] = [
+export const catalog: readonly CatalogEntry[] = [
+  { platform: "Fairchild Channel F", titles: ["Videocart-03: Video Blackjack", "Video Blackjack"],
+    sourceUrl: "https://retroachievements.org/game/9084", genre: "Card game",
+    description: "Bet your credits against the dealer in this Fairchild Channel F version of blackjack.",
+    gameplay: "Try to beat the dealer without going over 21. A hand of three or more cards can still reach 21, but only your first two cards can make a natural blackjack." },
+  { platform: "Mega Duck", titles: ["The Brick Wall"], genre: "Arcade", developer: "Timlex", publisher: "Creatronic",
+    sourceUrl: "https://retroachievements.org/game/10797",
+    description: "Your tiny tank stands between a much larger enemy tank and a crumbling brick wall.",
+    gameplay: "Fire bricks into the gaps left by enemy shells. Keep the wall intact until time runs out to clear the stage." },
+  { platform: "Watara Supervision", titles: ["Crystball"], genre: "Brick breaker",
+    sourceUrl: "https://retroachievements.org/game/17613",
+    description: "Crystball turns the Supervision screen into a wall of bricks. A single paddle is all that keeps the ball in play.",
+    gameplay: "Slide beneath the falling ball to send it back into the wall. Clear the last brick to move to the next layout." },
+  { platform: "Pokemon Mini", titles: ["Pokémon Pinball mini", "Pokemon Pinball mini"], genre: "Pinball",
+    sourceUrl: "https://retroachievements.org/game/14715",
+    description: "Diglett is your first partner in this pocket-sized pinball game with 90 stages.",
+    gameplay: "Aim a Poké Ball into each hole. Quest mode has 70 stages, with ten more each in Time Attack and Score Attack." },
+  { platform: ["Arduboy", "WASM-4", "Uzebox"], titles: ["2048"], genre: "Puzzle",
+    description: "Slide numbered tiles across a four-by-four board. Two matching tiles merge into one worth twice as much. The goal is to create a 2048 tile.",
+    gameplay: "Each move shifts the whole board. Keep your largest tile in a corner and leave room to bring smaller pairs together." },
+  { platform: "Interton VC 4000", titles: ["Blackjack"], genre: "Card game", releaseDate: "1978",
+    sourceUrl: "https://retroachievements.org/game/21622",
+    description: "Play against the dealer and get as close to 21 as possible without going over.",
+    gameplay: "Take another card or stand on your total. An ace paired with a ten or a face card wins you a natural blackjack." },
+  { platform: "Elektor TV Games Computer", titles: ["Attack from Space"], genre: "Shoot ’em up", releaseDate: "1982",
+    sourceUrl: "https://retroachievements.org/game/24641",
+    description: "An arcade shooter built around four successive waves of attackers.",
+    gameplay: "Clear all four waves to finish a loop. The attack then starts again, challenging you to survive another cycle." },
   // https://retroachievements.org/game/754
-  { platform: "Game Boy Advance", titles: ["Dragon Ball Z: Buu's Fury"], releaseDate: "2004-09-14",
+  { platform: "Game Boy Advance", wikidataId: "Q3024823", titles: ["Dragon Ball Z: Buu's Fury", "Buu's Fury"], releaseDate: "2004-09-14",
     series: "The Legacy of Goku", sourceUrl: "https://retroachievements.org/game/754", developer: "Webfoot Technologies", publisher: "Atari", genre: "Action RPG", players: "1",
     description: "The third Legacy of Goku game adapts the final arc of Dragon Ball Z as a top-down action RPG.",
     story: "Seven years after the Cell Games, a tournament reunites Goku with his friends. The wizard Babidi steals energy from Earth’s strongest fighters to awaken Majin Buu. The fight takes the Z Fighters from the World Tournament to the Supreme Kai’s world.",
@@ -92,7 +120,7 @@ const catalog: readonly CatalogEntry[] = [
     description: "Infinity Ward’s 2022 sequel continues the rebooted Modern Warfare campaign with Price, Ghost, Soap, and Gaz.",
     story: "Three years after Task Force 141 forms, its search for stolen missiles takes it from Al Mazrah to Las Almas, where the team works with Mexican special forces and crosses a cartel.",
     gameplay: "The campaign mixes stealth, close-quarters firefights, and vehicle sequences. Multiplayer includes six-player teams and large Ground War matches. The Gunsmith uses shared weapon platforms to unlock attachments and variants, while Special Ops adds co-op missions." },
-  { platform: "Xbox 360", titles: ["Modern Warfare 2", "Call of Duty: Modern Warfare 2", "Call of Duty: Modern Warfare 2 (2009)"],
+  { platform: "Xbox 360", wikidataId: "Q486351", titles: ["Modern Warfare 2", "Call of Duty: Modern Warfare 2", "Call of Duty: Modern Warfare 2 (2009)"],
     releaseDate: "2009-11-10", developer: "Infinity Ward", publisher: "Activision",
     genre: "First-person shooter", series: "Call of Duty: Modern Warfare", modes: "Campaign, multiplayer, co-op",
     sourceUrl: "https://store.steampowered.com/app/10180/",
@@ -134,11 +162,11 @@ export function readBundledGameInfo(platform: string | readonly string[] | undef
   const knownTitles = new Set(titles.map(normalizedTitle));
   const entry = catalog.find(candidate => {
     const editions = typeof candidate.platform === "string" ? [candidate.platform] : candidate.platform;
-    return platforms.every(system => editions.includes(system)) && candidate.titles.some(title => knownTitles.has(normalizedTitle(title)));
+    return platforms.every(system => editions.includes(platformAliases[system] ?? system)) && candidate.titles.some(title => knownTitles.has(normalizedTitle(title)));
   });
   if (entry === undefined) return undefined;
   const { platform: _platform, titles: _titles, ...facts } = entry;
-  return facts;
+  return { ...facts, editionKey: "edition:" + entry.titles[0] };
 }
 
 type CatalogRow = readonly [title: string, id: string, date?: string, developer?: string,
@@ -153,6 +181,11 @@ type Catalog = {
   readonly ids: Readonly<Record<"ra" | "steam", Readonly<Record<string, ArticleIdentity>>>>;
 };
 const platformAliases: Readonly<Record<string, string>> = {
+  "Pokémon Mini": "Pokemon Mini", "Nintendo Wii": "Wii", "Nintendo Wii U": "Wii U", "Nintendo Game Boy": "Game Boy",
+  GameBoy: "Game Boy", GB: "Game Boy", GBC: "Game Boy Color", "GameBoy Color": "Game Boy Color",
+  "Nintendo Game Boy Color": "Game Boy Color", NDS: "Nintendo DS", DS: "Nintendo DS",
+  "Sega Dreamcast": "Dreamcast", "Sega Saturn": "Saturn", "Sega Genesis": "Genesis/Mega Drive",
+  "Mega Drive": "Genesis/Mega Drive", "Sega Master System": "Master System", PSP: "PlayStation Portable",
   GBA: "Game Boy Advance", "Nintendo Game Boy Advance": "Game Boy Advance", N64: "Nintendo 64",
   "Nintendo GameCube": "GameCube", "SNES/Super Famicom": "Super Nintendo Entertainment System",
   "NES/Famicom": "Nintendo Entertainment System", "PlayStation 1": "PlayStation",

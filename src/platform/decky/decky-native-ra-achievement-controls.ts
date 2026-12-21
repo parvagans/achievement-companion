@@ -8,7 +8,7 @@ export const raAchievementControls = {
   option: "data-ac-ra-achievement-filter-option",
 } as const;
 
-export type NativeRaAchievementToolbarTheme = "n64" | "gamecube" | "gba" | "ps1" | "snes" | "nes" | "ps2";
+export type NativeRaAchievementToolbarTheme = "n64" | "gamecube" | "wii" | "gba" | "ps1" | "snes" | "nes" | "ps2";
 export type NativeRaAchievementToolbarAppearance = NativeRaAchievementToolbarTheme | "native";
 
 interface NativeRaAchievementSetFilter {
@@ -43,13 +43,14 @@ export function readSteamGamepadMainWindow(): Window | undefined {
 }
 
 const n64Page = '[data-ac-console-achievement-page="n64"]';
+const wiiPage = '[data-ac-console-achievement-page="wii"]';
 const gamecubePage = '[data-ac-console-achievement-page="gamecube"]';
 const gbaPage = '[data-ac-console-achievement-page="gba"]';
 const ps1Page = '[data-ac-console-achievement-page="ps1"]';
 const snesPage = '[data-ac-console-achievement-page="snes"]';
 const nesPage = '[data-ac-console-achievement-page="nes"]';
 const ps2Page = '[data-ac-console-achievement-page="ps2"]';
-const theme = `:is(${n64Page}, ${gamecubePage}, ${gbaPage}, ${ps1Page}, ${snesPage}, ${nesPage}, ${ps2Page})`;
+const theme = `:is(${n64Page}, ${wiiPage}, ${gamecubePage}, ${gbaPage}, ${ps1Page}, ${snesPage}, ${nesPage}, ${ps2Page})`;
 const toolbar = `${theme} [${raAchievementControls.toolbar}]`;
 const switches = `${toolbar} [${raAchievementControls.switches}]`;
 const filters = `${toolbar} [${raAchievementControls.filters}]`;
@@ -58,13 +59,14 @@ const toggle = `${switches} :is([role="switch"], [role="checkbox"])[aria-checked
 const filter = `${filters} [role="combobox"]`;
 const searchField = `${search} > :first-child`;
 const n64Option = `[${raAchievementControls.option}="n64"]`;
+const wiiOption = `[${raAchievementControls.option}="wii"]`;
 const gamecubeOption = `[${raAchievementControls.option}="gamecube"]`;
 const gbaOption = `[${raAchievementControls.option}="gba"]`;
 const ps1Option = `[${raAchievementControls.option}="ps1"]`;
 const snesOption = `[${raAchievementControls.option}="snes"]`;
 const nesOption = `[${raAchievementControls.option}="nes"]`;
 const ps2Option = `[${raAchievementControls.option}="ps2"]`;
-const option = `:is(${n64Option}, ${gamecubeOption}, ${gbaOption}, ${ps1Option}, ${snesOption}, ${nesOption}, ${ps2Option})`;
+const option = `:is(${n64Option}, ${wiiOption}, ${gamecubeOption}, ${gbaOption}, ${ps1Option}, ${snesOption}, ${nesOption}, ${ps2Option})`;
 
 export const NATIVE_RA_FILTER_FOCUS_CSS = `
 [${raAchievementControls.option}="native"]:is([data-focused="true"], .gpfocus, :focus-visible) {
@@ -86,6 +88,51 @@ ${n64Page} [${raAchievementControls.toolbar}], ${n64Option} {
   --ac-ra-control-panel: #282b2e;
   --ac-ra-control-well: #191b1d;
   --ac-ra-control-option: #282c30;
+}
+${wiiPage} [${raAchievementControls.toolbar}], ${wiiOption} {
+  --ac-ra-control-face: linear-gradient(#fff,#e3f0f4);
+  --ac-ra-control-edge: #96b5c3;
+  --ac-ra-control-focus: #008abb;
+  --ac-ra-control-focus-fill: #d3f5ff;
+  --ac-ra-control-accent: #007ca6;
+  --ac-ra-control-on: linear-gradient(#42d7ff,#0098d9);
+  --ac-ra-control-selected: #c9effc;
+  --ac-ra-control-panel: linear-gradient(#f9fdff,#d6e8ed);
+  --ac-ra-control-well: #fff;
+  --ac-ra-control-option: #f5fbfe;
+  --ac-ra-control-text: #203d4e;
+}
+/* Steam may omit the filters marker while retaining both native comboboxes. */
+html ${wiiPage} [${raAchievementControls.toolbar}] [role="combobox"],
+html ${wiiPage} [${raAchievementControls.toolbar}] [${raAchievementControls.search}] > :first-child {
+  box-sizing: border-box;
+  min-block-size: 2.25rem;
+  border: 1px solid #90afbe;
+  border-radius: 2rem;
+  background: var(--ac-ra-control-face);
+  box-shadow: inset 0 -2px #c5dce5, 0 1px white;
+  color: #203d4e;
+}
+html ${wiiPage} [${raAchievementControls.toolbar}] [${raAchievementControls.search}] > :first-child { background: white; }
+html ${wiiPage} [${raAchievementControls.toolbar}] [role="combobox"] :is(span,svg),
+${wiiOption} [style*="--text-color:"] { color: #203d4e; opacity: 1; }
+html ${wiiPage} [${raAchievementControls.toolbar}] [role="combobox"]:is(.gpfocus,:focus-visible,[aria-expanded="true"]),
+html ${wiiPage} [${raAchievementControls.toolbar}] [${raAchievementControls.search}] > :first-child:is(.gpfocus,:focus-within) {
+  background: #e0f8ff;
+  box-shadow: inset 0 0 0 2px #008abb;
+}
+html ${wiiPage} [${raAchievementControls.toolbar}] [${raAchievementControls.search}] input::placeholder {
+  color: #456474 !important; opacity: 1 !important;
+}
+/* Steam can focus the switch itself without adding .gpfocus. */
+${wiiPage} [${raAchievementControls.switches}] :is([role="switch"],[role="checkbox"]):is(:focus,.gpfocus,[data-focused="true"]) {
+  border-radius: 999px;
+  outline: 3px solid #00678f !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px white;
+}
+${wiiPage} [${raAchievementControls.switches}] :is([role="switch"],[role="checkbox"])[aria-checked="false"] > :first-child {
+  background: #95adb7;
 }
 ${gamecubePage} [${raAchievementControls.toolbar}], ${gamecubeOption} {
   --ac-ra-control-face: linear-gradient(164deg, #423761, #2a2147 68%, #211a37);
