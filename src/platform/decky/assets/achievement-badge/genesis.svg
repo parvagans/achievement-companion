@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 161 36">
+  <linearGradient id="chrome" x2="0" y2="1">
+    <stop stop-color="#fff"/><stop offset=".45" stop-color="#c1c6ce"/><stop offset=".49" stop-color="#888d98"/>
+    <stop offset=".54" stop-color="#eaeff4"/><stop offset="1" stop-color="#b2b5bc"/>
+  </linearGradient>
+  <g transform="translate(9 5) skewX(-10)" fill="none" stroke="url(#chrome)" stroke-width="7" stroke-linejoin="round">
+    <path d="M0 5L10 0V30M46 0H30Q23 0 23 8V20Q23 26 30 26H40Q46 26 46 19T40 12H23M53 13H68M78 0V26H97Q104 26 104 19.5T97 13H78M74 0H96Q103 0 103 6.5T96 13M115 -3V29M124 0H153M138 0V30"/>
+  </g>
+</svg>

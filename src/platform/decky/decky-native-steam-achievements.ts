@@ -112,6 +112,9 @@ import {
 import {
   NativePs1AchievementSummary, isNativePs1AchievementPlatform, ps1AchievementStylePreference, renderPs1StyleToggle,
 } from "./decky-native-ps1-achievements";
+import {
+  NativeGenesisAchievementSummary, isNativeGenesisAchievementPlatform, genesisAchievementStylePreference, renderGenesisStyleToggle,
+} from "./decky-native-genesis-achievements";
 import { nativeHandheldThemes, gbTheme, ndsTheme, pspTheme } from "./decky-native-handheld-achievements";
 import {
   wiiAchievementStylePreference, isNativeWiiAchievementPlatform, gameCubeAchievementStylePreference, gbaAchievementStylePreference, isNativeGameCubeAchievementPlatform,
@@ -478,6 +481,7 @@ const nativeRaConsoleThemes = [
   { matches: isNativeN64AchievementPlatform, Summary: NativeN64AchievementSummary, render: renderN64StyleToggle },
   { matches: isNativeSnesAchievementPlatform, Summary: NativeSnesAchievementSummary, render: renderSnesStyleToggle },
   { matches: isNativeNesAchievementPlatform, Summary: NativeNesAchievementSummary, render: renderNesStyleToggle },
+  { matches: isNativeGenesisAchievementPlatform, Summary: NativeGenesisAchievementSummary, render: renderGenesisStyleToggle },
   ...nativeNintendoAchievementThemes,
   ...nativeHandheldThemes,
 ];
@@ -491,6 +495,7 @@ const themedRaToolbarPreferences = {
   wii: wiiAchievementStylePreference,
   gamecube: gameCubeAchievementStylePreference,
   gb: gbTheme.preference,
+  genesis: genesisAchievementStylePreference,
   nds: ndsTheme.preference,
   psp: pspTheme.preference,
   gbc: gbcAchievementStylePreference,
@@ -509,6 +514,7 @@ function readThemedRaPlatform(projection: NativeRetroAchievementsProjection | un
   if (isNativeWiiAchievementPlatform(projection)) return "wii";
   if (isNativeGameCubeAchievementPlatform(projection)) return "gamecube";
   if (gbTheme.matches(projection)) return "gb";
+  if (isNativeGenesisAchievementPlatform(projection)) return "genesis";
   if (ndsTheme.matches(projection)) return "nds";
   if (pspTheme.matches(projection)) return "psp";
   if (isNativeGbcAchievementPlatform(projection)) return "gbc";
@@ -909,6 +915,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     const available = hasNativeGlobalStats(modelForProjection(projection))
       || readSets(projection)?.some(set => hasNativeGlobalStats(set.model));
     if (!available) return null;
+    if (isNativeGenesisAchievementPlatform(projection)) return "retroachievements:1";
     const systemId = projection.platformId ?? nativeNintendoAchievementThemes.find(theme => theme.matches(projection))?.id
       ?? nativeHandheldThemes.find(theme => theme.matches(projection))?.id;
     return "retroachievements:" + (systemId ?? projection.platformLabel ?? "other");

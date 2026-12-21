@@ -58,6 +58,7 @@ ${badge} {
   box-shadow: var(--ac-rarity-shadow, inset 0 1px #ffffff18, inset 0 -1px #0007);
   color: var(--ac-rarity-ink);
 }
+${badge.replaceAll(pane, theme("genesis"))},
 ${badge.replaceAll(pane, theme("psp"))},
 ${badge.replaceAll(pane, theme("gamecube"))} {
   grid-template-columns: var(--ac-rarity-icon-width) max-content;

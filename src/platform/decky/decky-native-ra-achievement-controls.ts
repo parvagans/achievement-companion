@@ -8,7 +8,7 @@ export const raAchievementControls = {
   option: "data-ac-ra-achievement-filter-option",
 } as const;
 
-export type NativeRaAchievementToolbarTheme = "n64" | "gamecube" | "wii" | "gba" | "gb" | "psp" | "nds" | "gbc" | "ps1" | "snes" | "nes" | "ps2";
+export type NativeRaAchievementToolbarTheme = "n64" | "gamecube" | "wii" | "gba" | "gb" | "psp" | "nds" | "genesis" | "gbc" | "ps1" | "snes" | "nes" | "ps2";
 export type NativeRaAchievementToolbarAppearance = NativeRaAchievementToolbarTheme | "native";
 
 interface NativeRaAchievementSetFilter {
@@ -46,6 +46,7 @@ const n64Page = '[data-ac-console-achievement-page="n64"]';
 const wiiPage = '[data-ac-console-achievement-page="wii"]';
 const gamecubePage = '[data-ac-console-achievement-page="gamecube"]';
 const gbPage = '[data-ac-console-achievement-page="gb"]';
+const genesisPage = '[data-ac-console-achievement-page="genesis"]';
 const ndsPage = '[data-ac-console-achievement-page="nds"]';
 const pspPage = '[data-ac-console-achievement-page="psp"]';
 const gbcPage = '[data-ac-console-achievement-page="gbc"]';
@@ -54,7 +55,7 @@ const ps1Page = '[data-ac-console-achievement-page="ps1"]';
 const snesPage = '[data-ac-console-achievement-page="snes"]';
 const nesPage = '[data-ac-console-achievement-page="nes"]';
 const ps2Page = '[data-ac-console-achievement-page="ps2"]';
-const theme = `:is(${n64Page}, ${wiiPage}, ${gamecubePage}, ${gbaPage}, ${gbcPage}, ${gbPage}, ${pspPage}, ${ndsPage}, ${ps1Page}, ${snesPage}, ${nesPage}, ${ps2Page})`;
+const theme = `:is(${n64Page}, ${wiiPage}, ${gamecubePage}, ${gbaPage}, ${gbcPage}, ${gbPage}, ${pspPage}, ${ndsPage}, ${genesisPage}, ${ps1Page}, ${snesPage}, ${nesPage}, ${ps2Page})`;
 const toolbar = `${theme} [${raAchievementControls.toolbar}]`;
 const switches = `${toolbar} [${raAchievementControls.switches}]`;
 const filters = `${toolbar} [${raAchievementControls.filters}]`;
@@ -66,6 +67,7 @@ const n64Option = `[${raAchievementControls.option}="n64"]`;
 const wiiOption = `[${raAchievementControls.option}="wii"]`;
 const gamecubeOption = `[${raAchievementControls.option}="gamecube"]`;
 const gbOption = `[${raAchievementControls.option}="gb"]`;
+const genesisOption = `[${raAchievementControls.option}="genesis"]`;
 const ndsOption = `[${raAchievementControls.option}="nds"]`;
 const pspOption = `[${raAchievementControls.option}="psp"]`;
 const gbcOption = `[${raAchievementControls.option}="gbc"]`;
@@ -74,7 +76,7 @@ const ps1Option = `[${raAchievementControls.option}="ps1"]`;
 const snesOption = `[${raAchievementControls.option}="snes"]`;
 const nesOption = `[${raAchievementControls.option}="nes"]`;
 const ps2Option = `[${raAchievementControls.option}="ps2"]`;
-const option = `:is(${n64Option}, ${wiiOption}, ${gamecubeOption}, ${gbaOption}, ${gbcOption}, ${gbOption}, ${pspOption}, ${ndsOption}, ${ps1Option}, ${snesOption}, ${nesOption}, ${ps2Option})`;
+const option = `:is(${n64Option}, ${wiiOption}, ${gamecubeOption}, ${gbaOption}, ${gbcOption}, ${gbOption}, ${pspOption}, ${ndsOption}, ${genesisOption}, ${ps1Option}, ${snesOption}, ${nesOption}, ${ps2Option})`;
 
 export const NATIVE_RA_FILTER_FOCUS_CSS = `
 [${raAchievementControls.option}="native"]:is([data-focused="true"], .gpfocus, :focus-visible) {
@@ -165,6 +167,18 @@ ${gbPage} [${raAchievementControls.toolbar}], ${gbOption} {
   --ac-ra-control-panel: linear-gradient(#474751, #313139);
   --ac-ra-control-well: #1c1c24;
   --ac-ra-control-option: #35353e;
+}
+${genesisPage} [${raAchievementControls.toolbar}], ${genesisOption} {
+  --ac-ra-control-face: linear-gradient(#40414a, #21232a);
+  --ac-ra-control-edge: #9698a3;
+  --ac-ra-control-focus: #ffe09a;
+  --ac-ra-control-focus-fill: #653040;
+  --ac-ra-control-accent: #ffd889;
+  --ac-ra-control-on: linear-gradient(#ff6a66, #c41e38);
+  --ac-ra-control-selected: #5b2635;
+  --ac-ra-control-panel: linear-gradient(174deg, #36373e, #17181d 71%);
+  --ac-ra-control-well: #0e0e13;
+  --ac-ra-control-option: #26262d;
 }
 ${ndsPage} [${raAchievementControls.toolbar}], ${ndsOption} {
   --ac-ra-control-face: linear-gradient(#425773, #26354d);
