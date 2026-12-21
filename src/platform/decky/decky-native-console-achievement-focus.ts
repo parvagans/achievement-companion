@@ -124,6 +124,22 @@ ${focusSelector(theme("snes"))}::before {
   right: 9px; bottom: 7px; width: 5px; height: 5px; border-radius: 50%;
   background: #ff676d; box-shadow: -8px 0 #ffda57, -16px 0 #57dda6, -24px 0 #76acff;
 }
+${theme("gb")} {
+  --ac-row-radius: .25rem .25rem .85rem .25rem;
+  --ac-row-glass: #283120;
+  --ac-row-surface: linear-gradient(110deg, #505d32, #333e28 65%, #3c4929);
+  --ac-row-edge: inset 0 0 0 2px #deef95, inset 0 4px 3px -3px #fff;
+  --ac-row-reflection: repeating-linear-gradient(#dfee8c08 0 1px, transparent 1px 3px);
+}
+${theme("gb")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #25252dda; }
+${theme("psp")} {
+  --ac-row-radius: .55rem;
+  --ac-row-glass: #163359;
+  --ac-row-surface: linear-gradient(177deg, #245685, #163961 55%, #112947);
+  --ac-row-edge: inset 0 0 0 2px #cceeff, inset 0 6px 9px -6px #ffffffcc, inset 0 -7px 10px -8px #48baff;
+  --ac-row-reflection: radial-gradient(ellipse 80% 138% at 66% -78%, #c7efff38, #ffffff0f 99%, transparent);
+}
+${theme("psp")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #0e1b30b8; }
 ${theme("gbc")} {
   --ac-row-radius: .45rem .45rem 1rem .45rem;
   --ac-row-glass: #322550;

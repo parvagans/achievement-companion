@@ -112,6 +112,7 @@ import {
 import {
   NativePs1AchievementSummary, isNativePs1AchievementPlatform, ps1AchievementStylePreference, renderPs1StyleToggle,
 } from "./decky-native-ps1-achievements";
+import { nativeHandheldThemes, gbTheme, pspTheme } from "./decky-native-handheld-achievements";
 import {
   wiiAchievementStylePreference, isNativeWiiAchievementPlatform, gameCubeAchievementStylePreference, gbaAchievementStylePreference, isNativeGameCubeAchievementPlatform,
   gbcAchievementStylePreference, isNativeGbcAchievementPlatform,
@@ -478,6 +479,7 @@ const nativeRaConsoleThemes = [
   { matches: isNativeSnesAchievementPlatform, Summary: NativeSnesAchievementSummary, render: renderSnesStyleToggle },
   { matches: isNativeNesAchievementPlatform, Summary: NativeNesAchievementSummary, render: renderNesStyleToggle },
   ...nativeNintendoAchievementThemes,
+  ...nativeHandheldThemes,
 ];
 
 function findNativeRaConsoleTheme(projection: NativeRetroAchievementsProjection) {
@@ -488,6 +490,8 @@ const themedRaToolbarPreferences = {
   n64: n64AchievementStylePreference,
   wii: wiiAchievementStylePreference,
   gamecube: gameCubeAchievementStylePreference,
+  gb: gbTheme.preference,
+  psp: pspTheme.preference,
   gbc: gbcAchievementStylePreference,
   gba: gbaAchievementStylePreference,
   ps1: ps1AchievementStylePreference,
@@ -503,6 +507,8 @@ function readThemedRaPlatform(projection: NativeRetroAchievementsProjection | un
   if (isNativeN64AchievementPlatform(projection)) return "n64";
   if (isNativeWiiAchievementPlatform(projection)) return "wii";
   if (isNativeGameCubeAchievementPlatform(projection)) return "gamecube";
+  if (gbTheme.matches(projection)) return "gb";
+  if (pspTheme.matches(projection)) return "psp";
   if (isNativeGbcAchievementPlatform(projection)) return "gbc";
   if (isNativeGbaAchievementPlatform(projection)) return "gba";
   if (isNativePs1AchievementPlatform(projection)) return "ps1";
@@ -901,7 +907,8 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     const available = hasNativeGlobalStats(modelForProjection(projection))
       || readSets(projection)?.some(set => hasNativeGlobalStats(set.model));
     if (!available) return null;
-    const systemId = projection.platformId ?? nativeNintendoAchievementThemes.find(theme => theme.matches(projection))?.id;
+    const systemId = projection.platformId ?? nativeNintendoAchievementThemes.find(theme => theme.matches(projection))?.id
+      ?? nativeHandheldThemes.find(theme => theme.matches(projection))?.id;
     return "retroachievements:" + (systemId ?? projection.platformLabel ?? "other");
   }
 

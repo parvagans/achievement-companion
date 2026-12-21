@@ -700,6 +700,8 @@ export const polish = {
   ps5Style: "Styl PS5",
   ps2Style: "Styl PS2",
   n64Style: "Styl N64",
+  gbStyle: "Styl Game Boy",
+  pspStyle: "Styl PSP",
   gbcStyle: "Styl GBC",
   gbaStyle: "Styl GBA",
   steamAchievementStyle: "Styl Steam",

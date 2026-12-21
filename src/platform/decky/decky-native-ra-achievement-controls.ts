@@ -8,7 +8,7 @@ export const raAchievementControls = {
   option: "data-ac-ra-achievement-filter-option",
 } as const;
 
-export type NativeRaAchievementToolbarTheme = "n64" | "gamecube" | "wii" | "gba" | "gbc" | "ps1" | "snes" | "nes" | "ps2";
+export type NativeRaAchievementToolbarTheme = "n64" | "gamecube" | "wii" | "gba" | "gb" | "psp" | "gbc" | "ps1" | "snes" | "nes" | "ps2";
 export type NativeRaAchievementToolbarAppearance = NativeRaAchievementToolbarTheme | "native";
 
 interface NativeRaAchievementSetFilter {
@@ -45,13 +45,15 @@ export function readSteamGamepadMainWindow(): Window | undefined {
 const n64Page = '[data-ac-console-achievement-page="n64"]';
 const wiiPage = '[data-ac-console-achievement-page="wii"]';
 const gamecubePage = '[data-ac-console-achievement-page="gamecube"]';
+const gbPage = '[data-ac-console-achievement-page="gb"]';
+const pspPage = '[data-ac-console-achievement-page="psp"]';
 const gbcPage = '[data-ac-console-achievement-page="gbc"]';
 const gbaPage = '[data-ac-console-achievement-page="gba"]';
 const ps1Page = '[data-ac-console-achievement-page="ps1"]';
 const snesPage = '[data-ac-console-achievement-page="snes"]';
 const nesPage = '[data-ac-console-achievement-page="nes"]';
 const ps2Page = '[data-ac-console-achievement-page="ps2"]';
-const theme = `:is(${n64Page}, ${wiiPage}, ${gamecubePage}, ${gbaPage}, ${gbcPage}, ${ps1Page}, ${snesPage}, ${nesPage}, ${ps2Page})`;
+const theme = `:is(${n64Page}, ${wiiPage}, ${gamecubePage}, ${gbaPage}, ${gbcPage}, ${gbPage}, ${pspPage}, ${ps1Page}, ${snesPage}, ${nesPage}, ${ps2Page})`;
 const toolbar = `${theme} [${raAchievementControls.toolbar}]`;
 const switches = `${toolbar} [${raAchievementControls.switches}]`;
 const filters = `${toolbar} [${raAchievementControls.filters}]`;
@@ -62,13 +64,15 @@ const searchField = `${search} > :first-child`;
 const n64Option = `[${raAchievementControls.option}="n64"]`;
 const wiiOption = `[${raAchievementControls.option}="wii"]`;
 const gamecubeOption = `[${raAchievementControls.option}="gamecube"]`;
+const gbOption = `[${raAchievementControls.option}="gb"]`;
+const pspOption = `[${raAchievementControls.option}="psp"]`;
 const gbcOption = `[${raAchievementControls.option}="gbc"]`;
 const gbaOption = `[${raAchievementControls.option}="gba"]`;
 const ps1Option = `[${raAchievementControls.option}="ps1"]`;
 const snesOption = `[${raAchievementControls.option}="snes"]`;
 const nesOption = `[${raAchievementControls.option}="nes"]`;
 const ps2Option = `[${raAchievementControls.option}="ps2"]`;
-const option = `:is(${n64Option}, ${wiiOption}, ${gamecubeOption}, ${gbaOption}, ${gbcOption}, ${ps1Option}, ${snesOption}, ${nesOption}, ${ps2Option})`;
+const option = `:is(${n64Option}, ${wiiOption}, ${gamecubeOption}, ${gbaOption}, ${gbcOption}, ${gbOption}, ${pspOption}, ${ps1Option}, ${snesOption}, ${nesOption}, ${ps2Option})`;
 
 export const NATIVE_RA_FILTER_FOCUS_CSS = `
 [${raAchievementControls.option}="native"]:is([data-focused="true"], .gpfocus, :focus-visible) {
@@ -147,6 +151,30 @@ ${gamecubePage} [${raAchievementControls.toolbar}], ${gamecubeOption} {
   --ac-ra-control-panel: linear-gradient(160deg, #352e69, #171431 72%);
   --ac-ra-control-well: #100f26;
   --ac-ra-control-option: #28234e;
+}
+${gbPage} [${raAchievementControls.toolbar}], ${gbOption} {
+  --ac-ra-control-face: linear-gradient(#50505b, #34343d);
+  --ac-ra-control-edge: #a4a4b0;
+  --ac-ra-control-focus: #eeffa0;
+  --ac-ra-control-focus-fill: #515f31;
+  --ac-ra-control-accent: #d3ef82;
+  --ac-ra-control-on: linear-gradient(#c0dc6c, #778e39);
+  --ac-ra-control-selected: #425029;
+  --ac-ra-control-panel: linear-gradient(#474751, #313139);
+  --ac-ra-control-well: #1c1c24;
+  --ac-ra-control-option: #35353e;
+}
+${pspPage} [${raAchievementControls.toolbar}], ${pspOption} {
+  --ac-ra-control-face: linear-gradient(#354660, #101c2c);
+  --ac-ra-control-edge: #7999b9;
+  --ac-ra-control-focus: #e3faff;
+  --ac-ra-control-focus-fill: #16598c;
+  --ac-ra-control-accent: #80deff;
+  --ac-ra-control-on: linear-gradient(#67d8ff, #0985cd);
+  --ac-ra-control-selected: #164b78;
+  --ac-ra-control-panel: linear-gradient(#243247, #101723);
+  --ac-ra-control-well: #080f1c;
+  --ac-ra-control-option: #162538;
 }
 ${gbcPage} [${raAchievementControls.toolbar}], ${gbcOption} {
   --ac-ra-control-face: linear-gradient(#584680, #342956);

@@ -700,6 +700,8 @@ export const russian = {
   ps5Style: "Стиль PS5",
   ps2Style: "Стиль PS2",
   n64Style: "Стиль N64",
+  gbStyle: "Стиль Game Boy",
+  pspStyle: "Стиль PSP",
   gbcStyle: "Стиль GBC",
   gbaStyle: "Стиль GBA",
   steamAchievementStyle: "Стиль Steam",
