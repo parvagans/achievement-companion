@@ -702,6 +702,7 @@ export const polish = {
   n64Style: "Styl N64",
   gbStyle: "Styl Game Boy",
   genesisStyle: "Styl Mega Drive",
+  dreamcastStyle: "Styl Dreamcast",
   ndsStyle: "Styl DS",
   pspStyle: "Styl PSP",
   gbcStyle: "Styl GBC",

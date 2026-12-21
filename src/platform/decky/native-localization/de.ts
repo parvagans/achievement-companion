@@ -702,6 +702,7 @@ export const german = {
   n64Style: "N64-Stil",
   gbStyle: "Game Boy-Stil",
   genesisStyle: "Mega Drive-Stil",
+  dreamcastStyle: "Dreamcast-Stil",
   ndsStyle: "DS-Stil",
   pspStyle: "PSP-Stil",
   gbcStyle: "GBC-Stil",

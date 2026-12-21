@@ -8,7 +8,7 @@ export const raAchievementControls = {
   option: "data-ac-ra-achievement-filter-option",
 } as const;
 
-export type NativeRaAchievementToolbarTheme = "n64" | "gamecube" | "wii" | "gba" | "gb" | "psp" | "nds" | "genesis" | "gbc" | "ps1" | "snes" | "nes" | "ps2";
+export type NativeRaAchievementToolbarTheme = "n64" | "gamecube" | "wii" | "gba" | "gb" | "psp" | "nds" | "genesis" | "dreamcast" | "gbc" | "ps1" | "snes" | "nes" | "ps2";
 export type NativeRaAchievementToolbarAppearance = NativeRaAchievementToolbarTheme | "native";
 
 interface NativeRaAchievementSetFilter {
@@ -47,6 +47,7 @@ const wiiPage = '[data-ac-console-achievement-page="wii"]';
 const gamecubePage = '[data-ac-console-achievement-page="gamecube"]';
 const gbPage = '[data-ac-console-achievement-page="gb"]';
 const genesisPage = '[data-ac-console-achievement-page="genesis"]';
+const dreamcastPage = '[data-ac-console-achievement-page="dreamcast"]';
 const ndsPage = '[data-ac-console-achievement-page="nds"]';
 const pspPage = '[data-ac-console-achievement-page="psp"]';
 const gbcPage = '[data-ac-console-achievement-page="gbc"]';
@@ -55,7 +56,7 @@ const ps1Page = '[data-ac-console-achievement-page="ps1"]';
 const snesPage = '[data-ac-console-achievement-page="snes"]';
 const nesPage = '[data-ac-console-achievement-page="nes"]';
 const ps2Page = '[data-ac-console-achievement-page="ps2"]';
-const theme = `:is(${n64Page}, ${wiiPage}, ${gamecubePage}, ${gbaPage}, ${gbcPage}, ${gbPage}, ${pspPage}, ${ndsPage}, ${genesisPage}, ${ps1Page}, ${snesPage}, ${nesPage}, ${ps2Page})`;
+const theme = `:is(${n64Page}, ${wiiPage}, ${gamecubePage}, ${gbaPage}, ${gbcPage}, ${gbPage}, ${pspPage}, ${ndsPage}, ${genesisPage}, ${dreamcastPage}, ${ps1Page}, ${snesPage}, ${nesPage}, ${ps2Page})`;
 const toolbar = `${theme} [${raAchievementControls.toolbar}]`;
 const switches = `${toolbar} [${raAchievementControls.switches}]`;
 const filters = `${toolbar} [${raAchievementControls.filters}]`;
@@ -68,6 +69,7 @@ const wiiOption = `[${raAchievementControls.option}="wii"]`;
 const gamecubeOption = `[${raAchievementControls.option}="gamecube"]`;
 const gbOption = `[${raAchievementControls.option}="gb"]`;
 const genesisOption = `[${raAchievementControls.option}="genesis"]`;
+const dreamcastOption = `[${raAchievementControls.option}="dreamcast"]`;
 const ndsOption = `[${raAchievementControls.option}="nds"]`;
 const pspOption = `[${raAchievementControls.option}="psp"]`;
 const gbcOption = `[${raAchievementControls.option}="gbc"]`;
@@ -76,7 +78,7 @@ const ps1Option = `[${raAchievementControls.option}="ps1"]`;
 const snesOption = `[${raAchievementControls.option}="snes"]`;
 const nesOption = `[${raAchievementControls.option}="nes"]`;
 const ps2Option = `[${raAchievementControls.option}="ps2"]`;
-const option = `:is(${n64Option}, ${wiiOption}, ${gamecubeOption}, ${gbaOption}, ${gbcOption}, ${gbOption}, ${pspOption}, ${ndsOption}, ${genesisOption}, ${ps1Option}, ${snesOption}, ${nesOption}, ${ps2Option})`;
+const option = `:is(${n64Option}, ${wiiOption}, ${gamecubeOption}, ${gbaOption}, ${gbcOption}, ${gbOption}, ${pspOption}, ${ndsOption}, ${genesisOption}, ${dreamcastOption}, ${ps1Option}, ${snesOption}, ${nesOption}, ${ps2Option})`;
 
 export const NATIVE_RA_FILTER_FOCUS_CSS = `
 [${raAchievementControls.option}="native"]:is([data-focused="true"], .gpfocus, :focus-visible) {
@@ -179,6 +181,18 @@ ${genesisPage} [${raAchievementControls.toolbar}], ${genesisOption} {
   --ac-ra-control-panel: linear-gradient(174deg, #36373e, #17181d 71%);
   --ac-ra-control-well: #0e0e13;
   --ac-ra-control-option: #26262d;
+}
+${dreamcastPage} [${raAchievementControls.toolbar}], ${dreamcastOption} {
+  --ac-ra-control-face: linear-gradient(#365778, #203959);
+  --ac-ra-control-edge: #8eb3d1;
+  --ac-ra-control-focus: #ffba7d;
+  --ac-ra-control-focus-fill: #71381f;
+  --ac-ra-control-accent: #ffd2ad;
+  --ac-ra-control-on: linear-gradient(#ffab66, #ec591e);
+  --ac-ra-control-selected: #753b23;
+  --ac-ra-control-panel: linear-gradient(175deg, #324962, #152941);
+  --ac-ra-control-well: #0a192b;
+  --ac-ra-control-option: #1d344e;
 }
 ${ndsPage} [${raAchievementControls.toolbar}], ${ndsOption} {
   --ac-ra-control-face: linear-gradient(#425773, #26354d);

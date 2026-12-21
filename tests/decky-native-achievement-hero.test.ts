@@ -513,7 +513,7 @@ test("all console styles share Steam row focus and class changes skip virtual li
       toggleAttribute: (name: string, value: boolean) => value ? markers.add(name) : markers.delete(name),
     };
   }
-  for (const platform of ["ps1", "ps2", "ps3", "ps4", "ps5", "blades", "n64", "nes", "snes", "gba", "gb", "psp", "nds", "genesis", "gbc", "gamecube", "wii", "xbox-network", "gog", "steam"] as const) {
+  for (const platform of ["ps1", "ps2", "ps3", "ps4", "ps5", "blades", "n64", "nes", "snes", "gba", "gb", "psp", "nds", "genesis", "dreamcast", "gbc", "gamecube", "wii", "xbox-network", "gog", "steam"] as const) {
     const first = { ...node(), matches: () => true };
     const second = { ...node(), matches: () => true };
     const controller = { closest: () => first };

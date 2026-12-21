@@ -702,6 +702,7 @@ export const russian = {
   n64Style: "Стиль N64",
   gbStyle: "Стиль Game Boy",
   genesisStyle: "Стиль Mega Drive",
+  dreamcastStyle: "Стиль Dreamcast",
   ndsStyle: "Стиль DS",
   pspStyle: "Стиль PSP",
   gbcStyle: "Стиль GBC",

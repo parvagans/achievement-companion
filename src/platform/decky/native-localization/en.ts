@@ -700,6 +700,7 @@ export const english = {
   n64Style: "N64 style",
   gbStyle: "Game Boy style",
   genesisStyle: "Genesis style",
+  dreamcastStyle: "Dreamcast style",
   ndsStyle: "DS style",
   pspStyle: "PSP style",
   gbcStyle: "GBC style",
