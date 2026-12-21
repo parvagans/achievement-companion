@@ -125,12 +125,13 @@ ${themedPage} > * > ${pane}:not(${overlay}) {
   padding-block-start: var(--spacing-2, 8px);
 }
 ${theme("ps1")} {
-  --ac-console-header-color: #1c2327;
-  --ac-console-backdrop-color: #192125;
+  --ac-console-header-color: #070d2f;
+  --ac-console-backdrop-color: #060b28;
   --ac-console-backdrop-image:
-    radial-gradient(ellipse at 86% 6%, #65767e4d, transparent 53%),
+    radial-gradient(ellipse at 86% 6%, #617be289, transparent 53%),
+    radial-gradient(circle at 81% -18%, transparent 52%, #8fbfff33 52.2%, #090f1455 52.6%, transparent 53%),
     radial-gradient(circle at 81% -18%, transparent 58%, #87979d16 58.2%, #090f1455 58.6%, transparent 59%),
-    linear-gradient(160deg, #343f45, #222b30 49%, #151c20);
+    linear-gradient(160deg, #263e92, #101e5c 49%, #060b2a);
 }
 ${theme("ps2")} {
   --ac-console-header-color: #050509;

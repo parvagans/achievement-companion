@@ -192,11 +192,11 @@ ${theme("ps1")} {
     inset 0 -3px #162b2a94;
   --ac-row-reflection: linear-gradient(106deg, #ddfff018, transparent 55%);
 }
-${theme("ps1")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #252e32d6; }
+${theme("ps1")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #0c1948b8; }
 ${focusSelector(theme("ps1"))}::before {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
-  right: 9px; bottom: 7px; width: 20px; height: 4px; border-radius: 1px;
-  background: repeating-linear-gradient(90deg, #a4d5c1 0 4px, transparent 4px 7px);
+  right: 9px; bottom: 7px; width: 25px; height: 3px; border-radius: 1px;
+  background: linear-gradient(90deg, #ff6868 0 19%, transparent 19% 27%, #ffdc53 27% 46%, transparent 46% 54%, #53e2b3 54% 73%, transparent 73% 81%, #72bdff 81%);
 }
 ${theme("ps2")} {
   --ac-row-radius: 8px;
