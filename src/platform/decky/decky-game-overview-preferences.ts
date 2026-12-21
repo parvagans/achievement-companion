@@ -352,6 +352,7 @@ export function useDeckyGameOverviewPreferences(providerId: string, gameId: stri
   };
   return {
     steamPinIds,
+    pinnedAchievements: storedPins,
     pinnedAchievementIds: providerId === "steam" ? steamPinIds ?? EMPTY_HIDDEN_IDS : storedPinIds,
     pinnedAchievement,
     canPin,

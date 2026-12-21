@@ -32,3 +32,30 @@ export function hasNativeGlobalStats(model: NativeSteamAchievements): boolean {
   return [model.vecHighlight, model.vecAchievedHidden, model.vecUnachieved].some(rows => rows.some(row =>
     typeof row.flAchieved === "number" && Number.isFinite(row.flAchieved) && row.flAchieved >= 0 && row.flAchieved <= 100));
 }
+
+// Unlike rates, a missing pin preference lets the native editor choose its
+// initial state. Explicit off and on both survive removing the last pin.
+export function readPinEditorPreference(viewer: string, system: string): boolean | undefined {
+  const key = "ac-native-pin-editor:" + viewer + ":" + system;
+  const stored = readDeckyStorageText(key);
+  return changedPreferences.get(key) ?? (stored === "on" ? true : stored === "off" ? false : undefined);
+}
+
+export function writePinEditorPreference(viewer: string, system: string, value: boolean): void {
+  const key = "ac-native-pin-editor:" + viewer + ":" + system;
+  changedPreferences.set(key, value);
+  writeDeckyStorageTextPreservingExisting(key, value ? "on" : "off");
+  listeners.forEach(listener => listener());
+}
+
+export function readLibraryOption(viewer: string, option: string): boolean {
+  const key = "ac-native-library:" + viewer + ":" + option;
+  return changedPreferences.get(key) ?? readDeckyStorageText(key) === "on";
+}
+
+export function writeLibraryOption(viewer: string, option: string, enabled: boolean): void {
+  const key = "ac-native-library:" + viewer + ":" + option;
+  changedPreferences.set(key, enabled);
+  writeDeckyStorageTextPreservingExisting(key, enabled ? "on" : "off");
+  listeners.forEach(listener => listener());
+}

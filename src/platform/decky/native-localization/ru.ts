@@ -1,6 +1,10 @@
 import type { english } from "./en";
 
 export const russian = {
+  librarySettings: "Настройки достижений",
+  libraryPins: "Закрепить достижения",
+  libraryHidden: "Показывать скрытые достижения по умолчанию",
+  librarySteamMetadata: "Использовать Achievement Companion для информации об играх Steam",
   showGlobalStats: "Показать глобальную статистику",
   qamActivitySettings: "Настройки активности Steam",
   qamActivity: "АКТИВНОСТЬ",
@@ -313,6 +317,9 @@ export const russian = {
   nativeAchievementLayoutCompact: "Компактный",
   nativeAchievementLayoutExpanded: "Расширенный",
   nativeAchievementProgressUnavailable: "Прогресс недоступен",
+  qamGamePageStyles: "Стили страниц игр",
+  qamAchievementStyles: "Стили моих достижений",
+  qamMatchGamePage: "Использовать стиль достижений на странице игры",
   qamTheme: "Тема",
   qamThemeMenu: "Тема Achievement Companion",
   qamThemeBlue: "Синяя (по умолчанию)",

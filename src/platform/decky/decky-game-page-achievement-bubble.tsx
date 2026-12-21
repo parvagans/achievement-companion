@@ -1,4 +1,5 @@
 import { nativeSteamText as t, readNativeSteamLocale } from "./native-localization";
+import { readLibraryProgress, reconcileLibraryProgress, subscribeLibraryProgress } from "./decky-native-library-progress";
 import { nativeUpNextIdentity } from "./decky-native-up-next-preview-model";
 import { isNativeGamePageShowingLaunchDetails } from "./decky-native-game-page-visibility";
 import { routerHook } from "@decky/api";
@@ -12,7 +13,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
+  useMemo, useSyncExternalStore,
   useRef,
   useState,
   type CSSProperties,
@@ -971,7 +972,11 @@ function DeckyGamePageAchievementRouteBadgeEnabled({
   const localProvider = psnBadge !== undefined ? "psn" : rpcs3Badge !== undefined ? "rpcs3"
     : xeniaBadge !== undefined ? "xenia" : shadPs4Badge !== undefined ? "shadps4"
       : xboxNetworkBadge !== undefined ? "xbox-network" : gogBadge !== undefined ? "gog" : undefined;
-  const summary = useGamePageAchievementSummary(localProvider !== undefined ? undefined : appId);
+  const cachedSummary = useGamePageAchievementSummary(localProvider !== undefined ? undefined : appId);
+  const detail = useSyncExternalStore(subscribeLibraryProgress, () => readLibraryProgress(appId));
+  const summary = useMemo(() => reconcileLibraryProgress(cachedSummary,
+    detail?.mode === settings.retroAchievementsAchievementMode ? detail : undefined),
+    [cachedSummary, detail, settings.retroAchievementsAchievementMode]);
   const badgeCompletionStatus = resolveDeckyGamePageAchievementBadgeCompletionStatus(summary);
   const locale = readNativeSteamLocale();
   const presentation = useMemo(

@@ -27,12 +27,13 @@ function bindSearchKeyboard(input: HTMLInputElement, getKeyboard: () => SteamKey
   if (view === null) return;
   const owner = view;
   const region = input.closest<HTMLElement>(searchRegion) ?? input;
-  const pane = findDeckyScrollContainerAncestor(input);
+  let pane: HTMLElement | null = null;
   const visual = owner.visualViewport;
   const viewportHeight = () => Math.min(visual?.height ?? Infinity, owner.innerHeight);
   const keyboardWindow = readSteamGamepadMainWindow() ?? owner;
   const keyboardDocuments = new Set([input.ownerDocument, keyboardWindow.document]);
-  let fullHeight = viewportHeight();
+  // Reading visualViewport.height forces a layout during list mount. Measure on focus.
+  let fullHeight = 0;
   let pendingAlignment: number | undefined;
   let preOpenScroll: number | undefined;
   let savedScroll: number | undefined;
@@ -127,9 +128,11 @@ function bindSearchKeyboard(input: HTMLInputElement, getKeyboard: () => SteamKey
     const keyboard = getKeyboard();
     const target = event.target as Node | null;
     if (keyboard === null || input.disabled || input.readOnly || target === null || !target.contains(input)) return;
+    if (!fullHeight) fullHeight = viewportHeight();
     if (!(event as CustomEvent<{ is_repeat?: boolean }>).detail?.is_repeat
       && savedPlacement === undefined && fullHeight - viewportHeight() < Math.max(12, input.offsetHeight / 2)) {
       fullHeight = Math.max(fullHeight, viewportHeight());
+      pane ??= findDeckyScrollContainerAncestor(input);
       preOpenScroll = pane?.scrollTop;
       keyboard.TakeFocusAndShowKeyboard(event);
       watchKeyboard();
@@ -140,6 +143,7 @@ function bindSearchKeyboard(input: HTMLInputElement, getKeyboard: () => SteamKey
   };
 
   const onFocus = (): void => {
+    pane ??= findDeckyScrollContainerAncestor(input);
     fullHeight = Math.max(fullHeight, viewportHeight());
     watchKeyboard();
   };

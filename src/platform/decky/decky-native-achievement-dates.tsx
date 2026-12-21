@@ -110,7 +110,23 @@ export function createNativeAchievementDateDecorator(): ReturnType<typeof wrapNa
   return wrapNativeRenderer(rendered => mapNativeChildren(rendered, node => {
     const renderItem = node.props["renderItem"];
     if (typeof renderItem !== "function" || typeof node.props["nRows"] !== "number" || typeof node.props["getItemKey"] !== "function") return node;
-    return cloneElement(node, { renderItem(index: number) {
+    const estimate = node.props["nItemHeight"];
+    const measure = node.props["measureElement"];
+    // Steam measures during each image ref attachment. Use the existing
+    // estimate until ResizeObserver delivers the real, variable row height.
+    const sizes = new WeakMap<Element, number>();
+    const deferred = typeof estimate === "number" && estimate > 0 && typeof measure === "function"
+      && node.props["bDynamic"] === true && typeof ResizeObserver !== "undefined" ? {
+        // Avoid mounting a second screen of artwork before the first paint.
+        ...(typeof node.props["overscan"] === "number" ? { overscan: Math.min(3, node.props["overscan"]) } : {}),
+        measureElement(element: Element, entry?: ResizeObserverEntry, instance?: unknown) {
+          if (!entry) return sizes.get(element) ?? estimate;
+          const height = measure(element, entry, instance) as number;
+          if (height > 0) sizes.set(element, height);
+          return height;
+        },
+      } : {};
+    return cloneElement(node, { ...deferred, renderItem(index: number) {
       return mapNativeChildren(renderItem(index) as ReactNode, row => typeof row.props["tableindex"] === "number"
         && readUnlockTime(row.props["progress"]) !== undefined ? wrapRow(row) : row);
     } });

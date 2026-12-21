@@ -350,3 +350,22 @@ test("Steam pin writes preserve existing pins and verify additions and removals"
   await assert.rejects(editSteamNativePin({ ...storage, SetString: async () => { throw new Error("disk failure"); } }, key, "not-saved", true, () => true), /disk failure/u);
   assert.equal(writes, 3);
 });
+
+test("native RA Up Next retains multiple unfinished pins in order without duplicate suggestions", () => {
+  const source = snapshot(["normal", "a", "b", "c", "d", "done"].map(id =>
+    achievement(id, { providerId: "retroachievements", isUnlocked: id === "done" })), "retroachievements");
+  const select = (...names: string[]) => selectGameOverviewSuggestions({ snapshot: source,
+    pinnedAchievements: names.map(achievementId => ({ achievementId, completionMode: "both" as const })) });
+  const result = select("b", "a", "b", "missing", "done");
+  assert.deepEqual(ids(result), ["b", "a", "normal"]);
+  assert.deepEqual(result.map(row => !!row.pinned), [true, true, false]);
+  assert.deepEqual(ids(select("d", "b", "c", "a")), ["d", "b", "c", "a"]);
+});
+
+test("native browsing keeps the complete unfinished set after beating a game", () => {
+  const source = snapshot(Array.from({ length: 10 }, (_, i) =>
+    achievement(String(i), { providerId: "retroachievements", isUnlocked: i === 9 })), "retroachievements", "beaten");
+  const rows = selectGameOverviewSuggestions({ snapshot: source, goal: "beat", browseAll: true,
+    hiddenAchievementIds: ["4"], pinnedAchievements: [{ achievementId: "8", completionMode: "both" }] });
+  assert.deepEqual(ids(rows), ["8", "0", "1", "2", "3", "5", "6", "7"]);
+});

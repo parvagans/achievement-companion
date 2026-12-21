@@ -260,6 +260,41 @@ test("PlayStation styles scope the native scroll surface and clean up retained r
   assert.match(exports.NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS, /\[data-ac-console-achievement-native-backdrop\]\s*\{\s*z-index: 0/u);
   releaseFrame();
   assert.equal(attributes.size, 0);
+
+  // The route is translated 13px mid-transition, but its layout starts at 0.
+  const root = { getBoundingClientRect: () => ({ top: 0 }) };
+  let inset = "";
+  let initialize: (() => void) | undefined;
+  class AnimatedFrame {
+    matches = () => true;
+    closest = () => root;
+    offsetTop = 0;
+    offsetParent = root;
+    getBoundingClientRect = () => ({ top: 13 });
+    setAttribute = scrollPane.setAttribute;
+    removeAttribute = scrollPane.removeAttribute;
+    style = {
+      getPropertyValue: () => inset,
+      setProperty: (_key: string, value: string) => { inset = value; },
+      removeProperty: () => { inset = ""; },
+    };
+  }
+  const route = new AnimatedFrame();
+  const view = {
+    HTMLElement: AnimatedFrame,
+    requestAnimationFrame: (cb: () => void) => { initialize = cb; return 1; },
+    cancelAnimationFrame: () => {},
+    getComputedStyle: () => ({ getPropertyValue: () => "40px" }),
+  };
+  const pane = { ...scrollPane, parentElement: { parentElement: route } };
+  const release = exports.attachNativeConsoleAchievementPage(
+    { ...anchor, ownerDocument: { body, defaultView: view } }, "n64", undefined, pane);
+  assert.equal(inset, "");
+  initialize!();
+  assert.equal(inset, "40px");
+  release();
+  assert.equal(inset, "");
+  assert.equal(attributes.size, 0);
 });
 
 test("RPCS3 rejects malformed trophy payloads without exposing partial progress", async (context) => {

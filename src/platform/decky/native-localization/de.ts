@@ -1,6 +1,10 @@
 import type { english } from "./en";
 
 export const german = {
+  librarySettings: "Erfolgseinstellungen",
+  libraryPins: "Erfolge anheften",
+  libraryHidden: "Versteckte Erfolge standardmäßig anzeigen",
+  librarySteamMetadata: "Achievement Companion für Steam-Spielinfos verwenden",
   showGlobalStats: "Globale Statistiken anzeigen",
   qamActivitySettings: "Steam-Aktivitätseinstellungen",
   qamActivity: "AKTIVITÄT",
@@ -313,6 +317,9 @@ export const german = {
   nativeAchievementLayoutCompact: "Kompakt",
   nativeAchievementLayoutExpanded: "Erweitert",
   nativeAchievementProgressUnavailable: "Fortschritt nicht verfügbar",
+  qamGamePageStyles: "Spielseitenstile",
+  qamAchievementStyles: "Stile für Meine Errungenschaften",
+  qamMatchGamePage: "Spielseite an Errungenschaftsstil anpassen",
   qamTheme: "Design",
   qamThemeMenu: "Design von Achievement Companion",
   qamThemeBlue: "Blau (Standard)",

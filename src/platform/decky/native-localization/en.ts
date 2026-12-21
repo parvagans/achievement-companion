@@ -1,4 +1,8 @@
 export const english = {
+  librarySettings: "Achievement Settings",
+  libraryPins: "Pin Achievements",
+  libraryHidden: "Reveal hidden achievements by default",
+  librarySteamMetadata: "Use Achievement Companion for Steam Game Info",
   showGlobalStats: "Show Global Stats",
   qamActivitySettings: "Steam activity settings",
   qamActivity: "ACTIVITY",
@@ -311,6 +315,9 @@ export const english = {
   nativeAchievementLayoutCompact: "Compact",
   nativeAchievementLayoutExpanded: "Expanded",
   nativeAchievementProgressUnavailable: "Progress unavailable",
+  qamGamePageStyles: "Game page styles",
+  qamAchievementStyles: "My Achievements styles",
+  qamMatchGamePage: "Match game page to achievement style",
   qamTheme: "Theme",
   qamThemeMenu: "Achievement Companion Theme",
   qamThemeBlue: "Blue (Default)",

@@ -1,7 +1,7 @@
 import { DECKY_PSN_NATIVE_DIAGNOSTICS } from "./decky-psn-native-diagnostics-build";
 import { observePsnNativeAchievementLoad } from "./decky-psn-native-diagnostics";
 import { getNativeSteamAchievementArtworkSources } from "../../providers/steam/artwork";
-import { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { isSupportCaptureActive, subscribeSupportDiagnostics } from "./decky-support-diagnostics";
 import { findNativeConsoleAchievementPane } from "./decky-native-console-achievement-backdrop";
 import { readNativeOverlayAchievementLayout } from "./decky-native-achievement-hero-host";
@@ -17,6 +17,17 @@ const listRowSelector = rowAttributes.map(attribute => `[${attribute}]`).join(",
 
 export const nativeAchievementArtworkCss = `
 img[${artworkMarker}] { object-fit: cover; }
+/* Steam expands the selected carousel tile. Reserve the square before
+   laying out its description, including when a theme changes row height. */
+[role="tabpanel"] [role="listitem"] [role="button"] > :has(> img[${artworkMarker}]) {
+  flex: 0 0 auto !important;
+  aspect-ratio: 1;
+  width: auto !important;
+}
+[role="tabpanel"] [role="listitem"] [role="button"] > :has(> img[${artworkMarker}]) + * {
+  min-width: 0 !important;
+  flex: 1 1 0% !important;
+}
 img[${artworkMarker}][${lockedMarker}] { filter: grayscale(1); }
 `;
 
@@ -199,10 +210,11 @@ export function NativeAchievementListArtwork({ appId, isShortcut, overlay, subsc
 }): JSX.Element {
   const anchor = useRef<HTMLSpanElement>(null);
   const capturing = useSyncExternalStore(subscribeSupportDiagnostics, isSupportCaptureActive, isSupportCaptureActive);
-  useLayoutEffect(() => {
+  useEffect(() => {
     const element = anchor.current;
     if (element === null) return;
     const pane = (overlay ? readNativeOverlayAchievementLayout(element)?.pane : undefined)
+      ?? element.closest<HTMLElement>("[data-ac-console-achievement-page]")
       ?? findNativeConsoleAchievementPane(element);
     if (pane === undefined) return;
     return observeNativeAchievementArtwork(pane, appId, isShortcut, subscribe);

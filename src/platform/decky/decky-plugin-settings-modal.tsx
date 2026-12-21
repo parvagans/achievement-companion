@@ -1,4 +1,8 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { NativeSystemFields } from "./decky-library-settings";
+import { librarySystems } from "./decky-library-systems";
+import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
+import { achievementStyles, gamePageStyles, matchGamePage } from "./decky-native-console-style-preference";
+import { useSyncExternalStore, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { DropdownItem, PanelSection, PanelSectionRow, ToggleField } from "@decky/ui";
 import {
   ACHIEVEMENT_CLIPS_AVAILABLE,
@@ -149,6 +153,40 @@ const pluginSettingsTabs = [
 
 type PluginSettingsSection = (typeof pluginSettingsTabs)[number]["id"];
 
+function SystemSettings() {
+  const viewer = readDeckySteamShortcutViewer();
+  const [key, setKey] = useState("steam");
+  const guard = useDeckyCompactDropdownPopupGuard();
+  const selected = librarySystems.find(item => item.system === key);
+  const enabled = useSyncExternalStore(achievementStyles.subscribe, achievementStyles.read, achievementStyles.read);
+  // Shared PSN/emulator and Xbox renderers own a single preference each.
+  // Show every style once, even before a Steam viewer is available.
+  const styles = new Map(librarySystems.flatMap(({ system, style }) =>
+    style ? [[style, system] as const] : []));
+  return <>
+    {viewer && selected && <>
+    <DeckyAppearanceSettingsRow native>
+      <DropdownItem label={t("librarySettings")} menuLabel={t("system")} indentLevel={NATIVE_QAM_FIELD_INDENT}
+        layout="inline" childrenContainerWidth="max" selectedOption={key} onMenuWillOpen={guard}
+        rgOptions={librarySystems.map(({ system, label }) => ({ data: system, label }))}
+        onChange={({ data }) => setKey(data)} />
+    </DeckyAppearanceSettingsRow>
+    <NativeSystemFields key={key} viewer={viewer} {...selected} style={undefined} />
+    </>}
+    <h3 style={{ margin: "16px 0 8px" }}>{t("qamAchievementStyles")}</h3>
+    {Array.from(styles, ([render, id]) => <PanelSectionRow key={id}>
+      {render((label, checked, onChange) => <ToggleField label={label} checked={checked} disabled={!enabled}
+        highlightOnFocus indentLevel={NATIVE_QAM_FIELD_INDENT} onChange={onChange} />)}
+    </PanelSectionRow>)}
+  </>;
+}
+
+function StyleField({ label, preference }: { label: string; preference: typeof gamePageStyles }): JSX.Element {
+  const checked = useSyncExternalStore(preference.subscribe, preference.read, preference.read);
+  return <PanelSectionRow><ToggleField label={label} checked={checked} highlightOnFocus
+    indentLevel={NATIVE_QAM_FIELD_INDENT} onChange={preference.set} /></PanelSectionRow>;
+}
+
 function PluginSettingsModalContent({ initialSection = "theme" }: { readonly initialSection?: PluginSettingsSection } = {}): JSX.Element {
   const settings = useDeckySettings();
   const [section, setSection] = useState<PluginSettingsSection>(initialSection);
@@ -164,7 +202,13 @@ function PluginSettingsModalContent({ initialSection = "theme" }: { readonly ini
         {section === "theme" && <>
           <ThemeDropdown selectedTheme={settings.theme} native />
           <NativeAchievementLayoutDropdown value={settings.nativeAchievementLayout} />
-          <DeckyResetAppearanceButton compact native />
+          <StyleField label={t("qamGamePageStyles")} preference={gamePageStyles} />
+          <StyleField label={t("qamAchievementStyles")} preference={achievementStyles} />
+          <StyleField label={t("qamMatchGamePage")} preference={matchGamePage} />
+          <DeckyResetAppearanceButton compact native onReset={() => {
+            for (const pref of [gamePageStyles, achievementStyles, matchGamePage]) pref.set(true);
+          }} />
+          <SystemSettings />
         </>}
         {section === "badge" && <GamePageBadgeSettingsFields settings={settings} native />}
         {section === "notifications" && <>
