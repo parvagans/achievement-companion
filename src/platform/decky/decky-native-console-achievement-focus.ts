@@ -124,6 +124,14 @@ ${focusSelector(theme("snes"))}::before {
   right: 9px; bottom: 7px; width: 5px; height: 5px; border-radius: 50%;
   background: #ff676d; box-shadow: -8px 0 #ffda57, -16px 0 #57dda6, -24px 0 #76acff;
 }
+${theme("gbc")} {
+  --ac-row-radius: .45rem .45rem 1rem .45rem;
+  --ac-row-glass: #322550;
+  --ac-row-surface: linear-gradient(112deg, #5d428f, #36295b 60%, #284360);
+  --ac-row-edge: inset 0 0 0 2px #8cf6e1, inset 0 4px 5px -3px #fff;
+  --ac-row-reflection: linear-gradient(145deg, #cfafff26, transparent 48%);
+}
+${theme("gbc")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #211a37bd; }
 ${theme("gba")} {
   --ac-row-radius: 9px;
   --ac-row-glass: #26394a;

@@ -8,7 +8,7 @@ export const raAchievementControls = {
   option: "data-ac-ra-achievement-filter-option",
 } as const;
 
-export type NativeRaAchievementToolbarTheme = "n64" | "gamecube" | "wii" | "gba" | "ps1" | "snes" | "nes" | "ps2";
+export type NativeRaAchievementToolbarTheme = "n64" | "gamecube" | "wii" | "gba" | "gbc" | "ps1" | "snes" | "nes" | "ps2";
 export type NativeRaAchievementToolbarAppearance = NativeRaAchievementToolbarTheme | "native";
 
 interface NativeRaAchievementSetFilter {
@@ -45,12 +45,13 @@ export function readSteamGamepadMainWindow(): Window | undefined {
 const n64Page = '[data-ac-console-achievement-page="n64"]';
 const wiiPage = '[data-ac-console-achievement-page="wii"]';
 const gamecubePage = '[data-ac-console-achievement-page="gamecube"]';
+const gbcPage = '[data-ac-console-achievement-page="gbc"]';
 const gbaPage = '[data-ac-console-achievement-page="gba"]';
 const ps1Page = '[data-ac-console-achievement-page="ps1"]';
 const snesPage = '[data-ac-console-achievement-page="snes"]';
 const nesPage = '[data-ac-console-achievement-page="nes"]';
 const ps2Page = '[data-ac-console-achievement-page="ps2"]';
-const theme = `:is(${n64Page}, ${wiiPage}, ${gamecubePage}, ${gbaPage}, ${ps1Page}, ${snesPage}, ${nesPage}, ${ps2Page})`;
+const theme = `:is(${n64Page}, ${wiiPage}, ${gamecubePage}, ${gbaPage}, ${gbcPage}, ${ps1Page}, ${snesPage}, ${nesPage}, ${ps2Page})`;
 const toolbar = `${theme} [${raAchievementControls.toolbar}]`;
 const switches = `${toolbar} [${raAchievementControls.switches}]`;
 const filters = `${toolbar} [${raAchievementControls.filters}]`;
@@ -61,12 +62,13 @@ const searchField = `${search} > :first-child`;
 const n64Option = `[${raAchievementControls.option}="n64"]`;
 const wiiOption = `[${raAchievementControls.option}="wii"]`;
 const gamecubeOption = `[${raAchievementControls.option}="gamecube"]`;
+const gbcOption = `[${raAchievementControls.option}="gbc"]`;
 const gbaOption = `[${raAchievementControls.option}="gba"]`;
 const ps1Option = `[${raAchievementControls.option}="ps1"]`;
 const snesOption = `[${raAchievementControls.option}="snes"]`;
 const nesOption = `[${raAchievementControls.option}="nes"]`;
 const ps2Option = `[${raAchievementControls.option}="ps2"]`;
-const option = `:is(${n64Option}, ${wiiOption}, ${gamecubeOption}, ${gbaOption}, ${ps1Option}, ${snesOption}, ${nesOption}, ${ps2Option})`;
+const option = `:is(${n64Option}, ${wiiOption}, ${gamecubeOption}, ${gbaOption}, ${gbcOption}, ${ps1Option}, ${snesOption}, ${nesOption}, ${ps2Option})`;
 
 export const NATIVE_RA_FILTER_FOCUS_CSS = `
 [${raAchievementControls.option}="native"]:is([data-focused="true"], .gpfocus, :focus-visible) {
@@ -145,6 +147,18 @@ ${gamecubePage} [${raAchievementControls.toolbar}], ${gamecubeOption} {
   --ac-ra-control-panel: linear-gradient(160deg, #352e69, #171431 72%);
   --ac-ra-control-well: #100f26;
   --ac-ra-control-option: #28234e;
+}
+${gbcPage} [${raAchievementControls.toolbar}], ${gbcOption} {
+  --ac-ra-control-face: linear-gradient(#584680, #342956);
+  --ac-ra-control-edge: #ab93db;
+  --ac-ra-control-focus: #ffe568;
+  --ac-ra-control-focus-fill: #493076;
+  --ac-ra-control-accent: #77f5dd;
+  --ac-ra-control-on: linear-gradient(#76f9d5, #149b97);
+  --ac-ra-control-selected: #23555e;
+  --ac-ra-control-panel: linear-gradient(165deg, #423263, #251d40);
+  --ac-ra-control-well: #19172c;
+  --ac-ra-control-option: #30254f;
 }
 ${gbaPage} [${raAchievementControls.toolbar}], ${gbaOption} {
   --ac-ra-control-face: linear-gradient(165deg, #524f8a, #302f5d 76%, #222145);

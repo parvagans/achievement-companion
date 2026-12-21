@@ -700,6 +700,7 @@ export const russian = {
   ps5Style: "Стиль PS5",
   ps2Style: "Стиль PS2",
   n64Style: "Стиль N64",
+  gbcStyle: "Стиль GBC",
   gbaStyle: "Стиль GBA",
   steamAchievementStyle: "Стиль Steam",
   steamAchievementProgress: "Разблокировано {earned} / {total}",

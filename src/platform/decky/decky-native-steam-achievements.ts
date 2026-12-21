@@ -114,6 +114,7 @@ import {
 } from "./decky-native-ps1-achievements";
 import {
   wiiAchievementStylePreference, isNativeWiiAchievementPlatform, gameCubeAchievementStylePreference, gbaAchievementStylePreference, isNativeGameCubeAchievementPlatform,
+  gbcAchievementStylePreference, isNativeGbcAchievementPlatform,
   isNativeGbaAchievementPlatform, nativeNintendoAchievementThemes,
 } from "./decky-native-nintendo-achievements";
 import {
@@ -487,6 +488,7 @@ const themedRaToolbarPreferences = {
   n64: n64AchievementStylePreference,
   wii: wiiAchievementStylePreference,
   gamecube: gameCubeAchievementStylePreference,
+  gbc: gbcAchievementStylePreference,
   gba: gbaAchievementStylePreference,
   ps1: ps1AchievementStylePreference,
   snes: snesAchievementStylePreference,
@@ -501,6 +503,7 @@ function readThemedRaPlatform(projection: NativeRetroAchievementsProjection | un
   if (isNativeN64AchievementPlatform(projection)) return "n64";
   if (isNativeWiiAchievementPlatform(projection)) return "wii";
   if (isNativeGameCubeAchievementPlatform(projection)) return "gamecube";
+  if (isNativeGbcAchievementPlatform(projection)) return "gbc";
   if (isNativeGbaAchievementPlatform(projection)) return "gba";
   if (isNativePs1AchievementPlatform(projection)) return "ps1";
   if (isNativeSnesAchievementPlatform(projection)) return "snes";

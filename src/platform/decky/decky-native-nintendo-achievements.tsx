@@ -1,5 +1,6 @@
 import { useSyncExternalStore, type ReactElement } from "react";
 import wiiLogo from "./assets/achievement-badge/wii.svg";
+import gbcLogo from "./assets/achievement-badge/game-boy-color.svg";
 import gbaLogo from "./assets/achievement-badge/game-boy-advance.svg";
 import gameCubeLogo from "./assets/achievement-badge/nintendo-gamecube.svg";
 import unlockedLock from "./assets/unlocked-lock.svg";
@@ -15,13 +16,15 @@ import type { RenderNativeAchievementToggle } from "./decky-native-ra-achievemen
 import type { NativeRetroAchievementsProjection } from "./decky-native-retroachievements-projection";
 import { nativeSteamText as t } from "./native-localization";
 
-type NintendoTheme = "gba" | "gamecube" | "wii";
+type NintendoTheme = "gbc" | "gba" | "gamecube" | "wii";
 const definitions = {
   wii: { id: "19", names: ["wii", "nintendowii"], label: "wiiStyle" },
+  gbc: { id: "6", names: ["gameboycolor", "nintendogameboycolor", "gbc", "gameboycolour"], label: "gbcStyle" },
   gba: { id: "5", names: ["gameboyadvance", "nintendogameboyadvance", "gba"], label: "gbaStyle" },
   gamecube: { id: "16", names: ["gamecube", "nintendogamecube", "gc", "ngc"], label: "gameCubeStyle" },
 } as const;
 export const wiiAchievementStylePreference = createNativeConsoleStylePreference("ac-wii-native-achievement-style", "wii");
+export const gbcAchievementStylePreference = createNativeConsoleStylePreference("ac-gbc-native-achievement-style", "gbc");
 export const gbaAchievementStylePreference = createNativeConsoleStylePreference("ac-gba-native-achievement-style", "gba");
 export const gameCubeAchievementStylePreference = createNativeConsoleStylePreference("ac-gamecube-native-achievement-style", "gamecube");
 
@@ -39,15 +42,30 @@ export function isNativeGameCubeAchievementPlatform(projection: Pick<NativeRetro
   return matchesNintendoPlatform("gamecube", projection);
 }
 
+export function isNativeGbcAchievementPlatform(projection: Pick<NativeRetroAchievementsProjection, "platformId" | "platformLabel">): boolean {
+  return matchesNintendoPlatform("gbc", projection);
+}
+
+
 export function isNativeGbaAchievementPlatform(projection: Pick<NativeRetroAchievementsProjection, "platformId" | "platformLabel">): boolean {
   return matchesNintendoPlatform("gba", projection);
 }
 const logos = {
   wii: { src: wiiLogo, alt: "Wii", width: 282, height: 123 },
+  gbc: { src: gbcLogo, alt: "Game Boy Color", width: 258, height: 32 },
   gba: { src: gbaLogo, alt: "Game Boy Advance", width: 402, height: 47 },
   gamecube: { src: gameCubeLogo, alt: "GameCube", width: 3840, height: 866 },
 } as const;
 const wii = '[data-ac-native-achievement-hero="wii"]';
+const gbc = '[data-ac-native-achievement-hero="gbc"]';
+const gbcPage = `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="gbc"]`;
+const gbcHandheld = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 24">
+  <path fill="#ad91ed" stroke="#f1e7ff" d="M1 2Q1 1 3 1H15Q17 1 17 3V19Q17 23 10 23H3Q1 23 1 21Z"/>
+  <rect x="3" y="3" width="12" height="10" rx="1" fill="#211935"/>
+  <path fill="#98f1d4" d="M5 5H13V11H5Z"/>
+  <path stroke="#181329" stroke-width="2" d="M3 17H9M6 14V20"/>
+  <circle cx="11.5" cy="18" r="1.4" fill="#251538"/><circle cx="14.5" cy="16" r="1.4" fill="#251538"/>
+</svg>`);
 const gba = '[data-ac-native-achievement-hero="gba"]';
 // Keep the two offset sticks and asymmetric face buttons readable at badge size.
 const gameCubePad = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 48">
@@ -69,6 +87,81 @@ const gbaSetControls = ":is(.ac-native-hero-set-trigger, .ac-native-hero-set, .a
 const gameCubeSetControls = ":is(.ac-native-hero-set-trigger, .ac-native-hero-set, .ac-native-hero-set-page)";
 
 export const NATIVE_NINTENDO_HERO_STYLE = `
+${gbcPage}, ${gbc} {
+  --ac-native-achievement-unlock-icon: url("${unlockedLock}");
+  --ac-mastery-icon-opacity: .18;
+  --ac-mastery-fallback: linear-gradient(110deg, #25355d, #4a2d68 55%, #225254);
+}
+${gbcPage} {
+  --ac-rarity-accent: #eee6ff;
+  --ac-rarity-radius: .32rem;
+  --ac-rarity-surface: linear-gradient(#473562, #211936);
+  --ac-rarity-reflection: linear-gradient(140deg, #c0aeff2b, transparent 55%);
+  --ac-rarity-icon-width: 1rem;
+  --ac-rarity-icon-height: 1.28rem;
+  --ac-rarity-glyph: url("data:image/svg+xml,${gbcHandheld}") center / contain no-repeat;
+}
+${gbc} {
+  --ac-hero-edge: #b89aef;
+  --ac-hero-radius: .85em .85em 1.65em .85em;
+  --ac-hero-glass: linear-gradient(134deg, #7855b4, #513781 48%, #472e77);
+  --ac-hero-shadow: inset 0 2px #e2d4ff58, inset 0 -3px #24143e9c, 0 3px 8px #0005;
+  --ac-hero-reflection: repeating-linear-gradient(124deg, #f8edff09 0 2px, transparent 2px 9px);
+  --ac-hero-track: #080e19;
+  --ac-hero-fill: linear-gradient(#abffe0, #57e4c0 52%, #31bfae);
+  --ac-hero-fill-highlight: inset 0 1px #effff9;
+  --ac-hero-soft: #d7d2ef;
+  color: #fff;
+}
+${gbc} .ac-native-hero-wordmark { inline-size: auto; }
+${gbc} .ac-native-hero-wordmark img { inline-size: 9.2em; filter: drop-shadow(0 1px 1px #211632); }
+${gbc} .ac-native-hero-brand { padding-block-end: 0; border: 0; }
+${gbc} .ac-native-hero-count {
+  padding: .18em .55em; border-radius: .5em; background: #281c47;
+  box-shadow: inset 0 1px 3px #120927, 0 1px #dabfff66; font-variant-numeric: tabular-nums;
+}
+${gbc} .ac-native-hero-count::before {
+  content: ""; display: inline-block; vertical-align: middle; margin-inline-end: .48em;
+  width: .56em; height: .56em; border-radius: 50%; background: #ff626f; box-shadow: 0 0 .4em #ff465d;
+}
+${gbc} .ac-native-hero-body {
+  padding: .57em .75em; border: 1px solid #130f24; border-radius: .54em .54em 1.15em .54em;
+  background: linear-gradient(155deg, #283044, #161925 68%, #202138);
+  box-shadow: inset 0 2px 5px #090915bb, 0 1px #eadfff66;
+}
+${gbc} .ac-native-hero-art { border-radius: .22em; box-shadow: 0 0 0 2px #080915, 0 0 0 3px #696380; }
+${gbc} .ac-native-hero-progress { display: grid; grid-template-columns: minmax(0, 1fr) max-content; }
+${gbc} .ac-native-hero-progress > span { grid-area: 1 / 2; color: #99ffde; font-weight: 700; }
+${gbc} .ac-native-hero-progress > :is(progress, .ac-native-hero-progress-track),
+${gbc} .ac-native-hero-progress::after {
+  grid-area: 1 / 1; width: 100%; height: .59em; border-radius: .1em;
+}
+${gbc} .ac-native-hero-progress::after {
+  content: ""; pointer-events: none; background: repeating-linear-gradient(90deg, transparent 0 .65em, #11152899 .65em .75em);
+}
+${gbc} :is(.ac-gbc-hero-mode, .ac-gbc-hero-scope, .ac-gbc-hero-points) { color: #d6dcf6; font-size: .88em; }
+${gbc} .ac-gbc-hero-scope { min-width: 0; overflow-wrap: anywhere; color: #98f4e3; }
+${gbc} :is(.ac-native-hero-set-trigger, .ac-native-hero-set, .ac-native-hero-set-page) {
+  background: #39315a; border-color: #9281b9; border-radius: .4em; color: white;
+}
+${gbc} .ac-native-hero-set[aria-pressed="true"] { border-color: #6cfcd3; background: #234856; }
+${gbc} :is(.ac-native-hero-set-trigger, .ac-native-hero-set, .ac-native-hero-set-page):is(.gpfocus, [data-focused="true"], :focus-visible) {
+  background: #523481; outline: 2px solid #ffe568; outline-offset: -2px;
+}
+${gbc} .ac-native-hero-latest {
+  flex: 0 1 32%; min-width: 0; box-sizing: border-box; padding: .36em .55em;
+  background: #2f2949ed; border: 1px solid #776799; border-radius: .42em .42em .82em .42em;
+}
+${gbc} .ac-native-hero-latest-label { color: #c9bcff; }
+${gbc} .ac-native-hero-latest-content { min-width: 0; }
+${gbc} .ac-native-hero-latest-content img { flex: none; border-radius: .2em; }
+${gbc}[data-layout="compact"] { padding: .32em .62em .44em; }
+${gbc}[data-layout="compact"] .ac-native-hero-body { margin-block-start: .25em; padding: .38em .55em; gap: .6em; }
+${gbc}[data-layout="compact"] .ac-native-hero-art { width: 3em; height: 3em; }
+${gbc}:has(.ac-gbc-mastery-glyph) {
+  --ac-hero-edge: #ffdd76;
+  --ac-hero-fill: linear-gradient(90deg, #fc80aa, #bc91ff, #78dfff, #89ec9e, #ffdb61);
+}
 ${gba}, ${gbaPage} {
   --ac-native-achievement-unlock-icon: url("${unlockedLock}");
   --ac-gba-screen: #10282a;
@@ -368,9 +461,9 @@ export function NativeNintendoHeroContent({ platform, ...props }: NativeRaSetPro
   </>} />;
 }
 
-export const nativeNintendoAchievementThemes = (["gba", "gamecube", "wii"] as const).map(platform => {
+export const nativeNintendoAchievementThemes = (["gba", "gamecube", "wii", "gbc"] as const).map(platform => {
   const { id, label } = definitions[platform];
-  const preference = { wii: wiiAchievementStylePreference, gamecube: gameCubeAchievementStylePreference, gba: gbaAchievementStylePreference }[platform];
+  const preference = { gbc: gbcAchievementStylePreference, wii: wiiAchievementStylePreference, gamecube: gameCubeAchievementStylePreference, gba: gbaAchievementStylePreference }[platform];
 
   function StyleToggle({ renderToggle }: { readonly renderToggle: RenderNativeAchievementToggle }): ReactElement {
     const enabled = useSyncExternalStore(preference.subscribe, preference.read, preference.read);
