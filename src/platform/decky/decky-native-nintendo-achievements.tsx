@@ -49,6 +49,19 @@ const logos = {
 } as const;
 const wii = '[data-ac-native-achievement-hero="wii"]';
 const gba = '[data-ac-native-achievement-hero="gba"]';
+// Keep the two offset sticks and asymmetric face buttons readable at badge size.
+const gameCubePad = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 48">
+  <path fill="#bbb4df" d="M8 9V4Q14 0 21 3V9M43 9V3Q51 0 56 5V9"/>
+  <path fill="#6755b2" stroke="#ded5ff" stroke-width="2.4" d="M3 16Q6 1 19 5Q32 9 45 5Q58 1 61 16L62 40Q61 49 55 43L46 31Q39 39 33 29H31Q25 39 18 31L9 43Q3 49 2 40Z"/>
+  <g fill="#292248"><circle cx="15" cy="16" r="9"/><circle cx="24" cy="27" r="7"/><circle cx="40" cy="27" r="7"/></g>
+  <circle cx="15" cy="16" r="6.4" fill="#dddde6"/>
+  <path fill="#c6bfd9" d="M22 22H26V25H29V29H26V32H22V29H19V25H22Z"/>
+  <circle cx="40" cy="27" r="5.6" fill="#ffcf23"/>
+  <circle cx="32" cy="16" r="2" fill="#dedbec"/>
+  <circle cx="49" cy="16" r="5.9" fill="#31ef9b" stroke="#173345" stroke-width="1.5"/>
+  <circle cx="39" cy="18" r="3.7" fill="#ff5254"/>
+  <path stroke="#eeeaf8" stroke-linecap="round" stroke-width="3.6" fill="none" d="M42 9Q45 6 50 7M56 10Q59 13 58 18"/>
+</svg>`);
 const gameCube = '[data-ac-native-achievement-hero="gamecube"]';
 const gbaPage = `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="gba"]`;
 const gameCubePage = `[${NATIVE_CONSOLE_ACHIEVEMENT_PAGE}="gamecube"]`;
@@ -58,16 +71,16 @@ const gameCubeSetControls = ":is(.ac-native-hero-set-trigger, .ac-native-hero-se
 export const NATIVE_NINTENDO_HERO_STYLE = `
 ${gba}, ${gbaPage} {
   --ac-native-achievement-unlock-icon: url("${unlockedLock}");
-  --ac-gba-screen: #172b26;
-  --ac-gba-screen-edge: #9ab4a478;
-  --ac-gba-power-light: #bbf799;
-  --ac-gba-focus: #d3ecbc;
+  --ac-gba-screen: #10282a;
+  --ac-gba-screen-edge: #b9cac28f;
+  --ac-gba-power-light: #98ff74;
+  --ac-gba-focus: #e4ffb2;
   --ac-mastery-icon-opacity: .16;
   --ac-mastery-fallback: linear-gradient(104deg, #213b32, #285247);
-  --ac-hero-track: #15241d;
-  --ac-hero-fill: linear-gradient(180deg, #c3eba5 0 27%, #9fcc85 28% 80%, #88b671 81%);
+  --ac-hero-track: #051312;
+  --ac-hero-fill: linear-gradient(180deg, #dfffaa 0 24%, #a6e673 25% 78%, #68b44f 79%);
   --ac-hero-fill-highlight: inset 0 1px #edfcd78a;
-  --ac-set-glass: linear-gradient(180deg, #353d55, #252b3e 75%);
+  --ac-set-glass: linear-gradient(180deg, #514f87, #27264d 75%);
   --ac-set-edge: #8c94ad8c;
   --ac-set-open-edge: #acd69dc2;
   --ac-set-reflection: #d0dcff47;
@@ -144,12 +157,13 @@ ${wii} .ac-wii-mastery-glyph {
 ${gba} {
   --ac-gba-meter-segments: repeating-linear-gradient(90deg,
     transparent 0 calc(10% - 1px), #101e17b5 calc(10% - 1px) 10%);
-  --ac-hero-edge: #7d89a9;
+  --ac-hero-edge: #a6a7ef;
   --ac-hero-radius: 1.05em;
   --ac-hero-soft: #d2e6d5;
-  --ac-hero-shadow: inset 0 1px #dae4ff77, inset 0 -2px #14172a, 0 4px 11px #0e112322;
-  --ac-hero-glass: linear-gradient(164deg, #48517b, #363b60 32%, #282d49 82%, #323752);
+  --ac-hero-shadow: inset 0 1px #edf2ffab, inset 0 -3px #151535, 0 4px 11px #0e112322;
+  --ac-hero-glass: linear-gradient(164deg, #6664b2, #47468c 32%, #28295c 82%, #3d3c7b);
   --ac-hero-reflection:
+    radial-gradient(ellipse 59% 55% at 50% 119%, transparent 85%, #08083066 86%, #bbbaff66 88%, transparent 90%),
     radial-gradient(ellipse 66% 56% at 50% -11%, #c4caff23, transparent 90%),
     linear-gradient(180deg, #f4edff0e, transparent 26% 82%, #15172a34);
 }
@@ -175,17 +189,18 @@ ${gba} .ac-native-hero-wordmark img { inline-size: 8.2em; }
 ${gba} .ac-native-hero-count {
   display: inline-flex; align-items: center; gap: .38em;
   padding: .14em .46em; border: 1px solid #8e9da46d; border-radius: .32em;
-  background: #222c34; color: #edf2e8; box-shadow: inset 0 1px #cdd8dd20;
+  background: #171935; color: #edf2e8; box-shadow: inset 0 1px #cdd8dd20;
 }
 ${gba} .ac-native-hero-count::before {
-  content: ""; flex: none; inline-size: .29em; block-size: .29em; border-radius: 50%;
+  content: ""; flex: none; inline-size: .38em; block-size: .38em; border-radius: 50%;
   background: var(--ac-gba-power-light); box-shadow: 0 0 .28em #aff48b91;
 }
 ${gba} .ac-native-hero-body {
   position: relative; isolation: isolate; gap: .72em; padding: .5em .63em;
   border: 1px solid var(--ac-gba-screen-edge); border-radius: .47em;
-  background: radial-gradient(ellipse at 50% 117%, #32503b80, transparent 72%), var(--ac-gba-screen);
-  box-shadow: inset 0 2px 6px #0e1716bc, 0 0 0 1px #181d36, 0 1px #c5d0ed3d;
+  background: repeating-linear-gradient(0deg, #0000000c 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 48% 112%, #43895061, transparent 74%), var(--ac-gba-screen);
+  box-shadow: inset 0 2px 8px #030c12d9, 0 0 0 2px #14152d, 0 1px #c5d0ed3d;
 }
 ${gba} .ac-native-hero-art {
   border: 1px solid #a3baaeb0; border-radius: .23em;
@@ -195,11 +210,11 @@ ${gba} .ac-native-hero-title { color: #f0f8e9; font-weight: 720; text-shadow: 0 
 ${gba} .ac-native-hero-progress { display: grid; grid-template-columns: minmax(0, 1fr) max-content; }
 ${gba} .ac-native-hero-progress > span { grid-area: 1 / 2; color: #dbedc9; }
 ${gba} .ac-native-hero-progress > :is(progress, .ac-native-hero-progress-track) {
-  grid-area: 1 / 1; inline-size: 100%; min-inline-size: 0; block-size: .47em; border-radius: .06em;
+  grid-area: 1 / 1; inline-size: 100%; min-inline-size: 0; block-size: .58em; border-radius: .08em;
   box-shadow: inset 0 1px 3px #0a110c, 0 1px #a5c58a60;
 }
 ${gba} .ac-native-hero-progress::after {
-  content: ""; grid-area: 1 / 1; block-size: .47em; border-radius: .06em;
+  content: ""; grid-area: 1 / 1; block-size: .58em; border-radius: .08em;
   background: var(--ac-gba-meter-segments); pointer-events: none;
 }
 ${gba} :is(.ac-gba-hero-mode, .ac-gba-hero-scope, .ac-gba-hero-points) { color: #d2e6d5; font-size: .88em; }
@@ -215,12 +230,12 @@ ${gba} ${gbaSetControls} {
 ${gba} .ac-native-hero-set-name > strong { flex: 1 1 10em; min-width: min(100%, 8em); }
 ${gba} .ac-native-hero-set[aria-pressed="true"] { background: #354d43; border-color: #a8c99c; }
 ${gba} ${gbaSetControls}:is(.gpfocus, [data-focused="true"], :focus-visible) {
-  background: #415850; outline: 2px solid var(--ac-gba-focus); outline-offset: -2px;
+  background: #296045; outline: 2px solid var(--ac-gba-focus); outline-offset: -2px;
   box-shadow: inset 0 1px #f4ffe4, 0 0 6px #cee8af57;
 }
 ${gba} .ac-native-hero-latest {
-  box-sizing: border-box; flex: 0 1 32%; padding: .34em .5em; border: 1px solid #9cadb17d;
-  border-radius: .32em; background: linear-gradient(162deg, #30394b, #272d3c);
+  box-sizing: border-box; flex: 0 1 32%; padding: .34em .5em; border: 1px solid #aad3b688;
+  border-radius: .32em; background: linear-gradient(162deg, #324d4a, #142a2a);
   box-shadow: inset 0 1px #d0dce324;
 }
 ${gba} :is(.ac-native-hero-latest-label, .ac-native-hero-latest time) { color: #dbe8dd; }
@@ -234,23 +249,24 @@ ${gba} .ac-gba-mastery-glyph {
   inline-size: .53em; block-size: .22em; border-radius: .08em;
   background: var(--ac-gba-power-light); box-shadow: 0 0 .35em #b8f693aa;
 }
+${gba}:has(.ac-gba-mastery-glyph) {
+  --ac-gba-power-light: #ffe580;
+  --ac-hero-edge: #ffe7a4;
+  --ac-hero-fill: linear-gradient(180deg, #fff4bd 0 24%, #ffdc72 25% 78%, #ca9135 79%);
+}
 html ${gbaPage} {
-  --ac-rarity-accent: #dceecf;
+  --ac-rarity-accent: #dbffbf;
   --ac-rarity-radius: 5px;
-  --ac-rarity-surface: linear-gradient(158deg, #354052, #252d3b 52%, #27393b);
+  --ac-rarity-surface: linear-gradient(158deg, #353760, #222445 52%, #171935);
   --ac-rarity-reflection: linear-gradient(170deg, #e1ead627, transparent 45%);
-  --ac-rarity-facet: polygon(18% 18%, 82% 18%, 98% 38%, 98% 63%, 83% 83%, 17% 83%, 2% 63%, 2% 38%);
-  --ac-rarity-glyph:
-    linear-gradient(#1b302c, #1b302c) center / 43% 46% no-repeat,
-    linear-gradient(#253740, #253740) 17% center / 17% 8% no-repeat,
-    linear-gradient(#253740, #253740) 21% center / 5% 23% no-repeat,
-    radial-gradient(circle at 81% 57%, #253740 0 5%, transparent 6%),
-    radial-gradient(circle at 89% 45%, #253740 0 5%, transparent 6%),
-    linear-gradient(currentColor, color-mix(in srgb, currentColor 77%, #374757));
+  --ac-rare-ink: #ffda7c;
+  --ac-rarity-icon-width: 1.36rem;
+  --ac-rarity-glyph: currentColor;
+  --ac-rarity-icon-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 28'%3E%3Cpath fill-rule='evenodd' d='M9 2Q24 0 39 2Q47 3 47 12Q47 21 39 23Q24 29 9 23Q1 21 1 12Q1 3 9 2ZM13 5H35V20H13ZM4 10H7V7H9V10H12V13H9V16H7V13H4ZM36 14a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M41 10a2 2 0 1 0 4 0a2 2 0 1 0 -4 0'/%3E%3C/svg%3E");
   --ac-row-radius: 8px;
   --ac-row-glass: #263d39;
-  --ac-row-surface: linear-gradient(168deg, #3e5264, #31474b 56%, #2b3f3d);
-  --ac-row-edge: inset 0 0 0 2px #c7e4bb, inset 0 4px 8px -5px #edfbd9;
+  --ac-row-surface: linear-gradient(168deg, #365b5e, #1d4940 56%, #173c36);
+  --ac-row-edge: inset 0 0 0 2px #deffad, inset 5px 0 #95e876, inset 0 4px 8px -5px #edfbd9;
   --ac-row-reflection: linear-gradient(163deg, #d6e3ff28, transparent 28%, transparent 77%, #b4e1a328);
 }
 ${gameCube} .ac-native-hero-brand { padding-block-end: .24em; border-bottom-color: #b5a7e757; }
@@ -325,9 +341,9 @@ html ${gameCubePage} {
   --ac-rarity-surface: linear-gradient(157deg, #4d428b, #211d4c 60%, #221844);
   --ac-rarity-reflection: linear-gradient(141deg, #e5d6ff3d, transparent 38%, transparent 75%, #a996e32b 76%);
   --ac-rare-ink: #ffda7c;
-  --ac-rarity-icon-width: 1.26rem;
-  --ac-rarity-glyph: currentColor;
-  --ac-rarity-icon-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 32'%3E%3Cpath fill-rule='evenodd' d='M3 11Q4 1 12 2L22 4L32 2Q40 1 41 11C48 34 39 36 34 21Q30 24 26 19H18Q14 24 10 21C5 36 -4 34 3 11ZM6 10a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M12 16h2v-2h2v2h2v2h-2v2h-2v-2h-2ZM26 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M31 10a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M26 11a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0M30 5l5-1v2l-5 1ZM38 7l2 5h-2l-1-4Z'/%3E%3C/svg%3E");
+  --ac-rarity-icon-width: 1.65rem;
+  --ac-rarity-icon-height: 1.3rem;
+  --ac-rarity-glyph: url("data:image/svg+xml,${gameCubePad}") center / contain no-repeat;
   --ac-row-radius: 6px;
   --ac-row-glass: #32284d;
   --ac-row-surface: linear-gradient(151deg, #6351ad, #443689 43%, #2d2564 77%, #4f3d96);

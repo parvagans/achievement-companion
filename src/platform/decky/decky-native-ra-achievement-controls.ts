@@ -147,14 +147,14 @@ ${gamecubePage} [${raAchievementControls.toolbar}], ${gamecubeOption} {
   --ac-ra-control-option: #28234e;
 }
 ${gbaPage} [${raAchievementControls.toolbar}], ${gbaOption} {
-  --ac-ra-control-face: linear-gradient(165deg, #454b78, #303655 76%, #252b44);
-  --ac-ra-control-edge: #87949f;
-  --ac-ra-control-focus: #cbeca3;
-  --ac-ra-control-focus-fill: #365646;
-  --ac-ra-control-accent: #abd98b;
-  --ac-ra-control-on: linear-gradient(#afe193, #68a878);
+  --ac-ra-control-face: linear-gradient(165deg, #524f8a, #302f5d 76%, #222145);
+  --ac-ra-control-edge: #a59eda;
+  --ac-ra-control-focus: #e2ffad;
+  --ac-ra-control-focus-fill: #215740;
+  --ac-ra-control-accent: #cbff94;
+  --ac-ra-control-on: linear-gradient(#caff87, #6bb855);
   --ac-ra-control-selected: #354c47;
-  --ac-ra-control-panel: linear-gradient(152deg, #343a5c, #222b42);
+  --ac-ra-control-panel: linear-gradient(152deg, #3e3d70, #1c1c3e);
   --ac-ra-control-well: #1b2b2c;
   --ac-ra-control-option: #293449;
 }

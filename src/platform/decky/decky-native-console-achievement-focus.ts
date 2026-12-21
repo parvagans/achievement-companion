@@ -132,7 +132,7 @@ ${theme("gba")} {
     linear-gradient(112deg, #d2e0ff36, transparent 44%),
     linear-gradient(176deg, transparent 64%, #a5e1b724 100%);
 }
-${theme("gba")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #222f46bb; }
+${theme("gba")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #191b3bc4; }
 ${theme("wii")} {
   --ac-row-radius: 1rem;
   --ac-row-glass: #e7faff;

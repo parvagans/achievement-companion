@@ -58,6 +58,13 @@ ${badge} {
   box-shadow: var(--ac-rarity-shadow, inset 0 1px #ffffff18, inset 0 -1px #0007);
   color: var(--ac-rarity-ink);
 }
+${badge.replaceAll(pane, theme("gamecube"))} {
+  grid-template-columns: var(--ac-rarity-icon-width) max-content;
+  justify-content: space-between;
+  min-inline-size: max-content;
+  gap: .22rem;
+  padding-inline: .35rem;
+}
 ${rare} {
   --ac-rarity-ink: var(--ac-rare-ink, #ffe2a5);
   --ac-rarity-edge-color: color-mix(in srgb, #f8c46a 70%, transparent);
@@ -80,7 +87,7 @@ ${icon} {
   place-items: center;
   flex: 0 0 auto;
   inline-size: var(--ac-rarity-icon-width, .95rem);
-  block-size: .95rem;
+  block-size: var(--ac-rarity-icon-height, .95rem);
 }
 ${icon} > svg { display: none; }
 ${icon}::before {
