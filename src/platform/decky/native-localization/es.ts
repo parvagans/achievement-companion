@@ -701,6 +701,7 @@ export const spanish = {
   ps2Style: "Estilo PS2",
   n64Style: "Estilo N64",
   gbStyle: "Estilo Game Boy",
+  ndsStyle: "Estilo DS",
   pspStyle: "Estilo PSP",
   gbcStyle: "Estilo GBC",
   gbaStyle: "Estilo GBA",

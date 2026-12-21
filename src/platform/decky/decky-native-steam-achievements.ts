@@ -112,7 +112,7 @@ import {
 import {
   NativePs1AchievementSummary, isNativePs1AchievementPlatform, ps1AchievementStylePreference, renderPs1StyleToggle,
 } from "./decky-native-ps1-achievements";
-import { nativeHandheldThemes, gbTheme, pspTheme } from "./decky-native-handheld-achievements";
+import { nativeHandheldThemes, gbTheme, ndsTheme, pspTheme } from "./decky-native-handheld-achievements";
 import {
   wiiAchievementStylePreference, isNativeWiiAchievementPlatform, gameCubeAchievementStylePreference, gbaAchievementStylePreference, isNativeGameCubeAchievementPlatform,
   gbcAchievementStylePreference, isNativeGbcAchievementPlatform,
@@ -491,6 +491,7 @@ const themedRaToolbarPreferences = {
   wii: wiiAchievementStylePreference,
   gamecube: gameCubeAchievementStylePreference,
   gb: gbTheme.preference,
+  nds: ndsTheme.preference,
   psp: pspTheme.preference,
   gbc: gbcAchievementStylePreference,
   gba: gbaAchievementStylePreference,
@@ -508,6 +509,7 @@ function readThemedRaPlatform(projection: NativeRetroAchievementsProjection | un
   if (isNativeWiiAchievementPlatform(projection)) return "wii";
   if (isNativeGameCubeAchievementPlatform(projection)) return "gamecube";
   if (gbTheme.matches(projection)) return "gb";
+  if (ndsTheme.matches(projection)) return "nds";
   if (pspTheme.matches(projection)) return "psp";
   if (isNativeGbcAchievementPlatform(projection)) return "gbc";
   if (isNativeGbaAchievementPlatform(projection)) return "gba";

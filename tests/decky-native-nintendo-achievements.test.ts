@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { nativeSteamText } from "../src/platform/decky/native-localization";
 import { loadLocalComponent } from "./helpers/render-decky-component";
 
-test("Game Boy, PSP, GBC, GBA, GameCube and Wii use verified RA systems and keep independent theme toggles for both native views", () => {
+test("Game Boy, PSP, DS, GBC, GBA, GameCube and Wii use verified RA systems and keep independent theme toggles for both native views", () => {
   const saved = new Map<string, string>();
   const preferences = loadLocalComponent("src/platform/decky/decky-native-console-style-preference.ts", {
     "./storage": {
@@ -29,6 +29,7 @@ test("Game Boy, PSP, GBC, GBA, GameCube and Wii use verified RA systems and keep
   }).exports;
   const bindings = {
     "./assets/achievement-badge/game-boy.svg": "game-boy.svg",
+    "./assets/achievement-badge/nintendo-ds.svg": "nintendo-ds.svg",
     "./assets/achievement-badge/psp.svg": "psp.svg",
     "./assets/achievement-badge/game-boy-color.svg": "game-boy-color.svg",
     "./assets/achievement-badge/game-boy-advance.svg": "game-boy-advance.svg",
@@ -47,13 +48,19 @@ test("Game Boy, PSP, GBC, GBA, GameCube and Wii use verified RA systems and keep
   };
   const nintendo = loadLocalComponent("src/platform/decky/decky-native-nintendo-achievements.tsx", bindings).exports;
   const handheld = loadLocalComponent("src/platform/decky/decky-native-handheld-achievements.tsx", bindings).exports;
-  const { gbTheme: gb, pspTheme: psp } = handheld;
+  const { gbTheme: gb, ndsTheme: nds, pspTheme: psp } = handheld;
+  assert.equal(nds.matches({ platformLabel: "NDS" }), true);
+  assert.equal(nds.matches({ platformLabel: "Nintendo DS Lite" }), true);
+  for (const [platformId, platformLabel] of [["78", "Nintendo DSi"], ["62", "Nintendo 3DS"]]) {
+    assert.equal(nds.matches({ platformLabel }), false);
+    assert.equal(nds.matches({ platformId, platformLabel: "Nintendo DS" }), false);
+  }
   assert.equal(gb.matches({ platformId: "6", platformLabel: "Game Boy" }), false);
   assert.equal(gb.matches({ platformLabel: "Game Boy Advance" }), false);
   assert.equal(psp.matches({ platformLabel: "PS Vita" }), false);
   assert.equal(psp.matches({ platformLabel: "PSP" }), true);
   const [gba, cube, wii, gbc] = nintendo.nativeNintendoAchievementThemes;
-  for (const [theme, id, label] of [[gb, "4", "Nintendo - Game Boy"], [psp, "41", "Sony - PlayStation Portable"], [gbc, "6", "Nintendo - Game Boy Color"], [gba, "5", "Nintendo - Game Boy Advance"], [cube, "16", "Nintendo GameCube"], [wii, "19", "Nintendo Wii"]] as const) {
+  for (const [theme, id, label] of [[nds, "18", "Nintendo DS"], [gb, "4", "Nintendo - Game Boy"], [psp, "41", "Sony - PlayStation Portable"], [gbc, "6", "Nintendo - Game Boy Color"], [gba, "5", "Nintendo - Game Boy Advance"], [cube, "16", "Nintendo GameCube"], [wii, "19", "Nintendo Wii"]] as const) {
     assert.equal(theme.matches({ platformId: id }), true);
     assert.equal(theme.matches({ platformLabel: label }), true);
     assert.equal(theme.matches({ platformId: "2", platformLabel: label }), false);
@@ -74,11 +81,12 @@ test("Game Boy, PSP, GBC, GBA, GameCube and Wii use verified RA systems and keep
     achievements: [{ points: 15, isUnlocked: true }, { points: 5, isUnlocked: false }] };
   const model = { nAchieved: 3, nTotal: 7, vecHighlight: [], vecUnachieved: [], vecAchievedHidden: [] };
   for (const [theme, key, wordmark, artwork] of [
+    [nds, "nds", "Nintendo DS", "nintendo-ds.svg"],
     [gb, "gb", "Game Boy", "game-boy.svg"], [psp, "psp", "PSP", "psp.svg"],
     [gbc, "gbc", "Game Boy Color", "game-boy-color.svg"],
     [wii, "wii", "Wii", "wii.svg"], [gba, "gba", "Game Boy Advance", "game-boy-advance.svg"], [cube, "gamecube", "GameCube", "nintendo-gamecube.svg"],
   ] as const) {
-    const markup = renderToStaticMarkup(createElement(key === "gb" || key === "psp" ? handheld.NativeHandheldHeroContent : nintendo.NativeNintendoHeroContent, {
+    const markup = renderToStaticMarkup(createElement(["gb", "psp", "nds"].includes(key) ? handheld.NativeHandheldHeroContent : nintendo.NativeNintendoHeroContent, {
       platform: key, projection, model, layout: "compact", host: { title: "Shortcut", portrait: false, pane: {} },
     }));
     assert.match(markup, new RegExp('data-ac-native-achievement-hero="' + key + '"', "u"));
@@ -103,10 +111,10 @@ test("Game Boy, PSP, GBC, GBA, GameCube and Wii use verified RA systems and keep
     { id: 33, name: "Expert Challenges", projection: { ...projection, achievements: [{ points: 6, isUnlocked: false }] },
       model: { ...model, nAchieved: 0, nTotal: 1 } },
   ];
-  for (const platform of ["gamecube", "gba", "wii", "gbc", "gb", "psp"]) for (const layout of ["compact", "expanded"]) {
+  for (const platform of ["gamecube", "gba", "wii", "gbc", "gb", "psp", "nds"]) for (const layout of ["compact", "expanded"]) {
     const renderHero = (selectedId: number | undefined, hasSubsets = true, mastered = false, setsPending = false) => renderToStaticMarkup(
       createElement(controls.nativeRaAchievementSetFilter.Provider, { value: { selectedId, select: () => {} } },
-        createElement(platform === "gb" || platform === "psp" ? handheld.NativeHandheldHeroContent : nintendo.NativeNintendoHeroContent, { platform, projection,
+        createElement(["gb", "psp", "nds"].includes(platform) ? handheld.NativeHandheldHeroContent : nintendo.NativeNintendoHeroContent, { platform, projection,
           model: mastered ? { ...baseModel, nAchieved: 2 } : baseModel, subsets: hasSubsets ? subsets : [],
           setsPending, layout, host: { title: "Shortcut", portrait: false, pane: {} } })));
     const baseGame = renderHero(0);
@@ -133,7 +141,7 @@ test("Game Boy, PSP, GBC, GBA, GameCube and Wii use verified RA systems and keep
     assert.doesNotMatch(renderHero(0, false, true, true), /data-fixture-mastery/u);
   }
 
-  for (const [theme, key] of [[gb, "gb"], [psp, "psp"]] as const) {
+  for (const [theme, key] of [[gb, "gb"], [psp, "psp"], [nds, "nds"]] as const) {
     theme.preference.set(false);
     assert.equal(saved.get("ac-" + key + "-native-achievement-style"), "steam");
     for (const surface of ["library", "overlay"]) {
@@ -173,6 +181,7 @@ test("Game Boy, PSP, GBC, GBA, GameCube and Wii use verified RA systems and keep
   }
   for (const locale of ["en", "de", "es", "pl", "ru"] as const) {
     assert.match(nativeSteamText("gbStyle", undefined, locale), /Game Boy/u);
+    assert.match(nativeSteamText("ndsStyle", undefined, locale), /DS/u);
     assert.match(nativeSteamText("pspStyle", undefined, locale), /PSP/u);
     assert.match(nativeSteamText("gbcStyle", undefined, locale), /GBC/u);
     assert.match(nativeSteamText("gbaStyle", undefined, locale), /GBA/u);

@@ -132,6 +132,14 @@ ${theme("gb")} {
   --ac-row-reflection: repeating-linear-gradient(#dfee8c08 0 1px, transparent 1px 3px);
 }
 ${theme("gb")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #25252dda; }
+${theme("nds")} {
+  --ac-row-radius: .35rem;
+  --ac-row-glass: #163c55;
+  --ac-row-surface: linear-gradient(175deg, #235a7b, #1a405f 68%, #12334c);
+  --ac-row-edge: inset 0 0 0 2px #81ebff, inset 0 5px 6px -4px #bdefff;
+  --ac-row-reflection: linear-gradient(150deg, #e0f9ff1a, transparent 56%);
+}
+${theme("nds")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #172534c7; }
 ${theme("psp")} {
   --ac-row-radius: .55rem;
   --ac-row-glass: #163359;

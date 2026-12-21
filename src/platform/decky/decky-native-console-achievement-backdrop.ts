@@ -4,7 +4,7 @@ export const NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY = "data-ac-console-achievement-o
 const frameMarker = "data-ac-console-achievement-frame";
 const nativeBackdropMarker = "data-ac-console-achievement-native-backdrop";
 const headerClearance = "--ac-console-library-header-clearance";
-export type ConsoleAchievementStyle = "ps1" | "ps2" | "ps3" | "ps4" | "ps5" | "blades" | "n64" | "nes" | "snes" | "gba" | "gb" | "psp" | "gbc" | "gamecube" | "wii" | "xbox-network" | "gog" | "steam";
+export type ConsoleAchievementStyle = "ps1" | "ps2" | "ps3" | "ps4" | "ps5" | "blades" | "n64" | "nes" | "snes" | "gba" | "gb" | "psp" | "nds" | "gbc" | "gamecube" | "wii" | "xbox-network" | "gog" | "steam";
 const owners = new WeakMap<Element, HTMLElement>();
 
 export function findNativeConsoleAchievementPane(anchor: HTMLElement): HTMLElement | undefined {
@@ -209,6 +209,14 @@ ${theme("gb")} {
   --ac-console-header-color: #34343d;
   --ac-console-backdrop-color: #202127;
   --ac-console-backdrop-image: linear-gradient(155deg, #454550, #202127 74%);
+}
+${theme("nds")} {
+  --ac-console-header-color: #263648;
+  --ac-console-backdrop-color: #141f2d;
+  --ac-console-backdrop-image:
+    repeating-linear-gradient(#c0e0ff08 0 1px, transparent 1px 16px),
+    repeating-linear-gradient(90deg, #c0e0ff08 0 1px, transparent 1px 16px),
+    linear-gradient(155deg, #354a61, #142132 75%);
 }
 ${theme("psp")} {
   --ac-console-header-color: #10233c;
