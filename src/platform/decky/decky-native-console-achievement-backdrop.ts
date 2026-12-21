@@ -219,12 +219,13 @@ ${theme("wii")} {
   color: #233d4d;
 }
 ${theme("gamecube")} {
-  --ac-console-header-color: #281e43;
-  --ac-console-backdrop-color: #211933;
+  --ac-console-header-color: #100d29;
+  --ac-console-backdrop-color: #0d0a22;
   --ac-console-backdrop-image:
-    radial-gradient(ellipse 81% 110% at 93% -24%, transparent 65%, #baa5ef24 66% 67%, transparent 68%),
-    radial-gradient(ellipse 89% 120% at 92% -26%, transparent 71%, #8172c42b 72% 73%, transparent 74%),
-    linear-gradient(149deg, #3e315d, #2c2246 58%, #21192f);
+    radial-gradient(ellipse at 30% 46%, #110e2ce0, transparent 79%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 700' preserveAspectRatio='xMaxYMid slice'%3E%3Cdefs%3E%3Cg id='block' stroke='%23dfd3ff' stroke-width='1' stroke-opacity='.3'%3E%3Cpath fill='%23c9aaff' d='M0 0l86-50 86 50-86 50Z'/%3E%3Cpath fill='%238357de' d='M0 0l86 50v100L0 100Z'/%3E%3Cpath fill='%233c359e' d='M86 50l86-50v100l-86 50Z'/%3E%3C/g%3E%3C/defs%3E%3Cg opacity='.26'%3E%3Cuse href='%23block' x='748' y='186'/%3E%3Cuse href='%23block' x='920' y='186'/%3E%3Cuse href='%23block' x='834' y='236'/%3E%3Cuse href='%23block' x='1006' y='236'/%3E%3Cuse href='%23block' x='920' y='286'/%3E%3Cuse href='%23block' x='1006' y='136'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 85% 32%, #554491, transparent 57%),
+    linear-gradient(145deg, #241944, #151136 62%, #090820);
 }
 ${theme("nes")} {
   --ac-console-header-color: #222123;

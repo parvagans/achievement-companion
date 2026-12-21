@@ -135,16 +135,16 @@ ${wiiPage} [${raAchievementControls.switches}] :is([role="switch"],[role="checkb
   background: #95adb7;
 }
 ${gamecubePage} [${raAchievementControls.toolbar}], ${gamecubeOption} {
-  --ac-ra-control-face: linear-gradient(164deg, #423761, #2a2147 68%, #211a37);
-  --ac-ra-control-edge: #8174a8;
-  --ac-ra-control-focus: #d3baff;
-  --ac-ra-control-focus-fill: #54417f;
-  --ac-ra-control-accent: #b7a3f4;
-  --ac-ra-control-on: linear-gradient(#b8a2f6, #7660bf);
-  --ac-ra-control-selected: #413361;
-  --ac-ra-control-panel: linear-gradient(160deg, #33294f, #241d39 72%);
-  --ac-ra-control-well: #201830;
-  --ac-ra-control-option: #302643;
+  --ac-ra-control-face: linear-gradient(164deg, #514887, #2c255c 52%, #161333);
+  --ac-ra-control-edge: #a198d5;
+  --ac-ra-control-focus: #f8efff;
+  --ac-ra-control-focus-fill: #6047a3;
+  --ac-ra-control-accent: #c6bdff;
+  --ac-ra-control-on: linear-gradient(#9df6dc, #229985);
+  --ac-ra-control-selected: #453985;
+  --ac-ra-control-panel: linear-gradient(160deg, #352e69, #171431 72%);
+  --ac-ra-control-well: #100f26;
+  --ac-ra-control-option: #28234e;
 }
 ${gbaPage} [${raAchievementControls.toolbar}], ${gbaOption} {
   --ac-ra-control-face: linear-gradient(165deg, #454b78, #303655 76%, #252b44);

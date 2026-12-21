@@ -81,11 +81,11 @@ ${gameCube}, ${gameCubePage} {
     color-mix(in srgb, currentColor 74%, #fff) 0deg 119deg,
     color-mix(in srgb, currentColor 68%, #2e2256) 120deg 239deg,
     currentColor 240deg 360deg);
-  --ac-hero-track: #121122;
+  --ac-hero-track: #090820;
   --ac-hero-fill: linear-gradient(180deg, #e3d4ff74, transparent 46%, #4131813d),
-    linear-gradient(90deg, #7568ca, #ac91ef 68%, #dfc7ff);
+    linear-gradient(90deg, #6556da, #ae8aff 62%, #e1dcff);
   --ac-hero-fill-highlight: inset 0 1px #efe4ffbf;
-  --ac-set-glass: linear-gradient(159deg, #3c365c, #24243f 58%, #222037);
+  --ac-set-glass: linear-gradient(159deg, #52488d, #282452 58%, #161232);
   --ac-set-edge: #9c91c385;
   --ac-set-open-edge: #cbb4f4cf;
   --ac-set-reflection: #ebe0ff4d;
@@ -154,16 +154,17 @@ ${gba} {
     linear-gradient(180deg, #f4edff0e, transparent 26% 82%, #15172a34);
 }
 ${gameCube} {
-  --ac-gamecube-focus: #ddd1ff;
+  --ac-gamecube-focus: #faf6ff;
   --ac-gamecube-meter-cuts: repeating-linear-gradient(90deg, transparent 0 calc(12.5% - 1px),
     #120e27c9 calc(12.5% - 1px) 12.5%);
-  --ac-hero-edge: #8980b5;
-  --ac-hero-radius: .56em;
+  --ac-hero-edge: #bcb0f4;
+  --ac-hero-radius: .38em;
   --ac-hero-soft: #ddd6f4;
   --ac-hero-shadow: inset 0 1px #ded7ff91, inset 0 -3px #15132d, 0 5px 13px #0e0a1c9e;
-  --ac-hero-glass: linear-gradient(157deg, #48447c, #302e58 44%, #242442 78%, #2b2549);
+  --ac-hero-glass: linear-gradient(157deg, #5a51a6, #302765 44%, #20194d 78%, #49407f);
   --ac-hero-reflection:
-    linear-gradient(140deg, #f5ebff24, transparent 37%),
+    linear-gradient(30deg, transparent 57%, #ae90ff2b 57.2% 68%, transparent 68.2%),
+    linear-gradient(150deg, #f5ebff24, transparent 37%),
     linear-gradient(146deg, transparent 54%, #9a8ad32e 54.2% 66%, transparent 66.2%),
     linear-gradient(28deg, transparent 79%, #100e2d38 79.2% 88%, #c3aeff34 88.2%);
 }
@@ -256,27 +257,27 @@ ${gameCube} .ac-native-hero-brand { padding-block-end: .24em; border-bottom-colo
 ${gameCube} .ac-native-hero-wordmark img { inline-size: 7.6em; }
 ${gameCube} .ac-native-hero-count {
   padding: .16em .5em; border: 1px solid #9a8acd91; border-radius: .24em;
-  background: linear-gradient(165deg, #353359, #25233c); box-shadow: inset 0 1px #dbc4ff2e;
+  background: linear-gradient(165deg, #534895, #211d4d); box-shadow: inset 0 1px #dbc4ff2e;
 }
 ${gameCube} .ac-native-hero-body {
   position: relative; isolation: isolate; gap: .75em; padding: .53em .64em;
-  border: 1px solid #726998b3; border-radius: .34em;
-  background: linear-gradient(150deg, #302e50, #23223e 78%);
+  border: 1px solid #9688d499; border-radius: .34em;
+  background: linear-gradient(150deg, #1c193ee8, #100e2adc 78%);
   box-shadow: inset 0 2px 6px #13102490, 0 1px #c5b5f340;
 }
 ${gameCube} .ac-native-hero-art {
   border: 1px solid #b2a1ddd4; border-radius: .24em;
   box-shadow: 0 0 0 1px #19162d, 0 2px 5px #090713a8;
 }
-${gameCube} .ac-native-hero-title { font-weight: 720; text-shadow: 0 1px 2px #130e24; }
+${gameCube} .ac-native-hero-title { font-weight: 680; letter-spacing: .012em; text-shadow: 0 1px 3px #09071f; }
 ${gameCube} .ac-native-hero-progress { display: grid; grid-template-columns: minmax(0, 1fr) max-content; }
 ${gameCube} .ac-native-hero-progress > span { grid-area: 1 / 2; }
 ${gameCube} .ac-native-hero-progress > :is(progress, .ac-native-hero-progress-track) {
-  grid-area: 1 / 1; inline-size: 100%; min-inline-size: 0; block-size: .54em; border-radius: .13em;
+  grid-area: 1 / 1; inline-size: 100%; min-inline-size: 0; block-size: .58em; border-radius: .12em;
   box-shadow: inset 0 1px 3px #090617, 0 1px #cab8ff59;
 }
 ${gameCube} .ac-native-hero-progress::after {
-  content: ""; grid-area: 1 / 1; block-size: .54em; border-radius: .13em;
+  content: ""; grid-area: 1 / 1; block-size: .58em; border-radius: .12em;
   background: var(--ac-gamecube-meter-cuts); pointer-events: none;
 }
 ${gameCube} :is(.ac-gamecube-hero-mode, .ac-gamecube-hero-scope, .ac-gamecube-hero-points) {
@@ -292,16 +293,16 @@ ${gameCube} ${gameCubeSetControls} {
   box-shadow: inset 0 1px #e6d7ff32;
 }
 ${gameCube} .ac-native-hero-set-name > strong { flex: 1 1 10em; min-width: min(100%, 8em); }
-${gameCube} .ac-native-hero-set[aria-pressed="true"] { background: #43366b; border-color: #c0a8f4; }
+${gameCube} .ac-native-hero-set[aria-pressed="true"] { background: #473591; border-color: #c0a8f4; }
 ${gameCube} ${gameCubeSetControls}:is(.gpfocus, [data-focused="true"], :focus-visible) {
-  background: linear-gradient(160deg, #645986, #473d66);
+  background: linear-gradient(160deg, #735db6, #413485);
   outline: 2px solid var(--ac-gamecube-focus); outline-offset: -2px;
   box-shadow: inset 0 1px #f4edff, 0 0 7px #bbaeef5e;
 }
 ${gameCube} .ac-native-hero-latest {
   box-sizing: border-box; flex: 0 1 31%; padding: .34em .5em;
-  border: 1px solid #9282bb90; border-radius: .26em;
-  background: linear-gradient(152deg, #302c4d, #25223f); box-shadow: inset 0 1px #d5c1ff32;
+  border: 1px solid #bba8ff9c; border-radius: .26em;
+  background: linear-gradient(152deg, #3d337c, #181536); box-shadow: inset 0 1px #d5c1ff32;
 }
 ${gameCube} :is(.ac-native-hero-latest-label, .ac-native-hero-latest time) { color: #ded4f1; }
 ${gameCube} .ac-native-hero-latest-content { min-width: 0; }
@@ -311,21 +312,27 @@ ${gameCube}[data-layout="compact"] .ac-native-hero-body { margin-block-start: .2
 ${gameCube}[data-layout="compact"] .ac-native-hero-art { width: 3em; height: 3em; }
 ${gameCube} .ac-gamecube-mastery-glyph {
   position: absolute; inset: .24em .32em auto auto; pointer-events: none;
-  inline-size: .78em; block-size: .78em; opacity: .8;
+  inline-size: .9em; block-size: .9em; color: #ffde83;
   background: var(--ac-gamecube-cube-fill); clip-path: var(--ac-gamecube-cube-shape);
+}
+${gameCube}:has(.ac-gamecube-mastery-glyph) {
+  --ac-hero-edge: #ffe4a3;
+  --ac-hero-fill: linear-gradient(105deg, #a685ff, #ebe0ff 47%, #ffd576 95%);
 }
 html ${gameCubePage} {
   --ac-rarity-accent: #eee1ff;
   --ac-rarity-radius: 4px;
-  --ac-rarity-surface: linear-gradient(157deg, #433965, #282645 60%, #302748);
+  --ac-rarity-surface: linear-gradient(157deg, #4d428b, #211d4c 60%, #221844);
   --ac-rarity-reflection: linear-gradient(141deg, #e5d6ff3d, transparent 38%, transparent 75%, #a996e32b 76%);
-  --ac-rarity-glyph: var(--ac-gamecube-cube-fill);
-  --ac-rarity-facet: var(--ac-gamecube-cube-shape);
+  --ac-rare-ink: #ffda7c;
+  --ac-rarity-icon-width: 1.26rem;
+  --ac-rarity-glyph: currentColor;
+  --ac-rarity-icon-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 32'%3E%3Cpath fill-rule='evenodd' d='M3 11Q4 1 12 2L22 4L32 2Q40 1 41 11C48 34 39 36 34 21Q30 24 26 19H18Q14 24 10 21C5 36 -4 34 3 11ZM6 10a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M12 16h2v-2h2v2h2v2h-2v2h-2v-2h-2ZM26 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M31 10a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M26 11a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0M30 5l5-1v2l-5 1ZM38 7l2 5h-2l-1-4Z'/%3E%3C/svg%3E");
   --ac-row-radius: 6px;
   --ac-row-glass: #32284d;
-  --ac-row-surface: linear-gradient(151deg, #514777, #413761 43%, #30294b 77%, #44375c);
-  --ac-row-edge: inset 0 0 0 2px #d6c6ff, inset 0 3px 7px -3px #f6e8ff;
-  --ac-row-reflection: linear-gradient(143deg, #f2e8ff1f, transparent 34%, transparent 72%, #bea8f23b 72.5%, transparent 85%);
+  --ac-row-surface: linear-gradient(151deg, #6351ad, #443689 43%, #2d2564 77%, #4f3d96);
+  --ac-row-edge: inset 0 0 0 2px #ede6ff, inset 0 3px 7px -3px #f6e8ff;
+  --ac-row-reflection: linear-gradient(143deg, #f2e8ff1f, transparent 34%, transparent 72%, #bea8f23b 72.5% 80%, transparent 80.5%);
 }
 `;
 

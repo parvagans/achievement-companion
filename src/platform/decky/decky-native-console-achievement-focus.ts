@@ -181,7 +181,7 @@ ${theme("gamecube")} {
     radial-gradient(ellipse 56% 326% at 94% -128%, transparent 61%, #e6cdfc47 62% 65%, transparent 66%),
     linear-gradient(143deg, transparent 66%, #bd9cf826 67%, transparent 98%);
 }
-${theme("gamecube")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #2e2443ba; }
+${theme("gamecube")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #181435b8; }
 ${theme("ps1")} {
   --ac-row-radius: 6px;
   --ac-row-glass: #283b3c;
