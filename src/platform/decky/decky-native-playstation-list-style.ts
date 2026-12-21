@@ -134,13 +134,13 @@ ${paneFor("ps4")}, [data-ac-native-achievement-hero="ps4"] {
 }
 ${paneFor("ps5")}, [data-ac-native-achievement-hero="ps5"] {
   --ac-hero-track: linear-gradient(#080a10, #191e29);
-  --ac-hero-fill: linear-gradient(180deg, #f8fbff86, transparent 57%), linear-gradient(90deg, #488ae4, #a9ccff);
+  --ac-hero-fill: linear-gradient(180deg, #f8fbff86, transparent 57%), linear-gradient(90deg, #3180ff, #76caff 65%, #f5feff);
   --ac-hero-fill-highlight: inset 0 1px #f1f7ffbf;
   --ac-set-glass: linear-gradient(160deg, #2d313c, #222630 39%, #1a1e29 76%);
-  --ac-set-edge: #7f8da36b;
-  --ac-set-open-edge: #a9c5e9;
+  --ac-set-edge: #b2c4de85;
+  --ac-set-open-edge: #eef8ff;
   --ac-set-reflection: #ecf4ff4a;
-  --ac-set-open-reflection: #7195cb;
+  --ac-set-open-reflection: #8bc8ff;
   --ac-set-symbol: #dce7f8;
 }
 ${setPane} [${NATIVE_CONSOLE_SET_CONTAINER}] { background: none; }

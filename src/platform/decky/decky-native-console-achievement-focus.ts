@@ -257,18 +257,18 @@ ${themedControls} :is([role="switch"], [role="checkbox"])[aria-checked]:is(.gpfo
 }
 
 ${ps5} {
-  --ac-native-achievement-control-focus: #d8ecff;
-  --ac-native-achievement-control-fill: #273b5b;
+  --ac-native-achievement-control-focus: #ffffff;
+  --ac-native-achievement-control-fill: #204781;
   --ac-row-radius: 8px;
   --ac-row-glass: #171a24;
   --ac-row-surface:
-    radial-gradient(ellipse 74% 106% at 88% 176%, #508cdf47, transparent 76%),
+    radial-gradient(ellipse 74% 106% at 88% 176%, #398bff75, transparent 76%),
     radial-gradient(ellipse 59% 68% at 14% -46%, #e2edf858, transparent 94%),
-    linear-gradient(178deg, #313743, #252a36 35%, #1b202b 72%, #151923);
+    linear-gradient(178deg, #434d60, #293346 35%, #182236 72%, #10182b);
   --ac-row-edge:
-    inset 0 0 0 1px #d8ecff,
+    inset 0 0 0 2px #ffffff,
     inset 0 7px 12px -10px #f6f7fb,
-    inset 0 -8px 15px -11px #70aefa;
+    inset 0 -8px 15px -11px #70caff;
   --ac-row-reflection:
     radial-gradient(ellipse 43% 14% at 22% 0%, #f6f7fbb3, #e2edf838 47%, transparent),
     radial-gradient(ellipse 42% 23% at 83% 108%, #aad9ff65, #5296e829 56%, transparent);

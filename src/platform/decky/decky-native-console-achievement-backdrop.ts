@@ -173,13 +173,18 @@ ${theme("blades")} {
     linear-gradient(161deg, #354449, #202c30 53%, #111a1d 93%);
 }
 ${theme("ps5")} {
-  --ac-console-header-color: #08090d;
-  --ac-console-backdrop-color: #0a0b0f;
+  --ac-console-header-color: #05070d;
+  --ac-console-backdrop-color: #05070d;
   --ac-console-backdrop-image:
+    radial-gradient(circle at 82% 17%, #fff9 0 1px, #c8dfff33 2px, transparent 6px),
+    radial-gradient(circle at 77% 21%, #dbe8ff55 0 1px, transparent 3px),
+    radial-gradient(circle at 91% 28%, #deefff42 0 2px, transparent 8px),
+    radial-gradient(circle at 86% 13%, #ffdbaa26 0 3px, transparent 12px),
+    radial-gradient(circle at 15% 76%, #a9cdff22 0 2px, transparent 9px),
     radial-gradient(ellipse 86% 85% at 123% -46%, transparent 77%, #84b5ff21 80%, #285cc642 83%, transparent 92%),
-    radial-gradient(ellipse 57% 51% at 86% 6%, #2a519174, transparent),
-    radial-gradient(ellipse 67% 26% at 21% 2%, #55678331, transparent),
-    linear-gradient(168deg, #181d29, #0d0f17 47%, #08090d 91%);
+    radial-gradient(ellipse 57% 51% at 86% 6%, #2667d16b, transparent),
+    radial-gradient(ellipse 67% 26% at 21% 2%, #c5ac9742, transparent),
+    linear-gradient(168deg, #1b1e27, #0c111d 47%, #05070d 91%);
 }
 ${theme("n64")} {
   --ac-console-header-color: #202225;

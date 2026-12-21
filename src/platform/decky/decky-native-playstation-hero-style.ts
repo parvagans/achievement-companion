@@ -160,19 +160,20 @@ ${ps4Hero}:has(.ac-playstation-hero-grades > [data-platinum-earned]) {
 ${ps4Hero} .ac-native-hero-latest-content { min-width: 0; }
 ${ps4Hero} .ac-native-hero-latest-content img { flex: none; border-radius: .15em; }
 ${ps5Hero} {
-  --ac-ps5-focus: #d8ecff;
-  --ac-hero-edge: #acbfd6b3;
+  --ac-ps5-focus: #ffffff;
+  --ac-hero-edge: #e5efffc4;
   --ac-hero-radius: .78em;
-  --ac-hero-soft: #d6e3f3;
+  --ac-hero-soft: #dfeaff;
   --ac-hero-shadow: inset 0 1px #f5f9ffd1, inset 0 -1px #74b0ff99, 0 4px 13px #06090cb8;
-  --ac-hero-glass: linear-gradient(116deg, #292e3a 0%, #1a202b 46%, #111721 70%, #1c2a43);
+  --ac-hero-glass: radial-gradient(ellipse at 86% 125%, #277aff73, transparent 53%),
+    linear-gradient(116deg, #363943, #151823 42%, #080c18 70%, #21314c);
   --ac-hero-reflection:
     radial-gradient(ellipse 58% 10% at 37% 0%, #f0f7ffd1, #ccdcf366 63%, transparent),
     radial-gradient(ellipse 69% 142% at 108% -104%, #e0ecf96e 70%, #d2e7ff59 74%, #a7c7e688 76%, transparent 79%),
     radial-gradient(ellipse 57% 136% at 104% 195%, #498fef43 62%, #70aefa4f 73%, #c2e6ffa0 74%, #659fe932 76%, transparent 82%),
     linear-gradient(163deg, #e0efff17, transparent 29% 78%, #3d74bb4d);
-  --ac-hero-track: #0e1625;
-  --ac-hero-fill: linear-gradient(180deg, #c7e8ff, #89c3fa 50%, #5296e8);
+  --ac-hero-track: #030611;
+  --ac-hero-fill: linear-gradient(90deg, #3180ff, #76caff 65%, #f5feff);
   --ac-hero-fill-highlight: inset 0 1px #f5fbffd1;
   color: #f6f7fb;
 }
@@ -180,38 +181,56 @@ ${ps5Hero} .ac-native-hero-brand { padding-block-end: .22em; border-bottom-color
 ${ps5Hero} .ac-native-hero-wordmark img { width: 5.85em; }
 ${ps5Hero} .ac-native-hero-count {
   padding: .13em .46em; border: 1px solid #9bb9d889; border-radius: .39em;
-  background: linear-gradient(152deg, #333d50, #202a3a); box-shadow: inset 0 1px #e6f4ff4e;
+  background: linear-gradient(152deg, #343c4d, #121620); box-shadow: inset 0 1px #e6f4ff4e;
 }
 ${ps5Hero} .ac-native-hero-body {
   gap: .71em; padding: .47em .61em;
-  border: 1px solid #8da9c77d; border-radius: .46em;
-  background: linear-gradient(155deg, #293342aa 0%, #1a2331df 55%, #1d2b42b6 91%);
+  border: 1px solid #c5dcff42; border-radius: .46em;
+  background: linear-gradient(155deg, #080d1a96 0%, #060914bd 55%, #0c193a78 91%);
   box-shadow: inset 0 2px 6px #0e162292, 0 1px #c2d8ec52;
 }
 ${ps5Hero} .ac-native-hero-art {
   border: 1px solid #b2cced; border-radius: .34em; box-sizing: border-box;
   box-shadow: 0 0 0 1px #162134, 0 2px 5px #0c1523a8;
 }
-${ps5Hero} .ac-native-hero-title { font-weight: 720; text-shadow: 0 1px #0d1624; }
+${ps5Hero} .ac-native-hero-title { font-weight: 560; letter-spacing: -.012em; text-shadow: 0 1px 4px #010410; }
 ${ps5Hero} .ac-native-hero-progress > span { color: #e5f0ff; }
 ${ps5Hero} .ac-native-hero-progress > :is(progress, .ac-native-hero-progress-track) {
-  block-size: .41em; border-radius: .24em;
-  box-shadow: inset 0 1px 3px #0a101d, 0 1px #b4cfed78, 0 0 .24em #77b5f744;
+  block-size: .46em; border-radius: 1em;
+  box-shadow: inset 0 1px 3px #0a101d, 0 1px #b4cfed78, 0 0 .24em #409aff88;
 }
 ${ps5Hero} ${trophySetControls} {
   color: #f2f7ff; border: 1px solid #98b3d2a6; border-radius: .33em;
-  background: linear-gradient(156deg, #292f3f, #1c222f); box-shadow: inset 0 1px #dcecff50;
+  background: linear-gradient(156deg, #323949, #101623); box-shadow: inset 0 1px #dcecff50;
 }
 ${ps5Hero} .ac-native-hero-set-name > strong { flex: 1 1 10em; min-width: min(100%, 8em); }
 ${ps5Hero} ${trophySetControls}:is(.gpfocus, [data-focused="true"], :focus-visible) {
-  background: linear-gradient(157deg, #273b5b, #15233a);
+  background: linear-gradient(157deg, #275899, #122d55);
   outline: 2px solid var(--ac-ps5-focus); outline-offset: -2px;
   box-shadow: inset 0 1px #f4faff, 0 0 7px #70aefa8c;
 }
 ${ps5Hero} .ac-native-hero-latest {
   box-sizing: border-box; flex: 0 1 32%; padding: .34em .5em;
   border: 1px solid #a3bdd79c; border-radius: .34em;
-  background: linear-gradient(148deg, #303d51, #1f2c40 74%, #253755); box-shadow: inset 0 1px #e0efff3d;
+  background: linear-gradient(148deg, #394963ab, #121d33d4 74%, #163b72dd); box-shadow: inset 0 1px #e0efff3d;
+}
+${ps5Hero} .ac-playstation-hero-grades > li {
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px #010515;
+}
+${ps5Hero} .ac-playstation-hero-grades img {
+  filter: drop-shadow(0 1px 2px #0009);
+}
+${ps5Hero} .ac-playstation-hero-grades > [data-platinum-earned] {
+  color: #0c1831;
+  text-shadow: none;
+  border-radius: 1em;
+  background: linear-gradient(116deg, #c2d5ff, #f8fcff 32%, #c6f7ff 55%, #dcd7ff 83%, #fff);
+  box-shadow: inset 0 0 0 1px #fff, 0 0 .65em #82caff85;
+}
+${ps5Hero}:has(.ac-playstation-hero-grades > [data-platinum-earned]) {
+  --ac-hero-edge: #d3efff;
+  --ac-hero-fill: linear-gradient(110deg, #7aafff, #cefcff 39%, #fff 60%, #c6baff 89%, #adf8ff);
 }
 ${ps5Hero} .ac-native-hero-latest-content { min-width: 0; }
 ${ps5Hero} .ac-native-hero-latest-content img { flex: none; border-radius: .17em; }

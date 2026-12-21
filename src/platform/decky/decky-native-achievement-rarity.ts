@@ -143,10 +143,10 @@ ${theme("ps4")} {
   --ac-rarity-reflection: linear-gradient(124deg, #92ccff32 17%, transparent 18% 70%, #348eff29 71% 89%, transparent 90%);
 }
 ${theme("ps5")} {
-  --ac-rarity-accent: #e2edf8;
-  --ac-rarity-radius: 8px;
-  --ac-rarity-surface: linear-gradient(160deg, #2c3444, #202532 52%, #151b26);
-  --ac-rarity-reflection: linear-gradient(112deg, #eef6ff24, transparent 45%);
+  --ac-rarity-accent: #f4f9ff;
+  --ac-rarity-radius: 1rem;
+  --ac-rarity-surface: linear-gradient(160deg, #354159, #151e32 52%, #0e1422);
+  --ac-rarity-reflection: linear-gradient(112deg, #eef6ff36, transparent 45%);
 }
 ${theme("n64")} {
   --ac-rarity-accent: #e0e1dc;
