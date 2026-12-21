@@ -242,8 +242,8 @@ ${ps3} {
     radial-gradient(ellipse 51% 9% at 36% 0%, #f0f6ffad, transparent);
 }
 ${xboxNetwork} {
-  --ac-native-achievement-control-focus: #a0efab;
-  --ac-native-achievement-control-fill: #23372a;
+  --ac-native-achievement-control-focus: #b3ffbe;
+  --ac-native-achievement-control-fill: #095230;
 }
 ${themedControls} [role="combobox"][tabindex]:is(.gpfocus, :focus-visible, [aria-expanded="true"]),
 ${themedSearch}:is(.gpfocus, :focus) {

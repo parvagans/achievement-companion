@@ -47,6 +47,8 @@ test("Graphite Green separates Xbox progress from Gamerscore and toggles indepen
       projection: value, layout, host: { title: "Test game", pane: {}, portrait: false, artwork },
     }));
     const hero = renderHero();
+    assert.match(hero, /stroke-dasharray="92\.31 100"/u);
+    assert.doesNotMatch(renderHero(undefined, { ...projection, gamerscore: { earned: 0, total: 0 } }), /ac-xbox-score-ring/u);
     assert.match(hero, new RegExp(`data-layout="${layout}"`, "u"));
     assert.match(hero, /value="3" max="7"><\/progress><span>42\.9%/u);
     assert.match(hero, /<strong>1,200 G<\/strong><span>\/ 1,300 G<\/span>/u);

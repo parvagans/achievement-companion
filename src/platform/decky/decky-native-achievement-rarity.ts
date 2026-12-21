@@ -218,9 +218,9 @@ ${theme("blades")} {
   --ac-rarity-icon-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 28'%3E%3Cpath fill-rule='evenodd' d='M4 8Q6 1 12 2Q20 4 28 2Q34 1 36 8C43 29 37 31 30 21Q28 18 25 19H15Q12 18 10 21C3 31 -3 29 4 8ZM7 9a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M13 12h2v-2h2v2h2v2h-2v2h-2v-2h-2ZM21 14a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M29 6h2v2h-2ZM26 9h2v2h-2ZM32 9h2v2h-2ZM29 12h2v2h-2Z'/%3E%3C/svg%3E");
 }
 ${theme("xbox-network")} {
-  --ac-rarity-accent: #c8f6c0;
+  --ac-rarity-accent: #a4ffb4;
   --ac-rarity-radius: 5px;
-  --ac-rarity-surface: linear-gradient(142deg, #263a36, #152222 47%, #192d24);
+  --ac-rarity-surface: linear-gradient(142deg, #174532, #07231b 47%, #092e24);
   --ac-rarity-reflection: linear-gradient(104deg, #71e89535 12%, transparent 56%);
 }
 ${theme("gog")} {
