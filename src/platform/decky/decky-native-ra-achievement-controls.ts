@@ -79,13 +79,13 @@ export const NATIVE_RA_FILTER_FOCUS_CSS = `
 export const NATIVE_RA_ACHIEVEMENT_CONTROLS_CSS = `
 ${n64Page} [${raAchievementControls.toolbar}], ${n64Option} {
   --ac-ra-control-face: linear-gradient(#373b3f, #2b2e31 72%, #282b2e);
-  --ac-ra-control-edge: #5e6367;
+  --ac-ra-control-edge: #828b95;
   --ac-ra-control-focus: #8dbaff;
   --ac-ra-control-focus-fill: #2d4363;
   --ac-ra-control-accent: #83d78e;
   --ac-ra-control-on: linear-gradient(#78c989, #4c9f61);
   --ac-ra-control-selected: #344c3b;
-  --ac-ra-control-panel: #282b2e;
+  --ac-ra-control-panel: linear-gradient(175deg, #373c43, #24282e 75%);
   --ac-ra-control-well: #191b1d;
   --ac-ra-control-option: #282c30;
 }

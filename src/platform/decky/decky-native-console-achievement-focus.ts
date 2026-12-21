@@ -76,17 +76,17 @@ ${theme("n64")} {
   --ac-row-glass: #282d3c;
   --ac-row-surface:
     linear-gradient(139deg, transparent 77%, #45659a37 77.15%, #3e50774a 87%, #70768d22 87.15%, transparent 96%),
-    linear-gradient(179deg, #4d6084, #343d52 22%, #292d3b 65%, #232634);
+    linear-gradient(179deg, #436ca3, #314d77 22%, #273b58 65%, #1e2f49);
   --ac-row-edge:
-    inset 0 0 0 1px #78a5ef,
-    inset 0 5px 0 -3px #a8c9ff,
-    inset 0 -5px 0 -3px #253d72;
+    inset 0 0 0 2px #a9d4ff,
+    inset 0 5px 6px -4px #effaff,
+    inset 0 -6px 7px -5px #509fff;
   --ac-row-reflection: linear-gradient(100deg, #a9cbff29, transparent 50%);
 }
 ${theme("n64")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #292a33bd; }
 ${focusSelector(theme("n64"))}::before {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
-  right: 12px; bottom: 6px; width: 43px; height: 10px;
+  right: 14px; bottom: 5px; width: 36px; height: 8px;
   background: linear-gradient(90deg, #da9d39, #f8d36e 63%, #b98636);
   clip-path: polygon(0 100%, 14% 14%, 28% 100%, 36% 100%, 50% 14%, 64% 100%, 72% 100%, 86% 14%, 100% 100%);
 }
