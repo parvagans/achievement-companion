@@ -122,9 +122,11 @@ ${theme("ps2")} {
     radial-gradient(ellipse at center, transparent 39%, currentColor 47% 54%, transparent 63%);
 }
 ${theme("ps3")} {
-  --ac-rarity-accent: #d3ecff;
+  --ac-rarity-accent: #dbf7ff;
+  --ac-rare-ink: #ffdf91;
+  --ac-rarity-shadow: inset 0 1px #fff4, inset 0 -1px #70dcff66;
   --ac-rarity-radius: 999px;
-  --ac-rarity-surface: linear-gradient(147deg, #324d66 4%, #13283f 49%, #182b47);
+  --ac-rarity-surface: linear-gradient(147deg, #366187 4%, #0c2747 49%, #071933 52%, #183f69);
   --ac-rarity-reflection: radial-gradient(ellipse 142% 164% at 15% -63%, transparent 66%, #bedfff5e 68%, #a5c9e921 74%, transparent 77%);
 }
 ${theme("ps4")} {

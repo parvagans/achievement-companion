@@ -141,14 +141,15 @@ ${theme("ps2")} {
     linear-gradient(#0b0c1a, #050509 83%);
 }
 ${theme("ps3")} {
-  --ac-console-header-color: #060e20;
-  --ac-console-backdrop-color: #060e20;
+  --ac-console-header-color: #030c20;
+  --ac-console-backdrop-color: #030c20;
   --ac-console-backdrop-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 700' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='silk' x2='0' y2='1'%3E%3Cstop stop-color='%23b3f1ff' stop-opacity='.33'/%3E%3Cstop offset='.46' stop-color='%2354b8ff' stop-opacity='.12'/%3E%3Cstop offset='1' stop-color='%230d5bcb' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23silk)' d='M0 278C355 70 749 559 1200 223V446C682 543 425 164 0 422Z'/%3E%3Cg fill='none' stroke='%23afeaff' opacity='.29'%3E%3Cpath d='M0 278C355 70 749 559 1200 223'/%3E%3Cpath opacity='.45' d='M0 298C355 66 749 532 1200 205'/%3E%3Cpath opacity='.6' d='M0 314C390 55 785 558 1200 242'/%3E%3C/g%3E%3C/svg%3E"),
     radial-gradient(ellipse 122% 103% at -6% -30%, transparent 88%, #2f4d7528 92%, #6a90be4d 95%, #b4cfe760 96%, transparent 97%),
     radial-gradient(ellipse 132% 113% at -3% -18%, transparent 86%, #122a5950 92%, #75aeff42 96%, transparent 98%),
     radial-gradient(ellipse 113% 82% at 89% 157%, transparent 89%, #245aaf34 91%, #5796eb66 96%, transparent 98%),
-    radial-gradient(ellipse at 91% 18%, #294b6d6b, transparent 62%),
-    linear-gradient(145deg, #040b19, #12253e 57%, #080f24);
+    radial-gradient(ellipse at 91% 18%, #256eaf80, transparent 62%),
+    linear-gradient(145deg, #020818, #0b2952 57%, #030c20);
 }
 ${theme("ps4")} {
   --ac-console-header-color: #081837;

@@ -223,20 +223,20 @@ ${focusSelector(theme("ps2"))}::before {
   mask-image: linear-gradient(180deg, transparent 10%, #0001 36%, #0002 56%, #000c 85%, #000 100%);
 }
 ${ps3} {
-  --ac-native-achievement-control-focus: #d2e8ff;
-  --ac-native-achievement-control-fill: #233b55;
-  --ac-row-radius: 8px;
+  --ac-native-achievement-control-focus: #edfcff;
+  --ac-native-achievement-control-fill: #154674;
+  --ac-row-radius: 6px;
   --ac-row-glass: #111e30;
   --ac-row-soft: #c9d8e8;
   --ac-row-scrim: #07111e66;
   --ac-row-text-shadow: #07111ecc;
   --ac-row-surface:
-    radial-gradient(ellipse 117% 148% at 12% 175%, transparent 83%, #6588ac12 85%, #809ebc44 88%, #d5e1ee68 89%, #6588ac33 91%, transparent 97%),
+    radial-gradient(ellipse 117% 148% at 12% 175%, transparent 83%, #6588ac12 85%, #809ebc44 88%, #bcedff91 89%, #6588ac33 91%, transparent 97%),
     radial-gradient(ellipse 99% 165% at 75% -85%, transparent 79%, #6d8aa733 84%, #d5e1ee3d 85%, #6588ac22 89%, transparent 96%),
-    linear-gradient(180deg, #304660, #233b55 23%, #172b42 70%, #142438);
+    linear-gradient(180deg, #397fb2, #185382 23%, #0c345f 70%, #112c52);
   --ac-row-edge:
-    inset 0 0 0 1px #d2e8ff,
-    inset 0 5px 10px -8px #f0f6ffcf;
+    inset 0 0 0 1px #edfcff,
+    inset 0 2px 6px -2px #c5f8ff, inset 0 -2px 6px -2px #76dfff;
   --ac-row-reflection:
     radial-gradient(ellipse 115% 131% at 28% 202%, transparent 89%, #a5c1dc38 93%, #d5e1ee55 94%, transparent 97%),
     radial-gradient(ellipse 51% 9% at 36% 0%, #f0f6ffad, transparent);
