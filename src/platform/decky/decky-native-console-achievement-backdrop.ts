@@ -232,11 +232,12 @@ ${theme("gamecube")} {
     linear-gradient(145deg, #241944, #151136 62%, #090820);
 }
 ${theme("nes")} {
-  --ac-console-header-color: #222123;
-  --ac-console-backdrop-color: #19191b;
+  --ac-console-header-color: #191a1c;
+  --ac-console-backdrop-color: #101113;
   --ac-console-backdrop-image:
-    radial-gradient(ellipse at 87% 1%, #752f3338, transparent 53%),
-    linear-gradient(174deg, transparent 48%, #e6ddd028 48.15%, #0c0c0f5c 48.4% 56%, transparent 56.15%),
-    linear-gradient(155deg, #363537, #232225 52%, #171719);
+    radial-gradient(ellipse at 87% 1%, #b52b2733, transparent 53%),
+    linear-gradient(90deg, transparent 78%, #07070966 78% 89%, #fbfaf522 89% 89.2%, transparent 89.2%),
+    linear-gradient(180deg, transparent 34%, #efeee623 34.2%, #06060866 34.5% 39%, transparent 39.2%),
+    linear-gradient(155deg, #37383a, #212225 52%, #101113);
 }
 `;

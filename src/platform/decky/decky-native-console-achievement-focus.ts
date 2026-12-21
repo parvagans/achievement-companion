@@ -92,20 +92,20 @@ ${focusSelector(theme("n64"))}::before {
 ${theme("nes")} {
   --ac-row-radius: 3px;
   --ac-row-glass: #282729;
-  --ac-row-surface: linear-gradient(180deg, #4a4647, #383436 21%, #29272a 82%, #211f21);
+  --ac-row-surface: linear-gradient(180deg, #8f3433, #652227 21%, #42171b 82%, #341619);
   --ac-row-edge:
-    inset 0 0 0 1px #ff8e86,
+    inset 0 0 0 2px #fff1d9, inset 6px 0 #ff4338,
     inset 0 5px 8px -7px #f7ded4,
     inset 0 -3px #1a1819a6;
   --ac-row-reflection:
     linear-gradient(102deg, #ecdfd715, transparent 48%),
     repeating-linear-gradient(90deg, #09080a44 0 2px, #dbcec019 2px 3px, transparent 3px 6px) right 6px top / 36px 28% no-repeat;
 }
-${theme("nes")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #272628d6; }
+${theme("nes")} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #1c1d20c9; }
 ${focusSelector(theme("nes"))}::before {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
-  right: 12px; bottom: 7px; width: 7px; height: 4px; border-radius: 1px;
-  background: #ff4245; box-shadow: 0 0 4px #ff424580;
+  right: 12px; bottom: 7px; width: 5px; height: 5px; border-radius: 50%;
+  background: #ff4245; box-shadow: -8px 0 #ff4245, 0 0 4px #ff424580;
 }
 ${theme("snes")} {
   --ac-row-radius: 6px;
