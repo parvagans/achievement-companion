@@ -275,9 +275,9 @@ ${ps5} {
 }
 ${ps5} ${row}:not([${NATIVE_CONSOLE_FOCUSED_ROW}]) { background-color: #1a1e279e; }
 ${ps4} {
-  --ac-native-achievement-control-focus: #a8e1ff;
-  --ac-native-achievement-control-fill: #174e97;
-  --ac-row-radius: 5px;
+  --ac-native-achievement-control-focus: #f0fbff;
+  --ac-native-achievement-control-fill: #0056b9;
+  --ac-row-radius: 3px;
   --ac-row-glass: #102954;
   --ac-row-soft: #d8ebff;
   --ac-row-scrim: #05173ab0;
@@ -286,9 +286,9 @@ ${ps4} {
     linear-gradient(128deg, transparent 59%, #4aa6ff20 59.15%, #2f85e966 74%, #92d3ff7d 74.2%, #104a9850 74.5%, transparent 89%),
     linear-gradient(153deg, transparent 62%, #1764c034 62.1%, #46a9ff40 82%, #46a9ff0e 82.3%),
     radial-gradient(ellipse at 83% -52%, #399bf47d, transparent 72%),
-    linear-gradient(112deg, #123b78, #102954 49%, #155bac);
+    linear-gradient(112deg, #0156b6, #063788 49%, #006acc);
   --ac-row-edge:
-    inset 0 0 0 1px #a8e1ff,
+    inset 0 0 0 2px #f0fbff, inset 0 0 10px #50ceff77,
     inset 0 6px 10px -9px #e1f3ff;
   --ac-row-reflection:
     linear-gradient(129deg, transparent 61%, #9edbff35 61.2%, #46a9ff00 63.4%, transparent 67%),

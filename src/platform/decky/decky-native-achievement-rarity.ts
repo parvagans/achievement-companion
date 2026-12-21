@@ -137,9 +137,9 @@ ${theme("ps3")} {
   --ac-rarity-reflection: radial-gradient(ellipse 142% 164% at 15% -63%, transparent 66%, #bedfff5e 68%, #a5c9e921 74%, transparent 77%);
 }
 ${theme("ps4")} {
-  --ac-rarity-accent: #addaff;
-  --ac-rarity-radius: 5px;
-  --ac-rarity-surface: linear-gradient(155deg, #265497, #10275c 53%, #113265);
+  --ac-rarity-accent: #d9f9ff;
+  --ac-rarity-radius: 3px;
+  --ac-rarity-surface: linear-gradient(155deg, #065dbc, #032d80 53%, #021b54);
   --ac-rarity-reflection: linear-gradient(124deg, #92ccff32 17%, transparent 18% 70%, #348eff29 71% 89%, transparent 90%);
 }
 ${theme("ps5")} {
