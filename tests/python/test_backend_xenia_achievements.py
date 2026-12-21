@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import base64
+import os
+import runpy
 import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import _test_support  # noqa: F401
 from backend import xenia_achievements
@@ -197,11 +199,28 @@ class XeniaBackendTests(unittest.TestCase):
     self.assertNotIn(PROFILE_A, str(result))
     self.assertNotIn(PROFILE_B, str(result))
 
+  def test_log_accepts_distinct_handle_ctime_but_rejects_changes(self) -> None:
+    reader = runpy.run_path(str(Path(__file__).resolve().parents[2] / "bin/ac-xenia"))["_logged_profile_names"]
+    log = self.root / "xenia.log"
+    log.write_text(f"i> 00000001 Loaded Player (GUID: {PROFILE_A}) to slot 0\n", encoding="ascii")
+    info = log.lstat()
+    handle = Mock(wraps=info, st_dev=info.st_dev, st_ino=info.st_ino, st_size=info.st_size,
+                  st_mode=info.st_mode, st_mtime_ns=info.st_mtime_ns, st_ctime_ns=info.st_ctime_ns + 1)
+    with patch.object(os, "fstat", return_value=handle):
+      self.assertEqual(reader(log, self.home), {PROFILE_A: "Player"})
+    with patch.object(os, "fstat", side_effect=[handle, info]):
+      self.assertEqual(reader(log, self.home), {})
+
   def test_profile_summary_ignores_a_log_redirected_outside_the_installation(self) -> None:
     self._progress(PROFILE_A, TITLE_A, earned=1)
     other_log = self.home / "other.log"
     other_log.write_text(f"i> 00000001 Loaded Other Player (GUID: {PROFILE_A}) to slot 0\n", encoding="utf-8")
-    (self.root / "xenia.log").symlink_to(other_log)
+    try:
+      (self.root / "xenia.log").symlink_to(other_log)
+    except OSError as error:
+      if getattr(error, "winerror", None) != 1314:
+        raise
+      self.skipTest("Windows does not grant this account symbolic link privileges.")
     result = self._profile_summary()
     self.assertEqual(result["status"], "ready")
     self.assertNotIn("name", result["profiles"][0])

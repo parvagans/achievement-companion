@@ -813,3 +813,17 @@ test("PlayStation styles default on and share the native switch within each cons
   f.render({ appId: 12 });
   assert.match(f.markup(), /PS3 style<\/span><button role="switch" aria-checked="false"/u);
 });
+
+test("pin editor survives an empty list and keeps independent system choices", () => {
+  for (const overlay of [false, true]) {
+    const f = fixture({ overlay, consoleStats: true });
+    f.externalPin(undefined);
+    const set = (value: boolean) => (f.render()["setShowPinning"] as (next: boolean) => void)(value);
+    (f.render({ appId: 17 })["setShowPinning"] as (next: boolean) => void)(false);
+    set(true);
+    assert.equal(f.render()["showPinning"], true);
+    assert.equal(f.render({ appId: 17 })["showPinning"], false);
+    set(false);
+    assert.equal(f.render()["showPinning"], false);
+  }
+});

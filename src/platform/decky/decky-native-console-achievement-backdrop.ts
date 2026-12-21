@@ -7,12 +7,30 @@ const headerClearance = "--ac-console-library-header-clearance";
 export type ConsoleAchievementStyle = "ps1" | "ps2" | "ps3" | "ps4" | "ps5" | "blades" | "n64" | "nes" | "snes" | "gba" | "gb" | "psp" | "nds" | "genesis" | "dreamcast" | "gbc" | "gamecube" | "wii" | "xbox-network" | "gog" | "steam";
 const owners = new WeakMap<Element, HTMLElement>();
 
+// Artwork and hero effects mount together. Reuse the scroll parent during
+// this commit only, before Steam can replace its layout on the next turn.
+const mountingPanes = new WeakSet<HTMLElement>();
 export function findNativeConsoleAchievementPane(anchor: HTMLElement): HTMLElement | undefined {
   const { body, defaultView } = anchor.ownerDocument;
   if (defaultView === null || !anchor.isConnected) return undefined;
+  for (let parent = anchor.parentElement; parent && parent !== body; parent = parent.parentElement) {
+    if (mountingPanes.has(parent)) return parent;
+    // Steam's achievement column declares its scrolling and icon sizing
+    // inline. Reading those declarations avoids forcing style resolution
+    // while the list mounts. Other layouts still use the computed fallback.
+    const style = parent.style;
+    if (style?.getPropertyValue?.("--overflow").trim() === "auto"
+      && style.getPropertyValue("--direction").trim() === "column"
+      && style.getPropertyValue("--icon-size").trim()) return parent;
+  }
   for (let pane = anchor.parentElement; pane !== null && pane !== body; pane = pane.parentElement) {
     const { overflowY } = defaultView.getComputedStyle(pane);
-    if (overflowY === "auto" || overflowY === "scroll") return pane;
+    if (overflowY === "auto" || overflowY === "scroll") {
+      const match = pane;
+      mountingPanes.add(match);
+      queueMicrotask(() => mountingPanes.delete(match));
+      return match;
+    }
   }
   return undefined;
 }
@@ -27,38 +45,55 @@ export function attachNativeConsoleAchievementPage(anchor: HTMLElement, platform
     const frame = overlayScope === undefined && candidate?.matches('#Main [style*="--gamepad-page-content-max-width:"]')
       ? candidate : undefined;
     const previousLayer = frame === undefined ? null : scope.parentElement?.previousElementSibling;
-    const nativeBackdrop = previousLayer != null && previousLayer === frame?.firstElementChild
-      && defaultView.getComputedStyle(previousLayer).position === "absolute" ? previousLayer : undefined;
+    let nativeBackdrop: Element | undefined;
     let stopMeasuring: (() => void) | undefined;
     if (frame !== undefined) {
       owners.set(frame, anchor);
       const steamUi = frame.closest(".BasicUI");
-      if (steamUi !== null) {
-        // The current library frame can already start below Steam's header.
-        const measure = () => {
-          if (owners.get(frame) !== anchor) return;
-          const height = defaultView.getComputedStyle(frame).getPropertyValue("--basicui-header-height").trim();
-          if (!/^\d+(?:\.\d+)?px$/u.test(height)) {
-            frame.style.removeProperty(headerClearance);
-            return;
-          }
-          const top = frame.getBoundingClientRect().top - steamUi.getBoundingClientRect().top;
-          const value = `${Math.max(0, Number.parseFloat(height) - Math.max(0, top))}px`;
-          if (frame.style.getPropertyValue(headerClearance) !== value) frame.style.setProperty(headerClearance, value);
-        };
-        // Read Steam's native geometry before AC's markers invalidate layout.
-        measure();
-        defaultView.addEventListener("resize", measure);
-        stopMeasuring = () => defaultView.removeEventListener("resize", measure);
-      }
+      const measure = () => {
+        if (owners.get(frame) !== anchor || !anchor.isConnected) return;
+        if (steamUi === null) return;
+        const height = defaultView.getComputedStyle(frame).getPropertyValue("--basicui-header-height").trim();
+        if (!/^\d+(?:\.\d+)?px$/u.test(height)) {
+          frame.style.removeProperty(headerClearance);
+          return;
+        }
+        // The route slides into view. Its transformed bounds include that
+        // temporary displacement, while layout offsets keep the final inset.
+        let top = 0;
+        let node: Element | null = frame;
+        while (node instanceof defaultView.HTMLElement && node !== steamUi) {
+          top += node.offsetTop;
+          node = node.offsetParent;
+        }
+        if (node !== steamUi) top = frame.getBoundingClientRect().top - steamUi.getBoundingClientRect().top;
+        const value = `${Math.max(0, Number.parseFloat(height) - Math.max(0, top))}px`;
+        if (frame.style.getPropertyValue(headerClearance) !== value) frame.style.setProperty(headerClearance, value);
+      };
       frame.setAttribute(frameMarker, platform);
+      // Let Steam finish mounting the rows before reading layout. The CSS
+      // header fallback covers the interval before the first measurement.
+      const initialize = () => {
+        if (owners.get(frame) !== anchor || !anchor.isConnected) return;
+        const backdrop = previousLayer != null && previousLayer === frame.firstElementChild
+          && defaultView.getComputedStyle(previousLayer).position === "absolute" ? previousLayer : undefined;
+        measure();
+        if (backdrop) {
+          nativeBackdrop = backdrop;
+          owners.set(backdrop, anchor);
+          backdrop.setAttribute(nativeBackdropMarker, "");
+        }
+      };
+      const pending = defaultView.requestAnimationFrame?.(initialize);
+      if (pending === undefined) initialize();
+      defaultView.addEventListener?.("resize", measure);
+      stopMeasuring = () => {
+        if (pending !== undefined) defaultView.cancelAnimationFrame(pending);
+        defaultView.removeEventListener?.("resize", measure);
+      };
     }
     owners.set(scope, anchor);
     scope.setAttribute(NATIVE_CONSOLE_ACHIEVEMENT_PAGE, platform);
-    if (nativeBackdrop !== undefined) {
-      owners.set(nativeBackdrop, anchor);
-      nativeBackdrop.setAttribute(nativeBackdropMarker, "");
-    }
     if (overlayScope !== undefined) scope.setAttribute(NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY, "");
     else scope.removeAttribute(NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY);
     return () => {

@@ -4,6 +4,7 @@ import { findNativeConsoleAchievementPane } from "./decky-native-console-achieve
 import { findNativeOverlayAchievementPane, NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS } from "./decky-native-achievement-hero-host";
 import { nativeAchievementId } from "./decky-native-achievement-jump";
 import { readNativeRowNavigationNode } from "./decky-native-achievement-navigation-node";
+import { readLibraryOption } from "./decky-native-achievement-global-stats";
 import { nativeHiddenRowPresentation } from "./decky-native-hidden-achievement-data";
 import type { createSteamAchievementQueryProjection } from "./decky-native-steam-achievement-queries";
 import type { NativeSteamAchievements } from "./decky-native-steam-achievement-types";
@@ -13,9 +14,10 @@ import { nativeSteamText as t } from "./native-localization";
 const rowSelector = "[data-tableindex]";
 type ActionProperties = { readonly actionDescriptionMap?: Readonly<Record<number, { readonly value: string }>> };
 
-export function NativeHiddenAchievementsToggle({ appId, viewer, overlay = false, readModel, subscribe, projection }: {
+export function NativeHiddenAchievementsToggle({ appId, viewer, system, overlay = false, readModel, subscribe, projection }: {
   readonly appId: number;
   readonly viewer: string;
+  readonly system?: string | undefined;
   readonly overlay?: boolean;
   readonly readModel: () => NativeSteamAchievements | undefined;
   readonly subscribe: (listener: () => void) => () => void;
@@ -23,7 +25,7 @@ export function NativeHiddenAchievementsToggle({ appId, viewer, overlay = false,
 }): JSX.Element | null {
   const model = useSyncExternalStore(subscribe, readModel, readModel);
   const anchor = useRef<HTMLDivElement>(null);
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(() => !!system && readLibraryOption(viewer, "hidden:" + system));
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set());
   const hint = t("revealHiddenAchievement");
   const rows = useMemo(() => nativeHiddenRowPresentation(model, all, revealed, hint), [model, all, revealed, hint]);

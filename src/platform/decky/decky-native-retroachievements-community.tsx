@@ -1,6 +1,6 @@
 import { nativeSteamText as t, formatNativeSteamDate, nativeSteamPlayerCount, readNativeSteamLocale } from "./native-localization";
 import { Focusable, GamepadButton, type GamepadEvent } from "@decky/ui";
-import { useRef, useState, type CSSProperties, type ElementType, type ReactNode, type Ref } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ElementType, type ReactNode, type Ref } from "react";
 import type { GameCommunityMaster } from "@core/domain";
 import { DeckyGameStatusIcon } from "./decky-game-status-icon";
 import type { NativeRetroAchievementsCommunityModels, NativeRetroAchievementsCommunityRow } from "./decky-native-retroachievements-community-model";
@@ -36,11 +36,47 @@ const palette = {
   focusedText: "#23262e",
 } as const;
 
-const COMMUNITY_PANEL_BODY_HEIGHT = 266;
+const COMMUNITY_PANEL_BODY_HEIGHT = "min(var(--ac-community-height, 266px), var(--ac-stats-max, 330px))";
+
+function useCommunityHeight(active: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const grid = ref.current;
+    const pane = grid?.closest<HTMLElement>('[role="tabpanel"]');
+    const owner = pane?.ownerDocument.defaultView;
+    if (!active || !grid || !pane || !owner) return;
+    const update = () => {
+      const bottom = parseFloat(owner.getComputedStyle(pane).paddingBottom) || 0;
+      const available = pane.clientHeight - bottom - (grid.getBoundingClientRect().top
+        - pane.getBoundingClientRect().top + pane.scrollTop) - 50 - 14;
+      grid.style.setProperty("--ac-community-height", Math.max(266, Math.floor(available)) + "px");
+    };
+    const observer = new owner.ResizeObserver(update);
+    observer.observe(pane);
+    observer.observe(grid);
+    owner.addEventListener("resize", update);
+    update();
+    return () => { observer.disconnect(); owner.removeEventListener("resize", update); };
+  }, [active]);
+  return ref;
+}
 const LATEST_MASTER_ROW_CLASS = "achievement-companion-native-community-master-row";
 const LATEST_MASTER_META_CLASS = "achievement-companion-native-community-master-row__meta";
 const COMMUNITY_MODE_BUTTON_CLASS = "achievement-companion-native-community-mode-button";
 const LATEST_MASTER_FOCUS_STYLES = `
+[data-achievement-companion-native-community] {
+  --ac-stats-max: clamp(266px, 42vh, 328px);
+  max-width: 1060px;
+  margin-inline: auto !important;
+  padding-bottom: 12px;
+}
+[data-ac-library-layout="expanded"] [data-achievement-companion-native-community] {
+  --ac-stats-max: clamp(296px, 46vh, 400px);
+  max-width: 1240px;
+}
+[data-ac-library-layout="expanded"] [data-ac-stats-grid] { gap: 28px !important; }
+[data-ac-stats-grid] { box-sizing: border-box; }
+
 [data-achievement-companion-native-community="true"] .${COMMUNITY_MODE_BUTTON_CLASS}.Panel.Focusable {
   transform: none !important;
   transition: background 100ms ease, color 100ms ease, box-shadow 100ms ease;
@@ -299,6 +335,7 @@ export function DeckyNativeRetroAchievementsCommunity({
       focusLatestMaster(event, index + 1);
     }
   };
+  const grid = useCommunityHeight(model !== undefined || hasLatestMasters);
   if (model === undefined && !hasLatestMasters) return <></>;
   return (
     <Section
@@ -307,9 +344,9 @@ export function DeckyNativeRetroAchievementsCommunity({
     >
       <Body>
         <style>{LATEST_MASTER_FOCUS_STYLES}</style>
-        <div
+        <div ref={grid} data-ac-stats-grid=""
           style={{
-            width: "min(1060px, 100%)",
+            width: "100%",
             margin: 0,
             paddingTop: 12,
             display: "grid",

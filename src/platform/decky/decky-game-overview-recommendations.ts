@@ -19,6 +19,8 @@ export interface GameOverviewSuggestion {
 }
 
 export interface GameOverviewSuggestionOptions {
+  readonly browseAll?: boolean;
+  readonly pinnedAchievements?: readonly PinnedAchievement[];
   readonly pinnedAchievement?: PinnedAchievement | undefined;
   readonly steamPinIds?: readonly string[] | undefined;
   /** Use the same achievement-mode projection as the full Achievements browser. */
@@ -101,7 +103,7 @@ export function getUnfinishedSteamPinRows(snapshot: GameDetailSnapshot, steamPin
 }
 
 export function selectGameOverviewSuggestions({
-  snapshot: sourceSnapshot, steamHunters, hiddenAchievementIds = [], goal = "master", achievementMode = "both", limit = 3, pinnedAchievement, steamPinIds = [],
+  snapshot: sourceSnapshot, steamHunters, hiddenAchievementIds = [], goal = "master", achievementMode = "both", limit = 3, browseAll = false, pinnedAchievements, pinnedAchievement, steamPinIds = [],
 }: GameOverviewSuggestionOptions): readonly GameOverviewSuggestion[] {
   const achievements = projectRetroAchievementsAchievements(sourceSnapshot, achievementMode);
   const snapshot = achievements === sourceSnapshot.achievements ? sourceSnapshot : { ...sourceSnapshot, achievements };
@@ -134,6 +136,19 @@ export function selectGameOverviewSuggestions({
       ...(isRetro && achievement.classification === "missable" ? { warning: "Missable — check your current save" } : {}),
     };
   };
+  // Native Up Next displays every unfinished pin. Keep the single QAM
+  // recommendation and Steam's own pin selection independent.
+  const nativePins: GameOverviewSuggestion[] = [];
+  if (isRetro && pinnedAchievements?.length) {
+    const rows = new Map(sourceSnapshot.achievements.map(row => [row.achievementId, row]));
+    for (const pin of pinnedAchievements) {
+      const row = rows.get(pin.achievementId);
+      if (!row || row.gameId !== snapshot.game.gameId || row.providerId !== snapshot.game.providerId
+        || seen.has(pin.achievementId) || isPinnedAchievementComplete(sourceSnapshot, pin)) continue;
+      seen.add(pin.achievementId);
+      nativePins.push({ ...describe(row), pinned: true });
+    }
+  }
   const explicitRow = pinnedAchievement === undefined || isPinnedAchievementComplete(sourceSnapshot, pinnedAchievement) ? undefined
     : sourceSnapshot.achievements.find((achievement) => achievement.achievementId === pinnedAchievement.achievementId
       && achievement.providerId === snapshot.game.providerId && achievement.gameId === snapshot.game.gameId);
@@ -141,11 +156,11 @@ export function selectGameOverviewSuggestions({
   const onlyPin = unfinishedSteamPins.length === 1 ? unfinishedSteamPins[0] : undefined;
   const automaticRow = onlyPin !== undefined && !hidden.has(onlyPin.achievementId) ? onlyPin : undefined;
   const pinnedRow = explicitRow ?? automaticRow;
-  const pinned: readonly GameOverviewSuggestion[] = pinnedRow === undefined ? [] : [{
+  const pinned: readonly GameOverviewSuggestion[] = pinnedRow === undefined ? nativePins : [{
     ...describe(pinnedRow), pinned: true, ...(automaticRow !== undefined ? { automaticSteamTarget: true } : {}),
   }];
-  const count = Number.isFinite(limit) ? Math.max(0, Math.min(3, Math.trunc(limit))) : 3;
-  if (isGameOverviewGoalComplete(snapshot, goal, achievementMode)) return pinned.slice(0, count);
+  const count = browseAll ? achievements.length : Math.max(nativePins.length, Number.isFinite(limit) ? Math.max(0, Math.min(3, Math.trunc(limit))) : 3);
+  if (!browseAll && isGameOverviewGoalComplete(snapshot, goal, achievementMode)) return pinned.slice(0, count);
   const candidates = snapshot.achievements.flatMap((achievement, sourceIndex) => {
     if (achievement.isUnlocked || achievement.achievementId === pinnedRow?.achievementId || hidden.has(achievement.achievementId) || seen.has(achievement.achievementId)) return [];
     seen.add(achievement.achievementId);

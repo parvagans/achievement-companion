@@ -1,9 +1,10 @@
 import { nativeSteamText as t, readNativeSteamLocale } from "./native-localization";
+import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 import { createUpNextPinAction } from "./decky-up-next-pin-action";
 import { DeckyUpNextPinIcon } from "./decky-up-next-pin-icon";
 import { useDeckyUpNextSnapshot } from "./decky-up-next-snapshot";
-import { DialogButton, Focusable, type GamepadEvent } from "@decky/ui";
-import { useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
+import { DialogButton, Focusable, GamepadButton, type GamepadEvent } from "@decky/ui";
+import { memo, useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
 import type { NativeRetroAchievementsProjection } from "./decky-native-retroachievements-projection";
 import { useDeckyGameOverviewPreferences } from "./decky-game-overview-preferences";
 import { isGameOverviewGoalComplete, selectGameOverviewSuggestions } from "./decky-game-overview-recommendations";
@@ -11,7 +12,7 @@ import { buildDeckyManageSuggestionsMenuItems, buildRetroAchievementsGoalSetting
 import { DeckyOverviewMenuButton } from "./decky-overview-controls";
 import { openNativeSteamAchievements, readNativeAchievementJumpReturn, restoreNativeAchievementJumpReturn } from "./decky-native-achievement-jump";
 import { DeckyNativeAchievementTypeLabel, getNativeAchievementTypeLabel, getAchievementTypeBadgeDescriptor } from "./decky-achievement-type-badge";
-import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
+import { requestDeckySteamGamepadFocusAfterMount, takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
 import { openDeckyNativePinnedAchievementsModal } from "./decky-pinned-achievements-modal";
 
 export const NATIVE_UP_NEXT_TAB_ID = "AchievementCompanionUpNext";
@@ -45,7 +46,45 @@ const styles = `
 .ac-native-up-next__bar { background:rgba(255,255,255,.14); border-radius:3px; height:5px; margin-bottom:18px; overflow:hidden; }
 .ac-native-up-next__bar-fill { background:#66c0f4; height:100%; }
 .ac-native-up-next__heading { color:#9fb1c0; font-size:15px; font-weight:700; letter-spacing:.07em; margin:0 0 12px; text-transform:uppercase; }
-.ac-native-up-next__grid { display:grid; gap:12px; grid-template-columns:repeat(3,minmax(0,1fr)); }
+.ac-native-up-next__rail { position:relative; padding-inline:22px; }
+.ac-native-up-next__arrow {
+  position:absolute; top:50%; transform:translateY(-50%); display:flex; align-items:center;
+  color:#e0efff; pointer-events:none; filter:drop-shadow(0 1px 2px #0009);
+}
+.ac-native-up-next__arrow[data-direction="left"] { left:-4px; transform:translateY(-50%) rotate(180deg); }
+.ac-native-up-next__arrow[data-direction="right"] { right:-4px; }
+.ac-native-up-next__grid.Panel {
+  display:flex; gap:12px; overflow-x:auto; overflow-y:hidden; scrollbar-width:none;
+  padding:3px 0; width:100%; min-width:0; scroll-behavior:auto;
+}
+.ac-native-up-next { container-type:inline-size; }
+.ac-native-up-next__counter { display:inline-flex; gap:6px; align-items:center; font-variant-numeric:tabular-nums; color:#d5e5fc; font-weight:600; }
+.ac-native-up-next__grid .ac-native-up-next__item.Panel {
+  flex:0 0 calc((100% - 24px) / 3); flex-direction:column; gap:10px;
+  min-height:170px; padding:14px; text-align:left;
+}
+.ac-native-up-next__grid .ac-native-up-next__item.Panel.gpfocus {
+  outline:2px solid #bee1ff; outline-offset:-2px; background:#344c69; color:white;
+}
+.ac-native-up-next__grid .ac-native-up-next__copy { width:100%; }
+.ac-native-up-next__grid .ac-native-up-next__title-row { flex-wrap:wrap; }
+.ac-native-up-next__grid .ac-native-up-next__name { flex-basis:70%; }
+.ac-native-up-next__grid .ac-native-up-next__description { -webkit-line-clamp:3; color:#d3dce6; }
+.ac-native-up-next__toolbar-actions.Panel { margin-top:14px; }
+.ac-native-up-next__toolbar-actions .ac-native-up-next__browse.Panel { margin-top:0; margin-left:auto; }
+[data-ac-library-layout="expanded"] .ac-native-up-next { max-width:1240px; }
+[data-ac-library-layout="expanded"] .ac-native-up-next .ac-native-up-next__item.Panel {
+  min-height:clamp(210px,32vh,308px); gap:16px; padding:20px;
+}
+[data-ac-library-layout="expanded"] .ac-native-up-next__badge { width:88px; height:88px; flex-basis:88px; }
+[data-ac-library-layout="expanded"] .ac-native-up-next__name { font-size:19px; }
+[data-ac-library-layout="expanded"] .ac-native-up-next__description { font-size:16px; -webkit-line-clamp:5; }
+@container (max-width:680px) {
+  .ac-native-up-next__grid .ac-native-up-next__item.Panel { flex-basis:calc((100% - 12px) / 2); }
+}
+@container (max-width:440px) {
+  .ac-native-up-next__grid .ac-native-up-next__item.Panel { flex-basis:100%; }
+}
 .ac-native-up-next__item.Panel { align-items:flex-start; background:rgba(172,178,201,.1); border:1px solid rgba(255,255,255,.12); border-radius:5px; color:#dcdedf; display:flex; gap:12px; min-height:116px; min-width:0; padding:14px; transform:none !important; }
 .ac-native-up-next__item.Panel.gpfocus { background:rgba(172,178,201,.23); border-color:#dcdedf; box-shadow:inset 0 0 0 1px #dcdedf; }
 .ac-native-up-next__badge { background:#232932; border-radius:0; flex:0 0 64px; height:64px; object-fit:contain; width:64px; }
@@ -57,7 +96,7 @@ const styles = `
 .ac-native-up-next__empty { background:rgba(172,178,201,.08); border-radius:5px; color:#a9b1ba; font-size:16px; padding:22px; }
 .ac-native-up-next__browse.Panel { background:rgba(172,178,201,.1); border:1px solid rgba(255,255,255,.12); border-radius:4px; color:#dcdedf; display:inline-flex; font-size:15px; margin-top:18px; padding:10px 16px; transform:none !important; }
 .ac-native-up-next__browse.Panel.gpfocus { background:rgba(172,178,201,.23); border-color:#dcdedf; box-shadow:inset 0 0 0 1px #dcdedf; }
-@media (max-width:900px) { .ac-native-up-next { padding:16px 28px; } .ac-native-up-next__grid { grid-template-columns:1fr; } .ac-native-up-next__item.Panel { min-height:82px; } }
+@media (max-width:900px) { .ac-native-up-next { padding:16px 28px; } .ac-native-up-next__item.Panel { min-height:82px; } }
 `;
 
 export function DeckyNativeUpNext({ projection, resolvePinAppId }: {
@@ -92,23 +131,32 @@ export function DeckyNativeUpNext({ projection, resolvePinAppId }: {
   }, []);
   const preferences = useDeckyGameOverviewPreferences("retroachievements", projection.raGameId);
   const snapshot = useDeckyUpNextSnapshot(projection.detailSnapshot);
-  const completed = snapshot !== undefined && isGameOverviewGoalComplete(snapshot, preferences.retroAchievementsGoal, projection.mode);
-  const suggestions = useMemo(() => snapshot === undefined ? [] : selectGameOverviewSuggestions({
+  const completed = useMemo(() => snapshot !== undefined
+    && isGameOverviewGoalComplete(snapshot, preferences.retroAchievementsGoal, projection.mode),
+  [snapshot, preferences.retroAchievementsGoal, projection.mode]);
+  const ranked = useMemo(() => snapshot === undefined ? [] : selectGameOverviewSuggestions({
     snapshot,
     goal: preferences.retroAchievementsGoal,
     achievementMode: projection.mode,
     hiddenAchievementIds: preferences.hiddenAchievementIds,
-    pinnedAchievement: preferences.pinnedAchievement,
-  }), [snapshot, preferences.retroAchievementsGoal, preferences.hiddenAchievementIds, preferences.pinnedAchievement, projection.mode]);
+    browseAll: true, pinnedAchievements: preferences.pinnedAchievements,
+  }), [snapshot, preferences.retroAchievementsGoal, preferences.hiddenAchievementIds, preferences.pinnedAchievements, projection.mode]);
+  // Keep the focused card in place while the player pins several in a row.
+  const orderKey = [projection.raGameId, projection.mode, preferences.retroAchievementsGoal].join(":");
+  const order = useRef<{ key: string; ids: string[] }>();
+  const suggestions = useMemo(() => {
+    if (order.current?.key !== orderKey) return ranked;
+    const positions = new Map(order.current.ids.map((id, i) => [id, i]));
+    const index = (id: string) => positions.get(id) ?? Infinity;
+    return [...ranked].sort((a,b) => index(a.achievement.achievementId) - index(b.achievement.achievementId));
+  }, [ranked, orderKey]);
+  useLayoutEffect(() => {
+    order.current = { key: orderKey, ids: suggestions.map(s => s.achievement.achievementId) };
+  }, [suggestions, orderKey]);
   const hiddenAchievements = useMemo(() => {
     const hiddenIds = new Set(preferences.hiddenAchievementIds);
     return snapshot?.achievements.filter((achievement) => !achievement.isUnlocked && hiddenIds.has(achievement.achievementId)) ?? [];
   }, [snapshot, preferences.hiddenAchievementIds]);
-  const allSuggestions = useMemo(() => snapshot === undefined ? [] : selectGameOverviewSuggestions({
-    snapshot,
-    goal: preferences.retroAchievementsGoal,
-    achievementMode: projection.mode,
-  }), [snapshot, preferences.retroAchievementsGoal, projection.mode]);
   useLayoutEffect(() => {
     const pendingId = pendingSkipFocusRef.current;
     if (pendingId === undefined) return;
@@ -147,29 +195,108 @@ export function DeckyNativeUpNext({ projection, resolvePinAppId }: {
     if (suggestionRefs.current.get(id)?.matches(".gpfocus")) pendingSkipFocusRef.current = id;
     preferences.togglePinnedAchievement(id, projection.mode);
   };
+  // Keep callbacks current without rendering every offscreen card on each D-pad step.
+  const actions = useRef({ togglePin, skipSuggestion, browseAchievement });
+  useLayoutEffect(() => { actions.current = { togglePin, skipSuggestion, browseAchievement }; });
   const currentSuggestion = suggestions.find(({ achievement }) => achievement.achievementId === lastFocusedSuggestionIdRef.current)
     ?? suggestions[0];
-  const menuActions: DeckyGameOverviewActions = {
-    suggestions,
-    achievementMode: projection.mode,
-    onTogglePin: (id) => preferences.togglePinnedAchievement(id, projection.mode),
-    hiddenSuggestions: hiddenAchievements,
-    onOpenAchievement: browseAchievement,
-    onJumpToAchievement: browseAchievement,
-    onDismissSuggestion: (achievementId) => skipSuggestion(achievementId, false),
-    onRestoreSuggestion: preferences.restoreSuggestion,
-    onRestoreAllSuggestions: preferences.restoreAllSuggestions,
-    onFocusedSuggestionChange: () => undefined,
-  };
+  const selected = currentSuggestion?.achievement.achievementId;
+  const selectedIndex = suggestions.findIndex(item => item.achievement.achievementId === selected);
+  const selectedPin = createUpNextPinAction(currentSuggestion, projection.mode, preferences.canPin ? togglePin : undefined);
+  const goalRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const pane = root?.closest<HTMLElement>('[role="tabpanel"]');
+    const owner = pane?.ownerDocument.defaultView;
+    if (!pane || !owner || !root) return;
+    const tab = pane.ownerDocument.getElementById(pane.getAttribute("aria-labelledby") ?? pane.id.replace(/_Content$/, ""));
+    if (!tab) return;
+    const card = (i: number) => suggestionRefs.current.get(suggestions[i]?.achievement.achievementId ?? "");
+    const current = () => card(Math.max(0, selectedIndex)) ?? goalRef.current;
+    const move = (raw: Event) => {
+      const event = raw as GamepadEvent;
+      const source = event.target as HTMLElement;
+      if (event.defaultPrevented || (!tab.contains(source) && !root.contains(source))
+        || source.closest('[role="menu"],[role="dialog"]')) return;
+      const button = event.detail?.button;
+      const up = button === GamepadButton.DIR_UP;
+      const down = button === GamepadButton.DIR_DOWN;
+      const controls = [goalRef.current, suggestionsMenuRef.current, pinsButtonRef.current, browseRef.current];
+      const control = controls.findIndex(node => node?.contains(source));
+      const id = source.closest<HTMLElement>("[data-ac-native-up-next-id]")?.dataset["acNativeUpNextId"];
+      const i = id ? suggestions.findIndex(item => item.achievement.achievementId === id) : -1;
+      let target: HTMLElement | null | undefined;
+      if (tab.contains(source)) {
+        if (down || button === GamepadButton.OK) target = current();
+      } else if (i >= 0) {
+        if (up) target = tab;
+        else if (down) target = controls[0];
+        else if (button === GamepadButton.DIR_LEFT) target = card(i - 1) ?? card(i);
+        else if (button === GamepadButton.DIR_RIGHT) target = card(i + 1) ?? card(i);
+      } else if (control >= 0) {
+        if (up || down) {
+          // Localized toolbar buttons can wrap on handheld displays.
+          const origin = controls[control]!.getBoundingClientRect();
+          const center = origin.left + origin.width / 2;
+          let distance = Infinity;
+          for (const candidate of controls) {
+            if (!candidate || candidate === controls[control]) continue;
+            const bounds = candidate.getBoundingClientRect();
+            if (up ? bounds.bottom > origin.top : bounds.top < origin.bottom) continue;
+            const delta = Math.abs(bounds.left + bounds.width / 2 - center);
+            if (delta < distance) { target = candidate; distance = delta; }
+          }
+          target ??= up ? (suggestions.length ? current() : tab) : controls[control];
+        }
+        if (button === GamepadButton.DIR_LEFT) target = controls[Math.max(0, control - 1)];
+        if (button === GamepadButton.DIR_RIGHT) target = controls[Math.min(controls.length - 1, control + 1)];
+      }
+      if (!target || (!target.contains(source) && !takeDeckySteamGamepadFocus(target))) return;
+      if (target === tab) pane.scrollTop = 0;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    const activate = (raw: Event) => {
+      if ((raw as GamepadEvent).detail?.button === GamepadButton.OK && tab.contains(raw.target as Node)) move(raw);
+    };
+    const parent = pane.ownerDocument;
+    parent.addEventListener("vgp_ondirection", move, true);
+    parent.addEventListener("vgp_onbuttondown", activate, true);
+    return () => {
+      parent.removeEventListener("vgp_ondirection", move, true);
+      parent.removeEventListener("vgp_onbuttondown", activate, true);
+    };
+  }, [suggestions, selectedIndex]);
   const locale = readNativeSteamLocale();
   const goal = preferences.retroAchievementsGoal;
   const goalLabel = locale === "en" ? goal : t(goal === "beat" ? "goalBeat" : "goalMaster", undefined, locale);
-  const manageItems = buildDeckyManageSuggestionsMenuItems(menuActions, "achievements", locale);
-  const suggestionMenuItems: readonly DeckyOverviewMenuItem[] = [
-    { key: "manage", label: t("manageSuggestions", { count: hiddenAchievements.length }), items: manageItems.length > 0 ? manageItems : [{ key: "none", label: t("noSuggestionsToManage") }] },
-    { key: "restore-all", label: t("restoreSuggestions"), tone: "positive", onSelect: preferences.restoreAllSuggestions },
-    ...(currentSuggestion === undefined ? [] : [{ key: "skip", label: t("skipSuggestion"), tone: "destructive" as const, onSelect: () => skipSuggestion(currentSuggestion.achievement.achievementId, false) }]),
-  ];
+  // The menu contains several actions per achievement. Materialize it only
+  // when opened, and keep it stable until the suggestions or selection change.
+  const suggestionMenuItems = useMemo(() => {
+    let cached: readonly DeckyOverviewMenuItem[] | undefined;
+    return () => {
+      if (cached) return cached;
+      const menuActions: DeckyGameOverviewActions = {
+        suggestions,
+        achievementMode: projection.mode,
+        onTogglePin: (id) => preferences.togglePinnedAchievement(id, projection.mode),
+        hiddenSuggestions: hiddenAchievements,
+        onOpenAchievement: browseAchievement,
+        onJumpToAchievement: browseAchievement,
+        onDismissSuggestion: (achievementId) => skipSuggestion(achievementId, false),
+        onRestoreSuggestion: preferences.restoreSuggestion,
+        onRestoreAllSuggestions: preferences.restoreAllSuggestions,
+        onFocusedSuggestionChange: () => undefined,
+      };
+      const manageItems = buildDeckyManageSuggestionsMenuItems(menuActions, "achievements", locale);
+      cached = [
+        { key: "manage", label: t("manageSuggestions", { count: hiddenAchievements.length }), items: manageItems.length > 0 ? manageItems : [{ key: "none", label: t("noSuggestionsToManage") }] },
+        { key: "restore-all", label: t("restoreSuggestions"), tone: "positive", onSelect: preferences.restoreAllSuggestions },
+        ...(currentSuggestion === undefined ? [] : [{ key: "skip", label: t("skipSuggestion"), tone: "destructive" as const, onSelect: () => skipSuggestion(currentSuggestion.achievement.achievementId, false) }]),
+      ];
+      return cached;
+    };
+  }, [suggestions, hiddenAchievements, currentSuggestion, projection.mode, locale, preferences.canPin]);
   const goalMenu = buildRetroAchievementsGoalSettingsMenuItem({
     globalGoal: preferences.globalRetroAchievementsGoal,
     ...(preferences.retroAchievementsGoalOverride !== undefined ? { gameGoalOverride: preferences.retroAchievementsGoalOverride } : {}),
@@ -179,10 +306,32 @@ export function DeckyNativeUpNext({ projection, resolvePinAppId }: {
 
   return <div ref={rootRef} className="ac-native-up-next" data-achievement-companion-native-up-next="true">
     <style>{styles}</style>
-    <div className="ac-native-up-next__toolbar"><h2>{t("upNext")}</h2><Focusable className="ac-native-up-next__toolbar-actions" flow-children="left-right" noFocusRing tabIndex={-1}>
-      <DeckyOverviewMenuButton label={t("goalSettings")} displayLabel={t("goalDisplay", { goal: t(goal === "beat" ? "goalBeat" : "goalMaster") })} items={goalMenu.items ?? []} deckyDialogButton />
+    <div className="ac-native-up-next__toolbar"><h2>{t("upNext")}</h2>{suggestions.length > 0 && <span className="ac-native-up-next__counter">
+      {`${selectedIndex + 1} / ${suggestions.length}`}
+    </span>}</div>
+    <div className="ac-native-up-next__meta">{projection.title} · {t("achievementProgress", { earned: projection.earned, total: projection.total })} · {percent}%</div>
+    <div className="ac-native-up-next__bar"><div className="ac-native-up-next__bar-fill" style={{ width: `${percent}%` }} /></div>
+    <div className="ac-native-up-next__heading">{t(completed ? "goalComplete" : "upNextGoal", { goal: goalLabel })}</div>
+    {suggestions.length > 0 ? <div className="ac-native-up-next__rail">
+      {selectedIndex > 0 && <span className="ac-native-up-next__arrow" data-direction="left" aria-hidden="true">
+        <DeckyQamDesignIcon name="chevron-right" />
+      </span>}
+      <Focusable className="ac-native-up-next__grid" flow-children="left-right" noFocusRing tabIndex={-1}>
+        {suggestions.map(suggestion => <SuggestionCard key={suggestion.achievement.achievementId}
+          suggestion={suggestion} mode={projection.mode} canPin={preferences.canPin}
+          selected={selected === suggestion.achievement.achievementId} focused={focusedSuggestionId === suggestion.achievement.achievementId}
+          actions={actions} suggestionRefs={suggestionRefs} lastFocusedSuggestionIdRef={lastFocusedSuggestionIdRef}
+          setFocusedSuggestionId={setFocusedSuggestionId} locale={locale} />)}
+      </Focusable>
+      {selectedIndex + 1 < suggestions.length && <span className="ac-native-up-next__arrow" data-direction="right" aria-hidden="true">
+        <DeckyQamDesignIcon name="chevron-right" />
+      </span>}
+    </div> : <div className="ac-native-up-next__empty">{completed ? t("goalCompleteMessage", { goal: goalLabel }) : t(projection.total === projection.earned ? "allUnlocked" : hiddenAchievements.length > 0 ? "allHidden" : "noEligibleSuggestions")}</div>}
+    <Focusable className="ac-native-up-next__toolbar-actions" flow-children="left-right" noFocusRing tabIndex={-1}>
+      <DeckyOverviewMenuButton elementRef={element => { goalRef.current = element; }} label={t("goalSettings")} displayLabel={t("goalDisplay", { goal: t(goal === "beat" ? "goalBeat" : "goalMaster") })} items={goalMenu.items ?? []} deckyDialogButton />
       <DeckyOverviewMenuButton label={t("suggestions")} displayLabel={t("suggestionsDisplay")} items={suggestionMenuItems} deckyDialogButton elementRef={(element) => { suggestionsMenuRef.current = element; }} />
-      <DialogButton ref={pinsButtonRef} onOKActionDescription={t("pinnedAchievements")}
+      <DialogButton ref={pinsButtonRef}
+        {...(selectedPin ? { onOptionsActionDescription: t(selectedPin.pinned ? "unpin" : "pin"), onOptionsButton: selectedPin.onOptionsButton } : {})} onOKActionDescription={t("pinnedAchievements")}
         style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, flex: "0 0 auto", width: "auto", height: 40, padding: "0 12px", fontSize: 15, whiteSpace: "nowrap" }}
         onClick={() => {
           const trigger = pinsButtonRef.current;
@@ -199,41 +348,60 @@ export function DeckyNativeUpNext({ projection, resolvePinAppId }: {
         <span aria-hidden="true" style={{ display: "inline-flex" }}><DeckyUpNextPinIcon /></span>
         {t("pinnedAchievements")}
       </DialogButton>
-    </Focusable></div>
-    <div className="ac-native-up-next__meta">{projection.title} · {t("achievementProgress", { earned: projection.earned, total: projection.total })} · {percent}%</div>
-    <div className="ac-native-up-next__bar"><div className="ac-native-up-next__bar-fill" style={{ width: `${percent}%` }} /></div>
-    <div className="ac-native-up-next__heading">{t(completed ? "goalComplete" : "upNextGoal", { goal: goalLabel })}</div>
-    {suggestions.length > 0 ? <div className="ac-native-up-next__grid">
-      {suggestions.map((suggestion) => {
-        const { achievement } = suggestion;
-        const pinAction = createUpNextPinAction(suggestion, projection.mode, preferences.canPin ? togglePin : undefined);
-        return <Focusable key={achievement.achievementId}
-        ref={(element) => { if (element === null) suggestionRefs.current.delete(achievement.achievementId); else suggestionRefs.current.set(achievement.achievementId, element); }}
-        className="ac-native-up-next__item"
-        data-ac-native-up-next-id={achievement.achievementId}
-        role="button"
-        aria-label={[t("showNamedAchievement", { name: achievement.title }), getNativeAchievementTypeLabel(achievement.classification)].filter(Boolean).join(", ")}
-        onOKActionDescription={t("achievements")}
-        {...(focusedSuggestionId === achievement.achievementId ? {
-          ...(pinAction === undefined ? {} : { onOptionsActionDescription: t(pinAction.pinned ? "unpin" : "pin"), onOptionsButton: pinAction.onOptionsButton }),
-          onSecondaryActionDescription: t("skip"),
-          onSecondaryButton: (event: GamepadEvent) => {
-            event.preventDefault();
-            event.stopPropagation();
-            if (!event.detail.is_repeat) skipSuggestion(achievement.achievementId, true);
-          },
-        } : {})}
-        onFocus={() => { lastFocusedSuggestionIdRef.current = achievement.achievementId; setFocusedSuggestionId(achievement.achievementId); }}
-        onGamepadFocus={() => { lastFocusedSuggestionIdRef.current = achievement.achievementId; setFocusedSuggestionId(achievement.achievementId); }}
-        onBlur={() => setFocusedSuggestionId((current) => current === achievement.achievementId ? null : current)}
-        onGamepadBlur={() => setFocusedSuggestionId((current) => current === achievement.achievementId ? null : current)}
-        onActivate={() => browseAchievement(achievement.achievementId)}
-        onClick={() => browseAchievement(achievement.achievementId)}
-      >
-        {achievement.badgeImageUrl ? <img className="ac-native-up-next__badge" src={achievement.badgeImageUrl} alt="" /> : <span className="ac-native-up-next__badge" aria-hidden="true" />}
-        <span className="ac-native-up-next__copy"><span className="ac-native-up-next__title-row">{suggestion.pinned ? <DeckyUpNextPinIcon /> : null}<span className="ac-native-up-next__name">{achievement.title}</span>{getAchievementTypeBadgeDescriptor(achievement.classification) ? <span className="ac-native-up-next__classification"><DeckyNativeAchievementTypeLabel classification={achievement.classification} /></span> : null}</span><span className="ac-native-up-next__description">{achievement.description}</span></span>
-      </Focusable>; })}
-    </div> : <div className="ac-native-up-next__empty">{completed ? t("goalCompleteMessage", { goal: goalLabel }) : t(projection.total === projection.earned ? "allUnlocked" : allSuggestions.length > 0 ? "allHidden" : "noEligibleSuggestions")}</div>}
-    <Focusable ref={(element) => { browseRef.current = element; }} className="ac-native-up-next__browse" role="link" onOKActionDescription={t("achievements")} onActivate={browse} onClick={browse}>{t("allAchievements")}</Focusable>
+    <Focusable ref={(element) => { browseRef.current = element; }} className="ac-native-up-next__browse" role="link" onOKActionDescription={t("achievements")} onActivate={browse} onClick={browse}>{t("allAchievements")}</Focusable></Focusable>
   </div>;
 }
+
+const SuggestionCard = memo(function SuggestionCard({
+  suggestion, mode, canPin, selected, focused, actions, suggestionRefs, lastFocusedSuggestionIdRef, setFocusedSuggestionId,
+}: {
+  suggestion: ReturnType<typeof selectGameOverviewSuggestions>[number];
+  mode: NativeRetroAchievementsProjection["mode"];
+  canPin: boolean;
+  selected: boolean;
+  focused: boolean;
+  locale: ReturnType<typeof readNativeSteamLocale>;
+  actions: { current: { togglePin(id: string): void; skipSuggestion(id: string, restore: boolean): void; browseAchievement(id: string): void } };
+  suggestionRefs: { current: Map<string, HTMLDivElement> };
+  lastFocusedSuggestionIdRef: { current: string | null };
+  setFocusedSuggestionId: React.Dispatch<React.SetStateAction<string | null>>;
+}) {
+  const { achievement } = suggestion;
+  const pinAction = createUpNextPinAction(suggestion, mode, canPin ? (id) => actions.current.togglePin(id) : undefined);
+  return <Focusable
+    ref={(element) => { if (element === null) suggestionRefs.current.delete(achievement.achievementId); else suggestionRefs.current.set(achievement.achievementId, element); }}
+    className="ac-native-up-next__item"
+    data-ac-native-up-next-id={achievement.achievementId}
+    data-ac-selected={selected || undefined}
+    role="button"
+    aria-label={[t("showNamedAchievement", { name: achievement.title }), getNativeAchievementTypeLabel(achievement.classification)].filter(Boolean).join(", ")}
+    onOKActionDescription={t("achievements")}
+    {...(focused ? {
+      ...(pinAction === undefined ? {} : { onOptionsActionDescription: t(pinAction.pinned ? "unpin" : "pin"), onOptionsButton: pinAction.onOptionsButton }),
+      onSecondaryActionDescription: t("skip"),
+      onSecondaryButton: (event: GamepadEvent) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.detail.is_repeat) actions.current.skipSuggestion(achievement.achievementId, true);
+      },
+    } : {})}
+    onFocus={() => { lastFocusedSuggestionIdRef.current = achievement.achievementId; setFocusedSuggestionId(achievement.achievementId); }}
+    onGamepadFocus={() => {
+      lastFocusedSuggestionIdRef.current = achievement.achievementId;
+      setFocusedSuggestionId(achievement.achievementId);
+      const item = suggestionRefs.current.get(achievement.achievementId);
+      const rail = item?.parentElement;
+      if (!item || !rail) return;
+      const offset = item.getBoundingClientRect().left - rail.getBoundingClientRect().left;
+      if (offset < 0) rail.scrollLeft += offset;
+      else if (offset + item.offsetWidth > rail.clientWidth) rail.scrollLeft += offset + item.offsetWidth - rail.clientWidth;
+    }}
+    onBlur={() => setFocusedSuggestionId((current) => current === achievement.achievementId ? null : current)}
+    onGamepadBlur={() => setFocusedSuggestionId((current) => current === achievement.achievementId ? null : current)}
+    onActivate={() => actions.current.browseAchievement(achievement.achievementId)}
+    onClick={() => actions.current.browseAchievement(achievement.achievementId)}
+  >
+    {achievement.badgeImageUrl ? <img loading="lazy" decoding="async" className="ac-native-up-next__badge" src={achievement.badgeImageUrl} alt="" /> : <span className="ac-native-up-next__badge" aria-hidden="true" />}
+    <span className="ac-native-up-next__copy"><span className="ac-native-up-next__title-row">{suggestion.pinned ? <DeckyUpNextPinIcon /> : null}<span className="ac-native-up-next__name">{achievement.title}</span>{getAchievementTypeBadgeDescriptor(achievement.classification) ? <span className="ac-native-up-next__classification"><DeckyNativeAchievementTypeLabel classification={achievement.classification} /></span> : null}</span><span className="ac-native-up-next__description">{achievement.description}</span></span>
+  </Focusable>;
+});

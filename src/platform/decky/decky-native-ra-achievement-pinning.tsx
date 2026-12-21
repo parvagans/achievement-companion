@@ -16,7 +16,7 @@ import { nativeSteamText } from "./native-localization";
 import { getDeckyQamProviderPalette } from "./decky-qam-provider-palette";
 import { DeckyAchievementLoadingMark } from "./decky-achievement-loading-mark";
 import { qamStateStyles } from "./decky-qam-state-styles";
-import { NATIVE_GLOBAL_STATS_DISABLED, readNativeGlobalStatsPreference, subscribeNativeGlobalStatsPreference, writeNativeGlobalStatsPreference } from "./decky-native-achievement-global-stats";
+import { readLibraryOption, readPinEditorPreference, writePinEditorPreference, NATIVE_GLOBAL_STATS_DISABLED, readNativeGlobalStatsPreference, subscribeNativeGlobalStatsPreference, writeNativeGlobalStatsPreference } from "./decky-native-achievement-global-stats";
 import { NATIVE_RA_FILTER_FOCUS_CSS, raAchievementControls, nativeRaAchievementSetFilter,
   readNativeRaAchievementSetFilter, type NativeRaAchievementToolbarAppearance, type NativeRaAchievementToolbarTheme } from "./decky-native-ra-achievement-controls";
 import { createNativeAchievementDateDecorator } from "./decky-native-achievement-dates";
@@ -67,7 +67,7 @@ interface PinningOptions {
   readAccountRevision(): number;
   readPreparedLocalList?(appId: number, viewer: string): "pending" | "ready" | undefined;
   // A system key enables the shared preference. Null means the provider has no rates.
-  readGlobalStatsSystem?(appId: number, viewer: string): string | null | undefined;
+  readGlobalStatsSystem?(appId: number, viewer: string, forPins?: boolean): string | null | undefined;
   readSteamQueries?(appId: number, viewer: string): NativeSteamAchievementProgressSource | undefined;
   themedRaToolbar?: {
     read(appId: number, viewer: string): NativeRaAchievementToolbarTheme | undefined;
@@ -134,7 +134,7 @@ function createNativeRaPinPanel(options: PinningOptions, collapseEmptyEditor = f
     }
 
     const pinnedNames = Array.from(displayedPins.keys());
-    const emptyEditor = collapseEmptyEditor && pinnedNames.length === 0;
+    const emptyEditor = collapseEmptyEditor && pinnedNames.length === 0 && panel.props["acPinPreference"] === undefined;
     const setNativePinning = panel.props["setShowPinning"] as (value: boolean) => void;
     const setPinnedAchievements = Object.assign((next: readonly string[] | ((previous: string[]) => readonly string[])) => {
       if (options.readAccountRevision() !== accountRevision || readProjection() !== projection || readSubsets() !== subsets
@@ -166,7 +166,10 @@ function createNativeRaPinPanel(options: PinningOptions, collapseEmptyEditor = f
     return cloneElement(panel, {
       pinnedAchievements: pinnedNames,
       setPinnedAchievements,
-      ...(emptyEditor ? { showPinning: showEmptyEditor, setShowPinning: setShowEmptyEditor } : {}),
+      ...(emptyEditor ? { showPinning: showEmptyEditor, setShowPinning: (next: boolean) => {
+        setShowEmptyEditor(next);
+        if (panel.props["acPinSystem"]) setNativePinning(next);
+      } } : {}),
     });
   }
 
@@ -388,6 +391,10 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
   }): ReactElement {
     const readSystem = () => options.readGlobalStatsSystem?.(appId, viewer);
     const system = useSyncExternalStore(options.subscribe, readSystem, readSystem);
+    const readPinSystem = () => options.readGlobalStatsSystem?.(appId, viewer, true);
+    const pinSystem = useSyncExternalStore(options.subscribe, readPinSystem, readPinSystem);
+    const readPinPreference = () => typeof pinSystem === "string" ? readPinEditorPreference(viewer, pinSystem) : undefined;
+    const pinPreference = useSyncExternalStore(subscribeNativeGlobalStatsPreference, readPinPreference, readPinPreference);
     const readEnabled = () => typeof system === "string" && readNativeGlobalStatsPreference(viewer, system);
     const enabled = useSyncExternalStore(subscribeNativeGlobalStatsPreference, readEnabled, readEnabled);
     const readStyle = () => overlay ? undefined : options.consoleStyles?.find(option => option.appliesTo(appId, viewer))?.render;
@@ -411,7 +418,7 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
     const steamHasRates = useMemo(() => Object.values(rates?.percentages ?? {}).some(rate =>
       typeof rate === "number" && Number.isFinite(rate) && rate >= 0 && rate <= 100), [rates]);
     const spoilerNames = useMemo(() => readNativeSteamSpoilerNames(schema, progress), [schema, progress]);
-    const [spoilerVisibility, setSpoilerVisibility] = useState<SteamSpoilerVisibility>({ all: false, resetVersion: 0 });
+    const [spoilerVisibility, setSpoilerVisibility] = useState<SteamSpoilerVisibility>(() => ({ all: readLibraryOption(viewer, "hidden:steam"), resetVersion: 0 }));
     const controls: ConsoleToolbarControls = {
       hideStats: system === null, style, extra, raAppearance,
       defaultRaSetToBase: panel.props["overlayPinned"] !== true && (overlay || !hasNativeAchievementJumpTarget(appId)),
@@ -423,6 +430,14 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
       },
     };
     const wrapped = wrapPanel(cloneElement(panel, { acToolbar: controls,
+      ...(typeof pinSystem === "string" && typeof panel.props["setShowPinning"] === "function" ? {
+        acPinSystem: pinSystem, acPinPreference: pinPreference,
+        showPinning: pinPreference ?? panel.props["showPinning"],
+        setShowPinning(next: boolean) {
+          if (readPinSystem() !== pinSystem) return;
+          writePinEditorPreference(viewer, pinSystem, next);
+        },
+      } : {}),
       acSteamSpoilers: client === undefined ? undefined : { ...spoilerVisibility, names: spoilerNames, setAll: (all: boolean) => {
         setSpoilerVisibility(current => current.all === all ? current : {
           all, resetVersion: all ? current.resetVersion : current.resetVersion + 1,

@@ -174,7 +174,7 @@ function DeckyOverviewMenuPopup({ rootLabel, getItems, trigger, initialPath, ini
 
 /** Native menu and native return focus, shared by Actions, goals, and suggestions. */
 export function DeckyOverviewMenuButton({ label, displayLabel, items, compact = false, deckyDialogButton = false, dialogButtonStyle, preserveCompactSession = false, preferredFocus = false, elementRef, onActivated, onFocused, onCancel, onGamepadDirection, minHeight, scrollToTopOnFocus = false }: {
-  readonly label: string; readonly items: readonly DeckyOverviewMenuItem[]; readonly compact?: boolean;
+  readonly label: string; readonly items: readonly DeckyOverviewMenuItem[] | (() => readonly DeckyOverviewMenuItem[]); readonly compact?: boolean;
   readonly deckyDialogButton?: boolean;
   readonly dialogButtonStyle?: CSSProperties;
   readonly displayLabel?: ReactNode;
@@ -193,6 +193,7 @@ export function DeckyOverviewMenuButton({ label, displayLabel, items, compact = 
   const releaseCompactPopupRef = useRef<() => void>();
   const itemsRef = useRef(items);
   itemsRef.current = items;
+  const getItems = () => typeof itemsRef.current === "function" ? itemsRef.current() : itemsRef.current;
   const frameStateRef = useRef(new Map<string, { readonly focusKey?: string; readonly scrollTop?: number }>());
   const openMenuAtRef = useRef<(path: readonly string[], focusKey?: string) => void>(() => undefined);
   const [focused, setFocused] = useState(false);
@@ -219,13 +220,13 @@ export function DeckyOverviewMenuButton({ label, displayLabel, items, compact = 
   openMenuAtRef.current = (requestedPath, requestedFocusKey) => {
     const trigger = triggerRef.current;
     if (trigger === null || menuRef.current !== undefined) return;
-    const frame = resolveDeckyOverviewMenuFrame(label, itemsRef.current, requestedPath)
-      ?? resolveDeckyOverviewMenuFrame(label, itemsRef.current, []);
+    const frame = resolveDeckyOverviewMenuFrame(label, getItems(), requestedPath)
+      ?? resolveDeckyOverviewMenuFrame(label, getItems(), []);
     if (frame === undefined) return;
     const saved = frameStateRef.current.get(frameKey(frame.path));
     const focusKey = requestedFocusKey ?? saved?.focusKey;
     menuRef.current = showContextMenu(
-      <DeckyOverviewMenuPopup rootLabel={label} getItems={() => itemsRef.current} trigger={trigger}
+      <DeckyOverviewMenuPopup rootLabel={label} getItems={getItems} trigger={trigger}
         initialPath={frame.path} {...(focusKey !== undefined ? { initialFocusKey: focusKey } : {})}
         frameState={frameStateRef.current} onClose={hideMenu} onRestoreAfterClose={restoreMenu} onUnmount={handlePopupUnmount} />,
       trigger, { bModal: true, bFitToWindow: true, bShiftToFitWindow: true },

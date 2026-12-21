@@ -334,6 +334,9 @@ function settingsHarness({ showFails = false } = {}) {
 
   const Panel = ({ children }: { children?: ReactNode }) => createElement("div", null, children);
   const loadPlugin = () => loadLocalComponent("src/platform/decky/decky-plugin-settings-modal.tsx", {
+    "./decky-library-settings": { NativeSystemFields: Panel },
+    "./decky-library-systems": { librarySystems: [{ system: "steam", label: "Steam" }] },
+    "./decky-steam-shortcut-metadata": { readDeckySteamShortcutViewer: () => "76561198000000001" },
     "@decky/ui": {
       PanelSection: Panel, PanelSectionRow: Panel, ToggleField: Panel,
       DropdownItem: ({ label }: { label: ReactNode }) => createElement("div", null, label),

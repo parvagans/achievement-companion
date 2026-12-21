@@ -68,6 +68,7 @@ test("Quick Access shows toast and language settings in separate native popup ta
     useLayoutEffect: () => undefined, useRef: () => ({ current: null }),
     useState: (initial: string) => [active ?? initial, (id: string) => { active = id; }],
     DeckyModalTabs: "modal-tabs", DeckyModalScroll: "modal-scroll", PanelSection: "section",
+    SystemSettings: "system-settings", StyleField: "style-field", gamePageStyles: "page", achievementStyles: "achievements", matchGamePage: "match",
     ThemeDropdown: "theme", NativeAchievementLayoutDropdown: "achievement-layout-dropdown", DeckyResetAppearanceButton: "reset",
     GamePageBadgeSettingsFields: "badge", DeckyNotificationSettings: "toast-settings", DeckyDiagnosticsSettings: "diagnostics-settings",
     NativeSteamLanguageDropdown: "language-dropdown",

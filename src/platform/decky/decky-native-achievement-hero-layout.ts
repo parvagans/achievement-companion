@@ -33,7 +33,12 @@ export function observeNativeAchievementHeroLayout(
     current = layout;
     onChange(layout);
   };
-  update();
+  // ResizeObserver measures the actual pane before paint. Avoid forcing
+  // a second page layout while Steam is still mounting the list.
+  if (owner && typeof owner.ResizeObserver === "function") {
+    current = resolveNativeAchievementHeroLayout(owner.innerWidth, owner.innerHeight);
+    onChange(current);
+  } else update();
   if (owner === null) return () => undefined;
   const Resize = (owner as Window & typeof globalThis).ResizeObserver;
   const observer = Resize === undefined ? undefined : new Resize(update);

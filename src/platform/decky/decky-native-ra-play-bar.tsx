@@ -107,6 +107,7 @@ export function installNativeRaPlayBarAchievementAction(
   canMatchDisc?: (appId: number) => boolean,
   readPsnMatch?: (appId: number) => PsnShortcut | undefined,
   readXboxMatch?: (appId: number) => XboxNetworkShortcut | undefined,
+  settingsAction?: (appId: number) => ((origin: HTMLElement | null) => void) | undefined,
 ): Patch | undefined {
   if (!isNativeRaPlayBarRenderer(playBar)) return undefined;
   const modern = isModernNativeRaPlayBarRenderer(playBar);
@@ -136,6 +137,22 @@ export function installNativeRaPlayBarAchievementAction(
 
   let dismissDiscMatch: (() => void) | undefined;
   const dismissAccountMatch = new Map<"psn" | "xbox-network", () => void>();
+
+  function PlayBarSettingsButton({ NativeButton, buttonClass, launch }: PlayBarActionProps & {
+    launch: (origin: HTMLElement | null) => void;
+  }) {
+    const ref = useRef<HTMLDivElement>(null);
+    const open = () => launch(ref.current);
+    return <NativeButton ref={ref} className={buttonClass} role="button" aria-label={t("librarySettings")} focusable
+      data-ac-play-bar-settings="" onOKActionDescription={t("librarySettings")} onActivate={open} onClick={open}>
+      <svg width={28} height={28} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <path fillRule="evenodd" style={{ fill: "currentColor", stroke: "none" }}
+          d="M5 2h12v2h4v2q0 5-5 7a6 6 0 0 1-4 3v3h1v2H5v-2h5v-3a6 6 0 0 1-4-3Q1 11 1 6V4h4zm0 4H3q0 3 2 4zm12 0v4q2-1 2-4z" />
+        <path fillRule="evenodd" style={{ fill: "currentColor", stroke: "none" }}
+          d="M21.5 14h3l.5 2.4 1.3.55 2.05-1.35 2.05 2.05-1.35 2.05.55 1.3 2.4.5v3l-2.4.5-.55 1.3 1.35 2.05-2.05 2.05-2.05-1.35-1.3.55-.5 2.4h-3l-.5-2.4-1.3-.55-2.05 1.35-2.05-2.05 1.35-2.05-.55-1.3-2.4-.5v-3l2.4-.5.55-1.3-1.35-2.05 2.05-2.05 2.05 1.35 1.3-.55zM23 19.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7" />
+      </svg>
+    </NativeButton>;
+  }
 
   function PlayBarAchievementButton({ appId, NativeButton, buttonClass }: PlayBarActionProps) {
     const buttonRef = useRef<HTMLDivElement>(null);
@@ -259,7 +276,8 @@ export function installNativeRaPlayBarAchievementAction(
     const showAchievements = detailsMatch && isEligible(appId) && !hasAchievementControl(rendered);
     const showDiscMatch = detailsMatch && canMatchDisc?.(appId) === true;
     const showXboxMatch = detailsMatch && readXboxMatch?.(appId) !== undefined;
-    if (!showAchievements && !showDiscMatch && !showPsnMatch && !showXboxMatch) return rendered;
+    const launch = detailsMatch ? settingsAction?.(appId) : undefined;
+    if (!launch && !showAchievements && !showDiscMatch && !showPsnMatch && !showXboxMatch) return rendered;
     const NativeButton = rendered.type as NativeButtonComponent;
 
     let psnActionPlaced = false;
@@ -277,6 +295,7 @@ export function installNativeRaPlayBarAchievementAction(
         const injected = renderProviderActions(controlProps, { disc: showDiscMatch, psn: showPsnMatch, xbox: showXboxMatch });
         // Keep Manage and the other native controls in their own React components.
         const actions = [...children.slice(0, manageIndex), ...injected, ...children.slice(manageIndex)];
+        if (launch) actions.unshift(<PlayBarSettingsButton key="ac-play-settings" {...controlProps} launch={launch} />);
         if (showAchievements) actions.unshift(<PlayBarAchievementButton key={SLOT_KEY} {...controlProps} />);
         if (modernButtonClass === modernFallbackButtonClass) {
           actions.push(<style key={modernFallbackButtonClass}>{modernFallbackButtonCss}</style>);
@@ -307,6 +326,7 @@ export function installNativeRaPlayBarAchievementAction(
         disc: showDiscMatch && !alreadyHasDiscMatch,
         psn: showPsnMatch && !alreadyHasPsnMatch, xbox: showXboxMatch && !alreadyHasXboxMatch,
       });
+      if (launch) injected.unshift(<PlayBarSettingsButton key="ac-play-settings" {...controlProps} launch={launch} />);
       if (showAchievements) injected.unshift(
         <PlayBarAchievementButton key={SLOT_KEY} {...controlProps} />,
         <style key="ac-native-play-bar-achievements-dedupe">{keepOneAchievementControl}</style>,

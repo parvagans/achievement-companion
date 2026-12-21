@@ -1,6 +1,10 @@
 import type { english } from "./en";
 
 export const polish = {
+  librarySettings: "Ustawienia osiągnięć",
+  libraryPins: "Przypnij osiągnięcia",
+  libraryHidden: "Domyślnie pokazuj ukryte osiągnięcia",
+  librarySteamMetadata: "Używaj Achievement Companion do informacji o grach Steam",
   showGlobalStats: "Pokaż statystyki globalne",
   qamActivitySettings: "Ustawienia aktywności Steam",
   qamActivity: "AKTYWNOŚĆ",
@@ -296,6 +300,9 @@ export const polish = {
   nativeAchievementLayoutCompact: "Kompaktowy",
   nativeAchievementLayoutExpanded: "Rozszerzony",
   nativeAchievementProgressUnavailable: "Postęp niedostępny",
+  qamGamePageStyles: "Style stron gier",
+  qamAchievementStyles: "Style moich osiągnięć",
+  qamMatchGamePage: "Dopasuj stronę gry do stylu osiągnięć",
   qamTheme: "Motyw",
   qamThemeMenu: "Motyw Achievement Companion",
   qamThemeBlue: "Niebieski (domyślny)",

@@ -414,6 +414,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
         Focusable: () => null,
         DialogButton: () => null,
         Toggle: () => null,
+        ToggleField: () => null,
         DialogControlsSection: () => null,
         ConfirmModal: () => null,
         showModal: () => ({ Close() {} }),
@@ -662,6 +663,23 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     window.location.pathname = "/library/app/620/tab/GameInfo";
     const steamTabs = steamRouteChildren.find(child => child.type.name === "NativeLibraryProviderTab");
     assert.equal(steamTabs.props.readContent(620, "GameInfo"), undefined, "Steam keeps its own Game Info");
+    const options = await import(pathToFileURL(resolve("src/platform/decky/decky-native-achievement-global-stats.ts")).href);
+    const { librarySystems } = await import("./src/platform/decky/decky-library-systems.ts");
+    const renderers = new Set(librarySystems.map(entry => entry.style).filter(Boolean));
+    const renderedLabels = Array.from(renderers, render => renderToStaticMarkup(render((label, checked, onChange) => {
+      assert.equal(typeof checked, "boolean");
+      assert.equal(typeof onChange, "function");
+      return createElement("span", null, label);
+    })));
+    assert.equal(renderers.size, 21, "every native achievement style is listed once");
+    assert.equal(new Set(renderedLabels).size, 21, "each style has a distinct label");
+    const settings = steamTabs.props.readSettings(620);
+    assert.equal(settings.system, "steam");
+    options.writeLibraryOption(settings.viewer, "metadata", true);
+    assert.equal(steamTabs.props.readContent(620, "GameInfo").props.model.steam, true);
+    assert.equal(options.readLibraryOption("other", "metadata"), false);
+    options.writeLibraryOption(settings.viewer, "metadata", false);
+    assert.equal(steamTabs.props.readContent(620, "GameInfo"), undefined);
     window.location.pathname = "/library/app/" + shortcutId + "/tab/GameInfo";
     const raTabs = raRouteChildren.find(child => child.type.name === "NativeLibraryProviderTab");
     assert.ok(raTabs.props.readContent(shortcutId, "GameInfo"), "RA shortcuts retain AC Game Info");
@@ -1638,6 +1656,14 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
         const title = { ...cloudTitle, ...platform, service };
         const trophyCount = service === "trophy2" ? 2 : 1;
         assert.equal((await savePsnBinding(asobiShortcut, title, () => true)).model.nTotal, trophyCount);
+        page.GetSections(overview, details);
+        const psnRoute = { renderFunc: originalRouteRender };
+        routeRecords.at(-1).callback(psnRoute);
+        const psnTabs = psnRoute.renderFunc().props.children.find(child => child.type.name === "NativeLibraryProviderTab");
+        const psnSettings = psnTabs.props.readSettings(appId);
+        assert.equal(psnSettings?.system, "psn:" + (style?.toUpperCase() ?? "shared"));
+        assert.equal(psnSettings.hidden, true);
+        assert.equal(typeof psnSettings.style, style ? "function" : "undefined");
         window.location.pathname += "/achievements/my/individual";
         page.GetSections(overview, details);
         const consoleHero = /data-ac-native-achievement-hero-anchor="(ps[345])"/u;

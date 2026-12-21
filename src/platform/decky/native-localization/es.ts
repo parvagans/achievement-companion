@@ -1,6 +1,10 @@
 import type { english } from "./en";
 
 export const spanish = {
+  librarySettings: "Ajustes de logros",
+  libraryPins: "Fijar logros",
+  libraryHidden: "Mostrar logros ocultos de forma predeterminada",
+  librarySteamMetadata: "Usar Achievement Companion para la información de juegos de Steam",
   showGlobalStats: "Mostrar estadísticas mundiales",
   qamActivitySettings: "Ajustes de actividad de Steam",
   qamActivity: "ACTIVIDAD",
@@ -296,6 +300,9 @@ export const spanish = {
   nativeAchievementLayoutCompact: "Compacto",
   nativeAchievementLayoutExpanded: "Ampliado",
   nativeAchievementProgressUnavailable: "Progreso no disponible",
+  qamGamePageStyles: "Estilos de página del juego",
+  qamAchievementStyles: "Estilos de Mis logros",
+  qamMatchGamePage: "Usar el estilo de logros en la página del juego",
   qamTheme: "Tema",
   qamThemeMenu: "Tema de Achievement Companion",
   qamThemeBlue: "Azul (predeterminado)",

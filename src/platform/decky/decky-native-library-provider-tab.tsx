@@ -1,3 +1,12 @@
+import { LibrarySettingsGear, type LibrarySettings } from "./decky-library-settings";
+import { subscribeNativeGlobalStatsPreference, readLibraryOption } from "./decky-native-achievement-global-stats";
+import { useDeckySettings } from "./decky-settings";
+import { resolveNativeAchievementHeroLayout } from "./decky-native-achievement-hero-layout";
+import { connectLibraryRows, observeLibraryTabClearance } from "./decky-library-row-navigation";
+import { publishLibraryProgress } from "./decky-native-library-progress";
+import type { NativeRetroAchievementsProjection } from "./decky-native-retroachievements-projection";
+import { isNativeN64AchievementPlatform, n64AchievementStylePreference } from "./decky-native-n64-achievements";
+import { n64GamePageCss } from "./decky-native-game-page-style";
 import { ShortcutMedia } from "./decky-shortcut-media";
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactElement } from "react";
 import { createPortal } from "react-dom";
@@ -146,9 +155,11 @@ function readStockFeed(panel: HTMLElement, appId: number, tab: "WhatsNew" | "Com
   return undefined;
 }
 
-export function NativeLibraryProviderTab({ appId, subscribe, readContent, observeMedia, observeArtwork, readMastery, shouldHideTab, artworkCss }: {
+export function NativeLibraryProviderTab({ appId, readSettings, subscribe, readBaseGame, readContent, observeMedia, observeArtwork, readMastery, shouldHideTab, artworkCss }: {
   readonly appId: number;
   readonly subscribe: (listener: () => void) => () => void;
+  readonly readSettings: (appId: number) => LibrarySettings | undefined;
+  readonly readBaseGame: (id: number) => NativeRetroAchievementsProjection | undefined;
   readonly readContent: (appId: number, tab: ProviderTab) => ReactElement | undefined;
   readonly observeMedia: (appId: number, notify: (id?: string) => void) => (() => void) | undefined;
   readonly observeArtwork: (pane: HTMLElement, appId: number) => () => void;
@@ -161,6 +172,39 @@ export function NativeLibraryProviderTab({ appId, subscribe, readContent, observ
   const subscribeToRevision = useCallback((listener: () => void) =>
     subscribe(() => { revision.current++; listener(); }), [subscribe]);
   useSyncExternalStore(subscribeToRevision, () => revision.current);
+  const settings = readSettings(appId);
+  useSyncExternalStore(subscribeNativeGlobalStatsPreference, () =>
+    settings?.system === "steam" && readLibraryOption(settings.viewer, "metadata"));
+  const [strip, setStrip] = useState<HTMLElement | null>(null);
+  const base = readBaseGame(appId);
+  useLayoutEffect(() => base ? publishLibraryProgress(base) : undefined, [base]);
+  const enabled = useSyncExternalStore(n64AchievementStylePreference.subscribeGamePage, n64AchievementStylePreference.readGamePage);
+  const { nativeAchievementLayout } = useDeckySettings();
+  useLayoutEffect(() => {
+    const root = anchor.current?.parentElement;
+    if (!root || !base) return;
+    const owner = root.ownerDocument.defaultView;
+    if (!owner) return;
+    const update = () => {
+      const layout = resolveNativeAchievementHeroLayout(owner.innerWidth, owner.innerHeight, nativeAchievementLayout);
+      root.dataset["acLibraryLayout"] = layout;
+    };
+    update();
+    owner.addEventListener("resize", update);
+    return () => { owner.removeEventListener("resize", update); delete root.dataset["acLibraryLayout"]; };
+  }, [nativeAchievementLayout, base]);
+  const themed = enabled && base !== undefined && isNativeN64AchievementPlatform(base);
+  useLayoutEffect(() => {
+    const root = anchor.current?.parentElement;
+    if (!themed || !root) return;
+    root.setAttribute("data-ac-game-page-style", "n64");
+    return () => root.removeAttribute("data-ac-game-page-style");
+  }, [themed, appId]);
+  useLayoutEffect(() => {
+    const root = anchor.current?.parentElement;
+    if (!root || !themed) return;
+    return observeLibraryTabClearance(root);
+  }, [themed, appId]);
   const [active, setActive] = useState<NativeTab>();
   const [host, setHost] = useState<HTMLElement>();
 
@@ -169,6 +213,7 @@ export function NativeLibraryProviderTab({ appId, subscribe, readContent, observ
     const owner = root?.ownerDocument.defaultView;
     if (root == null || owner == null) return;
     const update = () => {
+      setStrip(root.querySelector<HTMLElement>('[role="tablist"] [role="tab"][id$="WhatsNew"]')?.parentElement ?? null);
       const next = readSelectedTab(root, appId);
       setActive(previous => previous?.panel === next?.panel && previous?.id === next?.id
         && previous?.rail === next?.rail && previous?.stockFeed === next?.stockFeed ? previous : next);
@@ -190,6 +235,16 @@ export function NativeLibraryProviderTab({ appId, subscribe, readContent, observ
   const tab = active?.id;
   const pane = active?.panel;
   const rail = active?.rail;
+  useLayoutEffect(() => {
+    if (!themed || !rail) return;
+    rail.setAttribute("data-ac-game-page-rail", "");
+    return () => rail.removeAttribute("data-ac-game-page-rail");
+  }, [rail, themed]);
+  useLayoutEffect(() => {
+    const root = anchor.current?.parentElement;
+    if (!root || !pane || (tab !== "YourStuff" && tab !== "WhatsNew" && tab !== "Community")) return;
+    return connectLibraryRows(root, pane, tab);
+  }, [tab, pane]);
   const stockFeed = active?.stockFeed;
   const content = tab === undefined ? undefined : readContent(appId, tab);
   const hasContent = content !== undefined;
@@ -254,6 +309,14 @@ export function NativeLibraryProviderTab({ appId, subscribe, readContent, observ
 
   return <>
     <span ref={anchor} data-ac-library-provider-tab-anchor="" hidden />
+    {settings && strip && <style>{`
+      /* Keep the native right bumper hint after the gear without moving Steam-owned nodes. */
+      [role="tablist"] [role="tab"] + :not([role="tab"]):has(+ [data-ac-library-gear]) { order: 1; }
+      [data-ac-library-gear] { color: inherit; background: rgba(255,255,255,.09); }
+      [data-ac-library-gear]:is(.gpfocus,:hover,:focus-visible) { background: #e4edf5; color: #172331; }
+    `}</style>}
+    {settings && strip && createPortal(<LibrarySettingsGear key={appId} settings={settings} strip={strip} />, strip)}
+    {themed && <style>{n64GamePageCss}</style>}
     {tab === "YourStuff" && pane && <ShortcutMedia key={appId} appId={appId} panel={pane} rail={rail} observe={observeMedia} />}
     {tab === "YourStuff" && <style>{artworkCss}</style>}
     {host !== undefined && pane?.contains(host) && content !== undefined ? createPortal(content, host) : null}
