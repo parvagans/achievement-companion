@@ -17,6 +17,7 @@ const gog = theme("gog");
 const steam = theme("steam");
 const playStationGlass = `:is(${ps3}, ${ps4})`;
 const themedControls = `:is(${ps3}, ${ps4}, ${ps5}, ${xboxNetwork}, ${blades}, ${gog}, ${steam})`;
+const filterPanel = `${themedControls} [data-ac-console-toolbar]`;
 const themedSearch = `${themedControls} input[type="text"]`;
 const softText = ':is([style*="--text-color: var(--color-text-body-subtitle)"], [style*="--text-color: var(--color-text-body-description)"])';
 
@@ -244,6 +245,34 @@ ${ps3} {
 ${xboxNetwork} {
   --ac-native-achievement-control-focus: #b3ffbe;
   --ac-native-achievement-control-fill: #095230;
+}
+/* Style Steam's existing groups without replacing its navigation or search handlers. */
+${filterPanel} {
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  gap: .44rem .75rem;
+  padding: .36rem .5rem;
+  border: 1px solid color-mix(in srgb, var(--ac-native-achievement-control-focus) 38%, transparent);
+  border-radius: var(--ac-row-radius);
+  background: linear-gradient(112deg, color-mix(in srgb, var(--ac-native-achievement-control-fill) 78%, #111722),
+    color-mix(in srgb, var(--ac-row-glass) 58%, #0c111a));
+  box-shadow: inset 0 1px #ffffff18, 0 1px 3px #0006;
+  color: #f5f9ff;
+}
+${filterPanel} > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  flex-wrap: wrap;
+  gap: .34rem;
+}
+${filterPanel} > :first-child {
+  flex: 1 1 27rem;
+  padding-inline-start: 0;
+  gap: .22rem .72rem;
+}
+${filterPanel} [role="combobox"]:not(.gpfocus, :focus-visible, [aria-expanded="true"]) {
+  border-radius: var(--ac-row-radius);
+  background-color: #0002;
 }
 ${themedControls} [role="combobox"][tabindex]:is(.gpfocus, :focus-visible, [aria-expanded="true"]),
 ${themedSearch}:is(.gpfocus, :focus) {

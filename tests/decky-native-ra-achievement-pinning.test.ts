@@ -125,7 +125,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
     const stats = useContext(achievementContext);
     changeGlobalStats = stats.setShowGlobalRate;
     function Group({ children, minWidth, wrap, ...props }: { children?: ReactNode; minWidth?: string; wrap?: string; direction?: "row" }) {
-      const markers = Object.fromEntries(Object.entries(props).filter(([key]) => key.startsWith("data-ac-ra-")));
+      const markers = Object.fromEntries(Object.entries(props).filter(([key]) => key.startsWith("data-ac-ra-") || key === "data-ac-console-toolbar"));
       return createElement("div", { ...markers, ...(minWidth === undefined ? {} : { "data-fixture-toolbar-left": "" }),
         ...(wrap === undefined ? {} : { "data-fixture-native-wrap": wrap }),
       }, children);
@@ -667,7 +667,7 @@ for (const raToolbar of ["n64", "gamecube", "wii", "gba", "ps1", "snes", "nes", 
 test("styles and available provider stats remain adjustable without Steam's stats slot", () => {
   const library = fixture({ consoleStats: true, showToolbarStats: false });
   library.render({ appId: 8 });
-  assert.match(library.markup(), /Pin Achievements.*Blades style/u);
+  assert.match(library.markup(), /data-ac-console-toolbar="".*Pin Achievements.*Blades style/u);
   assert.doesNotMatch(library.markup(), /Show Global Stats/u);
   for (const overlay of [false, true]) {
     const f = fixture({ overlay, consoleStats: true, showToolbarStats: false });
@@ -684,7 +684,7 @@ test("the overlay keeps Hidden inside the native toolbar with or without the glo
     const f = fixture({ overlay: true, consoleStats: true, hiddenControl: true, consoleProvider: "rpcs3", showToolbarStats });
     f.render({ appId: 8 });
     assert.match(f.markup(), /<header><span data-ac-native-list-artwork-anchor="" hidden=""><\/span><style>[\s\S]*?<\/style><span>Console summary<\/span><\/header>/u);
-    assert.match(f.markup(), /data-fixture-toolbar-left="">.*Pin Achievements.*Hidden trophies<\/button><\/div><input placeholder="Search"/u);
+    assert.match(f.markup(), /data-ac-console-toolbar="".*data-fixture-toolbar-left="">.*Pin Achievements.*Hidden trophies<\/button><\/div><input placeholder="Search"/u);
     assert.equal(f.markup().includes("#Achievements_Toolbar_ShowGlobalStats"), showToolbarStats);
     f.render({ appId: 8, viewer: "friend" });
     assert.doesNotMatch(f.markup(), /Hidden trophies/u);
