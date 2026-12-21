@@ -40,8 +40,8 @@ ${pane} {
   --ac-native-achievement-control-fill: #243d50;
   --ac-row-radius: 6px;
   --ac-row-glass: #263745;
-  --ac-row-surface: linear-gradient(110deg, #293d4e, #263745 66%, #304752);
-  --ac-row-edge: inset 0 0 0 1px #a6e2fc, inset .2em 0 #66c7e9;
+  --ac-row-surface: linear-gradient(110deg, #17547a, #1d394e 58%, #244a61);
+  --ac-row-edge: inset 0 0 0 2px #bdeaff, inset .32em 0 #66c7ff;
   --ac-row-reflection: linear-gradient(172deg, #afd9f31c, transparent 56%);
 }
 ${hero} {
@@ -49,7 +49,7 @@ ${hero} {
   --ac-hero-radius: .6em;
   --ac-hero-soft: #c1cfda;
   --ac-hero-track: #0c141b;
-  --ac-hero-fill: linear-gradient(90deg, #2488bd, #68c9f4);
+  --ac-hero-fill: linear-gradient(90deg, #1685cc, #55c8fa 78%, #a4efff);
   --ac-hero-fill-highlight: inset 0 1px #cfedff52;
   --ac-hero-glass: linear-gradient(120deg, #202f3b, #151f28 62%, #101a23);
   --ac-hero-reflection: linear-gradient(150deg, #a9def614, transparent 46%);
@@ -64,21 +64,24 @@ ${hero} .ac-steam-hero-symbol {
 ${hero} .ac-native-hero-brand { padding-block-end: .12em; border-block-end: 0; }
 ${hero} .ac-native-hero-identity { color: #b6c8d4; }
 ${hero} .ac-native-hero-count {
-  color: #f0f8ff; line-height: 1.15; text-shadow: 0 1px 5px #0d161e;
+  color: #ecf8ff; line-height: 1.15; font-variant-numeric: tabular-nums;
+  background: #0a1624cc; border-radius: .35em; padding: .14em .48em;
+  box-shadow: inset 0 0 0 1px #91dfff55;
 }
-${hero} .ac-native-hero-progress progress { height: .42em; }
+${hero} .ac-native-hero-progress progress { height: .48em; box-shadow: 0 1px #a0deff38; }
 ${hero} .ac-native-hero-progress progress::-webkit-progress-value { border-radius: inherit; }
 ${hero} .ac-native-hero-progress span { color: #d3ebfa; }
 ${hero} .ac-steam-achievement-title-art {
-  position: absolute; inset: 0 0 0 auto; z-index: -1; width: 58%;
-  pointer-events: none; opacity: .7;
-  mask-image: linear-gradient(to right, transparent 14%, #000 82%);
+  position: absolute; inset: 0 0 0 auto; z-index: -1; width: 72%;
+  pointer-events: none; opacity: .82;
+  mask-image: linear-gradient(to right, transparent 3%, #0008 53%, #000 90%);
 }
 ${hero} .ac-steam-achievement-title-art img { width: 100%; height: 100%; object-fit: cover; object-position: center 38%; }
 ${hero} .ac-native-hero-latest {
   box-sizing: border-box; padding: .3em .55em;
-  background: linear-gradient(90deg, #101a25b8, #101a256b);
-  border-radius: .26em;
+  background: linear-gradient(105deg, #112437f5, #0b1826d9);
+  box-shadow: inset 0 0 0 1px #a0ddff55, inset .18em 0 #64ceff;
+  border-radius: .38em;
 }
 ${hero} .ac-native-hero-latest-content { min-width: 0; }
 ${hero} .ac-native-hero-latest-content img { flex: none; }

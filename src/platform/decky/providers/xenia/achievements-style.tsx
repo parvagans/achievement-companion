@@ -41,7 +41,7 @@ ${hero} {
   --ac-hero-shadow: inset 0 1px #edf3e6ba, inset 0 -2px #12221783, 0 4px 13px #0710098c;
   --ac-hero-glass:
     radial-gradient(ellipse at 94% 0%, #84975058, transparent 64%),
-    linear-gradient(159deg, #53604c, #343f2f 32%, #1c271e 71%, #2c3a2a);
+    linear-gradient(159deg, #627277, #38474b 32%, #1c282b 71%, #445552);
   --ac-hero-reflection:
     radial-gradient(ellipse 62% 7% at 52% 0%, #f2f4eab8, #dce5ca40 59%, transparent),
     repeating-linear-gradient(180deg, #edf2e006 0 1px, transparent 1px 3px),
@@ -50,7 +50,7 @@ ${hero} {
   --ac-hero-fill:
     linear-gradient(90deg, transparent calc(100% - 1px), #f5ffcbbd 100%),
     linear-gradient(180deg, #f6ffc888, transparent 54%),
-    linear-gradient(90deg, #8cb33f, #a8c94e 63%, #d5ef83);
+    linear-gradient(90deg, #529600, #88cc08 63%, #d6ff54);
   --ac-hero-fill-highlight: inset 0 1px #eff5c8bd;
   color: #f4f7ed;
 }
@@ -59,26 +59,26 @@ ${hero} .ac-native-hero-wordmark img { width: 7.2em; filter: none; }
 ${hero} .ac-native-hero-brand { padding-block-end: .23em; border-bottom-color: #d7e2cc7d; }
 ${hero} .ac-native-hero-count {
   padding: .13em .46em; border: 1px solid #b6c8a07f; border-radius: .3em;
-  background: linear-gradient(158deg, #424f3c, #2b382d); box-shadow: inset 0 1px #e6f0d54e;
+  background: linear-gradient(158deg, #526166, #263536); box-shadow: inset 0 1px #e6f0d54e;
 }
 ${hero} .ac-native-hero-body {
   gap: .71em; padding: .47em .61em;
   border: 1px solid #aebda675; border-radius: .35em;
-  background: linear-gradient(157deg, #344433b8, #202f24d9 61%, #25372bc7);
+  background: linear-gradient(157deg, #293639ee, #152122e6 61%, #162216b8);
   box-shadow: inset 0 2px 6px #101e1597, 0 1px #c0d0b353;
 }
 ${hero} .ac-native-hero-art {
   border: 1px solid #b9c9b0; border-radius: .23em; box-sizing: border-box;
   box-shadow: 0 0 0 1px #1a2a20, 0 2px 5px #0e1b14a8;
 }
-${hero} .ac-native-hero-title { font-weight: 720; text-shadow: 0 1px #142016; }
+${hero} .ac-native-hero-title { font-weight: 650; letter-spacing: -.018em; text-shadow: 0 1px 2px #091413; }
 ${hero} .ac-native-hero-main {
   display: grid; grid-template-columns: minmax(0, 1fr) max-content; column-gap: .85em;
 }
 ${hero} .ac-native-hero-main > :not(.ac-native-hero-metrics) { grid-column: 1; }
 ${hero} .ac-native-hero-progress > span { color: #e6f2d5; }
 ${hero} .ac-native-hero-progress > :is(progress, .ac-native-hero-progress-track) {
-  block-size: .43em; border-radius: .16em;
+  block-size: .54em; border-radius: 1em;
   box-shadow: inset 0 1px 3px #0b130d, 0 1px #d5ddbc63, 0 0 .25em #b3df6338;
 }
 ${hero} .ac-native-hero-metrics {
@@ -87,7 +87,7 @@ ${hero} .ac-native-hero-metrics {
 ${hero} [data-ac-xenia-blade-metal] {
   position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1;
   pointer-events: none; opacity: .76;
-  mask-image: linear-gradient(90deg, transparent 37%, #0005 67%, #000 95%);
+  mask-image: linear-gradient(90deg, transparent 16%, #0007 55%, #000 92%);
 }
 ${hero}[data-layout="expanded"] [data-ac-xenia-blade-metal] { opacity: .9; }
 ${hero} [data-ac-xenia-blade-score] {
@@ -96,6 +96,24 @@ ${hero} [data-ac-xenia-blade-score] {
   background: linear-gradient(150deg, #31452cef, #101c13f7 73%);
   box-shadow: inset 0 1px #ebf5d735, inset 0 -5px 14px -12px #b9ed62a8;
   color: #f1f5ec; font-variant-numeric: tabular-nums;
+}
+${hero}:has([data-ac-xenia-blade-score][data-complete]) {
+  --ac-hero-edge: #cfff87;
+  --ac-hero-fill: linear-gradient(105deg, #89d600, #e1ff89 42%, #80ffcf 65%, #b8ef36);
+}
+${hero} [data-ac-xenia-blade-score][data-complete] {
+  border-color: #d7ff86;
+  background: linear-gradient(115deg, transparent 34%, #b4ff953f 45%, #dbfff98c 49%, #81ffda42 54%, transparent 65%) 50% 0 / 300% 100%,
+    linear-gradient(160deg, #42690a, #123715 55%, #156453);
+  box-shadow: inset 0 1px #eeffbf, 0 0 .55em #a0ff453d;
+  text-shadow: 0 1px 3px #102800;
+}
+@media (prefers-reduced-motion: no-preference) {
+  ${hero} [data-ac-xenia-blade-score][data-complete] { animation: ac-blades-prism 7s ease-in-out infinite; }
+}
+@keyframes ac-blades-prism {
+  0%, 62% { background-position: 100% 0, 0 0; }
+  100% { background-position: 0 0, 0 0; }
 }
 ${hero} .ac-xenia-score-figure {
   display: flex; align-items: baseline; justify-content: flex-end; gap: .26em; white-space: nowrap;
@@ -110,7 +128,7 @@ ${hero} .ac-xenia-score-label { display: block; margin-top: .13em; color: #c3cfb
 ${hero} .ac-native-hero-latest {
   box-sizing: border-box; flex: 0 1 32%; padding: .34em .5em;
   border: 1px solid #adbea68c; border-radius: .29em;
-  background: linear-gradient(153deg, #3c493d, #28372d 77%, #314237); box-shadow: inset 0 1px #e0ead73d;
+  background: linear-gradient(153deg, #425356, #263336 77%, #303f41); box-shadow: inset 0 1px #e0ead73d;
 }
 ${hero} :is(.ac-native-hero-latest-label, .ac-native-hero-latest time) { color: var(--ac-hero-soft); }
 ${hero} .ac-native-hero-latest-content { min-width: 0; }
@@ -122,12 +140,14 @@ ${hero}[data-layout="compact"] [data-ac-xenia-blade-score] { min-width: 0; paddi
 ${hero}[data-layout="compact"] .ac-xenia-score-figure strong { font-size: 1.3em; }
 ${pane} [data-index] > [style*="--background: var(--color-greyneutral-4)"] { background-color: transparent; }
 ${pane} :where(${row}) {
-  background-color: #1c2921b8; box-shadow: inset 0 -1px #b2c5ad24;
+  background-color: #213033db;
+  background-image: linear-gradient(180deg, #dfedf21c, #cfdbdf08 48%, #0001 51%, transparent);
+  box-shadow: inset 0 1px #effaff26, inset 0 -1px #050e1099;
 }
-${pane} :where([data-ac-xenia-blade-row="locked"]) { background-color: #17231cac; }
+${pane} :where([data-ac-xenia-blade-row="locked"]) { background-color: #162125bf; }
 ${pane} [data-ac-xenia-score-badge] {
   display: inline-block; color: #def1a3;
-  background: linear-gradient(#455637, #263522 52%, #21301e);
+  background: linear-gradient(#42612a, #1d3717 52%, #172817);
   border: 1px solid #aec3806a; border-radius: 1em;
   box-shadow: inset 0 1px #deefb137;
   font-weight: 650; font-variant-numeric: tabular-nums;
@@ -203,7 +223,7 @@ export function XeniaBladesHeroContent({ host, layout, hardware, projection, rea
   const latestCard = latest === undefined ? undefined : <NativeAchievementHeroLatest row={latest}
     label={t("latestAchievement", undefined, locale)} renderDate={seconds => <NativeAchievementUnlockTime seconds={seconds} />} />;
   const count = t("achievementProgress", { earned: nAchieved, total: nTotal }, locale);
-  const score = <div data-ac-xenia-blade-score="">
+  const score = <div data-ac-xenia-blade-score="" data-complete={nTotal > 0 && nAchieved === nTotal ? "true" : undefined}>
     <span className="ac-xenia-score-figure">
       <strong>{formatNativeSteamNumber(earned, locale)}</strong>
       <span className="ac-xenia-score-unit">

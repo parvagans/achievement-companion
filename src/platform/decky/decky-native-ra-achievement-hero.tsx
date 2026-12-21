@@ -16,7 +16,7 @@ export interface NativeRaAchievementHeroProps {
 
 export function NativeRaAchievementHeroContent({ platform, logo, extraMetrics, bodyDecoration, renderLatestDate, setFilter,
   projection, model, subsets, steamDetails, host, layout, hardware }: NativeRaAchievementHeroProps & NativeAchievementHeroView & {
-  readonly platform: "ps1" | "ps2" | "n64" | "snes" | "nes" | "gba" | "gamecube" | "wii";
+  readonly platform: "ps1" | "ps2" | "n64" | "snes" | "nes" | "gba" | "gb" | "psp" | "nds" | "genesis" | "dreamcast" | "gbc" | "gamecube" | "wii";
   readonly logo: ReactElement;
   readonly extraMetrics?: ReactNode;
   readonly bodyDecoration?: ReactNode;

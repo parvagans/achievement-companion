@@ -58,6 +58,16 @@ ${badge} {
   box-shadow: var(--ac-rarity-shadow, inset 0 1px #ffffff18, inset 0 -1px #0007);
   color: var(--ac-rarity-ink);
 }
+${badge.replaceAll(pane, theme("dreamcast"))},
+${badge.replaceAll(pane, theme("genesis"))},
+${badge.replaceAll(pane, theme("psp"))},
+${badge.replaceAll(pane, theme("gamecube"))} {
+  grid-template-columns: var(--ac-rarity-icon-width) max-content;
+  justify-content: space-between;
+  min-inline-size: max-content;
+  gap: .22rem;
+  padding-inline: .35rem;
+}
 ${rare} {
   --ac-rarity-ink: var(--ac-rare-ink, #ffe2a5);
   --ac-rarity-edge-color: color-mix(in srgb, #f8c46a 70%, transparent);
@@ -80,7 +90,7 @@ ${icon} {
   place-items: center;
   flex: 0 0 auto;
   inline-size: var(--ac-rarity-icon-width, .95rem);
-  block-size: .95rem;
+  block-size: var(--ac-rarity-icon-height, .95rem);
 }
 ${icon} > svg { display: none; }
 ${icon}::before {
@@ -122,22 +132,24 @@ ${theme("ps2")} {
     radial-gradient(ellipse at center, transparent 39%, currentColor 47% 54%, transparent 63%);
 }
 ${theme("ps3")} {
-  --ac-rarity-accent: #d3ecff;
+  --ac-rarity-accent: #dbf7ff;
+  --ac-rare-ink: #ffdf91;
+  --ac-rarity-shadow: inset 0 1px #fff4, inset 0 -1px #70dcff66;
   --ac-rarity-radius: 999px;
-  --ac-rarity-surface: linear-gradient(147deg, #324d66 4%, #13283f 49%, #182b47);
+  --ac-rarity-surface: linear-gradient(147deg, #366187 4%, #0c2747 49%, #071933 52%, #183f69);
   --ac-rarity-reflection: radial-gradient(ellipse 142% 164% at 15% -63%, transparent 66%, #bedfff5e 68%, #a5c9e921 74%, transparent 77%);
 }
 ${theme("ps4")} {
-  --ac-rarity-accent: #addaff;
-  --ac-rarity-radius: 5px;
-  --ac-rarity-surface: linear-gradient(155deg, #265497, #10275c 53%, #113265);
+  --ac-rarity-accent: #d9f9ff;
+  --ac-rarity-radius: 3px;
+  --ac-rarity-surface: linear-gradient(155deg, #065dbc, #032d80 53%, #021b54);
   --ac-rarity-reflection: linear-gradient(124deg, #92ccff32 17%, transparent 18% 70%, #348eff29 71% 89%, transparent 90%);
 }
 ${theme("ps5")} {
-  --ac-rarity-accent: #e2edf8;
-  --ac-rarity-radius: 8px;
-  --ac-rarity-surface: linear-gradient(160deg, #2c3444, #202532 52%, #151b26);
-  --ac-rarity-reflection: linear-gradient(112deg, #eef6ff24, transparent 45%);
+  --ac-rarity-accent: #f4f9ff;
+  --ac-rarity-radius: 1rem;
+  --ac-rarity-surface: linear-gradient(160deg, #354159, #151e32 52%, #0e1422);
+  --ac-rarity-reflection: linear-gradient(112deg, #eef6ff36, transparent 45%);
 }
 ${theme("n64")} {
   --ac-rarity-accent: #e0e1dc;
@@ -199,18 +211,19 @@ ${theme("snes")} {
     radial-gradient(circle at 68% 68%, #a58bfa 1px, transparent 34%);
 }
 ${theme("blades")} {
-  --ac-rarity-accent: #e5f7c7;
+  --ac-rarity-accent: #d1ff80;
+  --ac-rare-ink: #ffda78;
   --ac-rarity-radius: 999px;
-  --ac-rarity-surface: linear-gradient(170deg, #51614a, #26362b 60%, #233629);
-  --ac-rarity-reflection: radial-gradient(ellipse 143% 113% at 60% -34%, transparent 70%, #edf1db59 74%, transparent 82%);
-  --ac-rarity-glyph:
-    radial-gradient(circle at 40% 32%, #f7ffc8, #b1db61 25%, #4f7727 49%, transparent 53%),
-    radial-gradient(circle, transparent 54%, #deecce 57% 63%, transparent 70%);
+  --ac-rarity-surface: linear-gradient(#435350, #243332 48%, #162120 52%, #24322c);
+  --ac-rarity-reflection: linear-gradient(175deg, #ffffff24, transparent 45%);
+  --ac-rarity-icon-width: 1.28rem;
+  --ac-rarity-glyph: currentColor;
+  --ac-rarity-icon-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 28'%3E%3Cpath fill-rule='evenodd' d='M4 8Q6 1 12 2Q20 4 28 2Q34 1 36 8C43 29 37 31 30 21Q28 18 25 19H15Q12 18 10 21C3 31 -3 29 4 8ZM7 9a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M13 12h2v-2h2v2h2v2h-2v2h-2v-2h-2ZM21 14a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M29 6h2v2h-2ZM26 9h2v2h-2ZM32 9h2v2h-2ZM29 12h2v2h-2Z'/%3E%3C/svg%3E");
 }
 ${theme("xbox-network")} {
-  --ac-rarity-accent: #c8f6c0;
+  --ac-rarity-accent: #a4ffb4;
   --ac-rarity-radius: 5px;
-  --ac-rarity-surface: linear-gradient(142deg, #263a36, #152222 47%, #192d24);
+  --ac-rarity-surface: linear-gradient(142deg, #174532, #07231b 47%, #092e24);
   --ac-rarity-reflection: linear-gradient(104deg, #71e89535 12%, transparent 56%);
 }
 ${theme("gog")} {

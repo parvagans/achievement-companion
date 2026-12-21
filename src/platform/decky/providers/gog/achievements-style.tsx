@@ -43,18 +43,18 @@ ${pane}, ${frame} {
   --ac-console-header-color: #151020;
   --ac-console-backdrop-color: #151020;
   --ac-console-backdrop-image:
-    radial-gradient(ellipse at 93% -12%, #4f2785 0%, transparent 61%),
-    linear-gradient(151deg, #231636, #151020 67%);
+    radial-gradient(ellipse at 93% -12%, #52268c 0%, transparent 53%),
+    linear-gradient(151deg, #211535, #110e1c 72%);
 }
 ${pane} {
-  --ac-native-achievement-control-focus: #d6bcff;
-  --ac-native-achievement-control-fill: #3a245b;
+  --ac-native-achievement-control-focus: #f3e5ff;
+  --ac-native-achievement-control-fill: #57318c;
   --ac-row-radius: .5em;
   --ac-row-glass: #2b1d3d;
   --ac-row-soft: #e3d6f7;
-  --ac-row-surface: linear-gradient(108deg, #3d275b, #2d1d44 55%, #3b245f);
-  --ac-row-edge: inset 0 0 0 2px #d6bcff;
-  --ac-row-reflection: linear-gradient(156deg, #ddbdff24, transparent 50%);
+  --ac-row-surface: linear-gradient(108deg, #57328a, #342052 52%, #493071);
+  --ac-row-edge: inset 0 0 0 2px #f3e5ff, inset 5px 0 #c186ff;
+  --ac-row-reflection: radial-gradient(ellipse at 86% 125%, #b17bff45, transparent 50%);
 }
 ${pane} :where([data-tableindex][tabindex]:not([${NATIVE_CONSOLE_FOCUSED_ROW}])) {
   background-color: #21172dd9;
@@ -66,16 +66,27 @@ ${hero} {
   --ac-hero-radius: .65em;
   --ac-hero-soft: #e3d6f7;
   --ac-hero-shadow: inset 0 1px #ecd6ff52, inset 0 -1px #180d28b5, 0 4px 13px #130a1ebb;
-  --ac-hero-glass: linear-gradient(108deg, #261936, #362053 57%, #542d89);
+  --ac-hero-glass: linear-gradient(108deg, #211332, #38205a 54%, #6330a3);
   --ac-hero-reflection:
     radial-gradient(ellipse 73% 190% at 105% 160%,
       transparent 67%, #d7bcff47 68%, transparent 69%, transparent 76%, #d7bcff2b 77%, transparent 78%),
     radial-gradient(ellipse 53% 126% at 100% -12%, #a362fb53, transparent 84%),
     linear-gradient(156deg, #f2dfff21, transparent 43%);
-  --ac-hero-track: #190e28;
-  --ac-hero-fill: linear-gradient(90deg, #9259ef, #c99af9 84%, #e8c7ff);
+  --ac-hero-track: #120b20;
+  --ac-hero-fill: linear-gradient(90deg, #9654fa, #d499ff 76%, #f5dcff);
   --ac-hero-fill-highlight: inset 0 1px #f8e4ff91;
   color: #fbf5ff;
+}
+${hero} .ac-gog-orbit {
+  position: absolute; z-index: -1; pointer-events: none;
+  width: 52%; top: -38%; right: -5%; color: #ebdcff55;
+}
+${hero}:has(.ac-gog-complete) {
+  --ac-hero-fill: linear-gradient(90deg, #bb85ff, #f8bfee 54%, #ffe6a4);
+  --ac-hero-edge: #ffdfa2ba;
+}
+${hero}:has(.ac-gog-complete) .ac-native-hero-count {
+  color: #ffedba; border-color: #ffdfa2aa;
 }
 ${hero} .ac-native-hero-wordmark { inline-size: auto; }
 ${hero} .ac-native-hero-wordmark img { inline-size: 1.85em; block-size: 1.85em; object-fit: contain; filter: none; }
@@ -85,9 +96,7 @@ ${hero} .ac-native-hero-count {
   background: #26153bba;
 }
 ${hero} .ac-native-hero-body {
-  padding: .47em .62em; border: 1px solid #a87ddb71; border-radius: .5em;
-  background: linear-gradient(143deg, #28193cbf, #20142ec2 65%, #3a2158b0);
-  box-shadow: inset 0 2px 6px #160e26cf, 0 1px #d1aaff3b;
+  padding: .47em 0;
 }
 ${hero} .ac-native-hero-art {
   border: 1px solid #c8a9f3a5; border-radius: .32em; box-sizing: border-box;
@@ -96,20 +105,20 @@ ${hero} .ac-native-hero-art {
 ${hero} .ac-native-hero-title { font-weight: 720; text-shadow: 0 1px #1e112f; }
 ${hero} .ac-native-hero-progress > span { color: #efdcff; }
 ${hero} .ac-native-hero-progress > :is(progress, .ac-native-hero-progress-track) {
-  block-size: .41em;
+  block-size: .52em; border-radius: 1em;
   box-shadow: inset 0 1px 3px #120a1f, 0 1px #d5adff54, 0 0 .26em #c890ff43;
 }
 ${hero} .ac-native-hero-latest {
   box-sizing: border-box; flex: 0 1 32%; padding: .34em .5em;
   border: 1px solid #b691e487; border-radius: .4em;
-  background: linear-gradient(149deg, #392451, #302044 74%, #3c2560); box-shadow: inset 0 1px #edd4ff35;
+  background: linear-gradient(149deg, #352051ec, #1d122fde 74%, #381e5beb); box-shadow: inset 0 1px #edd4ff35;
 }
 ${hero} :is(.ac-native-hero-latest-label, .ac-native-hero-latest time) { color: var(--ac-hero-soft); }
 ${hero} .ac-native-hero-latest-content { min-width: 0; }
 ${hero} .ac-native-hero-latest-content img { flex: none; border-radius: .18em; }
 ${hero}[data-layout="compact"] { padding: .29em .6em .38em; }
 ${hero}[data-layout="compact"] .ac-native-hero-wordmark img { inline-size: 1.56em; block-size: 1.56em; }
-${hero}[data-layout="compact"] .ac-native-hero-body { margin-block-start: .25em; padding: .32em .51em; gap: .57em; }
+${hero}[data-layout="compact"] .ac-native-hero-body { margin-block-start: .25em; padding: .32em 0; gap: .57em; }
 ${hero}[data-layout="compact"] .ac-native-hero-art { width: 3em; height: 3em; }
 `;
 
@@ -128,7 +137,15 @@ export function GogHeroContent({ host, layout, hardware, model, steamDetails }: 
   const portraitArtwork = steamDetails?.portraitArtwork;
   const preferPortrait = portraitArtwork !== undefined && host.artwork?.startsWith("data:") === true;
   return <NativeAchievementHero platform="gog" layout={layout} hardware={hardware} title={host.title}
-    logo={<img src={gogLogo} alt="GOG" />} label={t("achievements", undefined, locale)}
+    decoration={<svg aria-hidden="true" className="ac-gog-orbit" viewBox="0 0 480 240" fill="none">
+      <g transform="rotate(-18 240 120)" stroke="currentColor">
+        <ellipse cx="240" cy="120" rx="230" ry="76" />
+        <ellipse cx="240" cy="120" rx="204" ry="60" />
+        <circle cx="36" cy="120" r="4" fill="#eadbff" />
+        <circle cx="378" cy="59.2" r="3" fill="#ffc5fa" />
+      </g>
+    </svg>}
+    logo={<img className={nTotal > 0 && nAchieved === nTotal ? "ac-gog-complete" : undefined} src={gogLogo} alt="GOG" />} label={t("achievements", undefined, locale)}
     artwork={preferPortrait ? portraitArtwork : host.artwork} artworkIsPortrait={preferPortrait || host.portrait}
     portraitArtwork={portraitArtwork} fallbackArtwork={preferPortrait ? host.artwork : portraitArtwork}
     progress={{

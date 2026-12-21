@@ -4,7 +4,7 @@ export const NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY = "data-ac-console-achievement-o
 const frameMarker = "data-ac-console-achievement-frame";
 const nativeBackdropMarker = "data-ac-console-achievement-native-backdrop";
 const headerClearance = "--ac-console-library-header-clearance";
-export type ConsoleAchievementStyle = "ps1" | "ps2" | "ps3" | "ps4" | "ps5" | "blades" | "n64" | "nes" | "snes" | "gba" | "gamecube" | "wii" | "xbox-network" | "gog" | "steam";
+export type ConsoleAchievementStyle = "ps1" | "ps2" | "ps3" | "ps4" | "ps5" | "blades" | "n64" | "nes" | "snes" | "gba" | "gb" | "psp" | "nds" | "genesis" | "dreamcast" | "gbc" | "gamecube" | "wii" | "xbox-network" | "gog" | "steam";
 const owners = new WeakMap<Element, HTMLElement>();
 
 export function findNativeConsoleAchievementPane(anchor: HTMLElement): HTMLElement | undefined {
@@ -125,58 +125,66 @@ ${themedPage} > * > ${pane}:not(${overlay}) {
   padding-block-start: var(--spacing-2, 8px);
 }
 ${theme("ps1")} {
-  --ac-console-header-color: #1c2327;
-  --ac-console-backdrop-color: #192125;
+  --ac-console-header-color: #070d2f;
+  --ac-console-backdrop-color: #060b28;
   --ac-console-backdrop-image:
-    radial-gradient(ellipse at 86% 6%, #65767e4d, transparent 53%),
+    radial-gradient(ellipse at 86% 6%, #617be289, transparent 53%),
+    radial-gradient(circle at 81% -18%, transparent 52%, #8fbfff33 52.2%, #090f1455 52.6%, transparent 53%),
     radial-gradient(circle at 81% -18%, transparent 58%, #87979d16 58.2%, #090f1455 58.6%, transparent 59%),
-    linear-gradient(160deg, #343f45, #222b30 49%, #151c20);
+    linear-gradient(160deg, #263e92, #101e5c 49%, #060b2a);
 }
 ${theme("ps2")} {
-  --ac-console-header-color: #050509;
-  --ac-console-backdrop-color: #050509;
+  --ac-console-header-color: #020411;
+  --ac-console-backdrop-color: #020411;
   --ac-console-backdrop-image:
-    radial-gradient(ellipse at 82% 10%, #252b6570, transparent 56%),
+    linear-gradient(90deg, #030515c9 20%, transparent 90%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 700' preserveAspectRatio='xMaxYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='glass' x2='0' y2='1'%3E%3Cstop stop-color='%23618fff' stop-opacity='.64'/%3E%3Cstop offset='1' stop-color='%231c3abb' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cg id='tower'%3E%3Cpath fill='url(%23glass)' d='M0 0L42 18L84 0V380H0Z'/%3E%3Cpath fill='%23071253' opacity='.45' d='M42 18L84 0V380L42 380Z'/%3E%3Cpath fill='%2394deff' d='M0 0L42-18L84 0L42 18Z'/%3E%3C/g%3E%3C/defs%3E%3Cg opacity='.3'%3E%3Cuse href='%23tower' transform='translate(670 298) scale(.5)'/%3E%3Cuse href='%23tower' transform='translate(753 186) scale(.85)'/%3E%3Cuse href='%23tower' transform='translate(890 254) scale(.65)'/%3E%3Cuse href='%23tower' transform='translate(978 124) scale(1.16)'/%3E%3Cuse href='%23tower' transform='translate(1103 218) scale(.6)'/%3E%3Cuse href='%23tower' transform='translate(820 383) scale(1.3)'/%3E%3Cuse href='%23tower' transform='translate(1060 321) scale(1.8)'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 82% 38%, #233fb065, transparent 56%),
     radial-gradient(ellipse at 4% 28%, #10132c, transparent 62%),
-    linear-gradient(#0b0c1a, #050509 83%);
+    linear-gradient(#0b0c1a, #020411 83%);
 }
 ${theme("ps3")} {
-  --ac-console-header-color: #060e20;
-  --ac-console-backdrop-color: #060e20;
+  --ac-console-header-color: #030c20;
+  --ac-console-backdrop-color: #030c20;
   --ac-console-backdrop-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 700' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='silk' x2='0' y2='1'%3E%3Cstop stop-color='%23b3f1ff' stop-opacity='.33'/%3E%3Cstop offset='.46' stop-color='%2354b8ff' stop-opacity='.12'/%3E%3Cstop offset='1' stop-color='%230d5bcb' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23silk)' d='M0 278C355 70 749 559 1200 223V446C682 543 425 164 0 422Z'/%3E%3Cg fill='none' stroke='%23afeaff' opacity='.29'%3E%3Cpath d='M0 278C355 70 749 559 1200 223'/%3E%3Cpath opacity='.45' d='M0 298C355 66 749 532 1200 205'/%3E%3Cpath opacity='.6' d='M0 314C390 55 785 558 1200 242'/%3E%3C/g%3E%3C/svg%3E"),
     radial-gradient(ellipse 122% 103% at -6% -30%, transparent 88%, #2f4d7528 92%, #6a90be4d 95%, #b4cfe760 96%, transparent 97%),
     radial-gradient(ellipse 132% 113% at -3% -18%, transparent 86%, #122a5950 92%, #75aeff42 96%, transparent 98%),
     radial-gradient(ellipse 113% 82% at 89% 157%, transparent 89%, #245aaf34 91%, #5796eb66 96%, transparent 98%),
-    radial-gradient(ellipse at 91% 18%, #294b6d6b, transparent 62%),
-    linear-gradient(145deg, #040b19, #12253e 57%, #080f24);
+    radial-gradient(ellipse at 91% 18%, #256eaf80, transparent 62%),
+    linear-gradient(145deg, #020818, #0b2952 57%, #030c20);
 }
 ${theme("ps4")} {
-  --ac-console-header-color: #081837;
-  --ac-console-backdrop-color: #082259;
+  --ac-console-header-color: #001442;
+  --ac-console-backdrop-color: #00237a;
   --ac-console-backdrop-image:
-    radial-gradient(ellipse 109% 139% at 9% -51%, transparent 91%, #1a69fb30 94%, #439dff7a 99%, transparent 100%),
-    radial-gradient(ellipse 111% 145% at 24% -44%, transparent 89%, #1964da2c 91%, #2f80ef70 99%, transparent 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 700' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='wave' x2='0' y2='1'%3E%3Cstop stop-color='%2398ffff' stop-opacity='.33'/%3E%3Cstop offset='1' stop-color='%23067eff' stop-opacity='.03'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23wave)' d='M0 415C370 690 690 60 1200 264V357C740 90 470 725 0 498Z'/%3E%3Cpath fill='none' stroke='%237be2ff' stroke-opacity='.42' stroke-width='2' d='M0 415C370 690 690 60 1200 264'/%3E%3Cpath fill='%2311afff' fill-opacity='.16' d='M0 338C490 700 838 108 1200 320V370C815 75 422 790 0 380Z'/%3E%3C/svg%3E"),
     radial-gradient(ellipse 107% 74% at 92% 151%, transparent 86%, #0857cb33 91%, #409eff85 97%, transparent 99%),
-    radial-gradient(ellipse at 99% 8%, #175dc9a3, transparent 63%),
-    linear-gradient(143deg, #081837, #0b2f74 58%, #0a2b7a);
+    radial-gradient(ellipse at 99% 8%, #0070eeb8, transparent 63%),
+    linear-gradient(143deg, #001442, #003ca3 58%, #001c65);
 }
 ${theme("blades")} {
-  --ac-console-header-color: #101a14;
-  --ac-console-backdrop-color: #101a14;
+  --ac-console-header-color: #111a1d;
+  --ac-console-backdrop-color: #111a1d;
   --ac-console-backdrop-image:
     radial-gradient(ellipse 115% 95% at 9% -38%, transparent 86%, #a6b39716 91%, #d7dbc328 92%, #59674b14 94%, transparent 98%),
     radial-gradient(ellipse 116% 105% at 98% -27%, transparent 83%, #425a3126 88%, #9db17d24 90%, transparent 94%),
-    radial-gradient(ellipse at 88% 7%, #4c613b54, transparent 60%),
-    linear-gradient(161deg, #233529, #18261c 53%, #101a14 93%);
+    radial-gradient(ellipse at 88% 7%, #81b51e54, transparent 60%),
+    linear-gradient(161deg, #354449, #202c30 53%, #111a1d 93%);
 }
 ${theme("ps5")} {
-  --ac-console-header-color: #08090d;
-  --ac-console-backdrop-color: #0a0b0f;
+  --ac-console-header-color: #05070d;
+  --ac-console-backdrop-color: #05070d;
   --ac-console-backdrop-image:
+    radial-gradient(circle at 82% 17%, #fff9 0 1px, #c8dfff33 2px, transparent 6px),
+    radial-gradient(circle at 77% 21%, #dbe8ff55 0 1px, transparent 3px),
+    radial-gradient(circle at 91% 28%, #deefff42 0 2px, transparent 8px),
+    radial-gradient(circle at 86% 13%, #ffdbaa26 0 3px, transparent 12px),
+    radial-gradient(circle at 15% 76%, #a9cdff22 0 2px, transparent 9px),
     radial-gradient(ellipse 86% 85% at 123% -46%, transparent 77%, #84b5ff21 80%, #285cc642 83%, transparent 92%),
-    radial-gradient(ellipse 57% 51% at 86% 6%, #2a519174, transparent),
-    radial-gradient(ellipse 67% 26% at 21% 2%, #55678331, transparent),
-    linear-gradient(168deg, #181d29, #0d0f17 47%, #08090d 91%);
+    radial-gradient(ellipse 57% 51% at 86% 6%, #2667d16b, transparent),
+    radial-gradient(ellipse 67% 26% at 21% 2%, #c5ac9742, transparent),
+    linear-gradient(168deg, #1b1e27, #0c111d 47%, #05070d 91%);
 }
 ${theme("n64")} {
   --ac-console-header-color: #202225;
@@ -189,20 +197,68 @@ ${theme("n64")} {
   --ac-console-backdrop-image: linear-gradient(180deg, #242729, #1b1d1f 65%);
 }
 ${theme("snes")} {
-  --ac-console-header-color: #1d1a22;
-  --ac-console-backdrop-color: #19171e;
+  --ac-console-header-color: #17152b;
+  --ac-console-backdrop-color: #100e1d;
   --ac-console-backdrop-image:
-    radial-gradient(ellipse at 10% 0%, #53465e6b, transparent 54%),
+    radial-gradient(ellipse at 10% 0%, #7963bc78, transparent 54%),
+    linear-gradient(174deg, transparent 61%, #cdc9ff26 61.15%, #08071d80 61.45%, transparent 63%),
     linear-gradient(174deg, transparent 66%, #cabcd016 66.15%, #0e0c1460 66.45%, transparent 68%),
-    linear-gradient(156deg, #302a36, #211d28 52%, #16141b);
+    linear-gradient(156deg, #373251, #211d38 52%, #131124);
+}
+${theme("gb")} {
+  --ac-console-header-color: #34343d;
+  --ac-console-backdrop-color: #202127;
+  --ac-console-backdrop-image: linear-gradient(155deg, #454550, #202127 74%);
+}
+${theme("dreamcast")} {
+  --ac-console-header-color: #203b55;
+  --ac-console-backdrop-color: #102037;
+  --ac-console-backdrop-image:
+    radial-gradient(ellipse 66% 118% at 108% 90%, transparent 69%, #92d5ff19 69.25%, transparent 70% 76%, #a7d9fa18 76.25%, transparent 77%),
+    radial-gradient(ellipse at 2% 2%, #365879, transparent 70%),
+    linear-gradient(145deg, #1a3855, #0d1d30);
+}
+${theme("genesis")} {
+  --ac-console-header-color: #202127;
+  --ac-console-backdrop-color: #111116;
+  --ac-console-backdrop-image:
+    repeating-linear-gradient(90deg, #ffffff06 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(#ffffff06 0 1px, transparent 1px 24px),
+    radial-gradient(ellipse at 98% 0%, #512232, transparent 53%),
+    linear-gradient(150deg, #24252b, #101116);
+}
+${theme("nds")} {
+  --ac-console-header-color: #263648;
+  --ac-console-backdrop-color: #141f2d;
+  --ac-console-backdrop-image:
+    repeating-linear-gradient(#c0e0ff08 0 1px, transparent 1px 16px),
+    repeating-linear-gradient(90deg, #c0e0ff08 0 1px, transparent 1px 16px),
+    linear-gradient(155deg, #354a61, #142132 75%);
+}
+${theme("psp")} {
+  --ac-console-header-color: #10233c;
+  --ac-console-backdrop-color: #08111e;
+  --ac-console-backdrop-image:
+    radial-gradient(ellipse 96% 65% at 73% -26%, #0079cb99, transparent 98%),
+    linear-gradient(145deg, #142945, #080f1a 73%);
+}
+${theme("gbc")} {
+  --ac-console-header-color: #39265c;
+  --ac-console-backdrop-color: #160f29;
+  --ac-console-backdrop-image:
+    radial-gradient(ellipse at 12% -10%, #a374ef55, transparent 54%),
+    radial-gradient(ellipse at 105% 90%, #4b76ad38, transparent 48%),
+    linear-gradient(155deg, #382454, #19122e 70%);
 }
 ${theme("gba")} {
-  --ac-console-header-color: #222c4c;
-  --ac-console-backdrop-color: #151f32;
+  --ac-console-header-color: #242455;
+  --ac-console-backdrop-color: #10112f;
   --ac-console-backdrop-image:
-    radial-gradient(ellipse at 32% -12%, #6572bb65, transparent 62%),
-    radial-gradient(ellipse at 104% 91%, #558a811f, transparent 58%),
-    linear-gradient(154deg, #30395e, #202e45 39%, #17273a 77%, #162834);
+    radial-gradient(ellipse 65% 100% at 122% 55%, transparent 68%, #aaaaff22 68.2%, #08093144 69%, transparent 70%),
+    radial-gradient(ellipse 67% 102% at 122% 55%, transparent 68%, #aaaaff18 68.2%, #08093133 69%, transparent 70%),
+    radial-gradient(ellipse at 32% -12%, #9390ff64, transparent 62%),
+    radial-gradient(ellipse at 104% 91%, #7976de33, transparent 58%),
+    linear-gradient(154deg, #37376e, #232453 39%, #171937 77%, #14172d);
 }
 ${theme("wii")} {
   --ac-console-header-color: #304b5a;
@@ -218,19 +274,21 @@ ${theme("wii")} {
   color: #233d4d;
 }
 ${theme("gamecube")} {
-  --ac-console-header-color: #281e43;
-  --ac-console-backdrop-color: #211933;
+  --ac-console-header-color: #100d29;
+  --ac-console-backdrop-color: #0d0a22;
   --ac-console-backdrop-image:
-    radial-gradient(ellipse 81% 110% at 93% -24%, transparent 65%, #baa5ef24 66% 67%, transparent 68%),
-    radial-gradient(ellipse 89% 120% at 92% -26%, transparent 71%, #8172c42b 72% 73%, transparent 74%),
-    linear-gradient(149deg, #3e315d, #2c2246 58%, #21192f);
+    radial-gradient(ellipse at 30% 46%, #110e2ce0, transparent 79%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 700' preserveAspectRatio='xMaxYMid slice'%3E%3Cdefs%3E%3Cg id='block' stroke='%23dfd3ff' stroke-width='1' stroke-opacity='.3'%3E%3Cpath fill='%23c9aaff' d='M0 0l86-50 86 50-86 50Z'/%3E%3Cpath fill='%238357de' d='M0 0l86 50v100L0 100Z'/%3E%3Cpath fill='%233c359e' d='M86 50l86-50v100l-86 50Z'/%3E%3C/g%3E%3C/defs%3E%3Cg opacity='.26'%3E%3Cuse href='%23block' x='748' y='186'/%3E%3Cuse href='%23block' x='920' y='186'/%3E%3Cuse href='%23block' x='834' y='236'/%3E%3Cuse href='%23block' x='1006' y='236'/%3E%3Cuse href='%23block' x='920' y='286'/%3E%3Cuse href='%23block' x='1006' y='136'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 85% 32%, #554491, transparent 57%),
+    linear-gradient(145deg, #241944, #151136 62%, #090820);
 }
 ${theme("nes")} {
-  --ac-console-header-color: #222123;
-  --ac-console-backdrop-color: #19191b;
+  --ac-console-header-color: #191a1c;
+  --ac-console-backdrop-color: #101113;
   --ac-console-backdrop-image:
-    radial-gradient(ellipse at 87% 1%, #752f3338, transparent 53%),
-    linear-gradient(174deg, transparent 48%, #e6ddd028 48.15%, #0c0c0f5c 48.4% 56%, transparent 56.15%),
-    linear-gradient(155deg, #363537, #232225 52%, #171719);
+    radial-gradient(ellipse at 87% 1%, #b52b2733, transparent 53%),
+    linear-gradient(90deg, transparent 78%, #07070966 78% 89%, #fbfaf522 89% 89.2%, transparent 89.2%),
+    linear-gradient(180deg, transparent 34%, #efeee623 34.2%, #06060866 34.5% 39%, transparent 39.2%),
+    linear-gradient(155deg, #37383a, #212225 52%, #101113);
 }
 `;

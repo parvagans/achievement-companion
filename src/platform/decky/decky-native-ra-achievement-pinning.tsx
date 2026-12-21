@@ -241,7 +241,10 @@ function updateGlobalStatsSlot(rendered: ReactNode, controls: ConsoleToolbarCont
   if (controls.hideStats || controls.globalStats?.enabled === false) {
     updatedLeft.push(<NativeGlobalStatsDisabled key="ac-global-stats-disabled" />);
   }
-  return cloneElement(rendered, { children: [cloneElement(left, { children: updatedLeft }), ...rest] });
+  return cloneElement(rendered, {
+    ...(controls.raAppearance === undefined ? { "data-ac-console-toolbar": "" } : {}),
+    children: [cloneElement(left, { children: updatedLeft }), ...rest],
+  });
 }
 
 interface ConsoleToolbarControls {

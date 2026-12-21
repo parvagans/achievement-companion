@@ -8,7 +8,7 @@ export const raAchievementControls = {
   option: "data-ac-ra-achievement-filter-option",
 } as const;
 
-export type NativeRaAchievementToolbarTheme = "n64" | "gamecube" | "wii" | "gba" | "ps1" | "snes" | "nes" | "ps2";
+export type NativeRaAchievementToolbarTheme = "n64" | "gamecube" | "wii" | "gba" | "gb" | "psp" | "nds" | "genesis" | "dreamcast" | "gbc" | "ps1" | "snes" | "nes" | "ps2";
 export type NativeRaAchievementToolbarAppearance = NativeRaAchievementToolbarTheme | "native";
 
 interface NativeRaAchievementSetFilter {
@@ -45,12 +45,18 @@ export function readSteamGamepadMainWindow(): Window | undefined {
 const n64Page = '[data-ac-console-achievement-page="n64"]';
 const wiiPage = '[data-ac-console-achievement-page="wii"]';
 const gamecubePage = '[data-ac-console-achievement-page="gamecube"]';
+const gbPage = '[data-ac-console-achievement-page="gb"]';
+const genesisPage = '[data-ac-console-achievement-page="genesis"]';
+const dreamcastPage = '[data-ac-console-achievement-page="dreamcast"]';
+const ndsPage = '[data-ac-console-achievement-page="nds"]';
+const pspPage = '[data-ac-console-achievement-page="psp"]';
+const gbcPage = '[data-ac-console-achievement-page="gbc"]';
 const gbaPage = '[data-ac-console-achievement-page="gba"]';
 const ps1Page = '[data-ac-console-achievement-page="ps1"]';
 const snesPage = '[data-ac-console-achievement-page="snes"]';
 const nesPage = '[data-ac-console-achievement-page="nes"]';
 const ps2Page = '[data-ac-console-achievement-page="ps2"]';
-const theme = `:is(${n64Page}, ${wiiPage}, ${gamecubePage}, ${gbaPage}, ${ps1Page}, ${snesPage}, ${nesPage}, ${ps2Page})`;
+const theme = `:is(${n64Page}, ${wiiPage}, ${gamecubePage}, ${gbaPage}, ${gbcPage}, ${gbPage}, ${pspPage}, ${ndsPage}, ${genesisPage}, ${dreamcastPage}, ${ps1Page}, ${snesPage}, ${nesPage}, ${ps2Page})`;
 const toolbar = `${theme} [${raAchievementControls.toolbar}]`;
 const switches = `${toolbar} [${raAchievementControls.switches}]`;
 const filters = `${toolbar} [${raAchievementControls.filters}]`;
@@ -61,12 +67,18 @@ const searchField = `${search} > :first-child`;
 const n64Option = `[${raAchievementControls.option}="n64"]`;
 const wiiOption = `[${raAchievementControls.option}="wii"]`;
 const gamecubeOption = `[${raAchievementControls.option}="gamecube"]`;
+const gbOption = `[${raAchievementControls.option}="gb"]`;
+const genesisOption = `[${raAchievementControls.option}="genesis"]`;
+const dreamcastOption = `[${raAchievementControls.option}="dreamcast"]`;
+const ndsOption = `[${raAchievementControls.option}="nds"]`;
+const pspOption = `[${raAchievementControls.option}="psp"]`;
+const gbcOption = `[${raAchievementControls.option}="gbc"]`;
 const gbaOption = `[${raAchievementControls.option}="gba"]`;
 const ps1Option = `[${raAchievementControls.option}="ps1"]`;
 const snesOption = `[${raAchievementControls.option}="snes"]`;
 const nesOption = `[${raAchievementControls.option}="nes"]`;
 const ps2Option = `[${raAchievementControls.option}="ps2"]`;
-const option = `:is(${n64Option}, ${wiiOption}, ${gamecubeOption}, ${gbaOption}, ${ps1Option}, ${snesOption}, ${nesOption}, ${ps2Option})`;
+const option = `:is(${n64Option}, ${wiiOption}, ${gamecubeOption}, ${gbaOption}, ${gbcOption}, ${gbOption}, ${pspOption}, ${ndsOption}, ${genesisOption}, ${dreamcastOption}, ${ps1Option}, ${snesOption}, ${nesOption}, ${ps2Option})`;
 
 export const NATIVE_RA_FILTER_FOCUS_CSS = `
 [${raAchievementControls.option}="native"]:is([data-focused="true"], .gpfocus, :focus-visible) {
@@ -79,13 +91,13 @@ export const NATIVE_RA_FILTER_FOCUS_CSS = `
 export const NATIVE_RA_ACHIEVEMENT_CONTROLS_CSS = `
 ${n64Page} [${raAchievementControls.toolbar}], ${n64Option} {
   --ac-ra-control-face: linear-gradient(#373b3f, #2b2e31 72%, #282b2e);
-  --ac-ra-control-edge: #5e6367;
+  --ac-ra-control-edge: #828b95;
   --ac-ra-control-focus: #8dbaff;
   --ac-ra-control-focus-fill: #2d4363;
   --ac-ra-control-accent: #83d78e;
   --ac-ra-control-on: linear-gradient(#78c989, #4c9f61);
   --ac-ra-control-selected: #344c3b;
-  --ac-ra-control-panel: #282b2e;
+  --ac-ra-control-panel: linear-gradient(175deg, #373c43, #24282e 75%);
   --ac-ra-control-well: #191b1d;
   --ac-ra-control-option: #282c30;
 }
@@ -135,75 +147,151 @@ ${wiiPage} [${raAchievementControls.switches}] :is([role="switch"],[role="checkb
   background: #95adb7;
 }
 ${gamecubePage} [${raAchievementControls.toolbar}], ${gamecubeOption} {
-  --ac-ra-control-face: linear-gradient(164deg, #423761, #2a2147 68%, #211a37);
-  --ac-ra-control-edge: #8174a8;
-  --ac-ra-control-focus: #d3baff;
-  --ac-ra-control-focus-fill: #54417f;
-  --ac-ra-control-accent: #b7a3f4;
-  --ac-ra-control-on: linear-gradient(#b8a2f6, #7660bf);
-  --ac-ra-control-selected: #413361;
-  --ac-ra-control-panel: linear-gradient(160deg, #33294f, #241d39 72%);
-  --ac-ra-control-well: #201830;
-  --ac-ra-control-option: #302643;
+  --ac-ra-control-face: linear-gradient(164deg, #514887, #2c255c 52%, #161333);
+  --ac-ra-control-edge: #a198d5;
+  --ac-ra-control-focus: #f8efff;
+  --ac-ra-control-focus-fill: #6047a3;
+  --ac-ra-control-accent: #c6bdff;
+  --ac-ra-control-on: linear-gradient(#9df6dc, #229985);
+  --ac-ra-control-selected: #453985;
+  --ac-ra-control-panel: linear-gradient(160deg, #352e69, #171431 72%);
+  --ac-ra-control-well: #100f26;
+  --ac-ra-control-option: #28234e;
+}
+${gbPage} [${raAchievementControls.toolbar}], ${gbOption} {
+  --ac-ra-control-face: linear-gradient(#50505b, #34343d);
+  --ac-ra-control-edge: #a4a4b0;
+  --ac-ra-control-focus: #eeffa0;
+  --ac-ra-control-focus-fill: #515f31;
+  --ac-ra-control-accent: #d3ef82;
+  --ac-ra-control-on: linear-gradient(#c0dc6c, #778e39);
+  --ac-ra-control-selected: #425029;
+  --ac-ra-control-panel: linear-gradient(#474751, #313139);
+  --ac-ra-control-well: #1c1c24;
+  --ac-ra-control-option: #35353e;
+}
+${genesisPage} [${raAchievementControls.toolbar}], ${genesisOption} {
+  --ac-ra-control-face: linear-gradient(#40414a, #21232a);
+  --ac-ra-control-edge: #9698a3;
+  --ac-ra-control-focus: #ffe09a;
+  --ac-ra-control-focus-fill: #653040;
+  --ac-ra-control-accent: #ffd889;
+  --ac-ra-control-on: linear-gradient(#ff6a66, #c41e38);
+  --ac-ra-control-selected: #5b2635;
+  --ac-ra-control-panel: linear-gradient(174deg, #36373e, #17181d 71%);
+  --ac-ra-control-well: #0e0e13;
+  --ac-ra-control-option: #26262d;
+}
+${dreamcastPage} [${raAchievementControls.toolbar}], ${dreamcastOption} {
+  --ac-ra-control-face: linear-gradient(#365778, #203959);
+  --ac-ra-control-edge: #8eb3d1;
+  --ac-ra-control-focus: #ffba7d;
+  --ac-ra-control-focus-fill: #71381f;
+  --ac-ra-control-accent: #ffd2ad;
+  --ac-ra-control-on: linear-gradient(#ffab66, #ec591e);
+  --ac-ra-control-selected: #753b23;
+  --ac-ra-control-panel: linear-gradient(175deg, #324962, #152941);
+  --ac-ra-control-well: #0a192b;
+  --ac-ra-control-option: #1d344e;
+}
+${ndsPage} [${raAchievementControls.toolbar}], ${ndsOption} {
+  --ac-ra-control-face: linear-gradient(#425773, #26354d);
+  --ac-ra-control-edge: #a4bacd;
+  --ac-ra-control-focus: #90f4ff;
+  --ac-ra-control-focus-fill: #12577e;
+  --ac-ra-control-accent: #8de7ff;
+  --ac-ra-control-on: linear-gradient(#7be8ff, #208cbe);
+  --ac-ra-control-selected: #21567b;
+  --ac-ra-control-panel: linear-gradient(#344658, #202c3b);
+  --ac-ra-control-well: #111d2a;
+  --ac-ra-control-option: #25364a;
+}
+html ${ndsPage} [${raAchievementControls.toolbar}] {
+  background: linear-gradient(#edf4fa, #889aaa 48%, #536574) top center / 84% 3px no-repeat, var(--ac-ra-control-panel);
+  border-radius: .28rem .28rem .68rem .68rem;
+}
+${pspPage} [${raAchievementControls.toolbar}], ${pspOption} {
+  --ac-ra-control-face: linear-gradient(#354660, #101c2c);
+  --ac-ra-control-edge: #7999b9;
+  --ac-ra-control-focus: #e3faff;
+  --ac-ra-control-focus-fill: #16598c;
+  --ac-ra-control-accent: #80deff;
+  --ac-ra-control-on: linear-gradient(#67d8ff, #0985cd);
+  --ac-ra-control-selected: #164b78;
+  --ac-ra-control-panel: linear-gradient(#243247, #101723);
+  --ac-ra-control-well: #080f1c;
+  --ac-ra-control-option: #162538;
+}
+${gbcPage} [${raAchievementControls.toolbar}], ${gbcOption} {
+  --ac-ra-control-face: linear-gradient(#584680, #342956);
+  --ac-ra-control-edge: #ab93db;
+  --ac-ra-control-focus: #ffe568;
+  --ac-ra-control-focus-fill: #493076;
+  --ac-ra-control-accent: #77f5dd;
+  --ac-ra-control-on: linear-gradient(#76f9d5, #149b97);
+  --ac-ra-control-selected: #23555e;
+  --ac-ra-control-panel: linear-gradient(165deg, #423263, #251d40);
+  --ac-ra-control-well: #19172c;
+  --ac-ra-control-option: #30254f;
 }
 ${gbaPage} [${raAchievementControls.toolbar}], ${gbaOption} {
-  --ac-ra-control-face: linear-gradient(165deg, #454b78, #303655 76%, #252b44);
-  --ac-ra-control-edge: #87949f;
-  --ac-ra-control-focus: #cbeca3;
-  --ac-ra-control-focus-fill: #365646;
-  --ac-ra-control-accent: #abd98b;
-  --ac-ra-control-on: linear-gradient(#afe193, #68a878);
+  --ac-ra-control-face: linear-gradient(165deg, #524f8a, #302f5d 76%, #222145);
+  --ac-ra-control-edge: #a59eda;
+  --ac-ra-control-focus: #e2ffad;
+  --ac-ra-control-focus-fill: #215740;
+  --ac-ra-control-accent: #cbff94;
+  --ac-ra-control-on: linear-gradient(#caff87, #6bb855);
   --ac-ra-control-selected: #354c47;
-  --ac-ra-control-panel: linear-gradient(152deg, #343a5c, #222b42);
+  --ac-ra-control-panel: linear-gradient(152deg, #3e3d70, #1c1c3e);
   --ac-ra-control-well: #1b2b2c;
   --ac-ra-control-option: #293449;
 }
 ${ps1Page} [${raAchievementControls.toolbar}], ${ps1Option} {
-  --ac-ra-control-face: linear-gradient(170deg, #485558, #343f43 70%, #2a3337);
-  --ac-ra-control-edge: #7c9192;
-  --ac-ra-control-focus: #abebda;
-  --ac-ra-control-focus-fill: #2a4d48;
-  --ac-ra-control-accent: #86cbbb;
-  --ac-ra-control-on: linear-gradient(#a8dcca, #579987);
-  --ac-ra-control-selected: #30453f;
-  --ac-ra-control-panel: linear-gradient(163deg, #384348, #242e33 76%);
-  --ac-ra-control-well: #202b2f;
+  --ac-ra-control-face: linear-gradient(170deg, #445685, #23366d 70%, #152052);
+  --ac-ra-control-edge: #899ed8;
+  --ac-ra-control-focus: #fff5a5;
+  --ac-ra-control-focus-fill: #25489c;
+  --ac-ra-control-accent: #87ddff;
+  --ac-ra-control-on: linear-gradient(#95f7bb, #26925e);
+  --ac-ra-control-selected: #273d83;
+  --ac-ra-control-panel: linear-gradient(163deg, #2d4580, #12204d 76%);
+  --ac-ra-control-well: #0a1234;
   --ac-ra-control-option: #2a363a;
 }
 ${snesPage} [${raAchievementControls.toolbar}], ${snesOption} {
-  --ac-ra-control-face: linear-gradient(168deg, #555064, #3c354a 75%, #342d43);
-  --ac-ra-control-edge: #8e819d;
-  --ac-ra-control-focus: #ddd0ff;
-  --ac-ra-control-focus-fill: #514266;
-  --ac-ra-control-accent: #bda4ef;
-  --ac-ra-control-on: linear-gradient(#cbb7ed, #8671ae);
-  --ac-ra-control-selected: #463b56;
-  --ac-ra-control-panel: linear-gradient(163deg, #494553, #363041 82%);
+  --ac-ra-control-face: linear-gradient(168deg, #5a5480, #393456 75%, #232139);
+  --ac-ra-control-edge: #aaa3c7;
+  --ac-ra-control-focus: #fff3bd;
+  --ac-ra-control-focus-fill: #53398c;
+  --ac-ra-control-accent: #dac6ff;
+  --ac-ra-control-on: linear-gradient(#dfccff, #9872e3);
+  --ac-ra-control-selected: #493581;
+  --ac-ra-control-panel: linear-gradient(163deg, #433c67, #29253f 82%);
   --ac-ra-control-well: #2a2533;
   --ac-ra-control-option: #35303f;
 }
 ${nesPage} [${raAchievementControls.toolbar}], ${nesOption} {
-  --ac-ra-control-face: linear-gradient(168deg, #37363a, #2e2d31 75%, #28272b);
-  --ac-ra-control-edge: #9e777b;
-  --ac-ra-control-focus: #ffc0b5;
-  --ac-ra-control-focus-fill: #613b42;
-  --ac-ra-control-accent: #e5a398;
-  --ac-ra-control-on: linear-gradient(#ecab9d, #a76263);
-  --ac-ra-control-selected: #4f3036;
-  --ac-ra-control-panel: linear-gradient(163deg, #39363a, #29282c 82%);
+  --ac-ra-control-face: linear-gradient(168deg, #454649, #26272a 75%, #1c1d20);
+  --ac-ra-control-edge: #a5a29c;
+  --ac-ra-control-focus: #fff1d9;
+  --ac-ra-control-focus-fill: #982027;
+  --ac-ra-control-accent: #ffb4a1;
+  --ac-ra-control-on: linear-gradient(#ff7060, #cd171e);
+  --ac-ra-control-selected: #6b2426;
+  --ac-ra-control-panel: linear-gradient(163deg, #3a3b3e, #1d1e20 82%);
   --ac-ra-control-well: #252226;
   --ac-ra-control-option: #302d31;
   --ac-ra-control-text: #fbf5ed;
 }
 ${ps2Page} [${raAchievementControls.toolbar}], ${ps2Option} {
-  --ac-ra-control-face: linear-gradient(168deg, #171827, #0c0d19);
-  --ac-ra-control-edge: #6f79a9;
-  --ac-ra-control-focus: #c5cbff;
-  --ac-ra-control-focus-fill: #384372;
-  --ac-ra-control-accent: #a2b9ff;
-  --ac-ra-control-on: linear-gradient(#a2b9ff, #627bcb);
-  --ac-ra-control-selected: #302d55;
-  --ac-ra-control-panel: linear-gradient(163deg, #1d203b, #101222 82%);
+  --ac-ra-control-face: linear-gradient(168deg, #18285c, #070b21);
+  --ac-ra-control-edge: #7796db;
+  --ac-ra-control-focus: #e1fbff;
+  --ac-ra-control-focus-fill: #194e98;
+  --ac-ra-control-accent: #a2e8ff;
+  --ac-ra-control-on: linear-gradient(#a2e8ff, #3976de);
+  --ac-ra-control-selected: #263a80;
+  --ac-ra-control-panel: linear-gradient(163deg, #192956, #080e28 82%);
   --ac-ra-control-well: #0c0d19;
   --ac-ra-control-option: #171827;
   --ac-ra-control-text: #f2f3ff;
