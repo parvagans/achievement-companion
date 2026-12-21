@@ -144,6 +144,8 @@ Support ongoing development by starring the repo or contributing on Ko-fi. [GitH
 
 ## Credits and acknowledgements
 
+Offline Game Info descriptions use [Argos Translate](https://github.com/argosopentech/argos-translate) models with [CTranslate2](https://github.com/OpenNMT/CTranslate2). See [third-party notices](THIRD_PARTY_NOTICES.md) for Wikipedia and Wikidata attribution.
+
 ### Community contributors
 
 **[@fajerblade](https://github.com/fajerblade) — Quality Assurance & Product Feedback**
