@@ -58,24 +58,16 @@ ${focusSelector(playStationGlass)}::after {
 }
 
 ${blades} {
-  --ac-native-achievement-control-focus: #d8f595;
-  --ac-native-achievement-control-fill: #34472e;
-  --ac-row-radius: 12px;
-  --ac-row-glass: #233529;
+  --ac-native-achievement-control-focus: #d4ff70;
+  --ac-native-achievement-control-fill: #315710;
+  --ac-row-radius: 9px;
+  --ac-row-glass: #244c0a;
   --ac-row-surface:
-    radial-gradient(ellipse 90% 130% at 89% 188%, #87aa397a 28%, #69833a35 64%, #9bcc5f80 65%, #d7eda65c 66%, transparent 72%),
-    radial-gradient(ellipse 114% 255% at 117% 259%, transparent 72%, #a9bf802e 73%, #e4e9d96e 74%, #afcb8340 75%, transparent 80%),
-    radial-gradient(ellipse 67% 71% at 91% -8%, #a8bd8453, transparent 76%),
-    radial-gradient(ellipse 36% 58% at 5% 10%, #cfddbe46, transparent 80%),
-    linear-gradient(180deg, #617452 0%, #394d3a 22%, #233529 59%, #364a2c 100%);
-  --ac-row-edge:
-    inset 0 0 0 1px #c9ec8cf2,
-    inset 0 5px 10px -8px #f4f7ecea,
-    inset 0 -7px 15px -11px #c9ff56cf;
-  --ac-row-reflection:
-    radial-gradient(ellipse 38% 13% at 33% 0%, #fffef0a6, #e4e9d958 45%, transparent 100%),
-    radial-gradient(ellipse 32% 53% at 87% 122%, #b3ee534e, transparent 86%),
-    radial-gradient(ellipse 65% 154% at 92% 199%, transparent 68%, #dbf79955 70%, transparent 74%);
+    radial-gradient(ellipse 75% 180% at 108% 172%, #7cb51c 58%, #b6e451 59%, #f0ffbc 60%, #8abf28 61%, transparent 64%),
+    radial-gradient(ellipse 90% 210% at 104% 208%, transparent 69%, #cdff6966 70%, transparent 72%),
+    linear-gradient(180deg, #54871c, #345e0d 47%, #244909 51%, #365e10);
+  --ac-row-edge: inset 0 0 0 2px #d4ff76, inset 0 4px 8px -4px #fff, inset 0 -4px 8px -4px #b2fc31;
+  --ac-row-reflection: radial-gradient(ellipse 53% 18% at 28% 0%, #fff9, transparent);
 }
 
 ${theme("n64")} {

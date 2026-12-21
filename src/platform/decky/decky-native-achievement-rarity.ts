@@ -199,13 +199,14 @@ ${theme("snes")} {
     radial-gradient(circle at 68% 68%, #a58bfa 1px, transparent 34%);
 }
 ${theme("blades")} {
-  --ac-rarity-accent: #e5f7c7;
+  --ac-rarity-accent: #d1ff80;
+  --ac-rare-ink: #ffda78;
   --ac-rarity-radius: 999px;
-  --ac-rarity-surface: linear-gradient(170deg, #51614a, #26362b 60%, #233629);
-  --ac-rarity-reflection: radial-gradient(ellipse 143% 113% at 60% -34%, transparent 70%, #edf1db59 74%, transparent 82%);
-  --ac-rarity-glyph:
-    radial-gradient(circle at 40% 32%, #f7ffc8, #b1db61 25%, #4f7727 49%, transparent 53%),
-    radial-gradient(circle, transparent 54%, #deecce 57% 63%, transparent 70%);
+  --ac-rarity-surface: linear-gradient(#435350, #243332 48%, #162120 52%, #24322c);
+  --ac-rarity-reflection: linear-gradient(175deg, #ffffff24, transparent 45%);
+  --ac-rarity-icon-width: 1.28rem;
+  --ac-rarity-glyph: currentColor;
+  --ac-rarity-icon-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 28'%3E%3Cpath fill-rule='evenodd' d='M4 8Q6 1 12 2Q20 4 28 2Q34 1 36 8C43 29 37 31 30 21Q28 18 25 19H15Q12 18 10 21C3 31 -3 29 4 8ZM7 9a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M13 12h2v-2h2v2h2v2h-2v2h-2v-2h-2ZM21 14a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M29 6h2v2h-2ZM26 9h2v2h-2ZM32 9h2v2h-2ZM29 12h2v2h-2Z'/%3E%3C/svg%3E");
 }
 ${theme("xbox-network")} {
   --ac-rarity-accent: #c8f6c0;
