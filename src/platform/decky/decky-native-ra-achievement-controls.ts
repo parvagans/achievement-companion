@@ -196,14 +196,14 @@ ${nesPage} [${raAchievementControls.toolbar}], ${nesOption} {
   --ac-ra-control-text: #fbf5ed;
 }
 ${ps2Page} [${raAchievementControls.toolbar}], ${ps2Option} {
-  --ac-ra-control-face: linear-gradient(168deg, #171827, #0c0d19);
-  --ac-ra-control-edge: #6f79a9;
-  --ac-ra-control-focus: #c5cbff;
-  --ac-ra-control-focus-fill: #384372;
-  --ac-ra-control-accent: #a2b9ff;
-  --ac-ra-control-on: linear-gradient(#a2b9ff, #627bcb);
-  --ac-ra-control-selected: #302d55;
-  --ac-ra-control-panel: linear-gradient(163deg, #1d203b, #101222 82%);
+  --ac-ra-control-face: linear-gradient(168deg, #18285c, #070b21);
+  --ac-ra-control-edge: #7796db;
+  --ac-ra-control-focus: #e1fbff;
+  --ac-ra-control-focus-fill: #194e98;
+  --ac-ra-control-accent: #a2e8ff;
+  --ac-ra-control-on: linear-gradient(#a2e8ff, #3976de);
+  --ac-ra-control-selected: #263a80;
+  --ac-ra-control-panel: linear-gradient(163deg, #192956, #080e28 82%);
   --ac-ra-control-well: #0c0d19;
   --ac-ra-control-option: #171827;
   --ac-ra-control-text: #f2f3ff;
