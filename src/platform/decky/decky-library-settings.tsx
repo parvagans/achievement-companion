@@ -1,8 +1,9 @@
+import { moveLibraryFocus } from "./decky-library-focus";
 import { Focusable, GamepadButton, ToggleField, type GamepadEvent } from "@decky/ui";
 import { useLayoutEffect, useRef, useSyncExternalStore, type ReactElement } from "react";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 import { openDeckyStandardModal } from "./decky-standard-modal";
-import { requestDeckySteamGamepadFocusAfterMount, takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
+import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
 import { nativeSteamText as t } from "./native-localization";
 import { readLibraryOption, writeLibraryOption, readNativeGlobalStatsPreference, writeNativeGlobalStatsPreference,
   subscribeNativeGlobalStatsPreference, readPinEditorPreference, writePinEditorPreference } from "./decky-native-achievement-global-stats";
@@ -67,7 +68,7 @@ export function LibrarySettingsGear({ settings, strip }: { settings: LibrarySett
       if (!last) return;
       const target = gear.contains(source) && button === GamepadButton.DIR_LEFT ? last
         : last.contains(source) && button === GamepadButton.DIR_RIGHT ? gear : undefined;
-      if (!target || !takeDeckySteamGamepadFocus(target)) return;
+      if (!moveLibraryFocus(event, target)) return;
       event.preventDefault();
       event.stopPropagation();
     };
