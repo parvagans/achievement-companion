@@ -1,3 +1,4 @@
+import { guardNativeLibraryScroll } from "./decky-native-library-scroll";
 import { moveLibraryFocus } from "./decky-library-focus";
 import { LibrarySettingsGear, type LibrarySettings } from "./decky-library-settings";
 import { subscribeNativeGlobalStatsPreference, readLibraryOption } from "./decky-native-achievement-global-stats";
@@ -196,7 +197,9 @@ export function NativeLibraryProviderTab({ appId, readSettings, subscribe, readB
     owner.addEventListener("resize", update);
     return () => { owner.removeEventListener("resize", update); delete root.dataset["acLibraryLayout"]; };
   }, [nativeAchievementLayout, base]);
-  const themed = enabled && base !== undefined && isNativeN64AchievementPlatform(base);
+  const n64 = settings?.system === "retroachievements:2" || (base !== undefined && isNativeN64AchievementPlatform(base));
+  const themed = enabled && n64;
+  const gearStrip = n64 ? null : strip;
   useLayoutEffect(() => {
     const root = anchor.current?.parentElement;
     if (!themed || !root) return;
@@ -237,6 +240,7 @@ export function NativeLibraryProviderTab({ appId, readSettings, subscribe, readB
 
   const tab = active?.id;
   const pane = active?.panel;
+  useLayoutEffect(() => pane && guardNativeLibraryScroll(pane.ownerDocument), [pane]);
   const rail = active?.rail;
   useLayoutEffect(() => {
     if (!themed || !rail) return;
@@ -312,13 +316,13 @@ export function NativeLibraryProviderTab({ appId, readSettings, subscribe, readB
 
   return <>
     <span ref={anchor} data-ac-library-provider-tab-anchor="" hidden />
-    {settings && strip && <style>{`
+    {settings && gearStrip && <style>{`
       /* Keep the native right bumper hint after the gear without moving Steam-owned nodes. */
       [role="tablist"] [role="tab"] + :not([role="tab"]):has(+ [data-ac-library-gear]) { order: 1; }
       [data-ac-library-gear] { color: inherit; background: rgba(255,255,255,.09); }
       [data-ac-library-gear]:is(.gpfocus,:hover,:focus-visible) { background: #e4edf5; color: #172331; }
     `}</style>}
-    {settings && strip && createPortal(<LibrarySettingsGear key={appId} settings={settings} strip={strip} />, strip)}
+    {settings && gearStrip && createPortal(<LibrarySettingsGear key={appId} settings={settings} strip={gearStrip} />, gearStrip)}
     {themed && <style>{n64GamePageCss}</style>}
     {tab === "YourStuff" && pane && <ShortcutMedia key={appId} appId={appId} panel={pane} rail={rail} observe={observeMedia} />}
     {tab === "YourStuff" && <style>{artworkCss}</style>}

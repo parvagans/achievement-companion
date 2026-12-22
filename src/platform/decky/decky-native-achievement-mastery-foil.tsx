@@ -121,6 +121,7 @@ export const NATIVE_ACHIEVEMENT_MASTERY_FOIL_CSS = `
   pointer-events: none;
   --completion-icon-opacity: var(--ac-mastery-icon-opacity, .22);
 }
+.ac-native-mastery-foil[data-ac-paused] * { animation-play-state: paused !important; }
 .ac-native-mastery-foil-native { width: 100%; height: 100%; }
 .ac-native-mastery-foil.ac-native-mastery-foil-static {
   background: var(--ac-mastery-fallback, linear-gradient(104deg, #263d61, #40314e));
@@ -162,6 +163,37 @@ export function NativeAchievementMasteryFoil({ host, models, identity }: {
   const earnedIcons = useMemo(() => Array.from(new Set(models.filter(model => model.nTotal > 0 && model.nAchieved === model.nTotal)
     .flatMap(model => [...model.vecHighlight, ...model.vecAchievedHidden]
       .filter(row => row.bAchieved && row.strImage).map(row => nativeRetroAchievementsBadgeImage(row.strImage, true))))), [models]);
+  // Steam keeps the completion icons and sparkles running even offscreen.
+  // Freeze them while navigating, without restarting their animation timeline.
+  useLayoutEffect(() => {
+    const foil = scope.current;
+    const view = foil?.ownerDocument.defaultView;
+    if (!foil || !view?.IntersectionObserver) return;
+    const pane = foil.closest("[data-ac-console-achievement-page]") ?? foil.ownerDocument;
+    let visible = true;
+    let timer: number | undefined;
+    const sync = () => foil.toggleAttribute("data-ac-paused", !visible || timer !== undefined);
+    const observer = new view.IntersectionObserver(entries => {
+      visible = entries[entries.length - 1]?.isIntersecting ?? false;
+      sync();
+    });
+    observer.observe(foil);
+    const pause = () => {
+      if (!visible) return;
+      view.clearTimeout(timer);
+      timer = view.setTimeout(() => { timer = undefined; sync(); }, 180);
+      sync();
+    };
+    pane.addEventListener("scroll", pause, true);
+    pane.addEventListener("vgp_ondirection", pause, true);
+    return () => {
+      observer.disconnect();
+      view.clearTimeout(timer);
+      pane.removeEventListener("scroll", pause, true);
+      pane.removeEventListener("vgp_ondirection", pause, true);
+      foil.removeAttribute("data-ac-paused");
+    };
+  }, [modern?.appid, legacy?.appid, classes]);
   const modernAppId = modern?.appid;
   useLayoutEffect(() => {
     const element = scope.current;
@@ -178,7 +210,7 @@ export function NativeAchievementMasteryFoil({ host, models, identity }: {
   }
 
   if (legacy !== undefined && classes !== undefined) {
-    return <div className="ac-native-mastery-foil" aria-hidden="true">{createElement(legacy.renderer, {
+    return <div ref={scope} className="ac-native-mastery-foil" aria-hidden="true">{createElement(legacy.renderer, {
       appid: legacy.appid, steamid: legacy.steamid, className: `ac-native-mastery-foil-native ${classes.AllGroupsCompleted}`,
     })}</div>;
   }
@@ -195,7 +227,7 @@ export function NativeAchievementMasteryFoil({ host, models, identity }: {
   const tileSize = 32;
   const columns = 6;
   const tileWidth = tileSize * columns;
-  return <div className={`ac-native-mastery-foil ${classes.CompletionBackgroundContainer} ${classes.AllGroupsCompleted}`} aria-hidden="true">
+  return <div ref={scope} className={`ac-native-mastery-foil ${classes.CompletionBackgroundContainer} ${classes.AllGroupsCompleted}`} aria-hidden="true">
     <div className={classes.CompletionBackgroundLayer}>
       {icons.length > 0 && <div className={classes.CompletionBackgroundIcons} style={{
         "--tile-width": `${tileWidth}px`, "--scroll-speed": "30s",

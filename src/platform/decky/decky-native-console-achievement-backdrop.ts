@@ -1,3 +1,4 @@
+import { guardNativeLibraryScroll } from "./decky-native-library-scroll";
 export const NATIVE_CONSOLE_ACHIEVEMENT_PAGE = "data-ac-console-achievement-page";
 export const NATIVE_LIBRARY_ACHIEVEMENT_HERO_ACTIVE = "data-ac-native-library-achievement-hero-active";
 export const NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY = "data-ac-console-achievement-overlay";
@@ -46,6 +47,19 @@ export function attachNativeConsoleAchievementPage(anchor: HTMLElement, platform
       ? candidate : undefined;
     const previousLayer = frame === undefined ? null : scope.parentElement?.previousElementSibling;
     let nativeBackdrop: Element | undefined;
+    // Steam's repeat cadence can outrun its smooth scroll. Keep the current
+    // virtual row mounted until Steam resolves the next one; leave focus,
+    // input propagation and the navigation sound entirely to Steam.
+    const followRepeat = (event: Event) => {
+      const detail = (event as CustomEvent<{ button: number; is_repeat: boolean }>).detail;
+      const up = 9, down = 10; // Decky GamepadButton.DIR_UP / DIR_DOWN
+      if (!detail?.is_repeat || (detail.button !== up && detail.button !== down)) return;
+      const target = event.target as Element | null;
+      const row = target?.closest?.("[data-tableindex]")?.closest("[data-index]");
+      if (row && scope.contains(row)) row.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+    };
+    scope.addEventListener?.("vgp_ondirection", followRepeat, true);
+    const releaseScroll = guardNativeLibraryScroll(anchor.ownerDocument);
     let stopMeasuring: (() => void) | undefined;
     if (frame !== undefined) {
       owners.set(frame, anchor);
@@ -97,6 +111,8 @@ export function attachNativeConsoleAchievementPage(anchor: HTMLElement, platform
     if (overlayScope !== undefined) scope.setAttribute(NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY, "");
     else scope.removeAttribute(NATIVE_CONSOLE_ACHIEVEMENT_OVERLAY);
     return () => {
+      scope.removeEventListener?.("vgp_ondirection", followRepeat, true);
+      releaseScroll?.();
       stopMeasuring?.();
       if (nativeBackdrop !== undefined && owners.get(nativeBackdrop) === anchor) {
         owners.delete(nativeBackdrop);

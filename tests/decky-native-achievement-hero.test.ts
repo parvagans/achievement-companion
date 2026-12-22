@@ -372,6 +372,13 @@ test("the hidden achievement action can mount and unmount between the hero and S
       children: [slot("capsule", null), slot("title", { textContent: "Steam game" }), ...(surface === "library" ? [slot("header")] : [])],
       addEventListener() {}, removeEventListener() {},
     };
+    const branches = new Set<object>();
+    const branch = () => ({
+      parentElement: header, matches: () => false,
+      setAttribute() { branches.add(this); }, removeAttribute() { branches.delete(this); },
+    });
+    let container = branch();
+    Object.assign(header, { querySelector: () => ({}), querySelectorAll: () => [{ parentElement: container }] });
     const controls = {
       hasAttribute: (name: string) => name === NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS,
       nextElementSibling: header,
@@ -388,7 +395,12 @@ test("the hidden achievement action can mount and unmount between the hero and S
     };
     const changes: (string | undefined)[] = [];
     const stop = observeNativeAchievementHeroHost(anchor as unknown as HTMLElement, {} as HTMLElement,
-      host => changes.push(host?.title), surface);
+      host => changes.push(host?.title), surface, true);
+    assert.ok(branches.has(container));
+    container = branch();
+    callbacks[0]!();
+    assert.equal(branches.size, 1);
+    assert.ok(branches.has(container));
     assert.deepEqual(changes, ["Steam game"]);
     assert.deepEqual(observed, [anchor.parentElement, header]);
     anchor.nextElementSibling = header;
@@ -405,6 +417,7 @@ test("the hidden achievement action can mount and unmount between the hero and S
     callbacks[1]!();
     assert.equal(markers.size, 1);
     stop();
+    assert.equal(branches.size, 0);
     assert.equal(markers.size, 0);
   }
 });

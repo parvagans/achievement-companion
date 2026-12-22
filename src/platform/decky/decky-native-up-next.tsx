@@ -1,4 +1,4 @@
-import { findDeckyScrollContainerAncestor } from "./decky-scroll-viewport";
+import { observeLibraryPanelFocus } from "./decky-library-row-navigation";
 import { moveLibraryFocus } from "./decky-library-focus";
 import { nativeSteamText as t, readNativeSteamLocale } from "./native-localization";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
@@ -205,39 +205,10 @@ export function DeckyNativeUpNext({ projection, resolvePinAppId }: {
   const selected = currentSuggestion?.achievement.achievementId;
   const selectedIndex = suggestions.findIndex(item => item.achievement.achievementId === selected);
   const selectedPin = createUpNextPinAction(currentSuggestion, projection.mode, preferences.canPin ? togglePin : undefined);
-  // Steam can leave the Play bar expanded while its inner tab panel
-  // considers the toolbar visible. Reveal the panel in the outer scroller.
   useLayoutEffect(() => {
     const root = rootRef.current;
     const pane = root?.closest<HTMLElement>('[role="tabpanel"]');
-    const owner = pane?.ownerDocument.defaultView;
-    if (!root || !pane || !owner) return;
-    let pending = 0;
-    const reveal = () => {
-      if (pending) return;
-      pending = owner.requestAnimationFrame(() => {
-        pending = 0;
-        if (!root.matches(":focus-within") && !root.querySelector(".gpfocus")) return;
-        const bounds = pane.getBoundingClientRect();
-        if (bounds.bottom <= owner.innerHeight + 1) return;
-        const outer = findDeckyScrollContainerAncestor(pane);
-        if (!outer) return;
-        const excess = bounds.bottom - Math.min(owner.innerHeight, outer.getBoundingClientRect().bottom);
-        if (excess > 1) outer.scrollTop += Math.min(excess, Math.max(0, bounds.top));
-      });
-    };
-    const enter = (event: FocusEvent) => {
-      const previous = event.relatedTarget as Element | null;
-      if (previous?.closest?.(".ac-native-up-next__grid") && (event.target as Element).closest(".ac-native-up-next__grid")) return;
-      reveal();
-    };
-    root.addEventListener("focusin", enter);
-    owner.addEventListener("resize", reveal);
-    return () => {
-      owner.cancelAnimationFrame(pending);
-      root.removeEventListener("focusin", enter);
-      owner.removeEventListener("resize", reveal);
-    };
+    if (root && pane) return observeLibraryPanelFocus(root, pane);
   }, []);
   const goalRef = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
