@@ -177,12 +177,26 @@ ${ps2} .ac-native-up-next__meta { color: #bfceff; }
 function yourStuffCss(platform: keyof typeof achievementMeter) {
   const rail = '[data-ac-game-page-style="' + platform + '"] [data-ac-game-page-rail]';
   const meter = rail + ' :is([role="progressbar"], [style*="--grid-columns:"][style*="--height:"])';
-  const tile = rail + ' [role="listitem"] > [role="button"].gpfocus';
+  const card = rail + ' [role="listitem"] > [role="button"]';
+  const tile = card + ".gpfocus";
   const radius = { n64: ".13em", ps2: ".06em", ps3: ".2em", ps4: ".06em", ps5: "1em" };
   return `
 ${rail} {
   ${achievementMeter[platform]}
   ${achievementFocus[platform]}
+}
+/* Steam paints separate gray layers behind the carousel and its summary. */
+${rail} > .Panel {
+  background: linear-gradient(110deg, color-mix(in srgb, var(--ac-row-glass) 65%, transparent), transparent) !important;
+}
+${rail} > .Panel > div:not(.Panel) {
+  background-color: transparent !important;
+}
+${card}:not(.gpfocus) {
+  border-radius: var(--ac-row-radius) !important;
+  background: linear-gradient(#ffffff0c, transparent 70%), var(--ac-row-glass) !important;
+  box-shadow: inset 0 0 0 1px #bddfff38 !important;
+  color: #f3f7ff;
 }
 ${meter} {
   background: var(--ac-hero-track) !important;
