@@ -1,3 +1,4 @@
+import { achievementMeter } from "./decky-native-rail-themes";
 import { useSyncExternalStore, type ReactElement } from "react";
 import nintendo64Logo from "./assets/achievement-badge/nintendo-64.svg";
 import n64Controller from "./assets/achievement-badge/n64-controller.svg";
@@ -47,11 +48,8 @@ ${hero} {
   --ac-hero-reflection:
     linear-gradient(90deg, transparent 7%, #b4bab619 7% 93%, transparent 93%) top .28em center / 100% 1px no-repeat,
     linear-gradient(164deg, #8a928b18, transparent 45%);
-  --ac-hero-track: #121618;
-  --ac-hero-fill: linear-gradient(180deg, #adf598, #60c477 46%, #379e58);
-  --ac-hero-fill-highlight: inset 0 1px #d1ffb85c;
+  ${achievementMeter.n64}
   --ac-n64-meter-height: .56em;
-  --ac-n64-meter-ticks: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), #101b20a8 calc(10% - 1px) 10%);
   --ac-hero-soft: #d0d5d1;
   color: #f6f6ed;
 }

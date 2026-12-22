@@ -8,7 +8,9 @@ import { connectLibraryRows, observeLibraryTabClearance } from "./decky-library-
 import { publishLibraryProgress } from "./decky-native-library-progress";
 import type { NativeRetroAchievementsProjection } from "./decky-native-retroachievements-projection";
 import { isNativeN64AchievementPlatform, n64AchievementStylePreference } from "./decky-native-n64-achievements";
-import { n64GamePageCss } from "./decky-native-game-page-style";
+import { isNativePs2AchievementPlatform, ps2AchievementStylePreference } from "./decky-native-ps2-achievements";
+import { playStationPagePreferences } from "./decky-native-playstation-trophy-banner";
+import { gamePageCss, resolveGamePageStyle } from "./decky-native-game-page-style";
 import { ShortcutMedia } from "./decky-shortcut-media";
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactElement } from "react";
 import { createPortal } from "react-dom";
@@ -182,7 +184,6 @@ export function NativeLibraryProviderTab({ appId, readSettings, subscribe, readB
   const [strip, setStrip] = useState<HTMLElement | null>(null);
   const base = readBaseGame(appId);
   useLayoutEffect(() => base ? publishLibraryProgress(base) : undefined, [base]);
-  const enabled = useSyncExternalStore(n64AchievementStylePreference.subscribeGamePage, n64AchievementStylePreference.readGamePage);
   const { nativeAchievementLayout } = useDeckySettings();
   useLayoutEffect(() => {
     const root = anchor.current?.parentElement;
@@ -197,20 +198,25 @@ export function NativeLibraryProviderTab({ appId, readSettings, subscribe, readB
     owner.addEventListener("resize", update);
     return () => { owner.removeEventListener("resize", update); delete root.dataset["acLibraryLayout"]; };
   }, [nativeAchievementLayout, base]);
-  const n64 = settings?.system === "retroachievements:2" || (base !== undefined && isNativeN64AchievementPlatform(base));
-  const themed = enabled && n64;
-  const gearStrip = n64 ? null : strip;
+  const retro = base && isNativePs2AchievementPlatform(base) ? "ps2"
+    : base && isNativeN64AchievementPlatform(base) ? "n64" : undefined;
+  const platform = resolveGamePageStyle(settings?.system, retro, settings?.psnPlatform);
+  const preference = platform === "ps2" ? ps2AchievementStylePreference
+    : platform && platform !== "n64" ? playStationPagePreferences[platform] : n64AchievementStylePreference;
+  const enabled = useSyncExternalStore(preference.subscribeGamePage, preference.readGamePage);
+  const themed = platform !== undefined && enabled;
+  const gearStrip = platform ? null : strip;
   useLayoutEffect(() => {
     const root = anchor.current?.parentElement;
-    if (!themed || !root) return;
-    root.setAttribute("data-ac-game-page-style", "n64");
+    if (!themed || !root || !platform) return;
+    root.setAttribute("data-ac-game-page-style", platform);
     return () => root.removeAttribute("data-ac-game-page-style");
-  }, [themed, appId]);
+  }, [themed, appId, platform]);
   useLayoutEffect(() => {
     const root = anchor.current?.parentElement;
     if (!root || !themed) return;
     return observeLibraryTabClearance(root);
-  }, [themed, appId]);
+  }, [themed, appId, platform]);
   const [active, setActive] = useState<NativeTab>();
   const [host, setHost] = useState<HTMLElement>();
 
@@ -323,7 +329,7 @@ export function NativeLibraryProviderTab({ appId, readSettings, subscribe, readB
       [data-ac-library-gear]:is(.gpfocus,:hover,:focus-visible) { background: #e4edf5; color: #172331; }
     `}</style>}
     {settings && gearStrip && createPortal(<LibrarySettingsGear key={appId} settings={settings} strip={gearStrip} />, gearStrip)}
-    {themed && <style>{n64GamePageCss}</style>}
+    {themed && <style>{gamePageCss[platform]}</style>}
     {tab === "YourStuff" && pane && <ShortcutMedia key={appId} appId={appId} panel={pane} rail={rail} observe={observeMedia} />}
     {tab === "YourStuff" && <style>{artworkCss}</style>}
     {host !== undefined && pane?.contains(host) && content !== undefined ? createPortal(content, host) : null}

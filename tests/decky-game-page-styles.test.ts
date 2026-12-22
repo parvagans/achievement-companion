@@ -62,3 +62,50 @@ test("library D-pad transfers play once per move and stay silent on edges, activ
   assert.equal(exports.moveLibraryFocus(event, target), false);
   assert.deepEqual(sounds, [ownerDocument]);
 });
+
+test("PlayStation game pages use the emulator or the linked trophy platform", async () => {
+  const { resolveGamePageStyle, gamePageCss } = await import("../src/platform/decky/decky-native-game-page-style");
+  assert.equal(resolveGamePageStyle("rpcs3"), "ps3");
+  assert.equal(resolveGamePageStyle("shadps4"), "ps4");
+  for (const platform of ["ps3", "ps4", "ps5"] as const) {
+    assert.equal(resolveGamePageStyle("psn:" + platform.toUpperCase()), platform);
+    assert.equal(resolveGamePageStyle("psn:shared", undefined, platform), platform);
+    const css = gamePageCss[platform];
+    assert.ok(css.includes('data-ac-game-page-style="' + platform + '"'));
+    assert.match(css, /data-ac-native-local-activity/);
+    assert.match(css, /data-ac-game-page-rail/);
+    assert.match(css, /ac-game-info/);
+    assert.doesNotMatch(css, /undefined/);
+  }
+  assert.equal(resolveGamePageStyle("psn:PS5", undefined, "ps4"), "ps5");
+  for (const system of ["psn:shared", "psn:PSVITA", "steam", undefined]) {
+    assert.equal(resolveGamePageStyle(system), undefined);
+  }
+  assert.equal(resolveGamePageStyle("retroachievements:2"), "n64");
+});
+
+test("PS2 uses the verified RA system, falling back to the projection only without a system", async () => {
+  const { resolveGamePageStyle, gamePageCss } = await import("../src/platform/decky/decky-native-game-page-style");
+  assert.equal(resolveGamePageStyle("retroachievements:21"), "ps2");
+  assert.equal(resolveGamePageStyle(undefined, "ps2"), "ps2");
+  assert.equal(resolveGamePageStyle("retroachievements:2", "ps2"), "n64");
+  assert.equal(resolveGamePageStyle("retroachievements:12", "ps2"), undefined);
+  assert.equal(resolveGamePageStyle("psn:PS4", "ps2"), "ps4");
+  for (const selector of ["data-achievement-companion-ra-activity", "ac-native-up-next", "data-ac-game-page-rail",
+    "data-achievement-companion-native-community", "ac-game-info"]) assert.ok(gamePageCss.ps2.includes(selector));
+  assert.doesNotMatch(gamePageCss.ps2, /undefined/);
+});
+
+test("Your Stuff uses each achievement theme for the Steam grid, legacy bar and focused tile", async () => {
+  const { gamePageCss } = await import("../src/platform/decky/decky-native-game-page-style");
+  const { achievementFocus, achievementMeter } = await import("../src/platform/decky/decky-native-rail-themes");
+  for (const platform of ["n64", "ps2", "ps3", "ps4", "ps5"] as const) {
+    const css = gamePageCss[platform];
+    assert.ok(css.includes(achievementMeter[platform]));
+    assert.ok(css.includes(achievementFocus[platform]));
+    assert.ok(css.includes('[style*="--grid-columns:"]'));
+    assert.ok(css.includes('[role="progressbar"]'));
+    assert.ok(css.includes('[data-ac-game-page-rail] [role="listitem"] > [role="button"].gpfocus'));
+    assert.doesNotMatch(css, /grid-template-columns:|--grid-columns:\s*\d/);
+  }
+});

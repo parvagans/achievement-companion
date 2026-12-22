@@ -3012,7 +3012,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       rpcs3: renderRpcs3StyleToggle, shadps4: renderShadPs4StyleToggle,
       xenia: renderXeniaBladesToggle, gog: renderGogStyleToggle, "xbox-network": renderXboxNetworkStyleToggle,
     })[source];
-    return { viewer, system, style, hidden: true, stats: !!localGlobalStatsSystem(appId, viewer, source, model) };
+    return { viewer, system, style, ...(ps ? { psnPlatform: ps } : {}), hidden: true, stats: !!localGlobalStatsSystem(appId, viewer, source, model) };
   }
 
   function readGameInfoModel(appId: number): NativeGameInfoModel | undefined {

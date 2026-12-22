@@ -1,3 +1,4 @@
+import { achievementMeter } from "./decky-native-rail-themes";
 import { useSyncExternalStore, type ReactElement } from "react";
 import ps2Wordmark from "./assets/achievement-badge/ps2.svg";
 import ps2Controller from "./assets/achievement-badge/ps2-controller.svg";
@@ -55,9 +56,7 @@ ${hero} {
     repeating-linear-gradient(0deg, #07081275 0 2px, #8796bd1f 2px 3px, transparent 3px 6px)
       right .36em top / 6.4em 100% no-repeat,
     linear-gradient(180deg, #d6dcff13, transparent 31%);
-  --ac-hero-track: #030613;
-  --ac-hero-fill: linear-gradient(90deg, #5545ed, #337dff 55%, #66e4ff 95%, #d7fdff);
-  --ac-hero-fill-highlight: inset 0 1px #dce5ffad;
+  ${achievementMeter.ps2}
   --ac-mastery-fallback: linear-gradient(111deg, #1c2450, #282665 61%, #473a77);
   --ac-mastery-icon-opacity: .18;
   color: #f2f3ff;

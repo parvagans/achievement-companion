@@ -12,6 +12,7 @@ import type { RenderNativeAchievementToggle } from "./decky-native-ra-achievemen
 export interface LibrarySettings {
   viewer: string;
   system: string;
+  psnPlatform?: "ps3" | "ps4" | "ps5";
   stats: boolean;
   hidden: boolean;
   style: ((render: RenderNativeAchievementToggle) => ReactElement) | undefined;
