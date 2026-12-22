@@ -42,3 +42,23 @@ test("page follows console by default and global settings preserve console choic
   assert.equal(n64.read(),true);
   assert.equal(load().createNativeConsoleStylePreference("n64","n64").readGamePage(),false);
 });
+
+test("library D-pad transfers play once per move and stay silent on edges, activation and failed focus", () => {
+  const sounds: unknown[] = [];
+  let accepted = true;
+  const { exports } = loadLocalComponent("src/platform/decky/decky-library-focus.ts", {
+    "./decky-steam-gamepad-focus": { takeDeckySteamGamepadFocus: () => accepted },
+    "./decky-steam-navigation-sound": { playDeckySteamNavigationSound: (owner: unknown) => sounds.push(owner) },
+  });
+  const ownerDocument = {};
+  const source = {};
+  const target = { ownerDocument, contains: (node: unknown) => node === source };
+  const event = { type: "vgp_ondirection", target: {} };
+  assert.equal(exports.moveLibraryFocus(event, target), true);
+  assert.equal(exports.moveLibraryFocus({ ...event, target: source }, target), true);
+  assert.equal(exports.moveLibraryFocus({ ...event, type: "vgp_onbuttondown" }, target), true);
+  assert.equal(exports.moveLibraryFocus({ ...event, defaultPrevented: true }, target), false);
+  accepted = false;
+  assert.equal(exports.moveLibraryFocus(event, target), false);
+  assert.deepEqual(sounds, [ownerDocument]);
+});

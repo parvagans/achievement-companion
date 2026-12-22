@@ -1,3 +1,5 @@
+import { findDeckyScrollContainerAncestor } from "./decky-scroll-viewport";
+import { moveLibraryFocus } from "./decky-library-focus";
 import { nativeSteamText as t, readNativeSteamLocale } from "./native-localization";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 import { createUpNextPinAction } from "./decky-up-next-pin-action";
@@ -12,7 +14,7 @@ import { buildDeckyManageSuggestionsMenuItems, buildRetroAchievementsGoalSetting
 import { DeckyOverviewMenuButton } from "./decky-overview-controls";
 import { openNativeSteamAchievements, readNativeAchievementJumpReturn, restoreNativeAchievementJumpReturn } from "./decky-native-achievement-jump";
 import { DeckyNativeAchievementTypeLabel, getNativeAchievementTypeLabel, getAchievementTypeBadgeDescriptor } from "./decky-achievement-type-badge";
-import { requestDeckySteamGamepadFocusAfterMount, takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
+import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
 import { openDeckyNativePinnedAchievementsModal } from "./decky-pinned-achievements-modal";
 
 export const NATIVE_UP_NEXT_TAB_ID = "AchievementCompanionUpNext";
@@ -203,6 +205,40 @@ export function DeckyNativeUpNext({ projection, resolvePinAppId }: {
   const selected = currentSuggestion?.achievement.achievementId;
   const selectedIndex = suggestions.findIndex(item => item.achievement.achievementId === selected);
   const selectedPin = createUpNextPinAction(currentSuggestion, projection.mode, preferences.canPin ? togglePin : undefined);
+  // Steam can leave the Play bar expanded while its inner tab panel
+  // considers the toolbar visible. Reveal the panel in the outer scroller.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const pane = root?.closest<HTMLElement>('[role="tabpanel"]');
+    const owner = pane?.ownerDocument.defaultView;
+    if (!root || !pane || !owner) return;
+    let pending = 0;
+    const reveal = () => {
+      if (pending) return;
+      pending = owner.requestAnimationFrame(() => {
+        pending = 0;
+        if (!root.matches(":focus-within") && !root.querySelector(".gpfocus")) return;
+        const bounds = pane.getBoundingClientRect();
+        if (bounds.bottom <= owner.innerHeight + 1) return;
+        const outer = findDeckyScrollContainerAncestor(pane);
+        if (!outer) return;
+        const excess = bounds.bottom - Math.min(owner.innerHeight, outer.getBoundingClientRect().bottom);
+        if (excess > 1) outer.scrollTop += Math.min(excess, Math.max(0, bounds.top));
+      });
+    };
+    const enter = (event: FocusEvent) => {
+      const previous = event.relatedTarget as Element | null;
+      if (previous?.closest?.(".ac-native-up-next__grid") && (event.target as Element).closest(".ac-native-up-next__grid")) return;
+      reveal();
+    };
+    root.addEventListener("focusin", enter);
+    owner.addEventListener("resize", reveal);
+    return () => {
+      owner.cancelAnimationFrame(pending);
+      root.removeEventListener("focusin", enter);
+      owner.removeEventListener("resize", reveal);
+    };
+  }, []);
   const goalRef = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -251,7 +287,7 @@ export function DeckyNativeUpNext({ projection, resolvePinAppId }: {
         if (button === GamepadButton.DIR_LEFT) target = controls[Math.max(0, control - 1)];
         if (button === GamepadButton.DIR_RIGHT) target = controls[Math.min(controls.length - 1, control + 1)];
       }
-      if (!target || (!target.contains(source) && !takeDeckySteamGamepadFocus(target))) return;
+      if (!moveLibraryFocus(event, target)) return;
       if (target === tab) pane.scrollTop = 0;
       event.preventDefault();
       event.stopPropagation();

@@ -1,5 +1,5 @@
+import { moveLibraryFocus } from "./decky-library-focus";
 import { GamepadButton, type GamepadEvent } from "@decky/ui";
-import { takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
 
 const header = '[role="tab"][aria-selected="true"][aria-controls]';
 const feed = "[data-achievement-companion-ra-activity],[data-ac-native-local-activity]";
@@ -69,7 +69,7 @@ export function connectLibraryRows(root: HTMLElement, pane: HTMLElement, section
       if (first && from === tab && down) target = first;
       if (first && !down && from === first) target = tab;
     }
-    if (!target || !visible(target) || (target !== from && !takeDeckySteamGamepadFocus(target))) return;
+    if (!target || !visible(target) || !moveLibraryFocus(event, target)) return;
     if (target === tab) pane.scrollTop = 0;
     event.preventDefault();
     event.stopPropagation();

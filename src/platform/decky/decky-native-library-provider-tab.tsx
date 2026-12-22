@@ -1,3 +1,4 @@
+import { moveLibraryFocus } from "./decky-library-focus";
 import { LibrarySettingsGear, type LibrarySettings } from "./decky-library-settings";
 import { subscribeNativeGlobalStatsPreference, readLibraryOption } from "./decky-native-achievement-global-stats";
 import { useDeckySettings } from "./decky-settings";
@@ -84,9 +85,11 @@ function restrictNativeLibraryTabs(root: HTMLElement, appId: number, shouldHideT
     const step = button === left ? -1 : 1;
     const next = tabs[(index + step + tabs.length) % tabs.length];
     if (next === undefined) return;
+    if (horizontal) {
+      if (!moveLibraryFocus(event, next.element)) next.element.click();
+    } else showTab(next);
     event.preventDefault();
     event.stopPropagation();
-    showTab(next);
   };
   const observer = new owner.MutationObserver(sync);
   observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-selected"] });
@@ -262,7 +265,7 @@ export function NativeLibraryProviderTab({ appId, readSettings, subscribe, readB
       const selectedTab = target?.closest('[role="tab"][aria-selected="true"][id$="GameInfo"]');
       if (!selectedTab || selectedTab.getAttribute("aria-controls") !== pane.id) return;
       const reader = host.querySelector<HTMLElement>(".ac-info-read");
-      if (!takeDeckySteamGamepadFocus(reader)) return;
+      if (!moveLibraryFocus(event, reader)) return;
       pane.scrollTop = 0;
       event.preventDefault();
       event.stopPropagation();
