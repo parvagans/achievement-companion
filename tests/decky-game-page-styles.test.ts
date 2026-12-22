@@ -103,6 +103,8 @@ test("Your Stuff uses each achievement theme for the Steam grid, legacy bar and 
     const css = gamePageCss[platform];
     assert.ok(css.includes(achievementMeter[platform]));
     assert.ok(css.includes(achievementFocus[platform]));
+    assert.ok(css.includes('[data-ac-game-page-rail] > .Panel > div:not(.Panel)'));
+    assert.ok(css.includes('[role="listitem"] > [role="button"]:not(.gpfocus)'));
     assert.ok(css.includes('[style*="--grid-columns:"]'));
     assert.ok(css.includes('[role="progressbar"]'));
     assert.ok(css.includes('[data-ac-game-page-rail] [role="listitem"] > [role="button"].gpfocus'));
