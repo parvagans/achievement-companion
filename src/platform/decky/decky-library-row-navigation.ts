@@ -1,3 +1,4 @@
+import { findDeckyScrollContainerAncestor } from "./decky-scroll-viewport";
 import { moveLibraryFocus } from "./decky-library-focus";
 import { GamepadButton, type GamepadEvent } from "@decky/ui";
 
@@ -28,6 +29,40 @@ function adjacentRow(pane: HTMLElement, from: HTMLElement, down: boolean, tab: H
   if (target && region && region === target.closest('[role="region"]')) return;
   // At the last visible row Steam would wrap back into the portal.
   return target ?? (down ? from : tab);
+}
+
+// The outer game page can still show the Play bar even when Steam
+// reports that the focused row fits inside its own scrolling tab.
+export function observeLibraryPanelFocus(root: HTMLElement, pane: HTMLElement) {
+  const owner = pane.ownerDocument.defaultView;
+  if (!owner) return;
+  let pending = 0;
+  const reveal = () => {
+    if (pending) return;
+    pending = owner.requestAnimationFrame(() => {
+      pending = 0;
+      if (root === pane && !pane.querySelector(feed)) return;
+      if (!root.matches(":focus-within") && !root.querySelector(".gpfocus")) return;
+      const bounds = pane.getBoundingClientRect();
+      if (bounds.bottom <= owner.innerHeight + 1) return;
+      const outer = findDeckyScrollContainerAncestor(pane);
+      if (!outer) return;
+      const excess = bounds.bottom - Math.min(owner.innerHeight, outer.getBoundingClientRect().bottom);
+      if (excess > 1) outer.scrollTop += Math.min(excess, Math.max(0, bounds.top));
+    });
+  };
+  const enter = (event: FocusEvent) => {
+    const previous = event.relatedTarget as Element | null;
+    if (previous?.closest?.(".ac-native-up-next__grid") && (event.target as Element).closest(".ac-native-up-next__grid")) return;
+    reveal();
+  };
+  root.addEventListener("focusin", enter);
+  owner.addEventListener("resize", reveal);
+  return () => {
+    owner.cancelAnimationFrame(pending);
+    root.removeEventListener("focusin", enter);
+    owner.removeEventListener("resize", reveal);
+  };
 }
 
 export function connectLibraryRows(root: HTMLElement, pane: HTMLElement, section: string) {
@@ -74,8 +109,12 @@ export function connectLibraryRows(root: HTMLElement, pane: HTMLElement, section
     event.preventDefault();
     event.stopPropagation();
   };
+  const release = section === "WhatsNew" ? observeLibraryPanelFocus(pane, pane) : undefined;
   root.addEventListener("vgp_ondirection", move, true);
-  return () => root.removeEventListener("vgp_ondirection", move, true);
+  return () => {
+    release?.();
+    root.removeEventListener("vgp_ondirection", move, true);
+  };
 }
 
 export function observeLibraryTabClearance(root: HTMLElement) {

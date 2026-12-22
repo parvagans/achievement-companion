@@ -6,6 +6,7 @@ export const NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS = "data-ac-native-hidden-achieve
 export const NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR = "data-ac-native-overlay-achievement-anchor";
 const visibleHeroAnchor = "[data-ac-native-achievement-hero-anchor][data-ac-native-achievement-hero-visible]";
 const interactive = "button, a[href], input, select, textarea, [role='button'], [role='link'], [tabindex]:not([tabindex='-1'])";
+const branchMarker = "data-ac-native-action-branch";
 const preservedHeader = `:is(${visibleHeroAnchor} + [${actionsMarker}], ${visibleHeroAnchor} + [${NATIVE_HIDDEN_ACHIEVEMENT_CONTROLS}] + [${actionsMarker}])`;
 export type NativeAchievementHeroSurface = "library" | "overlay";
 
@@ -20,11 +21,12 @@ ${preservedHeader} {
   display: flex; justify-content: flex-end; align-items: center;
   min-block-size: 0; margin: 0; padding-block: .2em;
 }
-${preservedHeader} > :has(:is(${interactive})) {
+${preservedHeader} > [${branchMarker}] {
   display: flex; justify-content: flex-end; align-items: center;
   min-block-size: 0; margin: 0; padding: 0;
 }
-${preservedHeader} :not(:is(${interactive}), :has(:is(${interactive})), :is(${interactive}) *) { display: none; }
+${preservedHeader} > :not([${branchMarker}], ${interactive}),
+${preservedHeader} [${branchMarker}] > :not([${branchMarker}], ${interactive}) { display: none; }
 `;
 
 export interface NativeAchievementHeroHost {
@@ -177,6 +179,23 @@ export function observeNativeAchievementHeroHost(
   const parentObserver = new Observer(update);
   parentObserver.observe(parent, { childList: true });
 
+  // Only inspect the verified header when its controls change. Relational CSS
+  // selectors here also made Chromium inspect every virtualized achievement row.
+  let branches = new Set<Element>();
+  function syncActionBranches(header?: Element): void {
+    if (!header && !branches.size) return;
+    const next = new Set<Element>();
+    for (const action of Array.from(header?.querySelectorAll(interactive) ?? [])) {
+      for (let node = action.parentElement; node && node !== header; node = node.parentElement) {
+        if (node.matches(interactive) || next.has(node)) break;
+        next.add(node);
+      }
+    }
+    for (const node of branches) if (!next.has(node)) node.removeAttribute(branchMarker);
+    for (const node of next) if (!branches.has(node)) node.setAttribute(branchMarker, "");
+    branches = next;
+  }
+
   const clearHeaderMarkers = (header: Element | undefined): void => {
     header?.removeAttribute(headerMarker);
     header?.removeAttribute(actionsMarker);
@@ -198,6 +217,7 @@ export function observeNativeAchievementHeroHost(
       }
     }
     const next = readNativeAchievementHeroHost(anchor, pane, surface, preserveHeaderActions);
+    syncActionBranches(next?.preservesActions ? next.header : undefined);
     if (next?.header === current?.header && next?.title === current?.title
       && next?.artwork === current?.artwork && next?.portrait === current?.portrait
       && next?.preservesActions === current?.preservesActions) return;
@@ -209,6 +229,7 @@ export function observeNativeAchievementHeroHost(
   update();
   return () => {
     parentObserver.disconnect();
+    syncActionBranches();
     headerObserver.disconnect();
     observedHeader?.removeEventListener("load", update, true);
     clearHeaderMarkers(current?.header);

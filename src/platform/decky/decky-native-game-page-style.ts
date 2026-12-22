@@ -3,14 +3,13 @@ const root = '[data-ac-game-page-style="n64"]';
 export const n64GamePageCss = `
 ${root} {
   --ac-shell: linear-gradient(147deg,#43464b 0%,#303237 44%,#232529 100%);
-  --ac-edge: inset 0 1px #ffffff42, inset 0 -3px #101114b0, 0 3px 7px #0005;
   --ac-stripe: linear-gradient(90deg,#4076d6 25%,#22ad55 25% 50%,#f3c53a 50% 75%,#db4136 75%);
 }
 ${root} :is([data-achievement-companion-ra-activity], .ac-native-up-next,
   [data-ac-game-page-rail], [data-achievement-companion-native-community], .ac-info-panel) {
-  background: var(--ac-stripe) no-repeat right 16px top 0 / 64px 3px, var(--ac-shell) !important;
+  background: var(--ac-stripe) no-repeat right 16px top 0 / 64px 3px, #14161c45 !important;
   border-radius: 15px 15px 6px 6px;
-  box-shadow: var(--ac-edge) !important;
+  box-shadow: inset 0 1px #ffffff26 !important;
   outline: 1px solid #83889088;
   outline-offset: -1px;
   color: #f5f6fa;
@@ -32,6 +31,8 @@ ${root} [data-achievement-companion-native-community] {
   margin-block-start: calc(8px + var(--ac-tabs-overlap, 0px)) !important;
 }
 ${root} [role="tabpanel"] {
+  /* Paint the viewport behind short panels and keep it fixed as rows scroll. */
+  background: var(--ac-shell) no-repeat 0 0 / 100% 100% scroll !important;
   scroll-padding-block-start: var(--ac-tabs-clearance, 0px);
 }
 ${root} .ac-native-up-next__copy {
