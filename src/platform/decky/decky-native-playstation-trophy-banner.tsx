@@ -36,6 +36,9 @@ const styles = {
   ps5: { preference: createNativeConsoleStylePreference("ac-ps5-native-achievement-style", "ps5"),
     label: "ps5Style", logoUrl: ps5LogoUrl, consoleName: "PlayStation 5", width: 512, height: 111 },
 } as const;
+export const playStationPagePreferences = {
+  ps3: styles.ps3.preference, ps4: styles.ps4.preference, ps5: styles.ps5.preference,
+};
 type Platform = keyof typeof styles;
 
 export function formatPlayStationHeroTitle(platform: Platform, shortcutTitle: string, verifiedTitle?: string): string {

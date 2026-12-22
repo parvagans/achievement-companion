@@ -1,3 +1,4 @@
+import { achievementMeter } from "./decky-native-rail-themes";
 const ps3Hero = '[data-ac-native-achievement-hero="ps3"]';
 const ps4Hero = '[data-ac-native-achievement-hero="ps4"]';
 const ps5Hero = '[data-ac-native-achievement-hero="ps5"]';
@@ -19,9 +20,7 @@ ${ps3Hero} {
     radial-gradient(ellipse 105% 205% at 15% 218%, transparent 84%, #94b9d847 92%, #cfe8ff76 94%, #47739e35 96%, transparent 100%),
     radial-gradient(ellipse 113% 243% at 15% 238%, transparent 89%, #42688f58 93%, #9bbad153 95%, transparent 98%),
     linear-gradient(121deg, #e1f0ff17, transparent 38%, #9fc2de20 72%, transparent);
-  --ac-hero-track: linear-gradient(#020a18, #173655);
-  --ac-hero-fill: linear-gradient(90deg, #559fe9, #77e2ff 76%, #f1ffff);
-  --ac-hero-fill-highlight: inset 0 1px #f4fbffc2;
+  ${achievementMeter.ps3}
   color: #f0f7ff;
 }
 ${ps3Hero} .ac-native-hero-brand { padding-block-end: .22em; border-bottom-color: #9abbda76; }
@@ -102,9 +101,7 @@ ${ps4Hero} {
     linear-gradient(150deg, transparent 61%, #357fd75e 61.2% 74%, #73b9ff7d 74.2%, transparent 74.4%),
     linear-gradient(134deg, transparent 69%, #73b9ff22 69.2% 82%, #8acbff5a 82.3%, transparent 82.5%),
     linear-gradient(180deg, #a3d8ff25, transparent 40%, #07183e59);
-  --ac-hero-track: #02123d;
-  --ac-hero-fill: linear-gradient(90deg, #268fff, #51dfff 72%, #d6ffff);
-  --ac-hero-fill-highlight: inset 0 1px #e1f8ffc2;
+  ${achievementMeter.ps4}
   color: #f1f8ff;
 }
 ${ps4Hero} .ac-native-hero-brand { padding-block-end: .22em; border-bottom-color: #9bc9ff83; }
@@ -172,9 +169,7 @@ ${ps5Hero} {
     radial-gradient(ellipse 69% 142% at 108% -104%, #e0ecf96e 70%, #d2e7ff59 74%, #a7c7e688 76%, transparent 79%),
     radial-gradient(ellipse 57% 136% at 104% 195%, #498fef43 62%, #70aefa4f 73%, #c2e6ffa0 74%, #659fe932 76%, transparent 82%),
     linear-gradient(163deg, #e0efff17, transparent 29% 78%, #3d74bb4d);
-  --ac-hero-track: #030611;
-  --ac-hero-fill: linear-gradient(90deg, #3180ff, #76caff 65%, #f5feff);
-  --ac-hero-fill-highlight: inset 0 1px #f5fbffd1;
+  ${achievementMeter.ps5}
   color: #f6f7fb;
 }
 ${ps5Hero} .ac-native-hero-brand { padding-block-end: .22em; border-bottom-color: #bdd2e66e; }
