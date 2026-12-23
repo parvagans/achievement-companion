@@ -1,11 +1,11 @@
 import { DialogButton, Navigation } from "@decky/ui";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { SteamHuntersApp } from "../../providers/steamhunters";
 import { readLibraryOption, subscribeNativeGlobalStatsPreference } from "./decky-native-achievement-global-stats";
 import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
 import { useDeckySettings } from "./decky-settings";
 import { nativeSteamText as t } from "./native-localization";
-import { steamHuntersRows, steamHuntersPersonalRows } from "./decky-steam-hunters-presentation";
+import { estimateSteamMinutesLeft, steamHuntersRows, steamHuntersPersonalRows } from "./decky-steam-hunters-presentation";
 
 export function useSteamHuntersApp(appId: number | undefined, initial?: SteamHuntersApp): SteamHuntersApp | undefined {
   const [loaded, setLoaded] = useState<SteamHuntersApp>();
@@ -27,13 +27,61 @@ function useSummaryPreference(viewer: string, option: "steamHunters" | "steamHun
   return useSyncExternalStore(subscribeNativeGlobalStatsPreference, read, read);
 }
 
+export function readSteamGameMinutes(id: number, viewer: string | undefined, fallback?: number) {
+  if (!viewer || readDeckySteamShortcutViewer() !== viewer) return fallback;
+  const { appStore } = globalThis as {
+    appStore?: { GetAppOverviewByAppID?(id: number): { appid: number; minutes_playtime_forever?: number } | undefined };
+  };
+  try {
+    const overview = appStore?.GetAppOverviewByAppID?.(id);
+    const minutes = overview?.minutes_playtime_forever;
+    if (overview?.appid === id && minutes !== undefined && Number.isSafeInteger(minutes) && minutes > 0) {
+      // The Web API and the local client can include different recent sessions.
+      return Math.max(minutes, fallback ?? 0);
+    }
+  } catch { /* The Steam overview may not be available yet. */ }
+  return fallback;
+}
+
+// Read the current user's full game locally, independent of filters or a
+// SteamHunters profile. No extra network requests on page entry or scroll.
+function useSteamMinutesLeft(app: SteamHuntersApp | undefined, viewer: string) {
+  const { appDetailsStore } = globalThis as {
+    appDetailsStore?: {
+      GetAchievements?(id: number): { nAchieved?: number; nTotal?: number } | undefined;
+      RegisterForAppData?(id: number, listener: () => void): { unregister(): void } | undefined;
+    };
+  };
+  const id = app?.appId;
+  const subscribe = useCallback((listener: () => void) => {
+    if (id !== undefined && readDeckySteamShortcutViewer() === viewer) {
+      try {
+        const sub = appDetailsStore?.RegisterForAppData?.(id, listener);
+        if (sub) return () => sub.unregister();
+      } catch { /* Older clients may only expose a snapshot. */ }
+    }
+    return () => {};
+  }, [appDetailsStore, id, viewer]);
+  const read = () => {
+    if (id === undefined) return undefined;
+    const played = readSteamGameMinutes(id, viewer);
+    if (!played) return undefined;
+    try {
+      const progress = appDetailsStore?.GetAchievements?.(id);
+      return estimateSteamMinutesLeft(app, played, progress?.nAchieved, progress?.nTotal);
+    } catch { return undefined; }
+  };
+  return useSyncExternalStore(subscribe, read, read);
+}
+
 export function SteamHuntersSummary({ appId, viewer }: { appId: number; viewer: string }) {
   const game = useSummaryPreference(viewer, "steamHunters");
   const personal = useSummaryPreference(viewer, "steamHuntersProfile");
   const { steamHuntersPersonalDataEnabled } = useDeckySettings();
   const app = useSteamHuntersApp(game ? appId : undefined);
+  const remaining = useSteamMinutesLeft(app, viewer);
   return <>
-    {game && <SummaryRow title="SteamHunters" rows={steamHuntersRows(app, true)} />}
+    {game && <SummaryRow title="SteamHunters" rows={steamHuntersRows(app, true, undefined, remaining)} />}
     {personal && steamHuntersPersonalDataEnabled && <PersonalGameRow key={viewer + ":" + appId} viewer={viewer} appId={appId} />}
   </>;
 }
@@ -91,7 +139,7 @@ function SyncPrompt() {
 function SummaryRow({ title, rows }: { title: string; rows: [string, string][] }) {
   if (!rows.length) return null;
   return <div data-ac-steamhunters-summary="" style={{
-    display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 16px", flexShrink: 0,
+    display: "flex", flexWrap: "wrap", alignItems: "center", gap: "5px 12px", flexShrink: 0,
     padding: "8px 12px", margin: "6px 0", borderRadius: 4, borderLeft: "3px solid #66c0f4",
     background: "linear-gradient(105deg, #19374b, #142433)", fontSize: 14, lineHeight: 1.3,
     fontVariantNumeric: "tabular-nums", color: "#b9d1e2",

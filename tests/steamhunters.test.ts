@@ -26,6 +26,7 @@ import {
   sortDeckySteamAchievementGroupAchievements,
 } from "../src/platform/decky/decky-steam-achievement-groups-model";
 import {
+  estimateSteamMinutesLeft,
   formatSteamHuntersCompletionDuration,
   steamHuntersRows,
   formatSteamHuntersPercentage,
@@ -680,4 +681,30 @@ test("SteamHunters full-screen view model shows only complete-set points and hea
     })?.hasCommunityStats,
     false,
   );
+});
+
+test("Steam completion estimates blend the median and personal pace for the full game", () => {
+  const app = { appId: 620, tags: [], achievementCount: 10, medianCompletionTime: 600, fastestCompletionTime: 10 };
+  assert.equal(estimateSteamMinutesLeft(app, 300, 5, 10), 300);
+  const counts = { ...app, playersPerfectedCount: 61, playerCount: 11246 };
+  assert.deepEqual(steamHuntersRows(counts, true, "en", 300).slice(2), [
+    ["To 100%", "≈ 5h"], ["Players at 100%", "61 / 11,246"],
+  ]);
+  assert.equal(estimateSteamMinutesLeft(app, 1200, 5, 10), 600, "past the median is not completion");
+  assert.equal(estimateSteamMinutesLeft(app, 150, 5, 10), 255);
+  assert.equal(estimateSteamMinutesLeft(app, 300, 8, 10), 105);
+  assert.equal(estimateSteamMinutesLeft({ ...app, medianCompletionTime: 1 }, 1, 9, 10), 1);
+  for (const [time, earned, total] of [
+    [0, 1, 10], [NaN, 1, 10], [-20, 1, 10], [undefined, 1, 10], [30, 0, 10], [30, 10, 10],
+    [30, 11, 10], [30, 1, 9], [30, 1, undefined], [30, 0.5, 10],
+  ]) assert.equal(estimateSteamMinutesLeft(app, time, earned, total), undefined);
+  for (const invalid of [undefined, { ...app, medianCompletionTime: 0 }, { ...app, playersPerfectedCount: 0 },
+    { ...app, unobtainableAchievementCount: 1 }, { ...app, medianCompletionTime: Infinity }])
+    assert.equal(estimateSteamMinutesLeft(invalid, 30, 1, 10), undefined);
+  for (const locale of ["en", "de", "es", "pl", "ru"] as const) {
+    const rows = steamHuntersRows(app, false, locale, 255);
+    assert.deepEqual(rows[2], steamHuntersRows(app, true, locale, 255)[2]);
+    assert.match(rows[2]![1], /^≈ 4.*15/u);
+    assert.doesNotMatch(rows[2]![0], /shTimeLeft/u);
+  }
 });

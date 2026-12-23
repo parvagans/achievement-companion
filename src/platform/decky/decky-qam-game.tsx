@@ -25,8 +25,9 @@ import { buildDeckyQamAchievementModel } from "./decky-achievement-detail-modal-
 import { useDeckyGameOverviewPreferences } from "./decky-game-overview-preferences";
 import { isAchievementCompleteForPin } from "./decky-game-overview-recommendations";
 import { getSteamHuntersGameEnrichment } from "../../providers/steamhunters";
-import { steamHuntersRows } from "./decky-steam-hunters-presentation";
-import { useSteamHuntersApp } from "./decky-steam-hunters-summary";
+import { estimateSteamMinutesLeft, steamHuntersRows } from "./decky-steam-hunters-presentation";
+import { readDeckyProviderConfigs } from "./providers/provider-config-store";
+import { readSteamGameMinutes, useSteamHuntersApp } from "./decky-steam-hunters-summary";
 import { readDeckyRetroAchievementsVerifiedSubsets } from "./decky-app-services";
 
 const date = (timestamp: number): string => formatNativeSteamDate(new Date(timestamp), { year: "numeric", month: "short", day: "numeric" });
@@ -79,14 +80,18 @@ export function DeckyQamGame({ snapshot, onBack, onAchievements, onLibrary, onDe
   const locked = progress?.totalCount === undefined ? undefined : Math.max(0, progress.totalCount - progress.unlockedCount);
   const points = snapshot.achievements.reduce((total, achievement) => total + (achievement.points ?? 0), 0);
   const latest = game.lastUnlockAt ?? snapshot.achievements.reduce((last, achievement) => Math.max(last, achievement.unlockedAt ?? 0), 0);
-  const hunters = useSteamHuntersApp(providerId === "steam" ? game.appid ?? Number(gameId) : undefined,
+  const steamAppId = providerId === "steam" ? game.appid ?? Number(gameId) : undefined;
+  const played = steamAppId === undefined ? game.playtimeForeverMinutes
+    : readSteamGameMinutes(steamAppId, readDeckyProviderConfigs().steam?.steamId64, game.playtimeForeverMinutes);
+  const hunters = useSteamHuntersApp(steamAppId,
     getSteamHuntersGameEnrichment(snapshot)?.app);
   const rows = [
     ...(isRa && points > 0 ? [[t("points"), number(points)]] : []),
-    ...(!isRa && game.playtimeForeverMinutes !== undefined ? [[t("qamGamePlaytime"), formatSteamPlaytimeMinutes(game.playtimeForeverMinutes)]] : []),
+    ...(!isRa && played !== undefined ? [[t("qamGamePlaytime"), formatSteamPlaytimeMinutes(played)]] : []),
     ...(latest > 0 ? [[t("qamGamesLastUnlock"), date(latest)]] : []),
     ...(locked === undefined ? [] : [[t("qamGamesLocked"), number(locked)]]),
-    ...steamHuntersRows(hunters, false),
+    ...steamHuntersRows(hunters, false, undefined,
+      snapshot.achievementStateIsComplete === false ? undefined : estimateSteamMinutesLeft(hunters, played, progress?.unlockedCount, progress?.totalCount)),
   ];
 
   useEffect(() => {
@@ -136,7 +141,7 @@ export function DeckyQamGame({ snapshot, onBack, onAchievements, onLibrary, onDe
     }) : buildDeckySteamGameInfoRows({ appId: String(game.appid ?? gameId),
       ...(releaseDate ? { releaseDate } : {}),
       ...(refreshed ? { lastRefreshed: refreshed } : {}),
-      ...(game.playtimeForeverMinutes !== undefined ? { steamPlaytime: formatSteamPlaytimeMinutes(game.playtimeForeverMinutes)! } : {}),
+      ...(played !== undefined ? { steamPlaytime: formatSteamPlaytimeMinutes(played)! } : {}),
     });
     openDeckyOverviewDetails(game.title, info, undefined, onClose, { preserveCompactSession: true });
   };
