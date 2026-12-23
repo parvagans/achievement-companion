@@ -142,6 +142,20 @@ export function createShortcutPlaytime(runtime: Runtime) {
 
   account();
   return {
+    lastSession(id: number): readonly Interval[] {
+      const entry = get(id);
+      if (!entry || entry.active) return [];
+      const last = entry.history.at(-1);
+      const cutoff = Date.now() - fortnight;
+      if (!last || last[1] <= cutoff) return [];
+      // Older versions saved the intervals but no launch boundary. Use only
+      // the last continuous stretch in that case, never the entire fortnight.
+      const start = Number(readDeckyStorageText(entry.key + ":last-start"));
+      if (!Number.isSafeInteger(start) || start <= 0) return [last];
+      if (start >= last[1]) return [];
+      return entry.history.filter(([, end]) => end > start && end > cutoff)
+        .map(([from, to]): Interval => [Math.max(start, from), to]);
+    },
     watch(id: number, listener: Listener) {
       const entry = get(id);
       if (!entry) return () => {};
@@ -154,7 +168,11 @@ export function createShortcutPlaytime(runtime: Runtime) {
       const entry = running ? get(id) : entries.get(id);
       if (!entry || Boolean(entry.active) === running) return;
       if (running) {
-        entry.active = { wall: Date.now(), clock: performance.now(), duration: 0, baseline: entry.total };
+        const started = Date.now();
+        // Save the boundary before the first checkpoint so a client restart
+        // cannot merge two separate sessions into one recap.
+        writeDeckyStorageText(entry.key + ":last-start", String(started));
+        entry.active = { wall: started, clock: performance.now(), duration: 0, baseline: entry.total };
       } else {
         checkpoint(entry, true);
         entry.total = Math.max(entry.total, entry.active!.baseline + Math.floor(entry.active!.duration / minute));

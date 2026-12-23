@@ -229,7 +229,15 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
         }),
       }));
     }
-    const exportsToFind = [LibraryPage, personalStore, observable, queryClient, NativeAchievementRoute];
+    const manageGroup = createElement("div", {key: "manage"}, "Manage");
+    class GameMenu {
+      constructor(props) { this.props = props; }
+      GetTargetApps() {}
+      GetCollectionManagementActions() {}
+      BuildManageSubmenu() { return manageGroup; }
+    }
+    const originalManage = GameMenu.prototype.BuildManageSubmenu;
+    const exportsToFind = [GameMenu, LibraryPage, personalStore, observable, queryClient, NativeAchievementRoute];
     const findModuleExport = (predicate) => exportsToFind.find(predicate);
     const findModuleByExport = (predicate) => predicate(NativeCommunityBody) ? nativeCommunityModule : undefined;
     function NativeQueryProgress() { return createElement("div", null, "Native query progress"); }
@@ -413,6 +421,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
         removeHookStubs() {},
         Focusable: () => null,
         ScrollPanel: () => null,
+        MenuItem: () => null,
         DialogButton: () => null,
         Toggle: () => null,
         ToggleField: () => null,
@@ -662,6 +671,22 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.equal(steamRouteChildren.length, 2);
     assert.equal(steamRouteChildren.find(child => child.type.name === "NativeLibraryProviderTab")?.props.appId, 620);
     window.location.pathname = "/library/app/620/tab/GameInfo";
+    const menuApp = { appid: 620 };
+    const gameMenu = new GameMenu({ overview: menuApp, bInGamepadUI: true, omitPrimaryAction: true,
+      ownerWindow: { document: { querySelector: () => null } } });
+    for (const siblings of [[], ["Artwork"], ["Plugin A", "Plugin B", "Plugin C"]]) {
+      const decorated = gameMenu.BuildManageSubmenu([menuApp]);
+      const rows = [...siblings, ...decorated.props.children, "Properties"];
+      assert.deepEqual(rows.slice(0, siblings.length), siblings);
+      assert.equal(rows[siblings.length], manageGroup);
+      assert.equal(rows.at(-2).props.children, "Achievement Companion");
+      assert.equal(rows.at(-1), "Properties");
+      assert.equal(rows.filter(row => row?.key === "ac-system-settings").length, 1);
+    }
+    assert.equal(gameMenu.BuildManageSubmenu([menuApp, menuApp]), manageGroup);
+    assert.equal(gameMenu.BuildManageSubmenu([{appid: 777}]), manageGroup);
+    gameMenu.props.omitPrimaryAction = false;
+    assert.equal(gameMenu.BuildManageSubmenu([menuApp]), manageGroup);
     const steamTabs = steamRouteChildren.find(child => child.type.name === "NativeLibraryProviderTab");
     assert.equal(steamTabs.props.readContent(620, "GameInfo").props.model.steam, true, "Steam includes AC metadata by default");
     const options = await import(pathToFileURL(resolve("src/platform/decky/decky-native-achievement-global-stats.ts")).href);
@@ -825,6 +850,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.equal(routeRecords[0].removed, true);
     assert.equal(lifetimeUnregisters, 1);
     assert.equal(newlyMountedPage.forceUpdates, updatesBeforeCleanup + 1);
+    assert.equal(GameMenu.prototype.BuildManageSubmenu, originalManage);
     assert.equal(patchRecords.every((record) => record.unpatched), true);
     assert.equal(routeProps.renderFunc, originalRouteRender);
     assert.equal(projectionDisposals, 1);

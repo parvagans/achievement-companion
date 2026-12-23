@@ -320,7 +320,7 @@ function yourStuffCss(platform: keyof typeof achievementMeter) {
   const tile = `:is(${card}.gpfocus, ${focusedLink})`;
   const radius = { steam: ".15em", gog: "1em", xboxNetwork: "1em", nds: ".15em", psp: "1em", genesis: ".08em", ps1: ".2em", nes: "0", gb: ".05em", wii: "1em", gbc: ".3em", gamecube: ".25em", gba: ".12em", snes: ".15em", dreamcast: "1em", blades: "1em", n64: ".13em", ps2: ".06em", ps3: ".2em", ps4: ".06em", ps5: "1em" };
   return `
-${rail} {
+${rail}, ${activity} [data-ac-session-recap] {
   ${achievementMeter[platform]}
 }
 ${rail}, ${activity} {
