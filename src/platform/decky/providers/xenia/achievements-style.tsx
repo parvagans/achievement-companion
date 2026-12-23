@@ -241,7 +241,7 @@ export function XeniaBladesHeroContent({ host, layout, hardware, projection, rea
     progress={{ earned: nAchieved, total: nTotal, label: count, percent: formatNativeSteamPercent(nTotal > 0 ? nAchieved / nTotal : 0, locale) }}
     decoration={<BladesMetalwork />} metrics={score}
     rare={rare} latest={latestCard}
-    metadata={steamDetails?.totalMinutes !== undefined && <NativeAchievementHeroPlaytime {...steamDetails} />} />;
+    metadata={(steamDetails?.shortcutClock || steamDetails?.totalMinutes !== undefined) && <NativeAchievementHeroPlaytime {...steamDetails} />} />;
 }
 
 export function XeniaAchievementsStyle({ projection, readProjection, standardSummary, steamDetails, surface }: {

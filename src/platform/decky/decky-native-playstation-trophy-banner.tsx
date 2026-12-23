@@ -159,7 +159,7 @@ export function PlayStationHeroContent({ platform, projection, steamDetails, hos
   return <NativeAchievementHero platform={platform} layout={layout} hardware={hardware}
     title={formatPlayStationHeroTitle(platform, host.title, projection.title)} label={t("playStationTrophyCollection")}
     artwork={host.artwork} artworkIsPortrait={host.portrait} portraitArtwork={steamDetails?.portraitArtwork}
-    metadata={steamDetails?.totalMinutes !== undefined && <NativeAchievementHeroPlaytime {...steamDetails} />}
+    metadata={(steamDetails?.shortcutClock || steamDetails?.totalMinutes !== undefined) && <NativeAchievementHeroPlaytime {...steamDetails} />}
     logo={<img src={logoUrl} alt={consoleName} width={width} height={height} />}
     progress={{ earned: model.nAchieved, total: model.nTotal, label: t("playStationTrophiesEarned", {
       earned: model.nAchieved, total: model.nTotal,

@@ -3,7 +3,7 @@
 <p align="center">
   <a href="#installation"><img alt="Decky Loader" src="https://img.shields.io/badge/Decky_Loader-Plugin-1b6593"></a>
   <a href="#native-steam-integration"><img alt="Native Steam" src="https://img.shields.io/badge/Steam-My_Achievements_%2B_In--game-1b2838"></a>
-  <a href="#in-game-emulator-achievement-toasts"><img alt="Custom achievement toasts" src="https://img.shields.io/badge/Custom_Toasts-PS2_%7C_PS3_%7C_PS4_%7C_Xbox_360-315b43"></a>
+  <a href="#steam-achievement-notifications"><img alt="Custom achievement toasts" src="https://img.shields.io/badge/Custom_Toasts-Steam_%7C_PS2_%7C_PS3_%7C_PS4_%7C_Xbox_360-315b43"></a>
   <a href="#quick-access-menu"><img alt="Quick Access" src="https://img.shields.io/badge/Quick_Access-Steam_%7C_RetroAchievements_%7C_PSN_%7C_Xbox-126a83"></a>
   <a href="#languages"><img alt="Achievement Companion languages" src="https://img.shields.io/badge/AC_Languages-EN_%7C_DE_%7C_ES_%7C_PL_%7C_RU-345b87"></a>
 </p>
@@ -19,19 +19,17 @@
 
 Achievement Companion is a Decky Loader plugin for Steam Deck, Steam Machine, and compatible SteamOS systems. See **RetroAchievements**, local console achievements, PlayStation Network trophies, Xbox Network achievements, and GOG achievements via Heroic in Steam’s native **My Achievements** and in-game **STEAM → Achievements**. Get **custom unlock and completion toasts** for Steam, PS2, PS3, PS4, and Xbox 360. Use **Quick Access** to browse your providers and check progress.
 
-[Install](#installation) · [What’s new](#whats-new-from-0470-through-0501) · [Native Steam achievements](#native-steam-integration) · [Custom toasts](#in-game-emulator-achievement-toasts) · [Quick Access](#quick-access-menu) · [Latest release](https://github.com/parvagans/achievement-companion/releases/latest)
+[Install](#installation) · [What’s new](#whats-new-in-0520) · [Native Steam achievements](#native-steam-integration) · [Steam toasts](#steam-achievement-notifications) · [Emulator toasts](#in-game-emulator-achievement-toasts) · [Quick Access](#quick-access-menu) · [Latest release](https://github.com/parvagans/achievement-companion/releases/latest)
 
-## What's new from 0.47.0 through 0.51.0
+## What's new in 0.52.0
 
-- **Game Info in five languages.** Matched non-Steam shortcuts can show a game overview, story, and gameplay details in your chosen language, including offline descriptions for thousands of titles. Steam games show AC metadata alongside Steam’s compatibility details, features and store links. You can switch back to Steam’s original **Game Info** in the game page settings.
-- **Wii style.** Open a matched Wii game’s achievements in your library or in game for a light blue theme with controller focus cues and rarity badges.
+- **Game page themes.** All 21 achievement styles now extend to the Library. Open the cog at the end of the game page tabs to customize a system. On RetroAchievements games, press **Y** on an **Up Next** card to pin or unpin it.
+- **Non-Steam playtime.** See playtime on Steam Home, Library game pages and **My Achievements**. AC uses Steam’s lifetime total and tracks recent sessions locally for each Steam account on this device.
+- **Rarity and completion times.** A gold diamond counts rare unlocks in **My Achievements**. SteamHunters adds median and fastest 100% times to Quick Access, **My Achievements** and Steam’s **Community** tab when available.
+- **Game Info.** Read the story and gameplay overview alongside Steam’s compatibility details and store links. To keep Steam’s original view, turn off **AC metadata for Steam games** in the cog menu or **Plugin Settings → Theme**.
+- **Notifications.** Add blurred game artwork to Steam toasts. Supported toasts highlight rare unlocks with a gold glow when fewer than 10% of players have earned them.
 
-- **Achievements in Steam.** Open **My Achievements** from the Play row or **STEAM → Achievements** in game. Steam, console, and provider styles show progress, latest unlocks, and global rarity where available. Steam style uses your custom library Hero artwork when set. Multi-set RetroAchievements games open on **Base Game**, with **All Sets** available for a combined view.
-- **More providers in Quick Access.** Browse PlayStation Network trophies, Xbox Network achievements, GOG progress from Heroic, and local emulator totals. Open a linked game directly in Steam’s achievement list.
-- **Custom achievement notifications.** Preview unlock and completion toasts for Steam and supported emulators. Choose the style, position, size, and a separate sound for each.
-- **Make it yours.** Save style and Global Stats preferences per system, reveal hidden achievements, pin individual goals, and reorder your Quick Access providers.
-
-[Full 0.51.0 release notes](docs/release-notes/0.51.0.md)
+[Full 0.52.0 release notes](docs/release-notes/0.52.0.md) · [Previous release notes](docs/release-notes/0.51.0.md)
 
 ## Native Steam integration
 
@@ -48,10 +46,11 @@ Achievement Companion is a Decky Loader plugin for Steam Deck, Steam Machine, an
 
 - Open **My Achievements** from a game’s library page, or press **STEAM → Achievements** while a supported shortcut is running. Select an individual unlock from **Activity** or **Up Next** to jump to its row. Press **B** to return to the game page.
 - Native Steam games with achievements have a shortcut to **My Achievements** beside **Play**. **Steam style** is available in both the library and the in-game list.
-- Choose a console style in **My Achievements**, or use Steam’s standard appearance. Supported styles include PS1, PS2, PS3, PS4, PS5, Xbox 360 Blades, NES, SNES, N64, Game Boy Advance, GameCube, and Wii. Open **Plugin Settings → Theme → Achievement Layout** to choose **Automatic**, **Compact**, or **Expanded**. Automatic adapts to the available space in both the library and the in-game overlay.
+- Under **Plugin Settings → Theme → Achievement Settings**, choose a system to change its style and achievement preferences. Turn off **Match game page to achievement style** under **Theme** to keep a themed game page when you use Steam’s standard achievement list.
+- **Plugin Settings → Theme → Achievement Layout** offers **Automatic**, **Compact**, and **Expanded**. Automatic adapts to the available space in the Library and in game.
 - Use **Pin Achievements** to save multiple targets in supported games. Where available, **Hidden** reveals all hidden rows. With the switch off, press **A** on a hidden row to reveal it individually.
 - **Show Global Stats** starts on when a provider publishes unlock rates. Your choice for each system applies in the library and in-game achievements views.
-- Matched RetroAchievements shortcuts also surface **Your Stuff**, **Activity**, **Up Next**, **Community**, and **Game Info**. Use **Guides** in the in-game STEAM menu for available RetroAchievements resources.
+- Matched RetroAchievements shortcuts also surface **Your Stuff**, **Activity**, **Up Next**, **Community**, and **Game Info**. Games with multiple sets start on **Base Game**. Choose **All Sets** for combined progress. Use **Guides** in the in-game STEAM menu for available RetroAchievements resources.
 - The optional **Classic** and **Minimal** library badges show progress and completion and open the native achievement list. Configure the badge and **Up Next** preview under **Plugin Settings → Game Badge**.
 
 ### PlayStation Network trophies
@@ -70,7 +69,9 @@ Sign in to GOG in **Heroic Games Launcher 2.21 or newer**, enable **Comet**, the
 
 ### Local console trophies and achievements
 
-Local progress works offline once the emulator has created its records. Achievement Companion can follow EmuDeck shortcuts or verified direct shortcuts. RPCS3 supports disc images, extracted discs, and supported installed games. shadPS4 uses the selected local user’s trophy records. For direct Xenia Canary shortcuts, Steam’s **Target**, **Start In**, and **Launch Options** help locate the active profile and configuration.
+Local progress works offline once the emulator has created its records. For community unlock rates, connect PSN for RPCS3 or shadPS4, or OpenXBL for Xenia. Rates appear when the game and achievement IDs match and the service provides a percentage.
+
+Achievement Companion can follow EmuDeck shortcuts or verified direct shortcuts. RPCS3 supports disc images, extracted discs, and supported installed games. shadPS4 uses the selected local user’s trophy records. For direct Xenia Canary shortcuts, Steam’s **Target**, **Start In**, and **Launch Options** help locate the active profile and configuration.
 
 Open **Add provider** in Quick Access and enable **Xenia**, **RPCS3**, or **shadPS4**. Launch a game once to initialize local progress. If Achievement Companion finds several emulator profiles, choose one under **Local profile** in that emulator’s **Provider Settings**.
 
@@ -82,7 +83,9 @@ For supported PCSX2 and RPCS3 physical discs, create a separate Steam shortcut f
 
 ## Steam achievement notifications
 
-Open **Plugin Settings → Notifications → Steam** to enable AC toasts for Steam games. Turn off Steam’s own achievement popups under **Steam Settings → Notifications**. Leave Steam’s achievement sound off there if you want to hear AC’s audio. Choose a style, position, size, and separate unlock and completion sounds, then use either preview button. Custom MP3, WAV, and Ogg files up to 1 MB are supported for each sound.
+Open **Plugin Settings → Notifications → Steam** to enable AC toasts. On supported clients, AC silences Steam’s achievement pop-ups and sound while enabled and restores the settings it changed when you turn it off.
+
+One configuration applies to all Steam games. Choose a style, position, size, and separate unlock and completion sounds. Preview either notification with your own MP3, WAV, or Ogg files up to 1 MB each. Choose **Steam (AC)** to enable **Blur game artwork behind the toast**.
 
 ## In-game emulator achievement toasts
 

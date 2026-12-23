@@ -1,3 +1,4 @@
+import { ShortcutPlaytimeText, type ShortcutClock } from "./decky-shortcut-playtime-view";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { NATIVE_ACHIEVEMENT_HERO_ACTIONS_CSS, observeNativeAchievementHeroHost, observeNativeAchievementHeroPane, type NativeAchievementHeroHost,
   type NativeAchievementHeroSurface } from "./decky-native-achievement-hero-host";
@@ -83,7 +84,7 @@ export const NATIVE_ACHIEVEMENT_HERO_CSS = `
   flex: 1; min-inline-size: 1em; block-size: .42em; border-radius: .25em;
   background: var(--ac-hero-track, #050d20a6); box-shadow: inset 0 1px 2px #0008;
 }
-.ac-native-hero-metrics:empty { display: none; }
+.ac-native-hero-metrics:empty, .ac-native-hero-metadata:empty { display: none; }
 .ac-native-hero-metrics > .ac-native-hero-sets { margin-inline-start: auto; }
 .ac-native-hero-metrics { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .28em .8em; margin-top: .25em; }
 .ac-native-hero-body > .ac-native-hero-latest {
@@ -275,6 +276,7 @@ export function AttachedNativeAchievementHero({ platform, style, surface = "libr
 }
 
 export interface NativeAchievementHeroSteamDetails {
+  readonly shortcutClock?: ShortcutClock;
   readonly totalMinutes?: number | undefined;
   readonly recentMinutes?: number | undefined;
   readonly portraitArtwork?: string | undefined;
@@ -286,7 +288,8 @@ function formatPlaytime(minutes: number, locale: ReturnType<typeof readNativeSte
     unitDisplay: "short", maximumFractionDigits: hours ? 1 : 0 }).format(hours ? minutes / 60 : minutes);
 }
 
-export function NativeAchievementHeroPlaytime({ totalMinutes, recentMinutes }: NativeAchievementHeroSteamDetails): ReactElement | null {
+export function NativeAchievementHeroPlaytime({ totalMinutes, recentMinutes, shortcutClock }: NativeAchievementHeroSteamDetails): ReactElement | null {
+  if (shortcutClock) return <ShortcutPlaytimeText key={shortcutClock.appId} {...shortcutClock} />;
   if (totalMinutes === undefined) return null;
   const locale = readNativeSteamLocale();
   return <>

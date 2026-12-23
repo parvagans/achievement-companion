@@ -29,6 +29,8 @@ import { createPortal } from "react-dom";
 import { GamepadButton, type GamepadEvent } from "@decky/ui";
 import { takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
 import { nativeAncestors } from "./decky-native-playstation-list-style";
+import type { ShortcutPlaytime } from "./decky-shortcut-playtime";
+import { observeShortcutGameTime } from "./decky-shortcut-playtime-view";
 import { SteamHuntersSummary } from "./decky-steam-hunters-summary";
 
 type ProviderTab = "WhatsNew" | "YourStuff" | "Community" | "GameInfo";
@@ -202,9 +204,10 @@ function readStockFeed(panel: HTMLElement, appId: number, tab: "WhatsNew" | "Com
   return undefined;
 }
 
-export function NativeLibraryProviderTab({ appId, readSettings, subscribe, readBaseGame, readContent, observeMedia, observeArtwork, readMastery, shouldHideTab, artworkCss }: {
+export function NativeLibraryProviderTab({ appId, shortcutTime, readSettings, subscribe, readBaseGame, readContent, observeMedia, observeArtwork, readMastery, shouldHideTab, artworkCss }: {
   readonly appId: number;
   readonly subscribe: (listener: () => void) => () => void;
+  readonly shortcutTime?: ShortcutPlaytime;
   readonly readSettings: (appId: number) => LibrarySettings | undefined;
   readonly readBaseGame: (id: number) => NativeRetroAchievementsProjection | undefined;
   readonly readContent: (appId: number, tab: ProviderTab) => ReactElement | undefined;
@@ -223,6 +226,10 @@ export function NativeLibraryProviderTab({ appId, readSettings, subscribe, readB
   useSyncExternalStore(subscribeNativeGlobalStatsPreference, () =>
     settings?.system === "steam" && readLibraryOption(settings.viewer, "metadata"));
   const [strip, setStrip] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const root = anchor.current?.parentElement;
+    if (shortcutTime && root) return observeShortcutGameTime(root, { appId, tracker: shortcutTime });
+  }, [appId, shortcutTime]);
   const base = readBaseGame(appId);
   useLayoutEffect(() => base ? publishLibraryProgress(base) : undefined, [base]);
   const { nativeAchievementLayout } = useDeckySettings();

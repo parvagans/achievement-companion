@@ -12,6 +12,8 @@ import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
 import type { NativeSteamAchievements } from "./decky-native-steam-achievement-types";
 import { isNativeSteamAchievementQueryKey, readNativeSteamAchievementProgress, readNativeSteamAchievementSchema,
   readNativeSteamSpoilerNames, type NativeSteamAchievementProgressSource } from "./decky-native-steam-achievement-queries";
+import type { ShortcutPlaytime } from "./decky-shortcut-playtime";
+import { ShortcutPlaytimeText, type ShortcutClock } from "./decky-shortcut-playtime-view";
 import { SteamHuntersSummary } from "./decky-steam-hunters-summary";
 import { nativeSteamText } from "./native-localization";
 import { getDeckyQamProviderPalette } from "./decky-qam-provider-palette";
@@ -64,6 +66,7 @@ function appendNativeHeader(panel: Element, surface: "my-achievements" | "in-gam
 }
 
 interface PinningOptions {
+  readonly shortcutTime?: ShortcutPlaytime;
   isShortcut(appId: number): boolean;
   readAccountRevision(): number;
   readPreparedLocalList?(appId: number, viewer: string): "pending" | "ready" | undefined;
@@ -252,6 +255,7 @@ function updateGlobalStatsSlot(rendered: ReactNode, controls: ConsoleToolbarCont
 }
 
 interface ConsoleToolbarControls {
+  readonly shortcutClock?: ShortcutClock;
   readonly steamAppId?: number;
   readonly hideStats: boolean;
   readonly raAppearance: NativeRaAchievementToolbarAppearance | undefined;
@@ -337,7 +341,8 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
     }) as SteamLocalizer | undefined) ?? null;
     const toolbar = updateGlobalStatsSlot(rendered, controls, localizer?.Localize(GLOBAL_STATS_TOKEN));
     if (controls.steamAppId !== undefined) return <>{toolbar}<SteamHuntersSummary appId={controls.steamAppId} /></>;
-    return controls.raAppearance === undefined ? toolbar : decorateRaToolbar(toolbar, controls.raAppearance);
+    const filters = controls.raAppearance === undefined ? toolbar : decorateRaToolbar(toolbar, controls.raAppearance);
+    return controls.shortcutClock ? <><ShortcutPlaytimeText key={controls.shortcutClock.appId} {...controls.shortcutClock} plain />{filters}</> : filters;
   });
   const wrapSpoilerList = wrapNativeRenderer((rendered, props) => <SteamSpoilerGroups list={rendered} reveal={props["acRevealSpoilers"] === true} />);
   const wrapPanel = wrapNativeRenderer((rendered, props) => {
@@ -424,6 +429,8 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
     const [spoilerVisibility, setSpoilerVisibility] = useState<SteamSpoilerVisibility>(() => ({ all: readLibraryOption(viewer, "hidden:steam"), resetVersion: 0 }));
     const controls: ConsoleToolbarControls = {
       hideStats: system === null, style, extra, raAppearance,
+      ...(options.shortcutTime && panel.props["overlayPinned"] !== true && options.isShortcut(appId)
+        ? { shortcutClock: { appId, tracker: options.shortcutTime } } : {}),
       ...(system === "steam" && panel.props["overlayPinned"] !== true ? { steamAppId: appId } : {}),
       defaultRaSetToBase: panel.props["overlayPinned"] !== true && (overlay || !hasNativeAchievementJumpTarget(appId)),
       globalStats: typeof system !== "string" ? undefined : {

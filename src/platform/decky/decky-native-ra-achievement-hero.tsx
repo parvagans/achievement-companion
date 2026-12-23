@@ -37,7 +37,7 @@ export function NativeRaAchievementHeroContent({ platform, logo, extraMetrics, b
     title={projection.title?.trim() || host.title} label={t("achievements")}
     artwork={host.artwork ?? projection.boxArtImageUrl} artworkIsPortrait={host.portrait}
     portraitArtwork={steamDetails?.portraitArtwork}
-    metadata={steamDetails?.totalMinutes !== undefined && <NativeAchievementHeroPlaytime {...steamDetails} />}
+    metadata={(steamDetails?.shortcutClock || steamDetails?.totalMinutes !== undefined) && <NativeAchievementHeroPlaytime {...steamDetails} />}
     logo={logo}
     progress={{ earned, total, label: t("achievementProgress", { earned, total }), percent }}
     metrics={<><span className={`ac-${platform}-hero-mode`}>RetroAchievements{mode === "both" ? "" : mode === "hardcore" ? " · Hardcore" : " · Softcore"}</span>{extraMetrics}</>}
