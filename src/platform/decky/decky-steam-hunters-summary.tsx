@@ -1,6 +1,11 @@
-import { useEffect, useState } from "react";
+import { DialogButton, Navigation } from "@decky/ui";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { SteamHuntersApp } from "../../providers/steamhunters";
-import { steamHuntersRows } from "./decky-steam-hunters-presentation";
+import { readLibraryOption, subscribeNativeGlobalStatsPreference } from "./decky-native-achievement-global-stats";
+import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
+import { useDeckySettings } from "./decky-settings";
+import { nativeSteamText as t } from "./native-localization";
+import { steamHuntersRows, steamHuntersPersonalRows } from "./decky-steam-hunters-presentation";
 
 export function useSteamHuntersApp(appId: number | undefined, initial?: SteamHuntersApp): SteamHuntersApp | undefined {
   const [loaded, setLoaded] = useState<SteamHuntersApp>();
@@ -9,7 +14,7 @@ export function useSteamHuntersApp(appId: number | undefined, initial?: SteamHun
   useEffect(() => {
     if (!valid || fromSnapshot) return;
     let active = true;
-    void import("./decky-app-services").then(services => services.loadDeckySteamHuntersApp(appId))
+    void import("./decky-app-services").then(services => active ? services.loadDeckySteamHuntersApp(appId) : undefined)
       .then(app => { if (active) setLoaded(app); })
       .catch(() => undefined);
     return () => { active = false; };
@@ -17,8 +22,73 @@ export function useSteamHuntersApp(appId: number | undefined, initial?: SteamHun
   return fromSnapshot ?? (valid && loaded?.appId === appId ? loaded : undefined);
 }
 
-export function SteamHuntersSummary({ appId }: { readonly appId: number }): JSX.Element | null {
-  const rows = steamHuntersRows(useSteamHuntersApp(appId), true);
+function useSummaryPreference(viewer: string, option: "steamHunters" | "steamHuntersProfile") {
+  const read = () => readLibraryOption(viewer, option);
+  return useSyncExternalStore(subscribeNativeGlobalStatsPreference, read, read);
+}
+
+export function SteamHuntersSummary({ appId, viewer }: { appId: number; viewer: string }) {
+  const game = useSummaryPreference(viewer, "steamHunters");
+  const personal = useSummaryPreference(viewer, "steamHuntersProfile");
+  const { steamHuntersPersonalDataEnabled } = useDeckySettings();
+  const app = useSteamHuntersApp(game ? appId : undefined);
+  return <>
+    {game && <SummaryRow title="SteamHunters" rows={steamHuntersRows(app, true)} />}
+    {personal && steamHuntersPersonalDataEnabled && <PersonalGameRow key={viewer + ":" + appId} viewer={viewer} appId={appId} />}
+  </>;
+}
+
+function PersonalGameRow({ viewer, appId }: { viewer: string; appId: number }) {
+  const [rows, setRows] = useState<[string, string][] | null>([]);
+  useEffect(() => {
+    if (!Number.isSafeInteger(appId) || appId <= 0 || appId >= 0x80000000 || readDeckySteamShortcutViewer() !== viewer) return;
+    let active = true;
+    const current = () => active && readDeckySteamShortcutViewer() === viewer;
+    void import("./decky-app-services").then(async services => {
+      if (!current()) return;
+      const { status, data } = await services.loadDeckySteamHuntersProfileState(viewer);
+      if (!current() || status !== "success") return;
+      if (!data) return setRows(null);
+      if (data.steamId !== viewer) return;
+      const { SteamClient } = globalThis as { SteamClient?: { Apps?: { GetMyAchievementsForApp?(id: string): Promise<unknown> } } };
+      if (!SteamClient?.Apps?.GetMyAchievementsForApp) return;
+      const [game, own] = await Promise.all([
+        services.loadDeckySteamHuntersGameData(appId),
+        SteamClient.Apps.GetMyAchievementsForApp(String(appId)),
+      ]);
+      if (current() && game?.app.appId === appId) setRows(steamHuntersPersonalRows(game, own));
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [viewer, appId]);
+  if (rows === null) return <SyncPrompt />;
+  return <SummaryRow title={t("libraryHuntersPersonal")} rows={rows} />;
+}
+
+function SyncPrompt() {
+  const site = "steamhunters.com";
+  const [before, after] = t("libraryHuntersSync", {
+    site, profile: t("libraryHuntersPersonal"), settings: t("qamPluginSettings"), theme: t("qamTheme"),
+  }).split(site);
+  return <div data-ac-hunters-sync="" style={{
+    padding: "5px 12px", color: "#cedce6", fontSize: 14, lineHeight: 1.35,
+    background: "rgba(16, 30, 43, .9)", borderRadius: 4, margin: "4px 0",
+  }}>
+    <style>{`
+      [data-ac-hunters-sync] button.DialogButton {
+        display: inline-flex; align-items: center; vertical-align: middle;
+        width: auto; min-width: 0; min-height: 28px; padding: 2px 6px;
+        font: inherit; font-weight: 600; white-space: nowrap; border-radius: 4px;
+        background: #204864; color: #a4dfff; text-decoration: underline;
+      }
+      [data-ac-hunters-sync] button.DialogButton:is(.gpfocus, :focus-visible, :hover) {
+        background: #e4f7ff; color: #102437;
+      }
+    `}</style>
+    {before}<DialogButton onClick={() => Navigation.NavigateToExternalWeb(`https://${site}/`)}>{site}</DialogButton>{after}
+  </div>;
+}
+
+function SummaryRow({ title, rows }: { title: string; rows: [string, string][] }) {
   if (!rows.length) return null;
   return <div data-ac-steamhunters-summary="" style={{
     display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 16px", flexShrink: 0,
@@ -26,7 +96,7 @@ export function SteamHuntersSummary({ appId }: { readonly appId: number }): JSX.
     background: "linear-gradient(105deg, #19374b, #142433)", fontSize: 14, lineHeight: 1.3,
     fontVariantNumeric: "tabular-nums", color: "#b9d1e2",
   }}>
-    <strong style={{ color: "#83d1ff" }}>SteamHunters</strong>
+    <strong style={{ color: "#83d1ff" }}>{title}</strong>
     {rows.map(([label, value]) => <span key={label} style={{ flex: "1 0 auto", whiteSpace: "nowrap" }}>
       {label} <strong style={{ color: "#fff", marginLeft: 4 }}>{value}</strong>
     </span>)}

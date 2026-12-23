@@ -184,3 +184,13 @@ test("Game Info follows section boundaries and uses the available reading height
   assert.equal(gameInfoStep(400, 85, [35]), 85);
   assert.equal(gameInfoStep(400, 1, []), 0);
 });
+
+test("game pages bound reflected art without clipping scrolling panels, and Steam insets native recaps and headings", async () => {
+  const { gamePageCss } = await import("../src/platform/decky/decky-native-game-page-style");
+  for (const [platform, css] of Object.entries(gamePageCss)) {
+    assert.match(css, /:first-child :has\(> canvas ~ canvas\) \{\s*overflow: clip;/u, platform);
+  }
+  assert.ok(gamePageCss.steam.includes('> .Panel.Focusable:not([role]):has(> .Panel [role="list"])'));
+  assert.ok(gamePageCss.steam.includes("padding: 10px 12px 12px"));
+  assert.ok(gamePageCss.steam.includes("> div:nth-last-child(2)"));
+});

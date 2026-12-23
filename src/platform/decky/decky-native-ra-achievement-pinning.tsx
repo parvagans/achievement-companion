@@ -256,7 +256,7 @@ function updateGlobalStatsSlot(rendered: ReactNode, controls: ConsoleToolbarCont
 
 interface ConsoleToolbarControls {
   readonly shortcutClock?: ShortcutClock;
-  readonly steamAppId?: number;
+  readonly steamSummary?: { appId: number; viewer: string };
   readonly hideStats: boolean;
   readonly raAppearance: NativeRaAchievementToolbarAppearance | undefined;
   readonly defaultRaSetToBase: boolean;
@@ -340,7 +340,7 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
       return typeof candidate?.Localize === "function" && typeof candidate.HasKey === "function" && candidate.HasKey(GLOBAL_STATS_TOKEN);
     }) as SteamLocalizer | undefined) ?? null;
     const toolbar = updateGlobalStatsSlot(rendered, controls, localizer?.Localize(GLOBAL_STATS_TOKEN));
-    if (controls.steamAppId !== undefined) return <>{toolbar}<SteamHuntersSummary appId={controls.steamAppId} /></>;
+    if (controls.steamSummary) return <>{toolbar}<SteamHuntersSummary {...controls.steamSummary} /></>;
     const filters = controls.raAppearance === undefined ? toolbar : decorateRaToolbar(toolbar, controls.raAppearance);
     return controls.shortcutClock ? <><ShortcutPlaytimeText key={controls.shortcutClock.appId} {...controls.shortcutClock} plain />{filters}</> : filters;
   });
@@ -431,7 +431,7 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
       hideStats: system === null, style, extra, raAppearance,
       ...(options.shortcutTime && panel.props["overlayPinned"] !== true && options.isShortcut(appId)
         ? { shortcutClock: { appId, tracker: options.shortcutTime } } : {}),
-      ...(system === "steam" && panel.props["overlayPinned"] !== true ? { steamAppId: appId } : {}),
+      ...(system === "steam" && panel.props["overlayPinned"] !== true ? { steamSummary: { appId, viewer } } : {}),
       defaultRaSetToBase: panel.props["overlayPinned"] !== true && (overlay || !hasNativeAchievementJumpTarget(appId)),
       globalStats: typeof system !== "string" ? undefined : {
         enabled, fallback: system !== "steam" || steamHasRates,

@@ -267,6 +267,13 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
       },
     },
     "./decky-native-achievement-global-stats": globalStats,
+    "./decky-steam-hunters-summary": loadLocalComponent("src/platform/decky/decky-steam-hunters-summary.tsx", {
+      "./decky-native-achievement-global-stats": globalStats,
+      "./decky-settings": { useDeckySettings: () => ({ steamHuntersPersonalDataEnabled: true }) },
+      react: { ...React, useState: (initial: unknown) => Array.isArray(initial)
+        ? [[["Points", "21 / 51"]]]
+        : [{ appId: 620, achievementCount: 10, medianCompletionTime: 230, tags: [] }] },
+    }).exports,
     "./decky-native-achievement-actions": nativeActions,
     "./decky-native-ra-achievement-controls": raControls,
     "./decky-native-achievement-dates": loadLocalComponent("src/platform/decky/decky-native-achievement-dates.tsx", {
@@ -390,6 +397,28 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
   };
 }
 
+test("SteamHunters is on by default and respects the same choice in the library and overlay", () => {
+  for (const overlay of [false, true]) {
+    const globalStatsStorage = new Map<string, string>();
+    const f = fixture({ overlay, consoleStats: true, steamSpoilers: false, globalStatsStorage });
+    f.render({ appId: 620 });
+    assert.match(f.markup(), /Median 100%/u);
+    assert.match(f.markup(), /Your SteamHunters progress/u);
+    globalStatsStorage.set("ac-native-library:current:steamHunters", "off");
+    f.render({ appId: 620 });
+    assert.doesNotMatch(f.markup(), /Median 100%/u);
+    assert.match(f.markup(), /Your SteamHunters progress/u);
+    globalStatsStorage.set("ac-native-library:current:steamHuntersProfile", "off");
+    f.render({ appId: 620 });
+    assert.doesNotMatch(f.markup(), /SteamHunters|steamhunters.com/u);
+    assert.match(f.markup(), /Pin Achievements/u);
+    globalStatsStorage.set("ac-native-library:current:steamHunters", "on");
+    f.render({ appId: 620 });
+    assert.match(f.markup(), /Median 100%/u);
+    assert.doesNotMatch(f.markup(), /Your SteamHunters progress/u);
+  }
+});
+
 test("Steam's pinned section keeps existing RA pins and allows a second pin for the same game", () => {
   const before = fixture({ install: false });
   assert.deepEqual(before.render()["pinnedAchievements"], []);
@@ -467,6 +496,7 @@ test("the updated Steam client can find its private overlay layout through Decky
         patched = candidate;
         return { unpatch: () => {} };
       } },
+      "./decky-steam-hunters-summary": loadLocalComponent("src/platform/decky/decky-steam-hunters-summary.tsx").exports,
       "./decky-game-overview-preferences": {},
       "./decky-native-achievement-actions": loadLocalComponent("src/platform/decky/decky-native-achievement-actions.tsx").exports,
       "./decky-native-achievement-dates": { createNativeAchievementDateDecorator: () => undefined },

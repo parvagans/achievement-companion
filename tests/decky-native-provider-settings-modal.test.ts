@@ -668,3 +668,26 @@ test("native account fields keep the API key masked and disable Save while savin
   assert.equal(save.type, button);
   assert.equal(save.props.disabled, true);
 });
+
+test("the game-page cog keeps system fields in the shared scrolling body with its cue", () => {
+  let modal: { renderContent(): import("react").ReactElement } | undefined;
+  const { exports } = loadLocalComponent("src/platform/decky/decky-library-settings.tsx", {
+    "./decky-standard-modal": { openDeckyStandardModal: (options: typeof modal) => { modal = options; } },
+    "./decky-modal-scroll": { DeckyModalScroll: "scroll-panel" },
+    "./providers/emulator-rarity": {},
+    "./decky-library-focus": {},
+    "./decky-qam-design-icon": {},
+    "./decky-steam-gamepad-focus": {},
+    "./decky-settings": {},
+    "./decky-native-achievement-global-stats": {},
+  });
+  for (const system of ["steam", "n64", "psn"]) {
+    exports.openLibrarySettings({ viewer: "current", system }, { isConnected: true });
+    const panel = modal?.renderContent();
+    assert.equal(panel?.type, "scroll-panel");
+    assert.equal(panel?.props.kind, "achievement-settings");
+    assert.notEqual(panel?.props.showCue, false);
+    assert.equal(panel?.props.children.type, exports.NativeSystemFields);
+    assert.equal(panel?.props.children.props.system, system);
+  }
+});

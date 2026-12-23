@@ -326,8 +326,8 @@ export function NativeLibraryProviderTab({ appId, shortcutTime, readSettings, su
   }, [tab, pane]);
   const stockFeed = active?.stockFeed;
   const steamInfo = tab === "GameInfo" && settings?.system === "steam";
-  const steamCommunity = steam && tab === "Community";
-  const content = steamCommunity ? <SteamHuntersSummary key={appId} appId={appId} />
+  const steamCommunity = settings?.system === "steam" && tab === "Community";
+  const content = steamCommunity ? <SteamHuntersSummary key={appId} appId={appId} viewer={settings.viewer} />
     : tab === undefined ? undefined : readContent(appId, tab);
   const hasContent = content !== undefined;
   const mastery = tab === "YourStuff" && rail !== undefined ? readMastery(appId, rail) : undefined;

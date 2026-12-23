@@ -32,7 +32,14 @@ export function resolveGamePageStyle(system: string | undefined, retro?: "n64" |
 
 // Keep Steam's tab strip, media, native layout and focus targets intact.
 const root = '[data-ac-game-page-style="n64"]';
-const n64GamePageCss = `
+// Steam's reflected artwork can be twice as tall as the hero. Contain only
+// the canvas pair so touch scrolling stops at the tab pane, even with custom art.
+const heroBounds = `
+[data-ac-game-page-style] > :first-child :has(> canvas ~ canvas) {
+  overflow: clip;
+}
+`;
+const n64GamePageCss = heroBounds + `
 ${root} {
   --ac-shell: linear-gradient(147deg,#43464b 0%,#303237 44%,#232529 100%);
   --ac-stripe: linear-gradient(90deg,#4076d6 25%,#22ad55 25% 50%,#f3c53a 50% 75%,#db4136 75%);
@@ -238,7 +245,7 @@ const panelThemes = {
 function panelGamePageCss(platform: keyof typeof panelThemes) {
   const scope = '[data-ac-game-page-style="' + platform + '"]';
   const theme = panelThemes[platform];
-  return `
+  return heroBounds + `
 ${scope} [role="tabpanel"] {
   --ac-info-accent: ${theme.focus};
   --ac-page-glass: ${theme.glass};
@@ -450,16 +457,47 @@ ${wiiRoot} .ac-native-up-next__grid .ac-native-up-next__item.Panel.gpfocus {
 // Keep native posts, media, community content and navigation owned by Steam.
 const steamFeed = '[data-ac-game-page-style="steam"] [role="tabpanel"]:is([id$="WhatsNew_Content"], [id$="Community_Content"])';
 const steamPage = '[data-ac-game-page-style="steam"]';
+const steamSections = steamFeed + ' [role="region"]:not([role="region"] [role="region"])';
+// Post-game recaps are carousels with a plain title, outside Steam's h2 regions.
+const steamSummary = steamPage + ' [role="tabpanel"][id$="WhatsNew_Content"] > div > div > .Panel.Focusable:not([role]):has(> .Panel [role="list"])';
 const steamExtras = steamPage + ' [role="tabpanel"][id$="YourStuff_Content"] [role="region"]:not([data-ac-game-page-rail]):has(> h2)';
 const steamInfo = steamPage + ' [role="tabpanel"][id$="GameInfo_Content"]';
 const steamPanels = `
 ${steamPage} [role="tabpanel"] {
   ${achievementFocus.steam}
 }
-${steamFeed} [role="region"]:not([role="region"] [role="region"]) {
+${steamSections}, ${steamSummary} {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 10px 12px 12px;
   background: var(--ac-page-glass);
   border-radius: var(--ac-row-radius);
   box-shadow: ${panelThemes.steam.edge};
+}
+${steamSections} > h2, ${steamSummary} > div:nth-last-child(2) {
+  box-sizing: border-box;
+  padding-inline: 10px 0;
+  background: linear-gradient(#8edaff, #4aa5d9) no-repeat left 3px / 3px 16px;
+  color: #e4f4ff;
+  font-weight: 600;
+}
+${steamSummary} > .Panel > div > div {
+  background: linear-gradient(105deg, #19374b99, #101f2fbb);
+  box-shadow: inset 0 0 0 1px #98dcff26;
+  border-radius: var(--ac-row-radius);
+}
+${steamSummary} [role="link"] > div:has(img) + div > div {
+  color: #c1d4e4;
+}
+${steamSummary} [role="link"] > div:has(img) + div > div:first-child {
+  color: #f0f8ff;
+  font-weight: 600;
+}
+${steamSummary} [role="link"] > div:has(img) + div > div:nth-child(3) {
+  color: #91d6ff;
+}
+${steamSections} > h2 + div.Panel {
+  margin-block: 0 !important;
 }
 /* Style native sections without changing carousel dimensions or image layers. */
 ${steamExtras} {
@@ -468,7 +506,7 @@ ${steamExtras} {
   box-shadow: ${panelThemes.steam.edge};
   padding-block: 12px;
 }
-${steamExtras} > h2, ${steamFeed} [role="region"] > h2 {
+${steamExtras} > h2 {
   padding-inline: 12px;
   box-sizing: border-box;
   color: #e4f4ff;
@@ -498,7 +536,8 @@ ${steamInfo} :is(.ac-info-score, .ac-info-open, [role="listitem"] > [role="link"
 }
 ${steamExtras} :is(button.DialogButton, [role="link"]).gpfocus,
 ${steamInfo} :is(.ac-info-score, .ac-info-open, [role="listitem"] > [role="link"], div.Panel[role="button"]).gpfocus,
-${steamFeed} [role="region"] :is([role="button"], [role="link"], [role="gridcell"]).gpfocus {
+${steamSummary} [role="link"].gpfocus,
+${steamFeed} [role="region"] :is([role="button"]:not(textarea, input), [role="link"], [role="gridcell"]).gpfocus {
   background-color: var(--ac-row-glass) !important;
   background-image: var(--ac-row-reflection), var(--ac-row-surface);
   border-radius: var(--ac-row-radius);

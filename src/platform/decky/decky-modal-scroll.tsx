@@ -47,7 +47,7 @@ export function getDeckyModalScrollCue({ clientHeight, scrollHeight, scrollTop }
 
 export function DeckyModalScroll({ children, kind, showCue = true, viewportRef, onViewportChange }: {
   readonly children: ReactNode;
-  readonly kind?: "provider-settings" | "plugin-settings" | "pinned-achievements" | "achievement-details";
+  readonly kind?: "provider-settings" | "plugin-settings" | "achievement-settings" | "pinned-achievements" | "achievement-details";
   readonly showCue?: boolean;
   readonly viewportRef?: MutableRefObject<HTMLElement | null>;
   readonly onViewportChange?: () => void;

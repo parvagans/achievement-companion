@@ -1,2 +1,2 @@
 // GENERATED FILE — DO NOT EDIT
-export const APP_VERSION = "0.52.0" as const;
+export const APP_VERSION = "0.53.0" as const;

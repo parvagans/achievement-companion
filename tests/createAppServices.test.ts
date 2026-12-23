@@ -1970,6 +1970,16 @@ test("profile avatar cache bust helper preserves query params and updates a safe
   assert.equal(addProfileAvatarCacheBustParam(undefined, refreshedAt), undefined);
 });
 
+test("fresh installs get every plugin default and legacy records retain the original large badge", () => {
+  const defaults = DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS;
+  for (const text of [undefined, "null", "{", serializeAchievementCompanionSettings(defaults)]) {
+    assert.deepEqual(parseAchievementCompanionSettings(text), defaults);
+  }
+  for (const text of ["{}", '{"unknown":true}']) {
+    assert.deepEqual(parseAchievementCompanionSettings(text), { ...defaults, gamePageAchievementBadgeSize: "large" });
+  }
+});
+
 test("achievement companion settings normalize invalid stored values", () => {
   const settings = parseAchievementCompanionSettings(
     JSON.stringify({

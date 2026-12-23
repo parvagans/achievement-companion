@@ -412,6 +412,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
         applyHookStubs() {},
         removeHookStubs() {},
         Focusable: () => null,
+        ScrollPanel: () => null,
         DialogButton: () => null,
         Toggle: () => null,
         ToggleField: () => null,
@@ -675,6 +676,17 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.equal(new Set(renderedLabels).size, 21, "each style has a distinct label");
     const settings = steamTabs.props.readSettings(620);
     assert.equal(settings.system, "steam");
+    assert.equal(options.readLibraryOption(settings.viewer, "steamHunters"), true);
+    let updates = 0;
+    const stop = options.subscribeNativeGlobalStatsPreference(() => { updates++; });
+    options.writeLibraryOption(settings.viewer, "steamHunters", false);
+    assert.equal(updates, 1, "an open Community tab can react immediately");
+    stop();
+    assert.equal(options.readLibraryOption(settings.viewer, "steamHunters"), false);
+    assert.equal(options.readLibraryOption("other", "steamHunters"), true);
+    assert.equal(options.readLibraryOption(settings.viewer, "metadata"), true);
+    options.writeLibraryOption(settings.viewer, "steamHunters", true);
+    assert.equal(options.readLibraryOption(settings.viewer, "steamHunters"), true);
     options.writeLibraryOption(settings.viewer, "metadata", true);
     assert.equal(steamTabs.props.readContent(620, "GameInfo").props.model.steam, true);
     assert.equal(options.readLibraryOption("other", "metadata"), true);

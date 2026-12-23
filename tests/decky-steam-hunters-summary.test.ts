@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import * as React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { loadLocalComponent } from "./helpers/render-decky-component";
+import { steamHuntersPersonalRows } from "../src/platform/decky/decky-steam-hunters-presentation";
+
+const viewer = "76561198000000000";
+
+const game = {
+  app: { appId: 620, achievementCount: 3, tags: [] }, groups: [],
+  achievements: [
+    { apiName: "A", points: 240, localPercentage: 10, obtainability: "obtainable" },
+    { apiName: "B", points: 1100, localPercentage: 4.5, obtainability: "obtainable" },
+    { apiName: "C", points: 160, localPercentage: 1, obtainability: "obtainable" },
+  ],
+} as const;
+const own = { result: 1, data: { rgAchievements: [
+  { strID: "B", bAchieved: true }, { strID: "C", bAchieved: false }, { strID: "A", bAchieved: true },
+] } };
+
+async function profileSummary({ enabled = true, allowed = true, status = "success", data }: {
+  enabled?: boolean; allowed?: boolean; status?: string; data?: unknown;
+}) {
+  const calls: string[] = [];
+  let openSite: (() => void) | undefined;
+  let result: unknown;
+  let runEffects = true;
+  const { exports } = loadLocalComponent("src/platform/decky/decky-steam-hunters-summary.tsx", {
+    "@decky/ui": {
+      DialogButton: ({ onClick, children }: { onClick: () => void; children: string }) => {
+        openSite = onClick;
+        return React.createElement("button", {}, children);
+      },
+      Navigation: { NavigateToExternalWeb: (url: string) => calls.push(url) },
+    },
+    react: {
+      ...React,
+      useState: (initial: unknown) => [result === undefined ? initial : result, (value: unknown) => { result = value; }],
+      useEffect: (effect: () => void) => { if (runEffects) effect(); },
+    },
+    "./decky-steam-shortcut-metadata": { readDeckySteamShortcutViewer: () => viewer },
+    "./decky-settings": { useDeckySettings: () => ({ steamHuntersPersonalDataEnabled: allowed }) },
+    "./decky-native-achievement-global-stats": {
+      subscribeNativeGlobalStatsPreference: () => () => {},
+      readLibraryOption: (_viewer: string, option: string) => option === "steamHuntersProfile" && enabled,
+    },
+    "./decky-app-services": {
+      loadDeckySteamHuntersGameData: async (id: number) => { calls.push("game:" + id); return game; },
+      loadDeckySteamHuntersApp: () => { calls.push("unexpected game request"); },
+      loadDeckySteamHuntersProfileState: async (id: string) => {
+        calls.push(id);
+        return { status, data };
+      },
+    },
+  });
+  const render = () => renderToStaticMarkup(React.createElement(exports.SteamHuntersSummary, { appId: 620, viewer }));
+  assert.equal(render(), "", "no message before the lookup finishes");
+  await new Promise(resolve => setImmediate(resolve));
+  runEffects = false;
+  const html = render();
+  if (openSite) openSite();
+  return { calls, html };
+}
+
+test("a missing profile offers a sync path only after a successful lookup", async () => {
+  const missing = await profileSummary({});
+  assert.deepEqual(missing.calls, [viewer, "https://steamhunters.com/"]);
+  assert.match(missing.html, /<button>steamhunters\.com<\/button>/u);
+  assert.match(missing.html, /Plugin Settings → Theme/u);
+  assert.doesNotMatch(missing.html, /\{\w+\}/u);
+  assert.equal((await profileSummary({ status: "error" })).html, "");
+  assert.equal((await profileSummary({ data: { steamId: "other", points: 200 } })).html, "");
+  for (const options of [{ enabled: false }, { allowed: false }]) {
+    assert.deepEqual(await profileSummary(options), { calls: [], html: "" });
+  }
+});
+
+test("personal statistics are for this Steam game only, even when community stats are off", async t => {
+  const prior = Object.getOwnPropertyDescriptor(globalThis, "SteamClient");
+  t.after(() => prior ? Object.defineProperty(globalThis, "SteamClient", prior) : Reflect.deleteProperty(globalThis, "SteamClient"));
+  Object.defineProperty(globalThis, "SteamClient", { configurable: true, value: {
+    Apps: { GetMyAchievementsForApp: async (id: string) => id === "620" ? own : undefined },
+  } });
+  const { calls, html } = await profileSummary({data: { steamId: viewer, points: 1456, globalPointsRank: 42, completedGames: 5 }});
+  assert.deepEqual(calls, [viewer, "game:620"]);
+  assert.match(html, /Your SteamHunters progress/u);
+  assert.match(html, /1,340 \/ 1,500/u);
+  assert.match(html, /4.5%/u);
+  assert.doesNotMatch(html, /#42|1,456|steamhunters\.com/u);
+});
+
+test("personal progress uses exact API IDs, excludes locked rows and localizes the result", () => {
+  const values = (locale: "de" | "en" | "pl" | "ru" | "es") => steamHuntersPersonalRows(game, own, locale).map(([,value]) => value);
+  assert.deepEqual(values("en"), ["1,340 / 1,500", "1", "4.5%"]);
+  for (const locale of ["de", "pl", "ru", "es"] as const) assert.match(values(locale)[2]!, /4,5/u);
+  for (const response of [undefined, { ...own, result: 2 }, ...[
+    own.data.rgAchievements.slice(1), own.data.rgAchievements.map(row => ({ ...row, strID: "A" })),
+    own.data.rgAchievements.map(row => ({ ...row, strID: row.strID.toLowerCase() })),
+  ].map(rgAchievements => ({result: 1, data: {rgAchievements}}))]) {
+    assert.deepEqual(steamHuntersPersonalRows(game, response), []);
+  }
+  assert.deepEqual(steamHuntersPersonalRows({ ...game, achievementsAvailable: false }, own), []);
+  const locked = {result: 1, data: {rgAchievements: own.data.rgAchievements.map(row => ({...row, bAchieved: false}))}};
+  assert.deepEqual(steamHuntersPersonalRows(game, locked, "en"), [["Points", "0 / 1,500"]]);
+  const missing = { ...game, achievements: game.achievements.map(({localPercentage, ...rest}) => rest) };
+  assert.deepEqual(steamHuntersPersonalRows(missing, own, "en"), [["Points", "1,340 / 1,500"]]);
+});

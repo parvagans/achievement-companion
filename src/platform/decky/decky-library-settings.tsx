@@ -1,8 +1,10 @@
 import { canReadEmulatorRates, subscribeEmulatorAccounts } from "./providers/emulator-rarity";
+import { useDeckySettings } from "./decky-settings";
 import { moveLibraryFocus } from "./decky-library-focus";
 import { Focusable, GamepadButton, ToggleField, type GamepadEvent } from "@decky/ui";
 import { useLayoutEffect, useRef, useSyncExternalStore, type ReactElement } from "react";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
+import { DeckyModalScroll } from "./decky-modal-scroll";
 import { openDeckyStandardModal } from "./decky-standard-modal";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
 import { nativeSteamText as t } from "./native-localization";
@@ -29,20 +31,39 @@ export function SteamMetadataField({ viewer }: { viewer: string }) {
     checked={enabled} highlightOnFocus onChange={value => writeLibraryOption(viewer, "metadata", value)} />;
 }
 
-export function NativeSystemFields({ viewer, system, stats, hidden, style, showMetadata = true }: LibrarySettings & { showMetadata?: boolean }) {
+export function SteamHuntersField({ viewer }: { viewer: string }) {
+  const enabled = useValue(() => readLibraryOption(viewer, "steamHunters"));
+  return <ToggleField label={t("librarySteamHunters")} description={t("librarySteamHuntersHelp")}
+    checked={enabled} highlightOnFocus onChange={value => writeLibraryOption(viewer, "steamHunters", value)} />;
+}
+
+export function SteamHuntersProfileField({ viewer }: { viewer: string }) {
+  const { steamHuntersPersonalDataEnabled: allowed } = useDeckySettings();
+  const enabled = useValue(() => readLibraryOption(viewer, "steamHuntersProfile"));
+  return <ToggleField label={t("libraryHuntersPersonal")}
+    description={t(allowed ? "libraryHuntersProfileHelp" : "libraryHuntersProfileDisabled")}
+    checked={allowed && enabled} disabled={!allowed} highlightOnFocus
+    onChange={value => writeLibraryOption(viewer, "steamHuntersProfile", value)} />;
+}
+
+export function NativeSystemFields({ viewer, system, stats, hidden, style, showSteamOptions = true }: LibrarySettings & { showSteamOptions?: boolean }) {
   const connected = useSyncExternalStore(subscribeEmulatorAccounts, () => canReadEmulatorRates(viewer, system));
   const global = useValue(() => readNativeGlobalStatsPreference(viewer, system));
   const pin = useValue(() => readPinEditorPreference(viewer, system) ?? false);
-  const reveal = useValue(() => readLibraryOption(viewer, "hidden:" + system));
+  const reveal = useValue(() => readLibraryOption(viewer, `hidden:${system}`));
   return <div data-ac-library-settings="">
     {style?.((label, value, onChange) => <ToggleField label={label} checked={value} onChange={onChange} />)}
-    {showMetadata && system === "steam" && <SteamMetadataField viewer={viewer} />}
+    {showSteamOptions && system === "steam" && <>
+      <SteamMetadataField viewer={viewer} />
+      <SteamHuntersField viewer={viewer} />
+      <SteamHuntersProfileField viewer={viewer} />
+    </>}
     {stats && connected && <ToggleField label={t("showGlobalStats")} description={t("settingsGlobalHelp")} checked={global}
       onChange={value => writeNativeGlobalStatsPreference(viewer, system, value)} />}
     <ToggleField label={t("libraryPins")} description={t("settingsPinsHelp")} checked={pin}
       onChange={value => writePinEditorPreference(viewer, system, value)} />
     {hidden && <ToggleField label={t("libraryHidden")} description={t("settingsHiddenHelp")} checked={reveal}
-      onChange={value => writeLibraryOption(viewer, "hidden:" + system, value)} />}
+      onChange={value => writeLibraryOption(viewer, `hidden:${system}`, value)} />}
   </div>;
 }
 
@@ -57,7 +78,9 @@ export function openLibrarySettings(settings: LibrarySettings, origin: HTMLEleme
       openers.delete(origin);
       if (origin.isConnected) requestDeckySteamGamepadFocusAfterMount(origin);
     },
-    renderContent: () => <NativeSystemFields {...settings} />,
+    renderContent: () => <DeckyModalScroll kind="achievement-settings">
+      <NativeSystemFields {...settings} />
+    </DeckyModalScroll>,
   });
 }
 
