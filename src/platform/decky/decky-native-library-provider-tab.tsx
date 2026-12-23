@@ -29,6 +29,7 @@ import { createPortal } from "react-dom";
 import { GamepadButton, type GamepadEvent } from "@decky/ui";
 import { takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
 import { nativeAncestors } from "./decky-native-playstation-list-style";
+import { SteamHuntersSummary } from "./decky-steam-hunters-summary";
 
 type ProviderTab = "WhatsNew" | "YourStuff" | "Community" | "GameInfo";
 type RestrictedTab = "Community" | "GameInfo";
@@ -318,7 +319,9 @@ export function NativeLibraryProviderTab({ appId, readSettings, subscribe, readB
   }, [tab, pane]);
   const stockFeed = active?.stockFeed;
   const steamInfo = tab === "GameInfo" && settings?.system === "steam";
-  const content = tab === undefined ? undefined : readContent(appId, tab);
+  const steamCommunity = steam && tab === "Community";
+  const content = steamCommunity ? <SteamHuntersSummary key={appId} appId={appId} />
+    : tab === undefined ? undefined : readContent(appId, tab);
   const hasContent = content !== undefined;
   const mastery = tab === "YourStuff" && rail !== undefined ? readMastery(appId, rail) : undefined;
   const hasMastery = mastery !== undefined;
@@ -357,7 +360,10 @@ export function NativeLibraryProviderTab({ appId, readSettings, subscribe, readB
       : "[data-achievement-companion-ra-activity], [data-ac-native-local-activity]";
     if (pane.querySelector(tab === "GameInfo" ? "[data-ac-native-game-info]" : existing) !== null) return;
     const mount = pane.ownerDocument.createElement("div");
-    if (tab === "YourStuff") rail?.before(mount);
+    if (steamCommunity) {
+      mount.style.display = "contents";
+      pane.prepend(mount);
+    } else if (tab === "YourStuff") rail?.before(mount);
     else if (tab === "GameInfo" && stockFeed !== undefined) stockFeed.before(mount);
     else if (tab === "WhatsNew" || tab === "GameInfo") pane.prepend(mount);
     else pane.append(mount);
@@ -366,7 +372,7 @@ export function NativeLibraryProviderTab({ appId, readSettings, subscribe, readB
       mount.remove();
       setHost(previous => previous === mount ? undefined : previous);
     };
-  }, [appId, hasContent, pane, rail, stockFeed, tab]);
+  }, [appId, hasContent, pane, rail, steamCommunity, stockFeed, tab]);
   useLayoutEffect(() => {
     if (stockFeed === undefined || !hasContent) return;
     if (steamInfo) {

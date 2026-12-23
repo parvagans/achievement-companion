@@ -12,6 +12,7 @@ import { DeckyViewportReadout } from "./decky-viewport-diagnostics";
 import type { NativeSteamAchievements } from "./decky-native-steam-achievement-types";
 import { isNativeSteamAchievementQueryKey, readNativeSteamAchievementProgress, readNativeSteamAchievementSchema,
   readNativeSteamSpoilerNames, type NativeSteamAchievementProgressSource } from "./decky-native-steam-achievement-queries";
+import { SteamHuntersSummary } from "./decky-steam-hunters-summary";
 import { nativeSteamText } from "./native-localization";
 import { getDeckyQamProviderPalette } from "./decky-qam-provider-palette";
 import { DeckyAchievementLoadingMark } from "./decky-achievement-loading-mark";
@@ -251,6 +252,7 @@ function updateGlobalStatsSlot(rendered: ReactNode, controls: ConsoleToolbarCont
 }
 
 interface ConsoleToolbarControls {
+  readonly steamAppId?: number;
   readonly hideStats: boolean;
   readonly raAppearance: NativeRaAchievementToolbarAppearance | undefined;
   readonly defaultRaSetToBase: boolean;
@@ -334,6 +336,7 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
       return typeof candidate?.Localize === "function" && typeof candidate.HasKey === "function" && candidate.HasKey(GLOBAL_STATS_TOKEN);
     }) as SteamLocalizer | undefined) ?? null;
     const toolbar = updateGlobalStatsSlot(rendered, controls, localizer?.Localize(GLOBAL_STATS_TOKEN));
+    if (controls.steamAppId !== undefined) return <>{toolbar}<SteamHuntersSummary appId={controls.steamAppId} /></>;
     return controls.raAppearance === undefined ? toolbar : decorateRaToolbar(toolbar, controls.raAppearance);
   });
   const wrapSpoilerList = wrapNativeRenderer((rendered, props) => <SteamSpoilerGroups list={rendered} reveal={props["acRevealSpoilers"] === true} />);
@@ -421,6 +424,7 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
     const [spoilerVisibility, setSpoilerVisibility] = useState<SteamSpoilerVisibility>(() => ({ all: readLibraryOption(viewer, "hidden:steam"), resetVersion: 0 }));
     const controls: ConsoleToolbarControls = {
       hideStats: system === null, style, extra, raAppearance,
+      ...(system === "steam" && panel.props["overlayPinned"] !== true ? { steamAppId: appId } : {}),
       defaultRaSetToBase: panel.props["overlayPinned"] !== true && (overlay || !hasNativeAchievementJumpTarget(appId)),
       globalStats: typeof system !== "string" ? undefined : {
         enabled, fallback: system !== "steam" || steamHasRates,

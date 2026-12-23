@@ -499,6 +499,8 @@ export async function loadDeckySteamHuntersEnrichedGameDetail(
   return preservedSnapshot;
 }
 
+export const loadDeckySteamHuntersApp = deckySteamHuntersService.loadAppSummary;
+
 /**
  * Resolves the existing shared SteamHunters per-game request without applying
  * the provider's general 750ms optional-enrichment budget. Compact achievement

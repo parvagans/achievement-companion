@@ -571,7 +571,7 @@ test("cold Steam preview uses the existing four base requests with zero SteamHun
   });
   try {
     const config = { steamId64: "76561198000000999", hasApiKey: true, language: "english", recentAchievementsCount: 5 as const, recentlyPlayedCount: 5 as const };
-    const provider = createSteamProvider({ transport: createDeckySteamTransport(), steamHuntersService: { loadGameData: async () => { enrichmentCalls++; return undefined; }, loadProfile: async () => undefined, clearProfileCache: () => {}, clearCache: () => {} } });
+    const provider = createSteamProvider({ transport: createDeckySteamTransport(), steamHuntersService: { loadAppSummary: async () => undefined, loadGameData: async () => { enrichmentCalls++; return undefined; }, loadProfile: async () => undefined, clearProfileCache: () => {}, clearCache: () => {} } });
     const services = createAppServices({ providerRegistry: createProviderRegistry([provider]), cacheStore: createMemoryCacheStore(), platform: {} as PlatformServices, loadProviderConfig: async () => config });
     let saved: ResourceState<GameDetailSnapshot> | undefined;
     const session = createNativeUpNextPreviewSession({ read: () => saved, load: async () => saved = await services.gameDetail.loadGameDetail("steam", "999999", { forceRefresh: false, recommendationOnly: true }) });
