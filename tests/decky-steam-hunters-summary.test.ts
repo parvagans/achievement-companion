@@ -106,3 +106,42 @@ test("personal progress uses exact API IDs, excludes locked rows and localizes t
   const missing = { ...game, achievements: game.achievements.map(({localPercentage, ...rest}) => rest) };
   assert.deepEqual(steamHuntersPersonalRows(missing, own, "en"), [["Points", "1,340 / 1,500"]]);
 });
+
+test("the estimate belongs to game stats and only reads the current viewer's Steam game", t => {
+  let id = 620, unlocked = 5, active = viewer, enabled = true;
+  const stores = {
+    appStore: { GetAppOverviewByAppID: () => ({ appid: id, minutes_playtime_forever: 300 }) },
+    appDetailsStore: { GetAchievements: () => ({ nAchieved: unlocked, nTotal: 10 }) },
+  };
+  for (const [key, value] of Object.entries(stores)) {
+    const prior = Object.getOwnPropertyDescriptor(globalThis, key);
+    t.after(() => prior ? Object.defineProperty(globalThis, key, prior) : Reflect.deleteProperty(globalThis, key));
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+  }
+  const { exports } = loadLocalComponent("src/platform/decky/decky-steam-hunters-summary.tsx", {
+    react: { ...React, useState: () => [{ appId: 620, achievementCount: 10, medianCompletionTime: 600, tags: [] }] },
+    "./decky-steam-shortcut-metadata": { readDeckySteamShortcutViewer: () => active },
+    "./decky-settings": { useDeckySettings: () => ({ steamHuntersPersonalDataEnabled: false }) },
+    "./decky-native-achievement-global-stats": {
+      subscribeNativeGlobalStatsPreference: () => () => {},
+      readLibraryOption: (_viewer: string, key: string) => enabled && key === "steamHunters",
+    },
+  });
+  const render = () => renderToStaticMarkup(React.createElement(exports.SteamHuntersSummary, { appId: 620, viewer }));
+  assert.match(render(), /To 100%.*≈ 5h/u);
+  assert.equal(exports.readSteamGameMinutes(620, viewer, 275), 300);
+  assert.equal(exports.readSteamGameMinutes(620, viewer, 320), 320);
+  assert.equal(exports.readSteamGameMinutes(620, "another", 275), 275);
+  assert.equal(exports.readSteamGameMinutes(621, viewer, 275), 275);
+  unlocked = 10;
+  assert.doesNotMatch(render(), /To 100%/u);
+  unlocked = 5;
+  id = 621;
+  assert.doesNotMatch(render(), /To 100%/u);
+  id = 620;
+  active = "another";
+  assert.doesNotMatch(render(), /To 100%/u);
+  active = viewer;
+  enabled = false;
+  assert.equal(render(), "");
+});

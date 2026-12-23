@@ -23,7 +23,26 @@ export function formatSteamHuntersCompletionDuration(minutes: number, locale: Na
   return hours > 0 ? nativeSteamText("durationHours", { count: hours }, locale) + " " + mins : mins;
 }
 
-export function steamHuntersRows(app: SteamHuntersApp | undefined, includePlayers: boolean, locale = readNativeSteamLocale()) {
+/** Use one median-length completion as a baseline, then add the player's
+ * observed minutes and fraction completed. This tempers early unlocks and
+ * still produces a positive estimate after a player passes the median. */
+export function estimateSteamMinutesLeft(app: SteamHuntersApp | undefined, played: number | undefined,
+  unlocked: number | undefined, total: number | undefined): number | undefined {
+  const median = app?.medianCompletionTime;
+  if (!app || !median || !Number.isSafeInteger(median) || median <= 0
+    || (app.unobtainableAchievementCount ?? 0) > 0 || app.playersPerfectedCount === 0
+    || !played || !Number.isSafeInteger(played) || played < 0
+    || !total || !Number.isSafeInteger(total) || total !== app.achievementCount
+    || !unlocked || !Number.isSafeInteger(unlocked) || unlocked < 0 || unlocked >= total) return undefined;
+  const fraction = unlocked / total;
+  const remaining = (median + played) * (1 - fraction) / (1 + fraction);
+  // Avoid implying minute-level precision for long games.
+  const step = remaining >= 600 ? 60 : remaining >= 60 ? 15 : remaining >= 10 ? 5 : 1;
+  return Math.max(1, Math.round(remaining / step) * step);
+}
+
+export function steamHuntersRows(app: SteamHuntersApp | undefined, includePlayers: boolean,
+  locale = readNativeSteamLocale(), remainingMinutes?: number) {
   const rows: [string, string][] = [];
   if (!app || app.achievementCount === 0) return rows;
   const stats = buildCommunitySummary(app);
@@ -33,7 +52,21 @@ export function steamHuntersRows(app: SteamHuntersApp | undefined, includePlayer
       rows.push([nativeSteamText(label, undefined, locale), formatSteamHuntersCompletionDuration(minutes, locale)]);
     }
   }
+  if (remainingMinutes !== undefined) {
+    const duration = remainingMinutes % 60 === 0
+      ? nativeSteamText("durationHours", { count: remainingMinutes / 60 }, locale)
+      : formatSteamHuntersCompletionDuration(remainingMinutes, locale);
+    rows.push([nativeSteamText("shTimeLeft", undefined, locale), "≈ " + duration]);
+  }
   if (includePlayers) {
+    const { totalPlayers, perfectedPlayers } = stats;
+    if (remainingMinutes !== undefined && totalPlayers && perfectedPlayers
+      && Number.isSafeInteger(totalPlayers) && Number.isSafeInteger(perfectedPlayers)
+      && perfectedPlayers > 0 && perfectedPlayers <= totalPlayers) {
+      rows.push([nativeSteamText("shPlayersPerfected", undefined, locale),
+        formatNativeSteamNumber(perfectedPlayers, locale) + " / " + formatNativeSteamNumber(totalPlayers, locale)]);
+      return rows;
+    }
     for (const [label, count] of [["gameInfoPlayers", stats.totalPlayers], ["shPlayersPerfected", stats.perfectedPlayers]] as const) {
       if (count !== undefined && Number.isSafeInteger(count) && count >= 0) {
         rows.push([nativeSteamText(label, undefined, locale), formatNativeSteamNumber(count, locale)]);
