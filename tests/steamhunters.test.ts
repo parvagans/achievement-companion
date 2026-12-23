@@ -27,6 +27,7 @@ import {
 } from "../src/platform/decky/decky-steam-achievement-groups-model";
 import {
   formatSteamHuntersCompletionDuration,
+  steamHuntersRows,
   formatSteamHuntersPercentage,
   formatSteamHuntersPlayersUnlocked,
 } from "../src/platform/decky/decky-steam-hunters-presentation";
@@ -339,6 +340,45 @@ test("SteamHunters matching omits ambiguous API identifiers", () => {
   ]);
 
   assert.deepEqual(matches, []);
+});
+
+test("SteamHunters completion times stay in minutes and use the selected language across surfaces", () => {
+  const app = { appId: 620, tags: [], achievementCount: 51, medianCompletionTime: 2009, fastestCompletionTime: 310,
+    playerCount: 96749, playersPerfectedCount: 6978 };
+  const expected = [["Median 100%", "33h 29m"], ["Fastest 100%", "5h 10m"]];
+  assert.deepEqual(steamHuntersRows(app, false, "en"), expected);
+  assert.deepEqual(steamHuntersRows(app, true, "en"), [...expected, ["Players", "96,749"], ["Players at 100%", "6,978"]]);
+  for (const [locale, duration] of [["de", "33 Std. 29 Min."], ["es", "33 h 29 min"],
+    ["pl", "33 godz. 29 min"], ["ru", "33 ч 29 мин"]] as const) {
+    const rows = steamHuntersRows(app, false, locale);
+    assert.equal(rows[0]?.[1], duration);
+    assert.deepEqual(steamHuntersRows(app, true, locale).slice(0, 2), rows);
+  }
+  assert.deepEqual(steamHuntersRows({ ...app, fastestCompletionTime: 0 }, false, "en"), expected.slice(0, 1));
+  assert.deepEqual(steamHuntersRows({ ...app, achievementCount: 0 }, true, "en"), []);
+  assert.deepEqual(steamHuntersRows(undefined, true, "en"), []);
+});
+
+test("SteamHunters summary uses only public app data, shares requests and retries after a failed lookup", async () => {
+  const calls: string[] = [];
+  const service = createSteamHuntersService({ client: {
+    async loadApp(appId) {
+      calls.push("app");
+      if (calls.length === 1) throw new Error("offline");
+      return { appId, medianCompletionTime: 2009 };
+    },
+    async loadAchievements() { calls.push("achievements"); return []; },
+    async loadGroups() { calls.push("groups"); return []; },
+    async loadProfile() { calls.push("profile"); return {}; },
+  } });
+  assert.equal(await service.loadAppSummary(0), undefined);
+  assert.equal(await service.loadAppSummary(620), undefined);
+  const [library, community] = await Promise.all([service.loadAppSummary(620), service.loadAppSummary(620)]);
+  assert.equal(library?.medianCompletionTime, 2009);
+  assert.equal(community, library);
+  assert.deepEqual(calls, ["app", "app"]);
+  assert.equal((await service.loadGameData(620))?.app, library);
+  assert.deepEqual(calls, ["app", "app", "achievements", "groups"]);
 });
 
 test("SteamHunters service deduplicates concurrent requests, caches metadata, and degrades gracefully", async () => {

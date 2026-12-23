@@ -15,6 +15,7 @@ interface CacheEntry<T> {
 }
 
 export interface SteamHuntersService {
+  loadAppSummary(appId: number): Promise<SteamHuntersGameData["app"] | undefined>;
   loadGameData(appId: number): Promise<SteamHuntersGameData | undefined>;
   loadProfile(steamId: string): Promise<SteamHuntersProfile | undefined>;
   clearProfileCache(options?: { readonly includeUnavailable?: boolean }): void;
@@ -62,7 +63,22 @@ export function createSteamHuntersService(
   const unavailableProfileCache = new Map<string, number>();
   const pendingProfileLoads = new Map<string, Promise<SteamHuntersProfile | undefined>>();
 
-  async function loadApp(appId: number): Promise<SteamHuntersGameData["app"] | undefined> {
+  // Native panels only need the public app record. Share it with the QAM
+  // detail request without fetching the achievement list or groups twice.
+  const pendingApps = new Map<number, Promise<SteamHuntersGameData["app"] | undefined>>();
+
+  function loadApp(appId: number): Promise<SteamHuntersGameData["app"] | undefined> {
+    if (!validAppId(appId)) return Promise.resolve(undefined);
+    const pending = pendingApps.get(appId);
+    if (pending) return pending;
+    const request = fetchApp(appId).catch(() => undefined).finally(() => {
+      if (pendingApps.get(appId) === request) pendingApps.delete(appId);
+    });
+    pendingApps.set(appId, request);
+    return request;
+  }
+
+  async function fetchApp(appId: number): Promise<SteamHuntersGameData["app"] | undefined> {
     const cached = readBoundedCache(appCache, appId, now(), MAX_GAME_CACHE_ENTRIES)?.value;
     if (cached !== undefined) {
       return cached;
@@ -100,6 +116,7 @@ export function createSteamHuntersService(
   }
 
   return {
+    loadAppSummary: loadApp,
     loadGameData(appId) {
       if (!validAppId(appId)) {
         return Promise.resolve(undefined);
@@ -195,6 +212,7 @@ export function createSteamHuntersService(
       appCache.clear();
       achievementCache.clear();
       groupCache.clear();
+      pendingApps.clear();
       pendingLoads.clear();
       profileCache.clear();
       unavailableProfileCache.clear();

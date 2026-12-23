@@ -83,7 +83,7 @@ function buildProgressPoints(args: {
   return { earned, total: args.enrichment.app.points };
 }
 
-function buildCommunitySummary(
+export function buildCommunitySummary(
   app: SteamHuntersGameEnrichment["app"],
 ): DeckySteamHuntersCommunitySummary | undefined {
   const startedPlayers = app.playersStartedCount ?? app.playersQualifiedCount;
