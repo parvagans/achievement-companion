@@ -657,6 +657,34 @@ class Plugin:
         await asyncio.to_thread(invalidate_saved_group)
     return {"ok": True, "message": "Resource marked for revalidation on next entry. Saved data and cooldown retained."}
 
+  async def compare_ra_achievements(self, payload: dict[str, Any]) -> Any:
+    """Read another player's progress without publishing it into the viewer's game cache."""
+    def credentials():
+      key = _load_secret_api_key("retroAchievements")
+      return _build_retroachievements_config_view(_load_provider_config("retroAchievements"), bool(key)), key
+
+    config, key = await asyncio.to_thread(credentials)
+    if not key or not config or config.get("username") != payload.get("viewer"):
+      return None
+    if payload.get("action") == "following":
+      offset = payload.get("offset", 0)
+      if type(offset) is not int or not 0 <= offset <= 100000:
+        return None
+      path = "API_GetUsersIFollow.php"
+      query = {"o": offset, "c": 500}
+    elif payload.get("action") == "game":
+      user, game = payload.get("user"), payload.get("game")
+      if not isinstance(user, str) or not re.fullmatch(r"[a-zA-Z0-9_.-]{1,64}", user):
+        return None
+      if not isinstance(game, str) or not re.fullmatch(r"[1-9][0-9]{0,9}", game):
+        return None
+      path = "API_GetGameInfoAndUserProgress.php"
+      query = {"u": user, "g": game, "a": 1}
+    else:
+      return None
+    return await self._request_ra(path=path, query=query, auth_query={"y": key},
+                                  handled_http_statuses={401, 403, 404, 429})
+
   async def request_retroachievements_json(self, payload: dict[str, Any]) -> Any:
     path = _coerce_string(payload.get("path"))
     if path is None:

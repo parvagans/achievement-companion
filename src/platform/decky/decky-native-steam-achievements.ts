@@ -1360,7 +1360,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         },
         resolveTarget: (appId, row) => {
           const projection = readRunningProjection(appId);
-          return projection === undefined ? undefined : resolveNativePinTarget(appId, row, projection);
+          return resolveNativePinTarget(appId, row, projection);
         },
         readSubsets: readRunningAchievementSets,
         subscribe: subscribeNativeRaPinning,

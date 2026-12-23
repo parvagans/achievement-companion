@@ -1,6 +1,20 @@
 import type { english } from "./en";
 
 export const russian = {
+  cmpHeadToHead: "Один на один",
+  cmpButton: "Сравнить",
+  cmpTitle: "Сравнение с друзьями",
+  cmpYou: "Вы",
+  cmpTheirs: "Только у них",
+  cmpMine: "Только у вас",
+  cmpBoth: "У обоих",
+  cmpNeither: "Ни у кого",
+  cmpSwitch: "Выбрать друга",
+  cmpFollowing: "Выберите игрока из подписок RetroAchievements или введите имя пользователя.",
+  cmpSteam: "Выберите друга в Steam для сравнения прогресса в этой игре.",
+  cmpEnter: "Имя пользователя RetroAchievements",
+  cmpEmpty: "Друзья не найдены.",
+  cmpUnavailable: "Прогресс недоступен. Проверьте имя игрока, настройки приватности или соединение.",
   librarySettings: "Настройки достижений",
   openSystemSettings: "Открыть настройки системы",
   libraryPins: "Закрепить достижения",

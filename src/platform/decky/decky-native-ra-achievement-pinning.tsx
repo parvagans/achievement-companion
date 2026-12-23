@@ -1,3 +1,5 @@
+import { FriendComparisonButton } from "./decky-friend-comparison";
+import { comparisonSets } from "./decky-comparison-model";
 import { afterPatch, beforePatch, findModuleExport, Toggle, type Patch } from "@decky/ui";
 import { cloneElement, createElement, Fragment, isValidElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
 import { isAchievementPinned, pinAchievement, unpinAchievement, usePinnedAchievementsForAccounts, useSavedPinnedAchievements } from "./decky-game-overview-preferences";
@@ -255,6 +257,8 @@ function updateGlobalStatsSlot(rendered: ReactNode, controls: ConsoleToolbarCont
 }
 
 interface ConsoleToolbarControls {
+  readonly hasFriendBanner?: boolean;
+  readonly comparison?: (id?: number, inBanner?: boolean) => ReactElement | null;
   readonly shortcutClock?: ShortcutClock;
   readonly steamSummary?: { appId: number; viewer: string };
   readonly hideStats: boolean;
@@ -345,6 +349,24 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
     return controls.shortcutClock ? <><ShortcutPlaytimeText key={controls.shortcutClock.appId} {...controls.shortcutClock} plain />{filters}</> : filters;
   });
   const wrapSpoilerList = wrapNativeRenderer((rendered, props) => <SteamSpoilerGroups list={rendered} reveal={props["acRevealSpoilers"] === true} />);
+  // Keep Steam's multi-friend picker and count intact. The banner may render
+  // nothing while friends load or when nobody plays, so only move our action
+  // out of the filters while its destination is mounted.
+  const wrapFriendBanner = wrapNativeRenderer((rendered, props) => {
+    if (!isValidElement<Record<string, unknown>>(rendered)) return rendered;
+    const action = props["acHeadToHead"] as () => ReactElement | null;
+    const content = mapNativeChildren(rendered, node => {
+      const picker = node.props["children"];
+      if (!isValidElement(picker) || typeof picker.type !== "function"
+          || !String(picker.type).includes("#Achievements_Compare_FriendPickerPlaceholder")) return node;
+      return createElement(node.type, {
+        direction: "row", align: "center", justify: "end", gap: "2", wrap: "wrap",
+        navProps: { preferredFocus: true }, key: node.key,
+      }, action(), node);
+    });
+    return isValidElement<Record<string, unknown>>(content)
+      ? cloneElement(content, { "data-ac-friend-banner": "" }) : content;
+  });
   const wrapPanel = wrapNativeRenderer((rendered, props) => {
     const controls = props["acToolbar"] as ConsoleToolbarControls;
     if (!isValidElement<Record<string, unknown>>(rendered)) return rendered;
@@ -361,12 +383,22 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
     }, nativeSteamText("showHiddenAchievements")) : undefined;
     let setFilter: ReturnType<typeof readNativeRaAchievementSetFilter>;
     const themed = controls.raAppearance !== undefined && controls.raAppearance !== "native";
+    let comparisonSet: number | undefined;
     let list = mapNativeChildren(rendered, node => {
       if (typeof node.type !== "function") return node;
       const source = String(node.type);
+      if (controls.steamSummary && controls.comparison && node.props["appid"] === props["appid"]
+          && typeof node.props["onSelectionChange"] === "function" && "selectedValue" in node.props
+          && source.includes("refFriends") && source.includes("refRow")) {
+        // React renders this child after the traversal reads the toolbar's selected group.
+        return wrapFriendBanner(cloneElement(node, { acHeadToHead: () => controls.comparison?.(comparisonSet, true) }));
+      }
       if (typeof node.props["setTypeFilter"] === "function" && source.includes(GLOBAL_STATS_TOKEN) && source.includes("setShowGlobalRate")) {
-        if (themed) setFilter = readNativeRaAchievementSetFilter(node.props, controls.defaultRaSetToBase);
-        return wrapToolbar(cloneElement(node, { acToolbar: { ...controls, extra: <>{controls.extra}{hidden}</> } }));
+        const selection = readNativeRaAchievementSetFilter(node.props, controls.defaultRaSetToBase);
+        if (themed) setFilter = selection;
+        comparisonSet = themed && selection?.initializeBase ? 0 : selection?.selectedId;
+        const compare = controls.hasFriendBanner ? null : controls.comparison?.(comparisonSet);
+        return wrapToolbar(cloneElement(node, { acToolbar: { ...controls, extra: <>{controls.extra}{hidden}{compare}</> } }));
       }
       if (!source.includes("revealedHiddenGroups") || !source.includes("hintVirtualizeType")) return node;
       const withDates = decorateDateList(node);
@@ -427,7 +459,27 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
       typeof rate === "number" && Number.isFinite(rate) && rate >= 0 && rate <= 100), [rates]);
     const spoilerNames = useMemo(() => readNativeSteamSpoilerNames(schema, progress), [schema, progress]);
     const [spoilerVisibility, setSpoilerVisibility] = useState<SteamSpoilerVisibility>(() => ({ all: readLibraryOption(viewer, "hidden:steam"), resetVersion: 0 }));
+    const readBase = () => options.readProjection(appId, viewer);
+    const base = useSyncExternalStore(options.subscribe, readBase, readBase);
+    const readSets = () => base && options.readSubsets?.(base);
+    const sets = useSyncExternalStore(options.subscribe, readSets, readSets);
+    const revision = options.readAccountRevision();
+    const [hasFriendBanner, setHasFriendBanner] = useState(false);
     const controls: ConsoleToolbarControls = {
+      hasFriendBanner,
+      ...(panel.props["overlayPinned"] !== true && (system === "steam" || base) ? {
+        comparison: (id?: number, inBanner?: boolean) => {
+          const selected = base ? comparisonSets(base, sets ?? [], id) : [];
+          if (base && !selected.length) return null;
+          return <FriendComparisonButton {...(inBanner ? { banner: setHasFriendBanner } : {})} scope={{
+            appId, viewer, sets: selected, reveal: spoilerVisibility.all, steamSchema: schema, selectedSet: id,
+            current: () => base
+              ? revision === options.readAccountRevision() && readBase()?.raGameId === base.raGameId && readBase()?.mode === base.mode
+              : readSystem() === "steam",
+            resolve: row => options.resolveTarget(appId, row),
+          }} />;
+        },
+      } : {}),
       hideStats: system === null, style, extra, raAppearance,
       ...(options.shortcutTime && panel.props["overlayPinned"] !== true && options.isShortcut(appId)
         ? { shortcutClock: { appId, tracker: options.shortcutTime } } : {}),

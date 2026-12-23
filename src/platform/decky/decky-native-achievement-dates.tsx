@@ -59,15 +59,20 @@ export function formatNativeAchievementUnlockTime(seconds: number, locale?: stri
   return formatter.format(seconds * 1000);
 }
 
-export function NativeAchievementUnlockTime({ seconds, dateOnly = false }: { readonly seconds: number; readonly dateOnly?: boolean }): ReactElement | null {
+export function useAchievementDateLocale() {
   const { nativeSteamLanguage } = useDeckySettings();
   const [locale, setLocale] = useState(() => resolveNativeAchievementDateLocale(nativeSteamLanguage, undefined, undefined));
-  const readLocale = useCallback((element: HTMLTimeElement | null) => {
+  const readLocale = useCallback((element: HTMLElement | null) => {
     const host = element?.ownerDocument.defaultView;
     if (host == null) return;
     setLocale(resolveNativeAchievementDateLocale(nativeSteamLanguage, readSteamDateCountry(host),
       host.navigator.language || host.document.documentElement.lang));
   }, [nativeSteamLanguage]);
+  return { locale, readLocale };
+}
+
+export function NativeAchievementUnlockTime({ seconds, dateOnly = false }: { readonly seconds: number; readonly dateOnly?: boolean }): ReactElement | null {
+  const { locale, readLocale } = useAchievementDateLocale();
   const formatted = formatNativeAchievementUnlockTime(seconds, locale, undefined, dateOnly);
   if (formatted === undefined) return null;
   const label = t("unlockedAt", { date: formatted });
