@@ -1,7 +1,7 @@
 import { observeShortcutMedia } from "./decky-shortcut-media";
 import { NativeYourStuffArtwork, nativeAchievementArtworkCss, observeNativeAchievementArtwork } from "./decky-native-achievement-list-artwork";
 import { readLibraryOption } from "./decky-native-achievement-global-stats";
-import { openLibrarySettings, type LibrarySettings } from "./decky-library-settings";
+import { type LibrarySettings } from "./decky-library-settings";
 import { NativeLibraryProviderTab } from "./decky-native-library-provider-tab";
 import { NativeAchievementMasteryFoil, NATIVE_ACHIEVEMENT_MASTERY_FOIL_CSS } from "./decky-native-achievement-mastery-foil";
 import { areNativeRaAchievementSetsMastered } from "./decky-native-ra-set-progress-hero";
@@ -1297,14 +1297,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       const renderer = mounted ?? findNativeLibraryBinding(isNativeRaPlayBarRenderer);
       if (alreadyPatched(renderer) || !isNativeRaPlayBarRenderer(renderer)) return false;
       const patch = installNativeRaPlayBarAchievementAction(renderer, canShowPlayBarAchievements, canShowPlayBarDiscMatch,
-        readPlayBarPsnMatch, readPlayBarXboxMatch, appId => {
-          const settings = readLibrarySettings(appId);
-          if (!settings) return;
-          return (origin: HTMLElement | null) => {
-            const current = readLibrarySettings(appId);
-            if (current && current.viewer === settings.viewer) openLibrarySettings(current, origin);
-          };
-        });
+        readPlayBarPsnMatch, readPlayBarXboxMatch);
       if (patch !== undefined) {
         patches.push(patch);
         patchedAchievementPlayBars.add(renderer);

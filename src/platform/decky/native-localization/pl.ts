@@ -2,6 +2,7 @@ import type { english } from "./en";
 
 export const polish = {
   librarySettings: "Ustawienia osiągnięć",
+  openSystemSettings: "Otwórz ustawienia systemu",
   libraryPins: "Przypnij osiągnięcia",
   libraryHidden: "Domyślnie pokazuj ukryte osiągnięcia",
   librarySteamMetadata: "Używaj Achievement Companion do informacji o grach Steam",

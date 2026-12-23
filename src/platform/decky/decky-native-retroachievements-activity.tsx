@@ -81,6 +81,7 @@ function ActivityAchievement({
       ref={(element) => { tileRef.current = element; }}
       className={[styles?.PrimaryAchievement, styles?.Achieved, styles?.Featured].filter(Boolean).join(" ")}
       role="link"
+      data-ac-activity-focus={focused ? "true" : undefined}
       aria-label={t("activityView", { title: item.achievement.title, details: trophy ? `${details} · ${trophy.alt}` : details })}
       title={details}
       onOKActionDescription={t("viewAchievements")}
@@ -133,6 +134,7 @@ function ActivityRemainder({ appId, count, styles }: {
     <Focusable
       className={styles?.AchievementRemainder}
       role="link"
+      data-ac-activity-focus={focused ? "true" : undefined}
       aria-label={formatActivityRemainder(count) + ". " + t("viewAchievements")}
       onOKActionDescription={t("viewAchievements")}
       onActivate={open}

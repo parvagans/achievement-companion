@@ -1,5 +1,6 @@
 export const english = {
   librarySettings: "Achievement Settings",
+  openSystemSettings: "Open System Settings",
   libraryPins: "Pin Achievements",
   libraryHidden: "Reveal hidden achievements by default",
   librarySteamMetadata: "Use Achievement Companion for Steam Game Info",

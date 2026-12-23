@@ -2,6 +2,7 @@ import type { english } from "./en";
 
 export const russian = {
   librarySettings: "Настройки достижений",
+  openSystemSettings: "Открыть настройки системы",
   libraryPins: "Закрепить достижения",
   libraryHidden: "Показывать скрытые достижения по умолчанию",
   librarySteamMetadata: "Использовать Achievement Companion для информации об играх Steam",

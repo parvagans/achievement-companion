@@ -1,3 +1,4 @@
+import { achievementMeter } from "./decky-native-rail-themes";
 import { useSyncExternalStore, type ReactElement } from "react";
 import genesisLogo from "./assets/achievement-badge/genesis.svg";
 import genesisController from "./assets/achievement-badge/genesis-controller.svg";
@@ -54,9 +55,7 @@ ${hero} {
   --ac-hero-reflection:
     radial-gradient(circle at 79% 106%, transparent 0 10em, #93949a45 10.1em, #090a0d 10.25em, transparent 10.45em),
     repeating-linear-gradient(90deg, transparent 0 5px, #09090a66 5px 8px) right .75em top .2em / 18% 100% no-repeat;
-  --ac-hero-track: #090a0e;
-  --ac-hero-fill: linear-gradient(#ffb49a, #ff4654 37%, #c6203d);
-  --ac-hero-fill-highlight: inset 0 1px #fff6;
+  ${achievementMeter.genesis}
   --ac-hero-soft: #d3d4dd;
   --ac-mastery-fallback: linear-gradient(120deg, #352328, #5b3324);
   --ac-mastery-icon-opacity: .16;

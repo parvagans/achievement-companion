@@ -1,3 +1,5 @@
+import { retroBackdrops } from "./decky-native-rail-themes";
+import { bladesBackdrop } from "./providers/xenia/blades-backdrop";
 import { ps2Towers, ps3Wave, ps4Wave, ps5Lights } from "./decky-playstation-backdrops";
 import { guardNativeLibraryScroll } from "./decky-native-library-scroll";
 export const NATIVE_CONSOLE_ACHIEVEMENT_PAGE = "data-ac-console-achievement-page";
@@ -180,10 +182,7 @@ ${theme("ps1")} {
   --ac-console-header-color: #070d2f;
   --ac-console-backdrop-color: #060b28;
   --ac-console-backdrop-image:
-    radial-gradient(ellipse at 86% 6%, #617be289, transparent 53%),
-    radial-gradient(circle at 81% -18%, transparent 52%, #8fbfff33 52.2%, #090f1455 52.6%, transparent 53%),
-    radial-gradient(circle at 81% -18%, transparent 58%, #87979d16 58.2%, #090f1455 58.6%, transparent 59%),
-    linear-gradient(160deg, #263e92, #101e5c 49%, #060b2a);
+    ${retroBackdrops.ps1};
 }
 ${theme("ps2")} {
   --ac-console-header-color: #020411;
@@ -203,11 +202,7 @@ ${theme("ps4")} {
 ${theme("blades")} {
   --ac-console-header-color: #111a1d;
   --ac-console-backdrop-color: #111a1d;
-  --ac-console-backdrop-image:
-    radial-gradient(ellipse 115% 95% at 9% -38%, transparent 86%, #a6b39716 91%, #d7dbc328 92%, #59674b14 94%, transparent 98%),
-    radial-gradient(ellipse 116% 105% at 98% -27%, transparent 83%, #425a3126 88%, #9db17d24 90%, transparent 94%),
-    radial-gradient(ellipse at 88% 7%, #81b51e54, transparent 60%),
-    linear-gradient(161deg, #354449, #202c30 53%, #111a1d 93%);
+  --ac-console-backdrop-image: ${bladesBackdrop};
 }
 ${theme("ps5")} {
   --ac-console-header-color: #05070d;
@@ -228,73 +223,54 @@ ${theme("snes")} {
   --ac-console-header-color: #17152b;
   --ac-console-backdrop-color: #100e1d;
   --ac-console-backdrop-image:
-    radial-gradient(ellipse at 10% 0%, #7963bc78, transparent 54%),
-    linear-gradient(174deg, transparent 61%, #cdc9ff26 61.15%, #08071d80 61.45%, transparent 63%),
-    linear-gradient(174deg, transparent 66%, #cabcd016 66.15%, #0e0c1460 66.45%, transparent 68%),
-    linear-gradient(156deg, #373251, #211d38 52%, #131124);
+    ${retroBackdrops.snes};
 }
 ${theme("gb")} {
   --ac-console-header-color: #34343d;
   --ac-console-backdrop-color: #202127;
-  --ac-console-backdrop-image: linear-gradient(155deg, #454550, #202127 74%);
+  --ac-console-backdrop-image: ${retroBackdrops.gb};
 }
 ${theme("dreamcast")} {
   --ac-console-header-color: #203b55;
   --ac-console-backdrop-color: #102037;
   --ac-console-backdrop-image:
-    radial-gradient(ellipse 66% 118% at 108% 90%, transparent 69%, #92d5ff19 69.25%, transparent 70% 76%, #a7d9fa18 76.25%, transparent 77%),
-    radial-gradient(ellipse at 2% 2%, #365879, transparent 70%),
-    linear-gradient(145deg, #1a3855, #0d1d30);
+    ${retroBackdrops.dreamcast};
 }
 ${theme("genesis")} {
   --ac-console-header-color: #202127;
   --ac-console-backdrop-color: #111116;
   --ac-console-backdrop-image:
-    repeating-linear-gradient(90deg, #ffffff06 0 1px, transparent 1px 24px),
-    repeating-linear-gradient(#ffffff06 0 1px, transparent 1px 24px),
-    radial-gradient(ellipse at 98% 0%, #512232, transparent 53%),
-    linear-gradient(150deg, #24252b, #101116);
+    ${retroBackdrops.genesis};
 }
 ${theme("nds")} {
   --ac-console-header-color: #263648;
   --ac-console-backdrop-color: #141f2d;
   --ac-console-backdrop-image:
-    repeating-linear-gradient(#c0e0ff08 0 1px, transparent 1px 16px),
-    repeating-linear-gradient(90deg, #c0e0ff08 0 1px, transparent 1px 16px),
-    linear-gradient(155deg, #354a61, #142132 75%);
+    ${retroBackdrops.nds};
 }
 ${theme("psp")} {
   --ac-console-header-color: #10233c;
   --ac-console-backdrop-color: #08111e;
   --ac-console-backdrop-image:
-    radial-gradient(ellipse 96% 65% at 73% -26%, #0079cb99, transparent 98%),
-    linear-gradient(145deg, #142945, #080f1a 73%);
+    ${retroBackdrops.psp};
 }
 ${theme("gbc")} {
   --ac-console-header-color: #39265c;
   --ac-console-backdrop-color: #160f29;
   --ac-console-backdrop-image:
-    radial-gradient(ellipse at 12% -10%, #a374ef55, transparent 54%),
-    radial-gradient(ellipse at 105% 90%, #4b76ad38, transparent 48%),
-    linear-gradient(155deg, #382454, #19122e 70%);
+    ${retroBackdrops.gbc};
 }
 ${theme("gba")} {
   --ac-console-header-color: #242455;
   --ac-console-backdrop-color: #10112f;
   --ac-console-backdrop-image:
-    radial-gradient(ellipse 65% 100% at 122% 55%, transparent 68%, #aaaaff22 68.2%, #08093144 69%, transparent 70%),
-    radial-gradient(ellipse 67% 102% at 122% 55%, transparent 68%, #aaaaff18 68.2%, #08093133 69%, transparent 70%),
-    radial-gradient(ellipse at 32% -12%, #9390ff64, transparent 62%),
-    radial-gradient(ellipse at 104% 91%, #7976de33, transparent 58%),
-    linear-gradient(154deg, #37376e, #232453 39%, #171937 77%, #14172d);
+    ${retroBackdrops.gba};
 }
 ${theme("wii")} {
   --ac-console-header-color: #304b5a;
   --ac-console-backdrop-color: #deeaee;
   --ac-console-backdrop-image:
-    repeating-linear-gradient(0deg,#6786950a 0 1px,transparent 1px 4px),
-    radial-gradient(ellipse at 42% 0%, #fff, transparent 80%),
-    linear-gradient(#e9f1f3,#cadce2);
+    ${retroBackdrops.wii};
   --color-text-body: #233d4d;
   --color-text-body-subtitle: #405f6e;
   --color-text-body-description: #405f6e;
@@ -305,18 +281,12 @@ ${theme("gamecube")} {
   --ac-console-header-color: #100d29;
   --ac-console-backdrop-color: #0d0a22;
   --ac-console-backdrop-image:
-    radial-gradient(ellipse at 30% 46%, #110e2ce0, transparent 79%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 700' preserveAspectRatio='xMaxYMid slice'%3E%3Cdefs%3E%3Cg id='block' stroke='%23dfd3ff' stroke-width='1' stroke-opacity='.3'%3E%3Cpath fill='%23c9aaff' d='M0 0l86-50 86 50-86 50Z'/%3E%3Cpath fill='%238357de' d='M0 0l86 50v100L0 100Z'/%3E%3Cpath fill='%233c359e' d='M86 50l86-50v100l-86 50Z'/%3E%3C/g%3E%3C/defs%3E%3Cg opacity='.26'%3E%3Cuse href='%23block' x='748' y='186'/%3E%3Cuse href='%23block' x='920' y='186'/%3E%3Cuse href='%23block' x='834' y='236'/%3E%3Cuse href='%23block' x='1006' y='236'/%3E%3Cuse href='%23block' x='920' y='286'/%3E%3Cuse href='%23block' x='1006' y='136'/%3E%3C/g%3E%3C/svg%3E"),
-    radial-gradient(ellipse at 85% 32%, #554491, transparent 57%),
-    linear-gradient(145deg, #241944, #151136 62%, #090820);
+    ${retroBackdrops.gamecube};
 }
 ${theme("nes")} {
   --ac-console-header-color: #191a1c;
   --ac-console-backdrop-color: #101113;
   --ac-console-backdrop-image:
-    radial-gradient(ellipse at 87% 1%, #b52b2733, transparent 53%),
-    linear-gradient(90deg, transparent 78%, #07070966 78% 89%, #fbfaf522 89% 89.2%, transparent 89.2%),
-    linear-gradient(180deg, transparent 34%, #efeee623 34.2%, #06060866 34.5% 39%, transparent 39.2%),
-    linear-gradient(155deg, #37383a, #212225 52%, #101113);
+    ${retroBackdrops.nes};
 }
 `;

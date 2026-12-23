@@ -55,7 +55,11 @@ export function openLibrarySettings(settings: LibrarySettings, origin: HTMLEleme
   });
 }
 
-export function LibrarySettingsGear({ settings, strip }: { settings: LibrarySettings; strip: HTMLElement }) {
+export function LibrarySettingsGear({ settings, strip, pane }: {
+  settings: LibrarySettings;
+  strip: HTMLElement;
+  pane: HTMLElement | undefined;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const open = () => openLibrarySettings(settings, ref.current);
   useLayoutEffect(() => {
@@ -64,20 +68,42 @@ export function LibrarySettingsGear({ settings, strip }: { settings: LibrarySett
       const button = event.detail?.button;
       const gear = ref.current;
       if (!gear || openers.has(gear) || event.defaultPrevented) return;
+      const document = strip.ownerDocument;
       const source = event.target as Node;
-      const last = Array.from(strip.querySelectorAll<HTMLElement>('[role="tab"]')).filter(el => el.offsetWidth > 0).pop();
+      const tabs = Array.from(strip.querySelectorAll<HTMLElement>('[role="tab"]')).filter(el => el.offsetWidth > 0);
+      const last = tabs.at(-1);
       if (!last) return;
-      const target = gear.contains(source) && button === GamepadButton.DIR_LEFT ? last
-        : last.contains(source) && button === GamepadButton.DIR_RIGHT ? gear : undefined;
+      const bumper = event.type === "vgp_onbuttondown";
+      const inGear = gear.contains(source) || (bumper && gear.contains(document.activeElement));
+      const left = bumper ? button === GamepadButton.BUMPER_LEFT : button === GamepadButton.DIR_LEFT;
+      const right = bumper ? button === GamepadButton.BUMPER_RIGHT : button === GamepadButton.DIR_RIGHT;
+      if (bumper && inGear && (left || right)) {
+        const tab = left ? last : tabs[0];
+        if (!tab) return;
+        if (!moveLibraryFocus(raw, tab)) requestDeckySteamGamepadFocusAfterMount(tab);
+        event.preventDefault();
+        event.stopPropagation();
+        if (tab.getAttribute("aria-selected") !== "true") tab.click();
+        return;
+      }
+      const onLastTab = last.contains(source);
+      const inLastPanel = last.getAttribute("aria-selected") === "true" && pane?.contains(source);
+      const target = inGear && left ? last
+        : !inGear && right && (onLastTab || (bumper && inLastPanel)) ? gear : undefined;
       if (!moveLibraryFocus(event, target)) return;
       event.preventDefault();
       event.stopPropagation();
     };
     strip.addEventListener("vgp_ondirection", move, true);
-    return () => strip.removeEventListener("vgp_ondirection", move, true);
-  }, [strip]);
-  return <Focusable ref={ref} role="button" aria-label={t("librarySettings")} data-ac-library-gear=""
-    onClick={open} onActivate={open} onOKActionDescription={t("librarySettings")}
+    const owner = strip.ownerDocument;
+    owner.addEventListener("vgp_onbuttondown", move, true);
+    return () => {
+      strip.removeEventListener("vgp_ondirection", move, true);
+      owner.removeEventListener("vgp_onbuttondown", move, true);
+    };
+  }, [strip, pane]);
+  return <Focusable ref={ref} role="button" tabIndex={0} aria-label={t("openSystemSettings")} data-ac-library-gear=""
+    onClick={open} onActivate={open} onOKActionDescription={t("openSystemSettings")}
     style={{ display: "flex", flex: "0 0 auto", alignSelf: "center", alignItems: "center", justifyContent: "center",
       width: 34, height: 34, marginInline: 4, borderRadius: "50%", cursor: "pointer" }}>
     <DeckyQamDesignIcon name="settings" size="sm" />

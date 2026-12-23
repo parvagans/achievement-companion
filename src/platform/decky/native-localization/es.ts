@@ -2,6 +2,7 @@ import type { english } from "./en";
 
 export const spanish = {
   librarySettings: "Ajustes de logros",
+  openSystemSettings: "Abrir ajustes del sistema",
   libraryPins: "Fijar logros",
   libraryHidden: "Mostrar logros ocultos de forma predeterminada",
   librarySteamMetadata: "Usar Achievement Companion para la información de juegos de Steam",

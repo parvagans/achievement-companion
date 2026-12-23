@@ -1,3 +1,4 @@
+import { achievementMeter } from "./decky-native-rail-themes";
 import { useSyncExternalStore, type ReactElement } from "react";
 import nintendoEntertainmentSystemLogo from "./assets/achievement-badge/nintendo-entertainment-system.svg";
 import nesController from "./assets/achievement-badge/nes-controller.svg";
@@ -49,9 +50,7 @@ ${hero} {
       center top / 18% .55em no-repeat,
     linear-gradient(180deg, #fbf7f030, transparent 24%);
   --ac-hero-soft: #e7d9d4;
-  --ac-hero-track: #08090b;
-  --ac-hero-fill: linear-gradient(180deg, #ff9c81 0 20%, #fb4139 21% 73%, #b3121f 74%);
-  --ac-hero-fill-highlight: inset 0 1px #ffe2d9a1;
+  ${achievementMeter.nes}
   --ac-mastery-fallback: linear-gradient(114deg, #382d36, #57363d 62%, #71504e);
   --ac-mastery-icon-opacity: .18;
   color: #2a2524;

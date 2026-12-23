@@ -1,3 +1,4 @@
+import { achievementMeter } from "./decky-native-rail-themes";
 import { useSyncExternalStore, type ReactElement } from "react";
 import dreamcastLogo from "./assets/achievement-badge/dreamcast.svg";
 import dreamcastController from "./assets/achievement-badge/dreamcast-controller.svg";
@@ -54,9 +55,7 @@ ${hero} {
   --ac-hero-reflection:
     radial-gradient(circle at 73% 80%, transparent 0 8.8em, #8592a766 8.9em, #fff 9em, transparent 9.1em),
     radial-gradient(circle at 73% 80%, #ffffff44 0 8.45em, #bac6d752 8.5em, transparent 8.6em);
-  --ac-hero-track: #0c253e;
-  --ac-hero-fill: linear-gradient(#ffbd81, #ff712c 45%, #ed5119);
-  --ac-hero-fill-highlight: inset 0 1px #fff8;
+  ${achievementMeter.dreamcast}
   --ac-hero-soft: #d5e9f9;
   --ac-mastery-fallback: linear-gradient(130deg, #214a71, #1a304a);
   --ac-mastery-icon-opacity: .16;

@@ -1,3 +1,4 @@
+import { achievementFocus, achievementMeter, serviceBackdrops } from "../../decky-native-rail-themes";
 import { Toggle } from "@decky/ui";
 import { useSyncExternalStore, type ReactElement } from "react";
 import gogLogo from "../../assets/achievement-badge/gog.svg";
@@ -17,6 +18,7 @@ import type { NativeSteamAchievements } from "../../decky-native-steam-achieveme
 import { formatNativeSteamPercent, nativeSteamText as t, readNativeSteamLocale } from "../../native-localization";
 
 const preference = createNativeConsoleStylePreference("ac-gog-native-achievement-style", "gog");
+export { preference as gogPagePreference };
 
 function GogStyleToggle({ renderToggle }: { readonly renderToggle: RenderNativeAchievementToggle }): ReactElement {
   const enabled = useSyncExternalStore(preference.subscribe, preference.read, preference.read);
@@ -43,18 +45,12 @@ ${pane}, ${frame} {
   --ac-console-header-color: #151020;
   --ac-console-backdrop-color: #151020;
   --ac-console-backdrop-image:
-    radial-gradient(ellipse at 93% -12%, #52268c 0%, transparent 53%),
-    linear-gradient(151deg, #211535, #110e1c 72%);
+    ${serviceBackdrops.gog};
 }
 ${pane} {
   --ac-native-achievement-control-focus: #f3e5ff;
   --ac-native-achievement-control-fill: #57318c;
-  --ac-row-radius: .5em;
-  --ac-row-glass: #2b1d3d;
-  --ac-row-soft: #e3d6f7;
-  --ac-row-surface: linear-gradient(108deg, #57328a, #342052 52%, #493071);
-  --ac-row-edge: inset 0 0 0 2px #f3e5ff, inset 5px 0 #c186ff;
-  --ac-row-reflection: radial-gradient(ellipse at 86% 125%, #b17bff45, transparent 50%);
+  ${achievementFocus.gog}
 }
 ${pane} :where([data-tableindex][tabindex]:not([${NATIVE_CONSOLE_FOCUSED_ROW}])) {
   background-color: #21172dd9;
@@ -72,9 +68,7 @@ ${hero} {
       transparent 67%, #d7bcff47 68%, transparent 69%, transparent 76%, #d7bcff2b 77%, transparent 78%),
     radial-gradient(ellipse 53% 126% at 100% -12%, #a362fb53, transparent 84%),
     linear-gradient(156deg, #f2dfff21, transparent 43%);
-  --ac-hero-track: #120b20;
-  --ac-hero-fill: linear-gradient(90deg, #9654fa, #d499ff 76%, #f5dcff);
-  --ac-hero-fill-highlight: inset 0 1px #f8e4ff91;
+  ${achievementMeter.gog}
   color: #fbf5ff;
 }
 ${hero} .ac-gog-orbit {
