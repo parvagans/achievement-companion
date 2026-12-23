@@ -1,6 +1,20 @@
 import type { english } from "./en";
 
 export const polish = {
+  cmpHeadToHead: "Jeden na jednego",
+  cmpButton: "Porównaj",
+  cmpTitle: "Porównaj ze znajomymi",
+  cmpYou: "Ty",
+  cmpTheirs: "Tylko oni",
+  cmpMine: "Tylko Ty",
+  cmpBoth: "Oboje",
+  cmpNeither: "Nikt",
+  cmpSwitch: "Wybierz znajomego",
+  cmpFollowing: "Wybierz obserwowaną osobę z RetroAchievements lub wpisz nazwę użytkownika.",
+  cmpSteam: "Wybierz znajomego ze Steam, aby porównać postępy w tej grze.",
+  cmpEnter: "Nazwa użytkownika RetroAchievements",
+  cmpEmpty: "Nie znaleziono znajomych.",
+  cmpUnavailable: "Postępy są niedostępne. Sprawdź nazwę gracza, prywatność lub połączenie.",
   librarySettings: "Ustawienia osiągnięć",
   openSystemSettings: "Otwórz ustawienia systemu",
   libraryPins: "Przypnij osiągnięcia",

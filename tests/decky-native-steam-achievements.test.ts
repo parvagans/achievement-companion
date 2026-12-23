@@ -422,6 +422,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
         Focusable: () => null,
         ScrollPanel: () => null,
         MenuItem: () => null,
+        TextField: () => null,
         DialogButton: () => null,
         Toggle: () => null,
         ToggleField: () => null,

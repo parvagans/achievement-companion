@@ -115,6 +115,29 @@ def write_malformed_text(path: Path, text: str) -> None:
 
 
 class BackendRuntimeTests(unittest.TestCase):
+  def test_comparison_progress_is_separate_from_signed_in_user(self) -> None:
+    with tempfile.TemporaryDirectory() as temp_dir:
+      module = load_main_module(Path(temp_dir))
+      module._load_provider_config = lambda _: {"username": "alice"}
+      module._load_secret_api_key = lambda _: "stored"
+      plugin = module.Plugin()
+      calls = []
+
+      async def request(**kwargs):
+        calls.append(kwargs)
+        return {"ID": 3}
+
+      plugin._request_ra = request
+      player = {"viewer": "alice", "action": "game", "user": "bob", "game": "3"}
+      self.assertEqual(asyncio.run(plugin.compare_ra_achievements(player)), {"ID": 3})
+      self.assertEqual(calls[0]["query"], {"u": "bob", "g": "3", "a": 1})
+      self.assertEqual(calls[0]["auth_query"], {"y": "stored"})
+      asyncio.run(plugin.compare_ra_achievements({"viewer": "alice", "action": "following"}))
+      self.assertEqual(calls[1]["path"], "API_GetUsersIFollow.php")
+      for bad in [{"viewer": "other"}, {"user": ""}, {"game": "1&u=alice"}, {"action": "unsupported"}]:
+        self.assertIsNone(asyncio.run(plugin.compare_ra_achievements({**player, **bad})))
+      self.assertEqual(len(calls), 2)
+
   def setUp(self) -> None:
     self._original_read_machine_id_text = backend_secrets._read_machine_id_text
     backend_secrets._read_machine_id_text = lambda: "test-machine-id"  # type: ignore[assignment]

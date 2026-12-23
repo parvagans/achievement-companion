@@ -10,8 +10,8 @@ const initialProjection = { raGameId: "31" };
 
 function fixture({ install = true, allowRouteDiscovery = true, overlay = false, withSubsets = false, consoleStats = false, hiddenControl = false,
   consoleProvider, showToolbarStats = true, globalStatsStorage = new Map<string, string>(), steamSpoilers, localizedStatsLabel,
-  raToolbar, steamQueryVersion = "legacy", modernStatsLabel = false, privateStatsLocalizer = false }: {
-  install?: boolean; allowRouteDiscovery?: boolean; overlay?: boolean; withSubsets?: boolean; consoleStats?: boolean;
+  friends = false, raToolbar, steamQueryVersion = "legacy", modernStatsLabel = false, privateStatsLocalizer = false }: {
+  friends?: boolean; install?: boolean; allowRouteDiscovery?: boolean; overlay?: boolean; withSubsets?: boolean; consoleStats?: boolean;
   hiddenControl?: boolean; consoleProvider?: string; showToolbarStats?: boolean; globalStatsStorage?: Map<string, string>;
   steamSpoilers?: boolean; localizedStatsLabel?: string; modernStatsLabel?: boolean; steamQueryVersion?: "legacy" | "versioned";
   raToolbar?: "n64" | "gamecube" | "wii" | "gb" | "psp" | "nds" | "genesis" | "dreamcast" | "gbc" | "gba" | "ps1" | "snes" | "nes" | "ps2"; privateStatsLocalizer?: boolean;
@@ -189,6 +189,15 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
     });
   }
 
+  function FriendPicker() {
+    return createElement("button", null, "#Achievements_Compare_FriendPickerPlaceholder");
+  }
+  function FriendBanner(_props: Record<string, unknown>) {
+    const refFriends = "friend count";
+    const refRow = createElement("div", null, createElement(FriendPicker));
+    return createElement("section", null, refFriends, refRow);
+  }
+
   function Panel(props: Record<string, unknown>) {
     if (props === undefined) return null;
     rendered.push(props);
@@ -200,6 +209,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
       } as React.ContextType<typeof achievementContext>,
     }, createElement("div", null, [
       props["headerContent"] === undefined ? null : createElement("header", { key: "header" }, props["headerContent"] as ReactNode),
+      friends ? createElement(FriendBanner, { key: "friends", appid: props["appid"], selectedValue: [], onSelectionChange() {} }) : null,
       consoleStats ? createElement(Toolbar, { key: "toolbar",
         typeFilter: nativeSetSelection,
         setTypeFilter: (update: (previous: typeof nativeSetSelection) => typeof nativeSetSelection) => { nativeSetSelection = update(nativeSetSelection); },
@@ -267,6 +277,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
       },
     },
     "./decky-native-achievement-global-stats": globalStats,
+    "./decky-friend-comparison": { FriendComparisonButton: () => createElement("button", null, "Compare friends") },
     "./decky-steam-hunters-summary": loadLocalComponent("src/platform/decky/decky-steam-hunters-summary.tsx", {
       "./decky-native-achievement-global-stats": globalStats,
       "./decky-settings": { useDeckySettings: () => ({ steamHuntersPersonalDataEnabled: true }) },
@@ -496,7 +507,8 @@ test("the updated Steam client can find its private overlay layout through Decky
         patched = candidate;
         return { unpatch: () => {} };
       } },
-      "./decky-steam-hunters-summary": loadLocalComponent("src/platform/decky/decky-steam-hunters-summary.tsx").exports,
+      "./decky-friend-comparison": { FriendComparisonButton: () => createElement("button", null, "Compare friends") },
+    "./decky-steam-hunters-summary": loadLocalComponent("src/platform/decky/decky-steam-hunters-summary.tsx").exports,
       "./decky-game-overview-preferences": {},
       "./decky-native-achievement-actions": loadLocalComponent("src/platform/decky/decky-native-achievement-actions.tsx").exports,
       "./decky-native-achievement-dates": { createNativeAchievementDateDecorator: () => undefined },
@@ -855,5 +867,29 @@ test("pin editor survives an empty list and keeps independent system choices", (
     assert.equal(f.render({ appId: 17 })["showPinning"], false);
     set(false);
     assert.equal(f.render()["showPinning"], false);
+  }
+});
+
+test("comparison belongs to the viewer's Steam and RA toolbars in both surfaces", () => {
+  for (const overlay of [true, false]) {
+    const f = fixture({ overlay, consoleStats: true, steamSpoilers: false, raToolbar: "n64" });
+    for (const appId of [7, 620]) {
+      f.render({ appId });
+      assert.match(f.markup(), /Compare friends/u);
+      f.render({ appId, viewer: "friend" });
+      assert.doesNotMatch(f.markup(), /Compare friends/u);
+    }
+    f.render({ appId: 8 });
+    assert.doesNotMatch(f.markup(), /Compare friends/u);
+  }
+});
+
+test("Steam banner keeps its native picker next to the head-to-head action", () => {
+  for (const overlay of [true, false]) {
+    const f = fixture({ overlay, friends: true, consoleStats: true, steamSpoilers: false });
+    f.render({ appId: 620 });
+    assert.match(f.markup(), /data-ac-friend-banner.*friend count.*Compare friends.*#Achievements_Compare_FriendPickerPlaceholder.*<\/section>/u);
+    f.render({ appId: 7 });
+    assert.doesNotMatch(f.markup(), /data-ac-friend-banner/u);
   }
 });

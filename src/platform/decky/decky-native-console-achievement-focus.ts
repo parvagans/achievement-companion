@@ -186,6 +186,7 @@ ${xboxNetwork} {
   --ac-native-achievement-control-fill: #095230;
 }
 /* Style Steam's existing groups without replacing its navigation or search handlers. */
+${steam} [data-ac-friend-banner],
 ${filterPanel} {
   box-sizing: border-box;
   flex-wrap: wrap;
@@ -197,6 +198,9 @@ ${filterPanel} {
     color-mix(in srgb, var(--ac-row-glass) 58%, #0c111a));
   box-shadow: inset 0 1px #ffffff18, 0 1px 3px #0006;
   color: #f5f9ff;
+}
+${steam} [data-ac-friend-banner] {
+  padding: .38rem .5rem !important;
 }
 ${filterPanel} > * {
   min-inline-size: 0;

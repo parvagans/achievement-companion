@@ -1,6 +1,20 @@
 import type { english } from "./en";
 
 export const spanish = {
+  cmpHeadToHead: "Cara a cara",
+  cmpButton: "Comparar",
+  cmpTitle: "Comparar con amigos",
+  cmpYou: "Tú",
+  cmpTheirs: "Solo ellos",
+  cmpMine: "Solo tú",
+  cmpBoth: "Ambos",
+  cmpNeither: "Ninguno",
+  cmpSwitch: "Elegir amigo",
+  cmpFollowing: "Elige a alguien que sigas en RetroAchievements o escribe un nombre de usuario.",
+  cmpSteam: "Elige un amigo de Steam para comparar este juego.",
+  cmpEnter: "Usuario de RetroAchievements",
+  cmpEmpty: "No se encontraron amigos.",
+  cmpUnavailable: "Progreso no disponible. Revisa el nombre, la privacidad o la conexión.",
   librarySettings: "Ajustes de logros",
   openSystemSettings: "Abrir ajustes del sistema",
   libraryPins: "Fijar logros",

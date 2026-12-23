@@ -1,6 +1,20 @@
 import type { english } from "./en";
 
 export const german = {
+  cmpHeadToHead: "Direktvergleich",
+  cmpButton: "Vergleichen",
+  cmpTitle: "Mit Freunden vergleichen",
+  cmpYou: "Du",
+  cmpTheirs: "Nur sie",
+  cmpMine: "Nur du",
+  cmpBoth: "Beide",
+  cmpNeither: "Keiner",
+  cmpSwitch: "Freund wählen",
+  cmpFollowing: "Wähle jemanden, dem du auf RetroAchievements folgst, oder gib einen Benutzernamen ein.",
+  cmpSteam: "Wähle einen Steam-Freund für dieses Spiel.",
+  cmpEnter: "RetroAchievements-Benutzername",
+  cmpEmpty: "Keine Freunde gefunden.",
+  cmpUnavailable: "Fortschritt nicht verfügbar. Prüfe Spielername, Datenschutz und Verbindung.",
   librarySettings: "Erfolgseinstellungen",
   openSystemSettings: "Systemeinstellungen öffnen",
   libraryPins: "Erfolge anheften",
