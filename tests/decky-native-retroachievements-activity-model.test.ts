@@ -5,7 +5,7 @@ import {
   getNativeLocalActivityItems,
   hasNativeLocalActivityItems,
   getNativeRetroAchievementsActivityItems,
-  groupNativeRetroAchievementsActivityItems,
+  groupNativeRetroAchievementsActivityItems, shortcutSessionSummary, steamActivityActor,
 } from "../src/platform/decky/decky-native-retroachievements-activity-model";
 
 function achievement(achievementId: string, unlockedAt: number | undefined, isUnlocked = true): NormalizedAchievement {
@@ -89,4 +89,34 @@ test("local activity keeps recorded group keys and ignores locked, undated and u
     ["rpcs3:NPWR00002_00:0", 200_000, 2_001],
     ["rpcs3:NPWR00001_00:0", 100_000, 1],
   ]);
+});
+
+test("a recap counts only dated unlocks during active intervals and omits partial scores or rarity", () => {
+  const items = getNativeRetroAchievementsActivityItems([1000, 11000, 20000, 31000, 33000].map(time =>
+    ({ ...achievement(String(time), time), points: 5 })));
+  const intervals = [[10000, 15000], [30000, 32000]] as const;
+  const model = { nTotal: 7, nAchieved: 5, vecHighlight: [], vecAchievedHidden: [], vecUnachieved: [] };
+  const earned = items.map(item => ({ ...item, gamerscore: 10, rate: item.unlockedAt === 11000 ? 2 : 88 }));
+  const summary = shortcutSessionSummary(earned, intervals, model);
+  assert.deepEqual(summary?.earned.map(row => row.unlockedAt), [31000, 11000]);
+  assert.equal(summary?.duration, 7000);
+  assert.equal(summary?.score, 20);
+  assert.equal(summary?.rarest, 2);
+  assert.equal(shortcutSessionSummary(items, intervals, model, true)?.score, 10);
+  assert.equal(shortcutSessionSummary(items, [], model), undefined);
+  const partial = shortcutSessionSummary([items[1]!, ...earned.slice(2)], intervals, model);
+  assert.equal(partial?.score, undefined);
+  assert.equal(partial?.rarest, undefined);
+  assert.deepEqual(shortcutSessionSummary([], intervals, model)?.earned, []);
+});
+
+test("shortcut activity uses only the signed-in Steam persona and tolerates an unavailable store", () => {
+  const viewer = "76561198000000000";
+  const self = { steamid64: viewer, display_name: "Player", persona: { avatar_url_medium: "https://steamloopback.host/a.jpg" } };
+  const store = { currentUserSteamID: { ConvertTo64BitString: () => viewer }, GetFriendState: () => self };
+  assert.deepEqual(steamActivityActor(store, viewer), { actorName: "Player", actorAvatarUrl: self.persona.avatar_url_medium });
+  assert.deepEqual(steamActivityActor(store, "another"), {});
+  self.steamid64 = "stale";
+  assert.deepEqual(steamActivityActor(store, viewer), {});
+  assert.deepEqual(steamActivityActor(undefined, viewer), {});
 });

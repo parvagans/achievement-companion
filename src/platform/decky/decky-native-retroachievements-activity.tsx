@@ -1,9 +1,9 @@
-import { nativeSteamText as t, formatNativeSteamDate, nativeSteamPlural, readNativeSteamLocale } from "./native-localization";
+import { nativeSteamText as t, formatNativeSteamDate, formatNativeSteamNumber, formatNativeSteamPercent, nativeSteamPlural, readNativeSteamLocale } from "./native-localization";
 import { Focusable } from "@decky/ui";
 import { useLayoutEffect, useEffect, useMemo, useRef, useState, type CSSProperties, type JSX } from "react";
 import {
   groupNativeRetroAchievementsActivityItems,
-  type NativeRetroAchievementsActivityItem,
+  type NativeRetroAchievementsActivityItem, type ShortcutSessionSummary,
 } from "./decky-native-retroachievements-activity-model";
 import { openNativeSteamAchievements, restoreNativeAchievementJumpReturn } from "./decky-native-achievement-jump";
 
@@ -57,15 +57,16 @@ function unlockLabel(item: NativeRetroAchievementsActivityItem): string {
 }
 
 function ActivityAchievement({
-  item, appId, styles,
+  item, appId, styles, recap = false,
 }: {
+  readonly recap?: boolean;
   readonly item: NativeRetroAchievementsActivityItem;
   readonly appId: number;
   readonly styles: NativeSteamActivityStyles | undefined;
 }): JSX.Element {
   const [focused, setFocused] = useState(false);
   const tileRef = useRef<HTMLElement | null>(null);
-  const originKey = item.achievement.achievementId + ":" + item.unlockedAt;
+  const originKey = (recap ? "session:" : "") + item.achievement.achievementId + ":" + item.unlockedAt;
   useLayoutEffect(() => restoreNativeAchievementJumpReturn(tileRef.current, appId, "activity", originKey), [appId, originKey]);
   const open = (): void => {
     openNativeSteamAchievements({ appId, targetId: item.nativeId, surface: "activity", originKey, virtualKey: item.virtualKey, origin: tileRef.current });
@@ -203,9 +204,53 @@ function ActivityDay({ dayKey, items, appId, actorName, actorAvatarUrl, styles }
   );
 }
 
+function SessionRecap({ summary, appId, styles, points, trophies }: {
+  summary: ShortcutSessionSummary;
+  appId: number;
+  styles: NativeSteamActivityStyles | undefined;
+  points: boolean;
+  trophies: boolean;
+}) {
+  const { earned, end, duration, score, rarest, unlocked, total } = summary;
+  const minutes = Math.floor(duration / 60000);
+  const time = minutes < 1 ? "< " + t("durationMinutes", { count: 1 }) : [
+    minutes >= 60 && t("durationHours", { count: Math.floor(minutes / 60) }),
+    minutes % 60 !== 0 && t("durationMinutes", { count: minutes % 60 }),
+  ].filter(Boolean).join(" ");
+  const date = formatNativeSteamDate(new Date(end), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const count = earned.length;
+  const progress = total >= unlocked && unlocked >= count && total > 0;
+  return <section data-ac-session-recap="" aria-label={t("activitySession")} style={{
+    borderRadius: "var(--ac-row-radius, 6px)", marginBottom: 16, padding: "12px 14px",
+    background: "linear-gradient(115deg, #ffffff15, transparent), var(--ac-row-glass, #162a3d)",
+    boxShadow: "inset 0 0 0 1px #bdeaff38", color: "inherit", minWidth: 0,
+  }}>
+    <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap", gap: 6 }}>
+      <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>{t("activitySession")}</h2>
+      <span style={{ fontSize: 14 }}>{date} · <strong>{time}</strong></span>
+    </div>
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "6px 20px", marginTop: 9, fontSize: 14, fontVariantNumeric: "tabular-nums" }}>
+      <span>{t(trophies ? "activityTrophies" : "achievements")} <strong>+{count}</strong></span>
+      {score !== undefined && <span>{t(points ? "points" : "xeniaGamerscore")} <strong>+{formatNativeSteamNumber(score)}</strong></span>}
+      {rarest !== undefined && <span>{t("activityRarest")} <strong>{formatNativeSteamPercent(rarest / 100)}</strong></span>}
+      {progress && <strong style={{ marginInlineStart: "auto" }}>{count > 0 && <>{unlocked - count} → </>}{unlocked} / {total}</strong>}
+    </div>
+    {progress && <div style={{ marginTop: 9, height: 7, borderRadius: 4, overflow: "hidden", background: "var(--ac-hero-track, #0b182a)" }}>
+      <div style={{ width: (100 * unlocked / total) + "%", height: "100%", background: "var(--ac-hero-fill, #68c9f3)", display: "flex", justifyContent: "flex-end" }}>
+        {count > 0 && <div style={{ width: (100 * count / unlocked) + "%", background: "#ffffff66" }} />}
+      </div>
+    </div>}
+    {count > 0 && <Focusable flow-children="left-right" tabIndex={-1} noFocusRing
+      style={{ display: "flex", overflowX: "auto", scrollbarWidth: "none", paddingBlock: 4, marginInline: -6 }}>
+      {earned.map(item => <ActivityAchievement key={item.nativeId} item={item} appId={appId} styles={styles} recap />)}
+    </Focusable>}
+  </section>;
+}
+
 export function DeckyNativeRetroAchievementsActivity({
-  items, appId, actorName, actorAvatarUrl, styles, source = "retroachievements",
+  items, appId, actorName, actorAvatarUrl, styles, summary, source = "retroachievements",
 }: {
+  readonly summary?: ShortcutSessionSummary | undefined;
   readonly source?: "retroachievements" | "xenia" | "rpcs3" | "shadps4" | "psn" | "xbox-network" | "gog";
   readonly items: readonly NativeRetroAchievementsActivityItem[];
   readonly appId: number;
@@ -240,6 +285,8 @@ export function DeckyNativeRetroAchievementsActivity({
   return (
     <section data-achievement-companion-ra-activity={source === "retroachievements" ? "true" : undefined}
       data-ac-native-local-activity={source === "retroachievements" ? undefined : source} style={{ boxSizing: "border-box", marginBottom: 16, minWidth: 0, paddingInline: 10, width: "100%" }}>
+      {summary && <SessionRecap summary={summary} appId={appId} styles={styles} points={source === "retroachievements"}
+        trophies={source === "psn" || source === "rpcs3" || source === "shadps4"} />}
       {days.slice(0, visibleDays).map((day) => (
         <ActivityDay key={day.dayKey} dayKey={day.dayKey} items={day.items} appId={appId} actorName={actorName} actorAvatarUrl={actorAvatarUrl} styles={styles} />
       ))}

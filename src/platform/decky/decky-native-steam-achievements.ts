@@ -2,7 +2,7 @@ import { canReadEmulatorRates, enrichLocalRates, resetEmulatorRates } from "./pr
 import { observeShortcutMedia } from "./decky-shortcut-media";
 import { NativeYourStuffArtwork, nativeAchievementArtworkCss, observeNativeAchievementArtwork } from "./decky-native-achievement-list-artwork";
 import { readLibraryOption } from "./decky-native-achievement-global-stats";
-import { type LibrarySettings } from "./decky-library-settings";
+import { openLibrarySettings, type LibrarySettings } from "./decky-library-settings";
 import { createShortcutPlaytime, type ShortcutPlaytime } from "./decky-shortcut-playtime";
 import { observeShortcutHome } from "./decky-shortcut-playtime-view";
 import { NativeLibraryProviderTab } from "./decky-native-library-provider-tab";
@@ -16,7 +16,7 @@ import { matchDeckyNetworkShortcut } from "./decky-network-shortcut-match";
 import { formatNativeSteamNumber, nativeSteamText } from "./native-localization";
 import { startDeckySteamAchievementToasts } from "./decky-steam-achievement-toast-runtime";
 import { routerHook } from "@decky/api";
-import { afterPatch, appDetailsClasses, beforePatch, callOriginal, createReactTreePatcher, findInReactTree, findModuleByExport, findModuleExport, Navigation, replacePatch, Tabs, type Patch } from "@decky/ui";
+import { afterPatch, appDetailsClasses, beforePatch, callOriginal, createReactTreePatcher, findInReactTree, findModuleByExport, findModuleExport, MenuItem, Navigation, replacePatch, Tabs, type Patch } from "@decky/ui";
 import { cloneElement, createElement, Fragment, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
 import { ACHIEVEMENT_CLIPS_AVAILABLE, type EmulatorToastConsole, type RetroAchievementsAchievementMode } from "@core/settings";
 import { DECKY_GAME_PAGE_ACHIEVEMENT_ROUTE_PATTERN } from "./decky-game-page-achievement-route";
@@ -71,7 +71,7 @@ import {
   withNativeSteamCommunitySection,
   withNativeSteamRecentActivitySection,
 } from "./decky-native-steam-achievement-contract";
-import { getNativeLocalActivityItems, getNativeRetroAchievementsActivityItems, hasNativeLocalActivityItems } from "./decky-native-retroachievements-activity-model";
+import { getNativeLocalActivityItems, getNativeRetroAchievementsActivityItems, hasNativeLocalActivityItems, shortcutSessionSummary, steamActivityActor } from "./decky-native-retroachievements-activity-model";
 import { DeckyNativeRetroAchievementsActivity, type NativeSteamActivityStyles } from "./decky-native-retroachievements-activity";
 import type { NativeSteamCommunitySectionPrimitives } from "./decky-native-retroachievements-community";
 import { DeckyRetroAchievementsCommunityResource } from "./decky-retroachievements-community-resource";
@@ -2995,8 +2995,13 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       ? getNativeRetroAchievementsActivityItems(projection?.achievements ?? [])
       : local === undefined ? []
         : getNativeLocalActivityItems(local.queryBase ?? local.model, local.querySubsets ?? [], localTrophyProviders[source].adapter);
-    if (items.length === 0) return undefined;
-    return createElement(DeckyNativeRetroAchievementsActivity, { appId: page.appId, items, source, styles: activityStyles });
+    const model = projection ? modelForProjection(projection) : local?.model;
+    const summary = model && shortcutSessionSummary(items, shortcutTime.lastSession(page.appId), model, source === "retroachievements");
+    if (items.length === 0 && !summary) return undefined;
+    return createElement(DeckyNativeRetroAchievementsActivity, {
+      appId: page.appId, items, source, styles: activityStyles, summary,
+      ...steamActivityActor(runtime.friendStore, currentSteamViewer()),
+    });
   }
 
   function renderShortcutCommunity(projection: NativeRetroAchievementsProjection | undefined): ReactElement | undefined {
@@ -3035,6 +3040,43 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       xenia: renderXeniaBladesToggle, gog: renderGogStyleToggle, "xbox-network": renderXboxNetworkStyleToggle,
     })[source];
     return { viewer, system, style, ...(ps ? { psnPlatform: ps } : {}), hidden: true, stats: !!localGlobalStatsSystem(appId, viewer, source, model) };
+  }
+
+  // Anchor to Steam's own Manage group. Other plugins can add, remove or
+  // reorder siblings without changing which menu we decorate.
+  let gearPatched = false;
+  function installLibraryGear() {
+    if (gearPatched || !MenuItem) return;
+    const menu = findNativeLibraryBinding(value => typeof value === "function"
+      && typeof value.prototype?.BuildManageSubmenu === "function"
+      && typeof value.prototype?.GetTargetApps === "function"
+      && typeof value.prototype?.GetCollectionManagementActions === "function") as { prototype: object } | undefined;
+    if (!menu) return;
+    interface AppMenu {
+      props: { overview?: { appid?: number }; bInGamepadUI?: boolean; omitPrimaryAction?: boolean; ownerWindow?: Window };
+    }
+    patches.push(afterPatch(menu.prototype, "BuildManageSubmenu", function (this: AppMenu, [apps], group) {
+      const props = this.props;
+      const appId = props.overview?.appid;
+      if (!group || group.key === "ac-system-menu" || !appId || !props.bInGamepadUI || !props.omitPrimaryAction || !Array.isArray(apps)
+          || apps.length !== 1 || apps[0]?.appid !== appId || !isCurrentLibraryRootPage(appId)) return group;
+      const owner = props.ownerWindow ?? window;
+      const viewer = currentSteamViewer();
+      if (!viewer || !readLibrarySettings(appId)) return group;
+      const origin = owner.document.querySelector<HTMLElement>(".gpfocus:not(.contextMenuItem)");
+      const select = () => {
+        // Steam dismisses the menu and restores its opener after onSelected.
+        owner.requestAnimationFrame(() => {
+          if (disposed || currentSteamViewer() !== viewer || !isCurrentLibraryRootPage(appId)) return;
+          const settings = readLibrarySettings(appId);
+          const target = origin?.isConnected ? origin : owner.document.querySelector<HTMLElement>(".gpfocus:not(.contextMenuItem), [data-ac-library-gear]");
+          if (settings) openLibrarySettings(settings, target);
+        });
+      };
+      return createElement(Fragment, { key: "ac-system-menu" }, group,
+        createElement(MenuItem, { key: "ac-system-settings", onSelected: select }, "Achievement Companion"));
+    }));
+    gearPatched = true;
   }
 
   function readGameInfoModel(appId: number): NativeGameInfoModel | undefined {
@@ -3279,6 +3321,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     installStorePatches();
     installPagePatch();
     installLibraryTabsPatch();
+    installLibraryGear();
     installYourStuffActions();
     installNativeRaPinning();
     scheduleGameInfoSync();
@@ -3341,6 +3384,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   installStorePatches();
   installPagePatch();
   installLibraryTabsPatch();
+  installLibraryGear();
   installYourStuffActions();
   installNativeRaPinning();
   installNativeOverlayPinning();
