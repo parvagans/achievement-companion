@@ -92,13 +92,55 @@ test("Steam unlock audio and completion audio persist independently of emulator 
   const defaults = normalizeAchievementCompanionSettings({});
   assert.equal(defaults.steamAchievementToastsEnabled, false);
   const changed = normalizeAchievementCompanionSettings({
-    steamAchievementToastsEnabled: true,
+    steamAchievementToastsEnabled: true, steamToastBackdrop: true,
     steamAchievementToast: { sound: "custom", customSoundName: "unlock.wav", completionSound: "custom", completionSoundName: "complete.ogg",
       size: "large", position: "top-right", style: "rpcs3" },
   });
   assert.equal(changed.steamAchievementToastsEnabled, true);
+  assert.equal(defaults.steamToastBackdrop, false);
+  assert.equal(parseAchievementCompanionSettings(serializeAchievementCompanionSettings(changed)).steamToastBackdrop, true);
   assert.deepEqual(parseAchievementCompanionSettings(serializeAchievementCompanionSettings(changed)).steamAchievementToast, changed.steamAchievementToast);
   assert.equal(changed.steamAchievementToast.customSoundName, "unlock.wav");
   assert.equal(changed.steamAchievementToast.completionSoundName, "complete.ogg");
   assert.deepEqual(changed.emulatorToastByConsole, defaults.emulatorToastByConsole);
+});
+
+test("custom Steam notifications restore only settings AC changed, even across a reload", async () => {
+  for (const toast of [false, true]) for (const sound of [false, true]) {
+    const clientSettings = { achievement_notification_toast: toast, achievement_notification_sound: sound };
+    const writes: boolean[] = [];
+    const runtime = { settingsStore: { clientSettings, GetClientSetting(key: keyof typeof clientSettings) {
+      return [clientSettings[key], (value: boolean) => { writes.push(value); clientSettings[key] = value; }];
+    } } };
+    let saved = { steamAchievementToastsEnabled: false, restoreSteamToast: false, restoreSteamSound: false };
+    const load = async () => (await components("decky-steam-achievement-toast-runtime.ts",
+      ["readSteamToggle", "changingSteamToasts", "changeSteamToasts"], {
+        readDeckySettings: () => saved, saveDeckySettings: (next: typeof saved) => { saved = next; return true; },
+      })).changeSteamToasts;
+    assert.equal(await (await load())(true, runtime), true);
+    assert.deepEqual(Object.values(clientSettings), [false, false]);
+    assert.deepEqual([saved.restoreSteamToast, saved.restoreSteamSound], [toast, sound]);
+    assert.equal(await (await load())(false, runtime), true);
+    assert.deepEqual(Object.values(clientSettings), [toast, sound]);
+    assert.equal(writes.length, (Number(toast) + Number(sound)) * 2);
+    assert.equal(await (await load())(true, runtime), true);
+    clientSettings.achievement_notification_sound = true;
+    assert.equal(await (await load())(false, runtime), true);
+    assert.deepEqual(Object.values(clientSettings), [toast, true]);
+  }
+});
+
+test("failed persistence leaves Steam alone and old clients keep manual setup", async () => {
+  let save = false;
+  let writes = 0;
+  const { changeSteamToasts } = await components("decky-steam-achievement-toast-runtime.ts",
+    ["readSteamToggle", "changingSteamToasts", "changeSteamToasts"], {
+      readDeckySettings: () => ({ steamAchievementToastsEnabled: false }), saveDeckySettings: () => save,
+    });
+  assert.equal(await changeSteamToasts(true, { settingsStore: {
+    clientSettings: { achievement_notification_toast: true }, GetClientSetting: () => [true, () => writes++],
+  } }), false);
+  assert.equal(writes, 0);
+  save = true;
+  assert.equal(await changeSteamToasts(true, {}), true);
 });

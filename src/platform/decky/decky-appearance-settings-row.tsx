@@ -19,7 +19,8 @@ export function DeckyAppearanceSettingsRow({ children, native = false, hint, wid
   readonly wideControl?: boolean;
 }): JSX.Element {
   const hintId = useId();
-  return <div data-ac-appearance-row={native ? undefined : true} data-ac-appearance-wide-control={wideControl ? "" : undefined}
+  return <div data-ac-native-setting={native ? "" : undefined}
+    data-ac-appearance-row={native ? undefined : true} data-ac-appearance-wide-control={wideControl ? "" : undefined}
     data-ac-game-page-badge-dropdown={native ? undefined : "true"}
     {...(hint === undefined ? {} : { role: "group", "aria-describedby": hintId })}>
     {children}

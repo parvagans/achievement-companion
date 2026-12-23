@@ -1,3 +1,4 @@
+import { canReadEmulatorRates, subscribeEmulatorAccounts } from "./providers/emulator-rarity";
 import { moveLibraryFocus } from "./decky-library-focus";
 import { Focusable, GamepadButton, ToggleField, type GamepadEvent } from "@decky/ui";
 import { useLayoutEffect, useRef, useSyncExternalStore, type ReactElement } from "react";
@@ -22,21 +23,26 @@ function useValue(read: () => boolean) {
   return useSyncExternalStore(subscribeNativeGlobalStatsPreference, read);
 }
 
-export function NativeSystemFields({ viewer, system, stats, hidden, style }: LibrarySettings) {
+export function SteamMetadataField({ viewer }: { viewer: string }) {
+  const enabled = useValue(() => readLibraryOption(viewer, "metadata"));
+  return <ToggleField label={t("librarySteamMetadata")} description={t("librarySteamMetadataHelp")}
+    checked={enabled} highlightOnFocus onChange={value => writeLibraryOption(viewer, "metadata", value)} />;
+}
+
+export function NativeSystemFields({ viewer, system, stats, hidden, style, showMetadata = true }: LibrarySettings & { showMetadata?: boolean }) {
+  const connected = useSyncExternalStore(subscribeEmulatorAccounts, () => canReadEmulatorRates(viewer, system));
   const global = useValue(() => readNativeGlobalStatsPreference(viewer, system));
   const pin = useValue(() => readPinEditorPreference(viewer, system) ?? false);
   const reveal = useValue(() => readLibraryOption(viewer, "hidden:" + system));
-  const metadata = useValue(() => readLibraryOption(viewer, "metadata"));
   return <div data-ac-library-settings="">
     {style?.((label, value, onChange) => <ToggleField label={label} checked={value} onChange={onChange} />)}
-    {stats && <ToggleField label={t("showGlobalStats")} checked={global}
+    {showMetadata && system === "steam" && <SteamMetadataField viewer={viewer} />}
+    {stats && connected && <ToggleField label={t("showGlobalStats")} description={t("settingsGlobalHelp")} checked={global}
       onChange={value => writeNativeGlobalStatsPreference(viewer, system, value)} />}
-    <ToggleField label={t("libraryPins")} checked={pin}
+    <ToggleField label={t("libraryPins")} description={t("settingsPinsHelp")} checked={pin}
       onChange={value => writePinEditorPreference(viewer, system, value)} />
-    {hidden && <ToggleField label={t("libraryHidden")} checked={reveal}
+    {hidden && <ToggleField label={t("libraryHidden")} description={t("settingsHiddenHelp")} checked={reveal}
       onChange={value => writeLibraryOption(viewer, "hidden:" + system, value)} />}
-    {system === "steam" && <ToggleField label={t("librarySteamMetadata")} checked={metadata}
-      onChange={value => writeLibraryOption(viewer, "metadata", value)} />}
   </div>;
 }
 

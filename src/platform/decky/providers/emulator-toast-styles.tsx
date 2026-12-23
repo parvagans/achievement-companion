@@ -100,7 +100,29 @@ const xeniaCss = `
 `;
 
 const rpcs3Popup = ".DeckyGamepadUIPopupToast.ac-rpcs3-trophy-toast";
+// Decky supplies clipping wrappers around both text slots. Size the wrappers
+// as well as the text, even when a game has no trophy artwork.
+function trophyCopy(popup: string, copy: string) {
+  return `
+    ${popup} { height: auto; max-height: none; }
+    ${popup} > :has(> img) { margin: 0; width: 44px; height: 44px; grid-column: 1; grid-row: 1; }
+    ${popup} .${copy} {
+      grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: stretch;
+      justify-content: center; gap: 2px; margin: 0; width: 100%; max-width: none; height: auto;
+    }
+    ${popup} .${copy} > * > * {
+      white-space: normal !important; width: 100%; overflow: visible;
+      height: auto !important; max-height: none !important;
+    }
+    ${popup} .${copy} > * {
+      display: block; min-width: 0; width: 100%; max-width: none; height: auto; max-height: none;
+      margin: 0; padding: 0; white-space: normal; overflow: visible; text-align: start;
+      font-size: 13px; line-height: 16px; overflow-wrap: anywhere;
+    }
+  `;
+}
 const rpcs3Css = `
+  ${trophyCopy(rpcs3Popup, "ac-rpcs3-trophy-copy")}
   ${rpcs3Popup} {
     pointer-events: none;
     box-sizing: border-box;
@@ -126,8 +148,8 @@ const rpcs3Css = `
     min-width: 0;
   }
   ${rpcs3Popup} .ac-rpcs3-trophy-name > span {
-    min-width: 0;
-    white-space: nowrap;
+    min-width: 0; flex: 1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    white-space: normal;
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -149,6 +171,7 @@ const rpcs3Css = `
 
 const shadps4Popup = ".DeckyGamepadUIPopupToast.ac-shadps4-trophy-toast";
 const shadps4Css = `
+  ${trophyCopy(shadps4Popup, "ac-shadps4-trophy-copy")}
   ${shadps4Popup} {
     pointer-events: none;
     box-sizing: border-box;
@@ -172,10 +195,14 @@ const shadps4Css = `
     display: block; width: 44px; height: 44px; object-fit: contain; background: #080c12;
   }
   ${shadps4Popup} .ac-shadps4-trophy-title {
+    white-space: normal !important; overflow-wrap: anywhere;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   }
   ${shadps4Popup} .ac-shadps4-trophy-caption {
     display: flex; align-items: center; gap: 6px; color: #c2cddd;
+  }
+  ${shadps4Popup} .ac-shadps4-trophy-caption > span {
+    flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere;
   }
   ${shadps4Popup} .ac-shadps4-trophy-grade { width: 15px; height: 15px; flex-shrink: 0; }
   @keyframes ac-shadps4-trophy-in {
@@ -206,6 +233,7 @@ const pcsx2Css = `
   ${pcsx2Popup} .ac-pcsx2-mark { display: block; width: 44px; filter: drop-shadow(0 0 3px #5675ff); }
   ${pcsx2Popup} .ac-pcsx2-copy { color: inherit; min-width: 0; padding: 0; }
   ${pcsx2Popup} .ac-pcsx2-title {
+    white-space: normal; overflow-wrap: anywhere;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   }
   ${pcsx2Popup} .ac-pcsx2-grade { width: 15px; height: 15px; flex-shrink: 0; }
@@ -218,7 +246,14 @@ const pcsx2Css = `
   @media (prefers-reduced-motion: reduce) { ${pcsx2Popup} { animation: none; } }
 `;
 
+export function toastHeading(heading: string, rate: number | undefined, special: boolean, trophy = false) {
+  if (special || rate === undefined || !Number.isFinite(rate) || rate < 0 || rate > 100) return heading;
+  const label = rate < 10 ? t(trophy ? "toastRareTrophy" : "toastRareAchievement") : heading;
+  return label + " · " + formatNativeSteamPercent(rate / 100);
+}
+
 interface ToastContent {
+  readonly globalRate?: number | undefined;
   readonly title: string;
   readonly art?: string | undefined;
   readonly grade?: NativeTrophyGrade | "unknown" | undefined;
@@ -253,7 +288,7 @@ export async function showEmulatorConsoleToast(
     const artwork = source === "xenia" ? {} : source === "pcsx2" ? logo("ac-pcsx2-art", "ac-pcsx2-mark")
       : logo(source === "rpcs3" ? "ac-rpcs3-trophy-art" : "ac-shadps4-trophy-art");
     return toaster.toast({ ...common, ...artwork,
-      title: heading, body: score === undefined ? unlock.title : `${score} · ${unlock.title}`,
+      title: toastHeading(heading, unlock.globalRate, special, !!grade), body: score === undefined ? unlock.title : `${score} · ${unlock.title}`,
       ...(grade === undefined ? {} : { subtext: grade.alt }), playSound: true,
     });
   }
@@ -280,11 +315,15 @@ export async function showConsoleStyleAchievementToast(
   const headingProps = { layout: getEmulatorToastLayout(style, preferences, source), play };
   const options = { ...common, expiration: duration + emulatorToastGapMs,
     ...emulatorToastSoundOptions(sound), showNewIndicator: false };
+  const rare = !special && unlock.globalRate !== undefined && unlock.globalRate >= 0 && unlock.globalRate < 10;
+  heading = toastHeading(heading, unlock.globalRate, special, source === "rpcs3" || source === "shadps4");
   const popupClass = (name: string) => special ? `${name} ac-emulator-completion-toast` : name;
   const popupCss = (popup: string, css: string) => special ? `${css}\n${popup}.ac-emulator-completion-toast {
     border-color: #e6ecfa;
     box-shadow: inset 0 1px 3px #ffffff42, 0 0 12px #9caee94d;
-  }` : css;
+  }` : rare ? `${css}
+    ${popup} { border-color: #ffce68; box-shadow: inset 0 0 12px #ffc64242, 0 0 8px #f7bb514d; }
+  ` : css;
   const points = unlock.points === undefined ? undefined : t("emulatorToastPoints", { points: unlock.points });
   const raMode = unlock.raMode === undefined ? undefined
     : t(unlock.raMode === "hardcore" ? "emulatorToastHardcore" : "emulatorToastSoftcore");

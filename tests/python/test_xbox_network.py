@@ -80,6 +80,17 @@ class XboxNetworkTests(unittest.TestCase):
     self.assertEqual(self.handle("status"), {"status": "disconnected"})
     self.assertEqual(self.handle("status", self.other_viewer), response)
 
+  def test_emulator_rates_include_unearned_rows_but_never_other_titles_or_account_progress(self):
+    self.connect()
+    def request(url, **kwargs):
+      self.assertEqual(urlsplit(url).path, f"/v2/achievements/player/{self.account}/title/1480657151")
+      row = {"id": 4, "titleId": 1480657151, "unlocked": False, "rarity": {"currentPercentage": 22.91}}
+      return {"achievements": [row, {**row, "id": 5, "titleId": 2}, {**row, "id": 6, "rarity": {}},
+                               {**row, "id": 7, "isRevoked": True}, {**row, "id": 8, "rarity": {"currentPercentage": False}}]}
+    self.service._http = request
+    result = self.handle("achievements", account=self.account, titleId="1480657151", legacy=True, ratesOnly=True)
+    self.assertEqual(result["data"]["achievements"], [{"id": "4", "rarityPercent": 22.91}])
+
   def test_invalid_key_leaves_existing_account_and_is_never_logged(self):
     self.connect()
     response = self.handle("connect", apiKey="invalid\r\nheader")

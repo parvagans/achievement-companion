@@ -186,6 +186,12 @@ def _progress(progression: dict) -> dict | None:
   return None
 
 
+def _rarity_percent(row: dict) -> int | float | None:
+  rarity = row.get("rarity")
+  rate = rarity.get("currentPercentage") if isinstance(rarity, dict) else None
+  return rate if type(rate) in (int, float) and 0 <= rate <= 100 else None
+
+
 def _achievement(row: dict, title_id: str, legacy: bool) -> dict | None:
   achievement_id = _id(row.get("id"), allow_zero=True)
   if not achievement_id or row.get("isRevoked") is True:
@@ -220,9 +226,8 @@ def _achievement(row: dict, title_id: str, legacy: bool) -> dict | None:
     artwork = next((url for asset in media if isinstance(asset, dict)
                     and (url := _url(asset.get("url")))), None) if isinstance(media, list) else None
     unlocked_at = _date(progression.get("timeUnlocked"))
-  rarity = row.get("rarity")
-  rate = rarity.get("currentPercentage") if isinstance(rarity, dict) else None
-  if type(rate) in (int, float) and 0 <= rate <= 100:
+  rate = _rarity_percent(row)
+  if rate is not None:
     item["rarityPercent"] = rate
   if gamerscore is not None:
     item["gamerscore"] = gamerscore
@@ -398,7 +403,20 @@ class XboxNetwork:
       legacy = payload.get("legacy", False)
       if not title_id or type(legacy) is not bool:
         return {"status": "invalid-request"}
-      achievements = self._achievements(request, account, title_id, legacy)
+      if legacy and payload.get("ratesOnly") is True:
+        # The x360 profile route can omit every unearned achievement.
+        # Use the complete title list only for rates, never for local progress.
+        route = f"/achievements/player/{account}/title/{title_id}"
+        achievements = []
+        for row in self._pages(request, route, "achievements", _MAX_ACHIEVEMENTS):
+          if _id(row.get("titleId")) != title_id or row.get("isRevoked") is True:
+            continue
+          key = _id(row.get("id"), allow_zero=True)
+          rate = _rarity_percent(row)
+          if key and rate is not None:
+            achievements.append({"id": key, "rarityPercent": rate})
+      else:
+        achievements = self._achievements(request, account, title_id, legacy)
       with self._lock(viewer):
         self._active(viewer, account, connection)
       return {"status": "ok", "data": {"achievements": achievements}}

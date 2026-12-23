@@ -68,13 +68,17 @@ test("Quick Access shows toast and language settings in separate native popup ta
     useLayoutEffect: () => undefined, useRef: () => ({ current: null }),
     useState: (initial: string) => [active ?? initial, (id: string) => { active = id; }],
     DeckyModalTabs: "modal-tabs", DeckyModalScroll: "modal-scroll", PanelSection: "section",
+    readDeckySteamShortcutViewer: () => "viewer", PanelSectionRow: "row", SteamMetadataField: "steam-metadata",
     SystemSettings: "system-settings", StyleField: "style-field", gamePageStyles: "page", achievementStyles: "achievements", matchGamePage: "match",
     ThemeDropdown: "theme", NativeAchievementLayoutDropdown: "achievement-layout-dropdown", DeckyResetAppearanceButton: "reset",
     GamePageBadgeSettingsFields: "badge", DeckyNotificationSettings: "toast-settings", DeckyDiagnosticsSettings: "diagnostics-settings",
     NativeSteamLanguageDropdown: "language-dropdown", DeckyUpdateSettingsPanel: "updates",
     ACHIEVEMENT_CLIPS_AVAILABLE: false,
   });
-  const [tabs, theme] = PluginSettingsModalContent().props.children;
+  const [tabs, theme, style] = PluginSettingsModalContent().props.children;
+  assert.match(style.props.children, /\[data-ac-native-setting\].*combobox/u);
+  assert.doesNotMatch(style.props.children, /\.Focusable/u);
+  assert.match(style.props.children, /min\(42%, 13rem\)/u);
   assert.equal(tabs.props.active, "theme");
   assert.equal(tabs.props.scrollable, undefined);
   assert.deepEqual(tabs.props.tabs.map(({ label }: { label: string }) => label), ["Theme", "Game Badge", "Notifications", "Language", "Updates", "Diagnostics"]);
@@ -84,11 +88,13 @@ test("Quick Access shows toast and language settings in separate native popup ta
   assert.equal(updates.key, "updates");
 
   const rows = () => PluginSettingsModalContent().props.children[1].props.children.props.children.filter(Boolean);
+  const metadata = rows()[0].props.children[2].props.children;
+  assert.equal(metadata.type, "steam-metadata");
+  assert.equal(metadata.props.viewer, "viewer");
   tabs.props.onFocusTab("notifications");
-  const [toast] = rows();
-  assert.equal(rows().length, 1);
-  assert.equal(toast.props.children[0].type, "toast-settings");
-  assert.equal(toast.props.children[0].props.settings, settings);
+  const toast = PluginSettingsModalContent().props.children[1];
+  assert.equal(toast.type, "toast-settings");
+  assert.equal(toast.props.settings, settings);
   tabs.props.onSelect("language");
   const [language] = rows();
   assert.equal(rows().length, 1);
@@ -123,16 +129,19 @@ test("notification settings open on Steam and switch to the existing native emul
   let section = "steam";
   const { DeckyNotificationSettings } = await components("decky-plugin-settings-modal.tsx", ["DeckyNotificationSettings"], {
     createElement, Fragment, t: nativeSteamText, useState: () => [section, (value: string) => { section = value; }],
+    DeckyModalScroll: "scroll", PanelSection: "section", ACHIEVEMENT_CLIPS_AVAILABLE: false,
     DeckyModalTabs: "modal-tabs", DeckySteamAchievementToastSettings: "steam-settings", DeckyEmulatorToastSettings: "emulator-settings",
   });
   const [steamTab, steam] = DeckyNotificationSettings({ settings }).props.children;
   assert.deepEqual(steamTab.props.tabs.map(({ label }: { label: string }) => label), ["Steam", "Emulators"]);
-  assert.equal(steam.type, "steam-settings");
-  steamTab.props.onSelect("emulators");
+  assert.equal(steam.key, "steam");
+  assert.equal(steam.props.children.type, "steam-settings");
+  steamTab.props.onFocusTab("emulators");
   const [emulatorTab, emulator] = DeckyNotificationSettings({ settings }).props.children;
   assert.equal(emulatorTab.props.active, "emulators");
-  assert.equal(emulator.type, "emulator-settings");
-  assert.equal(emulator.props.native, true);
+  assert.equal(emulator.key, "emulators");
+  assert.equal(emulator.props.children.props.children[0].type, "emulator-settings");
+  assert.equal(emulator.props.children.props.children[0].props.native, true);
 });
 
 test("toast dropdowns use the same wide inline control with full localized option names", async () => {
@@ -152,6 +161,8 @@ test("toast dropdowns use the same wide inline control with full localized optio
       for (const option of Object.keys(soundOptions) as (keyof typeof soundOptions)[]) {
         const { props } = render(native, "emulatorToastCompletionSound", option);
         const dropdown = props.children.props;
+        assert.equal(native ? dropdown.description : props.hint, nativeSteamText("toastCompletionHelp", undefined, locale));
+        assert.equal(native ? props.hint : dropdown.description, undefined);
         const fullLabel = dropdown.rgOptions.find(({ data }: { data: string }) => data === option).label;
         const value = dropdown.renderButtonValue(fullLabel);
         assert.equal(props.wideControl, true);

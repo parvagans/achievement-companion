@@ -1,4 +1,4 @@
-import { NativeSystemFields } from "./decky-library-settings";
+import { NativeSystemFields, SteamMetadataField } from "./decky-library-settings";
 import { librarySystems } from "./decky-library-systems";
 import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
 import { achievementStyles, gamePageStyles, matchGamePage } from "./decky-native-console-style-preference";
@@ -166,14 +166,14 @@ function SystemSettings() {
   return <>
     {viewer && selected && <>
     <DeckyAppearanceSettingsRow native>
-      <DropdownItem label={t("librarySettings")} menuLabel={t("system")} indentLevel={NATIVE_QAM_FIELD_INDENT}
+      <DropdownItem label={t("librarySettings")} description={t("settingsSystemHelp")} menuLabel={t("system")} indentLevel={NATIVE_QAM_FIELD_INDENT}
         layout="inline" childrenContainerWidth="max" selectedOption={key} onMenuWillOpen={guard}
         rgOptions={librarySystems.map(({ system, label }) => ({ data: system, label }))}
         onChange={({ data }) => setKey(data)} />
     </DeckyAppearanceSettingsRow>
-    <NativeSystemFields key={key} viewer={viewer} {...selected} style={undefined} />
+    <NativeSystemFields key={key} viewer={viewer} {...selected} style={undefined} showMetadata={false} />
     </>}
-    <h3 style={{ margin: "16px 0 8px" }}>{t("qamAchievementStyles")}</h3>
+    <h3 style={{ margin: "16px 0 8px" }}>{t("styleBySystem")}</h3>
     {Array.from(styles, ([render, id]) => <PanelSectionRow key={id}>
       {render((label, checked, onChange) => <ToggleField label={label} checked={checked} disabled={!enabled}
         highlightOnFocus indentLevel={NATIVE_QAM_FIELD_INDENT} onChange={onChange} />)}
@@ -181,14 +181,15 @@ function SystemSettings() {
   </>;
 }
 
-function StyleField({ label, preference }: { label: string; preference: typeof gamePageStyles }): JSX.Element {
+function StyleField({ label, description, preference }: { label: string; description: string; preference: typeof gamePageStyles }): JSX.Element {
   const checked = useSyncExternalStore(preference.subscribe, preference.read, preference.read);
-  return <PanelSectionRow><ToggleField label={label} checked={checked} highlightOnFocus
+  return <PanelSectionRow><ToggleField label={label} description={description} checked={checked} highlightOnFocus
     indentLevel={NATIVE_QAM_FIELD_INDENT} onChange={preference.set} /></PanelSectionRow>;
 }
 
 function PluginSettingsModalContent({ initialSection = "theme" }: { readonly initialSection?: PluginSettingsSection } = {}): JSX.Element {
   const settings = useDeckySettings();
+  const viewer = readDeckySteamShortcutViewer();
   const [section, setSection] = useState<PluginSettingsSection>(initialSection);
   const initialTab = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => initialTab.current?.classList.contains("gpfocus")
@@ -197,29 +198,49 @@ function PluginSettingsModalContent({ initialSection = "theme" }: { readonly ini
     <DeckyModalTabs label={t("qamPluginSettings")} active={section} onSelect={setSection} onFocusTab={setSection}
       setButton={(id, button) => { if (id === initialSection) initialTab.current = button; }}
       tabs={pluginSettingsTabs.map(({ id, text }) => ({ id, label: t(text) }))} />
+    {section === "notifications" ? <DeckyNotificationSettings settings={settings} /> :
     <DeckyModalScroll key={section} kind="plugin-settings">
       <PanelSection>
         {section === "theme" && <>
           <ThemeDropdown selectedTheme={settings.theme} native />
           <NativeAchievementLayoutDropdown value={settings.nativeAchievementLayout} />
-          <StyleField label={t("qamGamePageStyles")} preference={gamePageStyles} />
-          <StyleField label={t("qamAchievementStyles")} preference={achievementStyles} />
-          <StyleField label={t("qamMatchGamePage")} preference={matchGamePage} />
+          {viewer && <PanelSectionRow><SteamMetadataField viewer={viewer} /></PanelSectionRow>}
+          <StyleField label={t("qamGamePageStyles")} description={t("settingsGameStylesHelp")} preference={gamePageStyles} />
+          <StyleField label={t("qamAchievementStyles")} description={t("settingsAchievementStylesHelp")} preference={achievementStyles} />
+          <StyleField label={t("qamMatchGamePage")} description={t("settingsMatchHelp")} preference={matchGamePage} />
           <DeckyResetAppearanceButton compact native onReset={() => {
             for (const pref of [gamePageStyles, achievementStyles, matchGamePage]) pref.set(true);
           }} />
           <SystemSettings />
         </>}
         {section === "badge" && <GamePageBadgeSettingsFields settings={settings} native />}
-        {section === "notifications" && <>
-          <DeckyNotificationSettings settings={settings} />
-          {ACHIEVEMENT_CLIPS_AVAILABLE && <DeckyAchievementClipSettings preferences={settings.achievementClips} native />}
-        </>}
         {section === "language" && <NativeSteamLanguageDropdown value={settings.nativeSteamLanguage} native />}
         {section === "updates" && <DeckyUpdateSettingsPanel compact native />}
         {section === "diagnostics" && <DeckyDiagnosticsSettings />}
       </PanelSection>
-    </DeckyModalScroll>
+    </DeckyModalScroll>}
+    <style>{`
+      /* Steam moves its Focusable class between the field and the button. */
+      [data-ac-modal-scroll="plugin-settings"] [data-ac-native-setting] > :has([role="combobox"]) > :nth-child(2) {
+        flex: 0 0 min(42%, 13rem) !important;
+        min-width: 0;
+        margin-inline-start: auto;
+      }
+      [data-ac-modal-scroll="plugin-settings"] [data-ac-native-setting] > :has([role="combobox"]) > :first-child {
+        min-width: 0;
+        flex: 1 1 0;
+        overflow-wrap: anywhere;
+      }
+      [data-ac-modal-scroll="plugin-settings"] [role="combobox"] {
+        width: 100%; max-width: 100%; height: auto; min-height: 2.5rem;
+      }
+      [data-ac-modal-scroll="plugin-settings"] .DialogDropDown_CurrentDisplay {
+        white-space: normal; line-height: 1.2; overflow-wrap: anywhere;
+      }
+      [data-ac-modal-scroll="plugin-settings"] [role="combobox"] .ac-appearance-value {
+        overflow-wrap: anywhere !important;
+      }
+    `}</style>
   </>;
 }
 
@@ -237,11 +258,16 @@ export function openDeckyPluginSettingsModal({ initialSection, onClose }: {
 function DeckyNotificationSettings({ settings }: { readonly settings: AchievementCompanionSettings }): JSX.Element {
   const [source, setSource] = useState<"steam" | "emulators">("steam");
   return <>
-    <DeckyModalTabs label={t("qamNotificationsTab")} active={source} onSelect={setSource} tabs={[
+    <DeckyModalTabs label={t("qamNotificationsTab")} active={source} onSelect={setSource} onFocusTab={setSource} tabs={[
       { id: "steam", label: t("steamToastSource") }, { id: "emulators", label: t("steamToastEmulatorTab") },
     ]} />
-    {source === "steam" ? <DeckySteamAchievementToastSettings settings={settings} />
-      : <DeckyEmulatorToastSettings settings={settings} native />}
+    <DeckyModalScroll key={source} kind="plugin-settings">
+      {source === "steam" ? <DeckySteamAchievementToastSettings settings={settings} />
+        : <PanelSection>
+          <DeckyEmulatorToastSettings settings={settings} native />
+          {ACHIEVEMENT_CLIPS_AVAILABLE && <DeckyAchievementClipSettings preferences={settings.achievementClips} native />}
+        </PanelSection>}
+    </DeckyModalScroll>
   </>;
 }
 
@@ -253,7 +279,7 @@ function NativeAchievementLayoutDropdown({ value }: { readonly value: NativeAchi
   const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
   const label = t("nativeAchievementLayout");
   return <DeckyAppearanceSettingsRow native>
-    <DropdownItem label={label} menuLabel={label} indentLevel={NATIVE_QAM_FIELD_INDENT}
+    <DropdownItem label={label} description={t("settingsLayoutHelp")} menuLabel={label} indentLevel={NATIVE_QAM_FIELD_INDENT}
       layout="inline" childrenContainerWidth="max" selectedOption={value} onMenuWillOpen={openGuardedMenu}
       rgOptions={NATIVE_ACHIEVEMENT_LAYOUT_OPTIONS.map(data => ({ data, label: t(nativeAchievementLayoutLabels[data]) }))}
       onChange={({ data }) => {
@@ -278,13 +304,13 @@ function NativeSteamLanguageDropdown({ value, native = false }: {
   readonly native?: boolean;
 }): JSX.Element {
   const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
-  return <DeckyAppearanceSettingsRow native={native} hint={t("qamLanguageHelp")}>
+  return <DeckyAppearanceSettingsRow native={native} hint={native ? undefined : t("qamLanguageHelp")}>
     <DropdownItem
       {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
       layout="inline"
       bottomSeparator={native ? "standard" : "none"}
       childrenContainerWidth="max"
-      label={t("qamLanguage")}
+      label={t("qamLanguage")} {...(native ? { description: t("qamLanguageHelp") } : {})}
       selectedOption={value}
       menuLabel={t("qamLanguage")}
       onMenuWillOpen={openGuardedMenu}
@@ -334,6 +360,7 @@ function GamePageBadgeStyleDropdown({
       <DropdownItem
         {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
         layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
+        {...(native ? { description: t("settingsBadgeStyleHelp") } : {})}
         label={native ? t("qamBadgeStyle") : <span style={getGamePageBadgeLabelStyle(disabled)}>{t("qamBadgeStyle")}</span>}
         disabled={disabled}
         menuLabel={t("qamBadgeStyleMenu")}
@@ -365,6 +392,7 @@ function GamePageBadgeSizeDropdown({
       <DropdownItem
         {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
         layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
+        {...(native ? { description: t("settingsBadgeSizeHelp") } : {})}
         label={native ? t("qamBadgeSize") : <span style={getGamePageBadgeLabelStyle(disabled)}>{t("qamBadgeSize")}</span>}
         disabled={disabled}
         menuLabel={t("qamBadgeSizeMenu")}
@@ -389,6 +417,7 @@ function ThemeDropdown({ selectedTheme, native = false, onThemeSaved }: {
     <DeckyAppearanceSettingsRow native={native}><DropdownItem
       {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
       layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
+      {...(native ? { description: t("settingsThemeHelp") } : {})}
       label={native ? t("qamTheme") : <span style={getGamePageBadgeLabelStyle()}>{t("qamTheme")}</span>}
       menuLabel={t("qamThemeMenu")}
       onMenuWillOpen={openGuardedMenu}
@@ -432,6 +461,7 @@ function GamePageBadgePositionDropdown({
       <DropdownItem
         {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : { renderButtonValue: renderAppearanceDropdownValue })}
         layout="inline" bottomSeparator={native ? "standard" : "none"} childrenContainerWidth="max"
+        {...(native ? { description: t("settingsBadgePositionHelp") } : {})}
         label={native ? t("qamBadgePosition") : <span style={getGamePageBadgeLabelStyle(disabled)}>{t("qamBadgePosition")}</span>}
         disabled={disabled}
         menuLabel={t("qamBadgePositionMenu")}

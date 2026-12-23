@@ -1,3 +1,4 @@
+import { globalPercentage } from "../../decky-native-steam-achievement-conversion";
 import type { EmulatorToastMode } from "@core/settings";
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
 import type { NativeRetroAchievementsProjection } from "../../decky-native-retroachievements-projection";
@@ -46,6 +47,7 @@ export function startPcsx2AchievementToasts(
         ? badge : undefined;
       return showEmulatorConsoleToast("pcsx2", {
         title: achievement?.title || unlock.title, art, points: achievement?.points,
+        globalRate: achievement && globalPercentage(achievement, unlock.mode, game.totalPlayers),
         raMode: completed && game.mode === "both" ? undefined : unlock.mode, completed,
       }, isCurrent, mode);
     },

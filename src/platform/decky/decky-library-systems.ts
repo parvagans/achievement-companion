@@ -38,9 +38,9 @@ export const librarySystems = [
   entry("xbox-network:xbox-one", "Xbox Network · One", renderXboxNetworkStyleToggle),
   entry("xbox-network:xbox-series", "Xbox Network · Series X|S", renderXboxNetworkStyleToggle),
   entry("xbox-network:pc", "Xbox Network · PC", renderXboxNetworkStyleToggle),
-  entry("rpcs3", "RPCS3", renderRpcs3StyleToggle, false),
-  entry("shadps4", "shadPS4", renderShadPs4StyleToggle, false),
-  entry("xenia", "Xenia", renderXeniaBladesToggle, false),
+  entry("rpcs3", "RPCS3", renderRpcs3StyleToggle),
+  entry("shadps4", "shadPS4", renderShadPs4StyleToggle),
+  entry("xenia", "Xenia", renderXeniaBladesToggle),
   ...[
     retro("1", "Genesis / Mega Drive", renderGenesisStyleToggle),
     retro("2", "Nintendo 64", renderN64StyleToggle),
