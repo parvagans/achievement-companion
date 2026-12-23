@@ -146,7 +146,7 @@ export function GogHeroContent({ host, layout, hardware, model, steamDetails }: 
       earned: nAchieved, total: nTotal, label: t("achievementProgress", { earned: nAchieved, total: nTotal }, locale),
       percent: formatNativeSteamPercent(nTotal > 0 ? nAchieved / nTotal : 0, locale),
     }}
-    metadata={steamDetails?.totalMinutes !== undefined && <NativeAchievementHeroPlaytime {...steamDetails} />}
+    metadata={(steamDetails?.shortcutClock || steamDetails?.totalMinutes !== undefined) && <NativeAchievementHeroPlaytime {...steamDetails} />}
     metrics={null} rare={rare} latest={latestCard} />;
 }
 

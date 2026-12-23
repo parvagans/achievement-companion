@@ -191,7 +191,7 @@ export function XboxNetworkHeroContent({ host, layout, hardware, projection, ste
       earned: nAchieved, total: nTotal, label: t("achievementProgress", { earned: nAchieved, total: nTotal }, locale),
       percent: formatNativeSteamPercent(nTotal > 0 ? nAchieved / nTotal : 0, locale),
     }}
-    metadata={steamDetails?.totalMinutes !== undefined && <NativeAchievementHeroPlaytime {...steamDetails} />}
+    metadata={(steamDetails?.shortcutClock || steamDetails?.totalMinutes !== undefined) && <NativeAchievementHeroPlaytime {...steamDetails} />}
     rare={rare} latest={latestCard}
     metrics={gamerscore !== undefined && <div data-ac-xbox-network-hero-score=""
       data-complete={nTotal > 0 && nAchieved === nTotal || undefined}>
