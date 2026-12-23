@@ -1,3 +1,10 @@
+import { xboxNetworkPagePreference } from "./providers/xbox-network/achievements-style";
+import { gogPagePreference } from "./providers/gog/achievements-style";
+import { steamPagePreference } from "./decky-native-steam-achievement-theme";
+import { ps1AchievementStylePreference, isNativePs1AchievementPlatform } from "./decky-native-ps1-achievements";
+import { nesAchievementStylePreference, isNativeNesAchievementPlatform } from "./decky-native-nes-achievements";
+import { genesisAchievementStylePreference, isNativeGenesisAchievementPlatform } from "./decky-native-genesis-achievements";
+import { gbTheme, ndsTheme, pspTheme } from "./decky-native-handheld-achievements";
 import { guardNativeLibraryScroll } from "./decky-native-library-scroll";
 import { moveLibraryFocus } from "./decky-library-focus";
 import { LibrarySettingsGear, type LibrarySettings } from "./decky-library-settings";
@@ -7,8 +14,13 @@ import { resolveNativeAchievementHeroLayout } from "./decky-native-achievement-h
 import { connectLibraryRows, observeLibraryTabClearance } from "./decky-library-row-navigation";
 import { publishLibraryProgress } from "./decky-native-library-progress";
 import type { NativeRetroAchievementsProjection } from "./decky-native-retroachievements-projection";
+import { libraryTabId } from "./decky-native-library-tab-id";
+import { wiiAchievementStylePreference, isNativeWiiAchievementPlatform, gbcAchievementStylePreference, isNativeGbcAchievementPlatform, gameCubeAchievementStylePreference, gbaAchievementStylePreference, isNativeGameCubeAchievementPlatform, isNativeGbaAchievementPlatform } from "./decky-native-nintendo-achievements";
+import { snesAchievementStylePreference, isNativeSnesAchievementPlatform } from "./decky-native-snes-achievements";
+import { dreamcastAchievementStylePreference, isNativeDreamcastAchievementPlatform } from "./decky-native-dreamcast-achievements";
 import { isNativeN64AchievementPlatform, n64AchievementStylePreference } from "./decky-native-n64-achievements";
 import { isNativePs2AchievementPlatform, ps2AchievementStylePreference } from "./decky-native-ps2-achievements";
+import { bladesPagePreference } from "./providers/xenia/achievements-style";
 import { playStationPagePreferences } from "./decky-native-playstation-trophy-banner";
 import { gamePageCss, resolveGamePageStyle } from "./decky-native-game-page-style";
 import { ShortcutMedia } from "./decky-shortcut-media";
@@ -21,6 +33,22 @@ import { nativeAncestors } from "./decky-native-playstation-list-style";
 type ProviderTab = "WhatsNew" | "YourStuff" | "Community" | "GameInfo";
 type RestrictedTab = "Community" | "GameInfo";
 type TabVisibility = (appId: number, tab: RestrictedTab) => boolean;
+
+const pagePreferences = {
+  ...playStationPagePreferences,
+  xboxNetwork: xboxNetworkPagePreference,
+  gog: gogPagePreference,
+  steam: steamPagePreference,
+  ps1: ps1AchievementStylePreference,
+  nes: nesAchievementStylePreference,
+  nds: ndsTheme.preference, psp: pspTheme.preference,
+  genesis: genesisAchievementStylePreference,
+  gb: gbTheme.preference,
+  wii: wiiAchievementStylePreference,
+  gbc: gbcAchievementStylePreference, gamecube: gameCubeAchievementStylePreference, gba: gbaAchievementStylePreference,
+  snes: snesAchievementStylePreference, dreamcast: dreamcastAchievementStylePreference,
+  n64: n64AchievementStylePreference, ps2: ps2AchievementStylePreference, blades: bladesPagePreference,
+};
 
 function restrictNativeLibraryTabs(root: HTMLElement, appId: number, shouldHideTab: TabVisibility): () => void {
   const owner = root.ownerDocument.defaultView;
@@ -38,7 +66,7 @@ function restrictNativeLibraryTabs(root: HTMLElement, appId: number, shouldHideT
       element.querySelector('[role="tab"][id$="WhatsNew"]') && element.querySelector('[role="tab"][id$="YourStuff"]'));
     return Array.from(list?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [], element => ({
       element,
-      id: /(?:»|:)(\w+)$/u.exec(element.id)?.[1],
+      id: libraryTabId(element.id),
     })).filter((tab): tab is { element: HTMLElement; id: string } => tab.id !== undefined);
   };
   const blocked = (id: string) => (id === "Community" || id === "GameInfo") && shouldHideTab(appId, id);
@@ -132,7 +160,7 @@ function readSelectedTab(root: HTMLElement, appId: number): NativeTab | undefine
   const panelId = selected?.getAttribute("aria-controls") || (labelId ? labelId + "_Content" : "");
   const panel = panelId ? root.ownerDocument.getElementById(panelId) : null;
   if (panel === null || !root.contains(panel) || panel.getAttribute("role") !== "tabpanel") return undefined;
-  const id = /(?:»|:)(WhatsNew|YourStuff|Community|GameInfo)_Content$/u.exec(panelId)?.[1];
+  const id = libraryTabId(panelId, true);
   if (id === "GameInfo") {
     const stockCover = Array.from(panel.querySelectorAll<HTMLElement>("div")).find(element =>
       Array.from(nativeAncestors(element, 12)).some(({ type, memoizedProps }) =>
@@ -199,13 +227,23 @@ export function NativeLibraryProviderTab({ appId, readSettings, subscribe, readB
     return () => { owner.removeEventListener("resize", update); delete root.dataset["acLibraryLayout"]; };
   }, [nativeAchievementLayout, base]);
   const retro = base && isNativePs2AchievementPlatform(base) ? "ps2"
+    : base && isNativeWiiAchievementPlatform(base) ? "wii"
+    : base && ndsTheme.matches(base) ? "nds"
+    : base && pspTheme.matches(base) ? "psp"
+    : base && isNativeGenesisAchievementPlatform(base) ? "genesis"
+    : base && gbTheme.matches(base) ? "gb"
+    : base && isNativeNesAchievementPlatform(base) ? "nes"
+    : base && isNativePs1AchievementPlatform(base) ? "ps1"
+    : base && isNativeGameCubeAchievementPlatform(base) ? "gamecube"
+    : base && isNativeGbcAchievementPlatform(base) ? "gbc"
+    : base && isNativeGbaAchievementPlatform(base) ? "gba"
+    : base && isNativeSnesAchievementPlatform(base) ? "snes"
+    : base && isNativeDreamcastAchievementPlatform(base) ? "dreamcast"
     : base && isNativeN64AchievementPlatform(base) ? "n64" : undefined;
   const platform = resolveGamePageStyle(settings?.system, retro, settings?.psnPlatform);
-  const preference = platform === "ps2" ? ps2AchievementStylePreference
-    : platform && platform !== "n64" ? playStationPagePreferences[platform] : n64AchievementStylePreference;
+  const preference = pagePreferences[platform ?? "n64"];
   const enabled = useSyncExternalStore(preference.subscribeGamePage, preference.readGamePage);
   const themed = platform !== undefined && enabled;
-  const gearStrip = platform ? null : strip;
   useLayoutEffect(() => {
     const root = anchor.current?.parentElement;
     if (!themed || !root || !platform) return;
@@ -322,13 +360,13 @@ export function NativeLibraryProviderTab({ appId, readSettings, subscribe, readB
 
   return <>
     <span ref={anchor} data-ac-library-provider-tab-anchor="" hidden />
-    {settings && gearStrip && <style>{`
+    {settings && strip && <style>{`
       /* Keep the native right bumper hint after the gear without moving Steam-owned nodes. */
       [role="tablist"] [role="tab"] + :not([role="tab"]):has(+ [data-ac-library-gear]) { order: 1; }
       [data-ac-library-gear] { color: inherit; background: rgba(255,255,255,.09); }
       [data-ac-library-gear]:is(.gpfocus,:hover,:focus-visible) { background: #e4edf5; color: #172331; }
     `}</style>}
-    {settings && gearStrip && createPortal(<LibrarySettingsGear key={appId} settings={settings} strip={gearStrip} />, gearStrip)}
+    {settings && strip && createPortal(<LibrarySettingsGear key={appId} settings={settings} strip={strip} pane={pane} />, strip)}
     {themed && <style>{gamePageCss[platform]}</style>}
     {tab === "YourStuff" && pane && <ShortcutMedia key={appId} appId={appId} panel={pane} rail={rail} observe={observeMedia} />}
     {tab === "YourStuff" && <style>{artworkCss}</style>}

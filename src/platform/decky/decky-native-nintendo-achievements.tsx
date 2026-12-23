@@ -1,3 +1,4 @@
+import { achievementMeter } from "./decky-native-rail-themes";
 import { useSyncExternalStore, type ReactElement } from "react";
 import wiiLogo from "./assets/achievement-badge/wii.svg";
 import gbcLogo from "./assets/achievement-badge/game-boy-color.svg";
@@ -107,9 +108,7 @@ ${gbc} {
   --ac-hero-glass: linear-gradient(134deg, #7855b4, #513781 48%, #472e77);
   --ac-hero-shadow: inset 0 2px #e2d4ff58, inset 0 -3px #24143e9c, 0 3px 8px #0005;
   --ac-hero-reflection: repeating-linear-gradient(124deg, #f8edff09 0 2px, transparent 2px 9px);
-  --ac-hero-track: #080e19;
-  --ac-hero-fill: linear-gradient(#abffe0, #57e4c0 52%, #31bfae);
-  --ac-hero-fill-highlight: inset 0 1px #effff9;
+  ${achievementMeter.gbc}
   --ac-hero-soft: #d7d2ef;
   color: #fff;
 }
@@ -170,9 +169,7 @@ ${gba}, ${gbaPage} {
   --ac-gba-focus: #e4ffb2;
   --ac-mastery-icon-opacity: .16;
   --ac-mastery-fallback: linear-gradient(104deg, #213b32, #285247);
-  --ac-hero-track: #051312;
-  --ac-hero-fill: linear-gradient(180deg, #dfffaa 0 24%, #a6e673 25% 78%, #68b44f 79%);
-  --ac-hero-fill-highlight: inset 0 1px #edfcd78a;
+  ${achievementMeter.gba}
   --ac-set-glass: linear-gradient(180deg, #514f87, #27264d 75%);
   --ac-set-edge: #8c94ad8c;
   --ac-set-open-edge: #acd69dc2;
@@ -187,10 +184,7 @@ ${gameCube}, ${gameCubePage} {
     color-mix(in srgb, currentColor 74%, #fff) 0deg 119deg,
     color-mix(in srgb, currentColor 68%, #2e2256) 120deg 239deg,
     currentColor 240deg 360deg);
-  --ac-hero-track: #090820;
-  --ac-hero-fill: linear-gradient(180deg, #e3d4ff74, transparent 46%, #4131813d),
-    linear-gradient(90deg, #6556da, #ae8aff 62%, #e1dcff);
-  --ac-hero-fill-highlight: inset 0 1px #efe4ffbf;
+  ${achievementMeter.gamecube}
   --ac-set-glass: linear-gradient(159deg, #52488d, #282452 58%, #161232);
   --ac-set-edge: #9c91c385;
   --ac-set-open-edge: #cbb4f4cf;
@@ -207,9 +201,7 @@ ${wii}, [data-ac-console-achievement-page="wii"] {
   --ac-hero-shadow: inset 0 2px #fff, inset 0 -3px #bed2db, 0 2px 6px #344c5e28;
   --ac-hero-glass: linear-gradient(175deg, #fff, #f8fcfd 55%, #deedf2);
   --ac-hero-reflection: radial-gradient(ellipse at 50% 108%, #68dfff50, transparent 53%);
-  --ac-hero-track: #b6c8cf;
-  --ac-hero-fill: linear-gradient(#84ebff, #15b9ec 46%, #009cd9 52%, #20bdea);
-  --ac-hero-fill-highlight: inset 0 1px #fff9;
+  ${achievementMeter.wii}
   --ac-set-glass: linear-gradient(#fff, #e0eff6);
   --ac-set-edge: #93afba;
   --ac-set-open-edge: #0387bf;

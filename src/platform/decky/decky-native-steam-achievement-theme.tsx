@@ -1,3 +1,4 @@
+import { achievementFocus, achievementMeter, serviceBackdrops } from "./decky-native-rail-themes";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactElement } from "react";
 import { getNativeSteamAchievementArtworkSources } from "../../providers/steam/artwork";
 import globalStatsGlobe from "./assets/globe.svg";
@@ -20,6 +21,7 @@ import { NATIVE_STEAM_ROW_PROGRESS_CSS, observeNativeSteamRowProgress } from "./
 import { formatNativeSteamNumber, formatNativeSteamPercent, nativeSteamText as t, readNativeSteamLocale } from "./native-localization";
 
 const preference = createNativeConsoleStylePreference("ac-steam-native-achievement-style", "steam-themed");
+export { preference as steamPagePreference };
 const hero = '[data-ac-native-achievement-hero="steam"]';
 const pane = '[data-ac-console-achievement-page="steam"]';
 const compactHero = `${hero}[data-layout="compact"]`;
@@ -31,26 +33,20 @@ export const NATIVE_STEAM_HERO_STYLE = `
 ${pane}, ${frame} {
   --ac-console-header-color: #12171d;
   --ac-console-backdrop-color: #171d23;
-  --ac-console-backdrop-image: linear-gradient(160deg, #202a32, #171d23 48%, #14191f);
+  --ac-console-backdrop-image: ${serviceBackdrops.steam};
 }
 ${pane}, ${hero} { --ac-native-achievement-unlock-icon: url("${unlockedLock}"); }
 ${pane} {
   --ac-rarity-icon-mask: url("${globalStatsGlobe}");
   --ac-native-achievement-control-focus: #a6e2fc;
   --ac-native-achievement-control-fill: #243d50;
-  --ac-row-radius: 6px;
-  --ac-row-glass: #263745;
-  --ac-row-surface: linear-gradient(110deg, #17547a, #1d394e 58%, #244a61);
-  --ac-row-edge: inset 0 0 0 2px #bdeaff, inset .32em 0 #66c7ff;
-  --ac-row-reflection: linear-gradient(172deg, #afd9f31c, transparent 56%);
+  ${achievementFocus.steam}
 }
 ${hero} {
   --ac-hero-edge: #456171;
   --ac-hero-radius: .6em;
   --ac-hero-soft: #c1cfda;
-  --ac-hero-track: #0c141b;
-  --ac-hero-fill: linear-gradient(90deg, #1685cc, #55c8fa 78%, #a4efff);
-  --ac-hero-fill-highlight: inset 0 1px #cfedff52;
+  ${achievementMeter.steam}
   --ac-hero-glass: linear-gradient(120deg, #202f3b, #151f28 62%, #101a23);
   --ac-hero-reflection: linear-gradient(150deg, #a9def614, transparent 46%);
   --ac-hero-shadow: inset 0 1px #d1e8f116;

@@ -1,3 +1,4 @@
+import { achievementFocus, achievementMeter, serviceBackdrops } from "../../decky-native-rail-themes";
 import { Toggle } from "@decky/ui";
 import { useLayoutEffect, useSyncExternalStore, type ReactElement } from "react";
 import xboxNetworkController from "../../assets/achievement-badge/xbox-network-controller.svg";
@@ -19,6 +20,7 @@ import type { XboxNetworkProjection } from "./projection";
 import { XboxNetworkSymbol } from "./symbol";
 
 const preference = createNativeConsoleStylePreference("ac-xbox-network-native-achievement-style", "graphite-green");
+export { preference as xboxNetworkPagePreference };
 
 function XboxNetworkStyleToggle({ renderToggle }: { readonly renderToggle: RenderNativeAchievementToggle }): ReactElement {
   const enabled = useSyncExternalStore(preference.subscribe, preference.read, preference.read);
@@ -47,17 +49,10 @@ ${pane}, ${frame} {
   --ac-console-header-color: #090d0d;
   --ac-console-backdrop-color: #090d0d;
   --ac-console-backdrop-image:
-    radial-gradient(ellipse 75% 128% at 112% 114%, transparent 65%, #39d38318 71%, transparent 72%),
-    radial-gradient(ellipse 80% 130% at 115% 114%, transparent 70%, #18ae8024 76%, transparent 76.3%),
-    radial-gradient(ellipse at 87% 1%, #006b4777 0%, transparent 58%),
-    linear-gradient(155deg, #161c20, #090d0d 73%);
+    ${serviceBackdrops.xboxNetwork};
 }
 ${pane} {
-  --ac-row-radius: .42em;
-  --ac-row-glass: #212a24;
-  --ac-row-surface: linear-gradient(110deg, #07592f, #103f2b 52%, #075d42);
-  --ac-row-edge: inset 0 0 0 2px #a7ffae, inset 5px 0 #53ed7f;
-  --ac-row-reflection: none;
+  ${achievementFocus.xboxNetwork}
   --ac-rarity-icon-width: 1.2rem;
   --ac-rarity-icon-mask: url("${xboxNetworkController}");
   --ac-rarity-glyph: currentColor;
@@ -72,9 +67,7 @@ ${hero} {
   --ac-hero-reflection:
     radial-gradient(ellipse 44% 88% at 98% 109%, #3dff9766, transparent 74%),
     linear-gradient(154deg, #eef8ee16, transparent 37%);
-  --ac-hero-track: #040c0a;
-  --ac-hero-fill: linear-gradient(90deg, #0ab04a, #5ee374 68%, #aaffb0);
-  --ac-hero-fill-highlight: inset 0 1px #edfff0a6;
+  ${achievementMeter.xboxNetwork}
   color: #eef5ef;
 }
 ${hero} .ac-native-hero-wordmark { inline-size: auto; gap: .45em; color: #96ffa8; }

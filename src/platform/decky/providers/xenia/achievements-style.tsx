@@ -1,3 +1,4 @@
+import { achievementMeter } from "../../decky-native-rail-themes";
 import { useId, useLayoutEffect, useRef, useSyncExternalStore, type ReactElement } from "react";
 import unlockedLock from "../../assets/unlocked-lock.svg";
 import { NativeAchievementUnlockTime } from "../../decky-native-achievement-dates";
@@ -17,6 +18,8 @@ import type { DeckyXeniaNativeProjection } from "./native-projection";
 import xbox360GamerscoreLogoUrl from "../../assets/achievement-badge/xbox-360-gamerscore-logo.png";
 
 const preference = createNativeConsoleStylePreference("ac-xenia-native-achievement-style", "blades");
+
+export { preference as bladesPagePreference };
 
 function XeniaBladesToggle({ renderToggle }: { renderToggle: RenderNativeAchievementToggle }): ReactElement {
   const enabled = useSyncExternalStore(preference.subscribe, preference.read, preference.read);
@@ -46,12 +49,7 @@ ${hero} {
     radial-gradient(ellipse 62% 7% at 52% 0%, #f2f4eab8, #dce5ca40 59%, transparent),
     repeating-linear-gradient(180deg, #edf2e006 0 1px, transparent 1px 3px),
     linear-gradient(175deg, #e6ecdc22, transparent 42%, #101a1427 74%, transparent);
-  --ac-hero-track: linear-gradient(#131e16, #26382b 78%, #31412e);
-  --ac-hero-fill:
-    linear-gradient(90deg, transparent calc(100% - 1px), #f5ffcbbd 100%),
-    linear-gradient(180deg, #f6ffc888, transparent 54%),
-    linear-gradient(90deg, #529600, #88cc08 63%, #d6ff54);
-  --ac-hero-fill-highlight: inset 0 1px #eff5c8bd;
+  ${achievementMeter.blades}
   color: #f4f7ed;
 }
 ${hero} .ac-native-hero-wordmark { inline-size: 7.35em; }

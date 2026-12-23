@@ -1,3 +1,4 @@
+import { achievementMeter } from "./decky-native-rail-themes";
 import { useSyncExternalStore, type ReactElement } from "react";
 import unlockedLock from "./assets/unlocked-lock.svg";
 import { AttachedNativeAchievementHero, NATIVE_ACHIEVEMENT_HERO_CSS, type NativeAchievementHeroView } from "./decky-native-achievement-hero";
@@ -104,8 +105,7 @@ ${gb} {
   --ac-hero-shadow: inset 0 2px #ffffff94, inset 0 -3px #787780;
   --ac-hero-glass: linear-gradient(155deg, #e1dfd7, #b5b4be);
   --ac-hero-reflection: linear-gradient(#a62957 0 30%, transparent 30% 65%, #393171 65%) center .24em / 94% 4px no-repeat;
-  --ac-hero-track: #879d50;
-  --ac-hero-fill: linear-gradient(#21391b, #132d19);
+  ${achievementMeter.gb}
   --ac-hero-soft: #253710;
   --ac-mastery-fallback: #b7ce71;
   --ac-mastery-icon-opacity: .08;
@@ -137,8 +137,7 @@ ${nds} {
   --ac-hero-glass: linear-gradient(172deg, #f8fafc, #ced7df 45%, #a4b0bf);
   --ac-hero-shadow: inset 0 2px white, inset 0 -3px #718092, 0 3px 6px #0005;
   --ac-hero-reflection: linear-gradient(120deg, #ffffff40, transparent 48%);
-  --ac-hero-track: #071523;
-  --ac-hero-fill: linear-gradient(#9ff3ff, #4ac9f5 55%, #249acd);
+  ${achievementMeter.nds}
   --ac-hero-soft: #d3e6f4;
   --ac-mastery-fallback: linear-gradient(115deg, #173651, #245775);
   --ac-mastery-icon-opacity: .16;
@@ -185,8 +184,7 @@ ${psp} {
   --ac-hero-glass: linear-gradient(#242e3b, #090e17 52%, #111925);
   --ac-hero-shadow: inset 0 2px #ffffff66, inset 0 -3px #53677e, 0 4px 10px #0006;
   --ac-hero-reflection: linear-gradient(168deg, #fff2, transparent 34%);
-  --ac-hero-track: #061225;
-  --ac-hero-fill: linear-gradient(#e9ffff, #6cdfff 47%, #218ade);
+  ${achievementMeter.psp}
   --ac-hero-soft: #d6edff;
   --ac-mastery-fallback: #164273;
   --handheld-button: #11253f;

@@ -2,6 +2,7 @@ import type { english } from "./en";
 
 export const german = {
   librarySettings: "Erfolgseinstellungen",
+  openSystemSettings: "Systemeinstellungen öffnen",
   libraryPins: "Erfolge anheften",
   libraryHidden: "Versteckte Erfolge standardmäßig anzeigen",
   librarySteamMetadata: "Achievement Companion für Steam-Spielinfos verwenden",

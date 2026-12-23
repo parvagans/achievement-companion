@@ -1,3 +1,4 @@
+import { achievementMeter } from "./decky-native-rail-themes";
 import { useSyncExternalStore, type ReactElement } from "react";
 import playStationLogo from "./assets/achievement-badge/playstation.svg";
 import ps1Controller from "./assets/achievement-badge/ps1-controller.svg";
@@ -56,9 +57,7 @@ ${hero} {
       #aeb9b663 71%, #677778ad 72%, #f4f8f6ac 73%, #e6eeea5a 74%, transparent 75%),
     radial-gradient(circle clamp(6.6em, 18vw, 13em) at 83% 127%, transparent 79%, #6f83875a 80%, transparent 81%),
     linear-gradient(180deg, #f8faf831, transparent 40%);
-  --ac-hero-track: #080f2b;
-  --ac-hero-fill: linear-gradient(180deg, #e2ffff, #63e4f9 45%, #368fdb);
-  --ac-hero-fill-highlight: inset 0 1px #e3fff199;
+  ${achievementMeter.ps1}
   --ac-mastery-fallback: linear-gradient(112deg, #233335, #253e41 55%, #476867);
   --ac-mastery-icon-opacity: .18;
   color: #182135;

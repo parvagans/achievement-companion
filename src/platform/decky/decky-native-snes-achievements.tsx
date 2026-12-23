@@ -1,3 +1,4 @@
+import { achievementMeter } from "./decky-native-rail-themes";
 import { useSyncExternalStore, type ReactElement } from "react";
 import superNintendoLogo from "./assets/achievement-badge/super-nintendo.svg";
 import snesController from "./assets/achievement-badge/snes-controller.svg";
@@ -48,9 +49,7 @@ ${hero} {
     linear-gradient(174deg, transparent 62%, #93869d24 62.4% 63%, #fff8ff30 63.3%, transparent 64%);
   --ac-hero-shadow: inset 0 1px #fdfaff, inset 0 -3px #91869a, 0 4px 11px #1a12248c;
   --ac-hero-soft: #e8dcf3;
-  --ac-hero-track: #121026;
-  --ac-hero-fill: linear-gradient(180deg, #e8dcff, #b99afd 52%, #8e65dc);
-  --ac-hero-fill-highlight: inset 0 1px #f5e6ff99;
+  ${achievementMeter.snes}
   --ac-mastery-fallback: linear-gradient(111deg, #403550, #4c3b64 61%, #695087);
   --ac-mastery-icon-opacity: .18;
   color: #24202b;
