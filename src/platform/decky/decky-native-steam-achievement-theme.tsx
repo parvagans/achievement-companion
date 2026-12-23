@@ -8,7 +8,7 @@ import { NativeAchievementUnlockTime } from "./decky-native-achievement-dates";
 import { getSteamAchievementHeroBackdropSources, type SteamAchievementHeroArtworkSource } from "./decky-steam-game-artwork";
 import {
   AttachedNativeAchievementHero, NATIVE_ACHIEVEMENT_HERO_CSS, NativeAchievementHero, NativeAchievementHeroLatest,
-  NativeAchievementHeroPlaytime, type NativeAchievementHeroSteamDetails, type NativeAchievementHeroView,
+  NativeAchievementHeroPlaytime, rareUnlockCounter, type NativeAchievementHeroSteamDetails, type NativeAchievementHeroView,
 } from "./decky-native-achievement-hero";
 import { NATIVE_ACHIEVEMENT_HERO_HOST_CSS, type NativeAchievementHeroSurface } from "./decky-native-achievement-hero-host";
 import { NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS } from "./decky-native-console-achievement-backdrop";
@@ -123,10 +123,14 @@ type SteamUserProgress = { readonly achievements?: Readonly<Record<number, {
   readonly unlocked?: boolean; readonly unlock_time?: number;
 }>> };
 
-export function readNativeSteamHeroProgress(appId: number, schema: SteamSchema | undefined, progress: SteamUserProgress | undefined) {
+type SteamGlobalRates = Readonly<Record<number, number>>;
+
+export function readNativeSteamHeroProgress(appId: number, schema: SteamSchema | undefined, progress: SteamUserProgress | undefined,
+  rates?: SteamGlobalRates) {
   if (!Array.isArray(schema?.groups) || progress?.achievements == null || typeof progress.achievements !== "object") return undefined;
   const keys = new Set<number>();
   let earned = 0;
+  const counter = rareUnlockCounter();
   let latest: { strName: string; strImage: string; artworkSources: readonly string[]; rtUnlocked: number } | undefined;
   for (const group of schema.groups) {
     if (group?.archived || group?.developeronly || !Array.isArray(group?.achievements)) continue;
@@ -137,6 +141,7 @@ export function readNativeSteamHeroProgress(appId: number, schema: SteamSchema |
       const status = progress.achievements[key];
       if (status?.unlocked !== true) continue;
       earned += 1;
+      counter.add(rates?.[key]);
       const seconds = status.unlock_time;
       if (typeof seconds === "number" && Number.isSafeInteger(seconds) && seconds <= 8.64e12
         && seconds > (latest?.rtUnlocked ?? 0) && typeof row.name === "string" && row.name.trim() !== "") {
@@ -146,7 +151,8 @@ export function readNativeSteamHeroProgress(appId: number, schema: SteamSchema |
       }
     }
   }
-  return keys.size === 0 ? undefined : { earned, total: keys.size, latest };
+  const rare = counter.result();
+  return keys.size === 0 ? undefined : { earned, total: keys.size, latest, ...(rare && { rare }) };
 }
 
 type SteamHeroProgress = NonNullable<ReturnType<typeof readNativeSteamHeroProgress>>;
@@ -205,7 +211,7 @@ export function SteamAchievementHeroContent({ host, layout, hardware, appId, pro
       progress={{ earned, total, label: t("steamAchievementProgress", { earned: formatNativeSteamNumber(earned, locale),
         total: formatNativeSteamNumber(total, locale) }, locale), percent: formatNativeSteamPercent(earned / total, locale) }}
       metadata={steamDetails.totalMinutes !== undefined && <NativeAchievementHeroPlaytime {...steamDetails} />}
-      metrics={null} latest={latestCard}
+      metrics={null} rare={progress.rare} latest={latestCard}
       decoration={<SteamAchievementBackdrop key={appId} appId={appId} subscribe={subscribeArtwork} />}
     />
   </>;
@@ -236,7 +242,11 @@ export function NativeSteamGameAchievementStyle({ appId, viewer, client: initial
   const readProgress = () => enabled ? readNativeSteamAchievementProgress(client, appId, viewer) as SteamUserProgress | undefined : undefined;
   const schema = useSyncExternalStore(subscribe, readSchema, readSchema);
   const progress = useSyncExternalStore(subscribe, readProgress, readProgress);
-  const heroProgress = useMemo(() => readNativeSteamHeroProgress(appId, schema, progress), [appId, schema, progress]);
+  const readRates = () => enabled
+    ? (client?.getQueryData(["achievements", appId, "globalpercentages"]) as { percentages?: SteamGlobalRates } | undefined)?.percentages
+    : undefined;
+  const rates = useSyncExternalStore(subscribe, readRates, readRates);
+  const heroProgress = useMemo(() => readNativeSteamHeroProgress(appId, schema, progress, rates), [appId, schema, progress, rates]);
   if (!enabled || heroProgress === undefined) return null;
   return <AttachedNativeAchievementHero key={`${appId}:${viewer}`} platform="steam" style={style} surface={surface}
     render={view => <SteamAchievementHeroContent {...view} appId={appId} progress={heroProgress}

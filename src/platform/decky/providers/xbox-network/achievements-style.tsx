@@ -5,7 +5,7 @@ import xboxNetworkController from "../../assets/achievement-badge/xbox-network-c
 import unlockedLock from "../../assets/unlocked-lock.svg";
 import { NativeAchievementUnlockTime } from "../../decky-native-achievement-dates";
 import {
-  AttachedNativeAchievementHero, latestNativeHeroUnlock, NATIVE_ACHIEVEMENT_HERO_CSS, NativeAchievementHero,
+  AttachedNativeAchievementHero, summarizeNativeHeroUnlocks, NATIVE_ACHIEVEMENT_HERO_CSS, NativeAchievementHero,
   NativeAchievementHeroLatest, NativeAchievementHeroPlaytime,
   type NativeAchievementHeroSteamDetails, type NativeAchievementHeroView,
 } from "../../decky-native-achievement-hero";
@@ -174,7 +174,7 @@ export function XboxNetworkHeroContent({ host, layout, hardware, projection, ste
     host.pane, () => model, "xboxNetworkScore", "acXboxNetworkRow", "acXboxNetworkScoreBadge",
   ), [host.pane, model, locale]);
   const { nAchieved, nTotal } = model;
-  const latest = latestNativeHeroUnlock([model]);
+  const { latest, rare } = summarizeNativeHeroUnlocks([model]);
   const latestCard = latest === undefined ? undefined : <NativeAchievementHeroLatest row={latest}
     label={t("latestAchievement", undefined, locale)} renderDate={seconds => <NativeAchievementUnlockTime seconds={seconds} />} />;
   const scorePercent = gamerscore && gamerscore.total > 0
@@ -192,7 +192,7 @@ export function XboxNetworkHeroContent({ host, layout, hardware, projection, ste
       percent: formatNativeSteamPercent(nTotal > 0 ? nAchieved / nTotal : 0, locale),
     }}
     metadata={steamDetails?.totalMinutes !== undefined && <NativeAchievementHeroPlaytime {...steamDetails} />}
-    latest={latestCard}
+    rare={rare} latest={latestCard}
     metrics={gamerscore !== undefined && <div data-ac-xbox-network-hero-score=""
       data-complete={nTotal > 0 && nAchieved === nTotal || undefined}>
       {scorePercent !== undefined && <svg className="ac-xbox-score-ring" viewBox="0 0 32 32"

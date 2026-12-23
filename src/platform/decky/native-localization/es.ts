@@ -750,6 +750,7 @@ export const spanish = {
   snesStyle: "Estilo SNES",
   ps1Style: "Estilo PS1",
   playStationTrophyCollection: "Colección de trofeos",
+  nativeHeroRare: "{count} raros",
   nativeHeroPlaytime: "Tiempo de juego: {time}",
   nativeHeroRecentPlaytime: "Últimas dos semanas: {time}",
   latestTrophy: "Último trofeo",

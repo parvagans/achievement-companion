@@ -750,6 +750,7 @@ export const russian = {
   snesStyle: "Стиль SNES",
   ps1Style: "Стиль PS1",
   playStationTrophyCollection: "Коллекция призов",
+  nativeHeroRare: "Редкие · {count}",
   nativeHeroPlaytime: "Время в игре: {time}",
   nativeHeroRecentPlaytime: "За последние две недели: {time}",
   latestTrophy: "Последний трофей",

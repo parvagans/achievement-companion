@@ -70,13 +70,16 @@ test("the N64 theme verifies platform identity and preserves counts, mode, point
   assert.match(content(), /Points · 15 \/ 25/u);
   assert.doesNotMatch(content([{ isUnlocked: true }]), /ac-n64-hero-points/u);
   const subset = { id: 32, name: "Bonus Challenges", projection: { ...projection, achievements: [{ points: 2, isUnlocked: true }] },
-    model: { ...model, nTotal: 1, vecHighlight: [{ strName: "Latest bonus", bAchieved: true, rtUnlocked: 150 }] } };
+    model: { ...model, nTotal: 1, vecHighlight: [{ strID: "bonus", flAchieved: 7, strName: "Latest bonus", bAchieved: true, rtUnlocked: 150 }] } };
   const withSet = (selectedId?: number, setsPending = false, base = model, layout = "compact") => renderToStaticMarkup(createElement(controls.nativeRaAchievementSetFilter.Provider,
     { value: { selectedId, select: () => {} } }, createElement(n64.NativeN64HeroContent, {
       projection, model: base, subsets: [subset], layout, host: { title: "Shortcut", portrait: false, pane: {} }, setsPending,
     })));
   const expanded = withSet(32, false, model, "expanded");
   assert.match(expanded, /data-layout="expanded"/u);
+  assert.match(expanded, /ac-native-hero-rare.*1 rare/u);
+  assert.doesNotMatch(withSet(0), /ac-native-hero-rare/u);
+  assert.match(withSet(32), /ac-native-hero-rare.*1 rare/u);
   assert.match(expanded, /value="1" max="1"/u);
   assert.match(expanded, /Bonus Challenges.*Points · 2 \/ 2.*Latest bonus/u);
   assert.match(withSet(), /value="2" max="3"/u);

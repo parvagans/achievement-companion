@@ -6,7 +6,7 @@ import unlockedLock from "../../assets/unlocked-lock.svg";
 import { NativeAchievementUnlockTime } from "../../decky-native-achievement-dates";
 import {
   AttachedNativeAchievementHero, NATIVE_ACHIEVEMENT_HERO_CSS, NativeAchievementHero, NativeAchievementHeroLatest,
-  NativeAchievementHeroPlaytime, latestNativeHeroUnlock,
+  NativeAchievementHeroPlaytime, summarizeNativeHeroUnlocks,
   type NativeAchievementHeroSteamDetails, type NativeAchievementHeroView,
 } from "../../decky-native-achievement-hero";
 import { NATIVE_ACHIEVEMENT_HERO_HOST_CSS, type NativeAchievementHeroSurface } from "../../decky-native-achievement-hero-host";
@@ -125,7 +125,7 @@ export function GogHeroContent({ host, layout, hardware, model, steamDetails }: 
 }): ReactElement {
   const locale = readNativeSteamLocale(host.pane.ownerDocument.defaultView ?? undefined);
   const { nAchieved, nTotal } = model;
-  const latest = latestNativeHeroUnlock([model]);
+  const { latest, rare } = summarizeNativeHeroUnlocks([model]);
   const latestCard = latest === undefined ? undefined : <NativeAchievementHeroLatest row={latest}
     label={t("latestAchievement", undefined, locale)} renderDate={seconds => <NativeAchievementUnlockTime seconds={seconds} />} />;
   const portraitArtwork = steamDetails?.portraitArtwork;
@@ -147,7 +147,7 @@ export function GogHeroContent({ host, layout, hardware, model, steamDetails }: 
       percent: formatNativeSteamPercent(nTotal > 0 ? nAchieved / nTotal : 0, locale),
     }}
     metadata={steamDetails?.totalMinutes !== undefined && <NativeAchievementHeroPlaytime {...steamDetails} />}
-    metrics={null} latest={latestCard} />;
+    metrics={null} rare={rare} latest={latestCard} />;
 }
 
 export function GogAchievementsStyle({ model, steamDetails, surface }: {
