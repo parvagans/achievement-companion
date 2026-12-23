@@ -8,7 +8,7 @@ import { loadGameReference, type GameReference } from "./decky-game-info-referen
 import { readGameInfo, type ConsoleGameInfo, type GameInfoScope } from "./decky-native-local-game-info";
 import { takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
 import { playDeckySteamNavigationSound } from "./decky-steam-navigation-sound";
-import { findDeckyScrollContainerAncestor } from "./decky-scroll-viewport";
+import { gameInfoStep } from "./decky-game-info-navigation";
 import { readPublicStoreText } from "./decky-public-store-text";
 import { loadSteamStoreGameInfo } from "./decky-steam-store-artwork";
 import { formatNativeSteamDate, formatNativeSteamNumber, nativeSteamText as t, readNativeSteamLocale, type NativeSteamMessage } from "./native-localization";
@@ -66,11 +66,17 @@ const css = `
 .ac-game-info { container-type:inline-size; color:#eef4fa; padding: 8px 0 16px; }
 .ac-game-info * { box-sizing:border-box; }
 .ac-game-info .ac-info-read,.ac-game-info .ac-info-detail { outline:none; }
-.ac-game-info .ac-info-detail.gpfocus { outline:2px solid #d5edff; outline-offset:-2px; }
+.ac-info-read.gpfocus .ac-info-prose, .ac-game-info .ac-info-detail.gpfocus {
+  position:relative;
+}
+.ac-info-read.gpfocus .ac-info-prose::before, .ac-game-info .ac-info-detail.gpfocus::before {
+  content:""; position:absolute; inset:12px auto 12px 3px; width:3px; border-radius:3px;
+  background:var(--ac-info-accent,#83c9ed); pointer-events:none;
+}
 .ac-info-score-line { display:flex; align-items:center; justify-content:space-between; margin-top:10px; }
 .ac-info-score-line .ac-info-score { min-height:44px; width:auto; padding:0 12px; }
 .ac-info-score strong { font-variant-numeric:tabular-nums; }
-.ac-game-info .ac-info-read.gpfocus .ac-info-hero { border-color:#83c9ed8c; }
+
 .ac-info-hero { position:relative; isolation:isolate; display:flex; align-items:flex-end; overflow:hidden; min-height:144px;
   gap:15px; padding:16px; border:1px solid #c0dcf426; border-radius:9px; background:#182332; }
 .ac-info-backdrop,.ac-info-hero:after { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:-1; }
@@ -119,36 +125,24 @@ function displayDate(value: string): string {
   return Number.isFinite(date.getTime()) ? formatNativeSteamDate(date, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : value;
 }
 
-function scrollGameInfo(event: GamepadEvent, element: HTMLElement | null): void {
-  if (element === null) return;
-  const button = event.detail.button;
-  if (button !== GamepadButton.DIR_DOWN && button !== GamepadButton.DIR_UP) return;
-  const pane = findDeckyScrollContainerAncestor(element);
-  if (pane === null) return;
-  const paneRect = pane.getBoundingClientRect();
-  const content = element.getBoundingClientRect();
-  const down = button === GamepadButton.DIR_DOWN;
-  const visibleBottom = Math.min(paneRect.bottom, (element.ownerDocument.defaultView?.innerHeight ?? paneRect.bottom) - 42);
-  const room = down ? content.bottom - visibleBottom + 6 : pane.scrollTop;
-  const top = pane.scrollTop;
-  if (room >= 2) pane.scrollTop += Math.min(room, 96) * (down ? 1 : -1);
-  if (top === pane.scrollTop) {
-    const next = down ? element.closest("[data-ac-native-game-info]")?.querySelector<HTMLElement>("[data-ac-game-info-action]")
-      : element.ownerDocument.querySelector<HTMLElement>('[role="tab"][aria-selected="true"][id$="GameInfo"]');
-    if (!takeDeckySteamGamepadFocus(next)) return;
-  }
-  event.preventDefault();
-  event.stopPropagation();
-  if (!event.detail.is_repeat) playDeckySteamNavigationSound(element.ownerDocument);
+function readingBounds(pane: HTMLElement) {
+  const box = pane.getBoundingClientRect();
+  const view = pane.ownerDocument.defaultView;
+  const tab = pane.ownerDocument.getElementById(pane.getAttribute("aria-labelledby") ?? "");
+  const top = Math.max(box.top, tab?.getBoundingClientRect().bottom ?? 0, 0) + 10;
+  const bottom = Math.min(box.bottom, (view?.innerHeight ?? box.bottom) - 48) - 8;
+  return { top, bottom };
 }
 
 function moveGameInfoFocus(event: GamepadEvent, direction: GamepadButton, target: HTMLElement | null): boolean {
   if (event.detail.button !== direction || !target || !takeDeckySteamGamepadFocus(target)) return false;
-  const pane = findDeckyScrollContainerAncestor(target);
-  if (pane && target.classList.contains("ac-info-detail")) {
-    const bounds = target.getBoundingClientRect();
-    const viewport = pane.getBoundingClientRect();
-    if (bounds.top < viewport.top + 6) pane.scrollTop += bounds.top - viewport.top - 6;
+  const pane = target.closest<HTMLElement>('[role="tabpanel"]');
+  if (pane && !target.matches(".ac-info-read")) {
+    const { top, bottom } = readingBounds(pane);
+    const actions = target.closest(".ac-info-actions")?.getBoundingClientRect();
+    const rect = actions && actions.height <= bottom - top ? actions : target.getBoundingClientRect();
+    if (rect.top < top || rect.height > bottom - top) pane.scrollTop += rect.top - top;
+    else if (rect.bottom > bottom) pane.scrollTop += rect.bottom - bottom;
   }
   event.preventDefault();
   event.stopPropagation();
@@ -207,6 +201,7 @@ export function NativeGameInfo({ model }: { readonly model: NativeGameInfoModel 
   const [reference, setReference] = useState<GameReference>();
   const locale = readNativeSteamLocale();
   const rootRef = useRef<HTMLElement>(null);
+  const lastReader = useRef<HTMLElement>();
   const lastFooterAction = useRef<HTMLElement>();
   const content = useRef<HTMLDivElement>(null);
   const details = useRef<HTMLDivElement>(null);
@@ -244,9 +239,21 @@ export function NativeGameInfo({ model }: { readonly model: NativeGameInfoModel 
       moveGameInfoFocus(event, GamepadButton.DIR_UP, previous?.isConnected && root.contains(previous) ? previous
         : root.querySelector<HTMLElement>(".ac-info-actions " + gameInfoAction) ?? content.current);
     };
+    const keepNativeControlVisible = (event: Event) => {
+      const control = event.target as HTMLElement | null;
+      if (!control || root.contains(control) || !control.matches(".Focusable")) return;
+      const owner = control.ownerDocument.defaultView;
+      if (owner && control.getBoundingClientRect().bottom > owner.innerHeight - 48) {
+        control.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+      }
+    };
+    if (steam) pane.addEventListener("focusin", keepNativeControlVisible);
     pane.addEventListener("vgp_ondirection", returnFromSteam, true);
-    return () => pane.removeEventListener("vgp_ondirection", returnFromSteam, true);
-  }, [appId]);
+    return () => {
+      pane.removeEventListener("focusin", keepNativeControlVisible);
+      pane.removeEventListener("vgp_ondirection", returnFromSteam, true);
+    };
+  }, [appId, steam]);
 
   const title = localInfo?.title ?? model.title;
   const platform = localInfo?.platform ?? model.platform;
@@ -323,8 +330,52 @@ export function NativeGameInfo({ model }: { readonly model: NativeGameInfoModel 
   const sourceUrl = facts.sourceUrl;
   const metascore = storeInfo?.metascore;
   const igdbUrl = catalogFacts?.igdbUrl ?? `https://www.igdb.com/search?type=1&q=${encodeURIComponent(title)}`;
-  const returnToArticle = (event: GamepadEvent) => {
-    if (!moveGameInfoFocus(event, GamepadButton.DIR_LEFT, content.current)) scrollGameInfo(event, content.current);
+  const navigateReader = (event: GamepadEvent) => {
+    const reader = content.current;
+    const root = rootRef.current;
+    const pane = reader?.closest<HTMLElement>('[role="tabpanel"]');
+    if (!reader || !pane || !root || event.defaultPrevented) return;
+    const { DIR_LEFT, DIR_RIGHT, DIR_UP, DIR_DOWN } = GamepadButton;
+    const direction = event.detail.button;
+    const source = event.target as HTMLElement;
+    const side = details.current?.contains(source);
+    if (direction === DIR_RIGHT || direction === DIR_LEFT) {
+      if (direction === DIR_RIGHT && !side) {
+        moveGameInfoFocus(event, direction, rating.current ?? details.current);
+      } else if (direction === DIR_LEFT && side) {
+        moveGameInfoFocus(event, direction, reader);
+      }
+    } else if (direction === DIR_DOWN || direction === DIR_UP) {
+      const down = direction === DIR_DOWN;
+      const { top, bottom } = readingBounds(pane);
+      const region = side ? details.current ?? reader : reader;
+      const rect = region.getBoundingClientRect();
+      const sign = down ? 1 : -1;
+      const remaining = down ? rect.bottom - bottom : side ? top - rect.top : pane.scrollTop;
+      // The score is already the last control in the details column.
+      const atScore = rating.current?.contains(source);
+      const headings = [...region.querySelectorAll("section, .ac-info-detail")].map(node =>
+        (node.getBoundingClientRect().top - top) * sign);
+      const step = down && atScore ? 0 : gameInfoStep(bottom - top, remaining, headings);
+      const start = pane.scrollTop;
+      if (step) pane.scrollTop += sign * step;
+      if (Math.abs(pane.scrollTop - start) > 1) {
+        if (!event.detail.is_repeat) playDeckySteamNavigationSound(pane.ownerDocument);
+      } else if (down) {
+        lastReader.current = side ? rating.current ?? details.current ?? reader : reader;
+        const first = root.querySelector<HTMLElement>(gameInfoAction);
+        if (moveGameInfoFocus(event, direction, first)) return;
+      } else if (side) {
+        if (moveGameInfoFocus(event, direction, reader)) pane.scrollTop = 0;
+      } else {
+        const tab = pane.ownerDocument.getElementById(pane.getAttribute("aria-labelledby") ?? "")
+          ?? root.closest("[data-ac-library-layout], [data-ac-game-page-style]")?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+        if (moveGameInfoFocus(event, direction, tab ?? null)) return;
+        return;
+      }
+    } else return;
+    event.preventDefault();
+    event.stopPropagation();
   };
   const prose = [["gameInfoAbout", facts.description], ["gameInfoStory", facts.story],
     ["gameInfoGameplay", facts.gameplay], ["gameInfoEdition", facts.edition]] satisfies readonly [NativeSteamMessage, string | undefined][];
@@ -343,16 +394,19 @@ export function NativeGameInfo({ model }: { readonly model: NativeGameInfoModel 
     const { DIR_LEFT, DIR_RIGHT, DIR_UP, DIR_DOWN } = GamepadButton;
     const direction = event.detail.button;
     if (direction === DIR_LEFT || direction === DIR_RIGHT) {
-      if (!footer) return;
+      if (!footer) { event.preventDefault(); event.stopPropagation(); return; }
       const sibling = buttons[index + (direction === DIR_RIGHT ? 1 : -1)];
-      if (sibling && footer.contains(sibling) && moveGameInfoFocus(event, direction, sibling)) return;
+      if (sibling && footer.contains(sibling)
+        && Math.abs(sibling.getBoundingClientRect().top - current.getBoundingClientRect().top) <= 2
+        && moveGameInfoFocus(event, direction, sibling)) return;
     } else if (direction === DIR_UP || direction === DIR_DOWN) {
       const down = direction === DIR_DOWN;
       const footerButtons = buttons.filter(action => footer?.contains(action));
       const sibling = footer ? neighboringFooterRow(footerButtons, current, down) : buttons[index + (down ? 1 : -1)];
       const previousSet = buttons.filter(action => action.matches(".ac-info-set")).at(-1);
+      const reader = lastReader.current?.isConnected ? lastReader.current : content.current;
       const next = sibling ?? (down ? firstSteamGameInfoControl(root) ?? null
-        : (footer ? previousSet : undefined) ?? content.current);
+        : (footer ? previousSet : undefined) ?? reader);
       if (down && footer && !sibling) lastFooterAction.current = current;
       if (moveGameInfoFocus(event, direction, next)) return;
     } else {
@@ -365,9 +419,7 @@ export function NativeGameInfo({ model }: { readonly model: NativeGameInfoModel 
   return <section ref={rootRef} className="ac-game-info" data-ac-native-game-info={appId}>
     <style>{css}</style>
     <Focusable ref={content} role="region" tabIndex={0} noFocusRing className="ac-info-read" aria-label={t("gameInfoAbout")}
-      {...{ focusable: true, scrollOnFocus: false }} onGamepadDirection={event => {
-        if (!moveGameInfoFocus(event, GamepadButton.DIR_RIGHT, rating.current ?? details.current)) scrollGameInfo(event, content.current);
-      }}>
+      {...{ focusable: true, scrollOnFocus: false }} onGamepadDirection={navigateReader}>
       <header className="ac-info-hero">
         {hero.length > 0 && <ImageChoices key={hero.join("|")} urls={hero} className="ac-info-backdrop" />}
         {cover.length > 0 && <ImageChoices key={cover.join("|")} urls={cover} className="ac-info-cover" />}
@@ -388,15 +440,13 @@ export function NativeGameInfo({ model }: { readonly model: NativeGameInfoModel 
         </div>}
         {(visible.length > 0 || metascore) && <Focusable ref={details} className="ac-info-panel ac-info-detail"
           role="region" aria-label={t("gameInfoDetails")} tabIndex={0} noFocusRing
-          {...{ focusable: true, scrollOnFocus: false }} onGamepadDirection={event => {
-            if (!moveGameInfoFocus(event, GamepadButton.DIR_RIGHT, rating.current)) returnToArticle(event);
-          }}>
+          {...{ focusable: true, scrollOnFocus: false }} onGamepadDirection={navigateReader}>
           <h2>{t("gameInfoDetails")}</h2>
           {visible.length > 0 && <dl className="ac-info-facts">
             {visible.map(([label, value]) => <div key={label}><dt>{t(label)}</dt><dd>{value}</dd></div>)}
           </dl>}
           {metascore && <div className="ac-info-score-line">
-            <DialogButton ref={rating} className="ac-info-score" onGamepadDirection={returnToArticle}
+            <DialogButton ref={rating} className="ac-info-score" onGamepadDirection={navigateReader}
               onClick={() => Navigation.NavigateToExternalWeb(metascore.url)}>
               Metascore <strong>{formatNativeSteamNumber(metascore.score)} / 100</strong>
             </DialogButton>

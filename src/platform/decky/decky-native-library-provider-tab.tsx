@@ -297,6 +297,7 @@ export function NativeLibraryProviderTab({ appId, readSettings, subscribe, readB
     return connectLibraryRows(root, pane, tab);
   }, [tab, pane]);
   const stockFeed = active?.stockFeed;
+  const steamInfo = tab === "GameInfo" && settings?.system === "steam";
   const content = tab === undefined ? undefined : readContent(appId, tab);
   const hasContent = content !== undefined;
   const mastery = tab === "YourStuff" && rail !== undefined ? readMastery(appId, rail) : undefined;
@@ -348,10 +349,42 @@ export function NativeLibraryProviderTab({ appId, readSettings, subscribe, readB
   }, [appId, hasContent, pane, rail, stockFeed, tab]);
   useLayoutEffect(() => {
     if (stockFeed === undefined || !hasContent) return;
+    if (steamInfo) {
+      // Steam groups compatibility and Steam Play with its description. Keep the
+      // native container mounted and only condense the known overview grid.
+      const owner = stockFeed.ownerDocument.defaultView;
+      if (!owner || !host) return;
+      let cleanup: (() => void) | undefined;
+      const sync = () => {
+        if (stockFeed.querySelector("[data-ac-steam-features] > [data-ac-steam-duplicate]")) return;
+        const candidates = stockFeed.querySelectorAll<HTMLElement>("div");
+        const grid = Array.from(candidates).find(node => {
+          const areas = owner.getComputedStyle(node).gridTemplateAreas.split(/[\s"]+/u);
+          return ["portrait", "desc", "stats", "features"].every(name => areas.includes(name));
+        });
+        if (!grid) return;
+        const children = [...grid.children] as HTMLElement[];
+        const features = children.find(node => owner.getComputedStyle(node).gridColumnStart === "features");
+        if (!features || !features.childElementCount) return;
+        const duplicates = children.filter(node => ["portrait", "desc"].includes(owner.getComputedStyle(node).gridColumnStart));
+        if (duplicates.length !== 2) return;
+        if (duplicates.some(node => node.querySelector('button, a, .Focusable, [tabindex], [role="button"]'))) return;
+        grid.setAttribute("data-ac-steam-features", "");
+        duplicates.forEach(node => node.setAttribute("data-ac-steam-duplicate", ""));
+        cleanup = () => {
+          grid.removeAttribute("data-ac-steam-features");
+          duplicates.forEach(node => node.removeAttribute("data-ac-steam-duplicate"));
+        };
+      };
+      const observer = new owner.MutationObserver(sync);
+      observer.observe(stockFeed, { childList: true, subtree: true });
+      sync();
+      return () => { observer.disconnect(); cleanup?.(); };
+    }
     const display = stockFeed.style.display;
     stockFeed.style.display = "none";
     return () => { stockFeed.style.display = display; };
-  }, [hasContent, stockFeed]);
+  }, [hasContent, stockFeed, steamInfo, host]);
   useLayoutEffect(() => {
     if (rail === undefined || !hasMastery) return;
     rail.setAttribute("data-ac-your-stuff-mastered", "");
@@ -367,6 +400,17 @@ export function NativeLibraryProviderTab({ appId, readSettings, subscribe, readB
       [data-ac-library-gear]:is(.gpfocus,:hover,:focus-visible) { background: #e4edf5; color: #172331; }
     `}</style>}
     {settings && strip && createPortal(<LibrarySettingsGear key={appId} settings={settings} strip={strip} pane={pane} />, strip)}
+    {steamInfo && hasContent && <style>{`
+      [role="tabpanel"]:has(.ac-game-info .ac-info-prose) [data-ac-steam-features] {
+        display: flex !important; flex-wrap: wrap; gap: 12px; height: auto !important;
+      }
+      [role="tabpanel"]:has(.ac-game-info .ac-info-prose) [data-ac-steam-features] > [data-ac-steam-duplicate] {
+        display: none !important;
+      }
+      [role="tabpanel"]:has(.ac-game-info .ac-info-prose) [data-ac-steam-features] > :not([data-ac-steam-duplicate]) {
+        flex: 1 1 240px; min-width: 0;
+      }
+    `}</style>}
     {themed && <style>{gamePageCss[platform]}</style>}
     {tab === "YourStuff" && pane && <ShortcutMedia key={appId} appId={appId} panel={pane} rail={rail} observe={observeMedia} />}
     {tab === "YourStuff" && <style>{artworkCss}</style>}

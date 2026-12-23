@@ -50,7 +50,10 @@ export function writePinEditorPreference(viewer: string, system: string, value: 
 
 export function readLibraryOption(viewer: string, option: string): boolean {
   const key = "ac-native-library:" + viewer + ":" + option;
-  return changedPreferences.get(key) ?? readDeckyStorageText(key) === "on";
+  const saved = changedPreferences.get(key);
+  if (saved !== undefined) return saved;
+  const stored = readDeckyStorageText(key);
+  return option === "metadata" ? stored !== "off" : stored === "on";
 }
 
 export function writeLibraryOption(viewer: string, option: string, enabled: boolean): void {

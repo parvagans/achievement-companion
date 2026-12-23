@@ -172,3 +172,12 @@ test("Steam, GOG and Xbox Network share their achievement meters with game pages
   assert.match(gamePageCss.steam, /WhatsNew_Content/);
   assert.match(gamePageCss.steam, /Community_Content/);
 });
+
+test("Game Info follows section boundaries and uses the available reading height", async () => {
+  const { gameInfoStep } = await import("../src/platform/decky/decky-game-info-navigation");
+  assert.equal(gameInfoStep(400, 900, [120, 230, 300, 340]), 300);
+  assert.equal(gameInfoStep(400, 900, []), 312);
+  assert.equal(gameInfoStep(800, 900, []), 624);
+  assert.equal(gameInfoStep(400, 85, [35]), 85);
+  assert.equal(gameInfoStep(400, 1, []), 0);
+});
