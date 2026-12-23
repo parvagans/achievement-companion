@@ -23,7 +23,7 @@ Achievement Companion is a Decky Loader plugin for Steam Deck, Steam Machine, an
 
 ## What's new from 0.47.0 through 0.51.0
 
-- **Game Info in five languages.** Matched non-Steam shortcuts can show a game overview, story, and gameplay details in your chosen language, including offline descriptions for thousands of titles. Steam games keep Valve’s original **Game Info** tab.
+- **Game Info in five languages.** Matched non-Steam shortcuts can show a game overview, story, and gameplay details in your chosen language, including offline descriptions for thousands of titles. Steam games show AC metadata alongside Steam’s compatibility details, features and store links. You can switch back to Steam’s original **Game Info** in the game page settings.
 - **Wii style.** Open a matched Wii game’s achievements in your library or in game for a light blue theme with controller focus cues and rarity badges.
 
 - **Achievements in Steam.** Open **My Achievements** from the Play row or **STEAM → Achievements** in game. Steam, console, and provider styles show progress, latest unlocks, and global rarity where available. Steam style uses your custom library Hero artwork when set. Multi-set RetroAchievements games open on **Base Game**, with **All Sets** available for a combined view.

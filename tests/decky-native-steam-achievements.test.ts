@@ -662,7 +662,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.equal(steamRouteChildren.find(child => child.type.name === "NativeLibraryProviderTab")?.props.appId, 620);
     window.location.pathname = "/library/app/620/tab/GameInfo";
     const steamTabs = steamRouteChildren.find(child => child.type.name === "NativeLibraryProviderTab");
-    assert.equal(steamTabs.props.readContent(620, "GameInfo"), undefined, "Steam keeps its own Game Info");
+    assert.equal(steamTabs.props.readContent(620, "GameInfo").props.model.steam, true, "Steam includes AC metadata by default");
     const options = await import(pathToFileURL(resolve("src/platform/decky/decky-native-achievement-global-stats.ts")).href);
     const { librarySystems } = await import("./src/platform/decky/decky-library-systems.ts");
     const renderers = new Set(librarySystems.map(entry => entry.style).filter(Boolean));
@@ -677,8 +677,10 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.equal(settings.system, "steam");
     options.writeLibraryOption(settings.viewer, "metadata", true);
     assert.equal(steamTabs.props.readContent(620, "GameInfo").props.model.steam, true);
-    assert.equal(options.readLibraryOption("other", "metadata"), false);
+    assert.equal(options.readLibraryOption("other", "metadata"), true);
     options.writeLibraryOption(settings.viewer, "metadata", false);
+    assert.equal(options.readLibraryOption("other", "metadata"), true);
+    assert.equal(options.readLibraryOption("other", "hidden:steam"), false);
     assert.equal(steamTabs.props.readContent(620, "GameInfo"), undefined);
     window.location.pathname = "/library/app/" + shortcutId + "/tab/GameInfo";
     const raTabs = raRouteChildren.find(child => child.type.name === "NativeLibraryProviderTab");

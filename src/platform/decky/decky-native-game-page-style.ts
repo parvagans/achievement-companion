@@ -85,7 +85,7 @@ ${root} .ac-native-up-next__bar-fill {
 ${root} :is(.ac-info-panel,.ac-native-up-next) h2 { color: #fafafa; text-shadow: 0 2px #111; }
 ${root} :is(.ac-info-panel dt,.ac-info-credit,.ac-native-up-next__meta) { color: #c4cfdf; }
 ${root} :is([data-achievement-companion-ra-activity], .ac-native-up-next, [data-ac-game-page-rail],
-  [data-achievement-companion-native-community], .ac-game-info) .gpfocus {
+  [data-achievement-companion-native-community], .ac-game-info) .gpfocus:not(.ac-info-read, .ac-info-detail) {
   outline: 2px solid #a6cbff !important;
   outline-offset: -2px;
   box-shadow: inset 0 0 12px #579af455 !important;
@@ -240,6 +240,7 @@ function panelGamePageCss(platform: keyof typeof panelThemes) {
   const theme = panelThemes[platform];
   return `
 ${scope} [role="tabpanel"] {
+  --ac-info-accent: ${theme.focus};
   --ac-page-glass: ${theme.glass};
   background-color: ${theme.base} !important;
   background-image: ${theme.backdrop} !important;
@@ -274,7 +275,7 @@ ${scope} .ac-info-facts > div { border-color: #a7d6ff40; }
 ${scope} .ac-native-up-next__bar-fill {
   background: ${theme.bar} !important;
 }
-${scope} :is([data-ac-native-local-activity], [data-achievement-companion-ra-activity], [data-ac-game-page-rail], [data-achievement-companion-native-community], .ac-game-info, .ac-native-up-next) .gpfocus {
+${scope} :is([data-ac-native-local-activity], [data-achievement-companion-ra-activity], [data-ac-game-page-rail], [data-achievement-companion-native-community], .ac-game-info, .ac-native-up-next) .gpfocus:not(.ac-info-read, .ac-info-detail) {
   outline: 2px solid ${theme.focus} !important;
   outline-offset: -2px;
   box-shadow: inset 0 0 14px #72ccff66, 0 0 6px #75caff66 !important;
@@ -394,7 +395,7 @@ ${blades} [data-ac-game-page-rail] [role="listitem"] > [role="button"]:not(.gpfo
   background: linear-gradient(#ffffff12, transparent 55%), #253638 !important;
   box-shadow: inset 0 1px #edf3e644, inset 0 -1px #09141399 !important;
 }
-${blades} :is(.ac-game-info, [data-ac-native-local-activity]) .gpfocus {
+${blades} :is(.ac-game-info, [data-ac-native-local-activity]) .gpfocus:not(.ac-info-read, .ac-info-detail) {
   box-shadow: inset 0 0 12px #a5e63d55 !important;
 }
 `;
