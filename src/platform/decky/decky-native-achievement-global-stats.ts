@@ -48,15 +48,20 @@ export function writePinEditorPreference(viewer: string, system: string, value: 
   listeners.forEach(listener => listener());
 }
 
-export function readLibraryOption(viewer: string, option: string): boolean {
+const libraryDefaults = { metadata: true, steamHunters: true, steamHuntersProfile: true } as const;
+type LibraryOption = keyof typeof libraryDefaults | `hidden:${string}`;
+
+export function readLibraryOption(viewer: string, option: LibraryOption): boolean {
   const key = "ac-native-library:" + viewer + ":" + option;
   const saved = changedPreferences.get(key);
   if (saved !== undefined) return saved;
   const stored = readDeckyStorageText(key);
-  return option === "metadata" ? stored !== "off" : stored === "on";
+  if (stored === "on" || stored === "off") return stored === "on";
+  // Hidden achievements stay concealed until the player opts in for that system.
+  return Object.hasOwn(libraryDefaults, option) && libraryDefaults[option as keyof typeof libraryDefaults];
 }
 
-export function writeLibraryOption(viewer: string, option: string, enabled: boolean): void {
+export function writeLibraryOption(viewer: string, option: LibraryOption, enabled: boolean): void {
   const key = "ac-native-library:" + viewer + ":" + option;
   changedPreferences.set(key, enabled);
   writeDeckyStorageTextPreservingExisting(key, enabled ? "on" : "off");

@@ -1,6 +1,6 @@
-import type { SteamHuntersApp } from "../../providers/steamhunters";
+import type { SteamHuntersApp, SteamHuntersGameData } from "../../providers/steamhunters";
 import { buildCommunitySummary } from "./decky-steam-hunters-view-model";
-import { formatNativeSteamNumber, nativeSteamText, readNativeSteamLocale, type NativeSteamLocale } from "./native-localization";
+import { formatNativeSteamNumber, formatNativeSteamPercent, nativeSteamText, readNativeSteamLocale, type NativeSteamLocale } from "./native-localization";
 
 /** Keeps SteamHunters rates compact and distinct from Steam global percentages. */
 export function formatSteamHuntersPercentage(value: number): string {
@@ -39,6 +39,49 @@ export function steamHuntersRows(app: SteamHuntersApp | undefined, includePlayer
         rows.push([nativeSteamText(label, undefined, locale), formatNativeSteamNumber(count, locale)]);
       }
     }
+  }
+  return rows;
+}
+
+/** Estimate this game's points from the viewer's unlocks and current SH values.
+ * Never match by translated names or mix partial sets with complete totals. */
+export function steamHuntersPersonalRows(game: SteamHuntersGameData, response: unknown, locale = readNativeSteamLocale()) {
+  const rows: [string, string][] = [];
+  const own = response as { result?: number; data?: { rgAchievements?: { strID: string; bAchieved: boolean }[] } } | undefined;
+  const list = own?.data?.rgAchievements;
+  if (own?.result !== 1 || !Array.isArray(list) || !list.length || game.achievementsAvailable === false
+    || game.achievements.length !== list.length
+    || (game.app.achievementCount !== undefined && game.app.achievementCount !== list.length)) return rows;
+
+  const values = new Map(game.achievements.map(a => [a.apiName, a]));
+  let earned = 0, total = 0, rare = 0, rarest = 100;
+  let pointsKnown = true, ratesKnown = true, hasUnlocks = false;
+  for (const row of list) {
+    const match = values.get(row?.strID);
+    if (!match || !row.strID || typeof row.bAchieved !== "boolean") return [];
+    values.delete(row.strID);
+    const { points, localPercentage } = match;
+    if (points === undefined || !Number.isFinite(points) || points < 0) pointsKnown = false;
+    else {
+      total += points;
+      if (row.bAchieved) earned += points;
+    }
+    if (!row.bAchieved) continue;
+    hasUnlocks = true;
+    if (localPercentage === undefined || !Number.isFinite(localPercentage) || localPercentage < 0 || localPercentage > 100) {
+      ratesKnown = false;
+    } else {
+      rarest = Math.min(rarest, localPercentage);
+      if (localPercentage < 10) rare++;
+    }
+  }
+  const label = (key: "points" | "shRareEarned" | "shRarestEarned") => nativeSteamText(key, undefined, locale);
+  if (pointsKnown && total > 0) {
+    rows.push([label("points"), formatNativeSteamNumber(earned, locale) + " / " + formatNativeSteamNumber(total, locale)]);
+  }
+  if (ratesKnown && hasUnlocks) {
+    rows.push([label("shRareEarned"), formatNativeSteamNumber(rare, locale)]);
+    rows.push([label("shRarestEarned"), formatNativeSteamPercent(rarest / 100, locale)]);
   }
   return rows;
 }

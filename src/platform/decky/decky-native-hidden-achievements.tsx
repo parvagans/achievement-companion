@@ -25,7 +25,7 @@ export function NativeHiddenAchievementsToggle({ appId, viewer, system, overlay 
 }): JSX.Element | null {
   const model = useSyncExternalStore(subscribe, readModel, readModel);
   const anchor = useRef<HTMLDivElement>(null);
-  const [all, setAll] = useState(() => !!system && readLibraryOption(viewer, "hidden:" + system));
+  const [all, setAll] = useState(() => !!system && readLibraryOption(viewer, `hidden:${system}`));
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set());
   const hint = t("revealHiddenAchievement");
   const rows = useMemo(() => nativeHiddenRowPresentation(model, all, revealed, hint), [model, all, revealed, hint]);
