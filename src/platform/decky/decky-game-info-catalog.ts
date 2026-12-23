@@ -194,7 +194,10 @@ let decodedCatalog: Promise<Catalog> | undefined;
 
 function parseCatalog(): Promise<Catalog> {
   return decodedCatalog ??= (async () => {
-    const bytes = Uint8Array.from(atob(GAME_INFO_CATALOG), char => char.charCodeAt(0));
+    // Uint8Array.from(string, callback) iterates millions of boxed characters on Steam CEF.
+    const binary = atob(GAME_INFO_CATALOG);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
     return await new Response(stream).json() as Catalog;
   })();
@@ -207,13 +210,23 @@ export async function loadCatalogGameInfo(platforms: readonly string[], titles: 
   const { platforms: catalogPlatforms, ids, igdb, engines, terms, descriptions } = await parseCatalog();
   const translated = (term?: string) => term && (terms[term]?.[["de", "es", "pl", "ru"].indexOf(locale)] || term);
   const exact = identity && Object.hasOwn(ids[identity.provider], identity.id) ? ids[identity.provider][identity.id] : undefined;
-  const rows = platforms.flatMap(platform => catalogPlatforms[platformAliases[platform] ?? platform] ?? []);
-  const names = new Set(titles.map(normalizedTitle).filter(Boolean));
-  const matches = rows.filter(row => exact ? row[1] === exact[0] : names.has(normalizedTitle(row[0])));
-  const first = matches[0];
-  const curated = readBundledGameInfo(platforms, ...titles)?.wikidataId;
-  const id = exact?.[0] ?? curated ?? (first && matches.every(candidate => candidate[1] === first[1]) ? first[1] : undefined);
-  const row = first?.[1] === id ? first : rows.find(candidate => candidate[1] === id);
+  const groups = platforms.map(platform => catalogPlatforms[platformAliases[platform] ?? platform] ?? []);
+  const known = exact?.[0] ?? readBundledGameInfo(platforms, ...titles)?.wikidataId;
+  let row: CatalogRow | undefined;
+  if (known) {
+    for (const group of groups) {
+      row = group.find(candidate => candidate[1] === known);
+      if (row) break;
+    }
+  } else {
+    const names = new Set(titles.map(normalizedTitle).filter(Boolean));
+    for (const group of groups) for (const candidate of group) {
+      if (!names.has(normalizedTitle(candidate[0]))) continue;
+      if (row && candidate[1] !== row[1]) return undefined;
+      row ??= candidate;
+    }
+  }
+  const id = known ?? row?.[1];
   if (!id || !/^Q[1-9]\d{0,14}$/u.test(id)) return undefined;
   const slug = igdb[id];
   const text = slug && descriptions?.[slug];

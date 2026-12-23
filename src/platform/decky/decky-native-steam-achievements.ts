@@ -1,3 +1,4 @@
+import { canReadEmulatorRates, enrichLocalRates, resetEmulatorRates } from "./providers/emulator-rarity";
 import { observeShortcutMedia } from "./decky-shortcut-media";
 import { NativeYourStuffArtwork, nativeAchievementArtworkCss, observeNativeAchievementArtwork } from "./decky-native-achievement-list-artwork";
 import { readLibraryOption } from "./decky-native-achievement-global-stats";
@@ -903,8 +904,8 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   function localGlobalStatsSystem(
     appId: number, viewer: string, provider: LocalTrophyProvider, model: NativeSteamAchievements | undefined, forPins = false,
   ): string | null {
-    if (forPins && provider !== "psn" && provider !== "xbox-network") return provider;
-    if ((provider !== "psn" && provider !== "xbox-network") || (!forPins && (model === undefined || !hasNativeGlobalStats(model)))) return null;
+    if (!forPins && (!canReadEmulatorRates(viewer, provider) || model === undefined || !hasNativeGlobalStats(model))) return null;
+    if (provider !== "psn" && provider !== "xbox-network") return provider;
     if (provider === "psn") {
       const binding = readPsnBinding(appId, viewer);
       if (binding === undefined) return null;
@@ -1982,6 +1983,13 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       } } : {}),
     };
     (preparedLoad ?? load)(scope, (projection: LocalLibraryProjection) => {
+      enrichLocalRates(viewer, projection.model, () => {
+        if (!isCurrent() || readLocalLibraryProjection(page)?.model !== projection.model || runningAchievements.has(page.appId)) return;
+        if (queryClient) void localAchievementQueries.publish(queryClient, page.appId, viewer,
+          projection.queryBase ?? projection.model, isCurrent, projection.querySubsets, adapter, true).catch(() => undefined);
+        notifyRevision(page.appId);
+        rerenderActivePage(page.appId);
+      });
       let publication: Promise<boolean> | undefined;
       try {
         queryClient ??= findAchievementQueryClient();
@@ -2374,6 +2382,12 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       }
       if ((network && local.projection === projection) || ("cacheRevision" in projection && local.projection !== undefined
         && "cacheRevision" in local.projection && projection.cacheRevision === local.projection.cacheRevision)) return;
+      enrichLocalRates(viewer, projection.model, () => {
+        if (!isSessionCurrent() || local.projection !== projection) return;
+        void publish(projection).then(updated => {
+          if (updated && isSessionCurrent()) notifyRevision(appId);
+        }).catch(() => undefined);
+      });
       const published = await publish(projection);
       if (!published || !isCurrent()) return;
       local.projection = projection;
@@ -3466,6 +3480,19 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   unsubscribeXbox = subscribeXboxNetworkBinding((appId, progressOnly) => onNetworkBindingChanged("xbox-network", appId, progressOnly));
   function onNetworkAccountChanged(provider: "psn" | "xbox-network", viewer: string, identityChanged: boolean, reauthenticated: boolean): void {
     if (disposed || viewer !== currentSteamViewer()) return;
+    const affected = (source?: string) => provider === "psn"
+      ? source === "rpcs3" || source === "shadps4" : source === "xenia";
+    resetEmulatorRates();
+    for (const [appId, session] of runningAchievements) {
+      if (!affected(session.local?.provider)) continue;
+      clearRunningProjection(appId, session);
+      refreshRunningLocal(appId, session);
+    }
+    if (activePage && affected(activePage.trophySource)) {
+      clearLocalLibrary();
+      syncLocalLibrary(activePage);
+      notifyRevision(activePage.appId);
+    }
     if (identityChanged) {
       for (const [appId, session] of runningAchievements) {
         if (session.local?.provider !== provider) continue;

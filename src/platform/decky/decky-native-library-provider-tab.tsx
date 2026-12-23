@@ -154,22 +154,34 @@ function readYourStuffRail(panel: HTMLElement, appId: number): HTMLElement | und
   return undefined;
 }
 
-function readSelectedTab(root: HTMLElement, appId: number): NativeTab | undefined {
+function readSelectedTab(root: HTMLElement, appId: number, previous: NativeTab | undefined, steam: boolean): NativeTab | undefined {
   const selected = root.querySelector('[role="tab"][aria-selected="true"]');
   const labelId = selected?.id;
   const panelId = selected?.getAttribute("aria-controls") || (labelId ? labelId + "_Content" : "");
   const panel = panelId ? root.ownerDocument.getElementById(panelId) : null;
   if (panel === null || !root.contains(panel) || panel.getAttribute("role") !== "tabpanel") return undefined;
+  // Steam streams art, posts and metadata into the panel. Only repeat the
+  // fiber lookup if the actual mount point disappeared or has yet to arrive.
   const id = libraryTabId(panelId, true);
+  if (previous?.panel === panel && previous.id === id) {
+    const mount = previous.rail ?? previous.stockFeed;
+    if (mount && panel.contains(mount)) return previous;
+    if (steam && (id === "Community" || id === "WhatsNew")) return previous;
+  }
   if (id === "GameInfo") {
-    const stockCover = Array.from(panel.querySelectorAll<HTMLElement>("div")).find(element =>
-      Array.from(nativeAncestors(element, 12)).some(({ type, memoizedProps }) =>
-        typeof type === "function" && typeof type.prototype?.setBoxHeight === "function"
-        && (memoizedProps?.["overview"] as { readonly appid?: number } | undefined)?.appid === appId));
-    return { id, panel, stockFeed: stockCover };
+    for (const element of panel.querySelectorAll<HTMLElement>("div")) {
+      if (element.closest("[data-ac-native-game-info]")) continue;
+      for (const { type, memoizedProps } of nativeAncestors(element, 12)) {
+        if (typeof type === "function" && typeof type.prototype?.setBoxHeight === "function"
+          && (memoizedProps?.["overview"] as { readonly appid?: number } | undefined)?.appid === appId) {
+          return { id, panel, stockFeed: element };
+        }
+      }
+    }
+    return { id, panel };
   }
   if (id === "YourStuff") return { id, panel, rail: readYourStuffRail(panel, appId) };
-  if (id === "WhatsNew" || id === "Community") return { id, panel, stockFeed: readStockFeed(panel, appId, id) };
+  if (id === "WhatsNew" || id === "Community") return { id, panel, stockFeed: steam ? undefined : readStockFeed(panel, appId, id) };
   return undefined;
 }
 
@@ -255,6 +267,7 @@ export function NativeLibraryProviderTab({ appId, readSettings, subscribe, readB
     if (!root || !themed) return;
     return observeLibraryTabClearance(root);
   }, [themed, appId, platform]);
+  const steam = settings?.system === "steam";
   const [active, setActive] = useState<NativeTab>();
   const [host, setHost] = useState<HTMLElement>();
 
@@ -262,9 +275,16 @@ export function NativeLibraryProviderTab({ appId, readSettings, subscribe, readB
     const root = anchor.current?.parentElement;
     const owner = root?.ownerDocument.defaultView;
     if (root == null || owner == null) return;
+    let current: NativeTab | undefined;
+    let stripNode: HTMLElement | null = null;
     const update = () => {
-      setStrip(root.querySelector<HTMLElement>('[role="tablist"] [role="tab"][id$="WhatsNew"]')?.parentElement ?? null);
-      const next = readSelectedTab(root, appId);
+      if (!stripNode || !root.contains(stripNode)) {
+        stripNode = root.querySelector<HTMLElement>('[role="tablist"] [role="tab"][id$="WhatsNew"]')?.parentElement ?? null;
+        setStrip(stripNode);
+      }
+      const next = readSelectedTab(root, appId, current, steam);
+      if (current && next === current) return;
+      current = next;
       setActive(previous => previous?.panel === next?.panel && previous?.id === next?.id
         && previous?.rail === next?.rail && previous?.stockFeed === next?.stockFeed ? previous : next);
     };
@@ -272,7 +292,7 @@ export function NativeLibraryProviderTab({ appId, readSettings, subscribe, readB
     observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-selected"] });
     update();
     return () => observer.disconnect();
-  }, [appId]);
+  }, [appId, steam]);
 
   const hideCommunity = shouldHideTab(appId, "Community");
   const hideGameInfo = shouldHideTab(appId, "GameInfo");

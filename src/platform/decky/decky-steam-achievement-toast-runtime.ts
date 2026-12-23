@@ -1,11 +1,14 @@
 import { createSteamAchievementToastListener, readSteamAchievementToastStats, type SteamAchievementUnlock,
   type SteamToastAchievement } from "./decky-steam-achievement-toast-events";
-import { readDeckySettings, subscribeDeckySettings } from "./decky-settings";
+import { readDeckySettings, saveDeckySettings, subscribeDeckySettings } from "./decky-settings";
 
 type SteamToggleState = "enabled" | "disabled" | "unknown";
 type SteamSettingsSource = "achievement_notification_toast" | "achievement_notification_sound";
 interface SteamToastClient {
-  readonly settingsStore?: { readonly clientSettings?: Partial<Record<SteamSettingsSource, boolean>> };
+  readonly settingsStore?: {
+    readonly clientSettings?: Partial<Record<SteamSettingsSource, boolean>>;
+    GetClientSetting?(key: SteamSettingsSource): readonly [boolean, (value: boolean) => void] | undefined;
+  };
   readonly appStore?: {
     GetAppOverviewByAppID?(appId: number): { appid?: number; display_name?: string; library_capsule_filename?: string } | null;
   };
@@ -27,6 +30,62 @@ export function readSteamAchievementToastSetting(runtime: SteamToastClient = glo
 
 export function readSteamAchievementSoundSetting(runtime: SteamToastClient = globalThis as SteamToastClient): SteamToggleState {
   return readSteamToggle("achievement_notification_sound", runtime);
+}
+
+let changingSteamToasts = false;
+
+// Persist ownership before muting and only release it after Steam confirms restoration.
+export async function changeSteamToasts(enabled: boolean, runtime: SteamToastClient = globalThis as SteamToastClient): Promise<boolean> {
+  if (changingSteamToasts) return false;
+  changingSteamToasts = true;
+  try {
+    const current = readDeckySettings();
+    if (enabled === current.steamAchievementToastsEnabled) return true;
+    const store = runtime.settingsStore;
+    const keys = [
+      ["achievement_notification_toast", "restoreSteamToast"],
+      ["achievement_notification_sound", "restoreSteamSound"],
+    ] as const;
+    const next = { ...current, steamAchievementToastsEnabled: enabled };
+    const changes: Array<() => Promise<boolean>> = [];
+    for (const [key, flag] of keys) {
+      const state = readSteamToggle(key, runtime);
+      if (!enabled && !current[flag]) continue;
+      if (enabled && state === "disabled" || !enabled && state === "enabled") {
+        next[flag] = false;
+        continue;
+      }
+      const setting = store?.GetClientSetting?.(key);
+      if (state === "unknown" || !setting || setting[0] !== enabled || typeof setting[1] !== "function") {
+        // Older clients still support manual setup via the native settings panel.
+        if (enabled) continue;
+        return false;
+      }
+      next[flag] = enabled;
+      changes.push(async () => {
+        await setting[1](!enabled);
+        for (let attempt = 0; attempt < 12; attempt++) {
+          if (store?.clientSettings?.[key] === !enabled) return true;
+          await new Promise(resolve => setTimeout(resolve, 75));
+        }
+        return store?.clientSettings?.[key] === !enabled;
+      });
+    }
+    if (enabled && !await saveDeckySettings(next)) return false;
+    let confirmed = true;
+    for (const change of changes) {
+      try { if (!await change()) confirmed = false; }
+      catch { confirmed = false; }
+    }
+    if (enabled) return confirmed;
+    if (!confirmed) return false;
+    return await saveDeckySettings({ ...readDeckySettings(), steamAchievementToastsEnabled: false,
+      restoreSteamToast: false, restoreSteamSound: false });
+  } catch {
+    return false;
+  } finally {
+    changingSteamToasts = false;
+  }
 }
 
 export function subscribeSteamAchievementToastSetting(

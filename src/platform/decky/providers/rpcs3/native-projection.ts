@@ -87,5 +87,5 @@ export const rpcs3NativeAchievementQueryAdapter: NativeSteamAchievementQueryAdap
   unachievedIcon(row) {
     return row.bHidden ? NATIVE_HIDDEN_ACHIEVEMENT_ICON : row.strImage;
   },
-  includeGlobalPercentages: false,
+  includeGlobalPercentages: "when-present",
 };

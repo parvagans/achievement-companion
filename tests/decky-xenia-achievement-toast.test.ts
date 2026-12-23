@@ -217,7 +217,7 @@ test("the Decky notifier queues fresh unlocks and dismisses its active toast on 
     assert.deepEqual(readDeckySettings(), preferences);
     assert.deepEqual(calls.map(toast => toast.className), ["ac-xenia-unlock-toast", "ac-rpcs3-trophy-toast"]);
     for (const toast of calls) {
-      assert.match(renderToStaticMarkup(toast.title), /Toast preview/);
+      assert.match(renderToStaticMarkup(toast.title), toast === calls[0] ? /Toast preview/ : /Rare trophy earned! · 6\.4%/);
       assert.equal(toast.playSound, false);
       assert.equal(toast.showNewIndicator, false);
       assert.equal(toast.onClick, undefined);
@@ -243,7 +243,7 @@ test("the Decky notifier queues fresh unlocks and dismisses its active toast on 
     assert.match(renderToStaticMarkup(calls[3].title), /Sample trophy/);
     assert.match(renderToStaticMarkup(calls[3].title), /@keyframes ac-shadps4-trophy-in/);
     assert.match(renderToStaticMarkup(calls[3].title), /prefers-reduced-motion: reduce/);
-    assert.match(renderToStaticMarkup(calls[3].body), /Toast preview/);
+    assert.match(renderToStaticMarkup(calls[3].body), /Rare trophy earned! · 6\.4%/);
     assert.equal(calls[3].className, "ac-shadps4-trophy-toast");
     const { showEmulatorConsoleToast } = await import("./src/platform/decky/providers/emulator-toast-styles.tsx");
     const platinum = await showEmulatorConsoleToast("shadps4", { title: "Final Trophy", grade: "platinum" }, () => true, "ac");

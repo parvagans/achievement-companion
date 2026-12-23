@@ -1,3 +1,4 @@
+import { warmToastRates, toastRate } from "./emulator-rarity";
 import type { ToastNotification } from "@decky/api";
 import type { EmulatorToastConsole } from "@core/settings";
 import { providerRequestOutcome, recordSupportDiagnostic } from "../decky-support-diagnostics";
@@ -15,6 +16,7 @@ let sequence = 0;
 let placementSequence = 0;
 
 export interface EmulatorUnlock {
+  readonly globalRate?: number | undefined;
   readonly id: number | string;
   readonly title: string;
   readonly unlocked: boolean;
@@ -169,6 +171,7 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
   let viewer: string | undefined;
   let tracker = trackEmulatorUnlocks<T>(startedAt, allowFirstSnapshot);
   let source: string | undefined;
+  let titleId: unknown;
   let snapshotRevision: string | undefined;
   let queueRevision = 0;
   let pollTimer: ReturnType<typeof setTimeout> | undefined;
@@ -195,7 +198,8 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
     const owner = viewer;
     const revision = queueRevision;
     const isCurrent = () => !disposed && revision === queueRevision && viewer === owner && currentViewer() === owner;
-    void show(next.unlock, isCurrent, next.completed).then(shown => {
+    const rate = owner && providerId !== "pcsx2" ? toastRate(owner, next.unlock.id, titleId) : undefined;
+    void show(rate === undefined ? next.unlock : { ...next.unlock, globalRate: rate }, isCurrent, next.completed).then(shown => {
       if (isCurrent()) {
         notification = shown;
         recordSupportDiagnostic({ provider: providerId, operation: "toast", surface: "steam-overlay",
@@ -252,6 +256,10 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
                 lastPollStatus = "ready";
               }
               if (source !== undefined && source !== snapshot.source) clearQueue();
+              if (providerId !== "pcsx2") {
+                titleId = providerId === "xenia" ? (result as { titleId?: unknown }).titleId : undefined;
+                if (source !== snapshot.source) warmToastRates(owner, snapshot.achievements, titleId);
+              }
               source = snapshot.source;
               snapshotRevision = snapshot.revision;
               const observedAt = Date.now();

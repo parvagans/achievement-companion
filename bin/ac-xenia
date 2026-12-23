@@ -525,6 +525,7 @@ def _read_toast_progress(home: Path, launcher: Path, media: Path, options: dict,
     return {"status": "unavailable"}
   return {
     "status": "ready",
+    "titleId": title_id,
     "source": hashlib.sha256(f"{progress_path}\n{media_stamp}".encode()).hexdigest(),
     "achievements": [{key: value for key, value in row.items() if key != "description" and key != "hidden"} for row in rows],
     # Internal to the backend reader. The Decky RPC returns only the public fields above.

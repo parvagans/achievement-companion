@@ -138,6 +138,9 @@ export interface AchievementCompanionSettings {
   readonly nativeAchievementLayout: NativeAchievementLayoutPreference;
   readonly qamProviderOrder: readonly QamProviderId[];
   readonly emulatorToastMode: EmulatorToastMode;
+  readonly steamToastBackdrop: boolean;
+  readonly restoreSteamToast: boolean;
+  readonly restoreSteamSound: boolean;
   readonly steamAchievementToastsEnabled: boolean;
   readonly steamAchievementToast: EmulatorToastPreferences;
   readonly allowShadPs4NotificationMute: boolean;
@@ -165,6 +168,9 @@ export const DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS: AchievementCompanionSetting
   nativeAchievementLayout: "auto",
   qamProviderOrder: DEFAULT_QAM_PROVIDER_ORDER,
   emulatorToastMode: "off",
+  steamToastBackdrop: false,
+  restoreSteamToast: false,
+  restoreSteamSound: false,
   steamAchievementToastsEnabled: false,
   steamAchievementToast: defaultEmulatorToastPreferences,
   allowShadPs4NotificationMute: false,
@@ -341,6 +347,9 @@ export function normalizeAchievementCompanionSettings(
     emulatorToastMode: EMULATOR_TOAST_MODES.find((option) => option === value["emulatorToastMode"])
       ?? DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.emulatorToastMode,
     allowShadPs4NotificationMute: value["allowShadPs4NotificationMute"] === true,
+    steamToastBackdrop: value["steamToastBackdrop"] === true,
+    restoreSteamToast: value["restoreSteamToast"] === true,
+    restoreSteamSound: value["restoreSteamSound"] === true,
     steamAchievementToastsEnabled: value["steamAchievementToastsEnabled"] === true,
     steamAchievementToast: normalizeEmulatorToastPreferences(value["steamAchievementToast"]),
     emulatorToastByConsole: isRecord(consoleToasts) ? {

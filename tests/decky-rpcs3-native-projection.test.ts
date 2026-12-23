@@ -89,7 +89,7 @@ test("RPCS3 projects only local trophies, with a Steam-compatible key for trophy
   assert.equal(adapter.achievedIcon(revealed), ICON);
   assert.equal(adapter.unachievedIcon(revealed), NATIVE_HIDDEN_ACHIEVEMENT_ICON);
   assert.equal(adapter.unachievedIcon(visibleLocked), ICON);
-  assert.equal(adapter.includeGlobalPercentages, false);
+  assert.equal(adapter.includeGlobalPercentages, "when-present");
 });
 
 test("RPCS3 sends the verified game serial independently from the trophy set ID", async (context) => {

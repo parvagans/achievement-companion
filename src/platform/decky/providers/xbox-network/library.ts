@@ -533,3 +533,13 @@ export function loadXboxNetworkLibrary(scope: LibraryScope, onReady: (projection
     onReady(result.projection);
   });
 }
+
+export async function fetchEmulatorRates(viewer: string, account: string, id: string): Promise<unknown> {
+  if (readXboxNetworkAccount(viewer)?.id !== account) return;
+  if (!isXboxNetworkTitleId(id)) return;
+  const revision = sessionRevision(viewer);
+  const response = await request("achievements", viewer, { account, titleId: id, legacy: true, ratesOnly: true });
+  reportRemoteStatus(viewer, account, revision, response.status);
+  if (revision !== sessionRevision(viewer)) return;
+  if (response.status === "ok") return readXboxNetworkRecord(response["data"])?.["achievements"];
+}

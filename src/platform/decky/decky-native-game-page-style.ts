@@ -449,8 +449,11 @@ ${wiiRoot} .ac-native-up-next__grid .ac-native-up-next__item.Panel.gpfocus {
 
 // Keep native posts, media, community content and navigation owned by Steam.
 const steamFeed = '[data-ac-game-page-style="steam"] [role="tabpanel"]:is([id$="WhatsNew_Content"], [id$="Community_Content"])';
+const steamPage = '[data-ac-game-page-style="steam"]';
+const steamExtras = steamPage + ' [role="tabpanel"][id$="YourStuff_Content"] [role="region"]:not([data-ac-game-page-rail]):has(> h2)';
+const steamInfo = steamPage + ' [role="tabpanel"][id$="GameInfo_Content"]';
 const steamPanels = `
-${steamFeed} {
+${steamPage} [role="tabpanel"] {
   ${achievementFocus.steam}
 }
 ${steamFeed} [role="region"]:not([role="region"] [role="region"]) {
@@ -458,6 +461,43 @@ ${steamFeed} [role="region"]:not([role="region"] [role="region"]) {
   border-radius: var(--ac-row-radius);
   box-shadow: ${panelThemes.steam.edge};
 }
+/* Style native sections without changing carousel dimensions or image layers. */
+${steamExtras} {
+  border-radius: var(--ac-row-radius);
+  background: var(--ac-page-glass);
+  box-shadow: ${panelThemes.steam.edge};
+  padding-block: 12px;
+}
+${steamExtras} > h2, ${steamFeed} [role="region"] > h2 {
+  padding-inline: 12px;
+  box-sizing: border-box;
+  color: #e4f4ff;
+}
+${steamExtras} > h2 + div:not(.gpfocus) {
+  background-color: #13263566 !important;
+  border-radius: 0 0 6px 6px;
+}
+${steamFeed} [role="gridcell"] {
+  background-color: #1c3344 !important;
+  border-radius: var(--ac-row-radius);
+  box-shadow: inset 0 0 0 1px #98dcff33;
+}
+${steamInfo} [data-ac-steam-features] {
+  background: var(--ac-page-glass);
+  border-radius: var(--ac-row-radius);
+  box-shadow: ${panelThemes.steam.edge};
+  padding: 12px;
+  box-sizing: border-box;
+}
+${steamExtras} button.DialogButton:not(.gpfocus):not(:disabled),
+${steamInfo} :is(.ac-info-score, .ac-info-open, [role="listitem"] > [role="link"], div.Panel[role="button"]):not(.gpfocus):not(:disabled) {
+  background: linear-gradient(160deg, #335473, #233949) !important;
+  box-shadow: inset 0 1px #bdeaff42, inset 0 0 0 1px #8bd1fa29;
+  border-radius: var(--ac-row-radius);
+  color: #ebf8ff !important;
+}
+${steamExtras} :is(button.DialogButton, [role="link"]).gpfocus,
+${steamInfo} :is(.ac-info-score, .ac-info-open, [role="listitem"] > [role="link"], div.Panel[role="button"]).gpfocus,
 ${steamFeed} [role="region"] :is([role="button"], [role="link"], [role="gridcell"]).gpfocus {
   background-color: var(--ac-row-glass) !important;
   background-image: var(--ac-row-reflection), var(--ac-row-surface);

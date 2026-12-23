@@ -7,7 +7,7 @@ import {
 import { showEmulatorConsoleToast } from "../emulator-toast-styles";
 
 export function previewRpcs3TrophyToast() {
-  return showEmulatorConsoleToast("rpcs3", { title: t("emulatorToastSampleTrophy"), grade: "silver" },
+  return showEmulatorConsoleToast("rpcs3", { title: t("emulatorToastSampleTrophy"), grade: "silver", globalRate: 6.4 },
     () => true, "ac", t("emulatorToastPreviewHeading"));
 }
 

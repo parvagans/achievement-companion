@@ -70,5 +70,5 @@ export const shadPs4NativeAchievementQueryAdapter: NativeSteamAchievementQueryAd
   },
   achievedIcon: (row) => row.strImage,
   unachievedIcon: (row) => row.bHidden ? NATIVE_HIDDEN_ACHIEVEMENT_ICON : row.strImage,
-  includeGlobalPercentages: false,
+  includeGlobalPercentages: "when-present",
 };

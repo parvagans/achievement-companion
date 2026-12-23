@@ -171,6 +171,9 @@ test("Steam, GOG and Xbox Network share their achievement meters with game pages
   }
   assert.match(gamePageCss.steam, /WhatsNew_Content/);
   assert.match(gamePageCss.steam, /Community_Content/);
+  assert.match(gamePageCss.steam, /YourStuff_Content/);
+  assert.match(gamePageCss.steam, /GameInfo_Content/);
+  assert.match(gamePageCss.steam, /data-ac-steam-features/);
 });
 
 test("Game Info follows section boundaries and uses the available reading height", async () => {

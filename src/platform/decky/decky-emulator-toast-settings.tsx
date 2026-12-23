@@ -44,9 +44,20 @@ export function ToastDropdown<T extends string>({ native, label, hint, value, op
 }): JSX.Element {
   const openGuardedMenu = useDeckyCompactDropdownPopupGuard();
   const text = nativeSteamText(label);
-  return <DeckyAppearanceSettingsRow native={native} wideControl {...(hint === undefined ? {} : { hint })}>
+  const descriptions: Partial<Record<NativeSteamMessage, NativeSteamMessage>> = {
+    steamToastStyle: "steamToastStyleHelp",
+    emulatorToastConsole: "toastConsoleHelp",
+    emulatorToastUseAnotherConsole: "toastConsoleStyleHelp",
+    emulatorToastPosition: "toastPositionHelp",
+    emulatorToastSize: "toastSizeHelp",
+    emulatorToastSound: "toastSoundHelp",
+    emulatorToastCompletionSound: "toastCompletionHelp",
+  };
+  const help = descriptions[label];
+  const description = hint ?? (help && nativeSteamText(help));
+  return <DeckyAppearanceSettingsRow native={native} wideControl hint={native ? undefined : description}>
     <DropdownItem
-      {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : {})}
+      {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT, description } : {})}
       renderButtonValue={value => <span className="ac-appearance-value"
         data-ac-toast-dropdown-value style={{ whiteSpace: "normal", overflowWrap: "normal", wordBreak: "normal", minWidth: 0 }}>
         {value}</span>}
@@ -192,17 +203,6 @@ export function DeckyEmulatorToastSettings({ settings, native }: {
         options={["default", ...EMULATOR_TOAST_CONSOLES.filter(option => option !== console)]}
         labels={{ default: "emulatorToastStyleDefault", ...consoleLabels }}
         select={style => { void saveConsolePreferences({ style: style === "default" ? undefined : style }); }} />
-      {console === "shadps4" && <DeckyAppearanceSettingsRow native={native} hint={nativeSteamText("emulatorToastMuteShadPs4Help")}>
-        <ToggleField
-          {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : {})}
-          label={nativeSteamText("emulatorToastMuteShadPs4")}
-          checked={settings.allowShadPs4NotificationMute}
-          onChange={allowShadPs4NotificationMute => {
-            void saveDeckySettings({ ...readDeckySettings(), allowShadPs4NotificationMute });
-          }}
-        />
-      </DeckyAppearanceSettingsRow>}
-      <ConsoleToastSoundSettings key={console} native={native} source={console} preferences={preferences} save={saveConsolePreferences} />
       <ToastDropdown native={native} label="emulatorToastPosition"
         value={preferences.position} options={EMULATOR_TOAST_POSITIONS}
         labels={{
@@ -216,6 +216,18 @@ export function DeckyEmulatorToastSettings({ settings, native }: {
         value={preferences.size} options={EMULATOR_TOAST_SIZES}
         labels={{ small: "emulatorToastSmall", medium: "emulatorToastMedium", large: "emulatorToastLarge" }}
         select={size => { void saveConsolePreferences({ size }); }} />
+      {console === "shadps4" && <DeckyAppearanceSettingsRow native={native} hint={native ? undefined : nativeSteamText("emulatorToastMuteShadPs4Help")}>
+        <ToggleField
+          {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : {})}
+          label={nativeSteamText("emulatorToastMuteShadPs4")}
+          {...(native ? { description: nativeSteamText("emulatorToastMuteShadPs4Help") } : {})}
+          checked={settings.allowShadPs4NotificationMute}
+          onChange={allowShadPs4NotificationMute => {
+            void saveDeckySettings({ ...readDeckySettings(), allowShadPs4NotificationMute });
+          }}
+        />
+      </DeckyAppearanceSettingsRow>}
+      <ConsoleToastSoundSettings key={console} native={native} source={console} preferences={preferences} save={saveConsolePreferences} />
     </>}
     {settings.emulatorToastMode !== "off" && <div data-ac-qam-settings-actions><ButtonItem
       {...(native ? { indentLevel: NATIVE_QAM_FIELD_INDENT } : {})}

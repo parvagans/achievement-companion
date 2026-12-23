@@ -635,3 +635,13 @@ export function loadPsnLibrary(scope: LibraryScope, onReady: (projection: PsnPro
     }
   });
 }
+
+export async function fetchEmulatorRates(viewer: string, account: string, id: string): Promise<unknown> {
+  const session = accounts.get(viewer);
+  const profile = readPsnAccount(viewer);
+  if (profile?.id !== account || !isPsnTitleId(id) || psnNeedsReconnect(viewer)) return;
+  const response = await request("trophies", viewer, { account, npwr: id, service: "trophy" });
+  if (session !== accounts.get(viewer) || readPsnAccount(viewer)?.id !== account || psnNeedsReconnect(viewer)) return;
+  reportAccountResult(viewer, profile, response.status);
+  if (response.status === "ok") return readPsnRecord(response.data)?.["earned"];
+}

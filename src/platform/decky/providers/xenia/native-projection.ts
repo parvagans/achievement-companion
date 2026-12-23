@@ -96,5 +96,5 @@ export const xeniaNativeAchievementQueryAdapter: NativeSteamAchievementQueryAdap
     if (row.strImage === "") return "";
     return row.bAchieved ? xeniaGrayscaleIconUrl(row.strImage) : row.strImage;
   },
-  includeGlobalPercentages: false,
+  includeGlobalPercentages: "when-present",
 };

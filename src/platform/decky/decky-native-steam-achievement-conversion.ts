@@ -27,7 +27,7 @@ function metricNumber(achievement: NormalizedAchievement, key: string): number |
   return Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
-function globalPercentage(
+export function globalPercentage(
   achievement: NormalizedAchievement,
   mode: RetroAchievementsAchievementMode,
   totalPlayers: number | undefined,

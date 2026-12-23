@@ -35,7 +35,7 @@ export function getEmulatorToastLayout(
       bottom: ${vertical === "bottom" ? "28px" : "auto"} !important;
       translate: ${center ? "-50% 0" : "none"};
       width: min(${Math.round(width * scale)}px, calc(100vw - ${margin})) !important;
-      height: ${Math.round(76 * scale)}px !important;
+      height: ${Math.round((platform === "xenia" ? 76 : 96) * scale)}px !important;
       margin: 0 !important;
     `,
   };
