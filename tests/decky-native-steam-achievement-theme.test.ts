@@ -53,13 +53,20 @@ test("Steam latest includes earned DLC, ignores unavailable rows and leaves coun
   assert.equal(theme.readNativeSteamHeroProgress(appId, undefined, progress), undefined);
 });
 
+test("rare count requires an earned row with a valid rate below 10%, independent of unlock time", () => {
+  const rates = { 100: 9.99, 101: 2, 200: 10, 201: 0, 300: 1, 301: 1 };
+  assert.deepEqual(theme.readNativeSteamHeroProgress(appId, schema, progress, rates).rare, { count: 2, partial: false });
+  assert.deepEqual(theme.readNativeSteamHeroProgress(appId, schema, progress, { 200: 1 }).rare, { count: 1, partial: true });
+  assert.equal(theme.readNativeSteamHeroProgress(appId, schema, progress, { 100: -1, 200: 10, 201: NaN }).rare, undefined);
+});
+
 test("Steam uses the same latest unlock and regional date in the compact and expanded hero", () => {
   const fileName = "aac6bc76a37fa5158162a349af43cf575606e02f.jpg";
   const artwork = `https://media.steampowered.com/steamcommunity/public/images/apps/${appId}/${fileName}`;
   const versionedSchema = { groups: schema.groups.map(group => ({ ...group,
     achievements: group.achievements.map(row => ({ ...row, icon_achieved: fileName })),
   })) };
-  const state = theme.readNativeSteamHeroProgress(appId, versionedSchema, progress);
+  const state = theme.readNativeSteamHeroProgress(appId, versionedSchema, progress, { 100: 1, 200: 2, 201: 3 });
   assert.deepEqual(state.latest.artworkSources, [`${steamCache}${fileName}`, artwork]);
   for (const layout of ["compact", "expanded"]) {
     const markup = renderToStaticMarkup(createElement(theme.SteamAchievementHeroContent, {
@@ -70,6 +77,7 @@ test("Steam uses the same latest unlock and regional date in the compact and exp
     }) as ReactNode);
     assert.match(markup, /data-ac-native-achievement-hero="steam"/u);
     assert.match(markup, /value="3" max="4"/u);
+    assert.match(markup, /ac-native-hero-rare.*3 rare/u);
     assert.match(markup, /Newest earned DLC achievement/u);
     assert.ok(markup.includes(`<img src="${steamCache}${fileName}" alt=""`));
     assert.match(markup, /<time[^>]*dateTime="2026-08-31T12:06:00\.000Z"[^>]*>.*31\.08\.26,/u);

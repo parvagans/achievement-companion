@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from "react";
-import { NativeAchievementHero, NativeAchievementHeroLatest, NativeAchievementHeroPlaytime, latestNativeHeroUnlock,
+import { NativeAchievementHero, NativeAchievementHeroLatest, NativeAchievementHeroPlaytime, summarizeNativeHeroUnlocks,
   type NativeAchievementHeroSteamDetails, type NativeAchievementHeroView } from "./decky-native-achievement-hero";
 import { NativeAchievementHeroSets } from "./decky-native-achievement-hero-sets";
 import type { NativeRetroAchievementsProjection } from "./decky-native-retroachievements-projection";
@@ -29,7 +29,7 @@ export function NativeRaAchievementHeroContent({ platform, logo, extraMetrics, b
   const earned = models.reduce((sum, group) => sum + group.nAchieved, 0);
   const total = models.reduce((sum, group) => sum + group.nTotal, 0);
   const percent = formatNativeSteamPercent(total > 0 ? earned / total : 0);
-  const latest = latestNativeHeroUnlock(models);
+  const { latest, rare } = summarizeNativeHeroUnlocks(models);
   const latestCard = latest === undefined ? null : <NativeAchievementHeroLatest row={latest} label={t("latestAchievement")}
     {...(renderLatestDate === undefined ? {} : { renderDate: renderLatestDate })} />;
   const { mode } = projection;
@@ -41,7 +41,7 @@ export function NativeRaAchievementHeroContent({ platform, logo, extraMetrics, b
     logo={logo}
     progress={{ earned, total, label: t("achievementProgress", { earned, total }), percent }}
     metrics={<><span className={`ac-${platform}-hero-mode`}>RetroAchievements{mode === "both" ? "" : mode === "hardcore" ? " · Hardcore" : " · Softcore"}</span>{extraMetrics}</>}
-    latest={latestCard} bodyDecoration={bodyDecoration}>
+    rare={rare} latest={latestCard} bodyDecoration={bodyDecoration}>
     {sets.length > 0 && <NativeAchievementHeroSets kind="achievement" sets={sets} pane={host.pane}
       {...(setFilter === undefined ? {} : { selectedId: selected?.id, onSelect: setFilter.select })} />}
   </NativeAchievementHero>;

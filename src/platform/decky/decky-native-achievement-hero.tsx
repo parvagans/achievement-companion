@@ -9,7 +9,7 @@ import { NATIVE_CONSOLE_ACHIEVEMENT_FOCUS_CSS } from "./decky-native-console-ach
 import { NATIVE_CONSOLE_SEARCH_TOOLBAR } from "./decky-native-console-achievement-markers";
 import { NATIVE_CONSOLE_ACHIEVEMENT_LIST_CSS, observeNativeConsoleAchievementList } from "./decky-native-playstation-list-style";
 import { loadDeckySteamHardware, type DeckySteamHardware } from "./decky-steam-hardware";
-import { formatNativeSteamDate, nativeSteamText as t, readNativeSteamLocale } from "./native-localization";
+import { formatNativeSteamDate, formatNativeSteamNumber, nativeSteamText as t, readNativeSteamLocale } from "./native-localization";
 import { useDeckySettings } from "./decky-settings";
 import { observeNativeTrophyGrades } from "./decky-native-trophy-grades";
 import type { NativeSteamAchievement, NativeSteamAchievements } from "./decky-native-steam-achievement-types";
@@ -51,6 +51,12 @@ export const NATIVE_ACHIEVEMENT_HERO_CSS = `
 .ac-native-hero-identity { flex: 1 1 auto; flex-wrap: nowrap; min-width: 0; font-size: .88em; font-weight: 650; }
 .ac-native-hero-wordmark { display: flex; align-items: center; flex: none; inline-size: 6.35em; min-height: 1.15em; }
 .ac-native-hero-wordmark img { display: block; width: 4.9em; max-width: 100%; height: auto; filter: invert(1); }
+.ac-native-hero-rare {
+  display: inline-flex; align-items: center; gap: .32em; white-space: nowrap; padding: .12em .53em;
+  color: #ffe3a2; background: #302614; box-shadow: inset 0 0 0 1px #e9b64e80;
+  border-radius: .35em; font-weight: 650; font-size: .88em; font-variant-numeric: tabular-nums;
+}
+.ac-native-hero-rare svg { width: 1em; height: 1em; flex: none; }
 .ac-native-hero-count { font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ac-native-hero-body {
   display: flex; align-items: center; gap: .7em; min-width: 0; margin-block-start: .42em;
@@ -110,6 +116,7 @@ interface NativeAchievementHeroProps {
   readonly fallbackArtwork?: string | undefined;
   readonly label: string;
   readonly logo: ReactElement;
+  readonly rare?: RareUnlocks | undefined;
   readonly progress: { readonly earned: number; readonly total: number; readonly label: string; readonly percent: string };
   readonly metadata?: ReactNode;
   readonly metrics: ReactNode;
@@ -121,7 +128,7 @@ interface NativeAchievementHeroProps {
 
 export function NativeAchievementHero({
   platform, layout, hardware, title, artwork, artworkIsPortrait, portraitArtwork, fallbackArtwork, label, logo,
-  progress, metadata, metrics, latest, decoration, bodyDecoration, children,
+  progress, rare, metadata, metrics, latest, decoration, bodyDecoration, children,
 }: NativeAchievementHeroProps): ReactElement {
   const [unavailableArtwork, setUnavailableArtwork] = useState<readonly string[]>([]);
   const portrait = layout === "expanded" && portraitArtwork !== undefined && !unavailableArtwork.includes(portraitArtwork)
@@ -134,6 +141,15 @@ export function NativeAchievementHero({
     {decoration}
     <header className="ac-native-hero-brand">
       <div className="ac-native-hero-identity"><span className="ac-native-hero-wordmark">{logo}</span><strong>{label}</strong></div>
+      {rare && <span className="ac-native-hero-rare">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path fill="#ffc352" d="M.5 6 4 2h8l3.5 4L8 15Z" />
+          <path fill="#fff1b7" d="M.5 6 4 2h8l3.5 4Z" />
+          <path fill="#ffda77" d="m4.5 6 3.5-4 3.5 4L8 15Z" />
+          <path fill="#ca801d" d="M11.5 6h4L8 15Z" />
+        </svg>
+        {t("nativeHeroRare", { count: formatNativeSteamNumber(rare.count) + (rare.partial ? "+" : "") })}
+      </span>}
       <strong className="ac-native-hero-count">{progress.label}</strong>
     </header>
     <div className="ac-native-hero-body">
@@ -279,14 +295,41 @@ export function NativeAchievementHeroPlaytime({ totalMinutes, recentMinutes }: N
   </>;
 }
 
-export function latestNativeHeroUnlock(models: readonly NativeSteamAchievements[]): NativeSteamAchievement | undefined {
+interface RareUnlocks {
+  readonly count: number;
+  readonly partial: boolean;
+}
+
+// Count only earned rows. A partial set of provider rates gives a lower bound.
+export function rareUnlockCounter() {
+  let count = 0;
+  let partial = false;
+  return {
+    add(rate: number | undefined) {
+      if (typeof rate !== "number" || !Number.isFinite(rate) || rate < 0 || rate > 100) partial = true;
+      else if (rate < 10) count++;
+    },
+    result(): RareUnlocks | undefined {
+      return count ? { count, partial } : undefined;
+    },
+  };
+}
+
+export function summarizeNativeHeroUnlocks(models: readonly NativeSteamAchievements[]) {
   let latest: NativeSteamAchievement | undefined;
+  const rare = rareUnlockCounter();
   for (const model of models) {
-    for (const row of [...model.vecHighlight, ...model.vecAchievedHidden]) {
-      if (row.bAchieved && row.strName && row.rtUnlocked > (latest?.rtUnlocked ?? 0) && row.rtUnlocked <= 8.64e12) latest = row;
+    const seen = new Set<string>();
+    for (const rows of [model.vecHighlight, model.vecAchievedHidden]) {
+      for (const row of rows) {
+        if (!row.bAchieved || seen.has(row.strID)) continue;
+        seen.add(row.strID);
+        rare.add(row.flAchieved);
+        if (row.strName && row.rtUnlocked > (latest?.rtUnlocked ?? 0) && row.rtUnlocked <= 8.64e12) latest = row;
+      }
     }
   }
-  return latest;
+  return { latest, rare: rare.result() };
 }
 
 function NativeAchievementHeroLatestArtwork({ sources }: { readonly sources: readonly string[] }): ReactElement | null {

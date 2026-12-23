@@ -10,7 +10,7 @@ import { NativeAchievementUnlockTime } from "./decky-native-achievement-dates";
 import { NATIVE_ACHIEVEMENT_HERO_HOST_CSS, type NativeAchievementHeroSurface } from "./decky-native-achievement-hero-host";
 import { NativeAchievementHeroSets, NATIVE_ACHIEVEMENT_HERO_SET_CSS } from "./decky-native-achievement-hero-sets";
 import { AttachedNativeAchievementHero, NativeAchievementHero, NativeAchievementHeroLatest, NativeAchievementHeroPlaytime,
-  NATIVE_ACHIEVEMENT_HERO_CSS, latestNativeHeroUnlock, type NativeAchievementHeroSteamDetails, type NativeAchievementHeroView } from "./decky-native-achievement-hero";
+  NATIVE_ACHIEVEMENT_HERO_CSS, summarizeNativeHeroUnlocks, type NativeAchievementHeroSteamDetails, type NativeAchievementHeroView } from "./decky-native-achievement-hero";
 import { NATIVE_CONSOLE_ACHIEVEMENT_BACKDROP_CSS, NATIVE_CONSOLE_ACHIEVEMENT_PAGE } from "./decky-native-console-achievement-backdrop";
 import { createNativeConsoleStylePreference } from "./decky-native-console-style-preference";
 import { NATIVE_PLAYSTATION_HERO_STYLE } from "./decky-native-playstation-hero-style";
@@ -153,7 +153,7 @@ export function PlayStationHeroContent({ platform, projection, steamDetails, hos
   ] : [];
   const locale = readNativeSteamLocale();
   const percent = formatNativeSteamPercent(model.nTotal > 0 ? model.nAchieved / model.nTotal : 0, locale);
-  const latest = latestNativeHeroUnlock([model]);
+  const { latest, rare } = summarizeNativeHeroUnlocks([model]);
   const latestCard = latest === undefined ? undefined : <NativeAchievementHeroLatest row={latest} label={t("latestTrophy")}
     renderDate={seconds => <NativeAchievementUnlockTime seconds={seconds} />} />;
   return <NativeAchievementHero platform={platform} layout={layout} hardware={hardware}
@@ -164,7 +164,7 @@ export function PlayStationHeroContent({ platform, projection, steamDetails, hos
     progress={{ earned: model.nAchieved, total: model.nTotal, label: t("playStationTrophiesEarned", {
       earned: model.nAchieved, total: model.nTotal,
     }), percent }}
-    latest={latestCard}
+    rare={rare} latest={latestCard}
     metrics={<ul className="ac-playstation-hero-grades">
       {grades.map(grade => {
         const icon = nativeTrophyGradeIcon(grade);
