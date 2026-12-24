@@ -12,6 +12,19 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     import { createContext, createElement } from "react";
     import { renderToStaticMarkup } from "react-dom/server";
 
+    // This adapter runs in its own process. Supply session storage even when
+    // Node has Web Storage disabled, and leave localStorage to the provider fixtures.
+    const sessionEntries = new Map();
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: undefined });
+    Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: {
+      get length() { return sessionEntries.size; },
+      clear() { sessionEntries.clear(); },
+      getItem(key) { return sessionEntries.get(key) ?? null; },
+      key(index) { return [...sessionEntries.keys()][index] ?? null; },
+      removeItem(key) { sessionEntries.delete(key); },
+      setItem(key, value) { sessionEntries.set(key, String(value)); },
+    } });
+
     const logoUrls = new Map(["gog.svg", "game-boy-advance.svg", "game-boy.svg", "psp.svg", "nintendo-ds.svg", "dreamcast.svg", "dreamcast-controller.svg", "genesis.svg", "genesis-controller.svg", "game-boy-color.svg", "nintendo-gamecube.svg", "wii.svg", "nintendo-64.svg", "n64-controller.svg", "nintendo-entertainment-system.svg", "nes-controller.svg", "playstation.svg", "ps1-controller.svg", "snes-controller.svg", "ps2.svg", "ps2-controller.svg", "ps3.svg", "ps3-controller.svg", "ps4.svg", "ps4-controller.svg", "ps5.svg", "ps5-controller.svg", "super-nintendo.svg", "xbox-network-controller.svg", "xbox-360.svg", "xbox-360-medallion.svg", "xbox-360-profile-sphere.png", "xbox-360-gamerscore-logo.png"].map(name => [
       pathToFileURL(resolve("src/platform/decky/assets/achievement-badge", name)).href, name,
     ]));
@@ -715,7 +728,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.equal(options.readLibraryOption(settings.viewer, "steamHunters"), true);
     let updates = 0;
     const stop = options.subscribeNativeGlobalStatsPreference(() => { updates++; });
-    options.writeLibraryOption(settings.viewer, "steamHunters", false);
+    assert.equal(options.writeLibraryOption(settings.viewer, "steamHunters", false), true, "the preference is saved");
     assert.equal(updates, 1, "an open Community tab can react immediately");
     stop();
     assert.equal(options.readLibraryOption(settings.viewer, "steamHunters"), false);
