@@ -1,3 +1,4 @@
+import { DeckyMilestoneStats } from "./decky-milestone-stats";
 import { DeckyCompactCalendarSection } from "./decky-compact-calendar-section";
 import { openDeckyPinnedAchievementsModal } from "./decky-pinned-achievements-modal";
 import { shouldRestoreCompactUpNextToAchievements } from "./decky-compact-up-next-focus";
@@ -73,7 +74,7 @@ import { useDeckyResponsiveSurface } from "./decky-responsive-surface";
 import { getDeckyQamProviderPalette } from "./decky-qam-provider-palette";
 import { DeckyQamHomeStyles } from "./decky-qam-home-styles";
 import { DeckyQamStateCard } from "./decky-qam-states";
-import { DeckyQamHomeAllGamesTile, DeckyQamHomeCoverRail, DeckyQamHomeSection, DeckyQamHomeStat, DeckyQamStatsGameRow, moveDeckyQamHomeFocus, moveDeckyQamHomeFocusToTab } from "./decky-qam-home";
+import { DeckyQamHomeAllGamesTile, DeckyQamHomeCoverRail, DeckyQamHomeSection, DeckyQamHomeStat, DeckyQamStatsGameRow, DeckyQamStatsStop, moveDeckyQamHomeFocus, moveDeckyQamHomeFocusToTab } from "./decky-qam-home";
 import { getDeckyQamHomeRailState, readDeckyQamStatsOrigin, saveDeckyQamStatsOrigin } from "./decky-qam-home-rail-state";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 import { formatNativeSteamNumber, formatNativeSteamPercent, nativeSteamText as t, readNativeSteamLocale, type NativeSteamLocale } from "./native-localization";
@@ -699,7 +700,7 @@ export function DeckyRetroAchievementsCompactProfile({
   const nativeTheme = settings.theme === "ac-steam-decky";
   const [statsOpen, setStatsOpen] = useState(() => {
     const target = readDeckyRetroAchievementsCompactFocusTarget();
-    return target.kind === "stats-back" || target.kind.startsWith("calendar-")
+    return target.kind.startsWith("stats-") || target.kind === "milestones" || target.kind.startsWith("calendar-")
       || ("fromStats" in target && target.fromStats === true);
   });
   const showStats = statsOpen;
@@ -968,6 +969,7 @@ export function DeckyRetroAchievementsCompactProfile({
         {nativeTheme ? upNext : null}
       </section>}
 
+      {showStats && <DeckyMilestoneStats targetProps={targetProps({ kind: "milestones" })} onCancel={onCancel} />}
       {!nativeTheme && !showStats ? <>
         {heroGame === undefined ? null : upNext}
         <div data-ac-qam-home-stats>
@@ -1023,7 +1025,9 @@ export function DeckyRetroAchievementsCompactProfile({
       </> : null}
 
       {nativeTheme || showStats ? <>
-      {nativeTheme || overview.length > 0 ? <Section home={!nativeTheme} title={nativeTheme ? "RA Overview" : t("qamRaOverview")}>
+      {nativeTheme || overview.length > 0 ? <DeckyQamStatsStop label={t("qamRaOverview")} onCancel={onCancel}
+        targetProps={showStats ? targetProps({ kind: "stats-overview" }) : undefined}>
+        <Section home={!nativeTheme} title={nativeTheme ? "RA Overview" : t("qamRaOverview")}>
         <div data-ac-qam-stats-grid={showStats || undefined} style={showStats ? undefined : raRecipes.compactProfile.metricGrid(overview.length)}>
           {overview.map((metric) => showStats ? <DeckyQamHomeStat
             key={metric.key}
@@ -1042,9 +1046,12 @@ export function DeckyRetroAchievementsCompactProfile({
             />
           ))}
         </div>
-      </Section> : null}
+        </Section>
+      </DeckyQamStatsStop> : null}
 
-      <Section home={!nativeTheme} title={nativeTheme ? "Game Completion" : t("qamRaGameCompletion")}>
+      <DeckyQamStatsStop label={t("qamRaGameCompletion")} onCancel={onCancel}
+        targetProps={showStats ? targetProps({ kind: "stats-completion" }) : undefined}>
+        <Section home={!nativeTheme} title={nativeTheme ? "Game Completion" : t("qamRaGameCompletion")}>
         <div data-ac-qam-home-completion={showStats ? "" : undefined}
           style={showStats ? { display: "grid", gap: 8 } : raRecipes.compactProfile.completionPanel}>
           <div data-ac-qam-stats-grid={showStats || undefined} style={showStats ? undefined : raRecipes.compactProfile.completionGrid}>
@@ -1066,7 +1073,8 @@ export function DeckyRetroAchievementsCompactProfile({
             </div>
           ) : null}
         </div>
-      </Section>
+        </Section>
+      </DeckyQamStatsStop>
 
       <DeckyCompactCalendarSection providerId="retroachievements" localized={showStats} weeks={settings.retroAchievementsCompactActivityCalendarWeeks} selectedDay={selectedActivityDay}
         onClear={() => { setSelectedActivityDay(undefined); setDeckyRetroAchievementsCompactActivityDay(undefined); }} onCancel={onCancel}

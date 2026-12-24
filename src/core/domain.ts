@@ -53,6 +53,8 @@ export interface GameCommunityMaster {
 
 export interface GameCommunityStats {
   readonly totalPlayers?: number;
+  /** Players with at least one Hardcore unlock. Casual is the remainder. */
+  readonly hardcorePlayers?: number;
   readonly masteredPlayers?: number;
   readonly masteryPercent?: number;
   readonly medianBeatSeconds?: number;

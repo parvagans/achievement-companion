@@ -55,7 +55,8 @@ test("local rarity uses exact set and title IDs, excludes concealed rows and sha
 
 test("rare toast labels and percentages localize without overriding completion", async () => {
   for (const locale of ["en", "de", "es", "pl", "ru"] as const) {
-    const { toastHeading } = await components("providers/emulator-toast-styles.tsx", ["toastHeading"], {
+    const { toastHeading } = await components("providers/emulator-toast-styles.tsx", ["rareToastEnabled", "toastHeading"], {
+      milestoneEnabled: () => true,
       t: (key: Parameters<typeof nativeSteamText>[0]) => nativeSteamText(key, undefined, locale),
       formatNativeSteamPercent: (value: number) => formatNativeSteamPercent(value, locale),
     });

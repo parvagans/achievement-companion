@@ -1,3 +1,4 @@
+import { milestoneColors, milestoneTitle } from "./decky-milestone-labels";
 import type { ToastNotification } from "@decky/api";
 import type { SteamToastAchievement } from "./decky-steam-achievement-toast-events";
 import { readSteamAchievementSoundSetting } from "./decky-steam-achievement-toast-runtime";
@@ -7,7 +8,7 @@ import { emulatorToastDurationMs, emulatorToastGapMs } from "./providers/emulato
 import { createEmulatorToastPlayback, EmulatorToastHeading, emulatorToastSoundOptions, getEmulatorToastLayout } from "./providers/emulator-toast-presentation";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 import { getSteamLibraryHeroArtworkUrl } from "./decky-steam-game-artwork";
-import { showConsoleStyleAchievementToast, toastHeading } from "./providers/emulator-toast-styles";
+import { showConsoleStyleAchievementToast, rareToastEnabled, toastHeading } from "./providers/emulator-toast-styles";
 import { nativeSteamText as t } from "./native-localization";
 
 const popup = ".DeckyGamepadUIPopupToast.ac-steam-achievement-toast";
@@ -53,26 +54,29 @@ ${popup} .ac-steam-achievement-art img { position: absolute; inset: 0; width: 10
 `;
 
 export async function showSteamAchievement(
-  unlock: SteamToastAchievement, isCurrent: () => boolean, preview = false,
+  unlock: SteamToastAchievement, isCurrent: () => boolean, preview = false, shortcut = false,
 ): Promise<ToastNotification | undefined> {
   if (!isCurrent()) return undefined;
   const { steamAchievementToast: settings, steamToastBackdrop } = readDeckySettings();
   const completion = unlock.total !== undefined;
   const sound = await resolveSteamAchievementToastSound(settings, completion,
-    !preview && readSteamAchievementSoundSetting() !== "disabled");
+    !shortcut && !preview && readSteamAchievementSoundSetting() !== "disabled");
   if (!isCurrent()) return undefined;
   const playback = createEmulatorToastPlayback(sound, () => isCurrent()
-    && (preview || readSteamAchievementSoundSetting() === "disabled"), preview ? undefined : "steam");
-  const heading = t(completion ? "steamToastAllUnlocked" : "xeniaAchievementUnlocked");
+    && (shortcut || preview || readSteamAchievementSoundSetting() === "disabled"), preview ? undefined : "steam");
+  const award = unlock.milestone;
+  const heading = award ? milestoneTitle(award, unlock.globalRate) : t(completion ? "steamToastAllUnlocked" : "xeniaAchievementUnlocked");
   const title = completion && unlock.game ? unlock.game : unlock.title;
   const art = completion ? unlock.gameArt ?? unlock.art : unlock.art;
   if (settings.style) {
     return showConsoleStyleAchievementToast(settings.style, "steam", settings,
-      { title, art, completed: completion, globalRate: unlock.globalRate }, heading, sound, isCurrent, playback);
+      { title, art, milestone: award, completed: completion, globalRate: unlock.globalRate }, heading, sound, isCurrent, playback);
   }
   const { toaster } = await import("@decky/api");
   if (!isCurrent()) return undefined;
-  const detail = unlock.total === undefined ? unlock.game : t("achievementProgress", { earned: unlock.total, total: unlock.total });
+  const detail = award?.kind === "first" && unlock.firstTotal
+    ? [unlock.game, t("achievementProgress", { earned: 1, total: unlock.firstTotal })].filter(Boolean).join(" · ")
+    : unlock.total === undefined ? unlock.game : t("achievementProgress", { earned: unlock.total, total: unlock.total });
   const hero = steamToastBackdrop && getSteamLibraryHeroArtworkUrl(preview ? 620 : unlock.appId);
   const background = hero ? `
     ${popup}.ac-steam-art-${unlock.appId} {
@@ -98,15 +102,19 @@ export async function showSteamAchievement(
     }
   ` : "";
   const appearance = completion ? " ac-steam-achievement-complete"
-    : unlock.globalRate !== undefined && unlock.globalRate < 10 ? " ac-steam-achievement-rare" : "";
+    : rareToastEnabled(unlock.globalRate) ? " ac-steam-achievement-rare" : "";
+  const accent = award ? milestoneColors[award.kind] : "";
+  const awardCss = award ? popup + ".ac-mile-" + award.kind + " { --ac-toast-accent:" + accent
+    + "; --ac-toast-art-edge:" + accent + "ad; border-inline-start:3px solid " + accent
+    + "; box-shadow:inset 0 0 24px " + accent + "22,0 0 9px " + accent + "55; }" : "";
   return toaster.toast({
     duration: emulatorToastDurationMs, expiration: emulatorToastDurationMs + emulatorToastGapMs, showToast: true,
     showNewIndicator: false, ...emulatorToastSoundOptions(sound),
-    className: "ac-steam-achievement-toast" + appearance + (hero ? " ac-steam-art-" + unlock.appId : ""),
+    className: "ac-steam-achievement-toast" + appearance + (award ? " ac-mile-" + award.kind : "") + (hero ? " ac-steam-art-" + unlock.appId : ""),
     contentClassName: "ac-steam-achievement-copy",
     logo: <span className="ac-steam-achievement-art" aria-hidden="true"><DeckyQamDesignIcon name="trophy" />{art && <img src={art} alt=""
       onError={event => { event.currentTarget.hidden = true; }} />}</span>,
-    title: <EmulatorToastHeading title={toastHeading(heading, unlock.globalRate, completion)} className="ac-steam-achievement-event" popup={popup} css={css + background}
+    title: <EmulatorToastHeading title={award ? heading : toastHeading(heading, unlock.globalRate, completion)} className="ac-steam-achievement-event" popup={popup} css={css + background + awardCss}
       layout={getEmulatorToastLayout("steam", settings)} play={playback} />,
     body: <span className="ac-steam-achievement-text"><strong className="ac-steam-achievement-name">{title}</strong>
       <span className="ac-steam-achievement-game">{detail}</span></span>,

@@ -61,6 +61,7 @@ import { readDeckyCompactGameOverviewState } from "./decky-compact-game-overview
 import { requestDeckyCompactFocusRestore } from "./decky-compact-focus-restore";
 import { DeckyDashboardView } from "./decky-dashboard-view";
 import { DeckyCompactLoadingState } from "./decky-compact-loading-state";
+import { MilestoneGate, openMilestoneHistory } from "./decky-milestone-stats";
 import { DeckyQamGame, DeckyQamGameAchievement } from "./decky-qam-game";
 import { DeckyQamAllGames, resetDeckyQamAllGamesState } from "./decky-qam-all-games";
 import { DeckyQamFailureState, DeckyQamInlineSync, DeckyQamResourceScreen } from "./decky-qam-states";
@@ -937,6 +938,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
   useEffect(() => {
     if (psnViewer !== undefined) void loadXboxNetworkAccountStatus(psnViewer);
   }, [psnViewer]);
+  const milestoneEntry = useRef<HTMLElement | null>(null);
   const pluginSettingsEntry = useRef<HTMLElement | null>(null);
   const shouldRestorePluginSettings = useRef(false);
   const [providerChooserFocusRequest, setProviderChooserFocusRequest] = useState(
@@ -1371,6 +1373,12 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                             strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>}
                         />
                       </DeckyQamProviderGroup>
+                      <MilestoneGate><DeckyQamProviderGroup label={t("achievements")} palette={settings.theme}>
+                        <ProviderMenuAction label={t("mileHistory")} icon={<DeckyQamDesignIcon name="medal" />}
+                          elementRef={element => { milestoneEntry.current = element; }}
+                          onFocused={() => setProviderListHasReceivedFocus(true)}
+                          onSelect={() => openMilestoneHistory(undefined, () => requestDeckySteamGamepadFocusAfterMount(milestoneEntry.current))} />
+                      </DeckyQamProviderGroup></MilestoneGate>
                       {!nativeProviderMenu && <>
                         <DeckyQamMenuDivider />
                         <DeckyQamProviderGroup label={t("qamSettings")} palette={settings.theme}>

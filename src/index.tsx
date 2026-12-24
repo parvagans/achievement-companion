@@ -1,4 +1,5 @@
 import { runDeckyCleanup } from "./platform/decky/decky-cleanup";
+import { startMilestoneSync } from "@platform/decky/decky-milestone-sync";
 import { definePlugin } from "@decky/api";
 import { DeckyBootstrap } from "@platform/decky/bootstrap";
 import { DeckyCompactSession } from "@platform/decky/decky-compact-session";
@@ -50,6 +51,7 @@ export default definePlugin(() => {
     () => { installAchievementCompanionRuntimeDebug(); return removeAchievementCompanionRuntimeDebug; },
     ensureDeckyGamePageAchievementRoutePatchRegistered,
     ensureDeckyNativeSteamAchievementsRegistered,
+    startMilestoneSync,
   ]) {
     try { cleanups.push(register()); }
     catch { console.warn("[Achievement Companion] An optional integration could not initialize."); }

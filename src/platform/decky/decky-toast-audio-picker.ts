@@ -36,6 +36,15 @@ const pickerLayout = `${getDeckySteamModalFrameLayout(pickerPath)}
   }
 `;
 
+export async function pickMilestonePath(restore: boolean, start = "/home"): Promise<string | undefined> {
+  const release = retainDeckyDocumentStyles(findSP()?.document ?? document, "milestone-picker", pickerLayout);
+  try {
+    const folder: FileSelectionType = 1;
+    return (await openFilePicker(restore ? selectSingleFile : folder, start, restore, true, undefined,
+      restore ? ["json"] : undefined, false, false).catch(() => undefined))?.path;
+  } finally { release(); }
+}
+
 export async function pickDeckyToastAudio(): Promise<string | undefined> {
   // Decky opens its file picker in the main Steam overlay, like our settings dialog.
   const releaseStyles = retainDeckyDocumentStyles(findSP()?.document ?? document, "toast-audio-picker", pickerLayout);

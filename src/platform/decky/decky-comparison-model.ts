@@ -58,7 +58,7 @@ export function raRows(projection: NativeRetroAchievementsProjection, response?:
     if (snapshot.game.gameId !== projection.raGameId) throw Error("Wrong game");
     return projectRetroAchievementsAchievements(snapshot, projection.mode);
   })();
-  return rows.map(row => ({ ...toNativeSteamAchievement(row, projection.mode), points: row.points }));
+  return rows.map(row => ({ ...toNativeSteamAchievement(row, projection.mode, projection.totalPlayers), points: row.points }));
 }
 
 interface SteamResponse {

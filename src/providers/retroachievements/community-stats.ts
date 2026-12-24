@@ -58,10 +58,25 @@ export function normalizeRetroAchievementsLatestMasters(args: {
   });
 }
 
-/**
- * Converts the two game-level RA responses into a small UI-safe model. The progression
- * `TimesUsed...Median` values only establish that a timing is sampled; they are not player totals.
- */
+// Both callers request h=1, f=3. Each bucket is a disjoint count of players
+// with exactly that many Hardcore unlocks. A missing bucket is not a zero.
+function countHardcorePlayers(
+  distribution: RawRetroAchievementsAchievementDistributionResponse | undefined,
+  achievementCount: number | undefined,
+): number | undefined {
+  if (!distribution || !achievementCount || !Number.isSafeInteger(achievementCount) || achievementCount < 1
+    || achievementCount > Object.keys(distribution).length) return undefined;
+  let players = 0;
+  for (let i = 1; i <= achievementCount; i++) {
+    const value = distribution[String(i)];
+    const count = typeof value === "string" && /^\d+$/u.test(value) ? Number(value) : value;
+    if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0) return undefined;
+    players += count;
+  }
+  return Number.isSafeInteger(players) ? players : undefined;
+}
+
+/** Keep all-player statistics separate from the game page's mode-specific rates. */
 export function normalizeRetroAchievementsGameCommunityStats(args: {
   readonly totalAchievementCount: number | undefined;
   readonly totalPlayers: number | undefined;
@@ -70,14 +85,17 @@ export function normalizeRetroAchievementsGameCommunityStats(args: {
   readonly latestMasters?: readonly GameCommunityMaster[];
   readonly previous?: GameCommunityStats;
 }): GameCommunityStats | undefined {
+  const achievementCount = readNonNegativeInteger(args.progression?.NumAchievements ?? args.progression?.numAchievements)
+    ?? args.totalAchievementCount;
+  const hardcorePlayers = countHardcorePlayers(args.distribution, achievementCount);
   const masteredPlayers =
-    args.totalAchievementCount !== undefined && args.totalAchievementCount > 0
-      ? readNonNegativeInteger(args.distribution?.[String(args.totalAchievementCount)])
+    achievementCount !== undefined && achievementCount > 0
+      ? readNonNegativeInteger(args.distribution?.[String(achievementCount)])
       : undefined;
   const progressionPlayers = readNonNegativeInteger(
     args.progression?.NumDistinctPlayers ?? args.progression?.numDistinctPlayers,
   );
-  const totalPlayers = args.totalPlayers ?? progressionPlayers;
+  const totalPlayers = progressionPlayers ?? args.totalPlayers;
   const masteryPercent =
     totalPlayers !== undefined && totalPlayers > 0 && masteredPlayers !== undefined
       ? Math.max(0, Math.min(100, (masteredPlayers / totalPlayers) * 100))
@@ -112,7 +130,7 @@ export function normalizeRetroAchievementsGameCommunityStats(args: {
   );
 
   if (
-    totalPlayers === undefined && masteredPlayers === undefined && medianBeatSeconds === undefined &&
+    totalPlayers === undefined && hardcorePlayers === undefined && masteredPlayers === undefined && medianBeatSeconds === undefined &&
     medianMasterySeconds === undefined && medianBeatSoftcoreSeconds === undefined &&
     medianCompletionSeconds === undefined && beatenSamples === undefined && beatenHardcoreSamples === undefined &&
     completedSamples === undefined && masteredSamples === undefined && (args.latestMasters?.length ?? 0) === 0
@@ -121,6 +139,7 @@ export function normalizeRetroAchievementsGameCommunityStats(args: {
   }
 
   const retained = { ...args.previous };
+  if (args.distribution !== undefined) delete retained.hardcorePlayers;
   const progression = args.progression as Record<string, unknown> | undefined;
   for (const [field, durationKey, sampleKey] of [
     ["medianBeatSeconds", "MedianTimeToBeatHardcore", "TimesUsedInHardcoreBeatMedian"],
@@ -138,6 +157,7 @@ export function normalizeRetroAchievementsGameCommunityStats(args: {
   return {
     ...retained,
     ...(totalPlayers !== undefined ? { totalPlayers } : {}),
+    ...(hardcorePlayers !== undefined ? { hardcorePlayers } : {}),
     ...(masteredPlayers !== undefined ? { masteredPlayers } : {}),
     ...(masteryPercent !== undefined ? { masteryPercent } : {}),
     ...(medianBeatSeconds !== undefined ? { medianBeatSeconds } : {}),

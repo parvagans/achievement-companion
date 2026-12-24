@@ -5,6 +5,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as nativeLocalization from "../src/platform/decky/native-localization";
 import { loadLocalComponent } from "./helpers/render-decky-component";
+import { normalizeRetroAchievementsGameCommunityStats } from "../src/providers/retroachievements/community-stats";
 import type { NormalizedAchievement } from "../src/core/domain";
 import {
   buildNativeRetroAchievementsCommunityModel,
@@ -12,12 +13,13 @@ import {
   getRetroAchievementsAvailabilityDate,
 } from "../src/platform/decky/decky-native-retroachievements-community-model";
 
-test("hardcore native Community stats use RA progression medians and distribution mastery", () => {
+test("hardcore native Community stats use the Hardcore progression counts and skip the all-player mastery rate", () => {
   assert.deepEqual(buildNativeRetroAchievementsCommunityModel({
     mode: "hardcore",
     achievementsAvailableSince: "2021-11-01",
     stats: {
-      totalPlayers: 2_224,
+      totalPlayers: 3_000,
+      hardcorePlayers: 2_224,
       beatenHardcoreSamples: 933,
       medianBeatSeconds: 13_800,
       masteredPlayers: 588,
@@ -31,7 +33,7 @@ test("hardcore native Community stats use RA progression medians and distributio
     rows: [
       { id: "unlocked", label: "Unlocked an achievement", playerCount: 2_224 },
       { id: "beaten", label: "Beat the game", playerCount: 933, playerPercent: (933 / 2_224) * 100, medianSeconds: 13_800 },
-      { id: "mastered", label: "Mastered", playerCount: 588, playerPercent: 26.4388, medianSeconds: 24_360 },
+      { id: "mastered", label: "Mastered", playerCount: 500, playerPercent: (500 / 2_224) * 100, medianSeconds: 24_360 },
     ],
   });
 });
@@ -40,7 +42,8 @@ test("softcore native Community stats use the casual completion fields", () => {
   const model = buildNativeRetroAchievementsCommunityModel({
     mode: "softcore",
     stats: {
-      totalPlayers: 500,
+      totalPlayers: 700,
+      hardcorePlayers: 200,
       beatenSamples: 200,
       medianBeatSoftcoreSeconds: 3_600,
       completedSamples: 75,
@@ -58,6 +61,7 @@ test("native Community exposes Casual and Hardcore together without a saved-mode
     achievementsAvailableSince: "2021-11-01",
     stats: {
       totalPlayers: 1_000,
+      hardcorePlayers: 500,
       beatenSamples: 400,
       medianBeatSoftcoreSeconds: 3_600,
       completedSamples: 250,
@@ -76,6 +80,49 @@ test("native Community exposes Casual and Hardcore together without a saved-mode
   assert.deepEqual(models?.latestMasters, []);
   assert.equal(models?.casual?.achievementsAvailableSince, "2021-11-01");
   assert.equal(models?.hardcore?.achievementsAvailableSince, "2021-11-01");
+});
+
+test("Ghost Recon 2 splits 53 players into 35 Hardcore and 18 Casual across all Community rows", () => {
+  const distribution = Object.fromEntries(Array.from({ length: 56 }, (_, i) => [i + 1, 0]));
+  const stats = normalizeRetroAchievementsGameCommunityStats({
+    totalAchievementCount: 56, totalPlayers: 52,
+    distribution: { ...distribution, "0": 100, "1": "21", "7": 10, "56": 4 },
+    progression: {
+      NumDistinctPlayers: 53, NumAchievements: 56,
+      TimesUsedInBeatMedian: 4, TimesUsedInHardcoreBeatMedian: 4,
+      TimesUsedInCompletionMedian: 1, TimesUsedInMasteryMedian: 4,
+      MedianTimeToBeat: 17880, MedianTimeToBeatHardcore: 18300,
+      MedianTimeToComplete: 38700, MedianTimeToMaster: 39000,
+    },
+  });
+  const models = buildNativeRetroAchievementsCommunityModels({ stats });
+  for (const [mode, total, last] of [["hardcore", 35, 4], ["casual", 18, 1]] as const) {
+    const rows = models?.[mode]?.rows;
+    assert.deepEqual(rows?.map((row) => row.playerCount), [total, 4, last]);
+    assert.deepEqual(rows?.map((row) => row.playerPercent), [undefined, 4 / total * 100, last / total * 100]);
+    assert.ok(rows?.slice(1).every((row) => row.insufficientSamples && row.medianSeconds === undefined));
+  }
+});
+
+test("incomplete or conflicting counts never show the all-mode total or an invented rate", () => {
+  for (const distribution of [undefined, { "2": 1 }, { "1": "bad", "2": 1 }, { "1": 10, "2": 1 }]) {
+    const stats = normalizeRetroAchievementsGameCommunityStats({
+      totalPlayers: 10, totalAchievementCount: 2, distribution,
+      progression: { timesUsedInBeatMedian: 5, medianTimeToBeat: 600, timesUsedInMasteryMedian: 1 },
+    });
+    const models = buildNativeRetroAchievementsCommunityModels({ stats });
+    assert.deepEqual(models?.casual?.rows, [{ id: "beaten", label: "Beat the game", playerCount: 5, medianSeconds: 600 }]);
+    assert.deepEqual(models?.hardcore?.rows, [{ id: "mastered", label: "Mastered", playerCount: 1, insufficientSamples: true }]);
+  }
+});
+
+test("a real zero Hardcore population is not missing, and all players are Casual", () => {
+  const stats = normalizeRetroAchievementsGameCommunityStats({
+    totalPlayers: 20, totalAchievementCount: 1, distribution: { "1": 0 }, progression: undefined,
+  });
+  const models = buildNativeRetroAchievementsCommunityModels({ stats });
+  assert.equal(models?.casual?.rows[0]?.playerCount, 20);
+  assert.equal(models?.hardcore?.rows[0]?.playerCount, 0);
 });
 
 test("missing community values stay absent instead of becoming false zeroes", () => {
@@ -153,7 +200,7 @@ test("Latest Masters paints one clipped highlight from native GamepadUI focus", 
   });
   const Section = ({ children }: { children: ReactNode }) => createElement("section", null, children);
   const Body = ({ children }: { children: ReactNode }) => createElement("div", null, children);
-  const models = buildNativeRetroAchievementsCommunityModels({ stats: { totalPlayers: 10 } });
+  const models = buildNativeRetroAchievementsCommunityModels({ stats: { totalPlayers: 10, hardcorePlayers: 7 } });
   const html = renderToStaticMarkup(createElement(exports.DeckyNativeRetroAchievementsCommunity, { models, primitives: { Section, Body } }));
   assert.match(html, /<div[^>]*white-space:nowrap[^>]*>Playtime Stats<\/div>/u);
   locale = "pl";

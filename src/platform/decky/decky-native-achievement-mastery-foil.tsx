@@ -145,10 +145,11 @@ export const NATIVE_ACHIEVEMENT_MASTERY_FOIL_CSS = `
 }
 `;
 
-export function NativeAchievementMasteryFoil({ host, models, identity }: {
+export function NativeAchievementMasteryFoil({ host, models, identity, steamIcons }: {
   readonly host?: NativeAchievementHeroHost;
   readonly identity?: CompletionIdentity;
   readonly models: readonly NativeSteamAchievements[];
+  readonly steamIcons?: readonly string[];
 }): ReactElement {
   const patternId = `ac-ra-earned-${useId().replace(/\W/gu, "")}`;
   const scope = useRef<HTMLDivElement>(null);
@@ -160,9 +161,9 @@ export function NativeAchievementMasteryFoil({ host, models, identity }: {
   const legacy = useMemo(() => classes === undefined || host === undefined ? undefined : readNativeCompletion(host, classes), [host, classes]);
   const modern = useMemo(() => classes === undefined || identity !== undefined ? readModernNativeCompletion(host, identity) : undefined,
     [host, classes, identity]);
-  const earnedIcons = useMemo(() => Array.from(new Set(models.filter(model => model.nTotal > 0 && model.nAchieved === model.nTotal)
+  const earnedIcons = useMemo(() => steamIcons ?? Array.from(new Set(models.filter(model => model.nTotal > 0 && model.nAchieved === model.nTotal)
     .flatMap(model => [...model.vecHighlight, ...model.vecAchievedHidden]
-      .filter(row => row.bAchieved && row.strImage).map(row => nativeRetroAchievementsBadgeImage(row.strImage, true))))), [models]);
+      .filter(row => row.bAchieved && row.strImage).map(row => nativeRetroAchievementsBadgeImage(row.strImage, true))))), [models, steamIcons]);
   // Steam keeps the completion icons and sparkles running even offscreen.
   // Freeze them while navigating, without restarting their animation timeline.
   useLayoutEffect(() => {

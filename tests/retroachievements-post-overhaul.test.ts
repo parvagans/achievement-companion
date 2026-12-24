@@ -36,7 +36,10 @@ test("late canonical Community success updates native and Companion observers wi
   await joined; await flush();
   assert.equal(calls, 3, "one call per canonical endpoint, including the joined native view");
   assert.equal(readRaCommunityPresentation(resources, snapshot, undefined, 100).pending, false);
-  assert.equal(native?.hardcore?.rows.find((row) => row.id === "mastered")?.playerCount, 19);
+  assert.equal(native?.hardcore?.rows.find((row) => row.id === "mastered")?.playerCount, 1,
+    "the site uses the playtime progression count for this row");
+  assert.equal(readRaCommunityPresentation(resources, snapshot, undefined, 100).stats?.masteredPlayers, 19,
+    "the distinct full-unlock count still supplies the overall mastery statistics");
   assert.equal(companion.find((row) => row.label === "Mastered Players")?.kind, "metric");
   assert.equal(companion.some((row) => row.label === "Median Completion"), false);
   await Promise.all(raCommunityRequests("1").map((request) => resources.ensureFresh(request, { revision: 1, entryPoint: "reopen" })));
