@@ -8,7 +8,7 @@ interface GameDetails {
   description?: string;
   grade?: TrophyGrade;
   gamerscore?: number;
-  unlocksToDate?: number;
+  rarest?: boolean;
   elapsedMs?: number;
 }
 export type GameMilestoneEntry = MilestoneState["recent"][number] & GameDetails;
@@ -109,24 +109,24 @@ function summarize(rows: readonly MilestoneRow[], provider: string, complete: bo
     earned.push({ id: String(strID), title: strName, art, unlockedAt: rtUnlocked * 1000, globalRate, details: unlockDetails(row) });
   }
   earned.sort((a, b) => a.unlockedAt - b.unlockedAt);
-  // A batch can share one timestamp. Report the progress at that time,
-  // never a fabricated order within the batch or a partial set.
-  if (complete && !undated) {
-    let count = 0;
-    for (const row of earned) {
-      while (earned[count]?.unlockedAt === row.unlockedAt) count++;
-      row.details.unlocksToDate = count;
-    }
-  }
   const recent: GameMilestoneEntry[] = [];
   function add(row: GameRow, kind: MilestoneState["recent"][number]["kind"]) {
-    recent.push({ ...row.details, kind, count: 1, completed: kind === "streak", title: row.title, art: row.art, at: row.unlockedAt, rate: row.globalRate, provider, game: "" });
+    const { rarest, ...details } = row.details;
+    recent.push({ ...details, ...(rarest && (kind === "rare" || kind === "ultra") ? { rarest } : {}),
+      kind, count: 1, completed: kind === "streak", title: row.title, art: row.art,
+      at: row.unlockedAt, rate: row.globalRate, provider, game: "" });
   }
   const first = !undated ? earned[0] : undefined;
   if (first) add(first, "first");
   const rare = earned.filter(row => row.globalRate !== undefined && row.globalRate < 10);
   rare.sort((a, b) => a.globalRate! - b.globalRate!);
-  for (const row of rare) add(row, row.globalRate! < 1 ? "ultra" : "rare");
+  // A missing rate could belong to an even rarer unlock. Keep the known
+  // awards visible, but only distinguish the rarest when we can compare.
+  const comparable = complete && !undated && earned.length > 1 && earned.every(row => row.globalRate !== undefined);
+  for (const row of rare) {
+    if (comparable && row.globalRate === rare[0]?.globalRate) row.details.rarest = true;
+    add(row, row.globalRate! < 1 ? "ultra" : "rare");
+  }
   const last = earned.at(-1);
   const completed = complete && earned.length === rows.length ? last : undefined;
   if (completed) {

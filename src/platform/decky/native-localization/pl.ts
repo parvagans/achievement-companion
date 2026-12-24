@@ -290,7 +290,6 @@ export const polish = {
   mileDone: "Ten tydzień zaliczony. Wróć w poniedziałek!",
   mileRecent: "Ostatnie kamienie milowe",
   mileScope: "Wszyscy dostawcy mają wspólną historię na tym urządzeniu. Przełączniki sterują powiadomieniami. Steam i emulatory zachowują własne ustawienia.",
-  mileProgressAt: "Odblokowane do tego czasu · {count}",
   milePlayerRate: "Zdobyło {rate} graczy",
   mileFinishTime: "Od pierwszego odblokowania do 100% · {time}",
   mileFinalHelp: "Dzięki temu odblokowaniu masz 100% w tej grze.",

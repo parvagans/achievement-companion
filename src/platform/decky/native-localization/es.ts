@@ -290,7 +290,6 @@ export const spanish = {
   mileDone: "¡Semana completada! Vuelve el próximo lunes.",
   mileRecent: "Hitos recientes",
   mileScope: "Todos los proveedores comparten el historial en este dispositivo. Estos ajustes controlan los avisos. Steam y los emuladores usan sus propios ajustes de notificaciones.",
-  mileProgressAt: "Desbloqueados hasta entonces · {count}",
   milePlayerRate: "Lo consiguió el {rate} de los jugadores",
   mileFinishTime: "Del primer desbloqueo al 100 % · {time}",
   mileFinalHelp: "Con este desbloqueo completaste el juego al 100 %.",

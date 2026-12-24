@@ -290,7 +290,6 @@ export const german = {
   mileDone: "Diese Woche ist geschafft. Weiter geht’s am Montag!",
   mileRecent: "Letzte Meilensteine",
   mileScope: "Alle Anbieter teilen sich einen Verlauf auf diesem Gerät. Die Schalter steuern die Hinweise. Für Steam und Emulatoren gelten die jeweiligen Benachrichtigungseinstellungen.",
-  mileProgressAt: "Bis dahin freigeschaltet · {count}",
   milePlayerRate: "Von {rate} der Spieler freigeschaltet",
   mileFinishTime: "Vom ersten Erfolg bis 100 % · {time}",
   mileFinalHelp: "Damit hast du in diesem Spiel 100 % erreicht.",

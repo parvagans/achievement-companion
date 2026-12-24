@@ -64,14 +64,11 @@ function MilestoneDetail({ row, game }: { row: GameMilestoneEntry; game: boolean
   const locale = readNativeSteamLocale();
   const trophy = ["psn", "rpcs3", "shadps4"].includes(row.provider);
   const rare = row.kind === "rare" || row.kind === "ultra";
-  // Steam's card can count only the base game, while its history also
-  // includes DLC. A historical count doesn't imply a fixed set size.
-  const progress = game && row.unlocksToDate;
   const rate = row.rate && row.rate > 0 && row.rate <= 100 ? row.rate : undefined;
   const facts: string[] = [];
   if (game && row.grade) facts.push(nativeSteamTrophyGrade(row.grade));
   if (game && row.gamerscore !== undefined) facts.push(row.gamerscore.toLocaleString(locale) + " G");
-  if (progress) facts.push(t("mileProgressAt", { count: progress.toLocaleString(locale) }));
+  if (game && rare && row.rarest) facts.push(t("activityRarest"));
   if (rate !== undefined) {
     const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 3 });
     facts.push(t("milePlayerRate", { rate: rate < .001 ? "<" + percent.format(.00001) : percent.format(rate / 100) }));
@@ -88,7 +85,7 @@ function MilestoneDetail({ row, game }: { row: GameMilestoneEntry; game: boolean
   } else if (row.kind === "streak") reason = t(rate && rate < 10 ? "mileStreakRare" : "mileStreakFive");
   else if (row.kind === "personal") reason = t("milePersonalReason");
   else if (rare && !rate) reason = t(row.kind === "ultra" ? "mileUltraHelp" : "mileRareHelp");
-  else if (row.kind === "first" && (!progress || !row.description)) reason = t("mileFirstReason");
+  else if (row.kind === "first" && (!game || !row.description)) reason = t("mileFirstReason");
 
   return <div style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere", lineHeight: 1.35 }}>
     <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "2px 12px" }}>
