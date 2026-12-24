@@ -26,8 +26,18 @@ async function profileSummary({ enabled = true, allowed = true, status = "succes
   let openSite: (() => void) | undefined;
   let result: unknown;
   let runEffects = true;
+  let details = "";
+  const strip = loadLocalComponent("src/platform/decky/ac-steam-hunters-strip.tsx", {
+    "./decky-modal-scroll": { DeckyModalScroll: "section" },
+    "./decky-steam-gamepad-focus": {},
+    "./decky-standard-modal": {
+      openDeckyStandardModal({ renderContent }: { renderContent: (close: () => void) => React.ReactElement }) {
+        details = renderToStaticMarkup(renderContent(() => calls.push("close")));
+      },
+    },
+  });
   const { exports } = loadLocalComponent("src/platform/decky/decky-steam-hunters-summary.tsx", {
-    "./ac-steam-hunters-strip": {},
+    "./ac-steam-hunters-strip": strip.exports,
     "@decky/ui": {
       DialogButton: ({ onClick, children }: { onClick: () => void; children: string }) => {
         openSite = onClick;
@@ -59,14 +69,18 @@ async function profileSummary({ enabled = true, allowed = true, status = "succes
   assert.equal(render(), "", "no message before the lookup finishes");
   await new Promise(resolve => setImmediate(resolve));
   runEffects = false;
-  const html = render();
+  const row = render();
+  if (row) {
+    assert.equal(row.match(/data-ac-hunters-strip=/gu)?.length, 1);
+    strip.controls.at(-1).onClick();
+  }
   if (openSite) openSite();
-  return { calls, html };
+  return { calls, html: details };
 }
 
 test("a missing profile offers a sync path only after a successful lookup", async () => {
   const missing = await profileSummary({});
-  assert.deepEqual(missing.calls, [viewer, "https://steamhunters.com/"]);
+  assert.deepEqual(missing.calls, [viewer, "close", "https://steamhunters.com/"]);
   assert.match(missing.html, /<button>steamhunters\.com<\/button>/u);
   assert.match(missing.html, /Plugin Settings → Theme/u);
   assert.doesNotMatch(missing.html, /\{\w+\}/u);
@@ -120,7 +134,9 @@ test("the estimate belongs to game stats and only reads the current viewer's Ste
     Object.defineProperty(globalThis, key, { configurable: true, value });
   }
   const { exports } = loadLocalComponent("src/platform/decky/decky-steam-hunters-summary.tsx", {
-    "./ac-steam-hunters-strip": {},
+    "./ac-steam-hunters-strip": loadLocalComponent("src/platform/decky/ac-steam-hunters-strip.tsx", {
+      "./decky-modal-scroll": {}, "./decky-standard-modal": {}, "./decky-steam-gamepad-focus": {},
+    }).exports,
     react: { ...React, useState: () => [{ appId: 620, achievementCount: 10, medianCompletionTime: 600, tags: [] }] },
     "./decky-steam-shortcut-metadata": { readDeckySteamShortcutViewer: () => active },
     "./decky-settings": { useDeckySettings: () => ({ steamHuntersPersonalDataEnabled: false }) },
@@ -130,7 +146,9 @@ test("the estimate belongs to game stats and only reads the current viewer's Ste
     },
   });
   const render = () => renderToStaticMarkup(React.createElement(exports.SteamHuntersSummary, { appId: 620, viewer }));
-  assert.match(render(), /To 100%.*≈ 5h/u);
+  const summary = render();
+  assert.equal(summary.match(/data-ac-hunters-strip=/gu)?.length, 1);
+  assert.match(summary, /To 100%.*≈ 5h/u);
   assert.equal(exports.readSteamGameMinutes(620, viewer, 275), 300);
   assert.equal(exports.readSteamGameMinutes(620, viewer, 320), 320);
   assert.equal(exports.readSteamGameMinutes(620, "another", 275), 275);
@@ -148,7 +166,7 @@ test("the estimate belongs to game stats and only reads the current viewer's Ste
   assert.equal(render(), "");
 });
 
-test("a Community visit shares one Steam read across milestones and personal stats, scoped to the viewer", async () => {
+test("a tab can reuse a Steam progress read, scoped to the viewer", async () => {
   const { createSteamProgressReader } = await import("../src/platform/decky/decky-steam-library-achievements");
   const original = ["SteamClient", "friendStore"].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
   let current = viewer, calls = 0;
@@ -176,4 +194,36 @@ test("a Community visit shares one Steam read across milestones and personal sta
       else Reflect.deleteProperty(globalThis, key);
     }
   }
+});
+
+test("Community Up reaches SteamHunters from the first grid row only, then the tab", () => {
+  const moved: unknown[] = [];
+  const { connectLibraryRows } = loadLocalComponent("src/platform/decky/decky-library-row-navigation.ts", {
+    "./decky-scroll-viewport": {},
+    "./decky-library-focus": { moveLibraryFocus: (_event: unknown, element: unknown) => moved.push(element) },
+  }).exports;
+  const control = (banner = false) => ({
+    getBoundingClientRect: () => ({ top: 0, width: 800, height: 36 }),
+    getAttribute: () => "panel", hasAttribute: (name: string) => banner && name === "data-ac-hunters-strip",
+    ownerDocument: {}, closest(selector: string): unknown { return selector === ".Focusable" ? this : null; },
+  });
+  const tab = control(), strip = control(true);
+  const post = (top: number) => ({
+    ...control(), closest(selector: string): unknown {
+      if (selector === ".Focusable") return this;
+      return selector === '[role="gridcell"]' ? { getBoundingClientRect: () => ({ top }), closest: () => control() } : null;
+    },
+  });
+  let handle: (event: unknown) => void;
+  const root = { querySelector: () => tab, addEventListener: (_: string, handler: typeof handle) => { handle = handler; } };
+  const pane = { id: "panel", scrollTop: 140, contains: () => true, querySelector: () => strip };
+  connectLibraryRows(root, pane, "Community");
+  const press = (target: unknown, button: number) => handle({ target, detail: { button }, preventDefault() {}, stopPropagation() {} });
+  press(post(180), 9);
+  assert.equal(moved.length, 0);
+  press(post(0), 9);
+  assert.equal(pane.scrollTop, 0);
+  press(strip, 9);
+  press(tab, 10);
+  assert.deepEqual(moved, [strip, tab, strip]);
 });

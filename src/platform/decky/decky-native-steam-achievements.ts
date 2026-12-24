@@ -1,6 +1,7 @@
 import { canReadEmulatorRates, enrichLocalRates, resetEmulatorRates } from "./providers/emulator-rarity";
 import { observeShortcutMedia } from "./decky-shortcut-media";
-import { NativeYourStuffArtwork, nativeAchievementArtworkCss, observeNativeAchievementArtwork } from "./decky-native-achievement-list-artwork";
+import { shortcutGameMilestones } from "./decky-steam-game-milestones";
+import { providerAchievementIcon, NativeYourStuffArtwork, nativeAchievementArtworkCss, observeNativeAchievementArtwork } from "./decky-native-achievement-list-artwork";
 import { readLibraryOption } from "./decky-native-achievement-global-stats";
 import { openLibrarySettings, type LibrarySettings } from "./decky-library-settings";
 import { createShortcutPlaytime, type ShortcutPlaytime } from "./decky-shortcut-playtime";
@@ -3082,6 +3083,20 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     return tab === "Community" ? renderShortcutCommunity(projection) : renderShortcutActivity(page, projection);
   }
 
+  function readShortcutMilestones(appId: number, viewer: string) {
+    const page = activePage;
+    if (disposed || page?.appId !== appId || viewer !== currentSteamViewer() || !isCurrentLibraryRootPage(appId)) return;
+    if (page.trophySource === "retroachievements") {
+      const base = page.verified && getProjection(appId);
+      if (!base) return;
+      const verified = readLibraryAchievementSetResult(base);
+      const models = [modelForProjection(base), ...(verified?.sets.map(set => set.model) ?? [])];
+      return shortcutGameMilestones(page.trophySource, models, verified?.complete === true, providerAchievementIcon);
+    }
+    const model = viewer === localViewer && readLocalLibraryModel(page);
+    if (model) return shortcutGameMilestones(page.trophySource, [model], true, providerAchievementIcon);
+  }
+
   function renderYourStuffMastery(appId: number): ReactElement | undefined {
     const projection = activePage?.appId === appId && activePage.verified ? getProjection(appId) : undefined;
     const viewer = currentSteamViewer();
@@ -3361,7 +3376,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
                 withoutSpacing.push(createElement(NativeLibraryProviderTab, {
                   key: nativeLibraryProviderTabKey, appId,
                   ...(isShortcutAppId(runtime, appId) ? { shortcutTime } : {}),
-                  subscribe: subscribeNativeRaPinning, readContent: readProviderLibraryTab, readSettings: readLibrarySettings,
+                  subscribe: subscribeNativeRaPinning, readShortcutMilestones, readContent: readProviderLibraryTab, readSettings: readLibrarySettings,
                   readBaseGame: (id: number) => activePage?.appId === id && activePage.verified ? getProjection(id) : undefined,
                   observeMedia, observeArtwork: observeYourStuffLibraryArtwork, readMastery: renderYourStuffMastery,
                   shouldHideTab: shouldHideLibraryTab, artworkCss: nativeAchievementArtworkCss,

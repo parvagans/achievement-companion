@@ -27,7 +27,7 @@ import { MilestoneGate } from "./decky-milestone-stats";
 import { NativeAchievementMasteryFoil, NATIVE_ACHIEVEMENT_MASTERY_FOIL_CSS } from "./decky-native-achievement-mastery-foil";
 import { createSteamProgressReader, useSteamLibraryAchievements } from "./decky-steam-library-achievements";
 import { steamCompletedGameIcons } from "./decky-steam-game-milestones";
-import { SteamGameMilestones } from "./decky-steam-game-milestones-view";
+import { GameMilestones, type ReadShortcutMilestones } from "./decky-steam-game-milestones-view";
 import { SteamHuntersSummary } from "./decky-steam-hunters-summary";
 
 type ProviderTab = "WhatsNew" | "YourStuff" | "Community" | "GameInfo";
@@ -131,10 +131,15 @@ interface NativeTab {
   readonly id: ProviderTab;
   readonly panel: HTMLElement;
   readonly rail?: HTMLElement | undefined;
+  readonly heading?: HTMLElement | undefined;
   readonly stockFeed?: HTMLElement | undefined;
 }
 
 const caption = "[data-ac-native-xenia-gamerscore], [data-ac-native-xbox-network-gamerscore], [data-ac-native-playstation-trophies]";
+
+function railHeading(rail?: HTMLElement) {
+  return rail?.querySelector<HTMLElement>(":scope > h2, :scope > [role=heading]") ?? undefined;
+}
 
 function readYourStuffRail(panel: HTMLElement, appId: number): HTMLElement | undefined {
   for (const list of panel.querySelectorAll<HTMLElement>('[role="list"]')) {
@@ -158,7 +163,10 @@ function readSelectedTab(root: HTMLElement, appId: number, previous: NativeTab |
   const id = libraryTabId(panelId, true);
   if (previous?.panel === panel && previous.id === id) {
     const mount = previous.rail ?? previous.stockFeed;
-    if (mount && panel.contains(mount)) return previous;
+    if (mount && panel.contains(mount)) {
+      const heading = railHeading(previous.rail);
+      return previous.heading === heading ? previous : { ...previous, heading };
+    }
     if (steam && (id === "Community" || id === "WhatsNew")) return previous;
   }
   if (id === "GameInfo") {
@@ -173,7 +181,10 @@ function readSelectedTab(root: HTMLElement, appId: number, previous: NativeTab |
     }
     return { id, panel };
   }
-  if (id === "YourStuff") return { id, panel, rail: readYourStuffRail(panel, appId) };
+  if (id === "YourStuff") {
+    const rail = readYourStuffRail(panel, appId);
+    return { id, panel, rail, heading: railHeading(rail) };
+  }
   if (id === "WhatsNew" || id === "Community") return { id, panel, stockFeed: steam ? undefined : readStockFeed(panel, appId, id) };
   return undefined;
 }
@@ -194,12 +205,13 @@ function readStockFeed(panel: HTMLElement, appId: number, tab: "WhatsNew" | "Com
   return undefined;
 }
 
-export function NativeLibraryProviderTab({ appId, shortcutTime, readSettings, subscribe, readBaseGame, readContent, observeMedia, observeArtwork, readMastery, shouldHideTab, artworkCss }: {
+export function NativeLibraryProviderTab({ appId, shortcutTime, readSettings, subscribe, readBaseGame, readShortcutMilestones, readContent, observeMedia, observeArtwork, readMastery, shouldHideTab, artworkCss }: {
   readonly appId: number;
   readonly subscribe: (listener: () => void) => () => void;
   readonly shortcutTime?: ShortcutPlaytime;
   readonly readSettings: (appId: number) => LibrarySettings | undefined;
   readonly readBaseGame: (id: number) => NativeRetroAchievementsProjection | undefined;
+  readonly readShortcutMilestones: ReadShortcutMilestones;
   readonly readContent: (appId: number, tab: ProviderTab) => ReactElement | undefined;
   readonly observeMedia: (appId: number, notify: (id?: string) => void) => (() => void) | undefined;
   readonly observeArtwork: (pane: HTMLElement, appId: number) => () => void;
@@ -211,7 +223,7 @@ export function NativeLibraryProviderTab({ appId, shortcutTime, readSettings, su
   const revision = useRef(0);
   const subscribeToRevision = useCallback((listener: () => void) =>
     subscribe(() => { revision.current++; listener(); }), [subscribe]);
-  useSyncExternalStore(subscribeToRevision, () => revision.current);
+  const currentRevision = useSyncExternalStore(subscribeToRevision, () => revision.current);
   const settings = readSettings(appId);
   useSyncExternalStore(subscribeNativeGlobalStatsPreference, () =>
     !!settings && readLibraryOption(settings.viewer, settings.system === "steam" ? "metadata" : "summaries"));
@@ -271,7 +283,8 @@ export function NativeLibraryProviderTab({ appId, shortcutTime, readSettings, su
       if (current && next === current) return;
       current = next;
       setActive(previous => previous?.panel === next?.panel && previous?.id === next?.id
-        && previous?.rail === next?.rail && previous?.stockFeed === next?.stockFeed ? previous : next);
+        && previous?.rail === next?.rail && previous?.heading === next?.heading
+        && previous?.stockFeed === next?.stockFeed ? previous : next);
     };
     const observer = new owner.MutationObserver(update);
     observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-selected"] });
@@ -291,6 +304,7 @@ export function NativeLibraryProviderTab({ appId, shortcutTime, readSettings, su
   const pane = active?.panel;
   useLayoutEffect(() => pane && guardNativeLibraryScroll(pane.ownerDocument), [pane]);
   const rail = active?.rail;
+  const heading = active?.heading;
   useLayoutEffect(() => {
     if (!themed || !rail) return;
     rail.setAttribute("data-ac-game-page-rail", "");
@@ -307,14 +321,12 @@ export function NativeLibraryProviderTab({ appId, shortcutTime, readSettings, su
   const communityViewer = steamCommunity ? settings.viewer : undefined;
   const readProgress = useMemo(() => communityViewer ? createSteamProgressReader(appId, communityViewer) : undefined,
     [appId, communityViewer]);
-  const content = steamCommunity && readProgress ? <>
-    <MilestoneGate><SteamGameMilestones key={settings.viewer + ":" + appId} appId={appId} viewer={settings.viewer} readProgress={readProgress} /></MilestoneGate>
-    <SteamHuntersSummary key={appId} appId={appId} viewer={settings.viewer} readProgress={readProgress} />
-  </>
+  const content = steamCommunity && readProgress
+    ? <SteamHuntersSummary key={appId} appId={appId} viewer={settings.viewer} readProgress={readProgress} />
     : tab === undefined ? undefined : readContent(appId, tab);
   const hasContent = content !== undefined;
   const yourStuff = tab === "YourStuff" && rail !== undefined;
-  const steamViewer = yourStuff && settings?.system === "steam" ? settings.viewer : undefined;
+  const steamViewer = tab === "YourStuff" && settings?.system === "steam" ? settings.viewer : undefined;
   const steamRows = useSteamLibraryAchievements(appId, steamViewer);
   const steamIcons = useMemo(() => steamCompletedGameIcons(steamRows), [steamRows]);
   const steamIdentity = useMemo(() => steamViewer ? { appid: appId, steamid: steamViewer } : undefined, [appId, steamViewer]);
@@ -356,7 +368,7 @@ export function NativeLibraryProviderTab({ appId, shortcutTime, readSettings, su
     }
   }, [appId, observeArtwork, pane, tab]);
   useLayoutEffect(() => {
-    if (pane === undefined || !hasContent || (tab === "YourStuff" && rail === undefined)) return;
+    if (pane === undefined || !hasContent || (tab === "YourStuff" && (!rail || heading))) return;
     const existing = tab === "YourStuff" ? caption : tab === "Community" ? "[data-achievement-companion-native-community]"
       : "[data-achievement-companion-ra-activity], [data-ac-native-local-activity]";
     if (pane.querySelector(tab === "GameInfo" ? "[data-ac-native-game-info]" : existing) !== null) return;
@@ -373,7 +385,7 @@ export function NativeLibraryProviderTab({ appId, shortcutTime, readSettings, su
       mount.remove();
       setHost(previous => previous === mount ? undefined : previous);
     };
-  }, [appId, hasContent, pane, rail, steamCommunity, stockFeed, tab]);
+  }, [appId, hasContent, heading, pane, rail, steamCommunity, stockFeed, tab]);
   useLayoutEffect(() => {
     if (stockFeed === undefined || !hasContent) return;
     if (steamInfo) {
@@ -439,9 +451,34 @@ export function NativeLibraryProviderTab({ appId, shortcutTime, readSettings, su
       }
     `}</style>}
     {themed && <style>{gamePageCss[platform]}</style>}
+    {tab === "YourStuff" && pane && settings && <MilestoneGate>
+      <GameMilestones key={settings.viewer + ":" + appId} appId={appId} viewer={settings.viewer}
+        pane={pane} response={steamRows} readShortcut={steam ? undefined : readShortcutMilestones}
+        revision={steam ? 0 : currentRevision} />
+    </MilestoneGate>}
     {tab === "YourStuff" && pane && <ShortcutMedia key={appId} appId={appId} panel={pane} rail={rail} observe={observeMedia} />}
     {tab === "YourStuff" && <style>{artworkCss}</style>}
-    {host !== undefined && pane?.contains(host) && content !== undefined ? createPortal(content, host) : null}
+    {heading && content !== undefined ? <>
+      <style>{`
+        :is(h2,[role=heading]):has(> [data-ac-your-stuff-totals]) {
+          display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 12px; row-gap: 4px; height: auto;
+        }
+        :is(h2,[role=heading]):has(> [data-ac-your-stuff-totals]) > :first-child {
+          min-width: 0; width: auto; flex: 0 1 auto;
+        }
+        [data-ac-your-stuff-totals] {
+          margin-inline-start: auto; max-width: 100%; pointer-events: none;
+          font-size: 14px; line-height: 1.35; font-weight: 600;
+          font-variant-numeric: tabular-nums; letter-spacing: normal; text-transform: none;
+        }
+        [data-ac-your-stuff-totals] > :is(${caption}) { margin: 0 !important; }
+        [data-ac-your-stuff-totals] [data-trophy-grade] { font-size: 15px; }
+        /* Older renderers also supply a caption before the carousel. */
+        [role=region]:has(> :is(h2,[role=heading]) > [data-ac-your-stuff-totals])
+          :is(${caption}):not([data-ac-your-stuff-totals] *) { display: none !important; }
+      `}</style>
+      {createPortal(<div data-ac-your-stuff-totals="">{content}</div>, heading)}
+    </> : host !== undefined && pane?.contains(host) && content !== undefined ? createPortal(content, host) : null}
     {rail !== undefined && mastery !== undefined ? createPortal(mastery, rail) : null}
   </>;
 }

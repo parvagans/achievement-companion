@@ -152,7 +152,7 @@ test("all milestone previews use the selected source without saving, tracking or
   }
 });
 
-import { steamCompletedGameIcons, steamGameMilestones, steamMilestoneArt } from "../src/platform/decky/decky-steam-game-milestones";
+import { shortcutGameMilestones, steamCompletedGameIcons, steamGameMilestones, steamMilestoneArt } from "../src/platform/decky/decky-steam-game-milestones";
 
 test("Steam milestone art follows each earned achievement and survives a history round trip", () => {
   const icon = "https://steamloopback.host/clientassets/achievements/2218750/144cb26baf755e3f174746e737eb479ccab70358.jpg";
@@ -202,6 +202,62 @@ test("the Steam game page builds a read-only timeline from earned rows only", ()
   assert.equal(steamGameMilestones({ result: 2, data: { rgAchievements: rows } }), undefined);
 });
 
+test("milestones report progress by timestamp, including ties, without guessing missing dates", () => {
+  const earned = (id: string, time: number) => ({
+    strID: id, strName: id, strDescription: "Complete " + id, bAchieved: true, rtUnlocked: time, flAchieved: 4,
+  });
+  const result = (...rgAchievements: unknown[]) => steamGameMilestones({ result: 1, data: { rgAchievements } });
+  const rows = [earned("a", 100), earned("b", 100), earned("c", 3750)];
+  const entries = result(...rows)?.recent;
+  assert.equal(entries?.[0]?.description, "Complete a");
+  assert.deepEqual(entries?.map(row => row.unlocksToDate), [2, 2, 2, 3, 3]);
+  assert.equal(entries?.at(-1)?.elapsedMs, 3650000);
+  assert.equal(entries?.at(-2)?.elapsedMs, undefined);
+  const uncertain = result(...rows, earned("unknown", 0));
+  assert.ok(uncertain?.recent.every(row => !row.unlocksToDate && !row.elapsedMs));
+  assert.equal(uncertain?.completed, undefined);
+  assert.equal(result(...rows, { ...earned("secret", 0), bAchieved: false })?.recent[0]?.unlocksToDate, 2);
+});
+
+test("game milestone details preserve each platform’s reward and skip incomplete progress", () => {
+  const row = { strID: "one", strName: "Start", bAchieved: true, rtUnlocked: 120 } as NativeSteamAchievement;
+  const entry = (provider: string, reward: Partial<NativeSteamAchievement>) =>
+    shortcutGameMilestones(provider, [{ nTotal: 1, nAchieved: 1, vecHighlight: [{ ...row, ...reward }],
+      vecAchievedHidden: [], vecUnachieved: [] }], false, () => undefined)?.recent[0];
+  const score = { gamerscore: 15, description: "Finish the tutorial." };
+  for (const record of [entry("xenia", { xeniaScore: score }), entry("xbox-network", { xboxNetworkScore: score })]) {
+    assert.equal(record?.description, score.description);
+    assert.equal(record?.gamerscore, 15);
+    assert.equal(record?.unlocksToDate, undefined);
+  }
+  for (const provider of ["rpcs3", "shadps4", "psn"]) {
+    assert.equal(entry(provider, { trophyGrade: "silver" })?.grade, "silver");
+  }
+});
+
+test("Your Stuff uses earned rows from every shortcut provider without guessing completion or rarity", () => {
+  const unlock = { strID: "1", strName: "Start", bAchieved: true, strImage: "approved", rtUnlocked: 120 } as NativeSteamAchievement;
+  const hidden = { ...unlock, strID: "2", strName: "Secret", rtUnlocked: 180, flAchieved: 4.5 };
+  const full = { nTotal: 2, nAchieved: 2, vecHighlight: [unlock], vecAchievedHidden: [hidden], vecUnachieved: [] };
+  const icon = (_id: string, image: string) => image === "approved" ? image : undefined;
+  for (const provider of ["retroachievements", "rpcs3", "shadps4", "psn", "xenia", "xbox-network", "gog"]) {
+    const summary = shortcutGameMilestones(provider, [full], true, icon);
+    assert.equal(summary?.first?.title, "Start");
+    assert.equal(summary?.rarest?.title, "Secret");
+    assert.equal(summary?.completed?.unlockedAt, 180000);
+    assert.deepEqual(summary?.recent.map(r => [r.provider, r.art]), Array(3).fill([provider, "approved"]));
+    assert.equal(shortcutGameMilestones(provider, [full], false, icon)?.completed, undefined);
+    const partial = { ...full, nAchieved: 1, vecAchievedHidden: [], vecUnachieved: [{ ...hidden, bAchieved: false }] };
+    assert.deepEqual(shortcutGameMilestones(provider, [partial], true, icon)?.recent.map(r => r.kind), ["first"]);
+    assert.equal(shortcutGameMilestones(provider, [{ ...full, nTotal: 3 }], true, icon), undefined);
+  }
+  const subset = { ...full, nTotal: 1, nAchieved: 1, vecHighlight: [{ ...unlock, rtUnlocked: 95 }], vecAchievedHidden: [] };
+  const multi = shortcutGameMilestones("retroachievements", [full, subset], true, icon);
+  assert.equal(multi?.first?.unlockedAt, 95000);
+  assert.equal(multi?.completed?.unlockedAt, 180000);
+  assert.equal(shortcutGameMilestones("psn", [{ ...full, vecAchievedHidden: [unlock] }], true, icon), undefined);
+});
+
 test("a weekly goal accepts five unique unlocks across providers, a rare unlock, or 100% once each week", () => {
   const state = emptyMilestones();
   for (let i = 1; i < 5; i++) {
@@ -226,7 +282,7 @@ test("a weekly goal accepts five unique unlocks across providers, a rare unlock,
 test("controller focus lands on the summary or the first game row and all history rows can scroll", async () => {
   const { MilestoneHistory } = await components("decky-milestone-stats.tsx", ["MilestoneHistory"], {
     createElement, t: (key: string) => key, useRef: () => ({}), useLayoutEffect: () => {},
-    DeckyModalScroll: "scroll", Focusable: "focusable", MilestoneCard: "card", Mark: "mark",
+    DeckyModalScroll: "scroll", Focusable: "focusable", MilestoneCard: "card", Mark: "mark", MilestoneDetail: "detail",
     milestoneColors: {}, milestoneTitle: () => "", readNativeSteamLocale: () => "en",
   });
   const state = emptyMilestones();

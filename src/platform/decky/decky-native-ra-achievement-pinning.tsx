@@ -344,7 +344,7 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
       return typeof candidate?.Localize === "function" && typeof candidate.HasKey === "function" && candidate.HasKey(GLOBAL_STATS_TOKEN);
     }) as SteamLocalizer | undefined) ?? null;
     const toolbar = updateGlobalStatsSlot(rendered, controls, localizer?.Localize(GLOBAL_STATS_TOKEN));
-    if (controls.steamSummary) return <>{toolbar}<SteamHuntersSummary {...controls.steamSummary} compact /></>;
+    if (controls.steamSummary) return <>{toolbar}<SteamHuntersSummary {...controls.steamSummary} /></>;
     const filters = controls.raAppearance === undefined ? toolbar : decorateRaToolbar(toolbar, controls.raAppearance);
     return controls.shortcutClock ? <><ShortcutPlaytimeText key={controls.shortcutClock.appId} {...controls.shortcutClock} plain />{filters}</> : filters;
   });
