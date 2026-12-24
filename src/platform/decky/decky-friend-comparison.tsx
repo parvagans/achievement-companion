@@ -1,4 +1,7 @@
 import { formatNativeAchievementUnlockTime, useAchievementDateLocale } from "./decky-native-achievement-dates";
+import { MilestoneGate, openMilestoneHistory } from "./decky-milestone-stats";
+import { emptyMilestones } from "./decky-milestones";
+import { steamGameMilestones } from "./decky-steam-game-milestones";
 import { DialogButton, Focusable } from "@decky/ui";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { callDeckyBackendMethod } from "./decky-backend-bridge";
@@ -245,6 +248,40 @@ function Compare({ source }: { source: Source }) {
   </>;
 }
 
+function GameMilestonesButton({ scope, style }: { scope: Scope; style: CSSProperties }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const busy = useRef(false);
+  async function open() {
+    const origin = ref.current;
+    const runtime = globalThis as SteamFriends;
+    const valid = () => origin?.isConnected && scope.current()
+      && runtime.friendStore?.currentUserSteamID?.ConvertTo64BitString() === scope.viewer;
+    if (!origin || busy.current || !valid()) return;
+    busy.current = true;
+    const restore = () => {
+      busy.current = false;
+      if (origin.isConnected) requestDeckySteamGamepadFocusAfterMount(origin);
+    };
+    try {
+      const sets = scope.sets;
+      const rows = sets.length ? sets.flatMap(set => raRows(set).map(row => ({
+        ...row, strID: set.raGameId + ":" + row.strID,
+      }))) : steamRows(await runtime.SteamClient!.Apps.GetMyAchievementsForApp(String(scope.appId)),
+        scope.steamSchema, scope.selectedSet);
+      if (!valid()) { busy.current = false; return; }
+      const result = steamGameMilestones({ result: 1, data: { rgAchievements: rows } },
+        sets.length ? "retroachievements" : "steam");
+      openMilestoneHistory({ ...emptyMilestones(), recent: result?.recent ?? [] }, restore, t("mileGame"));
+    } catch {
+      if (!valid()) { busy.current = false; return; }
+      openDeckyStandardModal({ title: t("mileGame"), closeLabel: t("close"), viewportSafe: true,
+        renderContent: () => <div>{t("cmpUnavailable")}</div>, onClose: restore });
+    }
+  }
+  return <DialogButton ref={ref} data-ac-game-history="" aria-label={t("mileGame")}
+    onClick={() => void open()} onOKActionDescription={t("mileGame")} style={style}>{t("milestones")}</DialogButton>;
+}
+
 export function FriendComparisonButton({ scope, banner }: { scope: Scope; banner?: (shown: boolean) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const opened = useRef(false);
@@ -269,13 +306,16 @@ export function FriendComparisonButton({ scope, banner }: { scope: Scope; banner
       },
     });
   }
-  return <DialogButton ref={ref} data-ac-compare={banner ? "banner" : "toolbar"} aria-label={t("cmpTitle")}
-    onClick={open} onOKActionDescription={t("cmpTitle")}
-    style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: ".4em",
+  const style: CSSProperties = { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: ".4em",
       fontSize: banner ? ".8125rem" : ".875rem", lineHeight: "1.0625rem", padding: "0 .7em", minWidth: 0, borderRadius: 2,
-      height: banner ? "2.25rem" : "1.85rem", width: "auto", flex: "none", whiteSpace: "nowrap" }}>
+      height: banner ? "2.25rem" : "1.85rem", width: "auto", flex: "none", whiteSpace: "nowrap" };
+  return <>
+    <MilestoneGate><GameMilestonesButton scope={scope} style={style} /></MilestoneGate>
+    <DialogButton ref={ref} data-ac-compare={banner ? "banner" : "toolbar"} aria-label={t("cmpTitle")}
+      onClick={open} onOKActionDescription={t("cmpTitle")} style={style}>
     <svg width="1.15em" height="1.15em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
       <circle cx="9" cy="8" r="4" /><path d="M2 20v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 4a4 4 0 0 1 0 8m2 2c3 1 4 3 4 6" />
     </svg>{t(banner ? "cmpHeadToHead" : "cmpButton")}
-  </DialogButton>;
+    </DialogButton>
+  </>;
 }

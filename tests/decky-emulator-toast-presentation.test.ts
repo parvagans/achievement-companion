@@ -136,10 +136,10 @@ test("notification settings open on Steam and switch to the existing native emul
   const { DeckyNotificationSettings } = await components("decky-plugin-settings-modal.tsx", ["DeckyNotificationSettings"], {
     createElement, Fragment, t: nativeSteamText, useState: () => [section, (value: string) => { section = value; }],
     DeckyModalScroll: "scroll", PanelSection: "section", ACHIEVEMENT_CLIPS_AVAILABLE: false,
-    DeckyModalTabs: "modal-tabs", DeckySteamAchievementToastSettings: "steam-settings", DeckyEmulatorToastSettings: "emulator-settings",
+    DeckyModalTabs: "modal-tabs", DeckyMilestoneSettings: "milestone-settings", DeckySteamAchievementToastSettings: "steam-settings", DeckyEmulatorToastSettings: "emulator-settings",
   });
   const [steamTab, steam] = DeckyNotificationSettings({ settings }).props.children;
-  assert.deepEqual(steamTab.props.tabs.map(({ label }: { label: string }) => label), ["Steam", "Emulators"]);
+  assert.deepEqual(steamTab.props.tabs.map(({ label }: { label: string }) => label), ["Steam", "Emulators", "Milestones"]);
   assert.equal(steam.key, "steam");
   assert.equal(steam.props.children.type, "steam-settings");
   steamTab.props.onFocusTab("emulators");
@@ -148,6 +148,10 @@ test("notification settings open on Steam and switch to the existing native emul
   assert.equal(emulator.key, "emulators");
   assert.equal(emulator.props.children.props.children[0].type, "emulator-settings");
   assert.equal(emulator.props.children.props.children[0].props.native, true);
+  emulatorTab.props.onFocusTab("milestones");
+  const [milestoneTab, milestones] = DeckyNotificationSettings({ settings }).props.children;
+  assert.equal(milestoneTab.props.active, "milestones");
+  assert.equal(milestones.props.children.type, "milestone-settings");
 });
 
 test("toast dropdowns use the same wide inline control with full localized option names", async () => {

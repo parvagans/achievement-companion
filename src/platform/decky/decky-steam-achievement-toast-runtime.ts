@@ -1,3 +1,4 @@
+import { recordMilestone } from "./decky-milestones";
 import { createSteamAchievementToastListener, readSteamAchievementToastStats, type SteamAchievementUnlock,
   type SteamToastAchievement } from "./decky-steam-achievement-toast-events";
 import { readDeckySettings, saveDeckySettings, subscribeDeckySettings } from "./decky-settings";
@@ -133,12 +134,18 @@ export function startDeckySteamAchievementToasts(currentViewer: () => string | u
   const sessions = runtime.SteamClient?.GameSessions;
   if (!sessions?.RegisterForAchievementNotification) return () => undefined;
   const canShow = () => readDeckySettings().steamAchievementToastsEnabled && readSteamAchievementToastSetting(runtime) === "disabled";
+  const track = (unlock: SteamToastAchievement, viewer: string | undefined) => recordMilestone(viewer, {
+    provider: "steam", appId: unlock.appId, id: unlock.id, at: unlock.unlockedAt, title: unlock.title,
+    game: unlock.game, art: unlock.art, rate: unlock.globalRate, first: !!unlock.firstTotal, completed: !!unlock.total,
+  });
   const listener = createSteamAchievementToastListener({
+    onSilent: track,
     currentViewer, canShow, getDetails: unlock => readDetails(runtime, unlock),
     show: async (unlock, isCurrent) => {
       if (!isCurrent()) return undefined;
+      const milestone = track(unlock, currentViewer());
       const { showSteamAchievement } = await import("./decky-steam-achievement-toast");
-      return showSteamAchievement(unlock, isCurrent);
+      return showSteamAchievement({ ...unlock, milestone }, isCurrent);
     },
   });
   let handle: { unregister?(): void } | undefined;

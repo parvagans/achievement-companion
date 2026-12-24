@@ -1,3 +1,4 @@
+import { milestoneEnabled } from "./decky-milestones";
 import { recordSupportDiagnostic } from "./decky-support-diagnostics";
 import type { ToastNotification } from "@decky/api";
 import { emulatorToastDurationMs, emulatorToastGapMs, isUInt32 } from "./providers/emulator-achievement-toast";
@@ -13,6 +14,8 @@ export interface SteamAchievementUnlock {
 
 export interface SteamToastAchievement extends SteamAchievementUnlock {
   readonly game: string;
+  readonly milestone?: import("./decky-milestones").Milestone | undefined;
+  readonly firstTotal?: number | undefined;
   readonly gameArt?: string | undefined;
   readonly total?: number | undefined;
 }
@@ -43,7 +46,7 @@ export function readSteamAchievementUnlock(value: unknown, now: number, startedA
 }
 
 /** Steam returns the full personal achievement list. Confirm the triggering row before celebrating completion. */
-export function readSteamAchievementToastStats(response: unknown, unlock: SteamAchievementUnlock): Pick<SteamToastAchievement, "total" | "globalRate"> {
+export function readSteamAchievementToastStats(response: unknown, unlock: SteamAchievementUnlock): Pick<SteamToastAchievement, "total" | "globalRate" | "firstTotal"> {
   const envelope = record(response);
   const rows = envelope?.["result"] === 1 ? record(envelope["data"])?.["rgAchievements"] : undefined;
   if (!Array.isArray(rows) || rows.length < 1 || rows.length > 100_000) return {};
@@ -55,13 +58,15 @@ export function readSteamAchievementToastStats(response: unknown, unlock: SteamA
       const current = record(row);
       return current?.["bAchieved"] === true && isUInt32(current["rtUnlocked"]) && current["rtUnlocked"] <= unlock.unlockedAt / 1000;
     });
-  return { globalRate: rate, ...(complete ? { total: rows.length } : {}) };
+  const first = record(matching)?.["rtUnlocked"] === unlock.unlockedAt / 1000 && rows.every(row => row === matching || record(row)?.["bAchieved"] === false);
+  return { globalRate: rate, ...(first ? { firstTotal: rows.length } : {}), ...(complete ? { total: rows.length } : {}) };
 }
 
 export function createSteamAchievementToastListener({
-  currentViewer, canShow, getDetails, show, now = Date.now,
+  currentViewer, canShow, getDetails, show, onSilent, now = Date.now,
 }: {
   readonly currentViewer: () => string | undefined;
+  readonly onSilent?: (unlock: SteamToastAchievement, viewer: string) => void;
   readonly canShow: () => boolean;
   readonly getDetails: (unlock: SteamAchievementUnlock) => Promise<SteamToastAchievement>;
   readonly show: (unlock: SteamToastAchievement, isCurrent: () => boolean) => Promise<ToastNotification | undefined>;
@@ -142,7 +147,7 @@ export function createSteamAchievementToastListener({
   return {
     onUnlock(value: unknown) {
       accountChanged();
-      if (disposed || viewer === undefined || !canShow()) return;
+      if (disposed || viewer === undefined || (!canShow() && (!onSilent || !milestoneEnabled()))) return;
       const timestamp = now();
       const unlock = readSteamAchievementUnlock(value, timestamp, startedAt);
       if (!unlock) return;
@@ -150,6 +155,13 @@ export function createSteamAchievementToastListener({
       const key = String(unlock.appId) + ":" + unlock.id;
       if (seen.has(key) || queue.length >= 12) return;
       seen.set(key, timestamp);
+      if (!canShow()) {
+        const owner = viewer;
+        void getDetails(unlock).then(details => {
+          if (!disposed && currentViewer() === owner) onSilent?.(details, owner);
+        }).catch(() => undefined);
+        return;
+      }
       queue.push(unlock);
       recordSupportDiagnostic({ provider: "steam", operation: "unlock", surface: "steam-overlay",
         outcome: "succeeded", detail: "detected" });

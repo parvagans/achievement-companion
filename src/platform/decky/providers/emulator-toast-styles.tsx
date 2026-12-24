@@ -1,3 +1,5 @@
+import { milestoneEnabled, type Milestone } from "../decky-milestones";
+import { milestoneColors, milestoneTitle } from "../decky-milestone-labels";
 import type { EmulatorToastConsole, EmulatorToastMode, EmulatorToastPreferences } from "@core/settings";
 import type { ToastNotification } from "@decky/api";
 import ps2Badge from "../assets/achievement-badge/ps2.svg";
@@ -246,13 +248,18 @@ const pcsx2Css = `
   @media (prefers-reduced-motion: reduce) { ${pcsx2Popup} { animation: none; } }
 `;
 
+export function rareToastEnabled(rate: number | undefined) {
+  return rate !== undefined && rate > 0 && rate < 10 && milestoneEnabled(rate < 1 ? "ultra" : "rare");
+}
+
 export function toastHeading(heading: string, rate: number | undefined, special: boolean, trophy = false) {
   if (special || rate === undefined || !Number.isFinite(rate) || rate < 0 || rate > 100) return heading;
-  const label = rate < 10 ? t(trophy ? "toastRareTrophy" : "toastRareAchievement") : heading;
+  const label = rareToastEnabled(rate) ? t(trophy ? "toastRareTrophy" : "toastRareAchievement") : heading;
   return label + " · " + formatNativeSteamPercent(rate / 100);
 }
 
 interface ToastContent {
+  readonly milestone?: Milestone | undefined;
   readonly globalRate?: number | undefined;
   readonly title: string;
   readonly art?: string | undefined;
@@ -288,7 +295,7 @@ export async function showEmulatorConsoleToast(
     const artwork = source === "xenia" ? {} : source === "pcsx2" ? logo("ac-pcsx2-art", "ac-pcsx2-mark")
       : logo(source === "rpcs3" ? "ac-rpcs3-trophy-art" : "ac-shadps4-trophy-art");
     return toaster.toast({ ...common, ...artwork,
-      title: toastHeading(heading, unlock.globalRate, special, !!grade), body: score === undefined ? unlock.title : `${score} · ${unlock.title}`,
+      title: unlock.milestone ? milestoneTitle(unlock.milestone, unlock.globalRate, !!grade) : toastHeading(heading, unlock.globalRate, special, !!grade), body: score === undefined ? unlock.title : `${score} · ${unlock.title}`,
       ...(grade === undefined ? {} : { subtext: grade.alt }), playSound: true,
     });
   }
@@ -315,10 +322,13 @@ export async function showConsoleStyleAchievementToast(
   const headingProps = { layout: getEmulatorToastLayout(style, preferences, source), play };
   const options = { ...common, expiration: duration + emulatorToastGapMs,
     ...emulatorToastSoundOptions(sound), showNewIndicator: false };
-  const rare = !special && unlock.globalRate !== undefined && unlock.globalRate >= 0 && unlock.globalRate < 10;
-  heading = toastHeading(heading, unlock.globalRate, special, source === "rpcs3" || source === "shadps4");
+  const rare = !special && rareToastEnabled(unlock.globalRate);
+  const award = unlock.milestone;
+  heading = award ? milestoneTitle(award, unlock.globalRate, source === "rpcs3" || source === "shadps4") : toastHeading(heading, unlock.globalRate, special, source === "rpcs3" || source === "shadps4");
   const popupClass = (name: string) => special ? `${name} ac-emulator-completion-toast` : name;
-  const popupCss = (popup: string, css: string) => special ? `${css}\n${popup}.ac-emulator-completion-toast {
+  const popupCss = (popup: string, css: string) => award ? css + "\n" + popup + " { border-color: "
+    + milestoneColors[award.kind] + "; box-shadow: inset 0 0 12px " + milestoneColors[award.kind]
+    + "33, 0 0 9px " + milestoneColors[award.kind] + "55; }" : special ? `${css}\n${popup}.ac-emulator-completion-toast {
     border-color: #e6ecfa;
     box-shadow: inset 0 1px 3px #ffffff42, 0 0 12px #9caee94d;
   }` : rare ? `${css}

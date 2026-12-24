@@ -14,6 +14,7 @@ import { NativeSteamGameAchievementStyle, renderSteamAchievementStyleToggle } fr
 import { getSteamAchievementHeroBackdropSources, type SteamAchievementHeroArtworkSource } from "./decky-steam-game-artwork";
 import { matchDeckyNetworkShortcut } from "./decky-network-shortcut-match";
 import { formatNativeSteamNumber, nativeSteamText } from "./native-localization";
+import { shortcutMilestones } from "./decky-shortcut-milestones";
 import { startDeckySteamAchievementToasts } from "./decky-steam-achievement-toast-runtime";
 import { routerHook } from "@decky/api";
 import { afterPatch, appDetailsClasses, beforePatch, callOriginal, createReactTreePatcher, findInReactTree, findModuleByExport, findModuleExport, MenuItem, Navigation, replacePatch, Tabs, type Patch } from "@decky/ui";
@@ -699,6 +700,15 @@ export async function openDeckyLocalEmulatorAchievements(request: LocalEmulatorA
 export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   if (registeredCleanup !== undefined) return registeredCleanup;
   const runtime = window as unknown as NativeSteamRuntimeWindow;
+  const milestones = shortcutMilestones(currentSteamViewer, id => runtime.appStore?.GetAppOverviewByAppID(id)?.display_name ?? "",
+    (notice, current) => {
+      void import("./decky-steam-achievement-toast").then(({ showSteamAchievement }) =>
+        showSteamAchievement({
+          appId: notice.appId, id: notice.id, title: notice.title, game: notice.game, art: notice.art,
+          unlockedAt: notice.at, globalRate: notice.rate, milestone: notice.milestone,
+          firstTotal: notice.first ? notice.total : undefined, total: notice.completed ? notice.total : undefined,
+        }, current, false, true)).catch(() => undefined);
+    });
   const shortcutTime = createShortcutPlaytime({
     viewer: currentSteamViewer,
     isShortcut: id => isShortcutAppId(runtime, id),
@@ -1998,6 +2008,10 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       } } : {}),
     };
     (preparedLoad ?? load)(scope, (projection: LocalLibraryProjection) => {
+      if (isCurrent() && !runningAchievements.has(page.appId)) {
+        milestones.observe(page.appId, page.trophySource, projection.model,
+          ["psn", "xbox-network", "gog"].includes(page.trophySource));
+      }
       enrichLocalRates(viewer, projection.model, () => {
         if (!isCurrent() || readLocalLibraryProjection(page)?.model !== projection.model || runningAchievements.has(page.appId)) return;
         if (queryClient) void localAchievementQueries.publish(queryClient, page.appId, viewer,
@@ -2177,6 +2191,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         && getProjection(appId) === projection;
       if (!isCurrent()) return;
       const model = modelForProjection(projection);
+      milestones.observe(appId, "retroachievements", model, !isNativePs2AchievementPlatform(projection));
       if (model.nTotal === 0) return;
       queryClient ??= findAchievementQueryClient();
       if (queryClient === undefined) return;
@@ -2405,6 +2420,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       });
       const published = await publish(projection);
       if (!published || !isCurrent()) return;
+      milestones.observe(appId, local.provider, projection.model, network || local.provider === "gog");
       local.projection = projection;
       session.viewer = viewer;
       notifyRevision(appId);
@@ -2464,6 +2480,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         const published = await session.queries.publish(client, appId, viewer, model, isCurrent);
         if (!published || !isCurrent()) return;
         const firstMatch = session.projection === undefined && gameId === undefined;
+        milestones.observe(appId, "retroachievements", model, !isNativePs2AchievementPlatform(verified));
         session.projection = verified;
         session.viewer = viewer;
         session.accountRevision = account;
@@ -3527,6 +3544,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     if (!isShortcutAppId(runtime, appId) && !emulator) return;
     if (gameLifetimeStates.get(appId) === event.bRunning) return;
     gameLifetimeStates.set(appId, event.bRunning);
+    milestones.running(appId, event.bRunning);
     if (!event.bRunning) {
       emulatorToasts.get(appId)?.stop?.();
       emulatorToasts.delete(appId);
@@ -3588,6 +3606,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       const appId = toAppId(app.appid);
       if (appId === undefined || !isShortcutAppId(runtime, appId) || gameLifetimeStates.get(appId) === true) continue;
       shortcutTime.running(appId, true);
+      milestones.running(appId, true);
       restoreRunningAchievements(appId);
     }
   } catch {
@@ -3629,6 +3648,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     suspendTime?.unregister();
     resumeTime?.unregister();
     stopShortcutHome();
+    milestones.dispose();
     shortcutTime.dispose();
     stopDeckyRaPresence();
     routerHook.removePatch(DECKY_GAME_PAGE_ACHIEVEMENT_ROUTE_PATTERN, routePatch);

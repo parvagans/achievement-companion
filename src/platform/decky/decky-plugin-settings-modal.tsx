@@ -28,6 +28,7 @@ import {
 import { useDeckyCompactDropdownPopupGuard } from "./decky-compact-dropdown-popup-guard";
 import { readDeckySettings, saveDeckySettings, useDeckySettings } from "./decky-settings";
 import { DeckyEmulatorToastSettings } from "./decky-emulator-toast-settings";
+import { DeckyMilestoneSettings } from "./decky-milestone-settings";
 import { DeckySteamAchievementToastSettings } from "./decky-steam-achievement-toast-settings";
 import { DeckyAchievementClipSettings } from "./decky-achievement-clips-menu";
 import { DeckyAppearanceSettingsRow, renderAppearanceDropdownValue } from "./decky-appearance-settings-row";
@@ -258,13 +259,14 @@ export function openDeckyPluginSettingsModal({ initialSection, onClose }: {
 }
 
 function DeckyNotificationSettings({ settings }: { readonly settings: AchievementCompanionSettings }): JSX.Element {
-  const [source, setSource] = useState<"steam" | "emulators">("steam");
+  const [source, setSource] = useState<"steam" | "emulators" | "milestones">("steam");
   return <>
     <DeckyModalTabs label={t("qamNotificationsTab")} active={source} onSelect={setSource} onFocusTab={setSource} tabs={[
       { id: "steam", label: t("steamToastSource") }, { id: "emulators", label: t("steamToastEmulatorTab") },
+      { id: "milestones", label: t("milestones") },
     ]} />
     <DeckyModalScroll key={source} kind="plugin-settings">
-      {source === "steam" ? <DeckySteamAchievementToastSettings settings={settings} />
+      {source === "milestones" ? <DeckyMilestoneSettings /> : source === "steam" ? <DeckySteamAchievementToastSettings settings={settings} />
         : <PanelSection>
           <DeckyEmulatorToastSettings settings={settings} native />
           {ACHIEVEMENT_CLIPS_AVAILABLE && <DeckyAchievementClipSettings preferences={settings.achievementClips} native />}

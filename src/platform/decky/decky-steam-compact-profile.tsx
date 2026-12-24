@@ -1,3 +1,4 @@
+import { DeckyMilestoneStats } from "./decky-milestone-stats";
 import { DeckyCompactCalendarSection } from "./decky-compact-calendar-section";
 import { openDeckyPinnedAchievementsModal } from "./decky-pinned-achievements-modal";
 import { shouldRestoreCompactUpNextToAchievements } from "./decky-compact-up-next-focus";
@@ -76,7 +77,7 @@ import { DeckyCompactUpNextCard } from "./decky-compact-up-next-card";
 import { selectDeckyCompactUpNextCandidates } from "./decky-compact-up-next-model";
 import { getCompletionPercent } from "./decky-completion-progress-bar";
 import type { CompactAchievementTarget } from "./decky-compact-achievement-model";
-import { DeckyQamHomeAllGamesTile, DeckyQamHomeCoverRail, DeckyQamHomeSection, DeckyQamHomeStat, DeckyQamStatsGameRow, moveDeckyQamHomeFocus, moveDeckyQamHomeFocusToTab } from "./decky-qam-home";
+import { DeckyQamHomeAllGamesTile, DeckyQamHomeCoverRail, DeckyQamHomeSection, DeckyQamHomeStat, DeckyQamStatsGameRow, DeckyQamStatsStop, moveDeckyQamHomeFocus, moveDeckyQamHomeFocusToTab } from "./decky-qam-home";
 import { getDeckyQamHomeRailState, readDeckyQamStatsOrigin, saveDeckyQamStatsOrigin } from "./decky-qam-home-rail-state";
 import { DeckyQamDesignIcon, type DeckyQamDesignIconName } from "./decky-qam-design-icon";
 import { DeckyQamHomeStyles } from "./decky-qam-home-styles";
@@ -965,7 +966,7 @@ export function DeckySteamCompactProfile({
   const responsiveRef = useDeckyResponsiveSurface<HTMLDivElement>("qam");
   const [statsOpen, setStatsOpen] = useState(() => {
     const target = readDeckySteamCompactFocusTarget();
-    return target.kind === "stats-back" || target.kind.startsWith("calendar") || ("fromStats" in target && target.fromStats === true);
+    return target.kind.startsWith("stats-") || target.kind === "milestones" || target.kind.startsWith("calendar") || ("fromStats" in target && target.fromStats === true);
   });
   const showStats = statsOpen;
   const statsLocale = showStats ? readNativeSteamLocale() : undefined;
@@ -1250,6 +1251,7 @@ export function DeckySteamCompactProfile({
         />
       </section>}
 
+      {showStats && <DeckyMilestoneStats targetProps={targetProps({ kind: "milestones" })} onCancel={onCancel} />}
       {!nativeTheme && !showStats ? <>
         <div data-ac-qam-home-stats>
           <DeckyQamHomeStat icon="trophy" label={unlockedLabel} value={unlocked === undefined ? "—" : formatNativeSteamNumber(unlocked)} />
@@ -1302,6 +1304,8 @@ export function DeckySteamCompactProfile({
       </> : null}
 
       {nativeTheme || showStats ? <>
+      <DeckyQamStatsStop label={t(showSteamHuntersProfile ? "qamStatsSteamHunters" : "qamStatsLibraryScan")} onCancel={onCancel}
+        targetProps={showStats && (showSteamHuntersProfile || showSteamLibraryFallback) ? targetProps({ kind: "stats-overview" }) : undefined}>
       {showSteamHuntersProfile ? <section style={getSectionStyle()}>
         <SectionHeader title={showStats ? t("qamStatsSteamHunters") : "SteamHunters Profile"} home={showStats} />
         <div data-ac-qam-stats-grid={showStats || undefined} style={showStats ? undefined : getMetricsGridStyle()}>
@@ -1366,6 +1370,7 @@ export function DeckySteamCompactProfile({
         </div>
       </section> : null}
 
+      </DeckyQamStatsStop>
       <DeckyCompactCalendarSection providerId="steam" localized={showStats} weeks={effectiveActivityCalendarWeeks} selectedDay={selectedActivityDay}
         onClear={() => { setSelectedActivityDay(undefined); setDeckySteamCompactActivityDay(undefined); }} onCancel={onCancel}
         clearTargetProps={targetProps({ kind: "calendar-clear" })}>

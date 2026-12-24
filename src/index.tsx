@@ -1,3 +1,4 @@
+import { startMilestoneSync } from "@platform/decky/decky-milestone-sync";
 import { definePlugin } from "@decky/api";
 import { DeckyBootstrap } from "@platform/decky/bootstrap";
 import { DeckyCompactSession } from "@platform/decky/decky-compact-session";
@@ -50,6 +51,7 @@ export default definePlugin(() => {
   const removeDeckyGamePageAchievementRoutePatch =
     ensureDeckyGamePageAchievementRoutePatchRegistered();
   const removeDeckyNativeSteamAchievements = ensureDeckyNativeSteamAchievementsRegistered();
+  const stopMilestoneSync = startMilestoneSync();
   const stopDeckyUpdateSystem = initializeDeckyUpdateSystem(openDeckyUpdatesFromNotification);
 
   return {
@@ -70,6 +72,7 @@ export default definePlugin(() => {
     icon: <AchievementCompanionIcon />,
     onDismount() {
       clearAchievementCompanionThemes();
+      stopMilestoneSync();
       stopDeckyUpdateSystem();
       removeDeckyCompactCancelBridges();
       resetDeckyCompactNavigation();

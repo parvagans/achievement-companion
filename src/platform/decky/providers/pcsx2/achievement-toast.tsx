@@ -26,6 +26,7 @@ export function startPcsx2AchievementToasts(
   mode: Exclude<EmulatorToastMode, "off">, readProjection: () => NativeRetroAchievementsProjection | undefined,
 ): () => void {
   const trackCompletion = trackPcsx2Completion();
+  const observed = new Set<string>();
   return startEmulatorAchievementToasts({
     appId, currentViewer, allowFirstSnapshot, providerId: "pcsx2", readRow: isPcsx2Unlock,
     async load(viewer, launch) {
@@ -38,6 +39,20 @@ export function startPcsx2AchievementToasts(
       return { ...result, achievements: result.achievements.filter(row => row?.gameId === game.raGameId) };
     },
     selectCompletion: (snapshot, fresh, viewer) => trackCompletion(`${viewer}:${snapshot.source}`, readProjection(), fresh),
+    milestoneDetails(unlock, viewer) {
+      const game = readProjection();
+      if (game?.raGameId !== unlock.gameId) return;
+      const achievement = game.achievements.find(row => row.achievementId === unlock.achievementId);
+      const key = viewer + ":" + unlock.gameId;
+      const firstInSession = !observed.has(key);
+      observed.add(key);
+      return {
+        id: unlock.achievementId,
+        first: firstInSession && !!achievement && game.detailSnapshot?.reportedAchievementCount === game.achievements.length
+          && !game.achievements.some(row => row.isUnlocked && row !== achievement),
+        rate: achievement && globalPercentage(achievement, unlock.mode, game.totalPlayers),
+      };
+    },
     show(unlock, isCurrent, completed) {
       const game = readProjection();
       if (game?.raGameId !== unlock.gameId) return Promise.resolve(undefined);
@@ -46,7 +61,7 @@ export function startPcsx2AchievementToasts(
       const art = badge !== undefined && /^https:\/\/(?:i|media)\.retroachievements\.org\/Badge\/[A-Za-z0-9_-]+\.png$/iu.test(badge)
         ? badge : undefined;
       return showEmulatorConsoleToast("pcsx2", {
-        title: achievement?.title || unlock.title, art, points: achievement?.points,
+        milestone: unlock.milestone, title: achievement?.title || unlock.title, art, points: achievement?.points,
         globalRate: achievement && globalPercentage(achievement, unlock.mode, game.totalPlayers),
         raMode: completed && game.mode === "both" ? undefined : unlock.mode, completed,
       }, isCurrent, mode);

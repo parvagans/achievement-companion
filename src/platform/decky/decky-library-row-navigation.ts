@@ -100,7 +100,7 @@ export function connectLibraryRows(root: HTMLElement, pane: HTMLElement, section
       }
       if (!target && from !== tab) target = down ? from : tab;
     } else {
-      const first = pane.querySelector<HTMLElement>('[data-achievement-companion-native-community-mode][data-achievement-companion-selected="true"]');
+      const first = pane.querySelector<HTMLElement>('[data-ac-game-milestones], [data-achievement-companion-native-community-mode][data-achievement-companion-selected="true"]');
       if (first && from === tab && down) target = first;
       if (first && !down && from === first) target = tab;
     }

@@ -31,6 +31,11 @@ test("incomplete, private and mismatched data cannot be interpreted as locked", 
 test("RetroAchievements resolves follows, uses the selected game set and matches the viewer's unlock mode", () => {
   assert.deepEqual(followingPage({ Results: [{User:"Alex",ULID:"uid"}], Total: 3 }), {players:[{ id:"uid", name:"Alex" }], count:1, total:3});
   const base = {raGameId:"3", mode:"hardcore"} as NativeRetroAchievementsProjection;
+  const own = { ...base, totalPlayers: 100, achievements: [{
+    id: "1", title: "Rare", description: "", isUnlocked: true, points: 5,
+    metrics: [{ key: "hardcore-unlocked-count", value: 4 }],
+  }] } as unknown as NativeRetroAchievementsProjection;
+  assert.equal(raRows(own)[0]?.flAchieved, 4);
   const subset = {...base, raGameId:"8"};
   const sets = [{ projection:subset }];
   assert.deepEqual(comparisonSets(base, sets, 0), [base]);

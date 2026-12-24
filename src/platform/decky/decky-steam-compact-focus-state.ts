@@ -2,7 +2,7 @@
 import type { DeckyCompactUpNextControl } from "./decky-compact-up-next-card";
 
 export type DeckySteamCompactFocusTarget =
-  | { readonly kind: "entry" | "profile" | "stats" | "stats-back" }
+  | { readonly kind: "entry" | "profile" | "stats" | "stats-back" | "milestones" | "stats-overview" }
   | { readonly kind: "pinned-shortcut" }
   | { readonly kind: "calendar-clear" }
   | { readonly kind: "steamhunters-points" }

@@ -8,6 +8,7 @@ export type DeckyRetroAchievementsCompactFocusTarget =
   | { readonly kind: "calendar-clear" }
   | { readonly kind: "stats" }
   | { readonly kind: "stats-back" }
+  | { readonly kind: "milestones" | "stats-overview" | "stats-completion" }
   | { readonly kind: "up-next"; readonly control: DeckyCompactUpNextControl; readonly gameId: string }
   | { readonly kind: "overview" }
   | { readonly kind: "beaten" }

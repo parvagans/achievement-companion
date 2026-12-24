@@ -1,0 +1,282 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { applyMilestone, currentStreak, emptyMilestones, milestoneWeek, recordMilestone, readMilestones,
+  setMilestoneEnabled, type MilestoneUnlock } from "../src/platform/decky/decky-milestones";
+import { shortcutMilestones } from "../src/platform/decky/decky-shortcut-milestones";
+import { readSteamAchievementToastStats, createSteamAchievementToastListener } from "../src/platform/decky/decky-steam-achievement-toast-events";
+import type { NativeSteamAchievement } from "../src/platform/decky/decky-native-steam-achievement-types";
+
+const start = +new Date(2026, 11, 28, 12);
+const base = { provider: "steam", appId: 620, game: "Portal 2", title: "Test", id: "1", at: start };
+test("one celebration per unlock, all qualifying entries in history, no guessed rarity", () => {
+  for (const [rate, kind] of [[undefined, undefined], [0, undefined], [-1, undefined], [10, undefined], [1, "rare"],
+    [9.99, "rare"], [0.09, "ultra"]] as const) {
+    assert.equal(applyMilestone(emptyMilestones(), { ...base, rate })[0]?.kind, kind);
+  }
+  const state = emptyMilestones();
+  state.tracked = 99;
+  const event = { ...base, first: true, completed: true, rate: 0.3 };
+  assert.deepEqual(applyMilestone(state, event).map(row => row.kind), ["streak", "personal", "ultra", "first"]);
+  assert.deepEqual(applyMilestone(state, event), []);
+  assert.equal(state.tracked, 100);
+  assert.equal(state.recent.length, 4);
+  for (const count of [500, 1000, 2000]) {
+    state.tracked = count - 1;
+    assert.deepEqual(applyMilestone(state, { ...base, id: String(count) }), [{ kind: "personal", count }]);
+  }
+});
+
+test("completion weeks use local Monday, survive year change and reject replay and same-week double credit", () => {
+  const state = emptyMilestones();
+  const finish = (appId: number, at: number) => applyMilestone(state, { ...base, id: String(at), appId, at, completed: true });
+  finish(1, start);
+  finish(2, +new Date(2027, 0, 3, 23, 59));
+  assert.equal(state.run, 1);
+  const next = +new Date(2027, 0, 4);
+  assert.equal(milestoneWeek(next), milestoneWeek(start) + 1);
+  finish(1, next);
+  assert.equal(state.run, 1);
+  finish(3, next);
+  assert.equal(state.run, 2);
+  assert.equal(currentStreak(state, +new Date(2027, 0, 17)), 2);
+  assert.equal(currentStreak(state, +new Date(2027, 0, 18)), 0);
+  finish(4, +new Date(2027, 0, 18));
+  assert.equal(state.run, 1);
+  assert.equal(state.record, 2);
+});
+
+test("real account storage is separate and muted awards stay in Stats", () => {
+  const values = new Map<string, string>();
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value),
+  } });
+  try {
+    assert.equal(setMilestoneEnabled("rare", false), true);
+    assert.equal(setMilestoneEnabled("streak", false), true);
+    assert.equal(recordMilestone("a", { ...base, rate: 3 }), undefined);
+    assert.equal(readMilestones("a").recent[0]?.kind, "rare");
+    assert.equal(readMilestones("b").tracked, 0);
+    assert.equal(recordMilestone("a", { ...base, first: true }), undefined);
+    assert.equal(readMilestones("a").tracked, 1);
+    assert.equal(setMilestoneEnabled("all", false), true);
+    assert.equal(recordMilestone("a", { ...base, id: "paused", first: true }), undefined);
+    assert.equal(setMilestoneEnabled("all", true), true);
+    assert.equal(readMilestones("a").tracked, 1);
+  } finally {
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  }
+});
+
+test("shortcut sources ignore old saves and repeated refreshes, allow delayed postgame results, reject account switches", () => {
+  for (const provider of ["retroachievements", "psn", "xbox-network", "gog", "rpcs3", "shadps4", "xenia"]) {
+    let now = start;
+    let viewer = "A";
+    const seen: MilestoneUnlock[] = [];
+    let toasts = 0;
+    const source = shortcutMilestones(() => viewer, () => "Game", () => { toasts++; }, () => now, (_, event) => {
+      seen.push(event);
+      return { kind: "rare", count: 1 };
+    });
+    const row = (strID: string, time: number) => ({ strID, rtUnlocked: time / 1000, bAchieved: true, flAchieved: 4.5,
+      strName: "Name", strImage: "" }) as NativeSteamAchievement;
+    const observe = (id: string) => source.observe(9, provider, { nAchieved: 2, nTotal: 2,
+      vecHighlight: [row("old", start - 60_000), row(id, start + 1000)], vecAchievedHidden: [], vecUnachieved: [] }, true);
+    observe("before");
+    source.running(9, true);
+    now += 2000;
+    source.running(9, false);
+    observe("new");
+    observe("new");
+    viewer = "B";
+    observe("other");
+    viewer = "A";
+    now += 700_000;
+    observe("stale");
+    assert.equal(toasts, 1);
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0]?.completed, true);
+    assert.equal(seen[0]?.first, false);
+    assert.equal(seen[0]?.rate, 4.5);
+  }
+});
+
+test("Steam confirms a first unlock from its full list and tracks quietly with native notifications enabled", async () => {
+  const achievement = { strID: "one", strName: "One", bAchieved: true, rtUnlocked: start / 1000 };
+  const response = { result: 1, data: { rgAchievements: [achievement, { strID: "two", bAchieved: false }] } };
+  const counted: string[] = [];
+  const listener = createSteamAchievementToastListener({
+    currentViewer: () => "A", now: () => start, canShow: () => false,
+    getDetails: async unlock => ({ ...unlock, game: "Test", ...readSteamAchievementToastStats(response, unlock) }),
+    show: async () => { counted.push("toast"); return undefined; },
+    onSilent: unlock => counted.push(String(unlock.firstTotal)),
+  });
+  listener.onUnlock({ unAppID: 620, achievement });
+  listener.onUnlock({ unAppID: 620, achievement });
+  await Promise.resolve();
+  listener.dispose();
+  assert.deepEqual(counted, ["2"]);
+});
+
+import { createElement, Fragment } from "react";
+import { components } from "./helpers/decky-component-declarations";
+import { milestoneKinds } from "../src/platform/decky/decky-milestones";
+
+test("all milestone previews use the selected source without saving, tracking or changing settings", async () => {
+  for (const source of ["steam", "xenia", "pcsx2", "rpcs3", "shadps4"]) {
+    const calls: string[] = [];
+    const { DeckyMilestoneSettings } = await components("decky-milestone-settings.tsx",
+      ["DeckyMilestoneSettings", "sample", "help"], {
+        createElement, Fragment, t: (key: string) => key, NATIVE_QAM_FIELD_INDENT: 0,
+        milestoneKinds, milestoneLabels: {}, consoleLabels: {}, milestoneEnabled: (kind?: string) => !kind,
+        EMULATOR_TOAST_CONSOLES: [], ToastDropdown: "dropdown", Field: "field", PanelSection: "section",
+        MilestoneTransferSettings: "transfer", ToggleField: "toggle", ButtonItem: "button", sampleHistory: () => {}, sampleArt: () => "",
+        subscribeMilestones: () => {}, milestoneRevision: () => 0, useSyncExternalStore: () => {},
+        useState: (initial: unknown) => [initial === "steam" ? source : initial, () => {}],
+        useEffect: () => {}, useRef: (current: unknown) => ({ current }),
+        showSteamAchievement: (event: any, current: () => boolean, preview: boolean) => {
+          assert.ok(current() && preview);
+          calls.push("steam:" + event.milestone.kind);
+          return { dismiss() {} };
+        },
+        showEmulatorConsoleToast: (console: string, event: any) => {
+          calls.push(console + ":" + event.milestone.kind);
+          return { dismiss() {} };
+        },
+      });
+    const children = DeckyMilestoneSettings().props.children[1].props.children.flat().filter(Boolean);
+    const previews = children.filter((row: any) => row.type === "button" && row.key !== null);
+    for (const button of previews) button.props.onClick();
+    assert.deepEqual(calls, milestoneKinds.map(kind => source + ":" + kind));
+  }
+});
+
+import { steamCompletedGameIcons, steamGameMilestones, steamMilestoneArt } from "../src/platform/decky/decky-steam-game-milestones";
+
+test("Steam milestone art follows each earned achievement and survives a history round trip", () => {
+  const icon = "https://steamloopback.host/clientassets/achievements/2218750/144cb26baf755e3f174746e737eb479ccab70358.jpg";
+  const rareIcon = "https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/2218750/aabbcc.jpg";
+  const rows = [
+    { strID: "rare", strName: "Rarest", bAchieved: true, strImage: rareIcon, rtUnlocked: 200, flAchieved: 4 },
+    { strID: "first", strName: "First", bAchieved: true, strImage: icon, rtUnlocked: 100, flAchieved: 70 },
+  ];
+  const response = { result: 1, data: { rgAchievements: rows } };
+  const page = steamGameMilestones(response);
+  assert.equal(page?.first?.art, icon);
+  assert.equal(page?.rarest?.art, rareIcon);
+  assert.deepEqual(page?.recent.map(r => r.art), [icon, rareIcon, rareIcon]);
+  const state = emptyMilestones();
+  applyMilestone(state, { ...base, first: true, art: icon });
+  assert.equal(JSON.parse(JSON.stringify(state)).recent[0].art, icon);
+  assert.equal(steamMilestoneArt("https://example.com/achievements/1/abcd.jpg"), undefined);
+  assert.equal(steamMilestoneArt(icon + "?token=private"), undefined);
+});
+
+test("Your Stuff requires a complete, unique Steam set, independent of dates and rarity", () => {
+  const icon = "https://steamloopback.host/clientassets/achievements/2489010/aabbcc.jpg";
+  const earned = { strID: "earned", bAchieved: true, strImage: icon };
+  const icons = (...rgAchievements: unknown[]) => steamCompletedGameIcons({ result: 1, data: { rgAchievements } });
+  assert.deepEqual(icons(earned), [icon]);
+  assert.equal(icons(), undefined);
+  assert.equal(icons(earned, earned), undefined);
+  assert.equal(icons(earned, null), undefined);
+  assert.equal(icons(earned, { strID: "locked", bAchieved: false }), undefined);
+  assert.equal(steamCompletedGameIcons({ result: 2, data: { rgAchievements: [earned] } }), undefined);
+});
+
+test("the Steam game page builds a read-only timeline from earned rows only", () => {
+  const row = (strID: string, rtUnlocked: number, flAchieved: number, bAchieved = true) => ({
+    strID, strName: strID, bAchieved, rtUnlocked, flAchieved,
+  });
+  const result = (...rgAchievements: unknown[]) => steamGameMilestones({ result: 1, data: { rgAchievements } });
+  const rows = [row("newest", 400, 10), row("rare", 200, 1), row("ultra", 300, 0.3), row("first", 100, 65)];
+  const partial = result(...rows, row("hidden", 0, 0.1, false));
+  assert.equal(partial?.first?.title, "first");
+  assert.equal(partial?.rarest?.title, "ultra");
+  assert.deepEqual(partial?.recent.map(r => r.kind), ["first", "ultra", "rare"]);
+  assert.equal(result(...rows)?.recent.at(-1)?.title, "newest");
+  assert.equal(result(...rows, row("undated", 0, 0))?.first, undefined);
+  assert.equal(result(...rows, row("newest", 1, 0)), undefined);
+  assert.equal(result(row("locked", 0, 0, false)), undefined);
+  assert.equal(steamGameMilestones({ result: 2, data: { rgAchievements: rows } }), undefined);
+});
+
+test("a weekly goal accepts five unique unlocks across providers, a rare unlock, or 100% once each week", () => {
+  const state = emptyMilestones();
+  for (let i = 1; i < 5; i++) {
+    const row = { ...base, provider: i % 2 ? "steam" : "gog", id: String(i), rate: 10 };
+    applyMilestone(state, row);
+    applyMilestone(state, row);
+    assert.equal(state.run, 0);
+  }
+  assert.equal(state.weekly?.unlocks, 4);
+  assert.deepEqual(applyMilestone(state, { ...base, id: "5" }), [{ kind: "streak", count: 1 }]);
+  applyMilestone(state, { ...base, id: "6", rate: 9.9 });
+  assert.equal(state.run, 1);
+  const next = start + 7 * 86400000;
+  const rare = applyMilestone(state, { ...base, id: "7", at: next, rate: 0.3 });
+  assert.deepEqual(rare.map(row => row.kind), ["ultra", "streak"]);
+  assert.equal(state.weekly?.unlocks, 1);
+  assert.equal(state.run, 2);
+  applyMilestone(state, { ...base, id: "8", at: next + 7 * 86400000, completed: true });
+  assert.equal(state.record, 3);
+});
+
+test("controller focus lands on the summary or the first game row and all history rows can scroll", async () => {
+  const { MilestoneHistory } = await components("decky-milestone-stats.tsx", ["MilestoneHistory"], {
+    createElement, t: (key: string) => key, useRef: () => ({}), useLayoutEffect: () => {},
+    DeckyModalScroll: "scroll", Focusable: "focusable", MilestoneCard: "card", Mark: "mark",
+    milestoneColors: {}, milestoneTitle: () => "", readNativeSteamLocale: () => "en",
+  });
+  const state = emptyMilestones();
+  for (let i = 0; i < 8; i++) applyMilestone(state, { ...base, id: String(i), rate: 1 });
+  for (const game of [true, false]) {
+    const modal = MilestoneHistory({ state, game });
+    const rows = modal.props.children.flat().filter((el: any) => el.type === "focusable");
+    assert.equal(rows.length, state.recent.length + Number(!game));
+    assert.equal(rows[0].props.preferredFocus, true);
+    assert.equal(rows.filter((el: any) => el.props.preferredFocus).length, 1);
+    assert.ok(rows.every((el: any) => el.props.tabIndex === 0 && el.props.focusable));
+  }
+});
+
+test("Stats focuses only the history button, activates with A and restores focus on close", async () => {
+  const origin = {};
+  const actions: unknown[] = [];
+  const { DeckyMilestoneStats } = await components("decky-milestone-stats.tsx", ["DeckyMilestoneStats"], {
+    createElement, t: (key: string) => key, useSyncExternalStore: () => {}, subscribeMilestones: () => {},
+    milestoneRevision: () => 0, milestoneEnabled: () => true, readMilestones: emptyMilestones,
+    readDeckySteamShortcutViewer: () => "viewer", Focusable: "focusable", MilestoneCard: "card", DeckyQamDesignIcon: "icon",
+    openMilestoneHistory: (_: unknown, close: () => void) => { actions.push("open"); close(); },
+    requestDeckySteamGamepadFocusAfterMount: (node: unknown) => actions.push(node),
+  });
+  const [, card, button] = DeckyMilestoneStats({ targetProps: { onActivated: (node: unknown) => actions.push(node) } }).props.children;
+  assert.equal(card.type, "card");
+  assert.equal(button.type, "focusable");
+  assert.equal(button.props["data-ac-mile-open"], "");
+  assert.equal(button.props.role, "button");
+  assert.equal(button.props.children[0], "mileHistory");
+  button.props.onActivate({ currentTarget: origin });
+  assert.deepEqual(actions, [origin, "open", origin]);
+});
+
+test("Stats summaries center on D-pad focus without offering a false Select action", async () => {
+  const { DeckyQamStatsStop } = await components("decky-qam-home.tsx", ["DeckyQamStatsStop"], {
+    createElement, Fragment, Focusable: "focusable",
+  });
+  const calls: unknown[] = [];
+  const group = DeckyQamStatsStop({
+    label: "Overview", children: "metrics", onCancel: () => calls.push("back"),
+    targetProps: { onFocused: (e: unknown) => calls.push(e) },
+  });
+  assert.equal(group.props.role, "group");
+  assert.equal(group.props.focusable, true);
+  assert.equal(group.props.noFocusRing, true);
+  assert.equal(group.props.onActivate, undefined);
+  const target = { scrollIntoView: (options: unknown) => calls.push(options) };
+  group.props.onGamepadFocus({ currentTarget: target });
+  group.props.onCancel();
+  assert.deepEqual(calls, [{ block: "center", inline: "nearest" }, target, "back"]);
+  assert.equal(DeckyQamStatsStop({ children: "legacy" }).type, Fragment);
+});

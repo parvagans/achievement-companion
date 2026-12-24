@@ -1,3 +1,4 @@
+import { recordMilestone, type Milestone } from "../decky-milestones";
 import { warmToastRates, toastRate } from "./emulator-rarity";
 import type { ToastNotification } from "@decky/api";
 import type { EmulatorToastConsole } from "@core/settings";
@@ -16,6 +17,7 @@ let sequence = 0;
 let placementSequence = 0;
 
 export interface EmulatorUnlock {
+  readonly milestone?: Milestone | undefined;
   readonly globalRate?: number | undefined;
   readonly id: number | string;
   readonly title: string;
@@ -154,7 +156,7 @@ export function placeEmulatorToast(rules: string): (() => void) | undefined {
 }
 
 export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
-  appId, currentViewer, allowFirstSnapshot, providerId, load, readRow, selectCompletion, show, onUnlock,
+  appId, currentViewer, allowFirstSnapshot, providerId, load, readRow, selectCompletion, show, onUnlock, milestoneDetails,
 }: {
   readonly appId: number;
   readonly currentViewer: () => string | undefined;
@@ -162,6 +164,7 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
   readonly providerId: EmulatorToastConsole;
   readonly load: (viewer: string, launch: string, revision: string | undefined) => Promise<unknown>;
   readonly readRow: (row: EmulatorUnlock) => row is T;
+  readonly milestoneDetails?: (unlock: T, viewer: string) => { id: string; first: boolean; rate?: number | undefined } | undefined;
   readonly selectCompletion?: (snapshot: EmulatorUnlockSnapshot<T>, fresh: readonly T[], viewer: string) => T | undefined;
   readonly show?: (unlock: T, isCurrent: () => boolean, completed: boolean) => Promise<ToastNotification | undefined>;
   readonly onUnlock?: (unlock: T, viewer: string, completed: boolean, observedAt: number) => void;
@@ -271,7 +274,21 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
                 if (show === undefined) recordSupportDiagnostic({ provider: providerId, operation: "toast", surface: "steam-overlay",
                   outcome: "skipped", detail: "disabled" });
                 const completed = selectCompletion?.(snapshot, unlocks, owner);
-                if (show !== undefined) queue.push(...unlocks.map(unlock => ({ unlock, completed: unlock === completed })));
+                const game = (globalThis as { appStore?: { GetAppOverviewByAppID?(id: number): { display_name?: string } } })
+                  .appStore?.GetAppOverviewByAppID?.(appId)?.display_name ?? "";
+                const earned = snapshot.achievements.filter(row => row.unlocked);
+                for (const unlock of unlocks) {
+                  const extra = milestoneDetails?.(unlock, owner);
+                  const rate = providerId === "pcsx2" ? extra?.rate : toastRate(owner, unlock.id, titleId);
+                  const milestone = recordMilestone(owner, {
+                    provider: providerId === "pcsx2" ? "retroachievements" : providerId, appId,
+                    id: extra?.id ?? String(unlock.id), at: unlock.unlockedAt ? unlock.unlockedAt * 1000 : observedAt,
+                    game, title: unlock.title, rate, first: extra?.first ?? (earned.length === 1 && providerId !== "pcsx2"),
+                    completed: unlock === completed || (providerId !== "pcsx2" && unlock === unlocks.at(-1)
+                      && earned.length === snapshot.achievements.length),
+                  });
+                  if (show !== undefined) queue.push({ unlock: milestone ? { ...unlock, milestone } : unlock, completed: unlock === completed });
+                }
                 if (onUnlock !== undefined) {
                   for (const unlock of unlocks) onUnlock(unlock, owner, unlock === completed, observedAt);
                 }

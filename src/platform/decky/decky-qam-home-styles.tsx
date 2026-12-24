@@ -71,6 +71,9 @@ export function DeckyQamHomeStyles(): JSX.Element {
     ${home} [data-ac-qam-home-stats] [data-ac-qam-home-stat-copy] > :is(span, strong) {
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+    ${stats} [data-ac-qam-stats-stop]:is(.gpfocus,:focus-visible) [data-ac-qam-home-section-title] {
+      color: var(--ac-qam-home-signal); padding-inline-start: 0.5rem; border-inline-start: 3px solid currentColor;
+    }
     ${stats} [data-ac-qam-stats-grid] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
     ${stats} [data-ac-qam-home-stat] {
       container-type: inline-size;

@@ -24,13 +24,18 @@ import { bladesPagePreference } from "./providers/xenia/achievements-style";
 import { playStationPagePreferences } from "./decky-native-playstation-trophy-banner";
 import { gamePageCss, resolveGamePageStyle } from "./decky-native-game-page-style";
 import { ShortcutMedia } from "./decky-shortcut-media";
-import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactElement } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 import { GamepadButton, type GamepadEvent } from "@decky/ui";
 import { takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
 import { nativeAncestors } from "./decky-native-playstation-list-style";
 import type { ShortcutPlaytime } from "./decky-shortcut-playtime";
 import { observeShortcutGameTime } from "./decky-shortcut-playtime-view";
+import { MilestoneGate } from "./decky-milestone-stats";
+import { NativeAchievementMasteryFoil, NATIVE_ACHIEVEMENT_MASTERY_FOIL_CSS } from "./decky-native-achievement-mastery-foil";
+import { useSteamLibraryAchievements } from "./decky-steam-library-achievements";
+import { steamCompletedGameIcons } from "./decky-steam-game-milestones";
+import { SteamGameMilestones } from "./decky-steam-game-milestones-view";
 import { SteamHuntersSummary } from "./decky-steam-hunters-summary";
 
 type ProviderTab = "WhatsNew" | "YourStuff" | "Community" | "GameInfo";
@@ -327,10 +332,24 @@ export function NativeLibraryProviderTab({ appId, shortcutTime, readSettings, su
   const stockFeed = active?.stockFeed;
   const steamInfo = tab === "GameInfo" && settings?.system === "steam";
   const steamCommunity = settings?.system === "steam" && tab === "Community";
-  const content = steamCommunity ? <SteamHuntersSummary key={appId} appId={appId} viewer={settings.viewer} />
+  const content = steamCommunity ? <>
+    <MilestoneGate><SteamGameMilestones key={settings.viewer + ":" + appId} appId={appId} viewer={settings.viewer} /></MilestoneGate>
+    <SteamHuntersSummary key={appId} appId={appId} viewer={settings.viewer} />
+  </>
     : tab === undefined ? undefined : readContent(appId, tab);
   const hasContent = content !== undefined;
-  const mastery = tab === "YourStuff" && rail !== undefined ? readMastery(appId, rail) : undefined;
+  const yourStuff = tab === "YourStuff" && rail !== undefined;
+  const steamViewer = yourStuff && settings?.system === "steam" ? settings.viewer : undefined;
+  const steamRows = useSteamLibraryAchievements(appId, steamViewer);
+  const steamIcons = useMemo(() => steamCompletedGameIcons(steamRows), [steamRows]);
+  const steamIdentity = useMemo(() => steamViewer ? { appid: appId, steamid: steamViewer } : undefined, [appId, steamViewer]);
+  // Leave Steam's own background alone on clients that already supply one.
+  const mastery = !yourStuff ? undefined : !steamIdentity ? readMastery(appId, rail)
+    : steamIcons && !rail.querySelector('[style*="--tile-width:"i]:not(.ac-native-mastery-foil *)')
+      ? <>
+        <style>{NATIVE_ACHIEVEMENT_MASTERY_FOIL_CSS}</style>
+        <NativeAchievementMasteryFoil identity={steamIdentity} models={[]} steamIcons={steamIcons} />
+      </> : undefined;
   const hasMastery = mastery !== undefined;
   useLayoutEffect(() => {
     const root = anchor.current?.parentElement;

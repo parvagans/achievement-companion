@@ -18,6 +18,7 @@ if _PLUGIN_PY_MODULES_DIR_TEXT not in sys.path:
   sys.path.insert(0, _PLUGIN_PY_MODULES_DIR_TEXT)
 
 import decky
+from backend.milestone_files import milestone_files
 from backend.achievement_clip_export import compose_clip_export, prepare_clip_export
 from backend.disc_matches import DiscMatchStore, get_disc_shortcut, probe_disc
 from backend.gog_heroic import load_gog_library, load_gog_public_game_info, load_gog_shortcut_achievements
@@ -295,6 +296,10 @@ def _request_json(
 class Plugin:
   async def get_native_steam_hardware(self) -> SteamHardware:
     return get_steam_hardware()
+
+  async def transfer_milestones(self, action: str, viewer: str, location: str, device: str, history: dict) -> dict:
+    home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
+    return await asyncio.to_thread(milestone_files, home, action, viewer, location, device, history)
 
   async def prepare_achievement_clip_export(self, directory: str) -> str | None:
     if getattr(self, "_achievement_clip_export", None) is not None:

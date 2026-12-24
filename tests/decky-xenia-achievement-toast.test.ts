@@ -163,6 +163,10 @@ test("the Decky notifier queues fresh unlocks and dismisses its active toast on 
     } finally { stop(); mock.timers.reset(); }
 
     const { startRpcs3TrophyToasts } = await import("./src/platform/decky/providers/rpcs3/trophy-toast.tsx");
+    const session = new Map();
+    Object.defineProperty(globalThis, "sessionStorage", {
+      value: { getItem: key => session.get(key) ?? null, setItem: (key, value) => session.set(key, value) },
+    });
     const secret = { id: "NPWR01234_00:1", title: "Hidden Trophy", unlocked: false, grade: "silver" };
     const iconUrl = "data:image/png;base64,AAAA";
     for (const mode of ["ac", "steam"]) {
@@ -186,7 +190,8 @@ test("the Decky notifier queues fresh unlocks and dismisses its active toast on 
         assert.deepEqual(revisions, ["", "b".repeat(64)]);
         assert.equal(calls.length, 1);
         const [toast] = calls;
-        assert.match(renderToStaticMarkup(toast.title), /You have earned a trophy/);
+        // Replaying the same unlock after changing toast mode should not re-award a milestone.
+        assert.match(renderToStaticMarkup(toast.title), mode === "ac" ? /First trophy/ : /You have earned a trophy/);
         assert.match(renderToStaticMarkup(toast.body), /A Real Trophy/);
         assert.match(renderToStaticMarkup(toast.logo), /data:image/);
         assert.equal(toast.playSound, mode === "steam");

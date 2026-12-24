@@ -13,6 +13,26 @@ export function DeckyQamHomeSection({ title, children }: { readonly title: strin
   </section>;
 }
 
+// Keep each read-only summary reachable between the header and the activity calendar.
+export function DeckyQamStatsStop({ children, label, targetProps, onCancel }: {
+  readonly children: ReactNode;
+  readonly label: string;
+  readonly targetProps: DeckyCompactUpNextFocusTargetProps | undefined;
+  readonly onCancel: () => void;
+}): JSX.Element {
+  if (!targetProps) return <>{children}</>;
+  const focus = (element: HTMLElement) => {
+    element.scrollIntoView({ block: "center", inline: "nearest" });
+    targetProps.onFocused(element);
+  };
+  return <Focusable data-ac-qam-stats-stop="" noFocusRing role="group" tabIndex={0} {...{ focusable: true }}
+    aria-label={label} ref={targetProps.elementRef} preferredFocus={targetProps.preferredFocus}
+    onFocus={event => focus(event.currentTarget)} onGamepadFocus={event => focus(event.currentTarget as HTMLElement)}
+    onCancel={onCancel}>
+    {children}
+  </Focusable>;
+}
+
 export function DeckyQamStatsGameRow({ title, summary, artwork, onActivate, onCancel, targetProps }: {
   readonly title: string;
   readonly summary: string;
