@@ -108,7 +108,7 @@ test("native appearance dropdowns and toggles retain their primitives and guard 
   const modal = await readFile(new URL("../src/platform/decky/decky-plugin-settings-modal.tsx", import.meta.url), "utf8");
   assert.match(modal, /<DeckyModalTabs label=\{t\("qamPluginSettings"\)\}/u);
   assert.match(modal, /<DeckyAppearanceSettingsRow native=\{native\} hint=\{[^\n]+><ToggleField/);
-  assert.match(modal, /section === "theme" && <>\s*<ThemeDropdown[^>]* native \/>\s*<NativeAchievementLayoutDropdown value=\{settings\.nativeAchievementLayout\} \/>\s*\{viewer && <PanelSectionRow><SteamMetadataField viewer=\{viewer\} \/><\/PanelSectionRow>\}\s*\{viewer && <PanelSectionRow><SteamHuntersField viewer=\{viewer\} \/><\/PanelSectionRow>\}\s*\{viewer && <PanelSectionRow><SteamHuntersProfileField viewer=\{viewer\} \/><\/PanelSectionRow>\}\s*\{viewer && <PresetLibraryFields viewer=\{viewer\} \/>\}\s*<StyleField label=\{t\("qamGamePageStyles"\)\} description=\{t\("settingsGameStylesHelp"\)\} preference=\{gamePageStyles\} \/>\s*<StyleField label=\{t\("qamAchievementStyles"\)\} description=\{t\("settingsAchievementStylesHelp"\)\} preference=\{achievementStyles\} \/>\s*<StyleField label=\{t\("qamMatchGamePage"\)\} description=\{t\("settingsMatchHelp"\)\} preference=\{matchGamePage\} \/>\s*<DeckyResetAppearanceButton compact native onReset=/u);
+  assert.match(modal, /section === "theme" && <>\s*<ThemeDropdown[^>]* native \/>\s*<NativeAchievementLayoutDropdown value=\{settings\.nativeAchievementLayout\} \/>\s*\{viewer && <PanelSectionRow><SteamMetadataField viewer=\{viewer\} \/><\/PanelSectionRow>\}\s*\{viewer && <PanelSectionRow><SteamHuntersField viewer=\{viewer\} \/><\/PanelSectionRow>\}\s*\{viewer && <PanelSectionRow><SteamHuntersProfileField viewer=\{viewer\} \/><\/PanelSectionRow>\}\s*\{viewer && <PanelSectionRow><RaGameStatsField viewer=\{viewer\} \/><\/PanelSectionRow>\}\s*\{viewer && <PresetLibraryFields viewer=\{viewer\} \/>\}\s*<StyleField label=\{t\("qamGamePageStyles"\)\} description=\{t\("settingsGameStylesHelp"\)\} preference=\{gamePageStyles\} \/>\s*<StyleField label=\{t\("qamAchievementStyles"\)\} description=\{t\("settingsAchievementStylesHelp"\)\} preference=\{achievementStyles\} \/>\s*<StyleField label=\{t\("qamMatchGamePage"\)\} description=\{t\("settingsMatchHelp"\)\} preference=\{matchGamePage\} \/>\s*<DeckyResetAppearanceButton compact native onReset=/u);
   assert.match(modal, /for \(const pref of \[gamePageStyles, achievementStyles, matchGamePage\]\) pref\.set\(true\)/u);
   assert.doesNotMatch(modal, /width: 124px|<select/);
   let guardCalls = 0;
@@ -309,11 +309,17 @@ test("settings tabs keep whole labels and SteamHunters stays one selectable row 
           [t("shFastest100", undefined, locale), "3h 17m"], [t("shPlayersPerfected", undefined, locale), "12,564 / 75,925"]],
         personal: [[t("points", undefined, locale), "909 / 9,846"]], sync: () => null,
       }));
+      const raMetrics = [["points", "1,245 / 3,500"], ["progression", "14 / 20"], ["raRareEarned", "8"],
+        ["activityRarest", "0.5%"], ["winCondition", "1 / 2"], ["missable", "3 / 5"]].map(([key, value]) =>
+          [t(key as Parameters<typeof t>[0], undefined, locale), value]);
+      const raRow = renderToStaticMarkup(createElement(strip.GameStatsStrip, {
+        title: "RetroAchievements", section: "RA", game: raMetrics, metrics: raMetrics, personal: [], personalTitle: "",
+      }));
       const nav = [labels, ["RetroAchievements", "Steam", "PlayStation", t("xboxNetworkProvider", undefined, locale), "Xenia", "RPCS3", "shadPS4"]]
         .map(items => renderToStaticMarkup(createElement(tabs.DeckyModalTabs, {
           label: "Settings", tabs: items.map(label => ({ id: label, label })), active: items[0], onFocusTab() {}, onSelect() {},
         }))).join("");
-      cases.push(`<main data-case="${locale}/${width}" style="width:${width}px">${nav}${row}</main>`);
+      cases.push(`<main data-case="${locale}/${width}" style="width:${width}px">${nav}${row}</main><main data-case="ra/${locale}/${width}" style="width:${width}px">${raRow}</main>`);
     }
   }
   const output = resolve(".tmp/ac-settings-layout");
@@ -339,7 +345,7 @@ test("settings tabs keep whole labels and SteamHunters stays one selectable row 
           check(r.getClientRects().length===1 && b.scrollWidth<=b.clientWidth+1,"split tab "+b.innerText);
         }
       }
-      const buttons=root.querySelectorAll("[data-ac-hunters-strip]");
+      const buttons=root.querySelectorAll("[data-ac-hunters-strip], [data-ac-ra-strip]");
       check(buttons.length===1,"one action");
       const button=buttons[0]; button.classList.add("DialogButton");
       const metrics=button.querySelector(".ac-hunters-metrics"), box=metrics.getBoundingClientRect();

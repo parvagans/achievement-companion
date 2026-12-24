@@ -1,5 +1,5 @@
 import { PresetPanel, PresetLibraryFields } from "./ac-preset-panel";
-import { NativeSystemFields, SteamHuntersField, SteamHuntersProfileField, SteamMetadataField } from "./decky-library-settings";
+import { NativeSystemFields, RaGameStatsField, SteamHuntersField, SteamHuntersProfileField, SteamMetadataField } from "./decky-library-settings";
 import { librarySystems } from "./decky-library-systems";
 import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
 import { achievementStyles, gamePageStyles, matchGamePage } from "./decky-native-console-style-preference";
@@ -170,7 +170,7 @@ function SystemSettings() {
         rgOptions={librarySystems.map(({ system, label }) => ({ data: system, label }))}
         onChange={({ data }) => setKey(data)} />
     </DeckyAppearanceSettingsRow>
-    <NativeSystemFields key={key} viewer={viewer} {...selected} style={undefined} showSteamOptions={false} />
+    <NativeSystemFields key={key} viewer={viewer} {...selected} style={undefined} showProviderOptions={false} />
     </>}
     <h3 style={{ margin: "16px 0 8px" }}>{t("styleBySystem")}</h3>
     {Array.from(styles, ([render, id]) => <PanelSectionRow key={id}>
@@ -207,6 +207,7 @@ function PluginSettingsModalContent({ initialSection = "general" }: { readonly i
           {viewer && <PanelSectionRow><SteamMetadataField viewer={viewer} /></PanelSectionRow>}
           {viewer && <PanelSectionRow><SteamHuntersField viewer={viewer} /></PanelSectionRow>}
           {viewer && <PanelSectionRow><SteamHuntersProfileField viewer={viewer} /></PanelSectionRow>}
+          {viewer && <PanelSectionRow><RaGameStatsField viewer={viewer} /></PanelSectionRow>}
           {viewer && <PresetLibraryFields viewer={viewer} />}
           <StyleField label={t("qamGamePageStyles")} description={t("settingsGameStylesHelp")} preference={gamePageStyles} />
           <StyleField label={t("qamAchievementStyles")} description={t("settingsAchievementStylesHelp")} preference={achievementStyles} />

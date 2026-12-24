@@ -537,7 +537,15 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     } } });
     const serviceUrl = pathToFileURL(resolve("src/platform/decky/decky-app-services.ts")).href;
     const appServices = await import(serviceUrl);
-    mock.module(serviceUrl, { exports: { ...appServices, async loadDeckyGameDetailState(providerId, gameId) {
+    let overlayReads = 0;
+    let overlayDetail;
+    mock.module(serviceUrl, { exports: { ...appServices, async loadDeckyGameDetailState(providerId, gameId, options) {
+      if (options?.entryPoint === "native-ra-overlay") {
+        assert.equal(options.forceRefresh, true);
+        assert.equal(gameId, "456");
+        overlayReads++;
+        return overlayDetail;
+      }
       assert.equal(providerId, "retroachievements");
       assert.equal(gameId, "456");
       return { status: "success", data: projectionFor(String(ps2DiscId)) };
@@ -924,6 +932,9 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     const consoleProjection = projectionFor(String(shortcutId));
     const originalPlatformId = consoleProjection.platformId;
     consoleProjection.platformId = "3";
+    const emptyLaunch = { ...consoleProjection, earned: 0,
+      achievements: consoleProjection.achievements.map(a => ({ ...a, isUnlocked: false, unlockedAt: undefined })) };
+    queuedProjectionLoads.push(emptyLaunch);
     lifetimeListener({ unAppID: shortcutId, bRunning: true });
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(detailsStore.GetAppDetails(shortcutId).achievements.nTotal, 3);
@@ -933,6 +944,19 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.equal(readNativeRows().length, 3, "the native overlay renders the verified query data");
     assert.match(renderOverlayAchievements(shortcutId, steamViewer), /data-ac-native-achievement-hero-anchor="snes"/u);
     assert.match(renderOverlayAchievements(shortcutId, steamViewer), globalStatsLabel);
+    assert.equal(detailsStore.GetAppDetails(shortcutId).achievements.nAchieved, 0);
+    let resolveRefresh;
+    overlayDetail = new Promise(resolve => { resolveRefresh = resolve; });
+    nativeEvents.dispatchEvent(new Event("focus"));
+    nativeEvents.dispatchEvent(new Event("pageshow"));
+    assert.equal(overlayReads, 1, "overlapping foreground events share one progress request");
+    assert.equal(readNativeRows().length, 3, "launch rows stay visible while the network is pending");
+    resolveRefresh({ status: "success", data: { ...consoleProjection, earned: 3,
+      achievements: consoleProjection.achievements.map(a => ({ ...a, isUnlocked: true, unlockedAt: Date.now() })) } });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(detailsStore.GetAppDetails(shortcutId).achievements.nAchieved, 3);
+    assert.deepEqual(readNativeRows(), [["ra:123", true], ["ra:124", true], ["ra:125", true]],
+      "a running SNES game refreshes both the overlay summary and Steam's live achievement rows");
     assert.doesNotMatch(renderOverlayAchievements(shortcutId, "76561198000000003"), /data-ac-native-achievement-hero-anchor="snes"/u);
     lifetimeListener({ unAppID: shortcutId, bRunning: false });
     assert.equal(detailsStore.GetAppDetails(shortcutId), nativeShortcutDetails);
@@ -941,6 +965,11 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     lifetimeListener({ unAppID: shortcutId, bRunning: true });
     await new Promise(resolve => setImmediate(resolve));
     assert.match(renderOverlayAchievements(shortcutId, steamViewer), /data-ac-native-achievement-hero-anchor="ps1"/u);
+    overlayDetail = { status: "stale", data: emptyLaunch };
+    nativeEvents.dispatchEvent(new Event("focus"));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(overlayReads, 2);
+    assert.equal(detailsStore.GetAppDetails(shortcutId).achievements.nAchieved, 1, "stale fallback cannot erase progress");
     assert.doesNotMatch(renderOverlayAchievements(shortcutId, steamViewer, "full"), /data-ac-native-achievement-hero-anchor="ps1"/u);
     assert.doesNotMatch(renderOverlayAchievements(shortcutId, "76561198000000003"), /data-ac-native-achievement-hero-anchor="ps1"/u);
     lifetimeListener({ unAppID: shortcutId, bRunning: false });
@@ -950,8 +979,13 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.match(renderOverlayAchievements(shortcutId, steamViewer), /data-ac-native-achievement-hero-anchor="nes"/u);
     assert.doesNotMatch(renderOverlayAchievements(shortcutId, steamViewer, "full"), /data-ac-native-achievement-hero-anchor="nes"/u);
     assert.doesNotMatch(renderOverlayAchievements(shortcutId, "76561198000000003"), /data-ac-native-achievement-hero-anchor="nes"/u);
+    overlayDetail = new Promise(resolve => { resolveRefresh = resolve; });
+    nativeEvents.dispatchEvent(new Event("focus"));
+    assert.equal(overlayReads, 3);
     lifetimeListener({ unAppID: shortcutId, bRunning: false });
-    assert.deepEqual(readNativeRows(), [], "exiting an NES game removes its overlay data");
+    resolveRefresh({ status: "success", data: emptyLaunch });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(readNativeRows(), [], "exiting an NES game discards late overlay refreshes");
     consoleProjection.platformId = originalPlatformId;
 
     let finishLaunch;

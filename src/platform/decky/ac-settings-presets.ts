@@ -8,7 +8,7 @@ import { type PreferenceChange, commitPreferenceChanges, readDeckyStorageText, w
 
 export const presets = ["minimal", "standard", "enthusiast"] as const;
 export type Preset = typeof presets[number];
-const library = ["metadata", "steamHunters", "steamHuntersProfile", "comparisons", "summaries"] as const;
+const library = ["metadata", "raGameStats", "steamHunters", "steamHuntersProfile", "comparisons", "summaries"] as const;
 export const fields = ["badge", "styles", "pages", "rates", ...library, "milestones", "backdrop"] as const;
 type Flag = Exclude<typeof fields[number], "rates">;
 export type PresetValues = Record<Flag, boolean> & { rates: Record<string, boolean> };
@@ -31,6 +31,7 @@ export function readPresetValues(viewer: string): PresetValues {
     styles: achievementStyles.read(), pages: gamePageStyles.read(),
     rates: globalStatsSnapshot(viewer), milestones: milestoneEnabled(),
     metadata: readLibraryOption(viewer, "metadata"),
+    raGameStats: readLibraryOption(viewer, "raGameStats"),
     steamHunters: readLibraryOption(viewer, "steamHunters"),
     steamHuntersProfile: readLibraryOption(viewer, "steamHuntersProfile"),
     comparisons: readLibraryOption(viewer, "comparisons"), summaries: readLibraryOption(viewer, "summaries"),
@@ -42,7 +43,7 @@ export function presetValues(name: Preset): PresetValues {
   const enthusiast = name === "enthusiast";
   return {
     badge: true, styles: standard, pages: standard, rates: { "*": standard },
-    metadata: standard, steamHunters: standard, steamHuntersProfile: enthusiast,
+    metadata: standard, raGameStats: standard, steamHunters: standard, steamHuntersProfile: enthusiast,
     milestones: standard, comparisons: standard, summaries: standard, backdrop: enthusiast,
   };
 }
@@ -79,6 +80,8 @@ export function presetState(viewer: string, current: PresetValues): State {
     const saved: State = JSON.parse(readDeckyStorageText(key(viewer)) ?? "{}");
     const id = selection(saved.selected);
     const previous = saved.previous;
+    // A restore point made before the RA row existed has no choice for it.
+    if (previous?.values && previous.values.raGameStats === undefined) previous.values.raGameStats = current.raGameStats;
     return {
       selected: id !== "custom" && !presetChanges(current, presetValues(id)).length ? id : "custom",
       ...(previous && valid(previous.values) ? { previous: { selected: selection(previous.selected), values: previous.values } } : {}),

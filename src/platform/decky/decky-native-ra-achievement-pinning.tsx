@@ -1,4 +1,5 @@
 import { FriendComparisonButton } from "./decky-friend-comparison";
+import { RaGameSummary } from "./ac-ra-game-summary";
 import { comparisonSets } from "./decky-comparison-model";
 import { afterPatch, beforePatch, findModuleExport, Toggle, type Patch } from "@decky/ui";
 import { cloneElement, createElement, Fragment, isValidElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
@@ -260,6 +261,7 @@ interface ConsoleToolbarControls {
   readonly hasFriendBanner?: boolean;
   readonly comparison?: (id?: number, inBanner?: boolean) => ReactElement | null;
   readonly shortcutClock?: ShortcutClock;
+  readonly raSummary?: (id?: number) => ReactElement;
   readonly steamSummary?: { appId: number; viewer: string };
   readonly hideStats: boolean;
   readonly raAppearance: NativeRaAchievementToolbarAppearance | undefined;
@@ -346,7 +348,10 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
     const toolbar = updateGlobalStatsSlot(rendered, controls, localizer?.Localize(GLOBAL_STATS_TOKEN));
     if (controls.steamSummary) return <>{toolbar}<SteamHuntersSummary {...controls.steamSummary} /></>;
     const filters = controls.raAppearance === undefined ? toolbar : decorateRaToolbar(toolbar, controls.raAppearance);
-    return controls.shortcutClock ? <><ShortcutPlaytimeText key={controls.shortcutClock.appId} {...controls.shortcutClock} plain />{filters}</> : filters;
+    const summary = controls.raSummary?.(props["acRaSelection"] as number | undefined);
+    if (!controls.shortcutClock && !summary) return filters;
+    return <>{controls.shortcutClock && <ShortcutPlaytimeText key={controls.shortcutClock.appId} {...controls.shortcutClock} plain />}
+      {filters}{summary}</>;
   });
   const wrapSpoilerList = wrapNativeRenderer((rendered, props) => <SteamSpoilerGroups list={rendered} reveal={props["acRevealSpoilers"] === true} />);
   // Keep Steam's multi-friend picker and count intact. The banner may render
@@ -398,7 +403,7 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
         if (themed) setFilter = selection;
         comparisonSet = themed && selection?.initializeBase ? 0 : selection?.selectedId;
         const compare = controls.hasFriendBanner ? null : controls.comparison?.(comparisonSet);
-        return wrapToolbar(cloneElement(node, { acToolbar: { ...controls, extra: <>{controls.extra}{hidden}{compare}</> } }));
+        return wrapToolbar(cloneElement(node, { acRaSelection: comparisonSet, acToolbar: { ...controls, extra: <>{controls.extra}{hidden}{compare}</> } }));
       }
       if (!source.includes("revealedHiddenGroups") || !source.includes("hintVirtualizeType")) return node;
       const withDates = decorateDateList(node);
@@ -467,6 +472,10 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
     const [hasFriendBanner, setHasFriendBanner] = useState(false);
     const controls: ConsoleToolbarControls = {
       hasFriendBanner,
+      ...(base && panel.props["overlayPinned"] !== true ? {
+        raSummary: (id?: number) => <RaGameSummary viewer={viewer} base={base} {...(sets && { subsets: sets })}
+          {...(id !== undefined && { selected: id })} showRates={enabled} />,
+      } : {}),
       ...(panel.props["overlayPinned"] !== true && (system === "steam" || base) ? {
         comparison: (id?: number, inBanner?: boolean) => {
           const selected = base ? comparisonSets(base, sets ?? [], id) : [];

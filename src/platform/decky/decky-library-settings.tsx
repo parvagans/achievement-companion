@@ -31,6 +31,12 @@ export function SteamMetadataField({ viewer }: { viewer: string }) {
     checked={enabled} highlightOnFocus onChange={value => writeLibraryOption(viewer, "metadata", value)} />;
 }
 
+export function RaGameStatsField({ viewer }: { viewer: string }) {
+  const enabled = useValue(() => readLibraryOption(viewer, "raGameStats"));
+  return <ToggleField label={t("libraryRaStats")} description={t("libraryRaStatsHelp")}
+    checked={enabled} highlightOnFocus onChange={value => writeLibraryOption(viewer, "raGameStats", value)} />;
+}
+
 export function SteamHuntersField({ viewer }: { viewer: string }) {
   const enabled = useValue(() => readLibraryOption(viewer, "steamHunters"));
   return <ToggleField label={t("librarySteamHunters")} description={t("librarySteamHuntersHelp")}
@@ -46,14 +52,15 @@ export function SteamHuntersProfileField({ viewer }: { viewer: string }) {
     onChange={value => writeLibraryOption(viewer, "steamHuntersProfile", value)} />;
 }
 
-export function NativeSystemFields({ viewer, system, stats, hidden, style, showSteamOptions = true }: LibrarySettings & { showSteamOptions?: boolean }) {
+export function NativeSystemFields({ viewer, system, stats, hidden, style, showProviderOptions = true }: LibrarySettings & { showProviderOptions?: boolean }) {
   const connected = useSyncExternalStore(subscribeEmulatorAccounts, () => canReadEmulatorRates(viewer, system));
   const global = useValue(() => readNativeGlobalStatsPreference(viewer, system));
   const pin = useValue(() => readPinEditorPreference(viewer, system) ?? false);
   const reveal = useValue(() => readLibraryOption(viewer, `hidden:${system}`));
   return <div data-ac-library-settings="">
     {style?.((label, value, onChange) => <ToggleField label={label} checked={value} onChange={onChange} />)}
-    {showSteamOptions && system === "steam" && <>
+    {showProviderOptions && system.startsWith("retroachievements:") && <RaGameStatsField viewer={viewer} />}
+    {showProviderOptions && system === "steam" && <>
       <SteamMetadataField viewer={viewer} />
       <SteamHuntersField viewer={viewer} />
       <SteamHuntersProfileField viewer={viewer} />

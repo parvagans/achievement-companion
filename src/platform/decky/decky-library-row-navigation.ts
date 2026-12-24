@@ -114,9 +114,15 @@ export function connectLibraryRows(root: HTMLElement, pane: HTMLElement, section
       }
       if (!target && from !== tab) target = down ? from : tab;
     } else {
-      const first = pane.querySelector<HTMLElement>('[data-ac-hunters-strip], [data-achievement-companion-native-community-mode][data-achievement-companion-selected="true"]');
+      const first = pane.querySelector<HTMLElement>('[data-ac-ra-strip], [data-ac-hunters-strip], [data-achievement-companion-native-community-mode][data-achievement-companion-selected="true"]');
       if (first && from === tab && down) target = first;
       if (first && !down && from === first) target = tab;
+      if (first?.hasAttribute("data-ac-ra-strip")) {
+        if (from === first && down) {
+          target = pane.querySelector<HTMLElement>('[data-achievement-companion-native-community-mode][data-achievement-companion-selected="true"]') ?? undefined;
+        }
+        if (!down && from.hasAttribute("data-achievement-companion-native-community-mode")) target = first;
+      }
       // The Steam Community grid lives in a separate focus tree. Bridge only
       // its top edge so navigation inside the masonry grid remains native.
       if (first?.hasAttribute("data-ac-hunters-strip") && !down && from !== first) {
@@ -126,7 +132,7 @@ export function connectLibraryRows(root: HTMLElement, pane: HTMLElement, section
       }
     }
     if (!target || !visible(target) || !moveLibraryFocus(event, target)) return;
-    if (target === tab || target.hasAttribute("data-ac-hunters-strip") || target.hasAttribute("data-ac-game-milestones")) {
+    if (target === tab || target.hasAttribute("data-ac-ra-strip") || target.hasAttribute("data-ac-hunters-strip") || target.hasAttribute("data-ac-game-milestones")) {
       pane.scrollTop = 0;
     }
     event.preventDefault();

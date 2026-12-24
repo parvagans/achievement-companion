@@ -62,7 +62,7 @@ test("preview and defer never write defaults on install or update", () => {
 test("preset differences cover all controlled switches, without opting in to personal lookups", () => {
   assert.deepEqual(presetChanges(presetValues("standard"), presetValues("enthusiast")), ["steamHuntersProfile", "backdrop"]);
   assert.deepEqual(presetChanges(presetValues("minimal"), presetValues("standard")).sort(),
-    ["comparisons","metadata","milestones","pages","rates","steamHunters","styles","summaries"]);
+    ["comparisons","metadata","milestones","pages","raGameStats","rates","steamHunters","styles","summaries"]);
   assert.equal(presetValues("minimal").badge, true);
 });
 
@@ -87,6 +87,8 @@ test("apply handles system exceptions, custom edits and one-step restore without
   assert.equal(readNativeGlobalStatsPreference(other, "steam"), true);
   assert.equal(readLibraryOption(viewer, "hidden:steam"), true);
   assert.equal(readLibraryOption(viewer, "summaries"), false);
+  assert.equal(readLibraryOption(viewer, "raGameStats"), false);
+  assert.equal(readLibraryOption(other, "raGameStats"), true);
   assert.equal(values.get("achievement-companion:milestones:v1:rare"), "off");
   assert.deepEqual(JSON.parse(values.get(settingsKey)!), { ...exceptions, showGamePageAchievementBadge: true, steamToastBackdrop: false });
   writeLibraryOption(viewer, "comparisons", true);

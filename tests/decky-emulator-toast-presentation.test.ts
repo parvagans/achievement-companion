@@ -68,7 +68,7 @@ test("Quick Access shows toast and language settings in separate native popup ta
     useLayoutEffect: () => undefined, useRef: () => ({ current: null }),
     useState: (initial: string) => [active ?? initial, (id: string) => { active = id; }],
     DeckyModalTabs: "modal-tabs", DeckyModalScroll: "modal-scroll", PanelSection: "section",
-    readDeckySteamShortcutViewer: () => "viewer", PanelSectionRow: "row", SteamMetadataField: "steam-metadata", SteamHuntersField: "steam-hunters", SteamHuntersProfileField: "hunters-profile",
+    readDeckySteamShortcutViewer: () => "viewer", PanelSectionRow: "row", SteamMetadataField: "steam-metadata", SteamHuntersField: "steam-hunters", SteamHuntersProfileField: "hunters-profile", RaGameStatsField: "ra-game-stats",
     SystemSettings: "system-settings", StyleField: "style-field", gamePageStyles: "page", achievementStyles: "achievements", matchGamePage: "match",
     ThemeDropdown: "theme", NativeAchievementLayoutDropdown: "achievement-layout-dropdown", DeckyResetAppearanceButton: "reset",
     PresetPanel: "presets", PresetLibraryFields: "preset-fields",
@@ -96,6 +96,9 @@ test("Quick Access shows toast and language settings in separate native popup ta
   const personal = rows()[0].props.children[4].props.children;
   assert.equal(personal.type, "hunters-profile");
   assert.equal(personal.props.viewer, metadata.props.viewer);
+  const retro = rows()[0].props.children[5].props.children;
+  assert.equal(retro.type, "ra-game-stats");
+  assert.equal(retro.props.viewer, metadata.props.viewer);
   tabs.props.onFocusTab("notifications");
   const toast = PluginSettingsModalContent().props.children[1];
   assert.equal(toast.type, "toast-settings");
