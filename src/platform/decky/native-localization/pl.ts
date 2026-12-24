@@ -565,6 +565,7 @@ export const polish = {
   playtimeStats: "Statystyki czasu gry",
   playtimeMode: "Tryb statystyk czasu gry",
   playtimeForMode: "Statystyki czasu gry · {mode}",
+  communityNotEnoughData: "Za mało danych",
   medianTime: "mediana czasu",
   latestMasters: "Ostatnie mistrzostwa",
   user: "Gracz",

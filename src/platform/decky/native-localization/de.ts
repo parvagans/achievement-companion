@@ -565,6 +565,7 @@ export const german = {
   playtimeStats: "Spielzeitstatistik",
   playtimeMode: "Modus für Spielzeitstatistik",
   playtimeForMode: "Spielzeitstatistik · {mode}",
+  communityNotEnoughData: "Zu wenig Daten",
   medianTime: "Median-Spielzeit",
   latestMasters: "Zuletzt gemeistert",
   user: "Spieler",

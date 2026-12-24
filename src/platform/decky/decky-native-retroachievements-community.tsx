@@ -117,7 +117,7 @@ function revealLatestMasterRow(row: HTMLElement): void {
 
 function formatPercent(value: number): string {
   const locale = readNativeSteamLocale();
-  const digits = value < 10 ? 1 : 0;
+  const digits = 1;
   return locale !== "en"
     ? new Intl.NumberFormat(locale, { style: "percent", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value / 100)
     : `${value.toFixed(digits)}%`;
@@ -412,6 +412,9 @@ export function DeckyNativeRetroAchievementsCommunity({
                     <div style={{ color: palette.text, fontSize: 17, lineHeight: 1.2, fontWeight: 500 }}>{t(milestones[row.id])}</div>
                     {caption !== undefined && <div style={{ marginTop: 4, color: palette.muted, fontSize: 15, lineHeight: 1.2 }}>{caption}</div>}
                   </div>
+                  {row.insufficientSamples && (
+                    <div style={{ color: palette.muted, fontSize: 13, textAlign: "right" }}>{t("communityNotEnoughData")}</div>
+                  )}
                   {duration !== undefined && (
                     <div style={{ minWidth: 120, textAlign: "right" }}>
                       <div style={{ color: palette.text, fontSize: 19, lineHeight: 1.1, fontWeight: 650 }}>{duration}</div>

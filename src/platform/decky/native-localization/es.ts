@@ -565,6 +565,7 @@ export const spanish = {
   playtimeStats: "Tiempo de juego",
   playtimeMode: "Modo de las estadísticas de tiempo de juego",
   playtimeForMode: "Estadísticas de tiempo de juego · {mode}",
+  communityNotEnoughData: "Datos insuficientes",
   medianTime: "Mediana de tiempo",
   latestMasters: "Dominio reciente",
   user: "Jugador",

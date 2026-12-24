@@ -563,6 +563,7 @@ export const english = {
   playtimeStats: "Playtime Stats",
   playtimeMode: "Playtime Stats mode",
   playtimeForMode: "{mode} playtime stats",
+  communityNotEnoughData: "Not enough data",
   medianTime: "median time",
   latestMasters: "Latest Masters",
   user: "User",

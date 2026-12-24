@@ -84,6 +84,7 @@ test("Polish numbers, dates, and plural rules handle typical Steam game counts",
 test("German formatting uses German numbers, dates, and singular and plural forms", () => {
   assert.equal(formatNativeSteamNumber(1234.5, "de"), "1.234,5");
   assert.equal(formatNativeSteamDate(new Date("2026-11-28T00:00:00Z"), { month: "long", timeZone: "UTC" }, "de"), "November");
+  assert.deepEqual([0, 1, 2].map(count => nativeSteamPlayerCount(count, "en")), ["0 players", "1 player", "2 players"]);
   assert.equal(nativeSteamPlural(1, "de"), "one");
   assert.equal(nativeSteamPlural(2, "de"), "other");
   assert.equal(nativeSteamPlayerCount(2, "de"), "2 Spieler");

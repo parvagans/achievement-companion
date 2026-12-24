@@ -372,6 +372,8 @@ export interface RawRetroAchievementsSummaryResponse {
 export type RawRetroAchievementsAchievementDistributionResponse = Readonly<Record<string, number | string>>;
 
 export interface RawRetroAchievementsGameProgressionResponse {
+  readonly NumAchievements?: number | string;
+  readonly numAchievements?: number | string;
   readonly NumDistinctPlayers?: number | string;
   readonly numDistinctPlayers?: number | string;
   readonly TimesUsedInBeatMedian?: number | string;

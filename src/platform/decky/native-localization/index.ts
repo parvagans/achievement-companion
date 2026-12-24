@@ -45,6 +45,7 @@ const numbers = {
 };
 const percentages = new Map<NativeSteamLocale, Intl.NumberFormat>();
 const plurals = {
+  en: new Intl.PluralRules("en"),
   de: new Intl.PluralRules("de"),
   es: new Intl.PluralRules("es"),
   pl: new Intl.PluralRules("pl"),
@@ -103,7 +104,7 @@ export function nativeSteamPlayerCount(count: number, locale = readNativeSteamLo
 }
 
 export function nativeSteamPlural(count: number, locale = readNativeSteamLocale()): Intl.LDMLPluralRule {
-  return locale === "en" ? "other" : plurals[locale].select(count);
+  return plurals[locale].select(count);
 }
 
 const trophyGrades = new Map<string, NativeSteamMessage>([

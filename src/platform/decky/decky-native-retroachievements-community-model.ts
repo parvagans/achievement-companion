@@ -9,6 +9,7 @@ export interface NativeRetroAchievementsCommunityRow {
   readonly playerCount?: number;
   readonly playerPercent?: number;
   readonly medianSeconds?: number;
+  readonly insufficientSamples?: boolean;
 }
 
 export interface NativeRetroAchievementsCommunityModel {
@@ -31,10 +32,34 @@ function finitePositive(value: number | undefined): number | undefined {
   return value !== undefined && Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
-function playerPercent(playerCount: number | undefined, totalPlayers: number | undefined): number | undefined {
-  return playerCount !== undefined && totalPlayers !== undefined && totalPlayers > 0
-    ? Math.max(0, Math.min(100, (playerCount / totalPlayers) * 100))
-    : undefined;
+function modePlayers(stats: GameCommunityStats, hardcore: boolean): number | undefined {
+  const all = finiteNonNegative(stats.totalPlayers);
+  const count = finiteNonNegative(stats.hardcorePlayers);
+  if (count === undefined || (all !== undefined && count > all)) return undefined;
+  if (hardcore) return count;
+  return all === undefined ? undefined : all - count;
+}
+
+function timingRow(
+  id: Exclude<NativeRetroAchievementsCommunityMilestone, "unlocked">,
+  label: string,
+  count: number | undefined,
+  total: number | undefined,
+  seconds: number | undefined,
+  samples: number | undefined,
+): NativeRetroAchievementsCommunityRow | undefined {
+  const playerCount = finiteNonNegative(count);
+  const insufficientSamples = samples !== undefined && samples < 5;
+  const medianSeconds = insufficientSamples ? undefined : finitePositive(seconds);
+  if (playerCount === undefined && medianSeconds === undefined) return undefined;
+  return {
+    id, label,
+    ...(playerCount !== undefined ? { playerCount } : {}),
+    ...(playerCount !== undefined && playerCount > 0 && total !== undefined && playerCount < total
+      ? { playerPercent: (playerCount / total) * 100 } : {}),
+    ...(insufficientSamples ? { insufficientSamples: true } : {}),
+    ...(medianSeconds !== undefined ? { medianSeconds } : {}),
+  };
 }
 
 /** Earliest authoritative RA achievement creation date, kept as a calendar date. */
@@ -59,47 +84,24 @@ export function buildNativeRetroAchievementsCommunityModel(args: {
   if (stats === undefined) return undefined;
 
   const hardcore = args.mode !== "softcore";
-  const totalPlayers = finiteNonNegative(stats.totalPlayers);
-  const beatPlayers = finiteNonNegative(hardcore ? stats.beatenHardcoreSamples : stats.beatenSamples);
-  const finalPlayers = finiteNonNegative(hardcore
-    ? stats.masteredPlayers ?? stats.masteredSamples
-    : stats.completedSamples);
+  const totalPlayers = modePlayers(stats, hardcore);
   const rows: NativeRetroAchievementsCommunityRow[] = [];
-
   if (totalPlayers !== undefined) {
     rows.push({ id: "unlocked", label: "Unlocked an achievement", playerCount: totalPlayers });
   }
 
-  const beatMedian = finitePositive(hardcore ? stats.medianBeatSeconds : stats.medianBeatSoftcoreSeconds);
-  if (beatPlayers !== undefined || beatMedian !== undefined) {
-    rows.push({
-      id: "beaten",
-      label: "Beat the game",
-      ...(beatPlayers !== undefined ? { playerCount: beatPlayers } : {}),
-      ...(playerPercent(beatPlayers, totalPlayers) !== undefined
-        ? { playerPercent: playerPercent(beatPlayers, totalPlayers)! }
-        : {}),
-      ...(beatMedian !== undefined ? { medianSeconds: beatMedian } : {}),
-    });
-  }
+  // RA stores separate Casual-only and Hardcore playtime counts for each milestone.
+  const beats = hardcore ? stats.beatenHardcoreSamples : stats.beatenSamples;
+  const beaten = timingRow("beaten", "Beat the game", beats, totalPlayers,
+    hardcore ? stats.medianBeatSeconds : stats.medianBeatSoftcoreSeconds, beats);
+  if (beaten) rows.push(beaten);
 
-  const finalMedian = finitePositive(hardcore ? stats.medianMasterySeconds : stats.medianCompletionSeconds);
-  if (finalPlayers !== undefined || finalMedian !== undefined) {
-    const authoritativeMasteryPercent = hardcore
-      ? finiteNonNegative(stats.masteryPercent)
-      : undefined;
-    rows.push({
-      id: hardcore ? "mastered" : "completed",
-      label: hardcore ? "Mastered" : "Completed",
-      ...(finalPlayers !== undefined ? { playerCount: finalPlayers } : {}),
-      ...(authoritativeMasteryPercent !== undefined
-        ? { playerPercent: Math.min(100, authoritativeMasteryPercent) }
-        : playerPercent(finalPlayers, totalPlayers) !== undefined
-          ? { playerPercent: playerPercent(finalPlayers, totalPlayers)! }
-          : {}),
-      ...(finalMedian !== undefined ? { medianSeconds: finalMedian } : {}),
-    });
-  }
+  const final = hardcore
+    ? timingRow("mastered", "Mastered", stats.masteredSamples ?? stats.masteredPlayers, totalPlayers,
+      stats.medianMasterySeconds, stats.masteredSamples)
+    : timingRow("completed", "Completed", stats.completedSamples, totalPlayers,
+      stats.medianCompletionSeconds, stats.completedSamples);
+  if (final) rows.push(final);
 
   if (rows.length === 0) return undefined;
   return {

@@ -565,6 +565,7 @@ export const russian = {
   playtimeStats: "Статистика времени в игре",
   playtimeMode: "Режим статистики времени в игре",
   playtimeForMode: "Время в игре · {mode}",
+  communityNotEnoughData: "Недостаточно данных",
   medianTime: "медианное время",
   latestMasters: "Недавно достигли мастерства",
   user: "Игрок",
