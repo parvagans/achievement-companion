@@ -111,7 +111,10 @@ function summarize(rows: readonly MilestoneRow[], provider: string, complete: bo
   earned.sort((a, b) => a.unlockedAt - b.unlockedAt);
   const recent: GameMilestoneEntry[] = [];
   function add(row: GameRow, kind: MilestoneState["recent"][number]["kind"]) {
-    recent.push({ ...row.details, kind, count: 1, completed: kind === "streak", title: row.title, art: row.art, at: row.unlockedAt, rate: row.globalRate, provider, game: "" });
+    const { rarest, ...details } = row.details;
+    recent.push({ ...details, ...(rarest && (kind === "rare" || kind === "ultra") ? { rarest } : {}),
+      kind, count: 1, completed: kind === "streak", title: row.title, art: row.art,
+      at: row.unlockedAt, rate: row.globalRate, provider, game: "" });
   }
   const first = !undated ? earned[0] : undefined;
   if (first) add(first, "first");
