@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compareRows, steamRows, followingPage, comparisonSets, raRows } from "../src/platform/decky/decky-comparison-model";
+import { compareRows, steamRows, followingPage, loadFollowing, comparisonSets, raRows } from "../src/platform/decky/decky-comparison-model";
 import type { NativeRetroAchievementsProjection } from "../src/platform/decky/decky-native-retroachievements-projection";
 
 const row = (strID: string, bAchieved: boolean, points = 10) => ({ strID, strName: strID, strImage: "spoiler", strDescription: "secret",
@@ -73,4 +73,22 @@ test("Both keeps independent unlock times on shared dates and different days", (
     ["2026-07-18T17:09:08.000Z", "2026-07-18T17:19:57.000Z"],
     ["2026-07-18T17:23:28.000Z", "2026-12-21T16:48:16.000Z"],
   ]);
+});
+
+test("following requests stop on close and repeated pages do not duplicate friends", async () => {
+  const page = { Results: [{ User: "Alex", ULID: "a" }, { User: null }], Total: 600 };
+  const cancel = new AbortController();
+  const offsets: number[] = [];
+  await assert.rejects(loadFollowing(async offset => {
+    offsets.push(offset);
+    cancel.abort();
+    return page;
+  }, cancel.signal), { name: "AbortError" });
+  assert.deepEqual(offsets, [0]);
+  const players = await loadFollowing(async offset => {
+    offsets.push(offset);
+    return page;
+  }, new AbortController().signal);
+  assert.deepEqual(offsets, [0, 0, 2]);
+  assert.deepEqual(players, [{ id: "a", name: "Alex" }]);
 });

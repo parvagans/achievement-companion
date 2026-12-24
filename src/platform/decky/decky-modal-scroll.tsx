@@ -20,12 +20,19 @@ export function DeckyModalTabs<T extends string>({ label, tabs, active, onSelect
   readonly setButton?: (id: T, button: HTMLDivElement | null) => void;
   readonly actions?: ReactNode;
 }): JSX.Element {
-  const tabsStyle: CSSProperties = { display: "flex", gap: "0.5rem", minWidth: 0 };
+  // Let long localized tab names claim their actual width. At high UI
+  // scaling wrap whole buttons rather than splitting a word across lines.
+  const settings = !!onFocusTab && !actions;
+  const tabsStyle: CSSProperties = { display: "flex", minWidth: 0, gap: settings ? 6 : "0.5rem",
+    ...(settings ? { containerType: "inline-size", flexWrap: "wrap" } as const : {}) };
   const tabList = <Focusable flow-children="left-right" role="tablist" aria-label={label} noFocusRing tabIndex={-1}
     data-ac-modal-tablist style={{ ...tabsStyle, ...(actions === undefined ? { flex: "none", marginBottom: "0.5rem" } : { flex: tabs.length }) }}>
     {tabs.map(({ id, label: title }, index) => <DialogButton
       key={id} {...{ role: "tab" }} focusable preferredFocus={id === active} aria-selected={id === active}
-      style={getDeckyModalTabStyle(id === active)}
+      style={{ ...getDeckyModalTabStyle(id === active), ...(settings ? {
+        flex: "1 1 auto", width: "auto", minWidth: "min-content", padding: "6px 5px", fontSize: "clamp(13px, 2.1cqi, 16px)",
+        overflowWrap: "normal", whiteSpace: "nowrap",
+      } : {}) }}
       ref={button => setButton?.(id, button)}
       {...(onFocusTab ? { onGamepadFocus: () => onFocusTab(id) } : {})}
       {...(onDirection ? { onGamepadDirection: (event: GamepadEvent) => onDirection(event, index) } : {})}
@@ -88,7 +95,7 @@ export function DeckyModalScroll({ children, kind, showCue = true, viewportRef, 
       data-ac-pinned-list={kind === "pinned-achievements" ? "true" : undefined}
       data-ac-modal-scroll={kind} {...{ style: { minHeight: 0, flex: "var(--ac-modal-scroll-flex, 0 1 auto)",
         maxHeight: `var(--ac-modal-scroll-max-height, ${fallbackHeight})` } }}>
-      <div ref={contentRef}>{children}</div>
+      <div ref={contentRef} data-ac-scroll-content="">{children}</div>
     </ScrollPanel>
     {showCue ? <div data-ac-modal-scroll-cue={cue ?? "none"} aria-hidden="true"
       style={{ height: cue === undefined ? 0 : "0.5rem", flex: "none", display: "grid", placeItems: "center", pointerEvents: "none", opacity: 0.65 }}>

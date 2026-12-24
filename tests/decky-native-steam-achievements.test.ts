@@ -692,6 +692,16 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.equal(steamTabs.props.readContent(620, "GameInfo").props.model.steam, true, "Steam includes AC metadata by default");
     const options = await import(pathToFileURL(resolve("src/platform/decky/decky-native-achievement-global-stats.ts")).href);
     const { librarySystems } = await import("./src/platform/decky/decky-library-systems.ts");
+    const registry = await import("./src/platform/decky/ac-ra-themes.ts");
+    assert.equal(registry.raThemes.length, 14);
+    for (const theme of registry.raThemes) {
+      assert.equal(registry.findNativeRaConsoleTheme({ platformId: theme.id }), theme);
+      assert.equal(registry.readThemedRaPlatform({ platformId: theme.id }), theme.platform);
+      assert.equal(registry.raPreferences[theme.platform], theme.preference);
+      assert.equal(librarySystems.find(entry => entry.system === "retroachievements:" + theme.id)?.style, theme.render);
+    }
+    assert.equal(registry.findNativeRaConsoleTheme({ platformLabel: "Nintendo 64" })?.id, "2");
+    assert.equal(registry.readThemedRaPlatform({ platformId: "999", platformLabel: "Nintendo 64" }), undefined);
     const renderers = new Set(librarySystems.map(entry => entry.style).filter(Boolean));
     const renderedLabels = Array.from(renderers, render => renderToStaticMarkup(render((label, checked, onChange) => {
       assert.equal(typeof checked, "boolean");

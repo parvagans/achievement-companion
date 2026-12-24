@@ -2,12 +2,12 @@ import { callDeckyBackendMethod } from "./decky-backend-bridge";
 import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
 import { readDeckyStorageText, writeDeckyStorageTextPreservingExisting } from "./storage";
 import { mergeMilestones } from "./decky-milestone-merge";
-import { milestoneEnabled, readMilestones, saveMilestoneHistory, subscribeMilestones, type MilestoneState } from "./decky-milestones";
+import { milestoneEnabled, loadMilestoneHistory, saveMilestoneHistory, subscribeMilestones, type MilestoneState } from "./decky-milestones";
 
 type Options = { device: string; folder: string; enabled: boolean };
 type Result = { ok: boolean; states?: MilestoneState[]; name?: string; published?: boolean };
 type Status = { message: "mileBusy" | "mileFailed" | "mileSynced" | "mileSaved" | "mileRestored"; detail?: string };
-const key = (viewer: string) => "achievement-companion:milestone-sync:" + viewer;
+const key = (viewer: string) => "ac-milestone-sync:" + viewer;
 const statuses = new Map<string, Status>();
 const listeners = new Set<() => void>();
 export function subscribeTransfer(listener: () => void) {
@@ -21,7 +21,8 @@ function status(viewer: string, value: Status) {
 }
 export function syncOptions(viewer: string): Options | undefined {
   try {
-    const saved = JSON.parse(readDeckyStorageText(key(viewer)) ?? "null");
+    const saved = JSON.parse(readDeckyStorageText(key(viewer)) ??
+      readDeckyStorageText("achievement-companion:milestone-sync:" + viewer) ?? "null");
     if (typeof saved?.device === "string" && /^[a-f0-9]{32}$/u.test(saved.device)
         && typeof saved.folder === "string" && saved.folder.startsWith("/") && typeof saved.enabled === "boolean") return saved;
   } catch { /* Corrupt preferences must never enable sync. */ }
@@ -65,9 +66,7 @@ export async function transferMilestones(viewer: string, action: "sync" | "backu
   };
   try {
     if (!automatic || !transferStatus(viewer)) status(viewer, { message: "mileBusy" });
-    const before = readMilestones(viewer);
-    // Validate local progress before exporting it to another device.
-    mergeMilestones([before]);
+    const before = loadMilestoneHistory(viewer);
     const result = await send(action, before);
     if (!current()) return;
     if (action === "backup") {
@@ -76,10 +75,10 @@ export async function transferMilestones(viewer: string, action: "sync" | "backu
     }
     if (!result.states || (!automatic && result.states.length !== 1)) throw Error("Missing history");
     // Include local unlocks that arrived while Decky was reading the folder.
-    const local = readMilestones(viewer);
+    const local = loadMilestoneHistory(viewer);
     const merged = result.states.length ? mergeMilestones([local, ...result.states]) : local;
     if (result.states.length && !saveMilestoneHistory(viewer, merged)) throw Error("History not saved");
-    if (automatic && (!result.published || JSON.stringify(merged) !== JSON.stringify(before))) await send("publish", merged);
+    if (automatic && current() && (!result.published || JSON.stringify(merged) !== JSON.stringify(before))) await send("publish", merged);
     if (current()) status(viewer, automatic ? { message: "mileSynced", detail: new Date().toLocaleTimeString() }
       : { message: "mileRestored" });
   } catch {

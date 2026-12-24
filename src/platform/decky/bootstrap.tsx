@@ -140,6 +140,7 @@ import { openDeckyLocalEmulatorAchievements } from "./decky-native-steam-achieve
 import type { LocalEmulatorProviderKind } from "../../providers/local-emulators/profile";
 import { readDeckyLocalEmulatorProviderState, useDeckyLocalEmulatorProvider } from "./providers/xenia/provider-state";
 import { DeckyLocalEmulatorProviderOverview, localEmulatorProviderPresentation } from "./providers/xenia/provider-views";
+import { usePresetWelcome } from "./ac-preset-panel";
 import { openDeckyPluginSettingsModal } from "./decky-plugin-settings-modal";
 import { achievementCompanionThemeUsesDarkText } from "./decky-theme-palette";
 import githubInvertocatBlackUrl from "./assets/brand/github-invertocat-black.svg";
@@ -922,6 +923,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
   const gogProviderEntry = useRef<HTMLElement | null>(null);
   const emulatorEntries = useRef(new Map<LocalEmulatorProviderKind, HTMLElement>());
   const psnViewer = readDeckySteamShortcutViewer();
+  usePresetWelcome(psnViewer);
   const gogLibrary = useGogQuickAccessLibrary(psnViewer, compactNavigation.kind === "gog-profile");
   const psnStatus = useSyncExternalStore(subscribePsnAccount, () => {
     const account = psnViewer === undefined ? undefined : readPsnAccount(psnViewer);

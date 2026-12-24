@@ -71,18 +71,22 @@ test("Quick Access shows toast and language settings in separate native popup ta
     readDeckySteamShortcutViewer: () => "viewer", PanelSectionRow: "row", SteamMetadataField: "steam-metadata", SteamHuntersField: "steam-hunters", SteamHuntersProfileField: "hunters-profile",
     SystemSettings: "system-settings", StyleField: "style-field", gamePageStyles: "page", achievementStyles: "achievements", matchGamePage: "match",
     ThemeDropdown: "theme", NativeAchievementLayoutDropdown: "achievement-layout-dropdown", DeckyResetAppearanceButton: "reset",
+    PresetPanel: "presets", PresetLibraryFields: "preset-fields",
     GamePageBadgeSettingsFields: "badge", DeckyNotificationSettings: "toast-settings", DeckyDiagnosticsSettings: "diagnostics-settings",
     NativeSteamLanguageDropdown: "language-dropdown",
   });
-  const [tabs, theme, style] = PluginSettingsModalContent().props.children;
+  const [tabs, general, style] = PluginSettingsModalContent().props.children;
   assert.match(style.props.children, /\[data-ac-native-setting\].*combobox/u);
   assert.doesNotMatch(style.props.children, /\.Focusable/u);
   assert.match(style.props.children, /min\(42%, 13rem\)/u);
-  assert.equal(tabs.props.active, "theme");
-  assert.deepEqual(tabs.props.tabs.map(({ label }: { label: string }) => label), ["Theme", "Game Badge", "Notifications", "Language", "Diagnostics"]);
-  assert.equal(theme.key, "theme");
+  assert.equal(tabs.props.active, "general");
+  assert.equal(tabs.props.scrollable, undefined);
+  assert.deepEqual(tabs.props.tabs.map(({ label }: { label: string }) => label), ["General", "Theme", "Game Badge", "Notifications", "Language", "Diagnostics"]);
+  assert.equal(general.key, "general");
 
   const rows = () => PluginSettingsModalContent().props.children[1].props.children.props.children.filter(Boolean);
+  assert.equal(rows()[0].type, "presets");
+  tabs.props.onFocusTab("theme");
   const metadata = rows()[0].props.children[2].props.children;
   assert.equal(metadata.type, "steam-metadata");
   assert.equal(metadata.props.viewer, "viewer");

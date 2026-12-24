@@ -12,6 +12,7 @@ import {
   type AchievementCompanionSettings,
 } from "@core/settings";
 import {
+  type PreferenceChange,
   readDeckyStorageText,
   removeDeckyStorageTextPreservingExisting,
   writeDeckyStorageTextPreservingExisting,
@@ -58,6 +59,15 @@ export function useDeckySettings(): AchievementCompanionSettings {
   );
 
   return useMemo(() => readDeckySettings(), [revision]);
+}
+
+/** Read the raw record at apply time, since the startup cache is normalized. */
+export function preparePresetAppearance(badge: boolean, backdrop: boolean): PreferenceChange {
+  const key = ACHIEVEMENT_COMPANION_SETTINGS_STORAGE_KEY;
+  const raw: unknown = JSON.parse(readDeckyStorageText(key) ?? "{}");
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw Error("Invalid settings");
+  const value = JSON.stringify({ ...raw, showGamePageAchievementBadge: badge, steamToastBackdrop: backdrop });
+  return { key, value, cache: () => { cachedDeckySettingsText = value; }, notify: notifyDeckySettingsChanged };
 }
 
 export function createDeckySettingsStore(): KeyValueStore {

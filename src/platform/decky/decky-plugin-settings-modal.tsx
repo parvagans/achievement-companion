@@ -1,3 +1,4 @@
+import { PresetPanel, PresetLibraryFields } from "./ac-preset-panel";
 import { NativeSystemFields, SteamHuntersField, SteamHuntersProfileField, SteamMetadataField } from "./decky-library-settings";
 import { librarySystems } from "./decky-library-systems";
 import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
@@ -141,6 +142,7 @@ function isGamePageAchievementBadgeColor(value: unknown): value is GamePageAchie
 }
 
 const pluginSettingsTabs = [
+  { id: "general", text: "presetGeneral" },
   { id: "theme", text: "qamTheme" },
   { id: "badge", text: "qamBadgeTab" },
   { id: "notifications", text: "qamNotificationsTab" },
@@ -184,7 +186,7 @@ function StyleField({ label, description, preference }: { label: string; descrip
     indentLevel={NATIVE_QAM_FIELD_INDENT} onChange={preference.set} /></PanelSectionRow>;
 }
 
-function PluginSettingsModalContent({ initialSection = "theme" }: { readonly initialSection?: PluginSettingsSection } = {}): JSX.Element {
+function PluginSettingsModalContent({ initialSection = "general" }: { readonly initialSection?: PluginSettingsSection } = {}): JSX.Element {
   const settings = useDeckySettings();
   const viewer = readDeckySteamShortcutViewer();
   const [section, setSection] = useState<PluginSettingsSection>(initialSection);
@@ -198,12 +200,14 @@ function PluginSettingsModalContent({ initialSection = "theme" }: { readonly ini
     {section === "notifications" ? <DeckyNotificationSettings settings={settings} /> :
     <DeckyModalScroll key={section} kind="plugin-settings">
       <PanelSection>
+        {section === "general" && (viewer ? <PresetPanel viewer={viewer} key={viewer} /> : <div>{t("presetLogin")}</div>)}
         {section === "theme" && <>
           <ThemeDropdown selectedTheme={settings.theme} native />
           <NativeAchievementLayoutDropdown value={settings.nativeAchievementLayout} />
           {viewer && <PanelSectionRow><SteamMetadataField viewer={viewer} /></PanelSectionRow>}
           {viewer && <PanelSectionRow><SteamHuntersField viewer={viewer} /></PanelSectionRow>}
           {viewer && <PanelSectionRow><SteamHuntersProfileField viewer={viewer} /></PanelSectionRow>}
+          {viewer && <PresetLibraryFields viewer={viewer} />}
           <StyleField label={t("qamGamePageStyles")} description={t("settingsGameStylesHelp")} preference={gamePageStyles} />
           <StyleField label={t("qamAchievementStyles")} description={t("settingsAchievementStylesHelp")} preference={achievementStyles} />
           <StyleField label={t("qamMatchGamePage")} description={t("settingsMatchHelp")} preference={matchGamePage} />
@@ -218,6 +222,17 @@ function PluginSettingsModalContent({ initialSection = "theme" }: { readonly ini
       </PanelSection>
     </DeckyModalScroll>}
     <style>{`
+      .DialogContent:has([data-ac-modal-scroll="plugin-settings"]):has([data-ac-steam-content-layout="wide"]) {
+        width: min(940px, calc(100% - 32px));
+      }
+      [data-ac-modal-tablist]:has(> :nth-child(7)) {
+        gap: 5px !important;
+      }
+      [data-ac-modal-tablist]:has(> :nth-child(7)) > [role="tab"] {
+        padding-inline: 5px !important;
+        font-size: clamp(13px, 1.6vw, 16px);
+        flex: 1 1 auto !important;
+      }
       /* Steam moves its Focusable class between the field and the button. */
       [data-ac-modal-scroll="plugin-settings"] [data-ac-native-setting] > :has([role="combobox"]) > :nth-child(2) {
         flex: 0 0 min(42%, 13rem) !important;

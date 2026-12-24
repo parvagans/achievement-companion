@@ -5,6 +5,10 @@ import { createContext, createElement, useContext, type ReactElement, type React
 import { renderToStaticMarkup } from "react-dom/server";
 import { loadLocalComponent } from "./helpers/render-decky-component";
 
+const strip = loadLocalComponent("src/platform/decky/ac-steam-hunters-strip.tsx", {
+  "./decky-modal-scroll": {}, "./decky-standard-modal": {}, "./decky-steam-gamepad-focus": {},
+}).exports;
+
 const MY_ROUTE = "/library/app/:appid/achievements/my";
 const initialProjection = { raGameId: "31" };
 
@@ -279,6 +283,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
     "./decky-native-achievement-global-stats": globalStats,
     "./decky-friend-comparison": { FriendComparisonButton: () => createElement("button", null, "Compare friends") },
     "./decky-steam-hunters-summary": loadLocalComponent("src/platform/decky/decky-steam-hunters-summary.tsx", {
+      "./ac-steam-hunters-strip": strip,
       "./decky-native-achievement-global-stats": globalStats,
       "./decky-settings": { useDeckySettings: () => ({ steamHuntersPersonalDataEnabled: true }) },
       react: { ...React, useState: (initial: unknown) => Array.isArray(initial)
@@ -414,11 +419,12 @@ test("SteamHunters is on by default and respects the same choice in the library 
     const f = fixture({ overlay, consoleStats: true, steamSpoilers: false, globalStatsStorage });
     f.render({ appId: 620 });
     assert.match(f.markup(), /Median 100%/u);
-    assert.match(f.markup(), /Your SteamHunters progress/u);
+    assert.equal(f.markup().match(/data-ac-hunters-strip=/gu)?.length, 1);
+    assert.match(f.markup(), /Points.*21 \/ 51/u);
     globalStatsStorage.set("ac-native-library:current:steamHunters", "off");
     f.render({ appId: 620 });
     assert.doesNotMatch(f.markup(), /Median 100%/u);
-    assert.match(f.markup(), /Your SteamHunters progress/u);
+    assert.match(f.markup(), /Points.*21 \/ 51/u);
     globalStatsStorage.set("ac-native-library:current:steamHuntersProfile", "off");
     f.render({ appId: 620 });
     assert.doesNotMatch(f.markup(), /SteamHunters|steamhunters.com/u);
@@ -426,7 +432,7 @@ test("SteamHunters is on by default and respects the same choice in the library 
     globalStatsStorage.set("ac-native-library:current:steamHunters", "on");
     f.render({ appId: 620 });
     assert.match(f.markup(), /Median 100%/u);
-    assert.doesNotMatch(f.markup(), /Your SteamHunters progress/u);
+    assert.doesNotMatch(f.markup(), /Points.*21 \/ 51/u);
   }
 });
 
@@ -508,7 +514,7 @@ test("the updated Steam client can find its private overlay layout through Decky
         return { unpatch: () => {} };
       } },
       "./decky-friend-comparison": { FriendComparisonButton: () => createElement("button", null, "Compare friends") },
-    "./decky-steam-hunters-summary": loadLocalComponent("src/platform/decky/decky-steam-hunters-summary.tsx").exports,
+    "./decky-steam-hunters-summary": loadLocalComponent("src/platform/decky/decky-steam-hunters-summary.tsx", { "./ac-steam-hunters-strip": strip }).exports,
       "./decky-game-overview-preferences": {},
       "./decky-native-achievement-actions": loadLocalComponent("src/platform/decky/decky-native-achievement-actions.tsx").exports,
       "./decky-native-achievement-dates": { createNativeAchievementDateDecorator: () => undefined },

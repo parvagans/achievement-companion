@@ -5,7 +5,7 @@ import { mapNativeChildren, wrapNativeRenderer } from "./decky-native-achievemen
 import { readSteamGamepadMainWindow } from "./decky-native-ra-achievement-controls";
 import { nativeSteamText as t } from "./native-localization";
 
-const localStyles: CSSProperties = { display: "inline-flex", alignItems: "center", gap: ".35em", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
+const localStyles: CSSProperties = { display: "inline-flex", alignItems: "center", gap: ".35em", fontVariantNumeric: "tabular-nums", whiteSpace: "var(--ac-unlock-space, nowrap)" };
 const lockStyles: CSSProperties = { display: "inline-block", inlineSize: "1em", blockSize: "1em", flex: "none", backgroundColor: "currentColor",
   mask: "var(--ac-native-achievement-unlock-icon) center / contain no-repeat" };
 const supportedRegionalLocales: Readonly<Record<string, string>> = { AT: "de-AT", DE: "de-DE", ES: "es-ES", PL: "pl-PL", RU: "ru-RU" };

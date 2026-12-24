@@ -58,6 +58,11 @@ const steamContentLayout = `${getDeckySteamModalFrameLayout(steamContentBody)}
   .DialogBodyText:has(> [data-ac-steam-content-layout]) [data-ac-modal-scroll] {
     overflow-y: auto;
   }
+  /* Steam's last section adds a trailing margin beyond the final focusable field. */
+  [data-ac-modal-scroll="plugin-settings"] [data-ac-scroll-content] > :last-child,
+  [data-ac-modal-scroll="plugin-settings"] [data-ac-steam-achievement-toast-settings] > :last-child {
+    margin-block-end: 0 !important;
+  }
   .DialogBodyText:has(> [data-ac-steam-content-layout]):has([data-ac-modal-scroll-cue]) {
     margin-block-end: 0;
   }

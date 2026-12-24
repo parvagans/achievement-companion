@@ -1,5 +1,8 @@
+import { SteamHuntersStrip } from "./ac-steam-hunters-strip";
+import type { ReactElement } from "react";
 import { DialogButton, Navigation } from "@decky/ui";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import type { ReadSteamProgress } from "./decky-steam-library-achievements";
 import type { SteamHuntersApp } from "../../providers/steamhunters";
 import { readLibraryOption, subscribeNativeGlobalStatsPreference } from "./decky-native-achievement-global-stats";
 import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
@@ -74,19 +77,33 @@ function useSteamMinutesLeft(app: SteamHuntersApp | undefined, viewer: string) {
   return useSyncExternalStore(subscribe, read, read);
 }
 
-export function SteamHuntersSummary({ appId, viewer }: { appId: number; viewer: string }) {
+interface SummaryProps {
+  appId: number;
+  viewer: string;
+  compact?: boolean;
+  readProgress?: ReadSteamProgress | undefined;
+}
+
+export function SteamHuntersSummary({ appId, viewer, readProgress, compact }: SummaryProps) {
   const game = useSummaryPreference(viewer, "steamHunters");
   const personal = useSummaryPreference(viewer, "steamHuntersProfile");
   const { steamHuntersPersonalDataEnabled } = useDeckySettings();
   const app = useSteamHuntersApp(game ? appId : undefined);
   const remaining = useSteamMinutesLeft(app, viewer);
-  return <>
-    {game && <SummaryRow title="SteamHunters" rows={steamHuntersRows(app, true, undefined, remaining)} />}
-    {personal && steamHuntersPersonalDataEnabled && <PersonalGameRow key={viewer + ":" + appId} viewer={viewer} appId={appId} />}
-  </>;
+  const gameRows = steamHuntersRows(app, true, undefined, remaining);
+  const render = (rows: PersonalStats) => compact
+    ? <SteamHuntersStrip game={gameRows} personal={rows} sync={close => <SyncPrompt close={close} />} />
+    : <>
+      <SummaryRow title="SteamHunters" rows={gameRows} />
+      {rows === null ? <SyncPrompt /> : <SummaryRow title={t("libraryHuntersPersonal")} rows={rows} />}
+    </>;
+  return personal && steamHuntersPersonalDataEnabled
+    ? <PersonalGameRow key={viewer + ":" + appId} viewer={viewer} appId={appId} readProgress={readProgress} render={render} />
+    : render([]);
 }
 
-function PersonalGameRow({ viewer, appId }: { viewer: string; appId: number }) {
+type PersonalStats = [string, string][] | null;
+function PersonalGameRow({ viewer, appId, readProgress, render }: SummaryProps & { render: (rows: PersonalStats) => ReactElement }) {
   const [rows, setRows] = useState<[string, string][] | null>([]);
   useEffect(() => {
     if (!Number.isSafeInteger(appId) || appId <= 0 || appId >= 0x80000000 || readDeckySteamShortcutViewer() !== viewer) return;
@@ -102,17 +119,16 @@ function PersonalGameRow({ viewer, appId }: { viewer: string; appId: number }) {
       if (!SteamClient?.Apps?.GetMyAchievementsForApp) return;
       const [game, own] = await Promise.all([
         services.loadDeckySteamHuntersGameData(appId),
-        SteamClient.Apps.GetMyAchievementsForApp(String(appId)),
+        readProgress ? readProgress() : SteamClient.Apps.GetMyAchievementsForApp(String(appId)),
       ]);
       if (current() && game?.app.appId === appId) setRows(steamHuntersPersonalRows(game, own));
     }).catch(() => undefined);
     return () => { active = false; };
-  }, [viewer, appId]);
-  if (rows === null) return <SyncPrompt />;
-  return <SummaryRow title={t("libraryHuntersPersonal")} rows={rows} />;
+  }, [viewer, appId, readProgress]);
+  return render(rows);
 }
 
-function SyncPrompt() {
+function SyncPrompt({ close }: { close?: () => void }) {
   const site = "steamhunters.com";
   const [before, after] = t("libraryHuntersSync", {
     site, profile: t("libraryHuntersPersonal"), settings: t("qamPluginSettings"), theme: t("qamTheme"),
@@ -132,7 +148,7 @@ function SyncPrompt() {
         background: #e4f7ff; color: #102437;
       }
     `}</style>
-    {before}<DialogButton onClick={() => Navigation.NavigateToExternalWeb(`https://${site}/`)}>{site}</DialogButton>{after}
+    {before}<DialogButton onClick={() => { close?.(); Navigation.NavigateToExternalWeb(`https://${site}/`); }}>{site}</DialogButton>{after}
   </div>;
 }
 

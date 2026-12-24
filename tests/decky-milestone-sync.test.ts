@@ -46,11 +46,22 @@ test("manual restore merges while automatic sync is off, failures preserve local
   });
   const stop = startMilestoneSync();
   try {
+    const old = "achievement-companion:milestones:v1:" + viewer;
+    values.set(old, JSON.stringify({ ...played("legacy"), buckets: {} }));
+    const damaged = new Map(values);
+    assert.equal(recordMilestone(viewer, event), undefined);
+    await transferMilestones(viewer, "backup", "/home");
+    assert.equal(transferStatus(viewer)?.message, "mileFailed");
+    assert.deepEqual(values, damaged);
+    assert.deepEqual(calls, []);
+    values.set(old, JSON.stringify(played("3")));
+    assert.equal(readMilestones(viewer).tracked, 1);
     recordMilestone(viewer,{ ...event, id: "3" });
     await transferMilestones(viewer, "sync", "/home");
     assert.deepEqual(calls, []);
     await transferMilestones(viewer, "restore", "/backup");
     assert.equal(readMilestones(viewer).tracked,3);
+    assert.ok(values.has("ac-milestones:v1:" + viewer));
     await transferMilestones(viewer, "restore", "/invalid");
     assert.equal(transferStatus(viewer)?.message, "mileFailed");
     assert.equal(readMilestones(viewer).tracked,3);

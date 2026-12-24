@@ -19,6 +19,7 @@
     "release:prepare": "node scripts/prepare-release.mjs",
     "game-info:translate": "python scripts/translate_game_info.py",
     "test": "node scripts/run-tests.mjs",
+    "test:layout": "node scripts/ac-check-layouts.mjs",
     "test:node": "node scripts/run-tests.mjs --node-only",
     "test:python": "node scripts/run-tests.mjs --python-only"
   },

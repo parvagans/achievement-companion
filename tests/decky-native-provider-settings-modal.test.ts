@@ -335,6 +335,7 @@ function settingsHarness({ showFails = false } = {}) {
   const Panel = ({ children }: { children?: ReactNode }) => createElement("div", null, children);
   const loadPlugin = () => loadLocalComponent("src/platform/decky/decky-plugin-settings-modal.tsx", {
     "./decky-library-settings": { NativeSystemFields: Panel },
+    "./ac-preset-panel": { PresetPanel: Panel, PresetLibraryFields: Panel },
     "./decky-library-systems": { librarySystems: [{ system: "steam", label: "Steam" }] },
     "./decky-steam-shortcut-metadata": { readDeckySteamShortcutViewer: () => "76561198000000001" },
     "@decky/ui": {
@@ -523,7 +524,7 @@ test("Plugin Settings uses the same native horizontal tabs and vertical scroll g
   assert.match(language, /data-ac-steam-content-layout="wide"/u);
   assert.deepEqual(harness.buttons.filter(({ selected }) => selected).map(({ label }) => label), ["Language"]);
   assert.deepEqual(harness.buttons.filter(({ preferredFocus }) => preferredFocus).map(({ label }) => label), ["Language"]);
-  assert.equal(harness.buttons.length, 5);
+  assert.equal(harness.buttons.length, 6);
   assert.ok(harness.buttons.every(({ focusable }) => focusable));
 
   harness.buttons.find(({ label }) => label === "Notifications")!.onClick();

@@ -470,6 +470,8 @@ export const nativeNintendoAchievementThemes = (["gba", "gamecube", "wii", "gbc"
 
   return {
     id,
+    platform,
+    preference,
     Summary,
     render: (renderToggle: RenderNativeAchievementToggle) => <StyleToggle renderToggle={renderToggle} />,
     matches: (projection: Pick<NativeRetroAchievementsProjection, "platformId" | "platformLabel">) => matchesNintendoPlatform(platform, projection),
