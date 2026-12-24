@@ -17,19 +17,22 @@
   <a href="#gog-via-heroic"><img alt="GOG achievements via Heroic" src="https://img.shields.io/badge/GOG-Heroic_achievements-6f36a5?logo=gogdotcom"></a>
 </p>
 
-Achievement Companion is a Decky Loader plugin for Steam Deck, Steam Machine, and compatible SteamOS systems. See **RetroAchievements**, local console achievements, PlayStation Network trophies, Xbox Network achievements, and GOG achievements via Heroic in Steam’s native **My Achievements** and in-game **STEAM → Achievements**. Get **custom unlock and completion toasts** for Steam, PS2, PS3, PS4, and Xbox 360. Use **Quick Access** to browse your providers and check progress.
+Track achievements and trophies in your **Steam Library** and in game with **STEAM → Achievements**. Achievement Companion is a Decky Loader plugin for Steam Deck, Steam Machine and compatible SteamOS systems. It supports Steam, RetroAchievements, PlayStation Network, Xbox Network, GOG via Heroic, RPCS3, shadPS4 and Xenia.
 
-[Install](#installation) · [What’s new](#whats-new-in-0520) · [Native Steam achievements](#native-steam-integration) · [Steam toasts](#steam-achievement-notifications) · [Emulator toasts](#in-game-emulator-achievement-toasts) · [Quick Access](#quick-access-menu) · [Latest release](https://github.com/parvagans/achievement-companion/releases/latest)
+Compare progress with friends on Steam and RetroAchievements. Get custom unlock and completion notifications for Steam, PS2, PS3, PS4 and Xbox 360.
 
-## What's new in 0.52.0
+[Install](#installation) · [What’s new](#whats-new-in-0530) · [Native Steam achievements](#native-steam-integration) · [Steam toasts](#steam-achievement-notifications) · [Emulator toasts](#in-game-emulator-achievement-toasts) · [Quick Access](#quick-access-menu) · [Latest release](https://github.com/parvagans/achievement-companion/releases/latest)
 
-- **Game page themes.** All 21 achievement styles now extend to the Library. Open the cog at the end of the game page tabs to customize a system. On RetroAchievements games, press **Y** on an **Up Next** card to pin or unpin it.
-- **Non-Steam playtime.** See playtime on Steam Home, Library game pages and **My Achievements**. AC uses Steam’s lifetime total and tracks recent sessions locally for each Steam account on this device.
-- **Rarity and completion times.** A gold diamond counts rare unlocks in **My Achievements**. SteamHunters adds median and fastest 100% times to Quick Access, **My Achievements** and Steam’s **Community** tab when available.
-- **Game Info.** Read the story and gameplay overview alongside Steam’s compatibility details and store links. To keep Steam’s original view, turn off **AC metadata for Steam games** in the cog menu or **Plugin Settings → Theme**.
-- **Notifications.** Add blurred game artwork to Steam toasts. Supported toasts highlight rare unlocks with a gold glow when fewer than 10% of players have earned them.
+## What's new in 0.53.0
 
-[Full 0.52.0 release notes](docs/release-notes/0.52.0.md) · [Previous release notes](docs/release-notes/0.51.0.md)
+- **Compare achievements** in the Library or in game. Choose **Only them** to see what a friend has unlocked that you haven't.
+- **Keep a weekly streak** by earning five achievements, unlocking one with a global rate below 10%, or finishing a game’s achievement list. Open **Your milestones** in Quick Access to see your progress.
+- **Plan your next 100%** with SteamHunters completion estimates and see what you earned after playing a non-Steam shortcut.
+- **Choose a preset** in **Plugin Settings → General**. Preview Minimal, Standard or Enthusiast before applying it, or keep your current setup.
+
+![Stardew Valley in My Achievements on Steam Deck with friend comparisons, SteamHunters completion estimates and unlock rates](docs/screenshots/readme/ac-stardew-valley.png)
+
+[Full 0.53.0 release notes](docs/release-notes/0.53.0.md) · [Previous release notes](docs/release-notes/0.52.0.md)
 
 ## Native Steam integration
 
@@ -122,7 +125,7 @@ Choose **English, German, Spanish, Polish, or Russian** under **Plugin Settings 
 
 1. Install [Decky Loader](https://decky.xyz/) on your SteamOS device and open Game Mode.
 2. Install Achievement Companion through [Decky Extended Plugins](https://decky-extended-plugins.beallio.com/) if it is configured. For a manual install, download the ZIP from [GitHub Releases](https://github.com/parvagans/achievement-companion/releases/latest), enable **Developer Mode** in Decky’s settings, then choose **Developer → Browse for ZIP file**.
-3. Open Achievement Companion in Quick Access and select **Add provider**. For RetroAchievements, enter your username and the Web API key from **Keys** in your account settings. For Steam, enter a Steam Web API key and, if account detection needs it, your SteamID64. Local RPCS3, shadPS4, and Xenia Canary progress reads use your emulator profile. [RetroAchievements Web API key setup](https://api-docs.retroachievements.org/getting-started.html#get-your-web-api-key)
+3. Open Achievement Companion in Quick Access. Choose a preset or select **Keep my settings for now**, then **Add provider**. For RetroAchievements, enter your username and the Web API key from **Keys** in your account settings. For Steam, enter a Steam Web API key and, if account detection needs it, your SteamID64. Local RPCS3, shadPS4, and Xenia Canary progress reads use your emulator profile. [RetroAchievements Web API key setup](https://api-docs.retroachievements.org/getting-started.html#get-your-web-api-key)
 
 Check for updates under **Plugin Settings → Updates**. Decky asks you to confirm installation.
 

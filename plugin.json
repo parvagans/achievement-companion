@@ -6,20 +6,24 @@
   "publish": {
     "tags": [
       "achievements",
+      "trophies",
       "retroachievements",
       "steam",
-      "steamhunters",
-      "xbox network",
       "playstation network",
-      "achievement tracking",
-      "completion tracking",
-      "game statistics",
-      "retro gaming",
+      "psn",
+      "xbox network",
+      "gog",
+      "heroic",
       "emulation",
+      "rpcs3",
+      "shadps4",
+      "xenia",
+      "steamhunters",
+      "notifications",
       "steam deck"
     ],
-    "description": "Track achievements and trophies in Steam Game Mode with Achievement Companion, a Decky plugin for Steam Deck and Steam Machine. Supports Steam, RetroAchievements, PSN, Xbox Network, GOG via Heroic, and local emulators, with native achievement views and custom emulator toasts.",
-    "image": "https://raw.githubusercontent.com/parvagans/achievement-companion/main/docs/screenshots/readme/native-xenia-mw2-your-stuff.png"
+    "description": "Bring achievements and trophies to your Steam Library and in game. Track Steam, RetroAchievements, PSN, Xbox Network, GOG via Heroic, RPCS3, shadPS4 and Xenia. Compare progress with friends and customize unlock notifications.",
+    "image": "https://raw.githubusercontent.com/parvagans/achievement-companion/main/docs/screenshots/readme/ac-stardew-valley.png"
   },
   "flags": []
 }
