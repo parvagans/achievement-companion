@@ -47,6 +47,8 @@ const detailStyle = `
   [data-ac-stats-row] { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 12px;
     padding:7px 8px; border-top:1px solid color-mix(in srgb,currentColor 14%,transparent);
     border-radius:4px; scroll-margin-block:6px; overflow-wrap:anywhere; }
+  [data-ac-stats-row]:first-child { scroll-margin-block-start: 2.5em; }
+  [data-ac-stats-details] > section:last-child [data-ac-stats-row]:last-child { scroll-margin-block-end: 18px; }
   [data-ac-stats-row]:is(.gpfocus,:focus-visible) {
     background:var(--ac-ra-control-focus-fill,#264762); outline:2px solid var(--ac-ra-control-focus,#c4ebff); outline-offset:-2px;
   }
@@ -56,7 +58,7 @@ function Breakdown({ title, rows, initial }: { title: string; rows: Stats; initi
   const first = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => initial && first.current ? requestDeckySteamGamepadFocusAfterMount(first.current) : undefined, [initial]);
   if (!rows.length) return null;
-  return <section style={{ padding: "4px 2px 10px" }}>
+  return <section style={{ padding: "4px 2px" }}>
     <strong>{title}</strong>
     <dl style={{ margin: "4px 0 0" }}>
       {rows.map(([label, value], i) => <Focusable key={label} ref={i === 0 ? first : undefined}
