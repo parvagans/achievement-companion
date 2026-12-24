@@ -1,10 +1,7 @@
 import { xboxNetworkPagePreference } from "./providers/xbox-network/achievements-style";
 import { gogPagePreference } from "./providers/gog/achievements-style";
 import { steamPagePreference } from "./decky-native-steam-achievement-theme";
-import { ps1AchievementStylePreference, isNativePs1AchievementPlatform } from "./decky-native-ps1-achievements";
-import { nesAchievementStylePreference, isNativeNesAchievementPlatform } from "./decky-native-nes-achievements";
-import { genesisAchievementStylePreference, isNativeGenesisAchievementPlatform } from "./decky-native-genesis-achievements";
-import { gbTheme, ndsTheme, pspTheme } from "./decky-native-handheld-achievements";
+import { readThemedRaPlatform, raPreferences } from "./ac-ra-themes";
 import { guardNativeLibraryScroll } from "./decky-native-library-scroll";
 import { moveLibraryFocus } from "./decky-library-focus";
 import { LibrarySettingsGear, type LibrarySettings } from "./decky-library-settings";
@@ -15,11 +12,6 @@ import { connectLibraryRows, observeLibraryTabClearance } from "./decky-library-
 import { publishLibraryProgress } from "./decky-native-library-progress";
 import type { NativeRetroAchievementsProjection } from "./decky-native-retroachievements-projection";
 import { libraryTabId } from "./decky-native-library-tab-id";
-import { wiiAchievementStylePreference, isNativeWiiAchievementPlatform, gbcAchievementStylePreference, isNativeGbcAchievementPlatform, gameCubeAchievementStylePreference, gbaAchievementStylePreference, isNativeGameCubeAchievementPlatform, isNativeGbaAchievementPlatform } from "./decky-native-nintendo-achievements";
-import { snesAchievementStylePreference, isNativeSnesAchievementPlatform } from "./decky-native-snes-achievements";
-import { dreamcastAchievementStylePreference, isNativeDreamcastAchievementPlatform } from "./decky-native-dreamcast-achievements";
-import { isNativeN64AchievementPlatform, n64AchievementStylePreference } from "./decky-native-n64-achievements";
-import { isNativePs2AchievementPlatform, ps2AchievementStylePreference } from "./decky-native-ps2-achievements";
 import { bladesPagePreference } from "./providers/xenia/achievements-style";
 import { playStationPagePreferences } from "./decky-native-playstation-trophy-banner";
 import { gamePageCss, resolveGamePageStyle } from "./decky-native-game-page-style";
@@ -33,7 +25,7 @@ import type { ShortcutPlaytime } from "./decky-shortcut-playtime";
 import { observeShortcutGameTime } from "./decky-shortcut-playtime-view";
 import { MilestoneGate } from "./decky-milestone-stats";
 import { NativeAchievementMasteryFoil, NATIVE_ACHIEVEMENT_MASTERY_FOIL_CSS } from "./decky-native-achievement-mastery-foil";
-import { useSteamLibraryAchievements } from "./decky-steam-library-achievements";
+import { createSteamProgressReader, useSteamLibraryAchievements } from "./decky-steam-library-achievements";
 import { steamCompletedGameIcons } from "./decky-steam-game-milestones";
 import { SteamGameMilestones } from "./decky-steam-game-milestones-view";
 import { SteamHuntersSummary } from "./decky-steam-hunters-summary";
@@ -47,15 +39,8 @@ const pagePreferences = {
   xboxNetwork: xboxNetworkPagePreference,
   gog: gogPagePreference,
   steam: steamPagePreference,
-  ps1: ps1AchievementStylePreference,
-  nes: nesAchievementStylePreference,
-  nds: ndsTheme.preference, psp: pspTheme.preference,
-  genesis: genesisAchievementStylePreference,
-  gb: gbTheme.preference,
-  wii: wiiAchievementStylePreference,
-  gbc: gbcAchievementStylePreference, gamecube: gameCubeAchievementStylePreference, gba: gbaAchievementStylePreference,
-  snes: snesAchievementStylePreference, dreamcast: dreamcastAchievementStylePreference,
-  n64: n64AchievementStylePreference, ps2: ps2AchievementStylePreference, blades: bladesPagePreference,
+  ...raPreferences,
+  blades: bladesPagePreference,
 };
 
 function restrictNativeLibraryTabs(root: HTMLElement, appId: number, shouldHideTab: TabVisibility): () => void {
@@ -229,7 +214,7 @@ export function NativeLibraryProviderTab({ appId, shortcutTime, readSettings, su
   useSyncExternalStore(subscribeToRevision, () => revision.current);
   const settings = readSettings(appId);
   useSyncExternalStore(subscribeNativeGlobalStatsPreference, () =>
-    settings?.system === "steam" && readLibraryOption(settings.viewer, "metadata"));
+    !!settings && readLibraryOption(settings.viewer, settings.system === "steam" ? "metadata" : "summaries"));
   const [strip, setStrip] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     const root = anchor.current?.parentElement;
@@ -251,20 +236,7 @@ export function NativeLibraryProviderTab({ appId, shortcutTime, readSettings, su
     owner.addEventListener("resize", update);
     return () => { owner.removeEventListener("resize", update); delete root.dataset["acLibraryLayout"]; };
   }, [nativeAchievementLayout, base]);
-  const retro = base && isNativePs2AchievementPlatform(base) ? "ps2"
-    : base && isNativeWiiAchievementPlatform(base) ? "wii"
-    : base && ndsTheme.matches(base) ? "nds"
-    : base && pspTheme.matches(base) ? "psp"
-    : base && isNativeGenesisAchievementPlatform(base) ? "genesis"
-    : base && gbTheme.matches(base) ? "gb"
-    : base && isNativeNesAchievementPlatform(base) ? "nes"
-    : base && isNativePs1AchievementPlatform(base) ? "ps1"
-    : base && isNativeGameCubeAchievementPlatform(base) ? "gamecube"
-    : base && isNativeGbcAchievementPlatform(base) ? "gbc"
-    : base && isNativeGbaAchievementPlatform(base) ? "gba"
-    : base && isNativeSnesAchievementPlatform(base) ? "snes"
-    : base && isNativeDreamcastAchievementPlatform(base) ? "dreamcast"
-    : base && isNativeN64AchievementPlatform(base) ? "n64" : undefined;
+  const retro = readThemedRaPlatform(base);
   const platform = resolveGamePageStyle(settings?.system, retro, settings?.psnPlatform);
   const preference = pagePreferences[platform ?? "n64"];
   const enabled = useSyncExternalStore(preference.subscribeGamePage, preference.readGamePage);
@@ -332,9 +304,12 @@ export function NativeLibraryProviderTab({ appId, shortcutTime, readSettings, su
   const stockFeed = active?.stockFeed;
   const steamInfo = tab === "GameInfo" && settings?.system === "steam";
   const steamCommunity = settings?.system === "steam" && tab === "Community";
-  const content = steamCommunity ? <>
-    <MilestoneGate><SteamGameMilestones key={settings.viewer + ":" + appId} appId={appId} viewer={settings.viewer} /></MilestoneGate>
-    <SteamHuntersSummary key={appId} appId={appId} viewer={settings.viewer} />
+  const communityViewer = steamCommunity ? settings.viewer : undefined;
+  const readProgress = useMemo(() => communityViewer ? createSteamProgressReader(appId, communityViewer) : undefined,
+    [appId, communityViewer]);
+  const content = steamCommunity && readProgress ? <>
+    <MilestoneGate><SteamGameMilestones key={settings.viewer + ":" + appId} appId={appId} viewer={settings.viewer} readProgress={readProgress} /></MilestoneGate>
+    <SteamHuntersSummary key={appId} appId={appId} viewer={settings.viewer} readProgress={readProgress} />
   </>
     : tab === undefined ? undefined : readContent(appId, tab);
   const hasContent = content !== undefined;

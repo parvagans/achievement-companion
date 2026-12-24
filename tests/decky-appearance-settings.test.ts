@@ -1,3 +1,5 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { loadLocalComponent } from "./helpers/render-decky-component";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
@@ -106,7 +108,7 @@ test("native appearance dropdowns and toggles retain their primitives and guard 
   const modal = await readFile(new URL("../src/platform/decky/decky-plugin-settings-modal.tsx", import.meta.url), "utf8");
   assert.match(modal, /<DeckyModalTabs label=\{t\("qamPluginSettings"\)\}/u);
   assert.match(modal, /<DeckyAppearanceSettingsRow native=\{native\} hint=\{[^\n]+><ToggleField/);
-  assert.match(modal, /section === "theme" && <>\s*<ThemeDropdown[^>]* native \/>\s*<NativeAchievementLayoutDropdown value=\{settings\.nativeAchievementLayout\} \/>\s*\{viewer && <PanelSectionRow><SteamMetadataField viewer=\{viewer\} \/><\/PanelSectionRow>\}\s*\{viewer && <PanelSectionRow><SteamHuntersField viewer=\{viewer\} \/><\/PanelSectionRow>\}\s*\{viewer && <PanelSectionRow><SteamHuntersProfileField viewer=\{viewer\} \/><\/PanelSectionRow>\}\s*<StyleField label=\{t\("qamGamePageStyles"\)\} description=\{t\("settingsGameStylesHelp"\)\} preference=\{gamePageStyles\} \/>\s*<StyleField label=\{t\("qamAchievementStyles"\)\} description=\{t\("settingsAchievementStylesHelp"\)\} preference=\{achievementStyles\} \/>\s*<StyleField label=\{t\("qamMatchGamePage"\)\} description=\{t\("settingsMatchHelp"\)\} preference=\{matchGamePage\} \/>\s*<DeckyResetAppearanceButton compact native onReset=/u);
+  assert.match(modal, /section === "theme" && <>\s*<ThemeDropdown[^>]* native \/>\s*<NativeAchievementLayoutDropdown value=\{settings\.nativeAchievementLayout\} \/>\s*\{viewer && <PanelSectionRow><SteamMetadataField viewer=\{viewer\} \/><\/PanelSectionRow>\}\s*\{viewer && <PanelSectionRow><SteamHuntersField viewer=\{viewer\} \/><\/PanelSectionRow>\}\s*\{viewer && <PanelSectionRow><SteamHuntersProfileField viewer=\{viewer\} \/><\/PanelSectionRow>\}\s*\{viewer && <PresetLibraryFields viewer=\{viewer\} \/>\}\s*<StyleField label=\{t\("qamGamePageStyles"\)\} description=\{t\("settingsGameStylesHelp"\)\} preference=\{gamePageStyles\} \/>\s*<StyleField label=\{t\("qamAchievementStyles"\)\} description=\{t\("settingsAchievementStylesHelp"\)\} preference=\{achievementStyles\} \/>\s*<StyleField label=\{t\("qamMatchGamePage"\)\} description=\{t\("settingsMatchHelp"\)\} preference=\{matchGamePage\} \/>\s*<DeckyResetAppearanceButton compact native onReset=/u);
   assert.match(modal, /for \(const pref of \[gamePageStyles, achievementStyles, matchGamePage\]\) pref\.set\(true\)/u);
   assert.doesNotMatch(modal, /width: 124px|<select/);
   let guardCalls = 0;
@@ -273,4 +275,83 @@ test("responsive native appearance rows align controls and show full selected va
     if (report.width <= 300) assert.ok(report.rows[3].field.height > report.rows[4].field.height, "wrapped supporting text may increase row height");
   }
   assert.equal(getAppearanceSettingsRowStyle().display, "grid");
+});
+
+test("settings tabs keep whole labels and SteamHunters stays one selectable row across languages", {
+  skip: !process.env.AC_LAYOUT_BROWSER,
+}, async () => {
+  const { exports: tabs } = loadLocalComponent("src/platform/decky/decky-modal-scroll.tsx", {
+    "./decky-qam-design-icon": {}, "./decky-scroll-viewport": {},
+  });
+  const { exports: strip } = loadLocalComponent("src/platform/decky/ac-steam-hunters-strip.tsx", {
+    "./decky-modal-scroll": {}, "./decky-standard-modal": {}, "./decky-steam-gamepad-focus": {},
+  });
+  // Steam gives its last PanelSection a 24 px margin, including inside the toast wrapper.
+  let frame = "";
+  const { exports: modal } = loadLocalComponent("src/platform/decky/decky-standard-modal.tsx", {
+    "@decky/ui": { ConfirmModal: "section", showModal(element: { props: { children: unknown[] } }) {
+      // Read the style text directly. Server rendering escapes CSS selectors.
+      const content = element.props.children[0] as { props: { children: { props: { children: string } }[] } };
+      frame = content.props.children[0].props.children;
+    } },
+    "./steam-theme": {}, "./decky-compact-popup-state": {}, "./decky-steam-gamepad-focus": {},
+    "./decky-modal-close-scroll": {}, "./decky-popup-cancel": { registerDeckyPopupCancel() {} },
+    "./decky-viewport-diagnostics": { DeckyViewportReadout: () => null },
+  });
+  modal.openDeckyStandardModal({ title: "Settings", fitSteamContent: true, renderContent: () => null });
+  const cases: string[] = [];
+  for (const locale of ["en", "de", "es", "pl", "ru"] as const) {
+    const labels = (["presetGeneral", "qamTheme", "qamBadgeTab", "qamNotificationsTab", "qamLanguage", "qamUpdates", "qamDiagnosticsTab"] as const)
+      .map(key => t(key, undefined, locale));
+    for (const width of [540, 608, 722, 822, 1050]) {
+      const row = renderToStaticMarkup(createElement(strip.SteamHuntersStrip, {
+        game: [[t("shMedian100", undefined, locale), "261h 56m"], [t("shTimeLeft", undefined, locale), "≈ 216h"],
+          [t("shFastest100", undefined, locale), "3h 17m"], [t("shPlayersPerfected", undefined, locale), "12,564 / 75,925"]],
+        personal: [[t("points", undefined, locale), "909 / 9,846"]], sync: () => null,
+      }));
+      const nav = [labels, ["RetroAchievements", "Steam", "PlayStation", t("xboxNetworkProvider", undefined, locale), "Xenia", "RPCS3", "shadPS4"]]
+        .map(items => renderToStaticMarkup(createElement(tabs.DeckyModalTabs, {
+          label: "Settings", tabs: items.map(label => ({ id: label, label })), active: items[0], onFocusTab() {}, onSelect() {},
+        }))).join("");
+      cases.push(`<main data-case="${locale}/${width}" style="width:${width}px">${nav}${row}</main>`);
+    }
+  }
+  const output = resolve(".tmp/ac-settings-layout");
+  await mkdir(output, { recursive: true });
+  const file = resolve(output, "ac-layout.html");
+  await writeFile(file, `<!doctype html><meta charset="utf-8"><style>button{width:100%;font:16px Arial;box-sizing:border-box;border:0}</style>
+    <style>${frame}</style><div data-ac-modal-scroll="plugin-settings" style="height:180px;overflow:auto">
+      <div data-ac-scroll-content><div data-ac-steam-achievement-toast-settings>
+        <div style="height:300px;margin-bottom:24px">Preview completion toast</div>
+      </div></div>
+    </div>
+    ${cases.join("")}<pre id="result"></pre><script>
+    const failures=[];
+    const viewport = document.querySelector("[data-ac-modal-scroll]");
+    if (viewport.scrollHeight !== 300) failures.push("trailing space after final notification control");
+    for (const root of document.querySelectorAll("main")) {
+      const check=(ok,name)=>{if(!ok)failures.push(root.dataset.case+" "+name)};
+      for(const tabs of root.querySelectorAll("[data-ac-modal-tablist]")) {
+        check(tabs.scrollWidth<=tabs.clientWidth+1,"tab overflow");
+        if(root.clientWidth>=722) check(tabs.clientHeight<=46,"unnecessary second tab row");
+        for (const b of tabs.children) {
+          const r=document.createRange();r.selectNodeContents(b);
+          check(r.getClientRects().length===1 && b.scrollWidth<=b.clientWidth+1,"split tab "+b.innerText);
+        }
+      }
+      const buttons=root.querySelectorAll("[data-ac-hunters-strip]");
+      check(buttons.length===1,"one action");
+      const button=buttons[0]; button.classList.add("DialogButton");
+      const metrics=button.querySelector(".ac-hunters-metrics"), box=metrics.getBoundingClientRect();
+      const shown=[...metrics.children].filter(c=>c.getBoundingClientRect().top<box.bottom);
+      check(button.clientHeight<=44 && button.scrollWidth<=button.clientWidth+1,"single line");
+      check(shown.length>=2 && shown.every(c=>c.getBoundingClientRect().right<=box.right+1 && c.getBoundingClientRect().bottom<=box.bottom+1),"complete stats");
+    }
+    document.querySelector("#result").textContent=JSON.stringify(failures);
+    </script>`);
+  const result = spawnSync(process.env.AC_LAYOUT_BROWSER!, ["--headless", "--no-first-run", "--disable-gpu",
+    `--user-data-dir=${resolve(output, "ac-profile")}`, "--dump-dom", pathToFileURL(file).href],
+    { encoding: "utf8", timeout: 45000, maxBuffer: 4 * 1024 * 1024, windowsHide: true });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(/<pre id="result">([^<]+)<\/pre>/.exec(result.stdout)![1]!), []);
 });

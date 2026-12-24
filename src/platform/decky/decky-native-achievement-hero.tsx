@@ -92,7 +92,12 @@ export const NATIVE_ACHIEVEMENT_HERO_CSS = `
   overflow-wrap: anywhere; padding-inline-start: .65em; border-inline-start: 1px solid #b1dbff47;
 }
 .ac-native-hero-latest-label { display: block; color: #c9d9ee; font-size: .85em; }
-.ac-native-hero-latest time { color: #c9d9ee; font-size: .83em; }
+.ac-native-hero-latest-content > div { min-inline-size: 0; }
+.ac-native-hero-latest time {
+  --ac-unlock-space: normal;
+  max-inline-size: 100%;
+  color: #c9d9ee; font-size: .83em;
+}
 .ac-native-hero-latest img { flex: none; width: 2.4em; height: 2.4em; border-radius: .2em; object-fit: contain; }
 .ac-native-hero-latest-content { display: flex; align-items: center; gap: .45em; margin-top: .22em; }
 [data-ac-native-achievement-hero][data-layout="expanded"] { padding: .78em 1.08em .85em; }

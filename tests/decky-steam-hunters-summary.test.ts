@@ -27,6 +27,7 @@ async function profileSummary({ enabled = true, allowed = true, status = "succes
   let result: unknown;
   let runEffects = true;
   const { exports } = loadLocalComponent("src/platform/decky/decky-steam-hunters-summary.tsx", {
+    "./ac-steam-hunters-strip": {},
     "@decky/ui": {
       DialogButton: ({ onClick, children }: { onClick: () => void; children: string }) => {
         openSite = onClick;
@@ -119,6 +120,7 @@ test("the estimate belongs to game stats and only reads the current viewer's Ste
     Object.defineProperty(globalThis, key, { configurable: true, value });
   }
   const { exports } = loadLocalComponent("src/platform/decky/decky-steam-hunters-summary.tsx", {
+    "./ac-steam-hunters-strip": {},
     react: { ...React, useState: () => [{ appId: 620, achievementCount: 10, medianCompletionTime: 600, tags: [] }] },
     "./decky-steam-shortcut-metadata": { readDeckySteamShortcutViewer: () => active },
     "./decky-settings": { useDeckySettings: () => ({ steamHuntersPersonalDataEnabled: false }) },
@@ -144,4 +146,34 @@ test("the estimate belongs to game stats and only reads the current viewer's Ste
   active = viewer;
   enabled = false;
   assert.equal(render(), "");
+});
+
+test("a Community visit shares one Steam read across milestones and personal stats, scoped to the viewer", async () => {
+  const { createSteamProgressReader } = await import("../src/platform/decky/decky-steam-library-achievements");
+  const original = ["SteamClient", "friendStore"].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+  let current = viewer, calls = 0;
+  try {
+    Object.defineProperty(globalThis, "friendStore", { configurable: true, value: {
+      currentUserSteamID: { ConvertTo64BitString: () => current },
+    } });
+    Object.defineProperty(globalThis, "SteamClient", { configurable: true, value: {
+      Apps: { GetMyAchievementsForApp: async () => { calls++; return own; } },
+    } });
+    const read = createSteamProgressReader(620, viewer);
+    assert.deepEqual(await Promise.all([read(), read()]), [own, own]);
+    assert.equal(await read(), own);
+    assert.equal(calls, 1);
+    const pending = read();
+    current = "76561198000000001";
+    assert.equal(await pending, undefined);
+    assert.equal(await read(), undefined);
+    assert.equal(calls, 1);
+    assert.equal(await createSteamProgressReader(620, current)(), own);
+    assert.equal(calls, 2);
+  } finally {
+    for (const [key, descriptor] of original) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+  }
 });

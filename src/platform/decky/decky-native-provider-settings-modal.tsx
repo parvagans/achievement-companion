@@ -183,7 +183,7 @@ export function DeckyNativeProviderSettingsModalContent({
   const localEmulator = provider === "xenia" || provider === "rpcs3" || provider === "shadps4" ? provider : undefined;
   const showSettings = (providerTabs || advanced) && hasSeparateSettings;
   return <>
-    {providerTabs ? <DeckyModalTabs label={t("qamProvider")} active={provider} onSelect={setProvider}
+    {providerTabs ? <DeckyModalTabs label={t("qamProvider")} active={provider} onSelect={setProvider} onFocusTab={setProvider}
       tabs={options.filter(({ data }) => settingsProviders.includes(data)).map(({ data, label }) => ({ id: data, label }))} /> : null}
     <DeckyModalScroll key={providerTabs ? provider : undefined} kind="provider-settings">
       {!chooseProvider && orderedProviders !== undefined && orderedProviders.length > 1 && <DialogButton
@@ -253,6 +253,7 @@ export function openDeckyNativeProviderSettingsModal({
     title: t(launchChooser ? "qamChooseProvider" : "qamProviderSettings"),
     closeLabel: t("close"),
     viewportSafe: true,
+    wide: !launchChooser && (settingsProviders?.length ?? 0) >= 5,
     fitSteamContent: true,
     preserveCompactSession: true,
     onClose,

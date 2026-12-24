@@ -83,7 +83,27 @@ export function steamRows(result: SteamResponse, schema?: unknown, selected?: nu
 
 export function followingPage(value: unknown) {
   const page = value as { Total: number; Results: { User: string; ULID?: string }[] };
-  if (!Array.isArray(page?.Results) || !Number.isInteger(page.Total) || page.Total < 0) throw Error("Following unavailable");
-  const players = page.Results.filter(row => row?.User).map(row => ({ name: row.User, id: row.ULID || row.User }));
+  if (!Array.isArray(page?.Results) || !Number.isSafeInteger(page.Total) || page.Total < 0 || page.Total > 100000) throw Error("Following unavailable");
+  const players = page.Results.flatMap(row => {
+    if (typeof row?.User !== "string" || !row.User.trim()) return [];
+    const name = row.User.trim();
+    const id = typeof row.ULID === "string" && row.ULID.trim() ? row.ULID.trim() : name;
+    return [{ name, id }];
+  });
   return { players, count: page.Results.length, total: page.Total };
+}
+
+export async function loadFollowing(request: (offset: number) => Promise<unknown>, signal: AbortSignal) {
+  const players = new Map<string, ComparisonPlayer>();
+  let offset = 0;
+  for (;;) {
+    signal.throwIfAborted();
+    const page = followingPage(await request(offset));
+    const previous = players.size;
+    for (const player of page.players) players.set(player.id, player);
+    offset += page.count;
+    // Some upstream errors repeat the same page. Don't request it indefinitely.
+    if (!page.count || offset >= page.total || players.size === previous) break;
+  }
+  return [...players.values()];
 }

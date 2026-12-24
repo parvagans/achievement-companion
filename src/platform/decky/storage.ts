@@ -25,6 +25,56 @@ function getAvailableStorages(): readonly Storage[] {
   return storages;
 }
 
+/** A settings change is visible to subscribers only after every write succeeds. */
+export interface PreferenceChange {
+  key: string;
+  value: string;
+  cache?: () => void;
+  notify?: () => void;
+}
+
+export function commitPreferenceChanges(changes: readonly PreferenceChange[]): boolean {
+  const saved: { storage: Storage; key: string; previous: string | null }[] = [];
+  try {
+    for (const { key, value } of changes) {
+      const storage = getPreferredReadableStorage(key);
+      if (!storage) throw Error("Storage unavailable");
+      const previous = storage.getItem(key);
+      if (previous === value) continue;
+      storage.setItem(key, value);
+      saved.push({ storage, key, previous });
+    }
+  } catch {
+    // Restore exact originals, including absence. A default is not an override.
+    for (const { storage, key, previous } of saved.reverse()) {
+      try {
+        if (previous === null) storage.removeItem(key);
+        else storage.setItem(key, previous);
+      } catch { /* Continue restoring the other preferences if storage was revoked. */ }
+    }
+    return false;
+  }
+
+  for (const change of changes) change.cache?.();
+  for (const notify of new Set(changes.map(change => change.notify))) {
+    try { notify?.(); } catch { /* A detached view cannot undo persisted settings. */ }
+  }
+  return true;
+}
+
+/** Only enumerate keys on demand when previewing system-wide preferences. */
+export function deckyStorageKeysWithPrefix(prefix: string): string[] {
+  const keys = new Set<string>();
+  for (const storage of getAvailableStorages()) {
+    const count = storage.length;
+    for (let i = 0; i < count; i++) {
+      const key = storage.key(i);
+      if (key?.startsWith(prefix)) keys.add(key);
+    }
+  }
+  return [...keys];
+}
+
 export function readDeckyStorageText(storageKey: string): string | undefined {
   for (const storage of getAvailableStorages()) {
     try {

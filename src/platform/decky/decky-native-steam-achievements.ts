@@ -109,30 +109,9 @@ import { GogAchievementsStyle, GogOverlayStyleToggle, renderGogStyleToggle } fro
 import type { NativeAchievementHeroSteamDetails } from "./decky-native-achievement-hero";
 import { NATIVE_OVERLAY_ACHIEVEMENT_ANCHOR, readNativeOverlayAchievementLayout } from "./decky-native-achievement-hero-host";
 import {
-  NativePs2AchievementSummary, isNativePs2AchievementPlatform, ps2AchievementStylePreference, renderPs2StyleToggle,
-} from "./decky-native-ps2-achievements";
-import { NativeN64AchievementSummary, isNativeN64AchievementPlatform, n64AchievementStylePreference, renderN64StyleToggle } from "./decky-native-n64-achievements";
-import {
-  NativeSnesAchievementSummary, isNativeSnesAchievementPlatform, renderSnesStyleToggle, snesAchievementStylePreference,
-} from "./decky-native-snes-achievements";
-import {
-  NativePs1AchievementSummary, isNativePs1AchievementPlatform, ps1AchievementStylePreference, renderPs1StyleToggle,
-} from "./decky-native-ps1-achievements";
-import {
-  NativeGenesisAchievementSummary, isNativeGenesisAchievementPlatform, genesisAchievementStylePreference, renderGenesisStyleToggle,
-} from "./decky-native-genesis-achievements";
-import {
-  NativeDreamcastAchievementSummary, isNativeDreamcastAchievementPlatform, dreamcastAchievementStylePreference, renderDreamcastStyleToggle,
-} from "./decky-native-dreamcast-achievements";
-import { nativeHandheldThemes, gbTheme, ndsTheme, pspTheme } from "./decky-native-handheld-achievements";
-import {
-  wiiAchievementStylePreference, isNativeWiiAchievementPlatform, gameCubeAchievementStylePreference, gbaAchievementStylePreference, isNativeGameCubeAchievementPlatform,
-  gbcAchievementStylePreference, isNativeGbcAchievementPlatform,
-  isNativeGbaAchievementPlatform, nativeNintendoAchievementThemes,
-} from "./decky-native-nintendo-achievements";
-import {
-  NativeNesAchievementSummary, isNativeNesAchievementPlatform, nesAchievementStylePreference, renderNesStyleToggle,
-} from "./decky-native-nes-achievements";
+  raThemes, findNativeRaConsoleTheme, readThemedRaPlatform, readThemedRaToolbarPreference, subscribeThemedRaToolbarPreferences,
+} from "./ac-ra-themes";
+import { isNativePs2AchievementPlatform } from "./decky-native-ps2-achievements";
 import { renderXeniaBladesToggle, XeniaAchievementsStyle } from "./providers/xenia/achievements-style";
 import { createNativeMyAchievementsEnhancer, installNativeQueryYourStuffSummary, installNativeYourStuffAchievementActions, observeNativeQueryAchievementActions, type NativeAchievementPinTarget, type NativeAchievementRow } from "./decky-native-achievement-actions";
 import { isAchievementCompleteForPin } from "./decky-game-overview-recommendations";
@@ -490,67 +469,6 @@ const localTrophyProviders = {
 } as const;
 
 const localTrophyProviderOrder = ["xenia", "shadps4", "rpcs3", "gog"] as const;
-const nativeRaConsoleThemes = [
-  { matches: isNativePs1AchievementPlatform, Summary: NativePs1AchievementSummary, render: renderPs1StyleToggle },
-  { matches: isNativePs2AchievementPlatform, Summary: NativePs2AchievementSummary, render: renderPs2StyleToggle },
-  { matches: isNativeN64AchievementPlatform, Summary: NativeN64AchievementSummary, render: renderN64StyleToggle },
-  { matches: isNativeSnesAchievementPlatform, Summary: NativeSnesAchievementSummary, render: renderSnesStyleToggle },
-  { matches: isNativeNesAchievementPlatform, Summary: NativeNesAchievementSummary, render: renderNesStyleToggle },
-  { matches: isNativeGenesisAchievementPlatform, Summary: NativeGenesisAchievementSummary, render: renderGenesisStyleToggle },
-  { matches: isNativeDreamcastAchievementPlatform, Summary: NativeDreamcastAchievementSummary, render: renderDreamcastStyleToggle },
-  ...nativeNintendoAchievementThemes,
-  ...nativeHandheldThemes,
-];
-
-function findNativeRaConsoleTheme(projection: NativeRetroAchievementsProjection) {
-  return nativeRaConsoleThemes.find(({ matches }) => matches(projection));
-}
-
-const themedRaToolbarPreferences = {
-  n64: n64AchievementStylePreference,
-  wii: wiiAchievementStylePreference,
-  gamecube: gameCubeAchievementStylePreference,
-  gb: gbTheme.preference,
-  genesis: genesisAchievementStylePreference,
-  dreamcast: dreamcastAchievementStylePreference,
-  nds: ndsTheme.preference,
-  psp: pspTheme.preference,
-  gbc: gbcAchievementStylePreference,
-  gba: gbaAchievementStylePreference,
-  ps1: ps1AchievementStylePreference,
-  snes: snesAchievementStylePreference,
-  nes: nesAchievementStylePreference,
-  ps2: ps2AchievementStylePreference,
-};
-
-type ThemedRaPlatform = keyof typeof themedRaToolbarPreferences;
-
-function readThemedRaPlatform(projection: NativeRetroAchievementsProjection | undefined): ThemedRaPlatform | undefined {
-  if (projection === undefined) return undefined;
-  if (isNativeN64AchievementPlatform(projection)) return "n64";
-  if (isNativeWiiAchievementPlatform(projection)) return "wii";
-  if (isNativeGameCubeAchievementPlatform(projection)) return "gamecube";
-  if (gbTheme.matches(projection)) return "gb";
-  if (isNativeGenesisAchievementPlatform(projection)) return "genesis";
-  if (isNativeDreamcastAchievementPlatform(projection)) return "dreamcast";
-  if (ndsTheme.matches(projection)) return "nds";
-  if (pspTheme.matches(projection)) return "psp";
-  if (isNativeGbcAchievementPlatform(projection)) return "gbc";
-  if (isNativeGbaAchievementPlatform(projection)) return "gba";
-  if (isNativePs1AchievementPlatform(projection)) return "ps1";
-  if (isNativeSnesAchievementPlatform(projection)) return "snes";
-  if (isNativeNesAchievementPlatform(projection)) return "nes";
-  return isNativePs2AchievementPlatform(projection) ? "ps2" : undefined;
-}
-
-function readThemedRaToolbarPreference(theme: ThemedRaPlatform): boolean {
-  return themedRaToolbarPreferences[theme].read();
-}
-
-function subscribeThemedRaToolbarPreferences(listener: () => void): () => void {
-  const unsubscribe = Object.values(themedRaToolbarPreferences).map(preference => preference.subscribe(listener));
-  return () => { for (const stop of unsubscribe) stop(); };
-}
 
 type LocalTrophyProvider = keyof typeof localTrophyProviders;
 type VerifiedShortcutProvider = typeof localTrophyProviderOrder[number] | "xbox-network" | "psn";
@@ -948,10 +866,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     const available = forPins || hasNativeGlobalStats(modelForProjection(projection))
       || readSets(projection)?.some(set => hasNativeGlobalStats(set.model));
     if (!available) return null;
-    if (isNativeGenesisAchievementPlatform(projection)) return "retroachievements:1";
-    if (isNativeDreamcastAchievementPlatform(projection)) return "retroachievements:40";
-    const systemId = projection.platformId ?? nativeNintendoAchievementThemes.find(theme => theme.matches(projection))?.id
-      ?? nativeHandheldThemes.find(theme => theme.matches(projection))?.id;
+    const systemId = projection.platformId ?? findNativeRaConsoleTheme(projection)?.id;
     return "retroachievements:" + (systemId ?? projection.platformLabel ?? "other");
   }
 
@@ -1053,7 +968,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
               && readPsnTrophyStyle(readPsnBinding(appId, viewer)) === platform,
             render,
           })),
-          ...nativeRaConsoleThemes.map(({ matches, render }) => ({
+          ...raThemes.map(({ matches, render }) => ({
             appliesTo: (appId: number, viewer: string) => {
               const projection = readOwnRaProjection(appId, viewer);
               return projection !== undefined && matches(projection);
@@ -1527,7 +1442,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     const theme = findNativeRaConsoleTheme(projection);
     return theme === undefined ? null : createElement(theme.Summary, {
       projection, model: modelForProjection(projection), surface: "overlay", steamDetails, subsets: subsetResult?.sets,
-      ...readThemedRaPlatform(projection) !== undefined && { setsPending: subsetResult?.complete !== true },
+      ...theme !== undefined && { setsPending: subsetResult?.complete !== true },
     });
   }
 
@@ -1551,7 +1466,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     if (current === undefined || theme === undefined) return null;
     return createElement(theme.Summary, {
       projection: current, model: modelForProjection(current), subsets: subsetResult?.sets,
-      ...readThemedRaPlatform(current) !== undefined && { setsPending: subsetResult?.complete !== true },
+      ...theme !== undefined && { setsPending: subsetResult?.complete !== true },
       steamDetails: readNativeAchievementHeroSteamDetails(runtime, appId, shortcutTime),
     });
   }
@@ -3013,7 +2928,9 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       : local === undefined ? []
         : getNativeLocalActivityItems(local.queryBase ?? local.model, local.querySubsets ?? [], localTrophyProviders[source].adapter);
     const model = projection ? modelForProjection(projection) : local?.model;
-    const summary = model && shortcutSessionSummary(items, shortcutTime.lastSession(page.appId), model, source === "retroachievements");
+    const viewer = currentSteamViewer();
+    const summary = model && viewer && readLibraryOption(viewer, "summaries")
+      ? shortcutSessionSummary(items, shortcutTime.lastSession(page.appId), model, source === "retroachievements") : undefined;
     if (items.length === 0 && !summary) return undefined;
     return createElement(DeckyNativeRetroAchievementsActivity, {
       appId: page.appId, items, source, styles: activityStyles, summary,

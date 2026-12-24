@@ -280,3 +280,28 @@ test("Stats summaries center on D-pad focus without offering a false Select acti
   assert.deepEqual(calls, [{ block: "center", inline: "nearest" }, target, "back"]);
   assert.equal(DeckyQamStatsStop({ children: "legacy" }).type, Fragment);
 });
+
+test("late unlocks bridge missed weeks without replaying the latest streak notification", () => {
+  const state = emptyMilestones();
+  const day = 86400000;
+  for (const week of [0, 2]) {
+    applyMilestone(state, { ...base, id: "rare" + week, at: start + week * 7 * day, rate: 3 });
+  }
+  assert.equal(state.run, 1);
+  for (let i = 0; i < 5; i++) {
+    assert.deepEqual(applyMilestone(state, { ...base, id: "late" + i, at: start + 7 * day + i }), []);
+  }
+  assert.equal(state.run, 3);
+  assert.equal(state.record, 3);
+  assert.equal(state.weekly?.unlocks, 1);
+  assert.equal(state.week, milestoneWeek(start + 14 * day));
+  assert.equal(state.recent.filter(row => row.kind === "streak").length, 2);
+});
+
+test("bad timestamps cannot break a weekly bucket and invalid rates never reach saved history", () => {
+  const state = emptyMilestones();
+  applyMilestone(state, { ...base, at: Number.MAX_SAFE_INTEGER });
+  assert.equal(state.tracked, 0);
+  applyMilestone(state, { ...base, rate: -1, first: true });
+  assert.equal(state.recent[0]?.rate, undefined);
+});

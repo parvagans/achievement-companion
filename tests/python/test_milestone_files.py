@@ -31,3 +31,12 @@ class MilestoneFilesTests(unittest.TestCase):
       backup.write_text("{bad")
       self.assertFalse(run("restore", location=backup)["ok"])
       self.assertTrue(run("sync")["ok"])
+
+  def test_limit_counts_identical_snapshots_too(self):
+    with tempfile.TemporaryDirectory() as root:
+      home = Path(root).resolve()
+      viewer = "7" * 17
+      history = {"seen": []}
+      for device in range(17):
+        self.assertTrue(milestone_files(home, "publish", viewer, root, f"{device:032x}", history)["ok"])
+      self.assertFalse(milestone_files(home, "sync", viewer, root, "0" * 32, history)["ok"])

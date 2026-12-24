@@ -1,3 +1,4 @@
+import { steamMilestoneArt } from "./decky-steam-game-milestones";
 import type { NativeSteamAchievements } from "./decky-native-steam-achievement-types";
 import { recordMilestone, type MilestoneUnlock, type Milestone } from "./decky-milestones";
 
@@ -34,7 +35,7 @@ export function shortcutMilestones(viewer: () => string | undefined, game: (id: 
         if (session.seen.has(key)) continue;
         session.seen.add(key);
         const event = {
-          provider, appId, id, title: row.strName, game: game(appId), at: row.rtUnlocked * 1000, rate: row.flAchieved,
+          provider, appId, id, title: row.strName, art: steamMilestoneArt(row.strImage), game: game(appId), at: row.rtUnlocked * 1000, rate: row.flAchieved,
           first: model.nAchieved === 1 || (row === dated[0] && dated.length === model.nAchieved),
           completed: model.nTotal === model.nAchieved && earned.length === model.nTotal && row === dated.at(-1),
         };

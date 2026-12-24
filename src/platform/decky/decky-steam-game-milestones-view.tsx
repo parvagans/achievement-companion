@@ -4,13 +4,13 @@ import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
 import { emptyMilestones } from "./decky-milestones";
 import { steamGameMilestones } from "./decky-steam-game-milestones";
-import { useSteamLibraryAchievements } from "./decky-steam-library-achievements";
+import { useSteamLibraryAchievements, type ReadSteamProgress } from "./decky-steam-library-achievements";
 import { Mark, openMilestoneHistory } from "./decky-milestone-stats";
 import { nativeSteamText as t, formatNativeSteamPercent } from "./native-localization";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 
-export function SteamGameMilestones({ appId, viewer }: { appId: number; viewer: string }) {
-  const response = useSteamLibraryAchievements(appId, viewer);
+export function SteamGameMilestones({ appId, viewer, readProgress }: { appId: number; viewer: string; readProgress: ReadSteamProgress }) {
+  const response = useSteamLibraryAchievements(appId, viewer, readProgress);
   const summary = useMemo(() => steamGameMilestones(response), [response]);
   const origin = useRef<HTMLDivElement>(null);
   if (!summary) return null;

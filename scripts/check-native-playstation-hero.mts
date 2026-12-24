@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { rollup } from "rollup";
+import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createElement, useState } from "react";
 import * as React from "react";
@@ -60,7 +61,7 @@ let xboxNetworkCss = "";
 let steamCss = "";
 let gogCss = "";
 let nintendoCss = "";
-for (const locale of ["en", "pl", "de"] as const) {
+for (const locale of ["en", "pl", "de", "es", "ru"] as const) {
   const local = {
     ...localization,
     readNativeSteamLocale: () => locale,
@@ -166,6 +167,8 @@ for (const locale of ["en", "pl", "de"] as const) {
   });
   snesCss = snes.NATIVE_SNES_HERO_STYLE;
   const { exports: nintendo } = loadLocalComponent(source + "/decky-native-nintendo-achievements.tsx", {
+    "./assets/achievement-badge/wii.svg": asset("wii.svg"),
+    "./assets/achievement-badge/game-boy-color.svg": asset("game-boy-color.svg"),
     "./assets/achievement-badge/game-boy-advance.svg": asset("game-boy-advance.svg"),
     "./assets/achievement-badge/nintendo-gamecube.svg": asset("nintendo-gamecube.svg"),
     "./assets/unlocked-lock.svg": unlockIcon,
@@ -267,9 +270,31 @@ for (const locale of ["en", "pl", "de"] as const) {
   }
 }
 
-const browserSource = (file: string) => ts.transpileModule(readFileSync(resolve(source, file), "utf8"), {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-}).outputText.replace(/^export /gmu, "");
+// Bundle the actual browser dependencies so new imports cannot leave the fixture
+// with an unparseable script or silently replace Steam's scroll handling.
+const bundle = await rollup({
+  input: "ac-hero-check",
+  plugins: [{
+    name: "ac-hero-selector",
+    resolveId(id, importer) {
+      if (id === "ac-hero-check") return id;
+      if (id.startsWith("./")) return resolve(importer && importer !== "ac-hero-check" ? dirname(importer) : source, id + ".ts");
+      return null;
+    },
+    load(id) {
+      if (id === "ac-hero-check") return `
+        export { observeNativeAchievementHeroHost, readNativeOverlayAchievementLayout } from "./decky-native-achievement-hero-host";
+        export { observeNativeAchievementHeroLayout } from "./decky-native-achievement-hero-layout";
+        export { NATIVE_CONSOLE_ACHIEVEMENT_PAGE, attachNativeConsoleAchievementPage } from "./decky-native-console-achievement-backdrop";
+      `;
+      return ts.transpileModule(readFileSync(id, "utf8"), {
+        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+      }).outputText;
+    },
+  }],
+});
+const { output: [browserSource] } = await bundle.generate({ format: "iife", name: "acHero" });
+await bundle.close();
 const html = `<!doctype html><meta charset="utf-8"><style>
 body { background:#091529; color:white; font:16px/1.2 Arial,sans-serif; }
 article { overflow:auto; background:#0b1c36; margin:0 0 2em; }
@@ -312,9 +337,9 @@ ${setCss}
   </div></div>
   <div id="overlay-list" style="overflow-y:auto;max-height:30px"><div style="height:100px">Native rows</div></div>
 </div></div></div></div><pre id="result"></pre><script>
-${browserSource("decky-native-achievement-hero-host.ts")}
-${browserSource("decky-native-achievement-hero-layout.ts")}
-${browserSource("decky-native-console-achievement-backdrop.ts")}
+${browserSource.code}
+const { observeNativeAchievementHeroHost, readNativeOverlayAchievementLayout, observeNativeAchievementHeroLayout,
+  NATIVE_CONSOLE_ACHIEVEMENT_PAGE, attachNativeConsoleAchievementPage } = acHero;
 const failures = [], heights = [];
 for (const pane of document.querySelectorAll('[data-specimen]')) {
   const id = pane.dataset.specimen;
@@ -325,10 +350,21 @@ for (const pane of document.querySelectorAll('[data-specimen]')) {
   check(pane.querySelectorAll('h1:not(.ac-native-hero-title)').length === 1, 'keeps the original Steam node mounted');
   let modes = [];
   const stop = observeNativeAchievementHeroLayout(pane, mode => modes.push(mode));
-  check(modes.join() === pane.dataset.layoutExpected, 'uses expected measured layout');
+  // The first value is provisional while Steam mounts. Measure the actual
+  // pane via the same resize callback before checking mode transitions.
+  window.dispatchEvent(new Event('resize'));
+  check(modes.at(-1) === pane.dataset.layoutExpected && modes.length === new Set(modes).size, 'uses expected measured layout');
   check(pane.scrollWidth <= pane.clientWidth + 1, 'no horizontal overflow');
   const hero = anchor.querySelector('section');
   const heroBounds = hero.getBoundingClientRect();
+  const recent = hero.querySelector('.ac-native-hero-latest');
+  const recentDate = recent?.querySelector('time');
+  if (recentDate) {
+    const rect = recentDate.getBoundingClientRect(), card = recent.getBoundingClientRect();
+    check(rect.width > 0 && rect.left >= card.left && rect.right <= card.right + 0.5
+      && rect.bottom <= card.bottom + 0.5 && recentDate.scrollWidth <= recentDate.clientWidth + 1,
+      'latest unlock date and time stay inside the card');
+  }
   const toolbarBounds = pane.querySelector('nav').getBoundingClientRect();
   check(heroBounds.left === toolbarBounds.left && heroBounds.right === toolbarBounds.right,
     'hero edges match the inherited native toolbar gutter');
@@ -387,7 +423,7 @@ for (const pane of document.querySelectorAll('[data-specimen]')) {
     const stamp = hero.querySelector('.ac-native-achievement-unlock-time');
     check(hero.querySelector('[data-ac-xbox-network-symbol]')?.tagName.toLowerCase() === 'svg'
       && !hero.querySelector('[data-ac-xenia-blade-metal]'), 'Xbox Network keeps its system-agnostic identity');
-    check(score.children[1].textContent === '/ ' + new Intl.NumberFormat(locale).format(1000) + ' G'
+    check(score.querySelector('strong + span').textContent === '/ ' + new Intl.NumberFormat(locale).format(1000) + ' G'
       && bar.max === 49, 'localized Gamerscore is distinct from the achievement total');
     check(!hero.querySelector('[data-ac-hero-set-summary], .ac-native-hero-set-trigger'), 'Xbox Network does not invent sets');
     check((stamp !== null) === (bar.value > 0), 'Xbox Network presents the latest verified unlock in both layouts');
@@ -484,6 +520,7 @@ for (const pane of document.querySelectorAll('[data-specimen]')) {
   const row = pane.querySelector('.native-row');
   row.focus({preventScroll:true});
   pane.scrollTop = 90;
+  modes = [modes.at(-1)];
   pane.style.width = '1250px'; pane.style.height = '660px';
   window.dispatchEvent(new Event('resize'));
   check(modes.at(-1) === 'expanded' && modes.length === new Set(modes).size, 'one update per layout change');
@@ -536,7 +573,7 @@ for (const reduced of [false, true]) {
   const result = spawnSync(browser, ["--headless", "--disable-gpu", "--no-first-run",
     `--user-data-dir=${mkdtempSync(resolve(output, "profile-"))}`, ...(reduced ? ["--force-prefers-reduced-motion"] : []),
     "--dump-dom", "--window-size=1280,800", pathToFileURL(fixture).href],
-  { encoding: "utf8", timeout: 45000, maxBuffer: 8 * 1024 * 1024 });
+  { encoding: "utf8", timeout: 45000, maxBuffer: 16 * 1024 * 1024 });
   if (result.error) throw result.error;
   assert.equal(result.status, 0, result.stderr);
   const payload = result.stdout.match(/<pre id="result">(.*?)<\/pre>/su)?.[1];

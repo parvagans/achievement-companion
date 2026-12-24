@@ -19,6 +19,8 @@ const { exports: { NATIVE_ACHIEVEMENT_HERO_SET_CSS } } = loadLocalComponent(
 
 const { exports: { NATIVE_NINTENDO_HERO_STYLE } } = loadLocalComponent(
   "src/platform/decky/decky-native-nintendo-achievements.tsx", {
+    "./assets/achievement-badge/wii.svg": "wii.svg",
+    "./assets/achievement-badge/game-boy-color.svg": "game-boy-color.svg",
     "./assets/achievement-badge/game-boy-advance.svg": "game-boy-advance.svg",
     "./assets/achievement-badge/nintendo-gamecube.svg": "nintendo-gamecube.svg",
     "./assets/unlocked-lock.svg": "unlocked-lock.svg",
@@ -295,8 +297,10 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
     check(badgeBox.width === longBox.width && badgeBox.height === longBox.height, theme + ': symmetrical rarity bounds');
     check(longText.getBoundingClientRect().right <= longBox.right, theme + ': widest global percentage fits');
     check(getComputedStyle(longText).textAlign === 'end', theme + ': right aligned figures');
-    check(getComputedStyle(percentage).color === 'rgb(255, 226, 165)'
-      && getComputedStyle(commonBadge).color !== 'rgb(255, 226, 165)', theme + ': rare treatment only on the rare row');
+    const gold = ({ blades: 'rgb(255, 218, 120)', ps3: 'rgb(255, 223, 145)',
+      gba: 'rgb(255, 218, 124)', gamecube: 'rgb(255, 218, 124)' })[theme] ?? 'rgb(255, 226, 165)';
+    check(getComputedStyle(percentage).color === gold
+      && getComputedStyle(commonBadge).color !== gold, theme + ': rare treatment only on the rare row');
     check(percentage.textContent === '6,6%' && percentage.title === 'Fixture tooltip', theme + ': source percentage and tooltip');
     const hiddenBadge = hidden.querySelector('.native-global-section');
     check(hiddenBadge === null, theme + ': row without rates remains clear');
@@ -334,6 +338,7 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
   check(color(pinnedGroup) === 'rgb(35, 42, 51)', theme + ': native drag feedback');
   pinnedGroup.classList.remove('is-dragging');
   const before = [earned, locked, hidden].map(geometry);
+  const unfocused = [paint(earned), paint(locked)];
   earned.classList.add('gpfocus');
   locked.focus();
   markFocus(earned);
@@ -357,7 +362,7 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
   check((getComputedStyle(earned, '::before').maskImage !== 'none') === (theme === 'ps2'), theme + ': crystal mask isolation');
   if (theme === 'n64') {
     check(getComputedStyle(earned, '::before').clipPath.startsWith('polygon('), 'N64: original gold corner accents');
-    check(getComputedStyle(earned).boxShadow.includes('rgb(120, 165, 239)') &&
+    check(getComputedStyle(earned).boxShadow.includes('rgb(169, 212, 255)') &&
       getComputedStyle(earned).boxShadow.split('inset').length === 4, 'N64: original beveled focus edge');
   }
   if (theme === 'blades') {
@@ -367,11 +372,11 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
     check(!getComputedStyle(icon, '::before').maskImage.includes('xbox-network-controller.svg'),
       'Blades does not use the Xbox Network controller glyph');
   }
-  check((getComputedStyle(earned, '::before').backgroundColor === 'rgb(255, 106, 112)') === (theme === 'snes'), theme + ': power light isolation');
+  check((getComputedStyle(earned, '::before').backgroundColor === 'rgb(255, 103, 109)') === (theme === 'snes'), theme + ': power light isolation');
   check((getComputedStyle(earned, '::before').backgroundColor === 'rgb(255, 66, 69)') === (theme === 'nes'), theme + ': NES power light isolation');
-  check(getComputedStyle(earned, '::before').backgroundImage.startsWith('repeating-linear-gradient') === (theme === 'ps1'), theme + ': memory-card contacts isolation');
+  check(getComputedStyle(earned, '::before').backgroundImage.includes('rgb(255, 104, 104)') === (theme === 'ps1'), theme + ': memory-card contacts isolation');
   surfaces.add(paint(earned));
-  check(paint(earned) !== 'none' && paint(locked) === 'none', theme + ': controller wins over DOM focus');
+  check(paint(earned) !== 'none' && paint(earned) !== unfocused[0] && paint(locked) === unfocused[1], theme + ': controller wins over DOM focus');
   check(reflection(earned).animationName === 'none', theme + ': static focus reflection');
   check(reflection(earned).pointerEvents === 'none' && reflection(earned).zIndex === '-1', theme + ': reflection layer');
   check(getComputedStyle(earned).outlineStyle === 'none', theme + ': console edge replaces native row outline');
@@ -384,7 +389,7 @@ for (const theme of ['blades', 'ps1', 'ps2', 'ps3', 'ps4', 'ps5', 'n64', 'nes', 
     theme + ': focused frame has clearance at the bottom of the scroll area');
   earned.classList.remove('gpfocus');
   markFocus(locked);
-  check(paint(locked) !== 'none' && paint(earned) === 'none', theme + ': keyboard/pointer focus fallback');
+  check(paint(locked) !== 'none' && paint(locked) !== unfocused[1] && paint(earned) === unfocused[0], theme + ': keyboard/pointer focus fallback');
   check(pin.getAttribute('aria-pressed') === 'true' && getComputedStyle(locked.querySelector('img')).filter === 'grayscale(1)', theme + ': pin and locked art');
   const pinBox = pin.getBoundingClientRect();
   check(document.elementFromPoint(pinBox.x + 5, pinBox.y + 5) === pin, theme + ': pointer reaches pin');
@@ -410,10 +415,10 @@ page.dataset.acConsoleAchievementPage = 'xbox-network';
 const networkRowBounds = geometry(earned);
 earned.classList.add('gpfocus');
 earned.setAttribute('${NATIVE_CONSOLE_FOCUSED_ROW}', '');
-check(paint(earned) !== 'none' && getComputedStyle(earned).boxShadow === 'rgb(146, 234, 161) 0px 0px 0px 2px inset',
+check(paint(earned) !== 'none' && getComputedStyle(earned).boxShadow === 'rgb(167, 255, 174) 0px 0px 0px 2px inset, rgb(83, 237, 127) 5px 0px 0px 0px inset',
   'Xbox Network applies its own controller row edge');
 const networkScore = earned.querySelector('[data-ac-xbox-network-score-badge]');
-check(networkScore.textContent === '10 G' && getComputedStyle(networkScore).backgroundColor === 'rgb(28, 48, 35)',
+check(networkScore.textContent === '10 G' && getComputedStyle(networkScore).backgroundColor === 'rgb(11, 56, 35)',
   'Xbox Network Gamerscore remains a separate earned row badge');
 check(geometry(earned) === networkRowBounds, 'Xbox Network controller focus preserves row geometry');
 earned.classList.remove('gpfocus');
@@ -432,12 +437,12 @@ const toolbarSearch = page.querySelector('input[type="text"]');
 const [selectedOption, focusedOption] = document.querySelectorAll('#ported-options [role="option"]');
 for (const [theme, enabledSwitch, searchWell, portalFocus] of [
   ['n64', 'rgb(120, 201, 137)', 'rgb(25, 27, 29)', 'rgb(141, 186, 255)'],
-  ['gamecube', 'rgb(184, 162, 246)', 'rgb(32, 24, 48)', 'rgb(211, 186, 255)'],
-  ['gba', 'rgb(175, 225, 147)', 'rgb(27, 43, 44)', 'rgb(203, 236, 163)'],
-  ['ps1', 'rgb(168, 220, 202)', 'rgb(32, 43, 47)', 'rgb(171, 235, 218)'],
-  ['snes', 'rgb(203, 183, 237)', 'rgb(42, 37, 51)', 'rgb(221, 208, 255)'],
-  ['nes', 'rgb(236, 171, 157)', 'rgb(37, 34, 38)', 'rgb(255, 192, 181)'],
-  ['ps2', 'rgb(162, 185, 255)', 'rgb(12, 13, 25)', 'rgb(197, 203, 255)'],
+  ['gamecube', 'rgb(157, 246, 220)', 'rgb(16, 15, 38)', 'rgb(248, 239, 255)'],
+  ['gba', 'rgb(202, 255, 135)', 'rgb(27, 43, 44)', 'rgb(226, 255, 173)'],
+  ['ps1', 'rgb(149, 247, 187)', 'rgb(10, 18, 52)', 'rgb(255, 245, 165)'],
+  ['snes', 'rgb(223, 204, 255)', 'rgb(42, 37, 51)', 'rgb(255, 243, 189)'],
+  ['nes', 'rgb(255, 112, 96)', 'rgb(37, 34, 38)', 'rgb(255, 241, 217)'],
+  ['ps2', 'rgb(162, 232, 255)', 'rgb(12, 13, 25)', 'rgb(225, 251, 255)'],
 ]) {
   page.dataset.acConsoleAchievementPage = theme;
   toolbarToggle.setAttribute('aria-checked', 'true');
@@ -463,13 +468,13 @@ for (const [theme, enabledSwitch, searchWell, portalFocus] of [
   focusedOption.setAttribute('data-focused', 'true');
 }
 for (const [theme, expectedOutline, expectedFill] of [
-  ['ps3', 'rgb(210, 232, 255)', 'rgb(35, 59, 85)'],
-  ['ps4', 'rgb(168, 225, 255)', 'rgb(23, 78, 151)'],
-  ['ps5', 'rgb(216, 236, 255)', 'rgb(39, 59, 91)'],
-  ['xbox-network', 'rgb(160, 239, 171)', 'rgb(35, 55, 42)'],
-  ['blades', 'rgb(216, 245, 149)', 'rgb(52, 71, 46)'],
+  ['ps3', 'rgb(237, 252, 255)', 'rgb(21, 70, 116)'],
+  ['ps4', 'rgb(240, 251, 255)', 'rgb(0, 86, 185)'],
+  ['ps5', 'rgb(255, 255, 255)', 'rgb(32, 71, 129)'],
+  ['xbox-network', 'rgb(179, 255, 190)', 'rgb(9, 82, 48)'],
+  ['blades', 'rgb(212, 255, 112)', 'rgb(49, 87, 16)'],
   ['steam', 'rgb(166, 226, 252)', 'rgb(36, 61, 80)'],
-  ['gog', 'rgb(214, 188, 255)', 'rgb(58, 36, 91)'],
+  ['gog', 'rgb(243, 229, 255)', 'rgb(87, 49, 140)'],
 ]) {
   page.dataset.acConsoleAchievementPage = theme;
   for (const [layout, width] of [['compact', 540], ['expanded', 1050]]) {

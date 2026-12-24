@@ -3,7 +3,8 @@ import { MilestoneGate, openMilestoneHistory } from "./decky-milestone-stats";
 import { emptyMilestones } from "./decky-milestones";
 import { steamGameMilestones } from "./decky-steam-game-milestones";
 import { DialogButton, Focusable } from "@decky/ui";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { readLibraryOption, subscribeNativeGlobalStatsPreference } from "./decky-native-achievement-global-stats";
+import { useSyncExternalStore, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { callDeckyBackendMethod } from "./decky-backend-bridge";
 import { readDeckyProviderConfigs } from "./providers/provider-config-store";
 import { openDeckyStandardModal } from "./decky-standard-modal";
@@ -13,7 +14,7 @@ import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-f
 import { isAchievementPinned, pinAchievement, unpinAchievement } from "./decky-game-overview-preferences";
 import type { NativeAchievementPinTarget, NativeAchievementRow } from "./decky-native-achievement-actions";
 import type { NativeRetroAchievementsProjection } from "./decky-native-retroachievements-projection";
-import { compareRows, filters, followingPage, raRows, steamRows, type ComparisonFilter, type ComparisonPlayer, type ComparedRow } from "./decky-comparison-model";
+import { compareRows, filters, loadFollowing, raRows, steamRows, type ComparisonFilter, type ComparisonPlayer, type ComparedRow } from "./decky-comparison-model";
 import { nativeSteamText as t, formatNativeSteamPercent } from "./native-localization";
 
 type Result = ReturnType<typeof compareRows>;
@@ -54,22 +55,14 @@ function comparisonSource(scope: Scope) {
     if (result == null || !valid()) throw Error("Comparison unavailable");
     return result;
   }
-  async function friends() {
+  async function friends(signal: AbortSignal) {
     if (!valid()) throw Error("Session changed");
     if (!ra) return (steam.friendStore?.allFriends ?? [])
       .filter(f => f.steamid64 !== viewer && /^\d{17}$/.test(f.steamid64) && f.display_name)
       .map(f => ({ id: f.steamid64, name: f.display_name }));
-    const players: ComparisonPlayer[] = [];
-    let offset = 0;
-    for (;;) {
-      const page = followingPage(await request({ action: "following", offset }));
-      players.push(...page.players);
-      offset += page.count;
-      if (!page.count || offset >= page.total) break;
-    }
-    return players;
+    return loadFollowing(offset => request({ action: "following", offset }), signal);
   }
-  async function compare(player: ComparisonPlayer) {
+  async function compare(player: ComparisonPlayer, signal: AbortSignal) {
     if (!valid()) throw Error("Session changed");
     if (!ra) {
       const apps = steam.SteamClient!.Apps;
@@ -79,6 +72,7 @@ function comparisonSource(scope: Scope) {
     }
     const theirs = [];
     for (const set of sets) {
+      signal.throwIfAborted();
       const response = await request({ action: "game", game: set.raGameId, user: player.id });
       theirs.push(...raRows(set, response));
     }
@@ -204,22 +198,23 @@ function Compare({ source }: { source: Source }) {
   const [attempt, retry] = useState(0);
   const first = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    let current = true;
+    const controller = new AbortController();
+    const { signal } = controller;
     setError(false);
     if (!player && players) return;
     const load = async () => {
       if (player) {
-        const data = await source.compare(player);
-        if (current) setResult(data);
+        const data = await source.compare(player, signal);
+        if (!signal.aborted) setResult(data);
       } else {
-        const list = await source.friends();
-        if (!current) return;
+        const list = await source.friends(signal);
+        if (signal.aborted) return;
         setPlayers(list.sort((a, b) => a.name.localeCompare(b.name)));
         if (list.length === 1) setPlayer(list[0]);
       }
     };
-    void load().catch(() => { if (current) setError(true); });
-    return () => { current = false; };
+    void load().catch(() => { if (!signal.aborted) setError(true); });
+    return () => controller.abort();
   }, [player, players, attempt, source]);
   useEffect(() => {
     if ((!player && players) || error) return requestDeckySteamGamepadFocusAfterMount(first.current);
@@ -285,6 +280,8 @@ function GameMilestonesButton({ scope, style }: { scope: Scope; style: CSSProper
 export function FriendComparisonButton({ scope, banner }: { scope: Scope; banner?: (shown: boolean) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const opened = useRef(false);
+  const readEnabled = () => readLibraryOption(scope.viewer, "comparisons");
+  const enabled = useSyncExternalStore(subscribeNativeGlobalStatsPreference, readEnabled, readEnabled);
   useLayoutEffect(() => {
     if (!banner) return;
     banner(true);
@@ -311,11 +308,11 @@ export function FriendComparisonButton({ scope, banner }: { scope: Scope; banner
       height: banner ? "2.25rem" : "1.85rem", width: "auto", flex: "none", whiteSpace: "nowrap" };
   return <>
     <MilestoneGate><GameMilestonesButton scope={scope} style={style} /></MilestoneGate>
-    <DialogButton ref={ref} data-ac-compare={banner ? "banner" : "toolbar"} aria-label={t("cmpTitle")}
+    {enabled && <DialogButton ref={ref} data-ac-compare={banner ? "banner" : "toolbar"} aria-label={t("cmpTitle")}
       onClick={open} onOKActionDescription={t("cmpTitle")} style={style}>
     <svg width="1.15em" height="1.15em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
       <circle cx="9" cy="8" r="4" /><path d="M2 20v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 4a4 4 0 0 1 0 8m2 2c3 1 4 3 4 6" />
     </svg>{t(banner ? "cmpHeadToHead" : "cmpButton")}
-    </DialogButton>
+    </DialogButton>}
   </>;
 }

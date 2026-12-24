@@ -1,5 +1,5 @@
 import type { NativeSteamAchievements } from "./decky-native-steam-achievement-types";
-import { readDeckyStorageText, writeDeckyStorageTextPreservingExisting } from "./storage";
+import { deckyStorageKeysWithPrefix, readDeckyStorageText, writeDeckyStorageTextPreservingExisting } from "./storage";
 
 export const NATIVE_GLOBAL_STATS_DISABLED = "data-ac-native-global-stats-disabled";
 
@@ -12,15 +12,42 @@ function storageKey(viewer: string, system: string): string {
 
 export function readNativeGlobalStatsPreference(viewer: string, system: string): boolean {
   const key = storageKey(viewer, system);
-  return changedPreferences.get(key) ?? readDeckyStorageText(key) !== "off";
+  const changed = changedPreferences.get(key);
+  if (changed !== undefined) return changed;
+  const stored = readDeckyStorageText(key);
+  if (stored === "on" || stored === "off") return stored === "on";
+  return system === "*" || readNativeGlobalStatsPreference(viewer, "*");
 }
 
-export function writeNativeGlobalStatsPreference(viewer: string, system: string, enabled: boolean): void {
-  if (readNativeGlobalStatsPreference(viewer, system) === enabled) return;
-  const key = storageKey(viewer, system);
-  changedPreferences.set(key, enabled);
-  writeDeckyStorageTextPreservingExisting(key, enabled ? "on" : "off");
+export function globalStatsSnapshot(viewer: string): Record<string, boolean> {
+  const prefix = storageKey(viewer, "");
+  const systems = ["*", ...deckyStorageKeysWithPrefix(prefix).map(key => key.slice(prefix.length))];
+  return Object.fromEntries(systems.map(system => [system, readNativeGlobalStatsPreference(viewer, system)]));
+}
+
+function notifyPreferences() {
   listeners.forEach(listener => listener());
+}
+
+function preparePreference(key: string, enabled: boolean) {
+  return { key, value: enabled ? "on" : "off",
+    cache: () => { changedPreferences.set(key, enabled); }, notify: notifyPreferences };
+}
+
+function savePreference(change: ReturnType<typeof preparePreference>) {
+  if (!writeDeckyStorageTextPreservingExisting(change.key, change.value)) return false;
+  change.cache();
+  change.notify();
+  return true;
+}
+
+export function prepareGlobalStatsPreference(viewer: string, system: string, enabled: boolean) {
+  return preparePreference(storageKey(viewer, system), enabled);
+}
+
+export function writeNativeGlobalStatsPreference(viewer: string, system: string, enabled: boolean): boolean {
+  return readNativeGlobalStatsPreference(viewer, system) === enabled ||
+    savePreference(prepareGlobalStatsPreference(viewer, system, enabled));
 }
 
 export function subscribeNativeGlobalStatsPreference(listener: () => void): () => void {
@@ -43,12 +70,10 @@ export function readPinEditorPreference(viewer: string, system: string): boolean
 
 export function writePinEditorPreference(viewer: string, system: string, value: boolean): void {
   const key = "ac-native-pin-editor:" + viewer + ":" + system;
-  changedPreferences.set(key, value);
-  writeDeckyStorageTextPreservingExisting(key, value ? "on" : "off");
-  listeners.forEach(listener => listener());
+  savePreference(preparePreference(key, value));
 }
 
-const libraryDefaults = { metadata: true, steamHunters: true, steamHuntersProfile: true } as const;
+const libraryDefaults = { metadata: true, steamHunters: true, steamHuntersProfile: true, comparisons: true, summaries: true } as const;
 type LibraryOption = keyof typeof libraryDefaults | `hidden:${string}`;
 
 export function readLibraryOption(viewer: string, option: LibraryOption): boolean {
@@ -61,9 +86,10 @@ export function readLibraryOption(viewer: string, option: LibraryOption): boolea
   return Object.hasOwn(libraryDefaults, option) && libraryDefaults[option as keyof typeof libraryDefaults];
 }
 
-export function writeLibraryOption(viewer: string, option: LibraryOption, enabled: boolean): void {
-  const key = "ac-native-library:" + viewer + ":" + option;
-  changedPreferences.set(key, enabled);
-  writeDeckyStorageTextPreservingExisting(key, enabled ? "on" : "off");
-  listeners.forEach(listener => listener());
+export function prepareLibraryOption(viewer: string, option: LibraryOption, enabled: boolean) {
+  return preparePreference("ac-native-library:" + viewer + ":" + option, enabled);
+}
+
+export function writeLibraryOption(viewer: string, option: LibraryOption, enabled: boolean): boolean {
+  return savePreference(prepareLibraryOption(viewer, option, enabled));
 }

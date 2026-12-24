@@ -39,7 +39,7 @@ def _write(path: Path, viewer: str, history: dict) -> None:
                     sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
   if len(data) > MAX_BYTES:
     raise ValueError()
-  with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".ac-", delete=False) as stream:
+  with tempfile.NamedTemporaryFile(dir=path.parent, prefix="ac-tmp-", delete=False) as stream:
     tmp = Path(stream.name)
     try:
       stream.write(data)
@@ -84,11 +84,13 @@ def milestone_files(home: Path, action: str, viewer: str, location: str, device:
     states = []
     total = 0
     current = None
-    for candidate in sorted(path.glob(prefix + "*.json")):
+    files = 0
+    for candidate in path.glob(prefix + "*.json"):
       if not re.fullmatch(prefix + r"[0-9a-f]{32}\.json", candidate.name):
         continue
+      files += 1
       total += candidate.lstat().st_size
-      if total > 6_000_000 or len(states) >= 16:
+      if total > 6_000_000 or files > 16:
         return {"ok": False}
       state = _read(candidate, viewer)
       if candidate == own:

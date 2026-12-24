@@ -239,6 +239,7 @@ function createHandheldTheme(platform: Handheld, id: string, names: readonly str
 
   return {
     id,
+    platform,
     Summary,
     render: (renderToggle: RenderNativeAchievementToggle) => <StyleToggle renderToggle={renderToggle} />,
     preference,

@@ -4,17 +4,24 @@ function flag(storageKey: string, style: string) {
   const listeners = new Set<() => void>();
   let override: boolean | undefined;
   const read = () => override ?? readDeckyStorageText(storageKey) !== "steam";
+  const notify = () => listeners.forEach(listener => listener());
+  const prepare = (enabled: boolean) => ({
+    key: storageKey, value: enabled ? style : "steam",
+    cache: () => { override = enabled; }, notify,
+  });
   return {
-    read,
+    read, prepare,
     subscribe(listener: () => void): () => void {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    set(enabled: boolean): void {
-      if (read() === enabled) return;
-      override = enabled;
-      writeDeckyStorageTextPreservingExisting(storageKey, enabled ? style : "steam");
-      listeners.forEach(listener => listener());
+    set(enabled: boolean): boolean {
+      if (read() === enabled) return true;
+      const change = prepare(enabled);
+      if (!writeDeckyStorageTextPreservingExisting(change.key, change.value)) return false;
+      change.cache();
+      notify();
+      return true;
     },
   };
 }
