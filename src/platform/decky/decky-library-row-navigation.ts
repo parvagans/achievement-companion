@@ -14,11 +14,25 @@ function visible(element: HTMLElement) {
 // A shortcut's screenshots are a portal. Steam's focus tree places the
 // hidden placeholder and Notes before it, even when Media is above Notes.
 function adjacentRow(pane: HTMLElement, from: HTMLElement, down: boolean, tab: HTMLElement) {
-  if (!pane.querySelector("[data-ac-shortcut-media]:not([hidden])")) return;
+  const milestones = pane.querySelector<HTMLElement>("[data-ac-game-milestones]");
+  const banner = milestones && visible(milestones) ? milestones : undefined;
+  if (banner && from === tab) return banner;
+  if (from === banner && !down) return tab;
+  const media = pane.querySelector("[data-ac-shortcut-media]:not([hidden])");
+  if (!media && (!banner || (from !== banner && down))) return;
   const region = from.closest('[role="region"]');
   const controls = Array.from(pane.querySelectorAll<HTMLElement>(
     '[role="region"] :is([role="button"],[role="link"],button).Focusable',
   )).filter(visible);
+  if (banner) {
+    // Bridge only the boundary with the portal. Steam owns the carousel.
+    if (!media && from !== banner) {
+      if (!controls.includes(from)) return;
+      const top = from.getBoundingClientRect().top;
+      return controls.some(node => node.getBoundingClientRect().bottom <= top + 1) ? undefined : banner;
+    }
+    controls.push(banner);
+  }
   if (!controls.includes(from) && from !== tab) return;
   const current = from.getBoundingClientRect();
   const candidates = controls.map(element => ({ element, rect: element.getBoundingClientRect() }))
@@ -100,12 +114,21 @@ export function connectLibraryRows(root: HTMLElement, pane: HTMLElement, section
       }
       if (!target && from !== tab) target = down ? from : tab;
     } else {
-      const first = pane.querySelector<HTMLElement>('[data-ac-game-milestones], [data-achievement-companion-native-community-mode][data-achievement-companion-selected="true"]');
+      const first = pane.querySelector<HTMLElement>('[data-ac-hunters-strip], [data-achievement-companion-native-community-mode][data-achievement-companion-selected="true"]');
       if (first && from === tab && down) target = first;
       if (first && !down && from === first) target = tab;
+      // The Steam Community grid lives in a separate focus tree. Bridge only
+      // its top edge so navigation inside the masonry grid remains native.
+      if (first?.hasAttribute("data-ac-hunters-strip") && !down && from !== first) {
+        const cell = from.closest('[role="gridcell"]');
+        const grid = cell?.closest('[role="grid"]');
+        if (grid && cell && cell.getBoundingClientRect().top <= grid.getBoundingClientRect().top + 1) target = first;
+      }
     }
     if (!target || !visible(target) || !moveLibraryFocus(event, target)) return;
-    if (target === tab) pane.scrollTop = 0;
+    if (target === tab || target.hasAttribute("data-ac-hunters-strip") || target.hasAttribute("data-ac-game-milestones")) {
+      pane.scrollTop = 0;
+    }
     event.preventDefault();
     event.stopPropagation();
   };

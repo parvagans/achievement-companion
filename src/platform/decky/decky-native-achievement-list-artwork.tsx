@@ -60,7 +60,7 @@ export function readNativeAchievementArtworkUnlocked(image: HTMLImageElement): b
 const providerRowId = /^(ra|rpcs3|shadps4|xenia|psn|xbox-network|gog):.+$/u;
 const inlineIcon = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/u;
 
-function providerAchievementIcon(rowId: string, icon: string): string | undefined {
+export function providerAchievementIcon(rowId: string, icon: string): string | undefined {
   const provider = providerRowId.exec(rowId)?.[1];
   if (provider === undefined) return undefined;
   if (icon === NATIVE_HIDDEN_ACHIEVEMENT_ICON || inlineIcon.test(icon)) return icon;

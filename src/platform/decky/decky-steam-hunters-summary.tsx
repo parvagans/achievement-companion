@@ -80,23 +80,18 @@ function useSteamMinutesLeft(app: SteamHuntersApp | undefined, viewer: string) {
 interface SummaryProps {
   appId: number;
   viewer: string;
-  compact?: boolean;
   readProgress?: ReadSteamProgress | undefined;
 }
 
-export function SteamHuntersSummary({ appId, viewer, readProgress, compact }: SummaryProps) {
+export function SteamHuntersSummary({ appId, viewer, readProgress }: SummaryProps) {
   const game = useSummaryPreference(viewer, "steamHunters");
   const personal = useSummaryPreference(viewer, "steamHuntersProfile");
   const { steamHuntersPersonalDataEnabled } = useDeckySettings();
   const app = useSteamHuntersApp(game ? appId : undefined);
   const remaining = useSteamMinutesLeft(app, viewer);
   const gameRows = steamHuntersRows(app, true, undefined, remaining);
-  const render = (rows: PersonalStats) => compact
-    ? <SteamHuntersStrip game={gameRows} personal={rows} sync={close => <SyncPrompt close={close} />} />
-    : <>
-      <SummaryRow title="SteamHunters" rows={gameRows} />
-      {rows === null ? <SyncPrompt /> : <SummaryRow title={t("libraryHuntersPersonal")} rows={rows} />}
-    </>;
+  const render = (rows: PersonalStats) =>
+    <SteamHuntersStrip game={gameRows} personal={rows} sync={close => <SyncPrompt close={close} />} />;
   return personal && steamHuntersPersonalDataEnabled
     ? <PersonalGameRow key={viewer + ":" + appId} viewer={viewer} appId={appId} readProgress={readProgress} render={render} />
     : render([]);
@@ -128,7 +123,7 @@ function PersonalGameRow({ viewer, appId, readProgress, render }: SummaryProps &
   return render(rows);
 }
 
-function SyncPrompt({ close }: { close?: () => void }) {
+function SyncPrompt({ close }: { close: () => void }) {
   const site = "steamhunters.com";
   const [before, after] = t("libraryHuntersSync", {
     site, profile: t("libraryHuntersPersonal"), settings: t("qamPluginSettings"), theme: t("qamTheme"),
@@ -148,21 +143,6 @@ function SyncPrompt({ close }: { close?: () => void }) {
         background: #e4f7ff; color: #102437;
       }
     `}</style>
-    {before}<DialogButton onClick={() => { close?.(); Navigation.NavigateToExternalWeb(`https://${site}/`); }}>{site}</DialogButton>{after}
-  </div>;
-}
-
-function SummaryRow({ title, rows }: { title: string; rows: [string, string][] }) {
-  if (!rows.length) return null;
-  return <div data-ac-steamhunters-summary="" style={{
-    display: "flex", flexWrap: "wrap", alignItems: "center", gap: "5px 12px", flexShrink: 0,
-    padding: "8px 12px", margin: "6px 0", borderRadius: 4, borderLeft: "3px solid #66c0f4",
-    background: "linear-gradient(105deg, #19374b, #142433)", fontSize: 14, lineHeight: 1.3,
-    fontVariantNumeric: "tabular-nums", color: "#b9d1e2",
-  }}>
-    <strong style={{ color: "#83d1ff" }}>{title}</strong>
-    {rows.map(([label, value]) => <span key={label} style={{ flex: "1 0 auto", whiteSpace: "nowrap" }}>
-      {label} <strong style={{ color: "#fff", marginLeft: 4 }}>{value}</strong>
-    </span>)}
+    {before}<DialogButton onClick={() => { close(); Navigation.NavigateToExternalWeb(`https://${site}/`); }}>{site}</DialogButton>{after}
   </div>;
 }

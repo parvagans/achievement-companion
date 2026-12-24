@@ -1,7 +1,20 @@
+import { isTrophyGrade, type TrophyGrade } from "@core/trophy";
+import type { NativeSteamAchievements } from "./decky-native-steam-achievement-types";
 import type { MilestoneState } from "./decky-milestones";
 import type { SteamAchievementUnlock } from "./decky-steam-achievement-toast-events";
 
-type GameRow = Pick<SteamAchievementUnlock, "id" | "title" | "unlockedAt" | "globalRate" | "art">;
+// Details come from the active game only. They are never added to synced history.
+interface GameDetails {
+  description?: string;
+  grade?: TrophyGrade;
+  gamerscore?: number;
+  unlocksToDate?: number;
+  elapsedMs?: number;
+}
+export type GameMilestoneEntry = MilestoneState["recent"][number] & GameDetails;
+type GameRow = Pick<SteamAchievementUnlock, "id" | "title" | "unlockedAt" | "globalRate" | "art"> & {
+  details: GameDetails;
+};
 
 export function steamMilestoneArt(value: unknown): string | undefined {
   if (typeof value !== "string" || value.length > 1024) return;
@@ -38,10 +51,53 @@ export function steamCompletedGameIcons(response: unknown): string[] | undefined
 // to the device's live milestone counter or dispatches a notification.
 export function steamGameMilestones(response: unknown, provider = "steam") {
   const rows = readRows(response);
-  if (!rows) return;
+  if (rows) return summarize(rows, provider, true);
+}
+
+// Use the same verified rows as the rail. A partial set must never look like
+// a finished game, and repeated achievement IDs in different sets are valid.
+export function shortcutGameMilestones(provider: string, models: readonly NativeSteamAchievements[],
+  complete: boolean, icon: (id: string, image: string) => string | undefined) {
+  const rows: MilestoneRow[] = [];
+  for (const model of models) {
+    const earned = [...model.vecHighlight, ...model.vecAchievedHidden];
+    if (earned.length !== model.nAchieved || earned.length + model.vecUnachieved.length !== model.nTotal
+      || earned.some(row => !row.bAchieved) || model.vecUnachieved.some(row => row.bAchieved)) return;
+    const seen = new Set<string>();
+    for (const row of [...earned, ...model.vecUnachieved]) {
+      if (!row.strID || seen.has(row.strID)) return;
+      seen.add(row.strID);
+      rows.push(row);
+    }
+  }
+  return summarize(rows, provider, complete, icon);
+}
+
+type MilestoneRow = Partial<Record<"strID" | "strName" | "bAchieved" | "rtUnlocked" | "flAchieved" | "strImage"
+  | "strDescription" | "trophyGrade" | "xeniaScore" | "xboxNetworkScore", unknown>>;
+
+function unlockDetails(row: MilestoneRow): GameDetails {
+  const details: GameDetails = {};
+  if (isTrophyGrade(row.trophyGrade)) details.grade = row.trophyGrade;
+  let description = row.strDescription;
+  const score = row.xeniaScore ?? row.xboxNetworkScore;
+  if (score && typeof score === "object" && "gamerscore" in score &&
+      typeof score.gamerscore === "number" && Number.isSafeInteger(score.gamerscore) && score.gamerscore >= 0) {
+    details.gamerscore = score.gamerscore;
+    if ("description" in score) description = score.description;
+  }
+  if (typeof description === "string" && description.trim() && description.trim() !== row.strName) {
+    details.description = description.trim();
+  }
+  return details;
+}
+
+function summarize(rows: readonly MilestoneRow[], provider: string, complete: boolean,
+  icon?: (id: string, image: string) => string | undefined) {
   const earned: GameRow[] = [];
   let undated = false;
-  for (const { strID, strName, bAchieved, rtUnlocked, flAchieved, strImage } of rows) {
+  for (const row of rows) {
+    const { strID, strName, bAchieved, rtUnlocked, flAchieved, strImage } = row;
     if (!bAchieved) continue;
     if (typeof rtUnlocked !== "number" || !Number.isSafeInteger(rtUnlocked) || rtUnlocked <= 0 || rtUnlocked > 0xffffffff
       || typeof strName !== "string" || !strName.trim()) {
@@ -49,12 +105,22 @@ export function steamGameMilestones(response: unknown, provider = "steam") {
       continue;
     }
     const globalRate = typeof flAchieved === "number" && flAchieved > 0 && flAchieved <= 100 ? flAchieved : undefined;
-    earned.push({ id: String(strID), title: strName, art: steamMilestoneArt(strImage), unlockedAt: rtUnlocked * 1000, globalRate });
+    const art = icon && typeof strImage === "string" ? icon(String(strID), strImage) : steamMilestoneArt(strImage);
+    earned.push({ id: String(strID), title: strName, art, unlockedAt: rtUnlocked * 1000, globalRate, details: unlockDetails(row) });
   }
   earned.sort((a, b) => a.unlockedAt - b.unlockedAt);
-  const recent: MilestoneState["recent"] = [];
+  // A batch can share one timestamp. Report the progress at that time,
+  // never a fabricated order within the batch or a partial set.
+  if (complete && !undated) {
+    let count = 0;
+    for (const row of earned) {
+      while (earned[count]?.unlockedAt === row.unlockedAt) count++;
+      row.details.unlocksToDate = count;
+    }
+  }
+  const recent: GameMilestoneEntry[] = [];
   function add(row: GameRow, kind: MilestoneState["recent"][number]["kind"]) {
-    recent.push({ kind, count: 1, completed: kind === "streak", title: row.title, art: row.art, at: row.unlockedAt, rate: row.globalRate, provider, game: "" });
+    recent.push({ ...row.details, kind, count: 1, completed: kind === "streak", title: row.title, art: row.art, at: row.unlockedAt, rate: row.globalRate, provider, game: "" });
   }
   const first = !undated ? earned[0] : undefined;
   if (first) add(first, "first");
@@ -62,6 +128,10 @@ export function steamGameMilestones(response: unknown, provider = "steam") {
   rare.sort((a, b) => a.globalRate! - b.globalRate!);
   for (const row of rare) add(row, row.globalRate! < 1 ? "ultra" : "rare");
   const last = earned.at(-1);
-  if (last && earned.length === rows.length) add(last, "streak");
-  if (recent.length) return { first, rarest: rare[0], recent };
+  const completed = complete && earned.length === rows.length ? last : undefined;
+  if (completed) {
+    if (first && completed.unlockedAt > first.unlockedAt) completed.details.elapsedMs = completed.unlockedAt - first.unlockedAt;
+    add(completed, "streak");
+  }
+  if (recent.length) return { first, rarest: rare[0], completed, recent, provider };
 }

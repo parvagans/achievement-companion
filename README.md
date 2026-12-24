@@ -26,7 +26,7 @@ Compare progress with friends on Steam and RetroAchievements. Get custom unlock 
 ## What's new in 0.53.0
 
 - **Compare achievements** in the Library or in game. Choose **Only them** to see what a friend has unlocked that you haven't.
-- **Keep a weekly streak** by earning five achievements, unlocking one with a global rate below 10%, or finishing a game’s achievement list. Open **Your milestones** in Quick Access to see your progress.
+- **Keep a weekly streak** by earning five achievements, unlocking one with a global rate below 10%, or finishing a game’s achievement list. Open **Your milestones** in Quick Access for your streak or **Your Stuff → Milestones** on a game page for that game’s history.
 - **Plan your next 100%** with SteamHunters completion estimates and see what you earned after playing a non-Steam shortcut.
 - **Choose a preset** in **Plugin Settings → General**. Preview Minimal, Standard or Enthusiast before applying it, or keep your current setup.
 

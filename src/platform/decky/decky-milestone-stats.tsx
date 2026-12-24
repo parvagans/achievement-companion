@@ -2,19 +2,21 @@ import { Focusable } from "@decky/ui";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 import type { DeckyCompactUpNextFocusTargetProps } from "./decky-compact-up-next-card";
-import { steamMilestoneArt } from "./decky-steam-game-milestones";
+import { steamMilestoneArt, type GameMilestoneEntry } from "./decky-steam-game-milestones";
 import { useLayoutEffect, useState, useRef, useSyncExternalStore } from "react";
 import { milestoneEnabled, currentStreak, milestoneRevision, milestoneWeek, readMilestones, subscribeMilestones,
   type MilestoneKind, type MilestoneState } from "./decky-milestones";
 import { milestonePaths, milestoneColors, milestoneTitle } from "./decky-milestone-labels";
 import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
-import { nativeSteamText as t, readNativeSteamLocale } from "./native-localization";
+import { nativeSteamText as t, nativeSteamTrophyGrade, readNativeSteamLocale } from "./native-localization";
 import { openDeckyStandardModal } from "./decky-standard-modal";
 import { DeckyModalScroll } from "./decky-modal-scroll";
 
-export function Mark({ kind, art, size = 34 }: { kind: MilestoneKind; art?: string | undefined; size?: number }) {
+export function Mark({ kind, art, size = 34, game = false }: { game?: boolean; kind: MilestoneKind; art?: string | undefined; size?: number }) {
   const [failed, setFailed] = useState<string>();
-  const source = steamMilestoneArt(art);
+  // Game summaries already validate each provider's live artwork. Saved and
+  // imported history always goes through the narrower persisted-art allowlist.
+  const source = game ? art : steamMilestoneArt(art);
   if (source && source !== failed) return <img alt="" src={source} width={size} height={size}
     style={{ flexShrink: 0, borderRadius: 4, objectFit: "cover" }} onError={() => setFailed(source)} />;
   return <svg width={size} height={size} viewBox="0 0 24 24" fill={milestoneColors[kind]} aria-hidden style={{ flexShrink: 0 }}>
@@ -58,6 +60,53 @@ export function MilestoneCard({ state }: { state: MilestoneState }) {
   </div>;
 }
 
+function MilestoneDetail({ row, game }: { row: GameMilestoneEntry; game: boolean }) {
+  const locale = readNativeSteamLocale();
+  const trophy = ["psn", "rpcs3", "shadps4"].includes(row.provider);
+  const rare = row.kind === "rare" || row.kind === "ultra";
+  // Steam's card can count only the base game, while its history also
+  // includes DLC. A historical count doesn't imply a fixed set size.
+  const progress = game && row.unlocksToDate;
+  const rate = row.rate && row.rate > 0 && row.rate <= 100 ? row.rate : undefined;
+  const facts: string[] = [];
+  if (game && row.grade) facts.push(nativeSteamTrophyGrade(row.grade));
+  if (game && row.gamerscore !== undefined) facts.push(row.gamerscore.toLocaleString(locale) + " G");
+  if (progress) facts.push(t("mileProgressAt", { count: progress.toLocaleString(locale) }));
+  if (rate !== undefined) {
+    const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 3 });
+    facts.push(t("milePlayerRate", { rate: rate < .001 ? "<" + percent.format(.00001) : percent.format(rate / 100) }));
+  }
+  let reason: string | undefined;
+  if (row.completed) {
+    const minutes = game && row.elapsedMs ? Math.floor(row.elapsedMs / 60000) : 0;
+    const time = [
+      minutes >= 1440 && t("durationDays", { count: Math.floor(minutes / 1440) }),
+      minutes % 1440 >= 60 && t("durationHours", { count: Math.floor(minutes / 60) % 24 }),
+      minutes < 1440 && minutes % 60 > 0 && t("durationMinutes", { count: minutes % 60 }),
+    ].filter(Boolean).join(" ");
+    reason = time ? t("mileFinishTime", { time }) : t("mileFinalHelp");
+  } else if (row.kind === "streak") reason = t(rate && rate < 10 ? "mileStreakRare" : "mileStreakFive");
+  else if (row.kind === "personal") reason = t("milePersonalReason");
+  else if (rare && !rate) reason = t(row.kind === "ultra" ? "mileUltraHelp" : "mileRareHelp");
+  else if (row.kind === "first" && (!progress || !row.description)) reason = t("mileFirstReason");
+
+  return <div style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere", lineHeight: 1.35 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "2px 12px" }}>
+      <b style={{ color: milestoneColors[row.kind] }}>{milestoneTitle(row, undefined, trophy)}</b>
+      <time style={{ color: "#b1cee3", fontSize: 13 }}>{new Date(row.at).toLocaleString(locale,
+        { dateStyle: "medium", timeStyle: "short" })}</time>
+    </div>
+    <div style={{ fontSize: 17, fontWeight: 700, marginTop: 2 }}>{row.title}</div>
+    {!game && <div style={{ color: "#b1cee3" }}>{row.game || row.provider}</div>}
+    {game && row.description && <div style={{ marginTop: 3 }}>{row.description}</div>}
+    {reason && <div style={{ marginTop: 3 }}>{reason}</div>}
+    {facts.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 7 }}>
+      {facts.map(fact => <span key={fact} style={{ borderRadius: 4, padding: "2px 7px", fontSize: 13,
+        background: "#ffffff15", color: "#d8efff", fontVariantNumeric: "tabular-nums" }}>{fact}</span>)}
+    </div>}
+  </div>;
+}
+
 export function MilestoneHistory({ state, game = false }: { state: MilestoneState; game?: boolean }) {
   const first = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => requestDeckySteamGamepadFocusAfterMount(first.current), []);
@@ -77,15 +126,10 @@ export function MilestoneHistory({ state, game = false }: { state: MilestoneStat
     {!game && rows.length > 0 && <h3>{t("mileRecent")}</h3>}
     {rows.map((row, i) => <Focusable key={i} ref={game && !i ? first : undefined} preferredFocus={game && !i}
       tabIndex={0} role="group" noFocusRing data-ac-mile-row="" {...{ focusable: true }}
-      style={{ display: "flex", alignItems: "center", gap: 10, padding: 10, marginBottom: 8,
+      style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: 12, marginBottom: 8,
         background: "linear-gradient(110deg,#133852,#112739)", fontSize: 14 }}>
-      <Mark kind={row.kind} art={row.art} size={44} />
-      <div style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
-        <b style={{ color: milestoneColors[row.kind] }}>{milestoneTitle(row, row.rate, ["psn", "rpcs3", "shadps4"].includes(row.provider))}</b>
-        <div>{row.title}</div>
-        <div style={{ color: "#b1cee3" }}>{!game && (row.game || row.provider) + " · "}
-          {new Date(row.at).toLocaleString(readNativeSteamLocale(), { dateStyle: "medium", timeStyle: "short" })}</div>
-      </div>
+      <Mark kind={row.kind} art={row.art} size={52} game={game} />
+      <MilestoneDetail row={row} game={game} />
     </Focusable>)}
   </DeckyModalScroll>;
 }
