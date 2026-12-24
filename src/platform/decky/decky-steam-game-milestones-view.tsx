@@ -59,7 +59,7 @@ export function GameMilestones({ appId, viewer, pane, response, readShortcut, re
     {summary.first && <span><Mark game kind="first" art={summary.first.art} size={40} />
       <span>{t(trophies ? "mileFirstTrophy" : "mileFirst")}<b>{summary.first.title}</b></span></span>}
     {summary.rarest && <span><Mark game kind="rare" art={summary.rarest.art} size={40} />
-      <span style={{ color: "#ffda85" }}>{t("activityRarest")} · {formatNativeSteamPercent(summary.rarest.globalRate! / 100)}
+      <span style={{ color: "#ffda85" }}>{t(summary.rarest.details.rarest ? "activityRarest" : "mileRare")} · {formatNativeSteamPercent(summary.rarest.globalRate! / 100)}
         <b>{summary.rarest.title}</b></span></span>}
     {summary.completed && <span data-ac-completed=""><span>{t("milestoneCompleted")}
       <b>{new Date(summary.completed.unlockedAt).toLocaleDateString(readNativeSteamLocale(), { dateStyle: "short" })}</b>

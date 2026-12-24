@@ -304,7 +304,6 @@ export const english = {
   mileDone: "This week is complete. Come back next Monday!",
   mileRecent: "Recent milestones",
   mileScope: "All providers share one history on this device. These switches control celebrations. Steam and emulator toasts follow their own settings.",
-  mileProgressAt: "Unlocked by then · {count}",
   milePlayerRate: "Earned by {rate} of players",
   mileFinishTime: "From first unlock to 100% · {time}",
   mileFinalHelp: "This unlock brought the game to 100%.",

@@ -202,7 +202,7 @@ test("the Steam game page builds a read-only timeline from earned rows only", ()
   assert.equal(steamGameMilestones({ result: 2, data: { rgAchievements: rows } }), undefined);
 });
 
-test("milestones report progress by timestamp, including ties, without guessing missing dates", () => {
+test("milestones identify tied rarest unlocks only with complete dates and rates", () => {
   const earned = (id: string, time: number) => ({
     strID: id, strName: id, strDescription: "Complete " + id, bAchieved: true, rtUnlocked: time, flAchieved: 4,
   });
@@ -210,13 +210,15 @@ test("milestones report progress by timestamp, including ties, without guessing 
   const rows = [earned("a", 100), earned("b", 100), earned("c", 3750)];
   const entries = result(...rows)?.recent;
   assert.equal(entries?.[0]?.description, "Complete a");
-  assert.deepEqual(entries?.map(row => row.unlocksToDate), [2, 2, 2, 3, 3]);
+  assert.deepEqual(entries?.map(row => !!row.rarest), [false, true, true, true, false]);
   assert.equal(entries?.at(-1)?.elapsedMs, 3650000);
   assert.equal(entries?.at(-2)?.elapsedMs, undefined);
   const uncertain = result(...rows, earned("unknown", 0));
-  assert.ok(uncertain?.recent.every(row => !row.unlocksToDate && !row.elapsedMs));
+  assert.ok(uncertain?.recent.every(row => !row.rarest && !row.elapsedMs));
   assert.equal(uncertain?.completed, undefined);
-  assert.equal(result(...rows, { ...earned("secret", 0), bAchieved: false })?.recent[0]?.unlocksToDate, 2);
+  assert.ok(result(...rows, { ...earned("unknown", 300), flAchieved: 0 })?.recent.every(row => !row.rarest));
+  const distinct = result(...rows, { ...earned("winner", 300), flAchieved: 0.8 });
+  assert.deepEqual(distinct?.recent.filter(row => row.rarest).map(row => row.title), ["winner"]);
 });
 
 test("game milestone details preserve each platform’s reward and skip incomplete progress", () => {
@@ -228,7 +230,7 @@ test("game milestone details preserve each platform’s reward and skip incomple
   for (const record of [entry("xenia", { xeniaScore: score }), entry("xbox-network", { xboxNetworkScore: score })]) {
     assert.equal(record?.description, score.description);
     assert.equal(record?.gamerscore, 15);
-    assert.equal(record?.unlocksToDate, undefined);
+    assert.equal(record?.rarest, undefined);
   }
   for (const provider of ["rpcs3", "shadps4", "psn"]) {
     assert.equal(entry(provider, { trophyGrade: "silver" })?.grade, "silver");
@@ -247,6 +249,7 @@ test("Your Stuff uses earned rows from every shortcut provider without guessing 
     assert.equal(summary?.completed?.unlockedAt, 180000);
     assert.deepEqual(summary?.recent.map(r => [r.provider, r.art]), Array(3).fill([provider, "approved"]));
     assert.equal(shortcutGameMilestones(provider, [full], false, icon)?.completed, undefined);
+    assert.ok(shortcutGameMilestones(provider, [full], false, icon)?.recent.every(row => !row.rarest));
     const partial = { ...full, nAchieved: 1, vecAchievedHidden: [], vecUnachieved: [{ ...hidden, bAchieved: false }] };
     assert.deepEqual(shortcutGameMilestones(provider, [partial], true, icon)?.recent.map(r => r.kind), ["first"]);
     assert.equal(shortcutGameMilestones(provider, [{ ...full, nTotal: 3 }], true, icon), undefined);
