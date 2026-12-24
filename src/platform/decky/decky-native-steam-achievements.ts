@@ -3028,7 +3028,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     if (projection?.detailSnapshot === undefined) return undefined;
     communityPrimitives ??= findSteamCommunitySectionPrimitives();
     return createElement(DeckyRetroAchievementsCommunityResource, {
-      key: projection.raGameId, snapshot: projection.detailSnapshot,
+      key: projection.raGameId, projection, viewer: currentSteamViewer(), snapshot: projection.detailSnapshot,
       primitives: communityPrimitives ?? fallbackCommunitySections,
       ...(projection.achievementsAvailableSince === undefined ? {} : { achievementsAvailableSince: projection.achievementsAvailableSince }),
     });

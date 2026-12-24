@@ -132,6 +132,7 @@ export interface RetroAchievementsSubsetRelationshipIndexStore {
 }
 
 export interface RetroAchievementsProviderRuntime extends AchievementProvider<RetroAchievementsProviderConfig> {
+  loadGameTimings(config: RetroAchievementsProviderConfig, gameId: string): Promise<GameCommunityStats | undefined>;
   loadCommunityStats(config: RetroAchievementsProviderConfig, snapshot: GameDetailSnapshot): Promise<GameCommunityStats | undefined>;
   getSubsetDiscoveryStatus(consoleId: string): RetroAchievementsSubsetDiscoveryStatus | undefined;
   resumeSubsetDiscovery(config: RetroAchievementsProviderConfig, consoleId: string): Promise<RetroAchievementsSubsetRelationshipIndexState>;
@@ -1071,6 +1072,14 @@ export function createRetroAchievementsProvider(
       return refreshSubsetRelationshipIndex(config, consoleId, await readSubsetRelationshipIndex(consoleId));
     },
     loadCommunityStats: loadGameCommunityStats,
+    async loadGameTimings(config, gameId) {
+      // My Achievements only needs the public progression sample. The transport
+      // shares it with Community without requesting the leaderboard or distribution.
+      const progression = await client.loadGameProgression?.(config, gameId);
+      return normalizeRetroAchievementsGameCommunityStats({
+        progression, distribution: undefined, totalAchievementCount: undefined, totalPlayers: undefined,
+      });
+    },
     getSubsetDiscoveryStatus(consoleId) {
       const state = subsetRelationshipIndexCache.get(consoleId);
       return state === undefined ? undefined : discoveryStatus(state);

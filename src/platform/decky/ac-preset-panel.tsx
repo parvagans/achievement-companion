@@ -16,7 +16,7 @@ const descriptions = { minimal: "presetMinimalHelp", standard: "presetStandardHe
   restore: "presetUndoHelp" } as const;
 const labels: Record<typeof fields[number], NativeSteamMessage> = {
   badge: "qamBadgeTab", pages: "qamGamePageStyles", styles: "qamAchievementStyles", rates: "showGlobalStats",
-  metadata: "librarySteamMetadata", steamHunters: "librarySteamHunters", steamHuntersProfile: "libraryHuntersPersonal",
+  metadata: "librarySteamMetadata", raGameStats: "libraryRaStats", steamHunters: "librarySteamHunters", steamHuntersProfile: "libraryHuntersPersonal",
   comparisons: "cmpTitle", summaries: "activitySession", milestones: "milestones", backdrop: "steamToastBackdrop",
 };
 const group: CSSProperties = { display: "flex", gap: 8, minWidth: 0 };

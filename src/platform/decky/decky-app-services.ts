@@ -2277,6 +2277,14 @@ function describeDeckyRecentAchievementTimestampSources(
 }
 
 /** Optional Community work starts only when its section is entered. Core rows remain frozen. */
+export async function loadDeckyRaGameTimings(gameId: string) {
+  const revision = getDeckyAccountRevision("retroachievements");
+  const config = await loadDeckyProviderConfig("retroachievements");
+  if (!config || !("username" in config) || revision !== getDeckyAccountRevision("retroachievements")) return;
+  const stats = await retroAchievementsProvider.loadGameTimings(config, gameId);
+  if (revision === getDeckyAccountRevision("retroachievements")) return stats;
+}
+
 export async function loadDeckyRetroAchievementsCommunityDetail(
   snapshot: GameDetailSnapshot,
 ): Promise<ResourceState<GameDetailSnapshot>> {

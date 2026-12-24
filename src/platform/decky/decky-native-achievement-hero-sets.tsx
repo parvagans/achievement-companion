@@ -6,6 +6,11 @@ import { formatNativeSteamNumber, formatNativeSteamPercent, nativeSteamText as t
 
 export const NATIVE_ACHIEVEMENT_HERO_SET_CSS = `
 .ac-native-hero-sets { max-width: 100%; }
+.ac-native-hero-metrics > [data-ac-achievement-sets] { flex: 1 0 100%; min-width: 0; }
+[data-ac-achievement-sets] .ac-native-hero-set-trigger > span:first-child {
+  flex: 1; min-width: 0; justify-content: space-between; overflow-wrap: anywhere;
+}
+[data-ac-achievement-sets] .ac-native-hero-sets-count { margin-inline-start: auto; }
 .ac-native-hero-sets[data-expanded] {
   flex-basis: 100%; border-top: 1px solid #cce5ff32; padding-top: .3em;
 }
@@ -87,7 +92,7 @@ export function NativeAchievementHeroSets({ sets, pane, readAward, kind = "troph
   };
   const labels = new Map<string, number>();
   for (const { name } of sets) labels.set(name, (labels.get(name) ?? 0) + 1);
-  return <div className="ac-native-hero-sets" data-expanded={expanded ? "" : undefined}>
+  return <div className="ac-native-hero-sets" data-ac-achievement-sets={isTrophy ? undefined : ""} data-expanded={expanded ? "" : undefined}>
     <Focusable role="button" className="ac-native-hero-set-trigger" tabIndex={0} noFocusRing aria-expanded={expanded}
       aria-controls={expanded ? listId : undefined} onActivate={toggle} onClick={toggle}
       onOKActionDescription={t(disclosureLabel)}>

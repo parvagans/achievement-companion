@@ -73,7 +73,7 @@ export function writePinEditorPreference(viewer: string, system: string, value: 
   savePreference(preparePreference(key, value));
 }
 
-const libraryDefaults = { metadata: true, steamHunters: true, steamHuntersProfile: true, comparisons: true, summaries: true } as const;
+const libraryDefaults = { metadata: true, raGameStats: true, steamHunters: true, steamHuntersProfile: true, comparisons: true, summaries: true } as const;
 type LibraryOption = keyof typeof libraryDefaults | `hidden:${string}`;
 
 export function readLibraryOption(viewer: string, option: LibraryOption): boolean {

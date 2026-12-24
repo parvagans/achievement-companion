@@ -10,7 +10,8 @@ const strip = loadLocalComponent("src/platform/decky/ac-steam-hunters-strip.tsx"
 }).exports;
 
 const MY_ROUTE = "/library/app/:appid/achievements/my";
-const initialProjection = { raGameId: "31" };
+const raSummary = loadLocalComponent("src/platform/decky/ac-ra-game-summary.tsx", { "./ac-steam-hunters-strip": strip, "./decky-app-services": {} }).exports;
+const initialProjection = { raGameId: "31", mode: "both", achievements: [{ isUnlocked: true, points: 5, metrics: [] }] };
 
 function fixture({ install = true, allowRouteDiscovery = true, overlay = false, withSubsets = false, consoleStats = false, hiddenControl = false,
   consoleProvider, showToolbarStats = true, globalStatsStorage = new Map<string, string>(), steamSpoilers, localizedStatsLabel,
@@ -28,7 +29,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
     const [owner, gameId] = key.split(":");
     return owner === accountId ? ids.map(achievementId => ({ accountId, gameId, achievementId, providerId })) : [];
   });
-  let sets = withSubsets ? ["32", "33"].map(raGameId => ({ projection: { raGameId } })) : [];
+  let sets = withSubsets ? ["32", "33"].map(raGameId => ({ projection: { ...initialProjection, raGameId } })) : [];
   let projection: typeof initialProjection | undefined = initialProjection;
   let account = "first";
   let accountRevision = 0;
@@ -252,6 +253,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
     } },
   }).exports;
   const { exports } = loadLocalComponent("src/platform/decky/decky-native-ra-achievement-pinning.tsx", {
+    "./ac-ra-game-summary": raSummary,
     ...(steamSpoilers === true ? { react: { ...React, useState: () => [steamSpoilerVisibility,
       (update: (previous: typeof steamSpoilerVisibility) => typeof steamSpoilerVisibility) => {
         steamSpoilerVisibility = update(steamSpoilerVisibility);
@@ -508,6 +510,7 @@ test("the updated Steam client can find its private overlay layout through Decky
   try {
     let patched: unknown;
     const { exports } = loadLocalComponent("src/platform/decky/decky-native-ra-achievement-pinning.tsx", {
+      "./ac-ra-game-summary": raSummary,
       "@decky/ui": { findModuleExport: () => undefined, beforePatch: (candidate: unknown, key: string) => {
         assert.equal(key, "render");
         patched = candidate;
@@ -673,6 +676,7 @@ for (const raToolbar of ["n64", "gamecube", "wii", "gb", "psp", "nds", "genesis"
       const f = fixture({ overlay, consoleStats: true, withSubsets: true, raToolbar });
       f.render();
       assert.match(f.markup(), /data-ac-ra-achievement-toolbar="[^"]*" data-fixture-native-wrap="wrap"/u);
+      assert.equal(f.markup().match(/data-ac-ra-strip=/gu)?.length, 1);
       assert.match(f.markup(), /data-ac-ra-achievement-switches=/u);
       assert.match(f.markup(), /data-ac-ra-achievement-filters="[^"]*".*<button role="combobox">All Achievements/u);
       assert.match(f.markup(), new RegExp(`role="option" data-ac-ra-achievement-filter-option="${raToolbar}"`, "u"));
@@ -693,6 +697,7 @@ for (const raToolbar of ["n64", "gamecube", "wii", "gb", "psp", "nds", "genesis"
       assert.match(f.markup(), /ShowGlobalStats<\/span><button role="switch" aria-checked="false"/u);
       f.setRaStyle(false);
       f.render();
+      assert.equal(f.markup().match(/data-ac-ra-strip=/gu)?.length, 1);
       assert.deepEqual(f.readNativeSetSelection(), { id: "locked", groupid: 32 });
       assert.match(f.markup(), /data-ac-ra-achievement-search=/u);
       assert.doesNotMatch(f.markup(), /data-fixture-native-wrap/u);

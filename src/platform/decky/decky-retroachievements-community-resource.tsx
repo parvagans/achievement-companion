@@ -1,3 +1,5 @@
+import { RaGameSummary } from "./ac-ra-game-summary";
+import type { NativeRetroAchievementsProjection } from "./decky-native-retroachievements-projection";
 import { nativeSteamText as t, readNativeSteamLocale } from "./native-localization";
 import { useEffect, useMemo, useReducer, useState } from "react";
 import { Focusable } from "@decky/ui";
@@ -9,9 +11,10 @@ import { buildNativeRetroAchievementsCommunityModels } from "./decky-native-retr
 import { getDeckyRetroAchievementsDataCoordinator } from "./providers/retroachievements/backend-transport";
 import { raCommunityRequests, readRaCommunityPresentation } from "./retroachievements-community-state";
 
-export function DeckyRetroAchievementsCommunityResource({ snapshot, primitives, achievementsAvailableSince }: {
+export function DeckyRetroAchievementsCommunityResource({ projection, viewer, snapshot, primitives, achievementsAvailableSince }: {
+  readonly viewer: string | undefined;
+  readonly projection?: NativeRetroAchievementsProjection;
   readonly snapshot: GameDetailSnapshot;
-
   readonly primitives: NativeSteamCommunitySectionPrimitives;
   readonly achievementsAvailableSince?: string;
 }): JSX.Element {
@@ -31,10 +34,11 @@ export function DeckyRetroAchievementsCommunityResource({ snapshot, primitives, 
   const models = buildNativeRetroAchievementsCommunityModels({ stats,
     ...(achievementsAvailableSince !== undefined ? { achievementsAvailableSince } : {}),
   });
-  if (models !== undefined) return <>{warning ? <Focusable role="status">{t("communityRefreshFailed")}</Focusable> : null}<DeckyNativeRetroAchievementsCommunity models={models} primitives={primitives} /></>;
+  const summary = projection && viewer && <RaGameSummary viewer={viewer} base={projection} community timings={stats} />;
+  if (models !== undefined) return <>{summary}{warning ? <Focusable role="status">{t("communityRefreshFailed")}</Focusable> : null}<DeckyNativeRetroAchievementsCommunity models={models} primitives={primitives} /></>;
   const { Section, Body } = primitives;
-  return <Section label="RetroAchievements" availableOffline showRule><Body>
+  return <>{summary}<Section label="RetroAchievements" availableOffline showRule><Body>
     <Focusable role="status">{loading ? t("communityLoading") : (readNativeSteamLocale() === "en" ? state.error?.userMessage : undefined) ?? t("communityUnavailable")}</Focusable>
     {!loading ? <Focusable role="button" onActivate={() => setAttempt((value) => value + 1)}>{t("communityRetry")}</Focusable> : null}
-  </Body></Section>;
+  </Body></Section></>;
 }
