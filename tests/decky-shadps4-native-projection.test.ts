@@ -270,6 +270,7 @@ test("PS4 preserves the launch-once reason only for verified initialization fail
   const { exports } = loadLocalComponent("src/platform/decky/providers/shadps4/library.ts", {
     "@decky/ui": { Navigation: {} },
     "react": {
+      createElement,
       useCallback: (callback: () => unknown) => callback,
       useSyncExternalStore: (_subscribe: unknown, read: () => unknown) => read(),
       useMemo: (resolve: () => unknown) => resolve(),
@@ -277,13 +278,16 @@ test("PS4 preserves the launch-once reason only for verified initialization fail
     "./native-projection": { loadDeckyShadPs4NativeProjection },
     "../../decky-steam-gamepad-focus": {},
   });
-  for (const reason of ["bad-media", "needs-initialization"]) {
-    response = { status: "unavailable", reason };
+  for (const reason of ["bad-media", "needs-initialization", "ready"]) {
+    response = reason === "ready" ? matched([platinum]) : { status: "unavailable", reason };
     exports.loadDeckyShadPs4LibraryProjection({ appId, viewer, identity: reason, isCurrent: () => true },
-      () => assert.fail("PS4 setup status published trophies"));
+      () => assert.equal(reason, "ready"));
     await new Promise(resolve => setImmediate(resolve));
     const badge = exports.useDeckyShadPs4LibraryBadge(String(appId));
-    assert.equal(badge.ready, false);
+    const status = renderToStaticMarkup(exports.renderShadPs4SetupNotice(appId));
+    assert.equal(status.includes('role="status"'), reason === "needs-initialization");
+    assert.equal(renderToStaticMarkup(exports.renderShadPs4SetupNotice(appId + 1)), "");
+    assert.equal(badge.ready, reason === "ready");
     assert.equal(badge.notice, reason === "needs-initialization" ? "Launch once in shadPS4 to initialize trophies." : undefined);
   }
 });

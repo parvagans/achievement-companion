@@ -101,8 +101,12 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
     (appId: number) => opticalShortcutCurrent && appId === 88,
     (appId: number) => appId === 99 ? { appId, viewer, title: "PlayStation game" } : undefined,
     (appId: number) => appId === 100 ? { appId, viewer, title: "Xbox game" } : undefined,
+    appId => appId === 111 ? createElement("div", { role: "status" }, "Launch once in shadPS4") : undefined,
   );
   assert.ok(patch);
+  assert.match(render(111), /Play.*Manage.*role="status".*Launch once in shadPS4/u);
+  assert.doesNotMatch(render(111), /Steam trophy/u);
+  assert.doesNotMatch(render(77), /Launch once in shadPS4/u);
   assert.match(render(77), /Play.*aria-label="Achievements".*Steam trophy.*Configure Controller.*Manage/u);
   assert.doesNotMatch(render(77), /data-ac-play-bar-trophy/u, "the available Steam icon takes priority over the fallback trophy");
   assert.doesNotMatch(render(620), /Steam trophy|Disc Match/u);

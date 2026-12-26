@@ -1,6 +1,6 @@
 import { nativeSteamText as t, readNativeSteamLocale } from "../../native-localization";
 import { Navigation } from "@decky/ui";
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { createElement, useCallback, useMemo, useSyncExternalStore } from "react";
 import type { DeckyGamePageAchievementBadgePresentation } from "../../decky-game-page-achievement-badge-presentation";
 import { buildDeckyNativeSteamAchievementsRoute } from "../../decky-game-page-achievement-route";
 import { requestDeckySteamGamepadFocusAfterMount } from "../../decky-steam-gamepad-focus";
@@ -139,6 +139,25 @@ export function resolveDeckyShadPs4LibraryBadgePresentation(
     countLabel: `${nAchieved} / ${nTotal}`,
     progress: nAchieved / nTotal,
   };
+}
+
+function ShadPs4SetupNotice({ appId }: { appId: number }) {
+  const badge = useDeckyShadPs4LibraryBadge(String(appId));
+  if (!badge?.notice) return null;
+  return createElement("div", {
+    "data-ac-shadps4-setup": appId, role: "status",
+    style: {
+      position: "absolute", bottom: "100%", right: 0, maxWidth: "48vw", margin: "0 2.8vw 8px",
+      boxShadow: "0 2px 6px #0006",
+      padding: "8px 12px", borderRadius: 5, borderLeft: "3px solid #68cfff",
+      background: "#142a43", color: "#f1f7ff", fontSize: 14, lineHeight: 1.3,
+      pointerEvents: "none", overflowWrap: "anywhere",
+    },
+  }, createElement("style", null, "div:has(> [data-ac-shadps4-setup]) { position: relative; }"), badge.notice);
+}
+
+export function renderShadPs4SetupNotice(appId: number) {
+  return createElement(ShadPs4SetupNotice, { appId, key: "ac-shadps4-setup-" + appId });
 }
 
 export function useDeckyShadPs4LibraryBadge(appId: string) {

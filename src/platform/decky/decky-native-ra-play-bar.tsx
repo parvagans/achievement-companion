@@ -107,6 +107,7 @@ export function installNativeRaPlayBarAchievementAction(
   canMatchDisc?: (appId: number) => boolean,
   readPsnMatch?: (appId: number) => PsnShortcut | undefined,
   readXboxMatch?: (appId: number) => XboxNetworkShortcut | undefined,
+  renderSetupNotice?: (appId: number) => ReactNode,
 ): Patch | undefined {
   if (!isNativeRaPlayBarRenderer(playBar)) return undefined;
   const modern = isModernNativeRaPlayBarRenderer(playBar);
@@ -259,7 +260,11 @@ export function installNativeRaPlayBarAchievementAction(
     const showAchievements = detailsMatch && isEligible(appId) && !hasAchievementControl(rendered);
     const showDiscMatch = detailsMatch && canMatchDisc?.(appId) === true;
     const showXboxMatch = detailsMatch && readXboxMatch?.(appId) !== undefined;
-    if (!showAchievements && !showDiscMatch && !showPsnMatch && !showXboxMatch) return rendered;
+    if (!showAchievements && !showDiscMatch && !showPsnMatch && !showXboxMatch) {
+      // Keep Play, controller configuration and Manage in their native focus tree.
+      const notice = renderSetupNotice?.(appId);
+      return notice ? <>{rendered}{notice}</> : rendered;
+    }
     const NativeButton = rendered.type as NativeButtonComponent;
 
     let psnActionPlaced = false;
