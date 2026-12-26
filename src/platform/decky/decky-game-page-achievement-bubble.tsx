@@ -1055,7 +1055,7 @@ function DeckyGamePageAchievementRouteBadgeEnabled({
     });
   }, [badgeCompletionStatus, badgeStatusVariant, presentation, summary]);
 
-  if (!launchDetailsVisible && localBadge?.notice !== undefined) {
+  if (!launchDetailsVisible && localProvider !== "shadps4" && localBadge?.notice !== undefined) {
     const palette = resolveDeckyGamePageAchievementBadgePalette("loading");
     const dimensions = settings.gamePageAchievementBadgeStyle === "minimal"
       ? MINIMAL_GAME_PAGE_BADGE_DIMENSIONS[settings.gamePageAchievementBadgeSize]

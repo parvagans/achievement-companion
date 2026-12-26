@@ -1,10 +1,11 @@
+import { ACHIEVEMENT_COMPANION_SETTINGS_STORAGE_KEY } from "../../core/settings";
 import { APP_VERSION } from "../../generated/version";
 import { achievementStyles, gamePageStyles } from "./decky-native-console-style-preference";
 import { globalStatsSnapshot, readLibraryOption, prepareLibraryOption, prepareGlobalStatsPreference } from "./decky-native-achievement-global-stats";
 import { preparePresetAppearance, readDeckySettings } from "./decky-settings";
 import { milestoneEnabled, prepareMilestonePreference } from "./decky-milestones";
 import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
-import { type PreferenceChange, commitPreferenceChanges, readDeckyStorageText, writeDeckyStorageTextPreservingExisting } from "./storage";
+import { type PreferenceChange, commitPreferenceChanges, deckyStorageKeysWithPrefix, readDeckyStorageText, writeDeckyStorageTextPreservingExisting } from "./storage";
 
 export const presets = ["minimal", "standard", "enthusiast"] as const;
 export type Preset = typeof presets[number];
@@ -18,7 +19,10 @@ type State = { selected: Selection; previous?: { selected: Selection; values: Pr
 const key = (viewer: string) => "ac-presets:v1:" + viewer;
 const seen = (viewer: string) => key(viewer) + ":prompt";
 export function presetPromptDue(viewer: string) {
-  return readDeckyStorageText(seen(viewer)) !== APP_VERSION;
+  return readDeckyStorageText(seen(viewer)) === undefined
+    && readDeckyStorageText(key(viewer)) === undefined
+    && readDeckyStorageText(ACHIEVEMENT_COMPANION_SETTINGS_STORAGE_KEY) === undefined
+    && deckyStorageKeysWithPrefix("ac-presets:v1:").length === 0;
 }
 export function deferPresetPrompt(viewer: string) {
   return writeDeckyStorageTextPreservingExisting(seen(viewer), APP_VERSION);

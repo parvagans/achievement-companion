@@ -46,15 +46,18 @@ test("preview and defer never write defaults on install or update", () => {
   assert.equal(isDefaultPresetSetup(readPresetValues(viewer)), true);
   assert.equal(values.size, 0);
   values.set(settingsKey, JSON.stringify(initial));
+  assert.equal(presetPromptDue(viewer), false, "upgrading an existing configuration skips onboarding");
+  values.delete(settingsKey);
   values.set("ac-presets:v1:" + viewer + ":prompt", "0.52.0");
-  assert.equal(presetPromptDue(viewer), true);
+  assert.equal(presetPromptDue(viewer), false, "even an older prompt marker counts");
+  values.set(settingsKey, JSON.stringify(initial));
   const old = readPresetValues(viewer);
   assert.equal(old.badge, false);
   assert.equal(isDefaultPresetSetup(old), false);
   assert.ok(presetChanges(old, presetValues("standard")).includes("badge"));
   assert.equal(deferPresetPrompt(viewer), true);
   assert.equal(presetPromptDue(viewer), false);
-  assert.equal(presetPromptDue(other), true);
+  assert.equal(presetPromptDue(other), false);
   assert.equal(values.get("ac-presets:v1:" + viewer + ":prompt"), APP_VERSION);
   assert.equal(values.get(settingsKey), JSON.stringify(initial));
 });
@@ -141,7 +144,7 @@ test("unreadable system overrides block both preview and apply until storage rec
   assert.deepEqual(readPresetSnapshot(viewer), snapshot);
 });
 
-test("welcome waits for a stable account and presents one dismissible prompt per version", context => {
+test("welcome waits for a stable account and presents one dismissible prompt on a fresh install", context => {
   context.mock.timers.enable({ apis: ["setTimeout"] });
   const doc = Object.getOwnPropertyDescriptor(globalThis, "document");
   const original = new Map(values);
@@ -182,13 +185,12 @@ test("welcome waits for a stable account and presents one dismissible prompt per
     usePresetWelcome(viewer);
     tick();
     assert.equal(dialogs.length, 1);
-    assert.equal(presetPromptDue(other), true);
+    assert.equal(presetPromptDue(other), false);
     values.set(settingsKey, JSON.stringify(initial));
     values.set("ac-presets:v1:" + viewer + ":prompt", "0.52.0");
     usePresetWelcome(viewer);
     tick();
-    assert.equal(dialogs.length, 2);
-    dialogs[1].onClose();
+    assert.equal(dialogs.length, 1);
     assert.equal(values.get(settingsKey), JSON.stringify(initial));
     assert.equal(presetPromptDue(viewer), false);
   } finally {

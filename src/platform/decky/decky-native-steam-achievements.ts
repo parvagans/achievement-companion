@@ -49,6 +49,7 @@ import {
   loadDeckyShadPs4LibraryProjection,
   readDeckyShadPs4LibraryProjection,
   subscribeDeckyShadPs4LibraryProjection,
+  renderShadPs4SetupNotice,
 } from "./providers/shadps4/library";
 import { loadDeckyShadPs4NativeProjection, shadPs4NativeAchievementQueryAdapter } from "./providers/shadps4/native-projection";
 import {
@@ -1240,7 +1241,9 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       const renderer = mounted ?? findNativeLibraryBinding(isNativeRaPlayBarRenderer);
       if (alreadyPatched(renderer) || !isNativeRaPlayBarRenderer(renderer)) return false;
       const patch = installNativeRaPlayBarAchievementAction(renderer, canShowPlayBarAchievements, canShowPlayBarDiscMatch,
-        readPlayBarPsnMatch, readPlayBarXboxMatch);
+        readPlayBarPsnMatch, readPlayBarXboxMatch,
+        appId => activePage?.appId === appId && activePage.trophySource === "shadps4" && isCurrentLibraryRootPage(appId)
+          ? renderShadPs4SetupNotice(appId) : undefined);
       if (patch !== undefined) {
         patches.push(patch);
         patchedAchievementPlayBars.add(renderer);
@@ -2947,7 +2950,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
           opticalDisc: isDeckyOpticalDiscShortcut(shortcutDetails),
         };
       }
-      if (activePage.opticalDisc || canShowPlayBarAchievements(appId)
+      if (trophySource === "shadps4" || activePage.opticalDisc || canShowPlayBarAchievements(appId)
         || readPlayBarPsnMatch(appId) !== undefined || readPlayBarXboxMatch(appId) !== undefined) {
         scheduleGameInfoSync();
       }
