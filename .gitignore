@@ -38,6 +38,9 @@ docs/screenshots/0.45.0/*
 !docs/screenshots/0.47.0/
 docs/screenshots/0.47.0/*
 !docs/screenshots/0.47.0/*.png
+!docs/screenshots/0.54.0/
+docs/screenshots/0.54.0/*
+!docs/screenshots/0.54.0/ac-add-rom-0[69]-*.png
 !docs/screenshots/readme/
 docs/screenshots/readme/*
 !docs/screenshots/readme/.gitkeep
