@@ -20,6 +20,7 @@ import { RETROACHIEVEMENTS_PROVIDER_ID } from "../../providers/retroachievements
 import { raRecipes, raTheme } from "./ra-theme";
 import {
   filterRetroAchievementsUnlocksByMode,
+  mergeRetroAchievementsActivity,
   getRetroAchievementsPlayedGameProgress,
   getRetroAchievementsProfileOverviewMetrics,
   sortRetroAchievementsUnlocksNewestFirst,
@@ -726,7 +727,9 @@ export function DeckyRetroAchievementsCompactProfile({
   const handledRestorationRequest = useRef(restorationRequest);
   const focusTargetsRef = useRef(new Map<string, HTMLDivElement>());
   const [selectedActivityDay, setSelectedActivityDay] = useState(readDeckyRetroAchievementsCompactActivityDay);
-  const activityEntries = activityCalendarUnlocks ?? snapshot.activityCalendarUnlocks ?? snapshot.recentAchievements;
+  const calendarEntries = activityCalendarUnlocks ?? snapshot.activityCalendarUnlocks;
+  const activityEntries = useMemo(() => mergeRetroAchievementsActivity(snapshot.recentAchievements, calendarEntries),
+    [snapshot.recentAchievements, calendarEntries]);
   const modeFilteredActivity = useMemo(() => sortRetroAchievementsUnlocksNewestFirst(
     filterRetroAchievementsUnlocksByMode(
       activityEntries,
@@ -1081,7 +1084,7 @@ export function DeckyRetroAchievementsCompactProfile({
         clearTargetProps={targetProps({ kind: "calendar-clear" })}>
         <ActivityCalendar
           locale={statsLocale}
-          entries={activityCalendarUnlocks ?? snapshot.activityCalendarUnlocks}
+          entries={activityEntries}
           mode={settings.retroAchievementsAchievementMode}
           weeks={settings.retroAchievementsCompactActivityCalendarWeeks}
           selectedDay={selectedActivityDay}

@@ -5,6 +5,7 @@ import type {
   RecentUnlock,
   RecentlyPlayedGame,
 } from "@core/domain";
+import { getRecentUnlockIdentity } from "./decky-recent-achievement-history-selection";
 import type { RetroAchievementsAchievementMode } from "@core/settings";
 import { getRetroAchievementsModeGameProgress } from "./decky-retroachievements-mode-progress";
 import { formatNativeSteamNumber, nativeSteamText, type NativeSteamLocale } from "./native-localization";
@@ -37,6 +38,18 @@ function formatCount(value: number | undefined, locale?: NativeSteamLocale): str
   if (value === undefined || !Number.isFinite(value)) return undefined;
   const count = Math.max(0, Math.trunc(value));
   return locale === undefined ? count.toLocaleString() : formatNativeSteamNumber(count, locale);
+}
+
+// Calendar imports can lag the dashboard. Keep both award modes and prefer
+// fresh metadata when the same event appears in both responses.
+export function mergeRetroAchievementsActivity(
+  recent: readonly RecentUnlock[],
+  calendar: readonly RecentUnlock[] | undefined,
+): readonly RecentUnlock[] {
+  if (!calendar?.length || calendar === recent) return recent;
+  if (!recent.length) return calendar;
+  const live = new Set(recent.map(getRecentUnlockIdentity));
+  return [...recent, ...calendar.filter(entry => !live.has(getRecentUnlockIdentity(entry)))];
 }
 
 export function sortRetroAchievementsUnlocksNewestFirst(

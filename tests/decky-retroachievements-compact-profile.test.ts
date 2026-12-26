@@ -32,6 +32,7 @@ import { getRaFocusStylesCss, raRecipes, raTheme } from "../src/platform/decky/r
 import { DeckyRetroAchievementsGameIcon, getRetroAchievementsGameIconAward } from "../src/platform/decky/decky-retroachievements-game-icon";
 import {
   filterRetroAchievementsUnlocksByMode,
+  mergeRetroAchievementsActivity,
   getRetroAchievementsPlayedGameProgress,
   getRetroAchievementsProfileOverviewMetrics,
   sortRetroAchievementsUnlocksNewestFirst,
@@ -155,6 +156,18 @@ test("recent activity and recently played progress follow the selected mode", ()
   assert.equal(getRetroAchievementsPlayedGameProgress(game, "both")?.completionPercent, 80);
   assert.equal(getRetroAchievementsPlayedGameProgress({ ...game, hardcoreSummary: undefined }, "hardcore")?.unlockedCount, 6);
   assert.equal(getRetroAchievementsPlayedGameProgress({ ...game, hardcoreSummary: undefined, softcoreSummary: undefined }, "hardcore"), undefined);
+});
+
+test("QAM includes new RA awards while the calendar is empty or behind and preserves each mode", () => {
+  const latest = createUnlock("hardcore", 4);
+  const recent = [createUnlock("hardcore", 2), latest];
+  const casual = createUnlock("softcore", 4);
+  const older = createUnlock("softcore", 1);
+  assert.deepEqual(mergeRetroAchievementsActivity(recent, []), recent);
+  const merged = mergeRetroAchievementsActivity(recent, [older, { ...latest }, casual]);
+  assert.deepEqual(sortRetroAchievementsUnlocksNewestFirst(merged), [latest, casual, recent[0], older]);
+  assert.deepEqual(filterRetroAchievementsUnlocksByMode(merged, "hardcore"), recent);
+  assert.deepEqual(mergeRetroAchievementsActivity([], [older]), [older]);
 });
 
 test("recent activity is ordered newest first before the compact limit is applied", () => {
