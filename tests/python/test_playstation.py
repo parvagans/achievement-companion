@@ -94,6 +94,52 @@ class PlayStationTests(unittest.TestCase):
     session = self.call("begin-sign-in")
     return self.call("finish-sign-in", state=session["state"], authorizationCode=self.code)
 
+  def test_friend_names_and_exact_trophy_set_are_read_without_mixing_my_progress(self):
+    self.connect()
+    calls = []
+    def request(path, **params):
+      calls.append((path, params))
+      if path == "/me/friends":
+        return {"friends": ["333", "444"], "totalItemCount": 3}
+      if path == "/profiles":
+        self.assertEqual(params["accountIds"], "333,444")
+        return {"profiles": [{"accountId": "444", "onlineId": "Friend"}, {"accountId": "333", "onlineId": "Player2"}]}
+      self.assertEqual(path, "/users/444/npCommunicationIds/NPWR00001_00/trophyGroups/all/trophies")
+      self.assertEqual(params["npServiceName"], "trophy2")
+      offset = params.get("offset", 0)
+      return {"trophies": [{"trophyId": offset, "earned": offset == 1, "earnedDateTime": "2025-01-01T00:00:00Z"}],
+              "totalItemCount": 2}
+    with patch.object(self.api, "_api", return_value=request):
+      friends = self.call("friends", account="12345")
+      self.assertEqual(friends["data"]["next"], 2)
+      self.assertEqual(friends["data"]["players"][0], {"id": "444", "name": "Friend"})
+      data = dict(account="12345", npwr="NPWR00001_00", service="trophy2")
+      result = self.call("compare", peer="444", **data)
+      self.assertEqual(result["data"]["progress"], [
+        {"id": "0", "earned": False, "time": 0}, {"id": "1", "earned": True, "time": 1735689600}])
+      for uid in ("me", "../me", "12345", {}, None):
+        self.assertEqual(self.call("compare", peer=uid, **data)["status"], "invalid-request")
+      self.assertEqual(self.call("friends", account="54321")["status"], "disconnected")
+      self.assertEqual(len(calls), 4)
+
+  def test_profile_order_cannot_assign_trophies_to_an_unverified_friend(self):
+    self.connect()
+    def request(route, **params):
+      if route == "/me/friends":
+        return {"friends": ["333", "444"], "totalItemCount": 2}
+      return {"profiles": [{"onlineId": "Friend"}, {"onlineId": "Player2", "accountId": "333"}]}
+    with patch.object(self.api, "_api", return_value=request):
+      friends = self.call("friends", account="12345")
+      self.assertEqual(friends["data"]["players"], [{"id": "333", "name": "Player2"}])
+
+  def test_private_or_redacted_trophies_do_not_become_locked_rows(self):
+    self.connect()
+    with patch.object(self.api, "_api") as api:
+      for reply in ({"trophies": [{"trophyId": 2}]}, {"trophies": [], "totalItemCount": 2}):
+        api.return_value.return_value = reply
+        result = self.call("compare", peer="444", account="12345", npwr="NPWR00001_00", service="trophy")
+        self.assertNotEqual(result["status"], "ok")
+
   def test_manual_login_uses_sony_code_without_storing_the_supplied_token(self):
     token = "A" * 64
     with patch("backend.playstation._manual_authorization_code", return_value=self.code) as exchange:

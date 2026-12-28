@@ -6,7 +6,7 @@ import { ButtonItem, Field, PanelSection, ToggleField } from "@decky/ui";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { NATIVE_QAM_FIELD_INDENT } from "./decky-native-provider-menu-button";
 import { nativeSteamText as t } from "./native-localization";
-import { milestoneColors, milestoneLabels, milestonePaths } from "./decky-milestone-labels";
+import { milestoneSymbols, milestoneLabels } from "./decky-milestone-labels";
 import { MilestoneTransferSettings } from "./decky-milestone-transfer-settings";
 import { openMilestoneHistory } from "./decky-milestone-stats";
 import { showSteamAchievement } from "./decky-steam-achievement-toast";
@@ -16,13 +16,14 @@ import { emptyMilestones, milestoneEnabled, milestoneKinds, milestoneRevision, m
 const help = { first: "mileFirstHelp", rare: "mileRareHelp", ultra: "mileUltraHelp", personal: "milePersonalHelp", streak: "mileGoal" } as const;
 
 function sampleArt(kind: MilestoneKind) {
-  const color = milestoneColors[kind];
+  const { color, path, rule, facets, cut } = milestoneSymbols[kind];
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><defs><radialGradient id="a">'
     + '<stop stop-color="' + color + '"/><stop offset="1" stop-color="#0d1432"/></radialGradient></defs>'
     + '<rect width="36" height="36" fill="url(#a)"/><circle cx="18" cy="18" r="15" fill="none" stroke="#fff4"/>'
-    + '<path transform="translate(6 6)" fill="' + color + '" fill-rule="evenodd" stroke="#131730" stroke-width=".8" d="'
-    + milestonePaths[kind] + '"/><path fill="white" d="M29 2l1 4 3 1-3 1-1 4-1-4-3-1 3-1zM6 22l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/></svg>');
+    + '<g transform="translate(6 6)"><path fill="' + color + '" fill-rule="' + (rule ?? "nonzero") + '" d="' + path + '"/>'
+    + (facets ? '<path stroke="#10142b" stroke-width="1" fill="none" d="' + facets + '"/>' : "")
+    + (cut ? '<path fill="#10142b" d="' + cut + '"/>' : "") + '</g></svg>');
 }
 
 function sample(kind: MilestoneKind) {

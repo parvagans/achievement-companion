@@ -1,3 +1,4 @@
+import type { NativeTrophyGrade } from "./decky-native-steam-achievement-types";
 import type { NativeRetroAchievementsProjection } from "./decky-native-retroachievements-projection";
 import { normalizeRetroAchievementsGameDetail } from "../../providers/retroachievements/mappers/normalize";
 import { projectRetroAchievementsAchievements } from "./decky-retroachievements-achievement-data";
@@ -11,6 +12,7 @@ export interface ComparisonAchievement {
   bHidden: boolean;
   bAchieved: boolean;
   rtUnlocked: number;
+  trophyGrade?: NativeTrophyGrade | undefined;
   points?: number | undefined;
 }
 

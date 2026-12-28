@@ -62,6 +62,64 @@ export function getSteamAchievementHeroBackdropSources(
   return [...sources.values()];
 }
 
+interface SteamHeroOverview { readonly appid?: number; readonly app_type?: number }
+
+export interface SteamHeroStores<T extends SteamHeroOverview = SteamHeroOverview> {
+  appStore?: {
+    GetAppOverviewByAppID?(appId: number): T | null | undefined;
+    GetCustomHeroImageURLs?(overview: T): readonly string[];
+  };
+  appDetailsStore?: {
+    GetHeroImage?(overview: T): { readonly strHeroURL?: string };
+    GetAppDetails?(appId: number): unknown;
+    GetHeroImages?(overview: T): { readonly rgHeroImages?: readonly string[] };
+    RegisterForAppData?(appId: number, listener: () => void): { unregister(): void };
+  };
+}
+
+function optionalArtwork<T>(read: () => T): T | undefined {
+  try { return read(); } catch { return undefined; }
+}
+
+// SteamGridDB sets a local Steam hero. Read Steam's own URLs to respect the
+// current user, custom file extension and cache version, including offline.
+export function watchSteamHero<T extends SteamHeroOverview>(stores: SteamHeroStores<T>, appId: number,
+  changed: (sources: readonly SteamAchievementHeroArtworkSource[]) => void, surface: "toast" | "page" = "page"): () => void {
+  const toast = surface === "toast";
+  if (!Number.isSafeInteger(appId) || appId <= 0) return () => undefined;
+  let active = true;
+  let last: readonly SteamAchievementHeroArtworkSource[] = [];
+  const update = () => {
+    if (!active) return;
+    const overview = optionalArtwork(() => stores.appStore?.GetAppOverviewByAppID?.(appId));
+    const game = overview?.appid === appId && (overview.app_type === 1 || toast && overview.app_type === undefined)
+      ? overview : undefined;
+    const custom = game && optionalArtwork(() => stores.appStore?.GetCustomHeroImageURLs?.(game));
+    const details = stores.appDetailsStore;
+    const current = game && optionalArtwork(() => details?.GetHeroImage?.(game)?.strHeroURL);
+    const assets = toast || !current || custom?.length ? optionalArtwork(() => {
+      const data = details?.GetAppDetails?.(appId) as { libraryAssets?: { strHeroURL?: string } } | undefined;
+      return data?.libraryAssets?.strHeroURL;
+    }) : undefined;
+    const legacy = game && (toast || !current) && optionalArtwork(() => details?.GetHeroImages?.(game)?.rgHeroImages);
+    const sources = getSteamAchievementHeroBackdropSources(appId, Array.isArray(custom) ? custom : [],
+      [current, assets, ...(Array.isArray(legacy) ? legacy : [])]);
+    // Small header images are usable at notification size, but not across a full achievement page.
+    const header = toast && getSteamHeaderArtworkUrl({ appid: appId });
+    const next = header && !sources.some(source => source.url === header) ? [...sources, { url: header, custom: false }] : sources;
+    if (last.length === next.length && last.every((source, i) =>
+      source.url === next[i]?.url && source.custom === next[i]?.custom)) return;
+    last = next;
+    changed(next);
+  };
+  update();
+  const subscription = optionalArtwork(() => stores.appDetailsStore?.RegisterForAppData?.(appId, update));
+  return () => {
+    active = false;
+    subscription?.unregister();
+  };
+}
+
 export function getSteamHeroArtworkSources(
   game: Pick<NormalizedGame, "appid" | "coverImageUrl" | "boxArtImageUrl">,
   options: { readonly storeHeaderUrl?: string; readonly steamHuntersBannerUrl?: string } = {},

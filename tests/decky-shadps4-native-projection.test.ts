@@ -288,6 +288,6 @@ test("PS4 preserves the launch-once reason only for verified initialization fail
     assert.equal(status.includes('role="status"'), reason === "needs-initialization");
     assert.equal(renderToStaticMarkup(exports.renderShadPs4SetupNotice(appId + 1)), "");
     assert.equal(badge.ready, reason === "ready");
-    assert.equal(badge.notice, reason === "needs-initialization" ? "Launch once in shadPS4 to initialize trophies." : undefined);
+    assert.equal(badge.setupNotice, reason === "needs-initialization" ? "Launch once in shadPS4 to initialize trophies." : undefined);
   }
 });

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from importlib import import_module
 import os
 import re
 import shlex
@@ -61,7 +62,7 @@ _GAME_PATH_HINT_EXTENSIONS = {
   ".zip",
   ".7z",
   ".rar",
-}
+} | {"." + ext for ext in import_module(".ac-rom-systems", __package__).EXTENSIONS}
 _NON_GAME_ARGUMENT_EXTENSIONS = {
   ".appimage", ".bat", ".cfg", ".cmd", ".conf", ".desktop", ".dll",
   ".exe", ".ini", ".json", ".log", ".pdf", ".py", ".sh", ".so",

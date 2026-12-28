@@ -9,6 +9,13 @@ import { formatNativeSteamNumber, nativeSteamText } from "../../native-localizat
 
 const rowPattern = /^xbox-network:([1-9]\d{0,9}):(0|[1-9]\d{0,9})$/u;
 
+// A locked secret still contributes to the title total. Keep its score off the visible Steam row.
+const secretScores = new WeakMap<NativeSteamAchievement, number>();
+
+export function comparisonGamerscore(row: NativeSteamAchievement): number | undefined {
+  return row.xboxNetworkScore?.gamerscore ?? secretScores.get(row);
+}
+
 export interface XboxNetworkProjection {
   readonly provider: "xbox-network";
   readonly titleId: string;
@@ -44,6 +51,7 @@ export function projectXboxNetworkAchievements(input: unknown, title: XboxNetwor
       flCurrentProgress: achievement.currentProgress,
       flMaxProgress: achievement.targetProgress,
     };
+    if (concealed && gamerscore !== undefined) secretScores.set(row, gamerscore);
     if (concealed && name) {
       withNativeHiddenAchievementDetails(row, { title: name, description: [score, revealDescription].filter(Boolean).join(" · ") }, artworkUrl);
     }

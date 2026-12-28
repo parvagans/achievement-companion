@@ -12,7 +12,7 @@ import { areNativeRaAchievementSetsMastered } from "./decky-native-ra-set-progre
 import { tracePsnNativeDiagnostic } from "./decky-psn-native-diagnostics";
 import { readPsnTrophyStyle } from "../../providers/playstation/model";
 import { NativeSteamGameAchievementStyle, renderSteamAchievementStyleToggle } from "./decky-native-steam-achievement-theme";
-import { getSteamAchievementHeroBackdropSources, type SteamAchievementHeroArtworkSource } from "./decky-steam-game-artwork";
+import { getSteamAchievementHeroBackdropSources, watchSteamHero, type SteamAchievementHeroArtworkSource } from "./decky-steam-game-artwork";
 import { matchDeckyNetworkShortcut } from "./decky-network-shortcut-match";
 import { runDeckyCleanup } from "./decky-cleanup";
 import { formatNativeSteamNumber, nativeSteamText } from "./native-localization";
@@ -42,6 +42,8 @@ import {
   readDeckyRpcs3LibraryProjection,
   subscribeDeckyRpcs3LibraryProjection,
 } from "./providers/rpcs3/library-projection";
+import { renderRpcs3SetupNotice } from "./providers/rpcs3/library-badge";
+import { renderXeniaSetupNotice } from "./providers/xenia/library-badge";
 import { loadDeckyRpcs3NativeProjection, rpcs3NativeAchievementQueryAdapter } from "./providers/rpcs3/native-projection";
 import {
   clearDeckyShadPs4LibraryProjection,
@@ -474,6 +476,16 @@ const localTrophyProviders = {
 const localTrophyProviderOrder = ["xenia", "shadps4", "rpcs3", "gog"] as const;
 
 type LocalTrophyProvider = keyof typeof localTrophyProviders;
+
+const emulatorSetupNotices = {
+  shadps4: renderShadPs4SetupNotice,
+  rpcs3: renderRpcs3SetupNotice,
+  xenia: renderXeniaSetupNotice,
+} as const;
+function hasEmulatorSetupNotice(source: string): source is keyof typeof emulatorSetupNotices {
+  return Object.hasOwn(emulatorSetupNotices, source);
+}
+
 type VerifiedShortcutProvider = typeof localTrophyProviderOrder[number] | "xbox-network" | "psn";
 
 function shortcutHasPsnTitle(appId: number, viewer: string, titleId: string): boolean {
@@ -881,36 +893,9 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   }
 
   function subscribeSteamAchievementHeroArtwork(appId: number, onChange: (sources: readonly SteamAchievementHeroArtworkSource[]) => void): () => void {
-    const detailsStore = runtime.appDetailsStore;
-    const update = () => {
-      const overview = runtime.appStore?.GetAppOverviewByAppID(appId);
-      if (disposed || overview?.appid !== appId || overview.app_type !== 1) return;
-      let custom: readonly string[] = [];
-      let library: readonly (string | undefined)[] = [];
-      try {
-        const urls = runtime.appStore?.GetCustomHeroImageURLs?.(overview);
-        if (Array.isArray(urls)) custom = urls;
-      } catch {
-        // The default hero can still load when Steam's optional custom art lookup fails.
-      }
-      try {
-        const hero = detailsStore?.GetHeroImage?.(overview)?.strHeroURL;
-        const details = (hero === undefined || custom.length > 0
-          ? detailsStore?.GetAppDetails?.(appId) : undefined) as { readonly libraryAssets?: { readonly strHeroURL?: string } } | undefined;
-        const legacy = hero === undefined ? detailsStore?.GetHeroImages?.(overview)?.rgHeroImages : undefined;
-        library = [hero, details?.libraryAssets?.strHeroURL, ...(Array.isArray(legacy) ? legacy : [])];
-      } catch {
-        // Keep custom artwork and the high-resolution Steam CDN fallback.
-      }
-      onChange(getSteamAchievementHeroBackdropSources(appId, custom, library));
-    };
-    update();
-    try {
-      const subscription = detailsStore?.RegisterForAppData?.(appId, update);
-      return () => subscription?.unregister();
-    } catch {
-      return () => undefined;
-    }
+    return watchSteamHero(runtime, appId, sources => {
+      if (!disposed) onChange(sources);
+    });
   }
 
   function discoverAchievementQueryClient() {
@@ -958,7 +943,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
           return raGlobalStatsSystem(readOwnRaProjection(appId, viewer), readLibraryAchievementSets, forPins);
         },
         watchConsoleToolbar: (appId, viewer) => isCurrentOwnShortcutAchievementList(appId, viewer)
-          && (activePage?.appId !== appId || activePage.trophySource === "retroachievements" || activePage.trophySource === "psn"),
+          && (activePage?.appId !== appId || activePage.trophySource === "retroachievements" || activePage.trophySource === "psn" || activePage.trophySource === "xbox-network"),
         consoleStyles: [
           { appliesTo: canShowXeniaListScore, render: renderXeniaBladesToggle },
           { appliesTo: canShowXboxNetworkStyle, render: renderXboxNetworkStyleToggle },
@@ -1242,8 +1227,11 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       if (alreadyPatched(renderer) || !isNativeRaPlayBarRenderer(renderer)) return false;
       const patch = installNativeRaPlayBarAchievementAction(renderer, canShowPlayBarAchievements, canShowPlayBarDiscMatch,
         readPlayBarPsnMatch, readPlayBarXboxMatch,
-        appId => activePage?.appId === appId && activePage.trophySource === "shadps4" && isCurrentLibraryRootPage(appId)
-          ? renderShadPs4SetupNotice(appId) : undefined);
+        appId => {
+          if (disposed || activePage?.appId !== appId || !isCurrentLibraryRootPage(appId)) return undefined;
+          const source = activePage.trophySource;
+          return hasEmulatorSetupNotice(source) ? emulatorSetupNotices[source](appId) : undefined;
+        });
       if (patch !== undefined) {
         patches.push(patch);
         patchedAchievementPlayBars.add(renderer);
@@ -2950,7 +2938,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
           opticalDisc: isDeckyOpticalDiscShortcut(shortcutDetails),
         };
       }
-      if (trophySource === "shadps4" || activePage.opticalDisc || canShowPlayBarAchievements(appId)
+      if (hasEmulatorSetupNotice(trophySource) || activePage.opticalDisc || canShowPlayBarAchievements(appId)
         || readPlayBarPsnMatch(appId) !== undefined || readPlayBarXboxMatch(appId) !== undefined) {
         scheduleGameInfoSync();
       }

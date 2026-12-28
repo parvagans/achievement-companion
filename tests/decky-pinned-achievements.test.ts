@@ -432,9 +432,14 @@ test("native identity requires the current app's ready, verified provider game I
   assert.equal(nativeUpNextIdentity({ status: "ready", provider: "steam", appId: "10", source: "cache", earned: 0, total: 5 }, "20"), undefined);
 });
 
-test("collision-aware layout covers six positions, three sizes, both styles and multiple viewports", () => {
+test("collision-aware layout covers six positions, three sizes, all three styles and multiple viewports", () => {
   let cases = 0;
-  for (const width of [800, 1280, 1920]) for (const style of ["classic", "minimal"]) for (const [badgeWidth, badgeHeight] of style === "classic" ? [[232, 58], [264, 66], [292, 74]] : [[168, 32], [188, 38], [208, 44]]) for (const vertical of ["top", "bottom"]) for (const horizontal of ["left", "center", "right"]) {
+  const styles = {
+    dial: [[192, 58], [218, 66], [244, 74]],
+    bar: [[232, 58], [264, 66], [296, 74]],
+    minimal: [[168, 32], [188, 38], [208, 44]],
+  };
+  for (const width of [800, 1280, 1920]) for (const [style, sizes] of Object.entries(styles)) for (const [badgeWidth, badgeHeight] of sizes) for (const vertical of ["top", "bottom"]) for (const horizontal of ["left", "center", "right"]) {
     const left = horizontal === "left" ? 20 : horizontal === "right" ? width - badgeWidth! - 20 : (width - badgeWidth!) / 2;
     const top = vertical === "top" ? 25 : 300 - badgeHeight!;
     const badge = { left, top, right: left + badgeWidth!, bottom: top + badgeHeight! };
@@ -444,7 +449,7 @@ test("collision-aware layout covers six positions, three sizes, both styles and 
     assert.ok(placed.right <= badge.left - 6 || placed.left >= badge.right + 6 || placed.bottom <= badge.top - 6 || placed.top >= badge.bottom + 6);
     cases++;
   }
-  assert.equal(cases, 108);
+  assert.equal(cases, 162);
   const hero = { left: 0, top: 0, right: 800, bottom: 330 };
   assert.equal(placeNativeUpNextPreview({ left: 10, top: 10, right: 242, bottom: 68 }, hero, { width: 800, height: 800 }, { width: 340, height: 128 }, [hero]), undefined, "never cover Steam controls when no clear slot exists");
 });

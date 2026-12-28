@@ -42,6 +42,8 @@ EXPECTED_RELEASE_ARCHIVE_NAMES = {
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/xenia_achievements.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/rpcs3_trophy_xml.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/ra_hash.py",
+  f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/ac-add-game.py",
+  f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/ac-rom-systems.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/disc_matches.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/optical_device.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/ra_scheduler.py",

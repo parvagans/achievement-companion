@@ -11,6 +11,10 @@ const pickerFrame = `.DialogContent:has(${pickerPath})`;
 // Decky gives the scrolling list a 60vh inline height before adding its controls.
 const pickerList = '[style*="60vh"]';
 const pickerLayout = `${getDeckySteamModalFrameLayout(pickerPath)}
+  ${pickerFrame} {
+    width: min(780px, calc(100% - 32px));
+    min-width: 0;
+  }
   ${pickerFrame} ${pickerBody} {
     display: flex;
     flex-direction: column;
@@ -37,7 +41,15 @@ const pickerLayout = `${getDeckySteamModalFrameLayout(pickerPath)}
 `;
 
 export async function pickMilestonePath(restore: boolean, start = "/home"): Promise<string | undefined> {
-  const release = retainDeckyDocumentStyles(findSP()?.document ?? document, "milestone-picker", pickerLayout);
+  return pickDeckyPath(restore, start, "milestone-picker");
+}
+
+export function pickDeckyRomFolder(start: string) {
+  return pickDeckyPath(false, start, "ac-rom-folder-picker");
+}
+
+async function pickDeckyPath(restore: boolean, start: string, styleKey: string) {
+  const release = retainDeckyDocumentStyles(findSP()?.document ?? document, styleKey, pickerLayout);
   try {
     const folder: FileSelectionType = 1;
     return (await openFilePicker(restore ? selectSingleFile : folder, start, restore, true, undefined,
@@ -45,15 +57,19 @@ export async function pickMilestonePath(restore: boolean, start = "/home"): Prom
   } finally { release(); }
 }
 
-export async function pickDeckyToastAudio(): Promise<string | undefined> {
+export async function pickDeckySingleFile(start: string, extensions: readonly string[]): Promise<string | undefined> {
   // Decky opens its file picker in the main Steam overlay, like our settings dialog.
-  const releaseStyles = retainDeckyDocumentStyles(findSP()?.document ?? document, "toast-audio-picker", pickerLayout);
+  const releaseStyles = retainDeckyDocumentStyles(findSP()?.document ?? document, "ac-single-file-picker", pickerLayout);
   try {
     const file = await openFilePicker(
-      selectSingleFile, "/home", true, true, undefined, ["mp3", "wav", "ogg"], false, false,
+      selectSingleFile, start, true, true, undefined, [...extensions], false, false,
     ).catch(() => undefined);
     return file?.path;
   } finally {
     releaseStyles();
   }
+}
+
+export function pickDeckyToastAudio(): Promise<string | undefined> {
+  return pickDeckySingleFile("/home", ["mp3", "wav", "ogg"]);
 }

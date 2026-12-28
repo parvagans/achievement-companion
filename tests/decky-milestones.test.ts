@@ -120,6 +120,8 @@ test("Steam confirms a first unlock from its full list and tracks quietly with n
 });
 
 import { createElement, Fragment } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { markKind, milestoneSymbols } from "../src/platform/decky/decky-milestone-labels";
 import { components } from "./helpers/decky-component-declarations";
 import { milestoneKinds } from "../src/platform/decky/decky-milestones";
 
@@ -286,7 +288,7 @@ test("controller focus lands on the summary or the first game row and all histor
   const { MilestoneHistory } = await components("decky-milestone-stats.tsx", ["MilestoneHistory"], {
     createElement, t: (key: string) => key, useRef: () => ({}), useLayoutEffect: () => {},
     DeckyModalScroll: "scroll", Focusable: "focusable", MilestoneCard: "card", Mark: "mark", MilestoneDetail: "detail",
-    milestoneColors: {}, milestoneTitle: () => "", readNativeSteamLocale: () => "en",
+    historyCss: "", medalCss: "", markKind, milestoneSymbols, milestoneTitle: () => "", readNativeSteamLocale: () => "en",
   });
   const state = emptyMilestones();
   for (let i = 0; i < 8; i++) applyMilestone(state, { ...base, id: String(i), rate: 1 });
@@ -363,4 +365,54 @@ test("bad timestamps cannot break a weekly bucket and invalid rates never reach 
   assert.equal(state.tracked, 0);
   applyMilestone(state, { ...base, rate: -1, first: true });
   assert.equal(state.recent[0]?.rate, undefined);
+});
+
+test("a completed streak keeps its saved identity and draws a separate completion seal", async () => {
+  const state = emptyMilestones();
+  const [finish] = applyMilestone(state, { ...base, completed: true });
+  assert.equal(finish?.kind, "streak");
+  assert.ok(finish);
+  assert.equal(markKind(finish), "completed");
+  assert.equal(markKind({ kind: "streak", count: 5 }), "streak");
+  assert.equal(state.recent[0]?.kind, "streak");
+  assert.doesNotMatch(JSON.stringify(state), /"kind":"completed"/u);
+  const { MilestoneToastBadge } = await components("ac-milestone-symbol.tsx",
+    ["MilestoneToastBadge", "MilestoneSymbol"], { createElement, milestoneSymbols });
+  const symbol = renderToStaticMarkup(createElement(MilestoneToastBadge, { kind: markKind(finish) }));
+  assert.ok(symbol.includes(milestoneSymbols.completed.path));
+  assert.ok(symbol.includes(milestoneSymbols.completed.color));
+  assert.ok(!symbol.includes(milestoneSymbols.streak.color));
+  assert.match(symbol, /width:18px.*height:18px.*width="12"/u);
+});
+
+test("medals keep the kind visible with artwork and fall back to a symbol when loading fails", async () => {
+  const { MilestoneSymbol } = await components("ac-milestone-symbol.tsx", ["MilestoneSymbol"], { createElement, milestoneSymbols });
+  let failed: string | undefined;
+  const { Mark } = await components("decky-milestone-stats.tsx", ["Mark", "medalPlate"], {
+    createElement, milestoneSymbols, MilestoneSymbol, readNativeSteamLocale: () => "en",
+    steamMilestoneArt: (url: string) => url === "allowed" ? url : undefined,
+    useState: () => [failed, (url: string) => { failed = url; }],
+  });
+  const render = (kind: string, size: number, art?: string, rate?: number) =>
+    renderToStaticMarkup(createElement(Mark, { kind, size, art, rate, count: 3 }));
+  for (const kind of [...milestoneKinds, "completed"]) for (const size of [44, 64, 72]) {
+    const plain = render(kind, size);
+    const art = render(kind, size, "allowed");
+    assert.ok(plain.includes(milestoneSymbols[kind].path));
+    assert.ok(art.includes(milestoneSymbols[kind].path));
+    assert.match(art, /ac-medal__badge/u);
+    assert.doesNotMatch(plain, /<img|ac-medal__badge/u);
+    if (size === 44) assert.doesNotMatch(art, /ac-medal__plate/u);
+  }
+  assert.doesNotMatch(render("rare", 64, "untrusted", 0), /<img|ac-medal__plate/u);
+  assert.doesNotMatch(render("ultra", 64), /ac-medal__plate/u);
+  assert.match(render("rare", 64, undefined, 7), />7\.0%/u);
+  assert.match(render("ultra", 64, undefined, .12), />0\.12%/u);
+  assert.equal(render("ultra", 44).match(/<line /gu)?.length, 6);
+  assert.equal(render("ultra", 64, "allowed", .12).match(/<line /gu)?.length, 4);
+  assert.match(render("completed", 64), />100%/u);
+  const medal = Mark({ kind: "first", size: 44, art: "allowed" });
+  medal.props.children[1].props.children.props.children.props.onError();
+  assert.doesNotMatch(render("first", 44, "allowed"), /<img|ac-medal__badge/u);
+  assert.match(render("first", 44, "allowed"), /<svg/u);
 });

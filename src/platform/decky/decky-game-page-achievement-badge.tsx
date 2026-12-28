@@ -9,9 +9,7 @@ import {
   markAchievementCompanionGamePageAchievementBadgeClicked,
   markAchievementCompanionGamePageAchievementBadgeRendered,
 } from "./decky-runtime-debug";
-import {
-  DeckyGamePageAchievementBadgeVisual,
-} from "./decky-game-page-achievement-badge-theme";
+import { DeckyGamePageAchievementBadgeVisual } from "./decky-game-page-achievement-badge-theme";
 import { DeckyGamePageAchievementBadgeMinimal } from "./decky-game-page-achievement-badge-minimal";
 import type { DeckyGamePageAchievementBadgePresentation } from "./decky-game-page-achievement-badge-presentation";
 import { findDeckyGamePageAchievementBadgeHorizontalFocusTarget } from "./decky-game-page-achievement-badge-focus";
@@ -43,6 +41,9 @@ export interface DeckyGamePageAchievementBadgeProps {
 }
 
 const GAME_PAGE_ACHIEVEMENT_BADGE_FOCUS_CSS = `
+.ac-gpb__run { animation: ac-gpb-run 1650ms linear infinite; }
+@keyframes ac-gpb-run { to { stroke-dashoffset: -100; } }
+@media (prefers-reduced-motion: reduce) { .ac-gpb__run { animation: none; } }
 .ac-game-page-achievement-badge,
 .ac-game-page-achievement-badge:is(.gpfocus,.gpfocuswithin,:focus,:focus-within) {
   outline: none !important;
@@ -142,6 +143,7 @@ export function DeckyGamePageAchievementBadge({
         />
       ) : (
         <DeckyGamePageAchievementBadgeVisual
+          badgeStyle={badgeStyle}
           colors={colors}
           focused={focused}
           presentation={presentation}

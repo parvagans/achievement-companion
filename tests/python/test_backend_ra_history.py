@@ -67,6 +67,21 @@ class HistoryTests(unittest.IsolatedAsyncioTestCase):
     self.assertEqual(self.calls[-1][0], self.start)
     self.assertEqual(second["history"]["through"], self.now)
 
+  async def test_qam_open_refreshes_even_when_the_saved_history_is_fresh(self):
+    self.now = self.start + 100
+    records = [event(self.start + 50)]
+
+    async def awards(start, end):
+      self.calls.append((start, end))
+      return records
+
+    await self.sync.ensure("account", self.start, "alice", awards)
+    records = [*records, event(self.start + 75, 0)]
+    # Open a second time at the same second to exercise both freshness gates.
+    refreshed = await self.sync.ensure("account", self.start, "alice", awards, force=True)
+    self.assertEqual(self.calls, [(self.start, self.now)] * 2)
+    self.assertCountEqual(refreshed["history"]["entries"], records)
+
   async def test_failed_atomic_write_never_advances_checkpoint(self):
     original = self.store.commit_history_batch
     self.store.commit_history_batch = lambda *args: False

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from importlib import import_module
 import asyncio
 import hashlib
 import json
@@ -65,6 +66,7 @@ from backend.steam_shortcuts import load_steam_account_shortcut, load_steam_shor
 from backend.steam_hardware import SteamHardware, get_steam_hardware
 from backend.ra_hash import load_steam_shortcut_rom_hash as _load_steam_shortcut_rom_hash
 from backend.ra_hash import parse_pcsx2_optical_target
+
 from backend.storage import build_corrupt_backup_path as _build_corrupt_backup_path
 from backend.storage import quarantine_corrupt_json_file as _quarantine_corrupt_json_file
 from backend.storage import read_json_file as _read_json_file
@@ -84,6 +86,8 @@ SECRETS_PATH = SETTINGS_PATH / "provider-secrets.json"
 _CREDENTIALS = CredentialTransaction(CONFIG_PATH, SECRETS_PATH)
 _disc_matches = DiscMatchStore(SETTINGS_PATH / "disc-matches.json")
 STEAM_HUNTERS_REQUEST_TIMEOUT_SECONDS = 8
+_ac_add_game = import_module("backend.ac-add-game")
+
 RETROACHIEVEMENTS_API_PATHS = frozenset({
   "API_GetUserProfile.php",
   "API_GetUserSummary.php",
@@ -765,7 +769,8 @@ class Plugin:
         query={"f": begin, "t": end}, auth_query=auth,
         handled_http_statuses={401, 403, 404, 408, 425, 429, 500, 502, 503, 504})
 
-    return await synchronizer.ensure(account_scope(username, secret), start, username, fetch_range)
+    return await synchronizer.ensure(account_scope(username, secret), start, username, fetch_range,
+                                     force=payload.get("refreshIntent") == "explicit")
 
   async def invalidate_retroachievements_game(self, payload: dict[str, Any]) -> bool:
     game_id = str(payload.get("gameId", ""))
@@ -1321,6 +1326,35 @@ class Plugin:
       if disc_metadata is not None:
         result["opticalDisc"] = disc_metadata
     return result
+
+  async def ac_add_game_extensions(self) -> list[str]:
+    return _ac_add_game.EXTENSIONS
+
+  async def ac_add_game_start(self) -> str:
+    home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
+    try:
+      return await asyncio.to_thread(_ac_add_game.ac_add_game_start, home)
+    except (OSError, RuntimeError):
+      return str(home)
+
+  async def ac_list_add_game_roms(self, path: str) -> list[str] | None:
+    if not isinstance(path, str) or not path or len(path) > 4096:
+      return None
+    home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
+    try:
+      return await asyncio.to_thread(_ac_add_game.ac_list_add_game_roms, path, home)
+    except (OSError, ValueError, RuntimeError):
+      return None
+
+  async def ac_prepare_add_game(self, payload: dict[str, Any]) -> dict[str, Any]:
+    path = payload.get("path") if isinstance(payload, dict) else None
+    viewer = payload.get("viewer") if isinstance(payload, dict) else None
+    if not isinstance(path, str) or not path or len(path) > 4096 or not isinstance(viewer, str):
+      return {"status": "unsupported"}
+    home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
+    return await asyncio.to_thread(_ac_add_game.ac_prepare_add_game, path, viewer, home,
+                                   include_hash=payload.get("includeHash") is True,
+                                   selected=payload.get("system", ""))
 
   async def get_steam_shortcut_rom_hash(self, payload: dict[str, Any]) -> dict[str, Any] | None:
     raw_app_id = payload.get("appId")

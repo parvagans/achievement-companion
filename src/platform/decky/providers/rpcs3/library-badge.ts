@@ -1,3 +1,4 @@
+import { createEmulatorSetupNotice } from "../ac-emulator-setup-notice";
 import { nativeSteamText as t, readNativeSteamLocale, type NativeSteamMessage } from "../../native-localization";
 import { Navigation } from "@decky/ui";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
@@ -16,6 +17,7 @@ interface Rpcs3LibraryBadge {
   readonly presentation: DeckyGamePageAchievementBadgePresentation | undefined;
   readonly ready: boolean;
   readonly notice?: string;
+  readonly setupNotice?: string;
 }
 
 const trophyNotices: Readonly<Record<DeckyRpcs3TrophyNotice, NativeSteamMessage>> = {
@@ -34,6 +36,8 @@ const loadingPresentation = (): DeckyGamePageAchievementBadgePresentation => ({
 });
 
 let returnFocusToApp: string | undefined;
+
+export const renderRpcs3SetupNotice = createEmulatorSetupNotice(useDeckyRpcs3LibraryBadge);
 
 export function useDeckyRpcs3LibraryBadge(appId: string): Rpcs3LibraryBadge | undefined {
   const readSnapshot = useCallback(() => {
@@ -59,7 +63,11 @@ export function useDeckyRpcs3LibraryBadge(appId: string): Rpcs3LibraryBadge | un
 
     if (snapshot === "pending") return { presentation: loadingPresentation(), ready: false };
     if (snapshot === "unavailable" || snapshot === "ready") return { presentation: undefined, ready: false };
-    return { presentation: undefined, ready: false, notice: t(trophyNotices[snapshot]) };
+    const message = t(trophyNotices[snapshot]);
+    if (snapshot === "needs-initialization" || snapshot === "needs-collection-initialization") {
+      return { presentation: undefined, ready: false, setupNotice: message };
+    }
+    return { presentation: undefined, ready: false, notice: message };
   }, [snapshot, locale]);
 }
 

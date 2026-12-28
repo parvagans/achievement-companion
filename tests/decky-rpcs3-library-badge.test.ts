@@ -42,7 +42,7 @@ test("RPCS3 badge distinguishes active progress, completion, and Platinum with u
   assert.equal(resolveDeckyRpcs3LibraryBadgePresentation(trophies(6, 5)), undefined);
 });
 
-test("Classic console badges use their own logos and renders completion check only for a full set", () => {
+test("Dial and Bar render console logos and distinguish platinum from a full set", () => {
   const { exports } = loadLocalComponent("src/platform/decky/decky-game-page-achievement-badge-theme.tsx", {
     "./assets/steam.svg": "steam.svg",
     "./assets/info.svg": "info.svg",
@@ -57,10 +57,16 @@ test("Classic console badges use their own logos and renders completion check on
     "./providers/retroachievements/icon": { RETROACHIEVEMENTS_PROVIDER_ICON_SRC: "ra.png" },
   });
 
-  const render = (earned: number, platinumEarned = false) => renderToStaticMarkup(createElement(exports.DeckyGamePageAchievementBadgeVisual, {
+  const render = (earned: number, platinumEarned = false, badgeStyle = "dial") => renderToStaticMarkup(createElement(exports.DeckyGamePageAchievementBadgeVisual, {
     presentation: resolveDeckyRpcs3LibraryBadgePresentation(trophies(earned, 5, platinumEarned)),
-    size: "small",
+    size: "small", badgeStyle,
   }));
+  const visible = (markup: string) => markup.replace(/<[^>]+>/gu, "");
+  assert.match(render(4), /stroke-dasharray="80 20"/u);
+  const bar = render(4, false, "bar");
+  assert.match(bar, /width:80%/u);
+  assert.doesNotMatch(bar, /stroke-dasharray/u);
+  assert.match(visible(bar), /IN PROGRESS.*4 \/ 5/u);
   assert.match(render(4), /src="ps3.svg"/u);
   assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("shadps4", "perfected"), "ps4.svg");
   assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("ps3", "in-progress"), "ps3.svg");
@@ -71,13 +77,13 @@ test("Classic console badges use their own logos and renders completion check on
   assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("xbox-network", "in-progress"), "xbox-network.svg");
   assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("gog", "in-progress"), "gog.svg");
   assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("xenia", "loading"), "info.svg");
-  assert.match(render(4), /IN PROGRESS.*4 \/ 5/u);
+  assert.match(visible(render(4)), /IN PROGRESS.*4 \/ 5/u);
   const platinum = render(4, true);
-  assert.match(platinum, /PLATINUM.*4 \/ 5/u);
-  assert.doesNotMatch(platinum, /d="m18 27 6 6 13-14"/u);
+  assert.match(visible(platinum), /PLATINUM.*4 \/ 5/u);
+  assert.doesNotMatch(render(4), /data-ac-game-page-badge-status-icon/u);
   const complete = render(5);
-  assert.match(complete, /COMPLETE.*5 \/ 5/u);
-  assert.match(complete, /d="m18 27 6 6 13-14"/u);
+  assert.match(visible(complete), /COMPLETE.*5 \/ 5/u);
+  assert.match(complete, /data-ac-game-page-badge-status-icon="crown-laurel"/u);
 });
 
 test("Minimal RPCS3 badge uses the shared compact shell and identifies the local provider separately", () => {
@@ -162,7 +168,14 @@ test("RPCS3 surfaces only scoped trophy notices and publishes no achievements wh
     loadDeckyRpcs3LibraryProjection(scope, () => assert.fail("An unresolved notice must not publish trophies"));
     await new Promise<void>((resolve) => setImmediate(resolve));
     const badge = exports.useDeckyRpcs3LibraryBadge(String(scope.appId));
-    assert.equal(badge.notice, notice);
+    const setup = reason === "needs-initialization" || reason === "needs-collection-initialization";
+    const abovePlay = renderToStaticMarkup(exports.renderRpcs3SetupNotice(scope.appId));
+    assert.equal(badge.notice, setup ? undefined : notice);
+    assert.equal(badge.setupNotice, setup ? notice : undefined);
+    assert.equal(abovePlay.includes('role="status"'), setup);
+    if (setup) assert.ok(abovePlay.includes(notice!));
+    else assert.equal(abovePlay, "");
+    assert.equal(renderToStaticMarkup(exports.renderRpcs3SetupNotice(scope.appId + 1)), "");
     assert.equal(badge.presentation, undefined);
     assert.equal(badge.ready, false);
     assert.equal(exports.openDeckyRpcs3LibraryTrophies(String(scope.appId)), undefined);

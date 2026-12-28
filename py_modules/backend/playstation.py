@@ -468,23 +468,57 @@ class PlayStationNetwork:
         raise PlayStationError("disconnected")
     return matches
 
+  def _trophy_pages(self, request, path: str, service: str) -> tuple[dict, list[dict]]:
+    first = request(path, npServiceName=service)
+    rows = list(_items(first, "trophies"))
+    page, offset, count = first, 0, len(rows)
+    while (next_offset := _next_offset(page, offset, count)) is not None:
+      offset = next_offset
+      page = request(path, npServiceName=service, offset=offset)
+      batch = _items(page, "trophies")
+      rows.extend(batch)
+      count = len(batch)
+    return first, rows
+
+  def _friends(self, viewer: str, account: str, lang: str, offset: int) -> dict:
+    request = self._api(viewer, account, lang, _PROFILE)
+    page = request("/me/friends", limit=50, offset=offset)
+    ids = page.get("friends")
+    if not isinstance(ids, list) or len(ids) > 50 or any(
+        not isinstance(uid, str) or not _PSN_ID.fullmatch(uid) for uid in ids):
+      raise PlayStationError("invalid-response")
+    players = []
+    if ids:
+      profiles = _items(request("/profiles", accountIds=",".join(ids)), "profiles")
+      for profile in profiles:
+        if not isinstance(profile, dict):
+          continue
+        uid = profile.get("accountId")
+        # Batch profiles can arrive in any order. Never guess a player by position.
+        name = profile.get("onlineId")
+        if uid in ids and uid != account and isinstance(name, str) and _ONLINE_ID.fullmatch(name):
+          players.append({"id": uid, "name": name})
+    return {"players": players, "next": _next_offset(page, offset, len(ids))}
+
+  def _friend_trophies(self, viewer: str, account: str, lang: str, peer: str, npwr: str, service: str) -> dict:
+    request = self._api(viewer, account, lang)
+    path = f"/users/{peer}/npCommunicationIds/{npwr}/trophyGroups/all/trophies"
+    _, rows = self._trophy_pages(request, path, service)
+    _trophy_ids(rows)
+    progress = []
+    for row in rows:
+      if type(row.get("earned")) is not bool:
+        raise PlayStationError("invalid-response")
+      stamp = _play_date(row.get("earnedDateTime")) if row["earned"] else None
+      at = stamp // 1000 if stamp else 0
+      progress.append({"id": str(row["trophyId"]), "earned": row["earned"], "time": at})
+    return {"progress": progress}
+
   def _trophies(self, viewer: str, account: str, lang: str, npwr: str, service: str) -> dict:
     request = self._api(viewer, account, lang)
     route = f"/npCommunicationIds/{npwr}/trophyGroups"
 
-    def collect(path: str) -> tuple[dict, list[dict]]:
-      first = request(path, npServiceName=service)
-      rows = list(_items(first, "trophies"))
-      page, offset, count = first, 0, len(rows)
-      while (next_offset := _next_offset(page, offset, count)) is not None:
-        offset = next_offset
-        page = request(path, npServiceName=service, offset=offset)
-        batch = _items(page, "trophies")
-        rows.extend(batch)
-        count = len(batch)
-      return first, rows
-
-    personal, earned = collect(f"/users/me{route}/all/trophies")
+    personal, earned = self._trophy_pages(request, f"/users/me{route}/all/trophies", service)
     earned_ids = _trophy_ids(earned)
     version = personal.get("trophySetVersion")
     metadata_key = (npwr, service, lang, str(version))
@@ -493,7 +527,7 @@ class PlayStationNetwork:
       self._metadata.pop(metadata_key, None)
       metadata = None
     if metadata is None:
-      definitions, trophies = collect(f"{route}/all/trophies")
+      definitions, trophies = self._trophy_pages(request, f"{route}/all/trophies", service)
       if (_trophy_ids(trophies) != earned_ids
           or version and definitions.get("trophySetVersion") not in (None, version)):
         raise PlayStationError("invalid-response")
@@ -509,7 +543,7 @@ class PlayStationNetwork:
     if not isinstance(payload, dict):
       return {"status": "invalid-request"}
     action, viewer = payload.get("action"), payload.get("viewer")
-    if action not in ("begin-sign-in", "finish-sign-in", "manual-sign-in", "cancel-sign-in", "disconnect", "status", "search", "library", "play-history", "trophies") or not isinstance(viewer, str) or not _STEAM_ID.fullmatch(viewer):
+    if action not in ("begin-sign-in", "finish-sign-in", "manual-sign-in", "cancel-sign-in", "disconnect", "status", "search", "library", "play-history", "trophies", "friends", "compare") or not isinstance(viewer, str) or not _STEAM_ID.fullmatch(viewer):
       return {"status": "invalid-request"}
     try:
       if action == "begin-sign-in":
@@ -554,6 +588,22 @@ class PlayStationNetwork:
       if action == "play-history":
         return {"status": "ok", "data": self._play_history(viewer, account, lang)}
       service = payload.get("service")
+      if action in ("friends", "compare"):
+        if action == "friends":
+          offset = payload.get("offset", 0)
+          if type(offset) is not int or not 0 <= offset < 10000:
+            return {"status": "invalid-request"}
+          data = self._friends(viewer, account, lang, offset)
+        else:
+          peer = payload.get("peer")
+          if (not isinstance(peer, str) or not _PSN_ID.fullmatch(peer) or peer == account or not npwr
+              or not isinstance(service, str) or service not in _SERVICES):
+            return {"status": "invalid-request"}
+          data = self._friend_trophies(viewer, account, lang, peer, npwr, service)
+        with self._lock:
+          if self._read_session(viewer).get("accountId") != account:
+            return {"status": "disconnected"}
+        return {"status": "ok", "data": data}
       if action == "trophies" and npwr and isinstance(service, str) and service in _SERVICES:
         return {"status": "ok", "data": self._trophies(viewer, account, lang, npwr, service)}
       return {"status": "invalid-request"}

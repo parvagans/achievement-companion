@@ -101,7 +101,8 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
     (appId: number) => opticalShortcutCurrent && appId === 88,
     (appId: number) => appId === 99 ? { appId, viewer, title: "PlayStation game" } : undefined,
     (appId: number) => appId === 100 ? { appId, viewer, title: "Xbox game" } : undefined,
-    appId => appId === 111 ? createElement("div", { role: "status" }, "Launch once in shadPS4") : undefined,
+    (appId: number) => appId === 111 || appId === 88 ? createElement("div", { role: "status" },
+      appId === 88 ? "Launch once in RPCS3" : "Launch once in shadPS4") : undefined,
   );
   assert.ok(patch);
   assert.match(render(111), /Play.*Manage.*role="status".*Launch once in shadPS4/u);
@@ -113,7 +114,8 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
   assert.doesNotMatch(render(77), /Disc Match/u);
   assert.match(render(88), /Play.*aria-label="Disc Match".*ac-optical-disc-icon.*Manage/u);
   assert.doesNotMatch(render(88), /Steam trophy/u);
-  assert.doesNotMatch(render(88, 77), /Disc Match/u);
+  assert.match(render(88), /Disc Match.*Manage.*role="status".*Launch once in RPCS3/su);
+  assert.doesNotMatch(render(88, 77), /Disc Match|Launch once/u);
   assert.match(render(99), /Play.*aria-label="PlayStation Trophies".*data-ac-psn-symbol="true".*Manage/su);
   assert.match(renderToStaticMarkup(playBar.render({ overview: { appid: 99 } }, null)), /aria-label="PlayStation Trophies"/u);
   assert.doesNotMatch(render(99, 77), /PlayStation Trophies/u);
@@ -228,10 +230,13 @@ test("Gaming Mode adds scoped achievement and optical disc actions while preserv
   ])) as unknown as typeof playBar;
   const modern = exports.installNativeRaPlayBarAchievementAction(modernPlayBar, isEligible, undefined,
     (appId: number) => appId === 100 ? { appId, viewer, title: "PlayStation game" } : undefined,
-    (appId: number) => appId === 77 || appId === 100 ? { appId, viewer, title: "Xbox game" } : undefined);
+    (appId: number) => appId === 77 || appId === 100 ? { appId, viewer, title: "Xbox game" } : undefined,
+    (appId: number) => appId === 111 ? createElement("div", { role: "status" }, "Launch once in Xenia") : undefined);
   assert.ok(modern, "the modern renderer is discovered without either legacy CSS module or glyph");
   const renderModern = (appId: number, detailsAppId = appId) =>
     renderToStaticMarkup(modernPlayBar.render({ overview: { appid: appId }, details: { unAppID: detailsAppId } }, null));
+  assert.match(renderModern(111), /Play.*Manage.*role="status".*Launch once in Xenia/su);
+  assert.doesNotMatch(renderModern(111, 77), /Launch once/u);
   assert.match(renderModern(77), /Play.*class="ac-modern-play-bar-action" aria-label="Achievements".*data-ac-play-bar-trophy="".*Configure Controller.*data-ac-xbox-network-symbol="true".*Manage/su);
   assert.equal(buttons.at(-1)?.["focusable"], true);
   assert.match(renderModern(100), /Another Steam action.*data-ac-psn-symbol="true".*data-ac-xbox-network-symbol="true".*live-native-menu-class.*Manage/su);

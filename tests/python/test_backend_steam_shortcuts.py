@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import errno
+
 import tempfile
+import zipfile
+from importlib import import_module
 import unittest
 import os
 from pathlib import Path
@@ -132,6 +136,251 @@ def _build_shortcuts_vdf_with_launch_options(launch_options: str) -> bytes:
 
 def _build_shortcuts_vdf_with_exe(exe: str, *, launch_options: str | None = None) -> bytes:
   return _build_shortcuts_vdf_with_command_fields(exe=exe, launch_options=launch_options)
+
+
+class AddGamePrototypeTests(unittest.TestCase):
+  def test_batch_lists_one_game_per_playlist_and_filters_tracks_and_unsafe_files(self) -> None:
+    game = import_module("backend.ac-add-game")
+    with tempfile.TemporaryDirectory() as directory:
+      home = Path(directory).resolve()
+      folder = home / "roms"
+      folder.mkdir()
+      for name in ("Track.bin", "Second.CHD", "A.nes", "b.NES", "Test.ZIP", "note.txt", ".hidden.nes", "Solo.bin"):
+        (folder / name).write_bytes(b"sample")
+      (folder / "Empty.nes").touch()
+      (folder / "Sub.nes").mkdir()
+      (folder / "Disc.cue").write_text('FILE "Track.bin" BINARY')
+      (folder / "Game.m3u").write_text("Disc.cue\nSecond.CHD")
+      (folder / "Invalid.cue").write_text('FILE "missing.bin" BINARY')
+      self.assertEqual(["A.nes", "b.NES", "Game.m3u", "Solo.bin", "Test.ZIP"],
+                       game.ac_list_add_game_roms(str(folder), home))
+      with self.assertRaises(ValueError):
+        game.ac_list_add_game_roms(str(home.parent), home)
+      with self.assertRaises(ValueError):
+        game.ac_list_add_game_roms("relative", home)
+
+  def test_batch_keeps_playable_discs_and_checks_both_shortcut_directions(self):
+    game = import_module("backend.ac-add-game")
+    with tempfile.TemporaryDirectory() as directory:
+      home = Path(directory).resolve()
+      folder = home / "roms/ps2"
+      folder.mkdir(parents=True)
+      disc = folder / "Disc.chd"
+      disc.write_bytes(b"fixture")
+      playlist = folder / "Set.m3u"
+      playlist.write_text(disc.name)
+      self.assertEqual(game.ac_list_add_game_roms(str(folder), home), [disc.name])
+      for rom, existing in ((disc, playlist), (playlist, disc)):
+        media = {}
+        game._media(rom, home, media)
+        self.assertTrue(game._already_linked(rom, existing, home, media))
+
+  def test_prepares_gba_shortcut_and_detects_a_renamed_duplicate(self) -> None:
+    add_game = import_module("backend.ac-add-game")
+    viewer = str(steam_shortcuts._STEAM_INDIVIDUAL_ID_BASE + 12345)
+    with tempfile.TemporaryDirectory() as directory:
+      home = Path(directory).resolve()
+      root = home / "Emulation"
+      rom = root / "roms/gba/Test ROM.gba"
+      launcher = root / "tools/launchers/retroarch.sh"
+      core = home / add_game.CORE_DIR / "mgba_libretro.so"
+      for file in (rom, launcher, core):
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(b"fixture")
+      launcher.chmod(0o755)
+      with patch.object(add_game, "_native_hash", return_value=("resolved", "a" * 32)) as hash_rom:
+        result = add_game.ac_prepare_add_game(str(rom), viewer, home, include_hash=True)
+        hash_rom.assert_called_once_with(rom, 5, timeout_seconds=15)
+      self.assertEqual(result["status"], "ready")
+      self.assertEqual(result["hash"], "a" * 32)
+      self.assertEqual(result["exe"], launcher.as_posix())
+      self.assertIn(f'"{rom.as_posix()}"', result["cores"][0]["options"])
+      self.assertEqual(str(rom.parent.parent), add_game.ac_add_game_start(home))
+      with patch.object(add_game, "iter_steam_account_shortcut_rows",
+                        return_value=[{"appid": 3400000042, "appname": "Renamed",
+                                       "exe": result["exe"], "LaunchOptions": result["cores"][0]["options"]}]) as rows:
+        self.assertEqual({"status": "duplicate", "appId": 3400000042, "system": "gba", "systemName": "Game Boy Advance"},
+                         add_game.ac_prepare_add_game(str(rom), viewer, home, include_hash=False))
+        rows.assert_called_once_with(home, 12345)
+        with patch.object(add_game, "_native_hash", return_value=("resolved", "a" * 32)):
+          duplicate = add_game.ac_prepare_add_game(str(rom), viewer, home, include_hash=True)
+          self.assertEqual("duplicate", duplicate["status"])
+          self.assertEqual(result["hash"], duplicate["hash"])
+      with patch.object(add_game, "_native_hash", return_value=("skipped", "no-reader")):
+        unchecked = add_game.ac_prepare_add_game(str(rom), viewer, home, include_hash=True)
+        self.assertEqual("ready", unchecked["status"])
+        self.assertNotIn("hash", unchecked)
+      core.unlink()
+      self.assertEqual({"status": "emulator-unavailable", "system": "gba", "systemName": "Game Boy Advance"},
+                       add_game.ac_prepare_add_game(str(rom), viewer, home, include_hash=False))
+
+  def test_detects_nes_and_snes_cores_and_rechecks_selected_rom(self) -> None:
+    add_game = import_module("backend.ac-add-game")
+    viewer = str(steam_shortcuts._STEAM_INDIVIDUAL_ID_BASE + 12345)
+    with tempfile.TemporaryDirectory() as directory:
+      home = Path(directory).resolve()
+      root = home / "Emulation"
+      launcher = root / "tools/launchers/retroarch.sh"
+      launcher.parent.mkdir(parents=True)
+      launcher.write_bytes(b"fixture")
+      launcher.chmod(0o755)
+      cores = home / add_game.CORE_DIR
+      cores.mkdir(parents=True)
+      for name in ("mgba", "nestopia", "fceumm", "bsnes", "snes9x", "other"):
+        (cores / f"{name}_libretro.so").touch()
+      for extension, system, console_id, expected in (
+        ("NES", "nes", 7, ["fceumm", "nestopia"]),
+        ("UNIF", "nes", 7, ["fceumm", "nestopia"]),
+        ("FDS", "nes", 7, ["fceumm", "nestopia"]),
+        ("fig", "snes", 3, ["snes9x", "bsnes"]),
+        ("sfc", "snes", 3, ["snes9x", "bsnes"]),
+        ("smc", "snes", 3, ["snes9x", "bsnes"]),
+      ):
+        with self.subTest(extension=extension):
+          rom = root / "roms" / system / f"Test Game (USA).{extension}"
+          rom.parent.mkdir(parents=True, exist_ok=True)
+          rom.write_bytes(b"fixture")
+          with patch.object(add_game, "_native_hash", return_value=("unavailable", None)) as hash_rom:
+            plan = add_game.ac_prepare_add_game(str(rom), viewer, home, include_hash=True)
+            hash_rom.assert_called_once_with(rom, console_id, timeout_seconds=15)
+          self.assertEqual("ready", plan["status"])
+          self.assertEqual(system, plan["system"])
+          self.assertNotIn("hash", plan)
+          self.assertEqual(expected, [core["id"] for core in plan["cores"]])
+          for entry in plan["cores"]:
+            self.assertIn(entry["id"] + '_libretro.so" "' + rom.as_posix() + '"', entry["options"])
+          existing = {"appid": 3400000042, "appname": "Renamed", "LaunchOptions": plan["cores"][1]["options"]}
+          with patch.object(add_game, "iter_steam_account_shortcut_rows", return_value=[existing]):
+            self.assertEqual("duplicate", add_game.ac_prepare_add_game(str(rom), viewer, home, include_hash=False)["status"])
+          rom.write_bytes(b"new contents")
+          recheck = add_game.ac_prepare_add_game(str(rom), viewer, home, include_hash=False)
+          self.assertNotEqual(plan["revision"], recheck["revision"])
+      (cores / "snes9x_libretro.so").unlink()
+      plan = add_game.ac_prepare_add_game(str(rom), viewer, home, include_hash=False)
+      self.assertEqual(["bsnes"], [core["id"] for core in plan["cores"]])
+
+  def test_zip_uses_member_system_for_hash_and_archive_for_launch(self) -> None:
+    add_game = import_module("backend.ac-add-game")
+    viewer = str(steam_shortcuts._STEAM_INDIVIDUAL_ID_BASE + 12345)
+    with tempfile.TemporaryDirectory() as directory:
+      home = Path(directory).resolve()
+      launcher = home / "Emulation/tools/launchers/retroarch.sh"
+      for file in (launcher, home / add_game.CORE_DIR / "snes9x_libretro.so"):
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.touch()
+      launcher.chmod(0o755)
+      rom = home / "Renamed.ZIP"
+      with zipfile.ZipFile(rom, "w") as archive:
+        archive.writestr("nested/Game.SFC", b"fixture")
+        archive.writestr("readme.txt", b"notes")
+        archive.writestr("Game.sav", b"save")
+      with patch("backend.ra_hash._native_hash", return_value=("resolved", "a" * 32)) as hash_rom:
+        plan = add_game.ac_prepare_add_game(str(rom), viewer, home, include_hash=True)
+        self.assertEqual(hash_rom.call_args.args[1], 3)
+        self.assertEqual(hash_rom.call_args.args[0].suffix, ".sfc")
+      self.assertEqual(plan["hash"], "a" * 32)
+      self.assertEqual(plan["system"], "snes")
+      self.assertIn(rom.as_posix(), plan["cores"][0]["options"])
+      with patch.object(add_game, "_hash_zip_member", return_value=("error", "archive-extraction-timeout", ".sfc", False)):
+        timed = add_game.ac_prepare_add_game(str(rom), viewer, home, include_hash=True)
+        self.assertEqual(timed["status"], "ready")
+        self.assertNotIn("hash", timed)
+      with patch("backend.ra_hash.tempfile.TemporaryDirectory", side_effect=OSError(errno.ENOSPC, "full")):
+        no_space = add_game.ac_prepare_add_game(str(rom), viewer, home, include_hash=True)
+        self.assertEqual(no_space["status"], "ready")
+        self.assertNotIn("hash", no_space)
+      with patch.object(add_game, "_hash_zip_member", return_value=("skipped", "archive-encrypted", ".sfc", False)):
+        self.assertEqual(add_game.ac_prepare_add_game(str(rom), viewer, home, include_hash=True)["status"], "unsupported")
+      with zipfile.ZipFile(rom, "a") as archive:
+        archive.writestr("Another.nes", b"fixture")
+      self.assertEqual("unsupported", add_game.ac_prepare_add_game(str(rom), viewer, home, include_hash=False)["status"])
+      rom.write_bytes(b"invalid archive")
+      self.assertNotEqual("ready", add_game.ac_prepare_add_game(str(rom), viewer, home, include_hash=True)["status"])
+
+
+  def test_system_profiles_use_ra_ids_and_launch_only_installed_cores(self) -> None:
+    add = import_module("backend.ac-add-game")
+    viewer = str(steam_shortcuts._STEAM_INDIVIDUAL_ID_BASE + 12345)
+    with tempfile.TemporaryDirectory() as directory:
+      home = Path(directory).resolve()
+      root = home / "Emulation"
+      launcher = root / "tools/launchers/retroarch.sh"
+      launcher.parent.mkdir(parents=True)
+      launcher.touch()
+      launcher.chmod(0o755)
+      cores = home / add.CORE_DIR
+      cores.mkdir(parents=True)
+      (cores.parent / "info").mkdir()
+      for key, system in add.SYSTEMS.items():
+        with self.subTest(key=key):
+          if system.database_formats:
+            name, ext = key, system.database_formats.split()[-1]
+          else:
+            group, extensions = system.cores[0]
+            name = group.split()[0]
+            ext = next(e for e in extensions.split() if e not in ("cue", "m3u", "gdi"))
+          file = root / "roms" / key / ("Game." + ext)
+          file.parent.mkdir(parents=True)
+          file.write_bytes(b"fixture")
+          core = cores / (name + "_libretro.so")
+          core.touch()
+          if system.database_formats:
+            self.assertEqual("emulator-unavailable", add.ac_prepare_add_game(str(file), viewer, home, include_hash=False)["status"])
+            (cores.parent / "info" / (core.stem + ".info")).write_text(
+              f'database = "Manufacturer - {system.label}"\nsupported_extensions = "{ext}"', encoding="utf-8")
+          with patch.object(add, "_native_hash", return_value=("resolved", "a" * 32)) as hash_rom:
+            plan = add.ac_prepare_add_game(str(file), viewer, home, include_hash=True)
+          self.assertEqual(plan["status"], "ready", (key, plan))
+          self.assertEqual(key, plan["system"])
+          hash_rom.assert_called_once_with(file, system.console, timeout_seconds=15)
+          self.assertIn(name, [entry["id"] for entry in plan["cores"]])
+          self.assertIn(ext, add.EXTENSIONS)
+      self.assertEqual(62, len({s.console for s in add.SYSTEMS.values()}))
+
+  def test_ambiguous_disc_standalone_install_and_playlist_revalidation(self) -> None:
+    add = import_module("backend.ac-add-game")
+    viewer = str(steam_shortcuts._STEAM_INDIVIDUAL_ID_BASE + 12345)
+    with tempfile.TemporaryDirectory() as directory:
+      home = Path(directory).resolve()
+      folder = home / "Emulation/tools/launchers"
+      folder.mkdir(parents=True)
+      for name in ("dolphin-emu.sh", "duckstation.sh"):
+        exe = folder / name
+        exe.touch()
+        exe.chmod(0o755)
+      rom = home / "game.rvz"
+      rom.write_bytes(b"fixture")
+
+      def prepare(file, selected=""):
+        return add.ac_prepare_add_game(str(file), viewer, home, include_hash=False, selected=selected)
+
+      result = prepare(rom)
+      self.assertEqual("choose-system", result["status"])
+      self.assertEqual({"gc", "wii"}, {entry["id"] for entry in result["systems"]})
+      self.assertEqual("unsupported", prepare(rom, "ps2")["status"])
+      with patch.object(add, "_installed", return_value=False):
+        self.assertEqual("emulator-unavailable", prepare(rom, "gc")["status"])
+      with patch.object(add, "_installed", return_value=True):
+        self.assertEqual('-b -e "' + rom.as_posix() + '"', prepare(rom, "wii")["cores"][0]["options"])
+        folder = home / "psx"
+        folder.mkdir()
+        cue, track, playlist = (folder / f"Rayman.{ext}" for ext in ("cue", "bin", "m3u"))
+        playlist.write_text("#EXTM3U\nRayman.cue\nDisc 2.chd\n")
+        cue.write_text('FILE "Rayman.bin" BINARY\n  TRACK 01 MODE2/2352\n')
+        track.write_bytes(b"fixture")
+        self.assertEqual("unavailable", prepare(playlist)["status"])
+        (folder / "Disc 2.chd").write_bytes(b"second")
+        plan = prepare(playlist)
+        self.assertEqual("psx", plan["system"])
+        self.assertIn("Rayman.m3u", plan["cores"][0]["options"])
+        row = {"appid": 3400000042, "LaunchOptions": plan["cores"][0]["options"]}
+        with patch.object(add, "iter_steam_account_shortcut_rows", return_value=[row]):
+          self.assertEqual("duplicate", prepare(folder / "Disc 2.chd")["status"])
+          self.assertEqual("duplicate", prepare(track)["status"])
+        track.write_bytes(b"changed")
+        self.assertNotEqual(plan["revision"], prepare(playlist)["revision"])
+        playlist.write_text("Rayman.m3u\n")
+        self.assertEqual("unavailable", prepare(playlist)["status"])
 
 
 class SteamShortcutsTests(unittest.TestCase):

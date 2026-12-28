@@ -1278,6 +1278,17 @@ function createUnscopedAppServices(options: AppServiceBootstrapOptions): AppServ
           return cacheRead.cachedState;
         }
 
+        // This preview belongs to the caller. Never save it as full history.
+        if (providerId === "steam" && !requestOptions?.forceRefresh &&
+            requestOptions?.profile !== undefined && requestOptions.previewOnMiss !== undefined) {
+          const entries = sortRecentUnlocks(requestOptions.previewOnMiss);
+          return {
+            status: "success",
+            data: { providerId, profile: requestOptions.profile, entries,
+              summary: summarizeAchievementHistoryEntries(entries), sourceLabel: "Recent achievement preview" },
+            isStale: false, isRefreshing: false,
+          };
+        }
         return refreshAchievementHistory({
           providerId,
           providerRegistry: options.providerRegistry,

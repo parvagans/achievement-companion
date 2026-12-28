@@ -234,12 +234,30 @@ test("Xenia’s library state keeps actionable setup reasons without publishing 
   let response: unknown;
   mockResponse(context, () => response);
   context.after(clearDeckyXeniaLibraryProjection);
+  const { exports } = loadLocalComponent("src/platform/decky/providers/xenia/library-badge.ts", {
+    "@decky/ui": { Navigation: {} },
+    react: {
+      useCallback: (callback: () => unknown) => callback,
+      useMemo: (factory: () => unknown) => factory(),
+      useSyncExternalStore: (_subscribe: unknown, read: () => unknown) => read(),
+    },
+    "./library-projection": { readDeckyXeniaLibrarySnapshot },
+    "../../decky-steam-gamepad-focus": {},
+  });
   for (const reason of ["needs-profile", "needs-initialization", "unmatched-media"]) {
     response = { status: "unavailable", reason };
     loadDeckyXeniaLibraryProjection({ appId: APP_ID, identity: reason, viewer: VIEWER, isCurrent: () => true },
       () => assert.fail("setup status published achievements"));
     await waitForProjection();
     assert.equal(readDeckyXeniaLibrarySnapshot(APP_ID), reason === "unmatched-media" ? "unavailable" : reason);
+    const abovePlay = renderToStaticMarkup(exports.renderXeniaSetupNotice(APP_ID));
+    assert.equal(renderToStaticMarkup(exports.renderXeniaSetupNotice(APP_ID + 1)), "");
+    if (reason === "unmatched-media") assert.equal(abovePlay, "");
+    else {
+      assert.match(abovePlay, /role="status"/u);
+      assert.match(abovePlay, reason === "needs-profile" ? /Select a Xenia profile/u : /Launch once in Xenia/u);
+      assert.doesNotMatch(abovePlay, /tabindex|role="button"/u);
+    }
   }
 });
 
