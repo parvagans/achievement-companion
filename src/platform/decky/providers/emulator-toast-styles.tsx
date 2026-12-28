@@ -1,5 +1,6 @@
 import { milestoneEnabled, type Milestone } from "../decky-milestones";
-import { milestoneColors, milestoneTitle } from "../decky-milestone-labels";
+import { MilestoneToastBadge } from "../ac-milestone-symbol";
+import { markKind, milestoneSymbols, milestoneTitle } from "../decky-milestone-labels";
 import type { EmulatorToastConsole, EmulatorToastMode, EmulatorToastPreferences } from "@core/settings";
 import type { ToastNotification } from "@decky/api";
 import ps2Badge from "../assets/achievement-badge/ps2.svg";
@@ -107,7 +108,7 @@ const rpcs3Popup = ".DeckyGamepadUIPopupToast.ac-rpcs3-trophy-toast";
 function trophyCopy(popup: string, copy: string) {
   return `
     ${popup} { height: auto; max-height: none; }
-    ${popup} > :has(> img) { margin: 0; width: 44px; height: 44px; grid-column: 1; grid-row: 1; }
+    ${popup} > :has(> img, .ac-ctoast__mile) { margin: 0; width: 44px; height: 44px; grid-column: 1; grid-row: 1; }
     ${popup} .${copy} {
       grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: stretch;
       justify-content: center; gap: 2px; margin: 0; width: 100%; max-width: none; height: auto;
@@ -272,6 +273,18 @@ interface ToastContent {
 
 const common = { duration, showToast: true } as const;
 
+function toastLogo(art: string | undefined, award: Milestone | undefined) {
+  return (artClass: string, fallbackClass?: string) => {
+    if (!art) return fallbackClass ? { logo: <img className={fallbackClass} src={ps2Badge} alt="PlayStation 2" /> } : {};
+    if (!award) return { logo: <img className={artClass} src={art} alt="" /> };
+    return { logo: <span className={artClass} style={{ display: "block", position: "relative", width: 44, height: 44 }}>
+      <img src={art} alt="" style={{ display: "block", width: "100%", height: "100%", objectFit: "contain" }}
+        onError={event => { event.currentTarget.parentElement?.style.setProperty("visibility", "hidden"); }} />
+      <MilestoneToastBadge kind={markKind(award)} />
+    </span> };
+  };
+}
+
 /** Present the earned data using the source console's preferences and the chosen visual style. */
 export async function showEmulatorConsoleToast(
   source: EmulatorToastConsole, unlock: ToastContent, isCurrent: () => boolean,
@@ -287,9 +300,7 @@ export async function showEmulatorConsoleToast(
   const grade = unlock.grade === undefined || unlock.grade === "unknown" ? undefined : nativeTrophyGradeIcon(unlock.grade);
   const art = unlock.art ?? grade?.src;
   const score = unlock.gamerscore === undefined ? undefined : `${formatNativeSteamNumber(unlock.gamerscore)}G`;
-  const logo = (artClass: string, fallbackClass?: string) => art === undefined
-    ? fallbackClass === undefined ? {} : { logo: <img className={fallbackClass} src={ps2Badge} alt="PlayStation 2" /> }
-    : { logo: <img className={artClass} src={art} alt="" /> };
+  const logo = toastLogo(art, unlock.art ? unlock.milestone : undefined);
 
   if (mode === "steam") {
     const artwork = source === "xenia" ? {} : source === "pcsx2" ? logo("ac-pcsx2-art", "ac-pcsx2-mark")
@@ -316,19 +327,18 @@ export async function showConsoleStyleAchievementToast(
   const grade = unlock.grade === undefined || unlock.grade === "unknown" ? undefined : nativeTrophyGradeIcon(unlock.grade);
   const art = unlock.art ?? grade?.src;
   const score = unlock.gamerscore === undefined ? undefined : `${formatNativeSteamNumber(unlock.gamerscore)}G`;
-  const logo = (artClass: string, fallbackClass?: string) => art === undefined
-    ? fallbackClass === undefined ? {} : { logo: <img className={fallbackClass} src={ps2Badge} alt="PlayStation 2" /> }
-    : { logo: <img className={artClass} src={art} alt="" /> };
+  const logo = toastLogo(art, unlock.art ? unlock.milestone : undefined);
   const headingProps = { layout: getEmulatorToastLayout(style, preferences, source), play };
   const options = { ...common, expiration: duration + emulatorToastGapMs,
     ...emulatorToastSoundOptions(sound), showNewIndicator: false };
   const rare = !special && rareToastEnabled(unlock.globalRate);
   const award = unlock.milestone;
+  const accent = award ? milestoneSymbols[markKind(award)].color : "";
   heading = award ? milestoneTitle(award, unlock.globalRate, source === "rpcs3" || source === "shadps4") : toastHeading(heading, unlock.globalRate, special, source === "rpcs3" || source === "shadps4");
   const popupClass = (name: string) => special ? `${name} ac-emulator-completion-toast` : name;
   const popupCss = (popup: string, css: string) => award ? css + "\n" + popup + " { border-color: "
-    + milestoneColors[award.kind] + "; box-shadow: inset 0 0 12px " + milestoneColors[award.kind]
-    + "33, 0 0 9px " + milestoneColors[award.kind] + "55; }" : special ? `${css}\n${popup}.ac-emulator-completion-toast {
+    + accent + "; box-shadow: inset 0 0 12px " + accent
+    + "33, 0 0 9px " + accent + "55; }" : special ? `${css}\n${popup}.ac-emulator-completion-toast {
     border-color: #e6ecfa;
     box-shadow: inset 0 1px 3px #ffffff42, 0 0 12px #9caee94d;
   }` : rare ? `${css}

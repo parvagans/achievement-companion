@@ -14,6 +14,7 @@ import {
   Focusable,
   Navigation as DeckyNavigation,
   QuickAccessTab,
+  useQuickAccessVisible,
   NavEntryPositionPreferences,
   PanelSection,
   PanelSectionRow,
@@ -41,7 +42,6 @@ import {
   loadDeckyAchievementHistoryStateForProviderEntry,
   loadDeckyDashboardStateForProviderEntry,
   getDeckyDashboardStateForProviderEntryInitial,
-  isDeckyRetroAchievementsProfileFresh,
   loadDeckyGameDetailState,
   loadDeckySteamHuntersProfileStateForProviderEntry,
   startDeckyProviderProfileDataSession,
@@ -143,6 +143,7 @@ import type { LocalEmulatorProviderKind } from "../../providers/local-emulators/
 import { readDeckyLocalEmulatorProviderState, useDeckyLocalEmulatorProvider } from "./providers/xenia/provider-state";
 import { DeckyLocalEmulatorProviderOverview, localEmulatorProviderPresentation } from "./providers/xenia/provider-views";
 import { usePresetWelcome } from "./ac-preset-panel";
+import { AcAddGameSetting } from "./ac-add-game";
 import { openDeckyPluginSettingsModal } from "./decky-plugin-settings-modal";
 import { achievementCompanionThemeUsesDarkText } from "./decky-theme-palette";
 import githubInvertocatBlackUrl from "./assets/brand/github-invertocat-black.svg";
@@ -356,6 +357,7 @@ function DashboardScreen({
   const qamHome = settings.theme !== "ac-steam-decky" && (providerId === "steam" || providerId === "retroachievements");
   const providerName = providerId === "steam" ? "Steam" : "RetroAchievements";
   const providerConfig = useDeckyProviderConfig(providerId);
+  const qamVisible = useQuickAccessVisible();
   const retroAchievementsConnectionState = useRetroAchievementsConnectionState();
   const steamConnectionState = useSteamConnectionState();
   const [dashboardRefreshNonce, setDashboardRefreshNonce] = useState(0);
@@ -380,7 +382,7 @@ function DashboardScreen({
     initialProviderRefresh.current = providerId === STEAM_PROVIDER_ID
       ? claimDeckyCompactSteamDashboardRefresh()
       : providerId === "retroachievements"
-        ? claimDeckyCompactRetroAchievementsDashboardRefresh() && !isDeckyRetroAchievementsProfileFresh()
+        ? claimDeckyCompactRetroAchievementsDashboardRefresh()
         : false;
   }
   const dashboardForceRefreshNextLoad = useRef(initialProviderRefresh.current);
@@ -400,6 +402,13 @@ function DashboardScreen({
 
     setDashboardRefreshNonce((value) => value + 1);
   }, []);
+  // Decky can keep the provider mounted while the Quick Access overlay is closed.
+  const wasQamVisible = useRef(qamVisible);
+  useEffect(() => {
+    const reopened = qamVisible && !wasQamVisible.current;
+    wasQamVisible.current = qamVisible;
+    if (reopened && (providerId === STEAM_PROVIDER_ID || providerId === "retroachievements")) requestDashboardReload(true);
+  }, [providerId, qamVisible, requestDashboardReload]);
   const requestSteamLibraryScan = useCallback(async () => {
     if (providerId !== STEAM_PROVIDER_ID || providerConfig === undefined || steamLibraryScanState.status === "scanning") {
       return;
@@ -429,7 +438,7 @@ function DashboardScreen({
         startDeckyProviderProfileDataSession(providerId);
       }
 
-      const loader = () => loadDeckyDashboardStateForProviderEntry(providerId, "qam-entry");
+      const loader = () => loadDeckyDashboardStateForProviderEntry(providerId, "qam-entry", forceRefresh);
       return loadDeckyCompactDashboardState(providerId, loader, forceRefresh);
     },
     [dashboardRefreshNonce, providerId],
@@ -622,8 +631,8 @@ function DashboardScreen({
       }}
       {...(providerId === "retroachievements"
         ? {
-            ...((activityCalendarState.data ?? state.data?.activityCalendarUnlocks) !== undefined
-              ? { retroAchievementsActivityCalendarUnlocks: activityCalendarState.data ?? state.data?.activityCalendarUnlocks! }
+            ...((state.data?.activityCalendarUnlocks ?? activityCalendarState.data) !== undefined
+              ? { retroAchievementsActivityCalendarUnlocks: state.data?.activityCalendarUnlocks ?? activityCalendarState.data! }
               : {}),
             retroAchievementsConnectionState,
             onUpdateRetroAchievementsCredentials: onOpenSettings,
@@ -993,6 +1002,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
     dispatchDeckyScrollReset("providers");
     setProviderChooserFocusRequest((request) => request + 1);
   }, [compactNavigation]);
+  const [providerEntry, setProviderEntry] = useState(0);
   const openProviderDashboard = useCallback((providerId: ProviderId) => {
     void deckyDiagnosticLogger.record({ event: "provider_opened", providerId, entryPoint: "qam" });
     // A chooser selection must never reuse a previous provider's transient
@@ -1000,6 +1010,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
     // by GamepadUI before React commits the chooser in between.
     clearDeckyCompactSessionResources();
     resetDeckyQamAchievementHistory(providerId);
+    setProviderEntry(entry => entry + 1);
     setDeckyCompactNavigation({ kind: "provider-dashboard", providerId });
   }, []);
   const [providerListHasReceivedFocus, setProviderListHasReceivedFocus] = useState(false);
@@ -1405,6 +1416,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                           <DeckyQamProviderMenuRow label={t("qamPluginSettings")} icon={<QamSettingsMenuIcon />}
                             elementRef={element => { pluginSettingsEntry.current = element; }}
                             onSelect={() => openPluginSettings(() => requestDeckySteamGamepadFocusAfterMount(pluginSettingsEntry.current))} />
+                          <AcAddGameSetting />
                         </DeckyQamProviderGroup>
                         <DeckyQamMenuDivider />
                         <DeckyQamProviderGroup label={t("qamAbout")} palette={settings.theme}>
@@ -1447,7 +1459,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
               scrollKey="dashboard"
             >
               <DashboardScreen
-                key={selectedProviderId}
+                key={selectedProviderId + ":" + providerEntry}
                 providerId={selectedProviderId}
                 onBackToProviders={() => {
                   returnToProviderChooser();

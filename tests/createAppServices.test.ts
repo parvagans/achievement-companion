@@ -144,6 +144,7 @@ import {
   resolveDeckyGamePageAchievementAppIdFromRouteProps,
 } from "../src/platform/decky/decky-game-page-achievement-route";
 import {
+  acPreviewRomMatch,
   clearDeckyGamePageAchievementSummaryCacheForTests,
   enrichDeckyGamePageAchievementSummaryCompletionStatus,
   formatDeckyGamePageAchievementBadgeLoadingText,
@@ -784,6 +785,7 @@ interface DeckyBackendTestSteamState {
         readonly platformLabel?: string;
         readonly tags?: readonly string[];
         readonly exe?: string;
+        readonly launchOptions?: string;
         readonly startDir?: string;
       }
     >
@@ -1173,6 +1175,7 @@ const deckyBackendTestCallImplementation = async (route: string, payload: unknow
           ...(metadata.platformLabel !== undefined ? { platformLabel: metadata.platformLabel } : {}),
           ...(metadata.tags !== undefined ? { tags: metadata.tags } : {}),
           ...(metadata.exe !== undefined ? { exe: metadata.exe } : {}),
+          ...(metadata.launchOptions !== undefined ? { launchOptions: metadata.launchOptions } : {}),
           ...(metadata.startDir !== undefined ? { startDir: metadata.startDir } : {}),
       };
   }
@@ -2055,8 +2058,8 @@ test("SteamHunters personal data stays enabled for existing settings and can be 
 });
 
 test("game page badge settings preserve valid preferences and reject invalid positions", () => {
-  assert.deepStrictEqual(GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_OPTIONS, ["classic", "minimal"]);
-  assert.equal(DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.gamePageAchievementBadgeStyle, "classic");
+  assert.deepStrictEqual(GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_OPTIONS, ["dial", "bar", "minimal"]);
+  assert.equal(DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.gamePageAchievementBadgeStyle, "dial");
   assert.equal(DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.gamePageAchievementBadgeSize, "small");
   assert.deepStrictEqual(DEFAULT_GAME_PAGE_ACHIEVEMENT_BADGE_COLORS, {
     perfected: "purple",
@@ -2065,9 +2068,12 @@ test("game page badge settings preserve valid preferences and reject invalid pos
     inProgress: "gray",
   });
   assert.equal(parseAchievementCompanionSettings(undefined).gamePageAchievementBadgeSize, "small");
-  assert.equal(parseAchievementCompanionSettings(undefined).gamePageAchievementBadgeStyle, "classic");
+  assert.equal(parseAchievementCompanionSettings(undefined).gamePageAchievementBadgeStyle, "dial");
   assert.equal(parseAchievementCompanionSettings("{}").gamePageAchievementBadgeSize, "large");
-  assert.equal(parseAchievementCompanionSettings("{}").gamePageAchievementBadgeStyle, "classic");
+  for (const [saved, expected] of [["classic", "dial"], ["dial", "dial"], ["bar", "bar"], ["minimal", "minimal"]]) {
+    assert.equal(parseAchievementCompanionSettings(JSON.stringify({ gamePageAchievementBadgeStyle: saved })).gamePageAchievementBadgeStyle, expected);
+  }
+  assert.equal(parseAchievementCompanionSettings("{}").gamePageAchievementBadgeStyle, "dial");
   const validSettings = parseAchievementCompanionSettings(
     JSON.stringify({
       showGamePageAchievementBadge: false,
@@ -2118,7 +2124,7 @@ test("game page badge settings preserve valid preferences and reject invalid pos
     invalidPositionSettings.gamePageAchievementBadgePosition,
     DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS.gamePageAchievementBadgePosition,
   );
-  assert.equal(invalidPositionSettings.gamePageAchievementBadgeStyle, "classic");
+  assert.equal(invalidPositionSettings.gamePageAchievementBadgeStyle, "dial");
   assert.equal(invalidPositionSettings.gamePageAchievementBadgeSize, "large");
   assert.deepStrictEqual(invalidPositionSettings.gamePageAchievementBadgeColors, {
     ...DEFAULT_GAME_PAGE_ACHIEVEMENT_BADGE_COLORS,
@@ -2507,7 +2513,7 @@ test("compact provider menu opens native plugin settings and retains native cont
   assert.match(source, /label=\{t\("qamBeatenColor"\)\}/u);
   assert.match(source, /label=\{t\("qamProgressColor"\)\}/u);
   assert.match(source, /saveGamePageAchievementBadgeColor/u);
-  assert.match(source, /settings\.gamePageAchievementBadgeStyle === "classic" \? \(<>/u);
+  assert.match(source, /settings\.gamePageAchievementBadgeStyle !== "minimal" \? \(<>/u);
 });
 
 test("Decky plugin picker trophy inherits native text color and keeps a cutout star", () => {
@@ -4042,13 +4048,26 @@ test("RetroAchievements profile re-entry uses fresh canonical records and never 
     resetDeckyAppServicesForTests();
     updateDeckyProviderConfigCache(RETROACHIEVEMENTS_PROVIDER_ID, { username: "alice", hasApiKey: true });
     const paths: string[] = [];
+    let synced = false;
+    let boundaryChecks = 0;
+    const event = { GameID: 11, GameTitle: "Test", AchievementID: 1, HardcoreMode: 1,
+      Title: "Earlier award", Date: "2025-01-02 12:00:00" };
     setDeckyBackendCallImplementationForTests(async (route, payload) => {
+      if (route === "read_retroachievements_calendar") return synced ? { entries: [event] } : null;
+      if (route === "synchronize_retroachievements_history") {
+        boundaryChecks++;
+        return { history: { complete: true, entries: [event, { ...event, AchievementID: 2,
+          Date: "2025-02-02 12:00:00", Title: "Newest award" }], lastSuccessAt: Date.now() / 1000 } };
+      }
       if (route !== "request_retroachievements_json") return deckyBackendTestCallImplementation(route, payload);
-      const path = (payload as { path: string }).path;
+      const { path, query } = payload as { path: string; query?: { a?: number } };
       paths.push(path);
       const values: Record<string, unknown> = {
         "API_GetUserProfile.php": { User: "alice", ULID: "alice-id", TotalPoints: 100 },
-        "API_GetUserSummary.php": { User: "alice", TotalPoints: 100, LastGameID: 0, RichPresenceMsgDate: null },
+        "API_GetUserSummary.php": { User: "alice", TotalPoints: 100, LastGameID: 0, RichPresenceMsgDate: null, ...(query?.a ? { RecentAchievements: {
+          "11": { "1": { ID: 1, GameID: 11, GameTitle: "Test", Title: "Earlier award",
+            DateAwarded: event.Date, HardcoreAchieved: 1 } },
+        } } : {}) },
         "API_GetUserRecentAchievements.php": [],
         "API_GetUserRecentlyPlayedGames.php": [],
         "API_GetUserCompletionProgress.php": { Count: 0, Total: 0, Results: [] },
@@ -4069,6 +4088,22 @@ test("RetroAchievements profile re-entry uses fresh canonical records and never 
       assert.equal(second.status, "success");
       assert.equal(paths.length, initialDispatches);
       assert.ok(!paths.includes("API_GetAchievementsEarnedBetween.php"));
+
+      // Actual QAM opens must refresh even when every canonical record is fresh.
+      startDeckyProviderProfileDataSession(RETROACHIEVEMENTS_PROVIDER_ID);
+      const firstOpen = await loadDeckyDashboardStateForProviderEntry(RETROACHIEVEMENTS_PROVIDER_ID, "qam-entry", true);
+      assert.ok(paths.length > initialDispatches);
+      assert.equal(firstOpen.data?.recentAchievements[0]?.achievement.title, "Earlier award");
+      assert.equal(boundaryChecks, 0);
+      synced = true;
+      const before = paths.length;
+      startDeckyProviderProfileDataSession(RETROACHIEVEMENTS_PROVIDER_ID);
+      const reopened = await loadDeckyDashboardStateForProviderEntry(RETROACHIEVEMENTS_PROVIDER_ID, "qam-entry", true);
+      assert.ok(paths.length > before);
+      assert.equal(boundaryChecks, 1);
+      assert.equal(reopened.data?.recentAchievements[0]?.achievement.title, "Newest award");
+      assert.equal(reopened.data?.recentUnlocks.length, 2);
+      assert.equal(reopened.data?.activityCalendarUnlocks?.length, 2);
     } finally {
       setDeckyBackendCallImplementationForTests(deckyBackendTestCallImplementation);
       resetDeckyAppServicesForTests();
@@ -8404,10 +8439,10 @@ test("Steam QAM entry refreshes the bounded account snapshot and exposes cached 
       const profileState = await loadDeckyDashboardStateForProviderEntry("steam");
       assert.equal(profileState.status, "success");
       assert.ok(profileState.data !== undefined);
-      assert.equal(ownedGamesRequestCount, 3, "QAM entry uses only the bounded profile/activity inputs");
+      assert.equal(ownedGamesRequestCount, 2, "QAM entry skips the extra history scan on a cold cache");
       assert.equal(
         playerAchievementRequestCount,
-        2,
+        1,
         "QAM entry refreshes only the configured recent game's bounded live state",
       );
 
@@ -8432,6 +8467,12 @@ test("Steam QAM entry refreshes the bounded account snapshot and exposes cached 
         "opening Games or Activity can use the completed provider session without API calls",
       );
 
+      startDeckyProviderProfileDataSession("steam");
+      const reopened = await loadDeckyDashboardStateForProviderEntry("steam", "qam-entry", true);
+      assert.equal(reopened.status, "success");
+      assert.ok(playerAchievementRequestCount > completedSessionRequestCounts.playerAchievements,
+        "another open requests live unlocks while the previous game records are still fresh");
+      assert.equal(playerAchievementRequestCount, 2, "reopening performs one more live check for that game");
       playerAchievementRequestCount = 0;
       ownedGamesRequestCount = 0;
       await refreshDeckySteamLibraryForExplicitRefresh();
@@ -9951,11 +9992,12 @@ test("steam game page achievement badge uses the route-patched header path witho
   assert.match(bubbleSource, /resolveDeckyGamePageAchievementBadgeProviderIconUrl/u);
   assert.match(badgeThemeSource, /import infoIconUrl from "\.\/assets\/info\.svg"/u);
   assert.match(badgeThemeSource, /variant === "loading" \|\| provider === undefined/u);
-  assert.match(badgeThemeSource, /variant === "loading" \|\| provider !== "retroachievements" \? \{ filter: "brightness\(0\) invert\(1\)" \}/u);
-  assert.match(badgeThemeSource, /getProviderIconStyle\(provider, variant, dimensions\)/u);
-  assert.match(badgeThemeSource, /strokeDasharray=\{loading \? `\$\{circumference \* presentation\.progress\} \$\{circumference \* \(1 - presentation\.progress\)\}` : circumference\}/u);
-  assert.match(badgeThemeSource, /strokeDashoffset=\{loading \? 0 : dashOffset\}/u);
-  assert.match(badgeThemeSource, /if \(presentation\.variant !== "loading"\) return;[\s\S]*?prefers-reduced-motion: reduce[\s\S]*?ring\.animate\([\s\S]*?reducedMotion\.addEventListener\("change", updateAnimation\)/u);
+  assert.match(badgeThemeSource, /objectFit: "contain"/u);
+  assert.match(badgeThemeSource, /data-ac-badge-style=/u);
+  assert.match(badgeThemeSource, /pathLength=\{100\}/u);
+  assert.match(badgeThemeSource, /strokeDasharray=/u);
+  assert.match(badgeThemeSource, /width: progress \+ "%"/u);
+  assert.match(badgeSource, /prefers-reduced-motion: reduce/u);
   assert.match(routeBadgeSource, /resolveDeckyGamePageAchievementBadgeProviderIconUrl\(presentation\.provider, presentation\.variant\)/u);
   assert.match(bubbleSource, /resolveDeckyGamePageAchievementBadgeCompletionStatus/u);
   assert.match(bubbleSource, /markAchievementCompanionGamePageBadgeStatus/u);
@@ -9969,14 +10011,11 @@ test("steam game page achievement badge uses the route-patched header path witho
   assert.match(bubbleSource, /assets\/achievement-badge\/crown-laurel\.svg/u);
   assert.doesNotMatch(bubbleSource, /assets\/achievement-badge\/(?:crown|laurel)\.svg/u);
   assert.match(bubbleSource, /data-ac-game-page-badge-status-icon="flag"/u);
-  assert.match(bubbleSource, /data-ac-game-page-badge-status-icon="bars"/u);
   assert.match(bubbleSource, /assets\/steam\.svg/u);
   assert.match(bubbleSource, /RETROACHIEVEMENTS_PROVIDER_ICON_SRC/u);
-  assert.match(bubbleSource, /strokeDashoffset/u);
-  assert.match(bubbleSource, /PROGRESS_RING_STROKE_WIDTH = 7\.5/u);
-  assert.match(bubbleSource, /data-ac-game-page-badge-gloss="true"/u);
-  assert.match(bubbleSource, /radial-gradient\(120% 90% at 42% -24%/u);
-  assert.match(bubbleSource, /radial-gradient\(70% 58% at 44% 0%/u);
+  assert.match(bubbleSource, /GAME_PAGE_BADGE_DIMENSIONS\[badgeStyle\]\[size\]/u);
+  assert.match(bubbleSource, /stroke-dashoffset: -100/u);
+  assert.doesNotMatch(badgeThemeSource, /scaleX\(/u);
   assert.match(bubbleSource, /data-ac-game-page-badge-variant/u);
   assert.match(bubbleSource, /GAME_PAGE_ACHIEVEMENT_BADGE_FOCUS_CSS/u);
   assert.match(bubbleSource, /\.ac-game-page-achievement-badge:is\(\.gpfocus,\.gpfocuswithin,:focus,:focus-within\)/u);
@@ -11256,6 +11295,55 @@ test("direct-ROM identity is invariant under four unrelated Steam shortcut names
     }
     assert.deepStrictEqual(deckyBackendTestState.retroAchievements.gameListRequestedConsoleIds, ["5", "6", "1", "7", "18"]);
   });
+});
+
+test("Add Game preview and untagged EmuDeck shortcuts agree on the verified RA game", async () => {
+  for (const [system, id, name, core, ext] of [
+    ["nes", 7, "NES/Famicom", "fceumm", "NES"],
+    ["snes", 3, "SNES/Super Famicom", "snes9x", "sfc"],
+    ["snes", 3, "SNES/Super Famicom", "bsnes", "smc"],
+    ["gba", 5, "Game Boy Advance", "mgba", "gba"],
+    ["nes", 7, "NES/Famicom", "nestopia", "zip"],
+    ["nes", 7, "NES/Famicom", "mesen", "UNIF"],
+    ["snes", 3, "SNES/Super Famicom", "mesen-s", "fig"],
+    ["snes", 3, "SNES/Super Famicom", "bsnes_hd_beta", "zip"],
+    ["gba", 5, "Game Boy Advance", "mednafen_gba", "agb"],
+    ["snes", 3, "SNES/Super Famicom", "snes9x", "zip"],
+    ["gba", 5, "Game Boy Advance", "vbam", "zip"],
+  ] as const) {
+    await withMockDeckyStorage(async () => {
+      resetDeckyAppServicesForTests();
+      updateDeckyProviderConfigCache(RETROACHIEVEMENTS_PROVIDER_ID, {
+        username: "alice", hasApiKey: true, recentAchievementsCount: 5, recentlyPlayedCount: 5,
+      });
+      const appId = String(2874315900 + id);
+      const hash = String(id).repeat(32);
+      const title = "Verified " + system;
+      const gameId = 11000 + id;
+      deckyBackendTestState.steam.shortcutMetadataByAppId = {
+        [appId]: { title: "Renamed", exe: '"/home/deck/Emulation/tools/launchers/retroarch.sh"',
+          launchOptions: `-L "/home/deck/cores/${core}_libretro.so" "/run/media/deck/SD/Some Game.${ext}"` },
+      };
+      deckyBackendTestState.steam.shortcutRomHashByAppId = {
+        [appId]: { shortcutRomPathDetected: true, candidateExtension: "." + ext.toLowerCase(), romHashAttempted: true,
+          romHashStatus: "resolved", romHashAlgorithm: "rcheevos", romHash: hash },
+      };
+      deckyBackendTestState.retroAchievements.systems = [{ ID: id, Name: name }];
+      deckyBackendTestState.retroAchievements.gameListByConsoleId = {
+        [String(id)]: [{ ID: gameId, Title: title, ConsoleID: id, ConsoleName: name, Hashes: [hash] }],
+      };
+      deckyBackendTestState.retroAchievements.gameProgressByGameId = {
+        [String(gameId)]: createRetroAchievementsGameProgressResponse({
+          gameId: String(gameId), title, consoleId: id, consoleName: name, unlockedCount: 1, totalCount: 3,
+        }),
+      };
+      assert.deepEqual(await acPreviewRomMatch(system, hash), { title });
+      assert.equal(await acPreviewRomMatch(system, "d".repeat(32)), null);
+      const summary = await loadDeckyGamePageAchievementSummary(appId);
+      assert.equal(summary.status, "ready", JSON.stringify({ ext, summary }));
+      if (summary.status === "ready") assert.equal(summary.gameId, String(gameId));
+    });
+  }
 });
 
 test("manual PCSX2 shortcuts without platform tags resolve PS2 ROMs by their verified hash", async () => {

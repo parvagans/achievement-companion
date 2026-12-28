@@ -647,7 +647,7 @@ test("provider dashboard switches start a fresh resource session and restore cho
   assert.match(bootstrapSource, /const returnToProviderChooser = useCallback\(\(\) => \{[\s\S]*clearDeckyCompactSessionResources\(\);[\s\S]*returnFromDeckyCompactDestination\(compactNavigation\)/u);
   assert.match(bootstrapSource, /returnToProviderChooser = useCallback[\s\S]*setProviderChooserFocusRequest\(\(request\) => request \+ 1\)/u);
   assert.match(bootstrapSource, /const openProviderDashboard = useCallback\(\(providerId: ProviderId\) => \{[\s\S]*clearDeckyCompactSessionResources\(\);[\s\S]*setDeckyCompactNavigation\(\{ kind: "provider-dashboard", providerId \}\)/u);
-  assert.match(bootstrapSource, /<DashboardScreen[\s\S]*key=\{selectedProviderId\}[\s\S]*onBackToProviders=\{\(\) => \{[\s\S]*returnToProviderChooser\(\)/u);
+  assert.match(bootstrapSource, /<DashboardScreen[\s\S]*key=\{selectedProviderId \+ ":" \+ providerEntry\}[\s\S]*onBackToProviders=\{\(\) => \{[\s\S]*returnToProviderChooser\(\)/u);
   assert.match(bootstrapSource, /compactNavigation.kind !== "provider-chooser" \|\| providerChooserFocusRequest === 0 \|\| providerInitialFocusTargetRef\.current === null/u);
   assert.match(bootstrapSource, /orderedProviderRows\.find\(row => row.id === returnToProvider\)\?\.id \?\? orderedProviderRows\[0\]\?\.id/u);
   assert.match(bootstrapSource, /preferredFocus=\{id === preferredProviderId\}[\s\S]*if \(id === preferredProviderId\) setProviderInitialFocusTarget\(element\);/u);

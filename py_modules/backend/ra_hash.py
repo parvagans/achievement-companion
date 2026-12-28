@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import re
@@ -105,7 +106,7 @@ def _archive_game_member(info: zipfile.ZipInfo) -> bool:
     return False
   if name in {".ds_store", "readme", "license", "manual"} or name.startswith(("readme.", "license.", "manual.")):
     return False
-  return path.suffix.lower() not in {".txt", ".nfo", ".pdf", ".diz", ".png", ".jpg", ".jpeg", ".xml"}
+  return path.suffix.lower() not in {".txt", ".nfo", ".pdf", ".diz", ".png", ".jpg", ".jpeg", ".xml", ".sav", ".srm"}
 
 
 def _hash_zip_member(
@@ -154,7 +155,9 @@ def _hash_zip_member(
     return "skipped", "archive-invalid", None, False
   except RuntimeError:
     return "skipped", "archive-unreadable", None, False
-  except OSError:
+  except OSError as error:
+    if error.errno in (errno.ENOSPC, getattr(errno, "EDQUOT", -1), errno.EROFS):
+      return "error", "hash-temp-unavailable", None, False
     return "error", "archive-unreadable", None, False
 
 

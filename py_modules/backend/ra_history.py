@@ -79,7 +79,8 @@ class RaHistorySynchronizer:
     return {"history": checkpoint, "partial": partial, "freshUntil": fresh_until * 1000,
             **({"error": error} if error else {})}
 
-  async def ensure(self, scope: str, member_since: int, username: str, fetch_range, *, max_ranges=HISTORY_MAX_RANGES_PER_RUN):
+  async def ensure(self, scope: str, member_since: int, username: str, fetch_range, *,
+                   max_ranges=HISTORY_MAX_RANGES_PER_RUN, force=False):
     checkpoint = await asyncio.to_thread(self.store.history, scope)
     if checkpoint is not None and (checkpoint.get("version") != 1 or
         not isinstance(checkpoint.get("through"), int) or not isinstance(checkpoint.get("complete"), bool) or
@@ -91,13 +92,14 @@ class RaHistorySynchronizer:
     if checkpoint is not None and checkpoint.get("memberSince") != member_since:
       # A different identity must not be merged into an old account's coverage.
       return unavailable("history_identity", 409)
-    if checkpoint and checkpoint["complete"] and not checkpoint.get("pending"):
+    if not force and checkpoint and checkpoint["complete"] and not checkpoint.get("pending"):
       fresh = self._result(checkpoint)
       if fresh["freshUntil"] > self.now() * 1000:
         return fresh
     task = self.loads.get(scope)
     if task is None:
-      task = asyncio.create_task(self._run(scope, member_since, username, fetch_range, checkpoint, max_ranges))
+      task = asyncio.create_task(self._run(scope, member_since, username, fetch_range, checkpoint, max_ranges,
+                                           force=force))
       self.loads[scope] = task
       task.add_done_callback(lambda done: self.loads.pop(scope, None) if self.loads.get(scope) is done else None)
     try:
@@ -106,7 +108,7 @@ class RaHistorySynchronizer:
       saved = await asyncio.to_thread(self.store.history, scope)
       return self._result(saved, unavailable("foreground_deadline")) if saved else unavailable("foreground_deadline")
 
-  async def _run(self, scope, member_since, username, fetch_range, checkpoint, max_ranges):
+  async def _run(self, scope, member_since, username, fetch_range, checkpoint, max_ranges, *, force=False):
     target = int(self.now())
     if checkpoint is None:
       state = {"version": 1, "memberSince": member_since, "through": member_since - 1,
@@ -127,7 +129,7 @@ class RaHistorySynchronizer:
       start, end = state["pending"][0]
       query = {"u": username, "f": start, "t": end}
       result = await self.coordinator.ensure("API_GetAchievementsEarnedBetween.php", query, scope,
-        lambda: fetch_range(start, end), priority=3)
+        lambda: fetch_range(start, end), priority=3, force=force and end == target)
       if not isinstance(result, dict) or result.get("raResource") != 1 or result.get("cacheState") == "stale":
         error = result
         break

@@ -63,6 +63,8 @@ REQUIRED_RELATIVE_PATHS: tuple[Path, ...] = (
   Path("py_modules/backend/xenia_achievements.py"),
   Path("py_modules/backend/rpcs3_trophy_xml.py"),
   Path("py_modules/backend/ra_hash.py"),
+  Path("py_modules/backend/ac-add-game.py"),
+  Path("py_modules/backend/ac-rom-systems.py"),
   Path("py_modules/backend/disc_matches.py"),
   Path("py_modules/backend/optical_device.py"),
   Path("py_modules/backend/ra_scheduler.py"),

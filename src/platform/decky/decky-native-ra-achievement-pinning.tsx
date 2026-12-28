@@ -1,3 +1,4 @@
+import { networkComparison } from "./ac-network-comparison";
 import { FriendComparisonButton } from "./decky-friend-comparison";
 import { RaGameSummary } from "./ac-ra-game-summary";
 import { comparisonSets } from "./decky-comparison-model";
@@ -470,19 +471,25 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
     const sets = useSyncExternalStore(options.subscribe, readSets, readSets);
     const revision = options.readAccountRevision();
     const [hasFriendBanner, setHasFriendBanner] = useState(false);
+    const readModel = () => options.readConsoleModel?.(appId, viewer);
+    const model = useSyncExternalStore(options.subscribe, readModel, readModel);
+    const provider = model && options.readConsoleScope?.(appId, viewer)?.providerId;
+    const network = useMemo(() => networkComparison(provider, appId, viewer, model, readModel), [provider, appId, viewer, model]);
     const controls: ConsoleToolbarControls = {
       hasFriendBanner,
       ...(base && panel.props["overlayPinned"] !== true ? {
         raSummary: (id?: number) => <RaGameSummary viewer={viewer} base={base} {...(sets && { subsets: sets })}
           {...(id !== undefined && { selected: id })} showRates={enabled} />,
       } : {}),
-      ...(panel.props["overlayPinned"] !== true && (system === "steam" || base) ? {
+      ...(panel.props["overlayPinned"] !== true && (system === "steam" || base || network) ? {
         comparison: (id?: number, inBanner?: boolean) => {
           const selected = base ? comparisonSets(base, sets ?? [], id) : [];
           if (base && !selected.length) return null;
           return <FriendComparisonButton {...(inBanner ? { banner: setHasFriendBanner } : {})} scope={{
-            appId, viewer, sets: selected, reveal: spoilerVisibility.all, steamSchema: schema, selectedSet: id,
-            current: () => base
+            network, ...(network ? { subscribe: options.subscribe } : {}), appId, viewer, sets: selected, reveal: spoilerVisibility.all, steamSchema: schema, selectedSet: id,
+            current: () => network
+              ? readModel() !== undefined && options.readConsoleScope?.(appId, viewer)?.providerId === provider && network.sameTitle()
+              : base
               ? revision === options.readAccountRevision() && readBase()?.raGameId === base.raGameId && readBase()?.mode === base.mode
               : readSystem() === "steam",
             resolve: row => options.resolveTarget(appId, row),

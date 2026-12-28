@@ -83,7 +83,7 @@ const GAME_PAGE_ACHIEVEMENT_BADGE_SIZE_LABELS: Record<GamePageAchievementBadgeSi
   small: "emulatorToastSmall", medium: "emulatorToastMedium", large: "emulatorToastLarge",
 };
 const GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_LABELS: Record<GamePageAchievementBadgeStyle, NativeSteamMessage> = {
-  classic: "qamClassic", minimal: "qamMinimal",
+  dial: "qamDial", bar: "qamBar", minimal: "qamMinimal",
 };
 
 const GAME_PAGE_ACHIEVEMENT_BADGE_COLOR_LABELS: Readonly<
@@ -613,7 +613,7 @@ function GamePageBadgeSettingsFields({ settings, native = false }: {
       }}
     />
 
-    {settings.gamePageAchievementBadgeStyle === "classic" ? (<>
+    {settings.gamePageAchievementBadgeStyle !== "minimal" ? (<>
     <GamePageBadgeColorDropdown
       native={native}
       label={t("qamPerfectedColor")}

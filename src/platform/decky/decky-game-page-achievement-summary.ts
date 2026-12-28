@@ -9,6 +9,7 @@ import { subscribeDeckyRaNativeAchievementInvalidation } from "./decky-ra-native
 import { readDeckyRaShortcutHashMatch, writeDeckyRaShortcutHashMatch } from "./decky-ra-shortcut-hash-cache";
 import {
   loadDeckySteamShortcutMetadata,
+  readDeckySteamShortcutViewer,
   loadDeckySteamShortcutRomHashInfo,
   type DeckySteamShortcutRomHashInfo,
   type DeckySteamShortcutMetadata,
@@ -350,10 +351,34 @@ function parsePositiveAppId(value: string | undefined): number | undefined {
   return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : undefined;
 }
 
+// A personal collection name cannot identify the console for a shared core or disc format.
+// Only reuse the selection for the same account and unchanged shortcut.
+const acRomSystemKey = (viewer: string, id: string | number) => "ac-rom-system:" + viewer + ":" + id;
+export function acRememberRomSystem(viewer: string, id: number, exe: string, options: string, system: string) {
+  try {
+    globalThis.localStorage?.setItem(acRomSystemKey(viewer, id), JSON.stringify({ exe, options, system }));
+  } catch { /* Storage is optional. */ }
+}
+
+function acSelectedSystem(metadata: DeckySteamShortcutMetadata): string | undefined {
+  try {
+    const viewer = readDeckySteamShortcutViewer();
+    if (!viewer || !metadata.exe || !metadata.launchOptions) return undefined;
+    const raw = globalThis.localStorage?.getItem(acRomSystemKey(viewer, metadata.appId));
+    if (!raw) return undefined;
+    const saved = JSON.parse(raw);
+    if (saved.exe === metadata.exe.replace(/^"|"$/gu, "") && saved.options === metadata.launchOptions &&
+        RETROACHIEVEMENTS_CANONICAL_SYSTEM_NAMES.some(name => name === saved.system)) return saved.system;
+  } catch { /* Fall back to the normal Steam shortcut hints. */ }
+  return undefined;
+}
+
 function normalizeRetroAchievementsShortcutPlatform(
   shortcutMetadata: DeckySteamShortcutMetadata | undefined,
 ): string | undefined {
   if (shortcutMetadata?.opticalDisc !== undefined) return "PlayStation 2";
+  const selected = shortcutMetadata && acSelectedSystem(shortcutMetadata);
+  if (selected) return selected;
   const labels = [shortcutMetadata?.platformTag, shortcutMetadata?.platformLabel, ...(shortcutMetadata?.tags ?? [])];
   const recognized = new Set(labels.flatMap((label) => {
     if (label === undefined) return [];
@@ -362,6 +387,20 @@ function normalizeRetroAchievementsShortcutPlatform(
   }));
   if (recognized.size > 1) return undefined;
   if (recognized.size === 1) return recognized.values().next().value;
+
+  const acLauncher = shortcutMetadata?.exe?.replace(/^["']|["']$/gu, "");
+  const acOptions = shortcutMetadata?.launchOptions;
+  if (acLauncher?.endsWith("/Emulation/tools/launchers/retroarch.sh")) {
+    const launch = /^-L "[^"]+\/([a-z0-9_-]+)_libretro\.so" "[^"]+\.([a-z0-9]+)"$/iu.exec(acOptions ?? "");
+    const core = launch?.[1]?.toLowerCase();
+    const extension = launch?.[2]?.toLowerCase();
+    if (core && extension) {
+      if (["gba", "agb", "gbz", "bin", "zip"].includes(extension) && ["mgba", "vbam", "mednafen_gba", "tempgba"].includes(core)) return "Game Boy Advance";
+      if (["nes", "fds", "unf", "unif", "zip"].includes(extension) && ["fceumm", "nestopia", "mesen", "quicknes"].includes(core)) return "NES/Famicom";
+      if (["sfc", "smc", "swc", "fig", "bs", "st", "gd3", "gd7", "dx2", "bsx", "zip"].includes(extension) &&
+          ["snes9x", "bsnes", "mesen-s", "bsnes_hd_beta", "snes9x2010", "snes9x2005_plus", "snes9x2005", "snes9x2002", "chimerasnes"].includes(core)) return "SNES/Super Famicom";
+    }
+  }
 
   // Manual PCSX2 shortcuts often have no console tag. The launcher selects
   // the catalogue only. The backend must still read a ROM and match its hash.
@@ -1061,6 +1100,14 @@ function collectRetroAchievementsGameListCandidatesForHash(
   }
 
   return Array.from(matches.values());
+}
+
+/** undefined means RA could not be checked, null is a completed search with no unique match. */
+export async function acPreviewRomMatch(system: string, hash: string): Promise<{ title: string } | null | undefined> {
+  const catalogue = await loadRetroAchievementsGameListCandidatesForPlatform(system);
+  if (catalogue.status !== "resolved") return undefined;
+  const matches = collectRetroAchievementsGameListCandidatesForHash(catalogue.candidates, hash);
+  return matches.length === 1 ? { title: matches[0]!.title } : null;
 }
 
 function normalizeRetroAchievementsRomHashPreview(value: string | undefined): string | undefined {

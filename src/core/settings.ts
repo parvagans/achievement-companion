@@ -94,7 +94,7 @@ export interface EmulatorToastPreferences {
 
 const defaultEmulatorToastPreferences: EmulatorToastPreferences = { sound: "default", position: "default", size: "medium" };
 
-export const GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_OPTIONS = ["classic", "minimal"] as const;
+export const GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_OPTIONS = ["dial", "bar", "minimal"] as const;
 export type GamePageAchievementBadgeStyle =
   (typeof GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_OPTIONS)[number];
 
@@ -207,7 +207,7 @@ export const DEFAULT_ACHIEVEMENT_COMPANION_SETTINGS: AchievementCompanionSetting
   showGamePageAchievementBadge: true,
   gamePageUpNextPreview: "focus",
   gamePageUpNextDescription: "focus",
-  gamePageAchievementBadgeStyle: "classic",
+  gamePageAchievementBadgeStyle: "dial",
   gamePageAchievementBadgeSize: "small",
   gamePageAchievementBadgePosition: "top-left",
   gamePageAchievementBadgeColors: DEFAULT_GAME_PAGE_ACHIEVEMENT_BADGE_COLORS,
@@ -301,7 +301,7 @@ function normalizeGamePageAchievementBadgeSize(value: unknown): GamePageAchievem
 function normalizeGamePageAchievementBadgeStyle(value: unknown): GamePageAchievementBadgeStyle {
   return GAME_PAGE_ACHIEVEMENT_BADGE_STYLE_OPTIONS.includes(value as GamePageAchievementBadgeStyle)
     ? value as GamePageAchievementBadgeStyle
-    : "classic";
+    : "dial";
 }
 
 function normalizeGamePageAchievementBadgeColor(

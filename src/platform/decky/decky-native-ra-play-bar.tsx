@@ -260,11 +260,11 @@ export function installNativeRaPlayBarAchievementAction(
     const showAchievements = detailsMatch && isEligible(appId) && !hasAchievementControl(rendered);
     const showDiscMatch = detailsMatch && canMatchDisc?.(appId) === true;
     const showXboxMatch = detailsMatch && readXboxMatch?.(appId) !== undefined;
-    if (!showAchievements && !showDiscMatch && !showPsnMatch && !showXboxMatch) {
-      // Keep Play, controller configuration and Manage in their native focus tree.
-      const notice = renderSetupNotice?.(appId);
-      return notice ? <>{rendered}{notice}</> : rendered;
-    }
+    // Setup guidance is a sibling, including when a disc also needs a match.
+    // Keep it outside Steam's directional focus tree in either Play bar layout.
+    const notice = detailsMatch ? renderSetupNotice?.(appId) : undefined;
+    const withNotice = (bar: ReactNode) => notice ? <>{bar}{notice}</> : bar;
+    if (!showAchievements && !showDiscMatch && !showPsnMatch && !showXboxMatch) return withNotice(rendered);
     const NativeButton = rendered.type as NativeButtonComponent;
 
     let psnActionPlaced = false;
@@ -289,10 +289,10 @@ export function installNativeRaPlayBarAchievementAction(
         return cloneElement(node, { children: actions });
       });
       traceActionRow();
-      return output;
+      return withNotice(output);
     }
 
-    if (rowStyles === undefined || menuStyles === undefined) return rendered;
+    if (rowStyles === undefined || menuStyles === undefined) return withNotice(rendered);
     const output = mapNativeChildren(rendered, (node) => {
       const className = node.props["className"];
       if (typeof className !== "string" || !className.split(/\s+/u).includes(rowStyles.AppButtons)) return node;
@@ -325,7 +325,7 @@ export function installNativeRaPlayBarAchievementAction(
       ] });
     });
     traceActionRow();
-    return output;
+    return withNotice(output);
   });
   const unpatch = patch.unpatch.bind(patch);
   patch.unpatch = () => {

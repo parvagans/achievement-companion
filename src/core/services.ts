@@ -19,6 +19,8 @@ export interface LoadRequestOptions {
 export interface AchievementHistoryLoadRequestOptions extends LoadRequestOptions {
   /** Reuse a profile already fetched by the owning data session. */
   readonly profile?: NormalizedProfile;
+  /** QAM already has live unlocks. Avoid expanding to a library scan on a cache miss. */
+  readonly previewOnMiss?: readonly RecentUnlock[];
 }
 
 export type DashboardRefreshProgressStepId =

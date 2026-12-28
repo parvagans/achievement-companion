@@ -1,3 +1,4 @@
+import { createEmulatorSetupNotice } from "../ac-emulator-setup-notice";
 import { nativeSteamText as t, readNativeSteamLocale } from "../../native-localization";
 import { Navigation } from "@decky/ui";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
@@ -15,7 +16,7 @@ interface XeniaLibraryBadge {
   readonly presentation: DeckyGamePageAchievementBadgePresentation | undefined;
   readonly ready: boolean;
   readonly gamerscore?: DeckyXeniaNativeProjection["gamerscore"];
-  readonly notice?: string;
+  readonly setupNotice?: string;
 }
 
 const loadingPresentation = (): DeckyGamePageAchievementBadgePresentation => ({
@@ -47,6 +48,8 @@ export function resolveDeckyXeniaLibraryBadgePresentation(
   };
 }
 
+export const renderXeniaSetupNotice = createEmulatorSetupNotice(useDeckyXeniaLibraryBadge);
+
 export function useDeckyXeniaLibraryBadge(appId: string): XeniaLibraryBadge | undefined {
   const readSnapshot = useCallback(() => readDeckyXeniaLibrarySnapshot(Number(appId)), [appId]);
   const snapshot = useSyncExternalStore(subscribeDeckyXeniaLibraryProjection, readSnapshot, () => undefined);
@@ -58,10 +61,10 @@ export function useDeckyXeniaLibraryBadge(appId: string): XeniaLibraryBadge | un
       return { presentation, ready: presentation !== undefined, gamerscore: snapshot.gamerscore };
     }
     if (snapshot === "needs-profile") {
-      return { presentation: undefined, ready: false, notice: t("xeniaProfile") };
+      return { presentation: undefined, ready: false, setupNotice: t("xeniaProfile") };
     }
     if (snapshot === "needs-initialization") {
-      return { presentation: undefined, ready: false, notice: t("xeniaInitialize") };
+      return { presentation: undefined, ready: false, setupNotice: t("xeniaInitialize") };
     }
     return { presentation: snapshot === "pending" ? loadingPresentation() : undefined, ready: false };
   }, [snapshot, locale]);

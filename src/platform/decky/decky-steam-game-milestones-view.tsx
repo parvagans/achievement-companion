@@ -1,5 +1,7 @@
+import { medalCss, bannerCss } from "./ac-milestone-styles";
+import { milestoneSymbols, type MarkKind } from "./decky-milestone-labels";
 import { Focusable } from "@decky/ui";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { type CSSProperties, useLayoutEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
@@ -41,29 +43,22 @@ export function GameMilestones({ appId, viewer, pane, response, readShortcut, re
       }, t("mileGame"));
     } catch (error) { opening.current = false; throw error; }
   };
+  const item = (kind: MarkKind, art: string | undefined, label: string, title: string) =>
+    <span className="ac-milebanner__item" style={{ "--mk": milestoneSymbols[kind].color } as CSSProperties}>
+      <Mark game kind={kind} art={art} size={44} />
+      <span><span className="ac-milebanner__over">{label}</span><b>{title}</b></span>
+    </span>;
   return createPortal(<Focusable ref={origin} role="button" tabIndex={0} {...{ focusable: true }} noFocusRing
     data-ac-game-milestones="" onClick={open} onActivate={open} onOKActionDescription={t("mileGame")}
-    style={{ display: "flex", gap: "clamp(6px,1vw,12px)", margin: "calc(6px + var(--ac-tabs-overlap, 0px)) 0 6px", boxSizing: "border-box", width: "100%", minWidth: 0, alignItems: "center", flexShrink: 0, borderRadius: 5,
-      padding: "10px 12px", background: "linear-gradient(110deg,#302953,#16283b)", color: "white",
-      borderLeft: "3px solid #bd9bff", cursor: "pointer", fontSize: 14 }}>
-    <style>{`
-      [data-ac-game-milestones]:is(.gpfocus,:focus-visible) { outline: 2px solid white; outline-offset: -2px; }
-      [data-ac-game-milestones] > span { min-width: 0; flex: 1; display: flex; align-items: center; gap: 9px; }
-      [data-ac-game-milestones] > span > span { min-width: 0; font-size: 13px; line-height: 1.3; }
-      [data-ac-game-milestones] > strong { flex: none; font-size: 14px; }
-      [data-ac-game-milestones] > svg { flex: none; }
-      [data-ac-game-milestones] > span:last-of-type[data-ac-completed] { flex: none; }
-      [data-ac-game-milestones] b { display: block; font-size: 15px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-    `}</style>
-    <strong style={{ color: "#e1cfff" }}>{t("milestones")}</strong>
-    {summary.first && <span><Mark game kind="first" art={summary.first.art} size={40} />
-      <span>{t(trophies ? "mileFirstTrophy" : "mileFirst")}<b>{summary.first.title}</b></span></span>}
-    {summary.rarest && <span><Mark game kind="rare" art={summary.rarest.art} size={40} />
-      <span style={{ color: "#ffda85" }}>{t(summary.rarest.details.rarest ? "activityRarest" : "mileRare")} · {formatNativeSteamPercent(summary.rarest.globalRate! / 100)}
-        <b>{summary.rarest.title}</b></span></span>}
-    {summary.completed && <span data-ac-completed=""><span>{t("milestoneCompleted")}
-      <b>{new Date(summary.completed.unlockedAt).toLocaleDateString(readNativeSteamLocale(), { dateStyle: "short" })}</b>
-    </span></span>}
+    className="ac-milebanner" style={{ margin: "calc(6px + var(--ac-tabs-overlap, 0px)) 0 6px", flexShrink: 0 }}>
+    <style>{medalCss + bannerCss}</style>
+    <strong className="ac-milebanner__title">{t("milestones")}</strong>
+    {summary.first && item("first", summary.first.art, t(trophies ? "mileFirstTrophy" : "mileFirst"), summary.first.title)}
+    {summary.rarest && item(summary.rarest.globalRate! < 1 ? "ultra" : "rare", summary.rarest.art,
+      t(summary.rarest.details.rarest ? "activityRarest" : "mileRare") + " · " + formatNativeSteamPercent(summary.rarest.globalRate! / 100),
+      summary.rarest.title)}
+    {summary.completed && item("completed", summary.completed.art, t("milestoneCompleted"),
+      new Date(summary.completed.unlockedAt).toLocaleDateString(readNativeSteamLocale(), { dateStyle: "short" }))}
     <DeckyQamDesignIcon name="chevron-right" size="sm" />
   </Focusable>, host);
 }

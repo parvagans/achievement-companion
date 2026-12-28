@@ -283,6 +283,7 @@ function fixture({ install = true, allowRouteDiscovery = true, overlay = false, 
       },
     },
     "./decky-native-achievement-global-stats": globalStats,
+    "./ac-network-comparison": { networkComparison: () => undefined },
     "./decky-friend-comparison": { FriendComparisonButton: () => createElement("button", null, "Compare friends") },
     "./decky-steam-hunters-summary": loadLocalComponent("src/platform/decky/decky-steam-hunters-summary.tsx", {
       "./ac-steam-hunters-strip": strip,
@@ -516,6 +517,7 @@ test("the updated Steam client can find its private overlay layout through Decky
         patched = candidate;
         return { unpatch: () => {} };
       } },
+      "./ac-network-comparison": { networkComparison: () => undefined },
       "./decky-friend-comparison": { FriendComparisonButton: () => createElement("button", null, "Compare friends") },
     "./decky-steam-hunters-summary": loadLocalComponent("src/platform/decky/decky-steam-hunters-summary.tsx", { "./ac-steam-hunters-strip": strip }).exports,
       "./decky-game-overview-preferences": {},

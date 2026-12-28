@@ -399,6 +399,43 @@ class XboxNetwork:
     title_id = _id(payload.get("titleId"))
     if payload.get("titleId") is not None and not title_id:
       return {"status": "invalid-request"}
+    if action == "friends":
+      players = {}
+      for person in self._pages(request, "/friends", "people", 5000):
+        uid = _id(person.get("xuid"), 64)
+        name = _text(person.get("gamertag"), 64)
+        if uid and name and uid != account and person.get("isFollowingCaller") is not False:
+          players[uid] = {"id": uid, "name": name}
+      with self._lock(viewer):
+        self._active(viewer, account, connection)
+      return {"status": "ok", "data": {"players": list(players.values())}}
+    if action == "compare":
+      peer = _id(payload.get("peer"), 64)
+      if not title_id or not peer or peer == account:
+        return {"status": "invalid-request"}
+      # The full title endpoint includes locked rows even on 360 games.
+      route = f"/achievements/player/{peer}/{title_id}"
+      progress = []
+      for row in self._pages(request, route, "achievements", _MAX_ACHIEVEMENTS):
+        if row.get("isRevoked") is True:
+          continue
+        associations = row.get("titleAssociations")
+        if ((row.get("titleId") is not None and _id(row["titleId"]) != title_id)
+            or (isinstance(associations, list) and associations and not any(
+                isinstance(title, dict) and _id(title.get("id")) == title_id for title in associations))):
+          raise XboxNetworkError("invalid-response")
+        key = _id(row.get("id"), allow_zero=True)
+        state = row.get("progressState")
+        if isinstance(state, str):
+          state = {"achieved": 1, "notstarted": 2, "inprogress": 3}.get(state.lower())
+        if key is None or type(state) is not int or state not in (1, 2, 3):
+          raise XboxNetworkError("invalid-response")
+        details = row.get("progression")
+        stamp = _date(details.get("timeUnlocked")) if state == 1 and isinstance(details, dict) else None
+        progress.append({"id": key, "earned": state == 1, "time": stamp or 0})
+      with self._lock(viewer):
+        self._active(viewer, account, connection)
+      return {"status": "ok", "data": {"progress": progress}}
     if action == "achievements":
       legacy = payload.get("legacy", False)
       if not title_id or type(legacy) is not bool:
@@ -446,7 +483,7 @@ class XboxNetwork:
     if not isinstance(payload, dict):
       return {"status": "invalid-request"}
     action, viewer = payload.get("action"), payload.get("viewer")
-    if action not in ("status", "connect", "disconnect", "refresh", "history", "library", "search", "achievements") or not isinstance(viewer, str) or not _STEAM_ID.fullmatch(viewer):
+    if action not in ("status", "connect", "disconnect", "refresh", "history", "library", "search", "achievements", "friends", "compare") or not isinstance(viewer, str) or not _STEAM_ID.fullmatch(viewer):
       return {"status": "invalid-request"}
     try:
       language = payload.get("language")

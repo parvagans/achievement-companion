@@ -1,3 +1,5 @@
+import { nativeSteamTrophyGrade } from "./native-localization";
+import type { networkComparison } from "./ac-network-comparison";
 import { formatNativeAchievementUnlockTime, useAchievementDateLocale } from "./decky-native-achievement-dates";
 import { MilestoneGate, openMilestoneHistory } from "./decky-milestone-stats";
 import { emptyMilestones } from "./decky-milestones";
@@ -19,6 +21,8 @@ import { nativeSteamText as t, formatNativeSteamPercent } from "./native-localiz
 
 type Result = ReturnType<typeof compareRows>;
 interface Scope {
+  subscribe?(listener: () => void): () => void;
+  network?: ReturnType<typeof networkComparison>;
   appId: number;
   viewer: string;
   sets: NativeRetroAchievementsProjection[];
@@ -40,7 +44,7 @@ interface SteamFriends {
 }
 
 function comparisonSource(scope: Scope) {
-  const { sets, viewer, reveal } = scope;
+  const { sets, viewer, reveal, network } = scope;
   const app = String(scope.appId);
   const steam = globalThis as SteamFriends;
   const ra = sets[0];
@@ -57,6 +61,7 @@ function comparisonSource(scope: Scope) {
   }
   async function friends(signal: AbortSignal) {
     if (!valid()) throw Error("Session changed");
+    if (network) return network.friends(signal, valid);
     if (!ra) return (steam.friendStore?.allFriends ?? [])
       .filter(f => f.steamid64 !== viewer && /^\d{17}$/.test(f.steamid64) && f.display_name)
       .map(f => ({ id: f.steamid64, name: f.display_name }));
@@ -64,6 +69,7 @@ function comparisonSource(scope: Scope) {
   }
   async function compare(player: ComparisonPlayer, signal: AbortSignal) {
     if (!valid()) throw Error("Session changed");
+    if (network) return network.compare(player, signal, valid);
     if (!ra) {
       const apps = steam.SteamClient!.Apps;
       const [own, peer] = await Promise.all([apps.GetMyAchievementsForApp(app), apps.GetFriendAchievementsForApp(app, player.id)]);
@@ -78,15 +84,15 @@ function comparisonSource(scope: Scope) {
     }
     return compareRows(sets.flatMap(set => raRows(set)), theirs, reveal);
   }
-  return { friends, compare, valid, scope, ra };
+  return { friends, compare, valid, scope, ra, network };
 }
 
 type Source = ReturnType<typeof comparisonSource>;
 const ellipsis: CSSProperties = { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
 const accents = ["#9be065", "#6bd5ff"] as const;
 
-function Progress({ name, count, points, result, color }: {
-  name: string; count: number; points: number; result: Result; color: string;
+function Progress({ name, count, points, result, color, xbox }: {
+  name: string; count: number; points: number; result: Result; color: string; xbox: boolean;
 }) {
   return <div style={{ flex: 1, minWidth: 0 }}>
     <div style={{ display: "flex", gap: 6, alignItems: "baseline" }}>
@@ -97,7 +103,7 @@ function Progress({ name, count, points, result, color }: {
     <div style={{ height: 6, borderRadius: 4, overflow: "hidden", background: "#080f1c99", marginTop: 6 }}>
       <div style={{ width: count * 100 / result.total + "%", height: "100%", background: color }} />
     </div>
-    {result.possible > 0 && <div style={{ fontSize: 13, marginTop: 3 }}>{t("points")} · {points} / {result.possible}</div>}
+    {result.possible > 0 && <div style={{ fontSize: 13, marginTop: 3 }}>{t(xbox ? "xeniaGamerscore" : "points")} · {points} / {result.possible}</div>}
   </div>;
 }
 
@@ -138,7 +144,7 @@ function Achievement({ source, row, more, clock }: { clock: ReturnType<typeof co
     style={{ ...columns, borderRadius: 5, marginBottom: 5, minHeight: 54, background: "#ffffff12", fontSize: 15 }}>
     <div style={{ display: "flex", gap: 9, alignItems: "center", overflowWrap: "anywhere", minWidth: 0 }}>
       {mine.strImage && <img width={42} height={42} loading="lazy" src={mine.strImage} alt="" style={{ borderRadius: 4, flex: "none", filter: mine.bAchieved ? undefined : "grayscale(1)" }} />}
-      <div><b>{mine.strName || t("hiddenAchievement")}</b>
+      <div><b>{mine.trophyGrade && nativeSteamTrophyGrade(mine.trophyGrade) + " · "}{mine.strName || t("hiddenAchievement")}</b>
         {pinned && <strong style={{ color: accents[0] }}> · {t("pinned")}</strong>}
         {mine.strDescription && <div style={{ fontSize: 13, opacity: .88 }}>{mine.strDescription}</div>}</div>
     </div>
@@ -160,8 +166,8 @@ function ResultPanel({ source, result, name, change }: { source: Source; result:
   return <>
     <div style={{ display: "flex", gap: 22, padding: "6px 12px", marginBottom: 6, flex: "none", borderRadius: 7, fontSize: 16,
       background: "linear-gradient(112deg,#32493b,#182e42 65%,#214862)" }}>
-      <Progress name={t("cmpYou")} color={accents[0]} count={result.mine} points={result.myPoints} result={result} />
-      <Progress name={name} color={accents[1]} count={result.theirs} points={result.theirPoints} result={result} />
+      <Progress xbox={source.network?.provider === "xbox-network"} name={t("cmpYou")} color={accents[0]} count={result.mine} points={result.myPoints} result={result} />
+      <Progress xbox={source.network?.provider === "xbox-network"} name={name} color={accents[1]} count={result.theirs} points={result.theirPoints} result={result} />
     </div>
     <DeckyModalTabs label={t("cmpTitle")} tabs={filters.map(id => ({ id, label: labels[id] + " (" + result.groups[id].length + ")" }))}
       active={filter} onSelect={select} onFocusTab={select} setButton={(k, node) => { if (k === filter && node) active.current = node; }} />
@@ -189,7 +195,28 @@ function ResultPanel({ source, result, name, change }: { source: Source; result:
   </>;
 }
 
+// The Steam modal is a separate React root. A provider unlink or account
+// change must also unmount cached names/results when no request is in flight.
 function Compare({ source }: { source: Source }) {
+  const [expired, expire] = useState(false);
+  useEffect(() => {
+    if (expired || !source.network) return;
+    const check = () => { if (!source.valid()) expire(true); };
+    const unsubscribe = source.scope.subscribe?.(check);
+    // Steam account changes can occur outside the achievement store.
+    const timer = setInterval(check, 1000);
+    window.addEventListener("focus", check);
+    return () => {
+      unsubscribe?.();
+      clearInterval(timer);
+      window.removeEventListener("focus", check);
+    };
+  }, [source, expired]);
+  if (expired || (source.network && !source.valid())) return <p role="status">{t("cmpUnavailable")}</p>;
+  return <CompareSession source={source} />;
+}
+
+function CompareSession({ source }: { source: Source }) {
   const [players, setPlayers] = useState<ComparisonPlayer[]>();
   const [search, setSearch] = useState("");
   const [player, setPlayer] = useState<ComparisonPlayer>();
@@ -222,7 +249,7 @@ function Compare({ source }: { source: Source }) {
   }, [players, player, error]);
   const change = () => { setPlayer(undefined); setResult(undefined); setError(false); setSearch(""); };
   if (error) return <>
-    <p>{t("cmpUnavailable")}</p>
+    <p>{t(source.network && player ? "cmpNoSharedData" : "cmpUnavailable")}</p>
     <DialogButton ref={first} onClick={() => retry(n => n + 1)}>{t("qamGamesRetry")}</DialogButton>
     {player && <DialogButton onClick={change}>{t("cmpSwitch")}</DialogButton>}
   </>;
@@ -230,7 +257,7 @@ function Compare({ source }: { source: Source }) {
   if (result && player) return <ResultPanel source={source} name={player.name} result={result} change={change} />;
   const matches = players.filter(p => p.name.toLowerCase().includes(search.trim().toLowerCase()));
   return <>
-    <div style={{ fontSize: 15, marginBottom: 6 }}>{t(source.ra ? "cmpFollowing" : "cmpSteam")}</div>
+    <div style={{ fontSize: 15, marginBottom: 6 }}>{t(source.ra ? "cmpFollowing" : source.network?.provider === "psn" ? "cmpPsn" : source.network ? "cmpXbox" : "cmpSteam")}</div>
     {(players.length > 8 || source.ra) && <DeckyTextField value={search} onChange={event => setSearch(event.currentTarget.value)}
       placeholder={t(source.ra ? "cmpEnter" : "cmpSwitch")} />}
     <DeckyModalScroll kind="achievement-details">
@@ -307,7 +334,7 @@ export function FriendComparisonButton({ scope, banner }: { scope: Scope; banner
       fontSize: banner ? ".8125rem" : ".875rem", lineHeight: "1.0625rem", padding: "0 .7em", minWidth: 0, borderRadius: 2,
       height: banner ? "2.25rem" : "1.85rem", width: "auto", flex: "none", whiteSpace: "nowrap" };
   return <>
-    <MilestoneGate><GameMilestonesButton scope={scope} style={style} /></MilestoneGate>
+    {!scope.network && <MilestoneGate><GameMilestonesButton scope={scope} style={style} /></MilestoneGate>}
     {enabled && <DialogButton ref={ref} data-ac-compare={banner ? "banner" : "toolbar"} aria-label={t("cmpTitle")}
       onClick={open} onOKActionDescription={t("cmpTitle")} style={style}>
     <svg width="1.15em" height="1.15em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">

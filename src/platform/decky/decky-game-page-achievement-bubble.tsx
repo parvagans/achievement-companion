@@ -456,7 +456,7 @@ function createDeckyGamePageAchievementRouteBadgeCandidateRect(
 ): DeckyGamePageAchievementRelativeRect {
   const fallbackDimensions = badgeStyle === "minimal"
     ? MINIMAL_GAME_PAGE_BADGE_DIMENSIONS[size]
-    : GAME_PAGE_BADGE_DIMENSIONS[size];
+    : GAME_PAGE_BADGE_DIMENSIONS[badgeStyle][size];
   const width =
     badgeRect.width > 0 ? badgeRect.width : fallbackDimensions.width;
   const height =
@@ -496,7 +496,7 @@ function chooseDeckyGamePageAchievementRouteBadgePlacement(
   const headerRect = headerElement?.getBoundingClientRect();
   const fallbackDimensions = badgeStyle === "minimal"
     ? MINIMAL_GAME_PAGE_BADGE_DIMENSIONS[size]
-    : GAME_PAGE_BADGE_DIMENSIONS[size];
+    : GAME_PAGE_BADGE_DIMENSIONS[badgeStyle][size];
   const badgeWidth =
     badgeRect.width > 0 ? badgeRect.width : fallbackDimensions.width;
   const badgeHeight =
@@ -1054,11 +1054,11 @@ function DeckyGamePageAchievementRouteBadgeEnabled({
     });
   }, [badgeCompletionStatus, badgeStatusVariant, presentation, summary]);
 
-  if (!launchDetailsVisible && localProvider !== "shadps4" && localBadge?.notice !== undefined) {
+  if (!launchDetailsVisible && localProvider === "rpcs3" && rpcs3Badge?.notice !== undefined) {
     const palette = resolveDeckyGamePageAchievementBadgePalette("loading");
     const dimensions = settings.gamePageAchievementBadgeStyle === "minimal"
       ? MINIMAL_GAME_PAGE_BADGE_DIMENSIONS[settings.gamePageAchievementBadgeSize]
-      : GAME_PAGE_BADGE_DIMENSIONS[settings.gamePageAchievementBadgeSize];
+      : GAME_PAGE_BADGE_DIMENSIONS[settings.gamePageAchievementBadgeStyle][settings.gamePageAchievementBadgeSize];
     return (
       <div
         data-achievement-companion-local-trophy-notice={localProvider}
@@ -1075,12 +1075,12 @@ function DeckyGamePageAchievementRouteBadgeEnabled({
           borderRadius: 8,
           background: palette.surfaceDeep,
           color: palette.accentBright,
-          fontSize: 12,
+          fontSize: 13,
           lineHeight: 1.25,
           pointerEvents: "none",
         }}
       >
-        {localBadge.notice}
+        {rpcs3Badge.notice}
       </div>
     );
   }

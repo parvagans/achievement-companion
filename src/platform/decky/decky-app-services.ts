@@ -1691,6 +1691,7 @@ function buildRetroAchievementsCompletionProgressFromDashboard(
 
 async function createDeckyProviderDataSession(
   providerId: ProviderId,
+  refreshOnEntry = false,
 ): Promise<DeckyProviderDataSession> {
   const accountRevision = getDeckyAccountRevision(providerId);
   const assertCurrentAccount = () => {
@@ -1699,9 +1700,11 @@ async function createDeckyProviderDataSession(
   // One QAM profile visit prepares the dashboard, Games, Activity, and optional
   // SteamHunters profile data. The full library scan remains its own operation.
   const calendarPromise = providerId === RETROACHIEVEMENTS_PROVIDER_ID
-    ? loadDeckyActivityCalendarState(providerId) : Promise.resolve(initialDeckyActivityCalendarState);
+    ? loadDeckyActivityCalendarState(providerId).then(saved =>
+        refreshOnEntry ? refreshRaEntryActivity(accountRevision, saved) : saved)
+    : Promise.resolve(initialDeckyActivityCalendarState);
   let dashboard: ResourceState<DashboardSnapshot> = await loadDeckyDashboardState(providerId, {
-    forceRefresh: providerId !== RETROACHIEVEMENTS_PROVIDER_ID,
+    forceRefresh: refreshOnEntry || providerId !== RETROACHIEVEMENTS_PROVIDER_ID,
     skipRecentAchievementHistoryBackfill: true,
   });
 
@@ -1728,17 +1731,26 @@ async function createDeckyProviderDataSession(
   ).then((derivedState) => derivedState ?? loadDeckyCompletionProgressState(providerId));
   // Profile entry has recent activity, not a complete lifetime-history claim.
   // Historical import belongs to the explicit Activity/history entry.
+  const profileData = dashboard.data;
   const achievementHistoryPromise: Promise<ResourceState<AchievementHistorySnapshot>> =
-    providerId === RETROACHIEVEMENTS_PROVIDER_ID && dashboard.data !== undefined
-      ? Promise.resolve({ status: dashboard.status === "stale" ? "stale" : "success",
-          data: { providerId, profile: dashboard.data.profile, entries: dashboard.data.recentUnlocks,
-            summary: { unlockedCount: dashboard.data.recentUnlocks.length }, sourceLabel: "Recent achievement preview",
-            ...(dashboard.data.refreshedAt !== undefined ? { refreshedAt: dashboard.data.refreshedAt } : {}),
-          }, isStale: dashboard.isStale, isRefreshing: false,
-          ...(dashboard.lastUpdatedAt !== undefined ? { lastUpdatedAt: dashboard.lastUpdatedAt } : {}),
+    providerId === RETROACHIEVEMENTS_PROVIDER_ID && profileData !== undefined
+      ? calendarPromise.then((calendar): ResourceState<AchievementHistorySnapshot> => {
+          const entries = selectDeckyAchievementHistoryEntries([
+            ...profileData.recentUnlocks, ...(calendar.data ?? []),
+          ]);
+          return {
+            status: dashboard.status === "stale" ? "stale" : "success",
+            data: { providerId, profile: profileData.profile, entries,
+              summary: summarizeDeckyAchievementHistoryEntries(entries), sourceLabel: "Recent achievement preview",
+              ...(profileData.refreshedAt !== undefined ? { refreshedAt: profileData.refreshedAt } : {}),
+            }, isStale: dashboard.isStale, isRefreshing: false,
+            ...(dashboard.lastUpdatedAt !== undefined ? { lastUpdatedAt: dashboard.lastUpdatedAt } : {}),
+          };
         })
       : loadDeckyAchievementHistoryState(providerId, {
-          ...(dashboard.data !== undefined ? { profile: dashboard.data.profile, dashboard } : {}),
+          ...(profileData !== undefined ? { profile: profileData.profile, dashboard } : {}),
+          ...(providerId === STEAM_PROVIDER_ID && profileData !== undefined
+            ? { previewOnMiss: profileData.recentUnlocks } : {}),
         });
   const steamHuntersProfilePromise = providerId === STEAM_PROVIDER_ID && dashboard.data !== undefined && isDeckySteamHuntersPersonalDataEnabled()
     ? loadSharedDeckySteamHuntersProfileState(providerId, dashboard.data.profile.identity.accountId)
@@ -1763,7 +1775,9 @@ async function createDeckyProviderDataSession(
           ...dashboard,
           data: withDeckyRecentAchievements(
             dashboard.data,
-            achievementHistory.data.entries.slice(0, DECKY_RECENT_ACHIEVEMENTS_LIMIT),
+            providerId === RETROACHIEVEMENTS_PROVIDER_ID
+              ? raDashboardPreview(achievementHistory.data.entries)
+              : achievementHistory.data.entries.slice(0, DECKY_RECENT_ACHIEVEMENTS_LIMIT),
           ),
         }
       : dashboard;
@@ -1831,21 +1845,71 @@ export function isDeckyRetroAchievementsProfileFresh(): boolean {
   return gameId === undefined || isDeckyRetroAchievementsGameResourceFresh(gameId);
 }
 
-export function loadDeckyProviderDataSession(providerId: ProviderId): Promise<DeckyProviderDataSession> {
-  return deckyProviderSessionCoordinator.load(providerId, createDeckyProviderDataSession);
+export function loadDeckyProviderDataSession(providerId: ProviderId, refreshOnEntry = false): Promise<DeckyProviderDataSession> {
+  return deckyProviderSessionCoordinator.load(providerId, id => createDeckyProviderDataSession(id, refreshOnEntry));
 }
 
 function getDeckyProviderDataSessionSnapshot(providerId: ProviderId | undefined): DeckyProviderDataSession | undefined {
   return deckyProviderSessionCoordinator.getSnapshot(providerId);
 }
 
+// Keep the full set in the calendar and a bounded preview in the dashboard cache.
+// Retain enough rows for either award mode even if the other dominates the feed.
+function raDashboardPreview(entries: readonly RecentUnlock[]): readonly RecentUnlock[] {
+  const counts = new Map<string | undefined, number>();
+  return entries.filter(entry => {
+    const mode = entry.achievement.unlockMode;
+    const count = counts.get(mode) ?? 0;
+    if (count >= DECKY_RECENT_ACHIEVEMENTS_LIMIT) return false;
+    counts.set(mode, count + 1);
+    return true;
+  });
+}
+
+// A game-progress request can invalidate the history coordinator while the profile
+// is loading. Keep this entry's result scoped to its session and account revision.
+async function refreshRaEntryActivity(revision: number, saved: ResourceState<readonly RecentUnlock[]>) {
+  const providerId = RETROACHIEVEMENTS_PROVIDER_ID;
+  if (loadDeckyRuntimeMode() !== "live" || revision !== getDeckyAccountRevision(providerId)) return saved;
+  try {
+    if (saved.data !== undefined) {
+      const result = await callDeckyBackendMethod<DeckyRaHistoryResponse>("synchronize_retroachievements_history",
+        { refreshIntent: "explicit", entryPoint: "qam-entry" });
+      if (revision !== getDeckyAccountRevision(providerId)) return saved;
+      if (result?.history?.complete && !result.partial && !result.error && Array.isArray(result.history.entries)) {
+        const coordinator = getDeckyRetroAchievementsDataCoordinator();
+        const checkpoint = { path: "history-checkpoint" };
+        if (!coordinator.isResourcePending(checkpoint)) coordinator.invalidateResource(checkpoint);
+        return { status: "success" as const, data: normalizeRetroAchievementsRecentUnlocks(result.history.entries),
+          lastUpdatedAt: result.history.lastSuccessAt * 1000, isStale: false, isRefreshing: false };
+      }
+    }
+    // A new account has no verified calendar. Ask for the latest awards by
+    // count so the first visit doesn't start a lifetime import.
+    const resource = await getDeckyRetroAchievementsDataCoordinator().refreshResource<{
+      RecentAchievements?: Record<string, Record<string, RawRetroAchievementsRecentUnlockResponse & {
+        ID?: number; DateAwarded?: string; HardcoreAchieved?: number;
+      }>>;
+    }>({ path: "API_GetUserSummary.php", query: { a: 50, g: 10 } }, { revision, entryPoint: "qam-entry" });
+    if (revision !== getDeckyAccountRevision(providerId)) return saved;
+    const awards = Object.values(resource.payload.RecentAchievements ?? {}).flatMap(game => Object.values(game))
+      .flatMap(row => row.ID && row.GameID && row.DateAwarded
+        ? [{ ...row, AchievementID: row.ID, Date: row.DateAwarded, HardcoreMode: row.HardcoreAchieved ?? 0 }]
+        : []);
+    return { ...saved, data: normalizeRetroAchievementsRecentUnlocks(awards) };
+  } catch {
+    return saved;
+  }
+}
+
 export function loadDeckyDashboardStateForProviderEntry(
   providerId: ProviderId,
   presenceTrigger: PresenceTrigger = "qam-entry",
+  refreshOnEntry = false,
 ): Promise<ResourceState<DashboardSnapshot>> {
   if (providerId === RETROACHIEVEMENTS_PROVIDER_ID && getDeckyProviderDataSessionSnapshot(providerId) !== undefined &&
       !isDeckyRetroAchievementsDashboardFresh()) deckyProviderSessionCoordinator.invalidate(providerId);
-  const entry = loadDeckyProviderDataSession(providerId).then(async (session) => {
+  const entry = loadDeckyProviderDataSession(providerId, refreshOnEntry).then(async (session) => {
     if (providerId !== RETROACHIEVEMENTS_PROVIDER_ID || session.dashboard.data === undefined) return session.dashboard;
     const revision = getDeckyAccountRevision(providerId);
     await deckyRaPresence.ensure(presenceTrigger);
@@ -2088,13 +2152,16 @@ export function mergeDeckySteamCompletionProgressWithDashboard(
   };
 }
 
+interface DeckyHistoryOptions {
+  readonly forceRefresh?: boolean;
+  readonly profile?: NormalizedProfile;
+  readonly dashboard?: ResourceState<DashboardSnapshot>;
+  readonly previewOnMiss?: readonly RecentUnlock[];
+}
+
 export async function loadDeckyAchievementHistoryState(
   providerId: ProviderId,
-  options?: {
-    readonly forceRefresh?: boolean;
-    readonly profile?: NormalizedProfile;
-    readonly dashboard?: ResourceState<DashboardSnapshot>;
-  },
+  options?: DeckyHistoryOptions,
 ): Promise<ResourceState<AchievementHistorySnapshot>> {
   return logDeckyResourceRefresh({ providerId, resource: "achievement-history", entryPoint: "profile", forceRefresh: options?.forceRefresh === true },
     () => loadDeckyAchievementHistoryStateImpl(providerId, options));
@@ -2102,11 +2169,7 @@ export async function loadDeckyAchievementHistoryState(
 
 async function loadDeckyAchievementHistoryStateImpl(
   providerId: ProviderId,
-  options?: {
-    readonly forceRefresh?: boolean;
-    readonly profile?: NormalizedProfile;
-    readonly dashboard?: ResourceState<DashboardSnapshot>;
-  },
+  options?: DeckyHistoryOptions,
 ): Promise<ResourceState<AchievementHistorySnapshot>> {
   const accountRevision = getDeckyAccountRevision(providerId);
   const isCurrentAccount = () => accountRevision === getDeckyAccountRevision(providerId);
@@ -2189,10 +2252,11 @@ async function loadDeckyAchievementHistoryStateImpl(
     {
       ...(options?.forceRefresh === true ? { forceRefresh: true } : {}),
       ...(options?.profile !== undefined ? { profile: options.profile } : {}),
+      ...(options?.previewOnMiss !== undefined ? { previewOnMiss: options.previewOnMiss } : {}),
     },
   );
   if (!isCurrentAccount()) return createDeckyAccountChangedState<AchievementHistorySnapshot>(providerId);
-  if (historyState.isStale) {
+  if (historyState.isStale && options?.previewOnMiss === undefined) {
     historyState = await createDeckyAppServices(runtimeMode).achievementHistory.loadAchievementHistory(
       providerId,
       {

@@ -65,6 +65,28 @@ class XboxNetworkTests(unittest.TestCase):
   def connect(self, viewer=None):
     return self.handle("connect", viewer, apiKey=self.key)
 
+  def test_friend_progress_uses_full_title_not_sparse_player_feed(self):
+    self.connect()
+    peer = "2533274792093123"
+    def request(route, key, lang, **params):
+      self.assertEqual(key, self.key)
+      if route == "/friends":
+        return {"people": [{"xuid": peer, "gamertag": "Friend", "realName": "omit"}, {"xuid": self.account, "gamertag": "Self"}]}
+      self.assertEqual(route, f"/achievements/player/{peer}/10")
+      return {"achievements": [{"id": "0", "progressState": "Achieved", "progression": {"timeUnlocked": "2025-01-01T00:00:00Z"}},
+                               {"id": "1", "progressState": "InProgress"}]}
+    with patch.object(self.service, "_read", side_effect=request):
+      self.assertEqual(self.handle("friends", account=self.account)["data"]["players"], [{"id": peer, "name": "Friend"}])
+      reply = self.handle("compare", account=self.account, titleId="10", peer=peer)
+      self.assertEqual(reply["data"]["progress"], [
+        {"id": "0", "earned": True, "time": 1735689600}, {"id": "1", "earned": False, "time": 0}])
+    for uid in (self.account, None, "../me", True, "1/2"):
+      self.assertEqual(self.handle("compare", peer=uid, account=self.account, titleId="10")["status"], "invalid-request")
+    with patch.object(self.service, "_read") as read:
+      for row in ({"id": 0}, {"id": 0, "titleId": 12, "progressState": "Achieved"}):
+        read.return_value = {"achievements": [row]}
+        self.assertNotEqual(self.handle("compare", peer=peer, account=self.account, titleId="10")["status"], "ok")
+
   def test_connect_persists_key_across_backend_restart_and_only_returns_public_profile(self):
     self.assertEqual(self.handle("status"), {"status": "disconnected"})
     response = self.connect()
