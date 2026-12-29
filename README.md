@@ -6,7 +6,7 @@ See achievements and trophies in your **Steam Library** and in game with **STEAM
 
 Compare unlocks with friends, pin your next target and customize achievement notifications for Steam and supported emulators.
 
-[Install](#installation) · [Setup guides](#setup-guides) · [Game pages](#game-pages) · [Add ROM to Steam](#add-rom-to-steam) · [What’s new](https://github.com/parvagans/achievement-companion/releases/latest) · [Get help](#privacy-and-support)
+[Install](#installation) · [Setup guides](#setup-guides) · [Game pages](#game-pages) · [Add ROMs](#add-rom-to-steam) · [Add discs](#add-disc-to-steam) · [Emulator updates](#emulator-updates) · [What’s new](https://github.com/parvagans/achievement-companion/releases/latest) · [Get help](#privacy-and-support)
 
 ## Find your provider
 
@@ -17,8 +17,8 @@ Playing on an emulator? Use a [local profile](#local-emulator-profiles) for PS3,
 | **Steam** | Progress, rarity, friend comparisons and completion estimates | For Quick Access stats and history, enter your [Steam Web API key](https://steamcommunity.com/dev/apikey). |
 | **RetroAchievements** | Hardcore and Softcore progress, sets and comparisons | Enter your username and [Web API key](https://api-docs.retroachievements.org/getting-started.html#get-your-web-api-key). Launch a supported game through its Steam shortcut. [Setup guide](https://github.com/parvagans/achievement-companion/discussions/12) |
 | **GOG via Heroic** | Progress and unlock dates after Heroic syncs | Enable Comet in [Heroic](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/wiki/Steam-Deck) 2.21 or newer. Use **Add to Steam**, then open the game’s **Achievements** tab in Heroic once. |
-| **PlayStation Network** | Synced trophy sets, grades and progress where available | [Connect PSN](https://github.com/parvagans/achievement-companion/discussions/11). Use the PlayStation button beside **Play** to match a shortcut to a synced trophy set. |
-| **Xbox Network** | Achievements, unlock dates and Gamerscore | [Connect Xbox Network](https://github.com/parvagans/achievement-companion/discussions/20) with an OpenXBL API key, then link your Xbox Cloud Gaming or Remote Play shortcut beside **Play**. |
+| **PlayStation Network** | Synced trophies, grades and friend comparisons | [Connect PSN](https://github.com/parvagans/achievement-companion/discussions/11). Use the PlayStation button beside **Play** to match a shortcut to a synced trophy set. |
+| **Xbox Network** | Achievements, Gamerscore, unlock dates and friend comparisons | [Connect Xbox Network](https://github.com/parvagans/achievement-companion/discussions/20) with an OpenXBL API key, then link your Xbox Cloud Gaming or Remote Play shortcut beside **Play**. |
 
 GOG appears automatically when AC finds a matching Heroic shortcut. For new unlocks, let Heroic sync after you exit the game.
 
@@ -38,7 +38,7 @@ For Quick Access totals, enable your emulator under **Add provider**. If prompte
 
 1. Install [Decky Loader](https://decky.xyz/) and open Gaming Mode.
 2. Install **Achievement Companion** from [Decky Extended Plugins](https://decky-extended-plugins.beallio.com/) if configured, or follow the [manual installation steps](#manual-installation).
-3. Press **⋯** on Steam Deck to open Quick Access. Select **Decky → Achievement Companion**, then choose a preset or **Keep my settings for now**. Select **Add provider** to connect your account or enable an emulator.
+3. Press **⋯** on Steam Deck to open Quick Access. Select **Decky → Achievement Companion**, then choose a preset if prompted or select **Keep my settings for now**. Select **Add provider** to connect your account or enable an emulator.
 
 ## Game pages
 
@@ -78,11 +78,28 @@ AC checks each game against RetroAchievements. You can still add a supported fil
 
 </details>
 
+## Add Disc to Steam
+
+Insert a physical PS2 or PS3 disc and open **Quick Access → Decky → Achievement Companion → Settings → Add Disc to Steam**. AC detects connected optical drives. Choose the system and drive, then select **Read Inserted Disc**.
+
+- **PS2** requires PCSX2 and a RetroAchievements match.
+- **PS3** requires RPCS3, a compatible drive and readable trophy data.
+
+Confirm the title and emulator, optionally choose a Steam collection, then select **Add to Steam**. Leave the disc inserted until AC finishes linking it. Each game gets its own shortcut. You’ll need the disc to play.
+
+Already have a shortcut? Use **Disc Match** beside **Play** to link it. [Disc setup guide](https://github.com/parvagans/achievement-companion/discussions/8)
+
+## Emulator Updates
+
+In **Quick Access → Decky → Achievement Companion → Settings → Emulator Updates**, press **X** to check for updates. Review the release notes, then install now or wait until the emulator closes.
+
+Press **Y** to enable optional background or nightly checks. Both are off by default. You approve each download. If AC can’t verify which installation your launcher uses, it leaves that installation read-only.
+
 ## Track your progress
 
-- **Compare with friends.** In **My Achievements**, choose **Head-to-head** on Steam or **Compare** on RetroAchievements. Select **Only them** to see what you’re missing.
+- **Compare with friends.** In **My Achievements**, choose **Head-to-head** on Steam or **Compare** on RetroAchievements, PSN or Xbox Network. For PSN and Xbox, both players’ progress must be visible for the same trophy or achievement set.
 - **Estimate time to 100%.** After your first unlock in a Steam game, AC uses your playtime, progress and [SteamHunters](https://steamhunters.com/) completion times to estimate hours remaining when data is available.
-- **Keep a weekly streak.** Earn five achievements, unlock one with a global rate below 10%, or finish a game’s list in a week. Check **Your milestones** in Quick Access.
+- **Keep a weekly streak.** Earn five achievements, unlock one with a global rate below 10%, or finish a game’s list in a week. Open **Stats** under Steam or RetroAchievements to check your weekly progress. A crown marks games you’ve completed at 100%.
 - **Browse between sessions.** In Quick Access, open Steam or RetroAchievements to search games, filter achievements and check your activity calendar.
 
 ## Customize Achievement Companion
@@ -90,6 +107,7 @@ AC checks each game against RetroAchievements. You can still add a supported fil
 Open **Plugin Settings** in Quick Access.
 
 - **General** lets you preview presets. Try **Standard** for themes, comparisons and milestones or **Minimal** for Steam’s native achievement views.
+- **Game Badge → Badge style** offers **Dial**, **Bar** and **Minimal**. When you reach 80% with one to five achievements left, the badge can show how many remain.
 - **Notifications** lets you preview alerts, pick sounds and adjust size and position. Steam games share one configuration. PCSX2, RPCS3, shadPS4 and Xenia Canary each have separate settings. [Notification guide](https://github.com/parvagans/achievement-companion/discussions/9)
 - **Language** follows Steam or lets you choose English, German, Spanish, Polish or Russian. Translation coverage varies by game and provider.
 
@@ -114,13 +132,6 @@ For PSN, launch the game on your console and sync its trophies first. To link se
 <summary>Set up PS2 achievement notifications</summary>
 
 Use the same RetroAchievements account in AC and PCSX2. Enable PCSX2 file logging and launch through Steam. Under **Plugin Settings → Notifications → Emulators**, choose PS2 and select **AC toast** or **Steam toast**.
-
-</details>
-
-<details>
-<summary>Match a physical PS2 or PS3 disc</summary>
-
-Create a separate Steam shortcut for each disc. Insert the disc and open **Disc Match** beside **Play**. Confirm the detected title and save the match. PS2 uses RetroAchievements and PS3 uses local RPCS3 trophies. [Disc setup guide](https://github.com/parvagans/achievement-companion/discussions/8)
 
 </details>
 
