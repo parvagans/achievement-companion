@@ -21,7 +21,7 @@ const buttonLayout: CSSProperties = {
 interface NativeProviderMenuButtonProps {
   readonly label: string;
   readonly ariaLabel?: string | undefined;
-  readonly description?: string | undefined;
+  readonly description?: ReactNode;
   readonly iconSrc?: string | undefined;
   readonly icon?: ReactNode;
   readonly link?: boolean;
@@ -64,7 +64,7 @@ export function DeckyNativeProviderMenuButton({
     {icon ?? (iconSrc === undefined ? null : <img alt="" src={iconSrc} width={24} height={24} style={{ flexShrink: 0 }} />)}
     <span>
       {label}
-      {description === undefined ? null : <span style={{ display: "block", fontSize: "0.85em" }}>{description}</span>}
+      {description === undefined ? null : <span style={{ display: "block", fontSize: "max(13px, 0.85em)" }}>{description}</span>}
     </span>
     {expanded === undefined ? null : <span aria-hidden="true" style={{ marginInlineStart: "auto" }}>{expanded ? "▴" : "▾"}</span>}
   </DialogButton>;

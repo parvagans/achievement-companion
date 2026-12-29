@@ -1,3 +1,4 @@
+import { almostLeft } from "./ac-completion-progress";
 import { Focusable, GamepadButton } from "@decky/ui";
 import { DeckyTextField } from "./decky-text-field";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -243,10 +244,11 @@ export function DeckyQamAllGames({ providerId, initialFilter, initialPlatform, o
     const counts = isRa ? getRetroAchievementsModeGameProgress(game, mode) : game.scanStatus === "scanned" ? game.summary : undefined;
     const total = counts?.totalCount;
     const fraction = counts && total && total > 0 ? Math.min(1, Math.max(0, counts.unlockedCount / total)) : undefined;
-    const progress = fraction !== undefined && counts && total !== undefined
-      ? [`${number(counts.unlockedCount)} / ${number(total)}`, formatNativeSteamPercent(fraction)]
-      : [t(total === 0 || game.scanStatus === "no-achievements" ? "qamGamesNoAchievements" : "qamGamesUnavailable")];
     const award = isRa ? getRetroAchievementsCompletionIndicatorState(game) : undefined;
+    const left = !award && counts ? almostLeft(counts.unlockedCount, total) : 0;
+    const progress = fraction !== undefined && counts && total !== undefined
+      ? [`${number(counts.unlockedCount)} / ${number(total)}`, left ? t("almostLeft", { count: left }) : formatNativeSteamPercent(fraction)]
+      : [t(total === 0 || game.scanStatus === "no-achievements" ? "qamGamesNoAchievements" : "qamGamesUnavailable")];
     const date = isRa ? game.lastUnlockAt : game.lastPlayedAt;
     const context = [isRa ? game.platformLabel : formatSteamPlaytimeMinutes(game.playtimeForeverMinutes),
       award && (mode === "both" || award.endsWith(mode)) ? formatRetroAchievementsCompletionIndicatorLabel(award)
@@ -273,7 +275,9 @@ export function DeckyQamAllGames({ providerId, initialFilter, initialPlatform, o
       }}>
       <DeckyQamBrowseArtwork src={game.coverImageUrl ?? game.boxArtImageUrl ?? (isRa ? game.systemIconUrl : getSteamHeroArtworkSources(game).src)} />
       <span data-ac-qam-browse-copy><strong>{game.title}</strong>
-        <span data-ac-qam-browse-meta>{parts.map((part, index) => <span key={index}>{index === 0 ? "" : " · "}{part}</span>)}</span>
+        <span data-ac-qam-browse-meta>{parts.map((part, index) => <span key={index}
+          style={index === 1 && left ? { fontWeight: 700, color: "var(--ac-provider-success)" } : undefined}>
+          {index === 0 ? "" : " · "}{part}</span>)}</span>
         {fraction === undefined ? null : <span data-ac-qam-browse-progress data-complete={fraction === 1 || undefined} aria-hidden="true">
           <span style={{ width: `${fraction * 100}%` }} /></span>}
       </span>

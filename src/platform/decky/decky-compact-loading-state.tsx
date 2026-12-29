@@ -66,7 +66,7 @@ function getPreparingTextStyle(): CSSProperties {
   return {
     margin: "-2px 0 0",
     color: achievementCompanionQamTheme.color.textSecondary,
-    fontSize: "12px",
+    fontSize: "13px",
     lineHeight: 1.25,
   };
 }
@@ -99,7 +99,7 @@ function getLoadingInfoTextStyle(): CSSProperties {
   return {
     margin: 0,
     color: achievementCompanionQamTheme.color.textSecondary,
-    fontSize: "12px",
+    fontSize: "13px",
     lineHeight: 1.3,
   };
 }

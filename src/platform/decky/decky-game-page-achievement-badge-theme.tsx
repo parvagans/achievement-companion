@@ -1,3 +1,4 @@
+import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 import type { CSSProperties } from "react";
 import {
   DEFAULT_GAME_PAGE_ACHIEVEMENT_BADGE_COLORS,
@@ -125,7 +126,9 @@ export function DeckyGamePageAchievementBadgeVisual({ presentation, colors = DEF
       <span style={{ display: "flex", flexDirection: bar ? "row" : "column", alignItems: bar ? "flex-end" : "flex-start",
         justifyContent: "space-between", gap: bar ? 8 : 5 }}>
         <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 13, fontWeight: 800, lineHeight: 1,
-          letterSpacing: ".06em", color: palette.accentBright }}>{statusEmblem(variant, icon + 5, palette.accentBright)}{statusLabel}</span>
+          letterSpacing: ".06em", color: palette.accentBright }}>{presentation.almost
+            ? <DeckyQamDesignIcon name="target" size="sm" />
+            : statusEmblem(variant, icon + 5, palette.accentBright)}{statusLabel}</span>
         <span style={{ fontSize: countSize, fontWeight: 700, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>
           {separator < 0 ? countLabel : <>{countLabel.slice(0, separator)}<span style={{
             fontSize: Math.max(13, Math.round(countSize * .68)), fontWeight: 600, color: "#ffffffb0",

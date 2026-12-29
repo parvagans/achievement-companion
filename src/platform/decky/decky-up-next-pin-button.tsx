@@ -13,7 +13,7 @@ export function DeckyUpNextPinButton({ action, onCancel, onFocusedChange }: {
   const [focused, setFocused] = useState(false);
   if (action === undefined) return null;
   const style = { borderRadius: theme.radius.small, border: `1px solid ${theme.color.borderSubtle}`, background: theme.surface.contentStat,
-    color: action.pinned ? theme.color.accent : theme.color.textPrimary, width: 32, height: 32, boxSizing: "border-box", flexShrink: 0, padding: 6, minHeight: 32, display: "inline-flex", alignItems: "center", justifyContent: "center", fontFamily: theme.type.fontFamily,
+    color: action.pinned ? theme.color.accent : theme.color.textPrimary, width: 44, height: 44, boxSizing: "border-box", flexShrink: 0, padding: 6, minHeight: 44, display: "inline-flex", alignItems: "center", justifyContent: "center", fontFamily: theme.type.fontFamily,
     fontSize: theme.type.compact.metadata, fontWeight: 700, cursor: "pointer", ...(focused ? getQamCompactFocusControlStyle() : {}) } as const;
   return <Focusable noFocusRing role="button" data-ac-up-next-pin-action aria-label={action.pinned ? "Unpin achievement" : "Pin achievement"} aria-pressed={action.pinned}
     onOKActionDescription={action.label} onActivate={action.activate} onClick={action.activate} {...(onCancel ? { onCancel } : {})}

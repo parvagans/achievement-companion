@@ -28,11 +28,11 @@ export function DeckyXeniaGamerscoreCard({ appId, badge, score, onActivate, onEl
     style={{
       position: "absolute", left: placement?.left ?? 0, top: placement?.top ?? 0, zIndex: 1000,
       visibility: placement === undefined ? "hidden" : "visible",
-      width: "max-content", minHeight: 36, boxSizing: "border-box", padding: "5px 8px",
+      width: "max-content", minHeight: 44, boxSizing: "border-box", padding: "5px 8px",
       borderRadius: surface.radius, border: `1px solid ${surface.border}`,
       background: surface.background, color: surface.color, fontFamily: surface.fontFamily,
     }}>
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 6, fontSize: 12, lineHeight: 1.2 }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 6, fontSize: 13, lineHeight: 1.2 }}>
       <span>Gamerscore</span>
       <strong>{label}</strong>
     </div>

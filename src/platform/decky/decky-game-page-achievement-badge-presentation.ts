@@ -1,4 +1,5 @@
-import { nativeSteamText as t } from "./native-localization";
+import { almostLeft } from "./ac-completion-progress";
+import { nativeSteamText as t, readNativeSteamLocale } from "./native-localization";
 import type { GamePageAchievementSummary } from "./decky-game-page-achievement-summary";
 
 export type DeckyGamePageAchievementBadgeVariant =
@@ -15,8 +16,16 @@ export interface DeckyGamePageAchievementBadgePresentation {
   readonly provider?: DeckyGamePageAchievementBadgeProvider;
   readonly variant: DeckyGamePageAchievementBadgeVariant;
   readonly statusLabel: string;
+  readonly almost?: boolean;
   readonly countLabel: string;
   readonly progress: number;
+}
+
+export function almostBadge(earned: number, total: number, locale = readNativeSteamLocale()) {
+  const count = almostLeft(earned, total);
+  if (!count) return undefined;
+  const text = t("almostLeft", { count }, locale);
+  return { text, label: text.toLocaleUpperCase(locale) };
 }
 
 function clampProgress(value: number): number {
@@ -89,11 +98,13 @@ export function resolveDeckyGamePageAchievementBadgePresentation(
     };
   }
 
+  const left = almostBadge(summary.earned, summary.total);
   return {
-    ariaLabel: t("badgeAccessible", { id: summary.appId, status: t("inProgress"), count: countLabel }),
+    ariaLabel: t("badgeAccessible", { id: summary.appId, status: left?.text ?? t("inProgress"), count: countLabel }),
     provider,
     variant: "in-progress",
-    statusLabel: t("badgeProgress"),
+    statusLabel: left?.label ?? t("badgeProgress"),
+    ...(left && { almost: true }),
     countLabel,
     progress,
   };

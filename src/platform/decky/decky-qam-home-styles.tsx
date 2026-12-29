@@ -112,6 +112,8 @@ export function DeckyQamHomeStyles(): JSX.Element {
       display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 0.5rem;
       overflow: hidden; background: var(--ac-provider-surface); color: var(--ac-provider-ink-soft);
     }
+    ${stats} [data-ac-stats-progress] { height: 4px; background: var(--ac-provider-ground); overflow: hidden; border-radius: 4px; margin-top: 2px; }
+    ${stats} [data-ac-stats-progress] > span { display: block; height: 100%; }
     ${stats} [data-ac-qam-stats-game-copy] { display: grid; gap: 0.125rem; min-width: 0; overflow-wrap: anywhere; }
     ${stats} [data-ac-qam-stats-game-copy] > strong { font: 700 0.9375rem/1.2 var(--ac-qam-home-body); }
     ${stats} [data-ac-qam-stats-game-copy] > span { color: var(--ac-provider-ink-soft); font: 400 0.8125rem/1.2 var(--ac-qam-home-body); }
@@ -175,9 +177,9 @@ export function DeckyQamHomeStyles(): JSX.Element {
     }
     ${home} [data-ac-qam-home-hero-next] [data-ac-up-next-identity] strong {
       font: 700 0.9375rem/1.2 var(--ac-qam-home-body) !important;
-      display: block !important; white-space: nowrap; text-overflow: ellipsis;
+      display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere;
     }
-    ${home} [data-ac-qam-home-hero-next] [data-ac-up-next-description] { -webkit-line-clamp: 1 !important; }
+    ${home} [data-ac-qam-home-hero-next] [data-ac-up-next-description] { -webkit-line-clamp: 2 !important; }
     ${home} [data-ac-qam-home-hero-actions] > [role="button"] {
       box-sizing: border-box; min-height: 2.75rem !important; min-width: 2.75rem !important;
       font: 700 0.9375rem/1.2 var(--ac-qam-home-body) !important; overflow-wrap: anywhere; text-align: center;

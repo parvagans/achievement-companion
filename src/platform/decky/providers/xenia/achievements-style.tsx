@@ -122,7 +122,7 @@ ${hero} .ac-xenia-score-figure strong {
 ${hero}[data-layout="expanded"] .ac-xenia-score-figure strong { font-size: 1.85em; }
 ${hero} .ac-xenia-score-unit { display: inline-flex; align-items: center; gap: .28em; }
 ${hero} .ac-xenia-score-symbol { display: block; flex: none; width: 1.05em; height: 1.05em; }
-${hero} .ac-xenia-score-label { display: block; margin-top: .13em; color: #c3cfba; font-size: .79em; }
+${hero} .ac-xenia-score-label { display: block; margin-top: .13em; color: #c3cfba; font-size: max(13px, .79em); }
 ${hero} .ac-native-hero-latest {
   box-sizing: border-box; flex: 0 1 32%; padding: .34em .5em;
   border: 1px solid #adbea68c; border-radius: .29em;

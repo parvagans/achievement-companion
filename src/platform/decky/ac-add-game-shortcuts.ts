@@ -137,7 +137,7 @@ export async function createRomShortcut(viewer: string, preview: Preview, coreId
         const matches = await acConfirmShortcut(apps, library, viewer, id, previous.plan, previous.options, previous.title, false);
         if (!matches || !active() || viewer !== readDeckySteamShortcutViewer()) return { status: "unconfirmed" };
         previous.phase = "confirmed";
-        acRememberRomSystem(viewer, id, previous.plan.exe, previous.options, previous.plan.systemName);
+        if (!previous.plan.path.startsWith("disc:")) acRememberRomSystem(viewer, id, previous.plan.exe, previous.options, previous.plan.systemName);
       }
       return { status: "duplicate", id };
     }
@@ -167,7 +167,7 @@ export async function createRomShortcut(viewer: string, preview: Preview, coreId
     const confirmed = await acConfirmShortcut(apps, library, viewer, id, entry.plan, core.options, title);
     if (!confirmed || viewer !== readDeckySteamShortcutViewer()) return { status: "unconfirmed" };
     entry.phase = "confirmed";
-    acRememberRomSystem(viewer, id, core.exe, core.options, plan.systemName);
+    if (!plan.path.startsWith("disc:")) acRememberRomSystem(viewer, id, core.exe, core.options, plan.systemName);
     return { status: "created", id };
   } catch {
     return { status: "unconfirmed" };

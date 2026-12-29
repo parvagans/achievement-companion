@@ -1,5 +1,5 @@
 import { NATIVE_BADGE_SURFACE } from "./decky-native-badge-surface";
-import { badgeStatusTextSlotStyle, DeckyGamePageBadgeStatusText } from "./decky-game-page-achievement-badge-status-text";
+import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import type { GamePageAchievementBadgeSize } from "@core/settings";
 import crownLaurelIconUrl from "./assets/achievement-badge/crown-laurel.svg";
@@ -19,7 +19,8 @@ function getMinimalBadgeShellStyle(
   return {
     display: "flex",
     alignItems: "center",
-    width: dimensions.width,
+    minWidth: dimensions.width,
+    width: "max-content",
     height: dimensions.height,
     padding: `0 ${String(dimensions.padding)}px`,
     gap: dimensions.gap,
@@ -164,16 +165,15 @@ export function DeckyGamePageAchievementBadgeMinimal({
           filter: "grayscale(1) brightness(0) invert(1)",
         }}
       />
-      {statusIcon}
+      {presentation.almost ? <DeckyQamDesignIcon name="target" color="#fff" size="sm" /> : statusIcon}
       <span
         ref={loadingLabelRef}
         data-ac-game-page-badge-loading-label={
           presentation.variant === "loading" ? "true" : undefined
         }
-        style={{ ...badgeStatusTextSlotStyle, flex: "1 1 auto", color: "#f5f5f5" }}
+        style={{ whiteSpace: "nowrap", flex: "none", color: "#f5f5f5" }}
       >
-        <DeckyGamePageBadgeStatusText label={presentation.statusLabel}
-          preferredScale={isConsoleLogo && variant === "perfected" && presentation.statusLabel.length >= 7 ? 0.72 : 1} />
+        {presentation.statusLabel}
       </span>
       <span
         style={{

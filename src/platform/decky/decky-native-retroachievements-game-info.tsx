@@ -51,7 +51,7 @@ export function renderDeckyNativeRetroAchievementsGameInfo(
   content.style.cssText = "min-width:0;flex:1";
   const eyebrow = document.createElement("div");
   eyebrow.textContent = t("raGameInfo");
-  eyebrow.style.cssText = "font-size:12px;text-transform:uppercase;letter-spacing:1.2px;color:#8b929a;margin-bottom:8px";
+  eyebrow.style.cssText = "font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:#8b929a;margin-bottom:8px";
   content.append(eyebrow);
   const title = document.createElement("div");
   title.textContent = projection.title;

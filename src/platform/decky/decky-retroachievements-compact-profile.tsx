@@ -50,7 +50,7 @@ import {
   subscribeToDeckyCompactFocusRestore,
 } from "./decky-compact-focus-restore";
 import { getRetroAchievementsCompletionIndicatorState } from "./decky-retroachievements-completion-indicator";
-import { getRetroAchievementsModeUnlockedCount } from "./decky-retroachievements-mode-progress";
+import { getRetroAchievementsModeGameProgress, getRetroAchievementsModeUnlockedCount } from "./decky-retroachievements-mode-progress";
 import { DeckyGameStatusIcon } from "./decky-game-status-icon";
 import { findDeckyScrollableAncestor } from "./decky-scroll-viewport";
 import { requestDeckySteamGamepadFocusAfterMount, takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
@@ -464,7 +464,7 @@ function ActivityCalendar({
       </div>}
       {model !== undefined ? (
         <div style={raRecipes.compactProfile.calendarGrid(weeks)}>
-          {labels.map((label, row) => <span key={`${label}:${row}`} data-ac-qam-stats-calendar-caption={localized || undefined} style={{ gridColumn: 1, gridRow: row + 1, alignSelf: "center", ...raRecipes.text("compact", "caption"), color: raTheme.color.textMuted, fontSize: 8 }}>{label}</span>)}
+          {labels.map((label, row) => <span key={`${label}:${row}`} data-ac-qam-stats-calendar-caption={localized || undefined} style={{ gridColumn: 1, gridRow: row + 1, alignSelf: "center", ...raRecipes.text("compact", "caption"), color: raTheme.color.textMuted, fontSize: 13 }}>{label}</span>)}
           {model.days.map(({ day, count, intensity }) => {
             const dateLabel = formatCompactActivityDate(day, locale);
             const dayUnlocks = locale === undefined ? `${count} unlock${count === 1 ? "" : "s"}` : t("qamStatsUnlockedCount", { count }, locale);
@@ -615,8 +615,8 @@ function RecentlyPlayedRow({
 
 function ViewAll({ label, onActivate, onCancel, dataAttribute, targetProps }: { readonly label: string; readonly onActivate: () => void; readonly onCancel: () => void; readonly dataAttribute?: string; readonly targetProps: CompactFocusTargetProps }): JSX.Element {
   return (
-    <CompactAction label={`View all ${label}`} onActivate={onActivate} onCancel={onCancel} targetProps={targetProps} style={{ minHeight: 38, padding: "8px 10px" }} {...(dataAttribute !== undefined ? { dataAttribute } : {})}>
-      <span style={{ flex: "1 1 auto", color: raTheme.color.accent, fontSize: 10, fontWeight: 800, textAlign: "center" }}>View All</span>
+    <CompactAction label={`View all ${label}`} onActivate={onActivate} onCancel={onCancel} targetProps={targetProps} style={{ minHeight: 44, padding: "8px 10px" }} {...(dataAttribute !== undefined ? { dataAttribute } : {})}>
+      <span style={{ flex: "1 1 auto", color: raTheme.color.accent, fontSize: 13, fontWeight: 800, textAlign: "center" }}>View All</span>
       <img alt="" src={chevronRightIconUrl} style={{ width: 15, height: 15, filter: raTheme.iconFilter.primary }} />
     </CompactAction>
   );
@@ -1112,6 +1112,7 @@ export function DeckyRetroAchievementsCompactProfile({
 
       {!nativeTheme && selectedDateGames !== undefined ? <DeckyQamHomeSection title={t("qamHomeContinue")}>
         {selectedDateGames.length ? selectedDateGames.map(({ game, unlockCount }) => <DeckyQamStatsGameRow key={game.gameId}
+          progress={getRetroAchievementsModeGameProgress(game, achievementMode)}
           title={game.title} summary={t("qamStatsUnlockedCount", { count: unlockCount })}
           artwork={<DeckyRetroAchievementsGameIcon game={game} src={game.coverImageUrl ?? game.systemIconUrl} size={44} />}
           onActivate={() => onOpenGameDetail(game)} onCancel={onCancel}

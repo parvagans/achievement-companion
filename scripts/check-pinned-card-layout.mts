@@ -62,7 +62,7 @@ for (const row of after) {
   assert.equal(row.lastCardVisible, true, row.name);
   assert.equal(row.overflow, false, row.name);
   assert.equal(row.outside, false, row.name);
-  assert.ok(row.targetHeights.every((height: number) => height >= 38), row.name);
+  assert.ok(row.targetHeights.every((height: number) => height >= 44), row.name);
   assert.equal(row.sideBySide, !row.name.includes('/320/'), row.name);
 }
 console.log(JSON.stringify({ cases: after.length, shortCards: rows.filter((row: any) => row.name.includes('/short/608/false')) }, null, 2));

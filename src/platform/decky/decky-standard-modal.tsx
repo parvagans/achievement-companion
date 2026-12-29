@@ -77,7 +77,7 @@ export function getDeckyStandardModalTabStyle(): CSSProperties {
   return {
     flex: "1 1 0",
     minWidth: 0,
-    minHeight: 38,
+    minHeight: 44,
     display: "grid",
     placeItems: "center",
     border: `1px solid ${steamTheme.color.borderSubtle}`,

@@ -1,3 +1,4 @@
+import { AcAddDisc } from "./ac-add-disc";
 import { acAssignCollection, acCollectionIssue } from "./ac-add-game-collections";
 import { AcCollectionFields } from "./ac-add-game-fields";
 import { AcAddGameBatch } from "./ac-add-game-batch";
@@ -51,17 +52,19 @@ function RomMatch({ check, busy, browse, button }: {
 }
 let lastFolder: string | undefined;
 
-export function AcAddGameSetting() {
+export function AcAddGameSetting({ disc = false }: { disc?: boolean } = {}) {
+  const Content = disc ? AcAddDisc : AddGame;
+  const label = t(disc ? "acAddDisc" : "acAddGame");
   const opener = useRef<HTMLElement | null>(null);
-  return <DeckyQamProviderMenuRow label={t("acAddGame")} icon={<span aria-hidden="true">+</span>}
+  return <DeckyQamProviderMenuRow label={label} icon={<span aria-hidden="true">+</span>}
     elementRef={element => { opener.current = element; }}
     onSelect={() => {
       let destination: { route: string; owner: Window | null } | undefined;
       openDeckyStandardModal({
-        title: t("acAddGame"), closeLabel: t("close"), viewportSafe: true, fitSteamContent: true,
+        title: label, closeLabel: t("close"), viewportSafe: true, fitSteamContent: true,
         preserveCompactSession: true,
         renderContent: close => <DeckyModalScroll kind="plugin-settings">
-          <AddGame onViewInLibrary={(id, owner) => {
+          <Content onViewInLibrary={(id, owner) => {
             destination = { route: DECKY_GAME_PAGE_ACHIEVEMENT_LIBRARY_ROUTE_PREFIX + id, owner };
             close();
           }} />

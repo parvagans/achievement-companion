@@ -229,6 +229,13 @@ def load_pcsx2_shortcut_disc_hash(
   target = parse_pcsx2_optical_target(shortcut)
   if target is None:
     return None
+  result = read_ps2_disc(target, helper_path=helper_path)
+  if load_steam_account_shortcut(app_id, steam_id64, home=home) != shortcut:
+    return {"status": "unavailable", "reason": "shortcut-changed"}
+  return result
+
+
+def read_ps2_disc(target: Path, *, helper_path: Path = _HELPER_PATH) -> dict[str, Any]:
   try:
     device = resolve_optical_device_target(target)
     descriptor = open_optical_device(device)
@@ -252,8 +259,6 @@ def load_pcsx2_shortcut_disc_hash(
         return {"status": "unavailable", "reason": "drive-changed"}
     except (OSError, ValueError):
       return {"status": "unavailable", "reason": "drive-changed"}
-  if load_steam_account_shortcut(app_id, steam_id64, home=home) != shortcut:
-    return {"status": "unavailable", "reason": "shortcut-changed"}
   if status != "resolved" or value is None:
     return {"status": "unavailable", "reason": value or "disc-hash-unavailable"}
   return {"status": "resolved", "romHash": value, "consoleId": _PS2_CONSOLE_ID}

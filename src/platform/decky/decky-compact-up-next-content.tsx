@@ -7,14 +7,18 @@ import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 const twoLines: CSSProperties = { overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflowWrap: "anywhere" };
 
 /** Description is a sibling of identity so it uses the entire recommendation width. */
-export function DeckyCompactUpNextContent({ label, achievement, homeDensity = false }: {
+export function DeckyCompactUpNextContent({ label, achievement, leftLabel, homeDensity = false }: {
   readonly label: string;
+  readonly leftLabel?: string | undefined;
   readonly achievement: Pick<NormalizedAchievement, "title" | "description" | "badgeImageUrl">;
   readonly homeDensity?: boolean;
 }): JSX.Element {
   const [failedArtwork, setFailedArtwork] = useState<string>();
   const artwork = achievement.badgeImageUrl && achievement.badgeImageUrl !== failedArtwork ? achievement.badgeImageUrl : undefined;
-  const description = achievement.description ? <span data-ac-up-next-description style={{ ...twoLines, color: theme.color.textSecondary, fontSize: theme.type.roomy.metadata, lineHeight: 1.3 }}>{achievement.description}</span> : null;
+  const description = leftLabel ? <span data-ac-up-next-left style={{ display: "flex", gap: 5, alignItems: "center",
+    color: "var(--ac-qam-home-signal, currentColor)", fontWeight: 700, fontSize: 13 }}>
+    <DeckyQamDesignIcon name="target" size="sm" />{leftLabel}
+  </span> : achievement.description ? <span data-ac-up-next-description style={{ ...twoLines, color: theme.color.textSecondary, fontSize: theme.type.roomy.metadata, lineHeight: 1.3 }}>{achievement.description}</span> : null;
   return <>
     <div data-ac-up-next-identity onErrorCapture={() => setFailedArtwork(achievement.badgeImageUrl)} style={{ display: "grid", gridTemplateColumns: artwork ? "48px minmax(0, 1fr)" : "minmax(0, 1fr)", alignItems: "center", gap: 9, minWidth: 0 }}>
       {artwork ? <DeckyAchievementArtwork size={48} src={artwork} /> : homeDensity

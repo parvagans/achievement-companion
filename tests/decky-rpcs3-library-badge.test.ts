@@ -18,10 +18,11 @@ function trophies(nAchieved: number, nTotal: number, platinumEarned = false) {
 
 test("RPCS3 badge distinguishes active progress, completion, and Platinum with unfinished DLC", () => {
   assert.deepEqual(resolveDeckyRpcs3LibraryBadgePresentation(trophies(4, 5)), {
-    ariaLabel: "Open local RPCS3 trophies for Example PS3 Game, 4 of 5 earned, in progress",
+    ariaLabel: "Open local RPCS3 trophies for Example PS3 Game, 4 of 5 earned, 1 left",
     provider: "rpcs3",
     variant: "in-progress",
-    statusLabel: "IN PROGRESS",
+    statusLabel: "1 LEFT",
+    almost: true,
     countLabel: "4 / 5",
     progress: 0.8,
   });
@@ -66,7 +67,8 @@ test("Dial and Bar render console logos and distinguish platinum from a full set
   const bar = render(4, false, "bar");
   assert.match(bar, /width:80%/u);
   assert.doesNotMatch(bar, /stroke-dasharray/u);
-  assert.match(visible(bar), /IN PROGRESS.*4 \/ 5/u);
+  assert.match(bar, /data-ac-qam-design-icon="target"/u);
+  assert.match(visible(bar), /1 LEFT.*4 \/ 5/u);
   assert.match(render(4), /src="ps3.svg"/u);
   assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("shadps4", "perfected"), "ps4.svg");
   assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("ps3", "in-progress"), "ps3.svg");
@@ -77,7 +79,7 @@ test("Dial and Bar render console logos and distinguish platinum from a full set
   assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("xbox-network", "in-progress"), "xbox-network.svg");
   assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("gog", "in-progress"), "gog.svg");
   assert.equal(exports.resolveDeckyGamePageAchievementBadgeProviderIconUrl("xenia", "loading"), "info.svg");
-  assert.match(visible(render(4)), /IN PROGRESS.*4 \/ 5/u);
+  assert.match(visible(render(4)), /1 LEFT.*4 \/ 5/u);
   const platinum = render(4, true);
   assert.match(visible(platinum), /PLATINUM.*4 \/ 5/u);
   assert.doesNotMatch(render(4), /data-ac-game-page-badge-status-icon/u);
@@ -104,8 +106,10 @@ test("Minimal RPCS3 badge uses the shared compact shell and identifies the local
     size: "small",
   }));
   assert.match(markup, /data-ac-game-page-badge-style="minimal"/u);
-  assert.match(markup, /data-ac-game-page-badge-provider-icon="rpcs3" src="ps3.svg" width="27" height="15"/u);
-  assert.match(markup, /IN PROGRESS.*>4\/5</u);
+  assert.match(markup, /data-ac-game-page-badge-provider-icon="rpcs3" src="ps3.svg" width="32" height="18"/u);
+  assert.match(markup, /min-width:188px;width:max-content;height:44px/u);
+  assert.match(markup, /data-ac-qam-design-icon="target"/u);
+  assert.match(markup, /1 LEFT.*>4\/5</u);
 });
 
 test("RPCS3 badge opens only a verified native trophy page and restores focus once to the matching shortcut", () => {

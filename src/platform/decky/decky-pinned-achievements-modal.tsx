@@ -57,12 +57,12 @@ function ModalAction({ label, activate, onFocused, elementRef, preferredFocus = 
   useDeckyVisualFocusState(ref, setFocused);
   return <Focusable ref={(node) => { ref.current = node; elementRef?.(node); }} noFocusRing role="button" tabIndex={0} preferredFocus={preferredFocus} onOKActionDescription={label} onActivate={activate} onClick={activate}
     onGamepadFocus={() => { setFocused(true); onFocused?.(); }} onGamepadBlur={() => setFocused(false)}
-    style={{ minHeight: 38, padding: "0 10px", border: `1px solid ${theme.color.borderSubtle}`, borderRadius: theme.radius.small, background: theme.surface.contentStat, color: theme.color.textPrimary, fontSize: theme.type.roomy.metadata, display: "grid", placeItems: "center", ...(focused ? getQamCompactFocusControlStyle() : {}) }}>{label}</Focusable>;
+    style={{ minHeight: 44, padding: "0 10px", border: `1px solid ${theme.color.borderSubtle}`, borderRadius: theme.radius.small, background: theme.surface.contentStat, color: theme.color.textPrimary, fontSize: theme.type.roomy.metadata, display: "grid", placeItems: "center", ...(focused ? getQamCompactFocusControlStyle() : {}) }}>{label}</Focusable>;
 }
 
 function NativeModalAction({ label, activate, elementRef, onFocused }: ModalActionProps): JSX.Element {
   return <DialogButton ref={elementRef} onClick={activate} onGamepadFocus={() => onFocused?.()} onOKActionDescription={label}
-    style={{ flex: "0 0 auto", width: "auto", minWidth: 0, minHeight: 36, padding: "0 12px", whiteSpace: "nowrap" }}>{label}</DialogButton>;
+    style={{ flex: "0 0 auto", width: "auto", minWidth: 0, minHeight: 44, padding: "0 12px", whiteSpace: "nowrap" }}>{label}</DialogButton>;
 }
 
 export function PinnedAchievementsContent({ initialProvider, focusGameId, focusCloseButton, onDetails, resolveNativeTarget, onOpenNative, native = false, locale = "en" }: {

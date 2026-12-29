@@ -1,3 +1,4 @@
+import { formatNativeSteamNumber } from "./native-localization";
 import { Focusable, type GamepadEvent } from "@decky/ui";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type ReactNode } from "react";
 import { playDeckySteamNavigationSound } from "./decky-steam-navigation-sound";
@@ -33,9 +34,10 @@ export function DeckyQamStatsStop({ children, label, targetProps, onCancel }: {
   </Focusable>;
 }
 
-export function DeckyQamStatsGameRow({ title, summary, artwork, onActivate, onCancel, targetProps }: {
+export function DeckyQamStatsGameRow({ title, summary, progress, artwork, onActivate, onCancel, targetProps }: {
   readonly title: string;
   readonly summary: string;
+  readonly progress?: { readonly unlockedCount: number; readonly totalCount?: number | undefined } | undefined;
   readonly artwork: ReactNode;
   readonly onActivate: () => void;
   readonly onCancel: () => void;
@@ -45,13 +47,21 @@ export function DeckyQamStatsGameRow({ title, summary, artwork, onActivate, onCa
     targetProps.onActivated(element);
     onActivate();
   };
+  const total = progress?.totalCount ?? 0;
+  const unlocked = progress?.unlockedCount ?? 0;
+  const text = total > 0 ? summary + " · " + formatNativeSteamNumber(unlocked) + " / " + formatNativeSteamNumber(total) : summary;
   return <Focusable noFocusRing role="button" tabIndex={0} data-ac-qam-stats-game
-    aria-label={`${title}, ${summary}`} ref={targetProps.elementRef} preferredFocus={targetProps.preferredFocus}
+    aria-label={`${title}, ${text}`} ref={targetProps.elementRef} preferredFocus={targetProps.preferredFocus}
     onActivate={event => activate(event.currentTarget as HTMLElement)} onClick={event => activate(event.currentTarget)}
     onGamepadFocus={event => targetProps.onFocused(event.currentTarget as HTMLElement)}
     onFocus={event => targetProps.onFocused(event.currentTarget)} onCancel={onCancel}>
     <span data-ac-qam-stats-game-art aria-hidden="true">{artwork}</span>
-    <span data-ac-qam-stats-game-copy><strong>{title}</strong><span>{summary}</span></span>
+    <span data-ac-qam-stats-game-copy><strong>{title}</strong><span>{text}</span>
+      {total > 0 && <span aria-hidden="true" data-ac-stats-progress="">
+        <span style={{ width: String(Math.max(0, Math.min(1, unlocked / total)) * 100) + "%",
+          background: unlocked >= total ? "#edbd65" : "var(--ac-provider-success)" }} />
+      </span>}
+    </span>
     <DeckyQamDesignIcon name="chevron-right" size="sm" />
   </Focusable>;
 }

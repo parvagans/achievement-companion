@@ -33,6 +33,11 @@ export const historyCss = `
 .ac-mile__node { display: grid; place-items: center; width: 24px; height: 24px; box-sizing: border-box; border: 2px dashed #c4bfd9; border-radius: 50%; }
 .ac-mile__weeks > li[data-filled] .ac-mile__node { border: 2px solid #dfceff; background: #bc94ff; color: #1d1b3c; }
 .ac-mile__goal { display: grid; gap: 7px; padding: 10px 12px; border-radius: 10px; background: #0000003d; }
+.ac-mile__next { display: grid; gap: 7px; padding: 10px 12px; margin-top: 10px; border-radius: 10px; background: #0000003d; overflow-wrap: anywhere; }
+.ac-mile__next strong { display: flex; align-items: center; gap: 7px; font-size: 15px; }
+.ac-mile__next strong svg { flex: none; }
+.ac-mile__next > div { height: 6px; background: #ffffff2e; border-radius: 6px; overflow: hidden; }
+.ac-mile__next > div > div { height: 100%; background: #ffab91; }
 .ac-mile__count { font-size: 16px; }
 .ac-mile__slots { display: flex; gap: 5px; }
 .ac-mile__slots > span { flex: 1; display: grid; place-items: center; height: 28px; box-sizing: border-box; border: 1px dashed #c4bfd9; border-radius: 6px; color: #c4bfd9; }

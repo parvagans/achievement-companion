@@ -51,7 +51,7 @@ export function DeckySettingsGeneralLink({ onOpen, onGamepadDirection }: {
     onActivate={onOpen}
     onClick={onOpen}
     onGamepadDirection={onGamepadDirection}
-    style={{ alignSelf: "flex-end", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, maxWidth: "100%", minHeight: 40, padding: "7px 12px", boxSizing: "border-box", border: `1px solid ${steamTheme.color.borderSubtle}`, borderRadius: steamTheme.radius.small, background: steamTheme.surface.contentStat, color: steamTheme.color.textPrimary, fontFamily: steamTheme.type.fontFamily, fontSize: steamTheme.type.roomy.body, fontWeight: steamTheme.type.weight.strong, lineHeight: 1.3, scrollMargin: "10px 4px" }}
+    style={{ alignSelf: "flex-end", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, maxWidth: "100%", minHeight: 44, padding: "7px 12px", boxSizing: "border-box", border: `1px solid ${steamTheme.color.borderSubtle}`, borderRadius: steamTheme.radius.small, background: steamTheme.surface.contentStat, color: steamTheme.color.textPrimary, fontFamily: steamTheme.type.fontFamily, fontSize: steamTheme.type.roomy.body, fontWeight: steamTheme.type.weight.strong, lineHeight: 1.3, scrollMargin: "10px 4px" }}
   >
     <span>General Settings</span>
     <img alt="" aria-hidden="true" src={chevronRightIconUrl} style={{ width: 14, height: 14, flexShrink: 0, filter: steamTheme.iconFilter.accent }} />

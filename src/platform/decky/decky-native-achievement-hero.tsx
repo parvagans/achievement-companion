@@ -91,12 +91,12 @@ export const NATIVE_ACHIEVEMENT_HERO_CSS = `
   flex: 0 0 min(31%, 17em); min-width: 0; box-sizing: border-box;
   overflow-wrap: anywhere; padding-inline-start: .65em; border-inline-start: 1px solid #b1dbff47;
 }
-.ac-native-hero-latest-label { display: block; color: #c9d9ee; font-size: .85em; }
+.ac-native-hero-latest-label { display: block; color: #c9d9ee; font-size: max(13px, .85em); }
 .ac-native-hero-latest-content > div { min-inline-size: 0; }
 .ac-native-hero-latest time {
   --ac-unlock-space: normal;
   max-inline-size: 100%;
-  color: #c9d9ee; font-size: .83em;
+  color: #c9d9ee; font-size: max(13px, .83em);
 }
 .ac-native-hero-latest img { flex: none; width: 2.4em; height: 2.4em; border-radius: .2em; object-fit: contain; }
 .ac-native-hero-latest-content { display: flex; align-items: center; gap: .45em; margin-top: .22em; }

@@ -133,7 +133,7 @@ function getPillStatusStyle(): CSSProperties {
     border: "1px solid rgba(255, 255, 255, 0.08)",
     background: qamTheme.surface.contentStat,
     color: "rgba(255, 255, 255, 0.72)",
-    fontSize: "11px",
+    fontSize: "13px",
     fontWeight: 700,
     letterSpacing: "0.04em",
     lineHeight: 1.15,
