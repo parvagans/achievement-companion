@@ -113,6 +113,7 @@ Press **Y** to enable optional background or nightly checks. Both are off by def
 - **Compare with friends.** In **My Achievements**, choose **Head-to-head** on Steam or **Compare** on RetroAchievements, PSN or Xbox Network. For PSN and Xbox, both players’ progress must be visible for the same trophy or achievement set.
 - **Estimate time to 100%.** After your first unlock in a Steam game, AC uses your playtime, progress and [SteamHunters](https://steamhunters.com/) completion times to estimate hours remaining when data is available.
 - **Keep a weekly streak.** Earn five achievements, unlock one with a global rate below 10%, or finish a game’s list in a week. Open **Stats** under Steam or RetroAchievements to check your weekly progress. A crown marks games you’ve completed at 100%.
+- **Your milestones** in Quick Access shows new cards and keeps your tracked unlocks, completed games and best streak at the top. Select a linked card to revisit the achievement in your Library.
 - **See milestones in game.** AC gives the regular achievement alert time to clear before showing a milestone. Online games may take longer to report unlocks. Adjust alerts under **Plugin Settings → Notifications → Milestones**.
 - **Browse between sessions.** In Quick Access, open Steam or RetroAchievements to search games, filter achievements and check your activity calendar.
 
@@ -140,7 +141,7 @@ Use the same RetroAchievements account in AC and PCSX2. Enable PCSX2 file loggin
 
 ## Privacy and support
 
-Decky stores credentials locally. AC contacts providers directly. Keep API keys and PlayStation tokens private. Milestone backups include your Steam ID and play history. For optional sync, select a shared folder under **Plugin Settings → Notifications → Milestones**.
+Decky stores credentials locally. AC contacts providers directly. Keep API keys and PlayStation tokens private. Milestone backups include your Steam ID and play history. AC keeps a separate local record of new unlocks for daily counts. That record and your unread status stay on this device. For optional sync, select a shared folder under **Plugin Settings → Notifications → Milestones**.
 
 [Missing achievements?](https://github.com/parvagans/achievement-companion/discussions/21) Use **Plugin Settings → Diagnostics → Copy support info** to prepare a report. Review it before sharing.
 

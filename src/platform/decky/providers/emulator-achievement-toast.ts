@@ -286,6 +286,8 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
                   const rate = providerId === "pcsx2" ? extra?.rate : toastRate(owner, unlock.id, titleId);
                   const milestone = recordMilestone(owner, {
                     provider: providerId === "pcsx2" ? "retroachievements" : providerId, appId,
+                    targetId: providerId === "xenia" ? "xenia:" + String(titleId) + ":" + unlock.id
+                      : providerId === "pcsx2" ? "ra:" + (extra?.id ?? unlock.id) : providerId + ":" + unlock.id,
                     id: extra?.id ?? String(unlock.id), at: unlock.unlockedAt ? unlock.unlockedAt * 1000 : observedAt,
                     game, title: unlock.title, rate, first: extra?.first ?? (earned.length === 1 && providerId !== "pcsx2"),
                     completed: unlock === completed || (providerId !== "pcsx2" && unlock === unlocks.at(-1)

@@ -29,11 +29,11 @@ export function mergeMilestones(states: MilestoneState[]): MilestoneState {
       buckets.set(bucket.week, unique);
       if (unique.size >= 5) weeks.add(bucket.week);
     }
-    for (const { kind, at, title, provider, game, rate, count, completed, art } of state.recent) {
+    for (const { kind, at, title, provider, game, rate, count, completed, art, appId, targetId, ordinal } of state.recent) {
       const key = JSON.stringify([at, provider, game, title, kind, completed]);
       const prev = recent.get(key);
-      if (!prev || count > prev.count || (count === prev.count && !prev.art && art))
-        recent.set(key, { kind, at, title, provider, game, count, ...(completed ? { completed } : {}), rate, art: steamMilestoneArt(art) });
+      if (!prev || count > prev.count || (count === prev.count && ((!prev.art && art) || (!prev.targetId && targetId))))
+        recent.set(key, { ...(appId && targetId ? { appId, targetId } : {}), ...(ordinal ? { ordinal } : {}), kind, at, title, provider, game, count, ...(completed ? { completed } : {}), rate, art: steamMilestoneArt(art) });
     }
   }
   result.tracked = keys.size + legacy;

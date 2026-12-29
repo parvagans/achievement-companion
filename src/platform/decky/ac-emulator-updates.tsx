@@ -77,8 +77,8 @@ function ReleaseNotes({ text }: { text: string }) {
     const scroll = (event: Event) => {
       if (!event.defaultPrevented) scrollDetailRegion(event as GamepadEvent, viewport.current);
     };
-    dialog.addEventListener("vgp_ondirection", scroll, true);
-    return () => dialog.removeEventListener("vgp_ondirection", scroll, true);
+    dialog.addEventListener("vgp_ondirection", scroll, { capture: true });
+    return () => dialog.removeEventListener("vgp_ondirection", scroll, { capture: true });
   }, []);
   return <DeckyModalScroll viewportRef={viewport}>
     <div ref={reader} data-ac-emulator-notes=""
