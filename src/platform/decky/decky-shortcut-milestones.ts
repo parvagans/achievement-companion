@@ -38,7 +38,7 @@ export function shortcutMilestones(viewer: () => string | undefined, game: (id: 
         session.seen.add(key);
         if (allowToast) onUnlock?.();
         const event = {
-          provider, appId, id, title: row.strName, art: steamMilestoneArt(row.strImage), game: game(appId), at: row.rtUnlocked * 1000, rate: row.flAchieved,
+          provider, appId, id, targetId: row.strID, title: row.strName, art: steamMilestoneArt(row.strImage), game: game(appId), at: row.rtUnlocked * 1000, rate: row.flAchieved,
           first: model.nAchieved === 1 || (row === dated[0] && dated.length === model.nAchieved),
           completed: model.nTotal === model.nAchieved && earned.length === model.nTotal && row === dated.at(-1),
         };

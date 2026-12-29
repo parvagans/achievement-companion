@@ -1,3 +1,4 @@
+import { subscribeMilestones, unreadMilestones } from "./decky-milestones";
 import {
   Fragment,
   useCallback,
@@ -934,6 +935,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
   const gogProviderEntry = useRef<HTMLElement | null>(null);
   const emulatorEntries = useRef(new Map<LocalEmulatorProviderKind, HTMLElement>());
   const psnViewer = readDeckySteamShortcutViewer();
+  const unreadCount = useSyncExternalStore(subscribeMilestones, () => unreadMilestones(psnViewer).length);
   const gogLibrary = useGogQuickAccessLibrary(psnViewer, compactNavigation.kind === "gog-profile");
   const psnStatus = useSyncExternalStore(subscribePsnAccount, () => {
     const account = psnViewer === undefined ? undefined : readPsnAccount(psnViewer);
@@ -1388,7 +1390,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                         />
                       </DeckyQamProviderGroup>
                       <MilestoneGate><DeckyQamProviderGroup label={t("achievements")} palette={settings.theme}>
-                        <ProviderMenuAction label={t("mileHistory")} icon={<DeckyQamDesignIcon name="medal" />}
+                        <ProviderMenuAction label={t("mileHistory") + (unreadCount ? " (" + unreadCount + ")" : "")} icon={<DeckyQamDesignIcon name="medal" />}
                           elementRef={element => { milestoneEntry.current = element; }}
                           onFocused={() => setProviderListHasReceivedFocus(true)}
                           onSelect={() => openMilestoneHistory(undefined, () => requestDeckySteamGamepadFocusAfterMount(milestoneEntry.current))} />

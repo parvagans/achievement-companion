@@ -1,8 +1,9 @@
+import { dayBounds } from "../src/platform/decky/ac-unlock-ledger";
 import { milestoneWindow } from "../src/platform/decky/ac-milestone-window";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { applyMilestone, currentStreak, emptyMilestones, milestoneWeek, recordMilestone, readMilestones,
-  setMilestoneEnabled, type MilestoneUnlock } from "../src/platform/decky/decky-milestones";
+  markMilestonesRead, unreadMilestones, setMilestoneEnabled, type MilestoneUnlock } from "../src/platform/decky/decky-milestones";
 import { shortcutMilestones } from "../src/platform/decky/decky-shortcut-milestones";
 import { readSteamAchievementToastStats, createSteamAchievementToastListener } from "../src/platform/decky/decky-steam-achievement-toast-events";
 import type { NativeSteamAchievement } from "../src/platform/decky/decky-native-steam-achievement-types";
@@ -55,7 +56,17 @@ test("real account storage is separate and muted awards stay in Stats", () => {
   try {
     for (let i = 0; i < 4; i++) recordMilestone("weekly", { ...base, id: String(i) });
     assert.equal(recordMilestone("weekly", { ...base, id: "5", first: true })?.kind, "streak");
-    assert.equal(readMilestones("weekly").recent.length, 2);
+    const history = readMilestones("weekly");
+    assert.equal(history.recent.length, 2);
+    assert.equal(history.recent[0]?.targetId, "5");
+    assert.equal(history.recent[0]?.ordinal, 5);
+    assert.equal(unreadMilestones("weekly").length, 2);
+    assert.equal(unreadMilestones("a").length, 0);
+    markMilestonesRead("weekly", history.recent.slice(0, 1));
+    assert.equal(unreadMilestones("weekly").length, 1);
+    markMilestonesRead("weekly", history.recent);
+    assert.equal(unreadMilestones("weekly").length, 0);
+    assert.equal(readMilestones("weekly").tracked, 5);
     assert.equal(setMilestoneEnabled("rare", false), true);
     assert.equal(setMilestoneEnabled("streak", false), true);
     assert.equal(recordMilestone("a", { ...base, rate: 3 }), undefined);
@@ -214,6 +225,10 @@ test("the Steam game page builds a read-only timeline from earned rows only", ()
   const rows = [row("newest", 400, 10), row("rare", 200, 1), row("ultra", 300, 0.3), row("first", 100, 65)];
   const partial = result(...rows, row("hidden", 0, 0.1, false));
   assert.equal(partial?.first?.title, "first");
+  assert.equal(partial?.recent[1]?.order, 3);
+  assert.equal(partial?.recent[1]?.total, 5);
+  assert.equal(partial?.recent[1]?.targetId, "ultra");
+  assert.equal(result(row("a", 100, 1), row("b", 100, 5))?.recent[0]?.order, undefined);
   assert.equal(partial?.rarest?.title, "ultra");
   assert.deepEqual(partial?.recent.map(r => r.kind), ["first", "ultra", "rare"]);
   assert.equal(result(...rows)?.recent.at(-1)?.title, "newest");
@@ -306,7 +321,7 @@ test("a weekly goal accepts five unique unlocks across providers, a rare unlock,
 test("controller focus lands on the summary or the first game row and all history rows can scroll", async () => {
   const { MilestoneHistory } = await components("decky-milestone-stats.tsx", ["MilestoneHistory"], {
     createElement, t: (key: string) => key, useRef: () => ({}), useLayoutEffect: () => {},
-    useLocalMilestoneArt: () => new Map(), DeckyModalScroll: "scroll", Focusable: "focusable", MilestoneCard: "card", Mark: "mark", MilestoneDetail: "detail",
+    useState: (initial: unknown) => [initial], dayBounds, useLocalMilestoneArt: () => new Map(), DeckyModalScroll: "scroll", Focusable: "focusable", MilestoneCard: "card", Mark: "mark", MilestoneDetail: "detail",
     historyCss: "", medalCss: "", markKind, milestoneSymbols, milestoneTitle: () => "", readNativeSteamLocale: () => "en",
   });
   const state = emptyMilestones();
@@ -326,7 +341,7 @@ test("Stats focuses only the history button, activates with A and restores focus
   const actions: unknown[] = [];
   const { DeckyMilestoneStats } = await components("decky-milestone-stats.tsx", ["DeckyMilestoneStats"], {
     createElement, t: (key: string) => key, useSyncExternalStore: () => {}, subscribeMilestones: () => {},
-    milestoneRevision: () => 0, milestoneEnabled: () => true, readMilestones: emptyMilestones,
+    milestoneRevision: () => 0, milestoneEnabled: () => true, readMilestones: emptyMilestones, unreadMilestones: () => [],
     readDeckySteamShortcutViewer: () => "viewer", Focusable: "focusable", MilestoneCard: "card", DeckyQamDesignIcon: "icon",
     openMilestoneHistory: (_: unknown, close: () => void) => { actions.push("open"); close(); },
     requestDeckySteamGamepadFocusAfterMount: (node: unknown) => actions.push(node),
@@ -455,4 +470,21 @@ test("milestones wait for the newest unlock and a free overlay, then stop on tea
   notices.dispose();
   t.mock.timers.tick(6000);
   assert.equal(shown, 1);
+});
+
+test("milestone links need a local app and an exact target, including the shortcut prefix", async () => {
+  const overview = { appid: 620, display_name: "Game", BIsShortcut: () => false, installed: true };
+  const { milestoneTarget } = await components("decky-milestone-stats.tsx", ["milestoneTarget"], {
+    globalThis: { appStore: { GetAppOverviewByAppID: () => overview } },
+  });
+  assert.equal(milestoneTarget(base), undefined);
+  const steam = { ...base, targetId: "A" };
+  assert.deepEqual(milestoneTarget(steam), { appId: 620, targetId: "A" });
+  assert.equal(milestoneTarget({ ...steam, appId: 621 }), undefined);
+  overview.installed = false;
+  assert.equal(milestoneTarget(steam), undefined);
+  overview.BIsShortcut = () => true;
+  assert.deepEqual(milestoneTarget({ ...base, provider: "retroachievements", targetId: "ra:64" }),
+    { appId: 620, targetId: "ra:64" });
+  assert.equal(milestoneTarget({ ...base, provider: "xenia", targetId: "xenia:undefined:1" }), undefined);
 });

@@ -5,6 +5,8 @@ import type { SteamAchievementUnlock } from "./decky-steam-achievement-toast-eve
 
 // Details come from the active game only. They are never added to synced history.
 interface GameDetails {
+  order?: number;
+  total?: number;
   description?: string;
   grade?: TrophyGrade;
   gamerscore?: number;
@@ -109,11 +111,16 @@ function summarize(rows: readonly MilestoneRow[], provider: string, complete: bo
     earned.push({ id: String(strID), title: strName, art, unlockedAt: rtUnlocked * 1000, globalRate, details: unlockDetails(row) });
   }
   earned.sort((a, b) => a.unlockedAt - b.unlockedAt);
+  if (complete && !undated) earned.forEach((row, i) => {
+    if (row.unlockedAt === earned[i - 1]?.unlockedAt || row.unlockedAt === earned[i + 1]?.unlockedAt) return;
+    row.details.order = i + 1;
+    row.details.total = rows.length;
+  });
   const recent: GameMilestoneEntry[] = [];
   function add(row: GameRow, kind: MilestoneState["recent"][number]["kind"]) {
     const { rarest, ...details } = row.details;
     recent.push({ ...details, ...(rarest && (kind === "rare" || kind === "ultra") ? { rarest } : {}),
-      kind, count: 1, completed: kind === "streak", title: row.title, art: row.art,
+      kind, targetId: row.id, count: 1, completed: kind === "streak", title: row.title, art: row.art,
       at: row.unlockedAt, rate: row.globalRate, provider, game: "" });
   }
   const first = !undated ? earned[0] : undefined;

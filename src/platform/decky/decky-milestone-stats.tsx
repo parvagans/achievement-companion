@@ -1,3 +1,7 @@
+import { dayBounds, readUnlockDays } from "./ac-unlock-ledger";
+import { Navigation } from "@decky/ui";
+import { openNativeSteamAchievements } from "./decky-native-achievement-jump";
+import { markMilestonesRead, milestoneKey, unreadMilestones } from "./decky-milestones";
 import { loadDeckyXeniaNativeProjection } from "./providers/xenia/native-projection";
 import { loadDeckyRpcs3NativeProjection } from "./providers/rpcs3/native-projection";
 import { loadDeckyShadPs4NativeProjection } from "./providers/shadps4/native-projection";
@@ -126,12 +130,15 @@ export function MilestoneCard({ state }: { state: MilestoneState }) {
   </div>;
 }
 
-function MilestoneDetail({ row, game }: { row: GameMilestoneEntry; game: boolean }) {
+function MilestoneDetail({ row, game, dayCount }: { row: GameMilestoneEntry; game: boolean; dayCount?: number | undefined }) {
   const locale = readNativeSteamLocale();
   const trophy = ["psn", "rpcs3", "shadps4"].includes(row.provider);
   const rare = row.kind === "rare" || row.kind === "ultra";
   const rate = row.rate && row.rate > 0 && row.rate <= 100 ? row.rate : undefined;
   const facts: string[] = [];
+  if (!game && row.ordinal) facts.push(t("mileUnlockNumber", { count: row.ordinal.toLocaleString(locale) }));
+  if (dayCount && dayCount > 1) facts.push(t("mileSameDay", { count: dayCount.toLocaleString(locale) }));
+  if (game && row.order && row.total) facts.push(t("achievementProgress", { earned: row.order, total: row.total }));
   if (game && row.grade) facts.push(nativeSteamTrophyGrade(row.grade));
   if (game && row.gamerscore !== undefined) facts.push(row.gamerscore.toLocaleString(locale) + " G");
   if (game && rare && row.rarest) facts.push(t("activityRarest"));
@@ -204,10 +211,66 @@ function useLocalMilestoneArt(state: MilestoneState, game: boolean) {
   return images;
 }
 
-export function MilestoneHistory({ state, game = false }: { state: MilestoneState; game?: boolean }) {
+function milestoneTarget(row: GameMilestoneEntry) {
+  const { appId, targetId } = row;
+  if (!appId || !targetId || (row.provider === "xenia" && !/^xenia:[0-9A-F]{8}:\d+$/u.test(targetId))) return;
+  const store = (globalThis as { appStore?: { GetAppOverviewByAppID(id: number): {
+    appid: number; BIsShortcut?(): boolean; installed?: boolean; display_name?: string;
+  } | undefined } }).appStore;
+  const app = store?.GetAppOverviewByAppID?.(appId);
+  if (!app || app.appid !== appId || !app.display_name) return;
+  if (row.provider === "steam" ? app.BIsShortcut?.() || app.installed === false : !app.BIsShortcut?.()) return;
+  return { appId, targetId };
+}
+
+function LifetimeTotals({ state }: { state: MilestoneState }) {
+  const locale = readNativeSteamLocale();
+  const totals = [
+    ["personal", state.tracked, t("mileTracked", { count: state.tracked })],
+    ["completed", state.finished.length, t("mileCompletedGames", { count: state.finished.length })],
+    ["streak", state.record, t("mileBest", { count: state.record })],
+  ] as const;
+  return <span style={{ display: "inline-flex", alignItems: "center", gap: 12, marginInlineStart: 14,
+    fontSize: "0.78em", fontVariantNumeric: "tabular-nums" }}>
+    {totals.map(([kind, count, label]) => <span key={kind} aria-label={label} title={label}
+      style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+      <MilestoneSymbol kind={kind} size={19} color={milestoneSymbols[kind].color} />{count.toLocaleString(locale)}
+    </span>)}
+  </span>;
+}
+
+export function MilestoneHistory({ state, game = false, viewer, close, unread = [] }: {
+  state: MilestoneState; game?: boolean; viewer?: string | undefined; close?: () => void; unread?: string[];
+}) {
   const first = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => requestDeckySteamGamepadFocusAfterMount(first.current), []);
   const rows = state.recent;
+  const [days, setDays] = useState(new Map<number, number>());
+  useLayoutEffect(() => {
+    if (!viewer) return;
+    let active = true;
+    void readUnlockDays(viewer, rows.map(row => row.at)).then(result => {
+      if (active && readDeckySteamShortcutViewer() === viewer) setDays(result);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [viewer, rows]);
+  useLayoutEffect(() => {
+    if (viewer && !game && readDeckySteamShortcutViewer() === viewer) markMilestonesRead(viewer, rows);
+  }, [viewer, game, rows]);
+  const opening = useRef(false);
+  const actions = (row: GameMilestoneEntry) => {
+    if (!viewer || !close || !milestoneTarget(row)) return { role: "group" as const };
+    const open = () => {
+      const target = milestoneTarget(row);
+      if (opening.current || !target || viewer !== readDeckySteamShortcutViewer()) return;
+      if (openNativeSteamAchievements({ ...target, document, surface: "your-stuff", originKey: target.targetId })) {
+        opening.current = true;
+        close();
+        Navigation.CloseSideMenus();
+      }
+    };
+    return { role: "button" as const, onOKActionDescription: t("viewAchievements"), onActivate: open, onClick: open };
+  };
   const localArt = useLocalMilestoneArt(state, game);
   const viewport = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
@@ -226,12 +289,14 @@ export function MilestoneHistory({ state, game = false }: { state: MilestoneStat
       event.preventDefault();
       event.stopPropagation();
     };
-    summary.addEventListener("vgp_ondirection", move, true);
-    return () => summary.removeEventListener("vgp_ondirection", move, true);
+    summary.addEventListener("vgp_ondirection", move, { capture: true });
+    return () => summary.removeEventListener("vgp_ondirection", move, { capture: true });
   }, [game]);
   return <DeckyModalScroll kind="achievement-details" viewportRef={viewport}>
     <style>{medalCss + historyCss + `
       [data-ac-mile-row] { border-radius: 10px; margin: 4px; scroll-margin-block: 6px; }
+      [data-ac-mile-row][data-ac-new] { box-shadow: inset 4px 0 #83e3ff; }
+      [data-ac-mile-row][role=button] { cursor: pointer; }
       [data-ac-mile-row]:is(.gpfocus,:focus-visible) { outline: 2px solid #fff; outline-offset: 1px; }
     `}</style>
     {game && !rows.length && <Focusable ref={first} preferredFocus noFocusRing tabIndex={0} role="group"
@@ -243,20 +308,27 @@ export function MilestoneHistory({ state, game = false }: { state: MilestoneStat
     </Focusable>}
     {!game && rows.length > 0 && <h3>{t("mileRecent")}</h3>}
     {rows.map((row, i) => <Focusable key={i} ref={game && !i ? first : undefined} preferredFocus={game && !i}
-      tabIndex={0} role="group" noFocusRing data-ac-mile-row="" {...{ focusable: true }}
+      tabIndex={0} {...actions(row)} noFocusRing data-ac-mile-row="" {...{ focusable: true }}
+      data-ac-new={unread.length && unread.includes(milestoneKey(row)) ? "" : undefined}
       className="ac-milerow" style={{ "--mk": milestoneSymbols[markKind(row)].color, marginBottom: 8 } as CSSProperties}>
       <Mark kind={markKind(row)} art={localArt.get(row) ?? row.art} size={64} rate={row.rate} count={row.count} game={game || localArt.has(row)} />
-      <MilestoneDetail row={row} game={game} />
+      <MilestoneDetail row={row} game={game} dayCount={days.get(dayBounds(row.at)[0])} />
     </Focusable>)}
   </DeckyModalScroll>;
 }
 
 export function openMilestoneHistory(sample?: MilestoneState, onClose?: () => void, gameTitle?: string) {
+  const viewer = sample && !gameTitle ? undefined : readDeckySteamShortcutViewer();
+  const state = sample ?? readMilestones(viewer);
+  const unread = sample ? [] : unreadMilestones(viewer, state);
   openDeckyStandardModal({
+    ...(!sample ? { renderTitle: () => <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
+      {t("mileHistory")}<LifetimeTotals state={state} />
+    </span> } : {}),
     title: gameTitle ?? (sample ? t("milePreview", { name: t("milestones") }) : t("mileHistory")), closeLabel: t("close"),
     viewportSafe: true, fitSteamContent: true, preserveCompactSession: true, stabilizeCloseFocus: true,
     ...(onClose ? { onClose } : {}),
-    renderContent: () => <MilestoneHistory state={sample ?? readMilestones(readDeckySteamShortcutViewer())} game={!!gameTitle} />,
+    renderContent: close => <MilestoneHistory state={state} game={!!gameTitle} viewer={viewer} close={close} unread={unread} />,
   });
 }
 
@@ -265,7 +337,10 @@ export function DeckyMilestoneStats({ targetProps, onCancel }: {
 }) {
   useSyncExternalStore(subscribeMilestones, milestoneRevision);
   if (!milestoneEnabled()) return null;
-  const state = readMilestones(readDeckySteamShortcutViewer());
+  const viewer = readDeckySteamShortcutViewer();
+  const state = readMilestones(viewer);
+  const unread = unreadMilestones(viewer, state).length;
+  const historyLabel = t("mileHistory") + (unread ? " (" + unread + ")" : "");
   const focus = (element: HTMLElement) => {
     targetProps.onFocused(element);
     // Home exposes the top of the card. Keep its bottom and the history action together.
@@ -285,13 +360,13 @@ export function DeckyMilestoneStats({ targetProps, onCancel }: {
       [data-ac-mile-open]:is(.gpfocus,:focus-visible) { color: #162631; background: white; }
     `}</style>
     <MilestoneCard state={state} />
-    <Focusable role="button" aria-label={t("mileHistory")} tabIndex={0} noFocusRing data-ac-mile-open=""
+    <Focusable role="button" aria-label={historyLabel} tabIndex={0} noFocusRing data-ac-mile-open=""
       {...{ focusable: true }} ref={targetProps.elementRef} preferredFocus={targetProps.preferredFocus}
       onFocus={event => focus(event.currentTarget)}
       onGamepadFocus={event => focus(event.currentTarget as HTMLElement)}
       onClick={event => open(event.currentTarget)} onActivate={event => open(event.currentTarget as HTMLElement)}
       onCancel={onCancel} onOKActionDescription={t("mileHistory")}>
-      {t("mileHistory")} <DeckyQamDesignIcon name="chevron-right" size="sm" />
+      {historyLabel} <DeckyQamDesignIcon name="chevron-right" size="sm" />
     </Focusable>
   </section>;
 }

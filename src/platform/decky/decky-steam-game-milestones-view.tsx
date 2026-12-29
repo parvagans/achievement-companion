@@ -37,7 +37,7 @@ export function GameMilestones({ appId, viewer, pane, response, readShortcut, re
     if (opening.current || readDeckySteamShortcutViewer() !== viewer) return;
     opening.current = true;
     try {
-      openMilestoneHistory({ ...emptyMilestones(), recent: summary.recent }, () => {
+      openMilestoneHistory({ ...emptyMilestones(), recent: summary.recent.map(row => ({ ...row, appId })) }, () => {
         opening.current = false;
         if (origin.current?.isConnected) requestDeckySteamGamepadFocusAfterMount(origin.current);
       }, t("mileGame"));

@@ -1,3 +1,4 @@
+import { saveTrackedUnlock } from "./ac-unlock-ledger";
 import { readDeckyStorageText, writeDeckyStorageTextPreservingExisting } from "./storage";
 
 import {
@@ -52,12 +53,40 @@ export function readMilestones(viewer: string | undefined): MilestoneState {
   return emptyMilestones();
 }
 
-export function saveMilestoneHistory(viewer: string, state: MilestoneState) {
+export function saveMilestoneHistory(viewer: string, state: MilestoneState, announce = true) {
   const text = JSON.stringify(state);
   if (text === readDeckyStorageText(prefix + viewer)) return true;
   if (!writeDeckyStorageTextPreservingExisting(prefix + viewer, text)) return false;
-  notify();
+  if (announce) notify();
   return true;
+}
+
+// Read state stays on this device. Restoring a backup is not a new unlock.
+function unreadKeys(viewer: string): string[] {
+  try {
+    const keys: unknown = JSON.parse(readDeckyStorageText(prefix + "unread:" + viewer) ?? "[]");
+    if (Array.isArray(keys)) return keys.filter(key => typeof key === "string").slice(0, 20);
+  } catch { /* Invalid read markers must never affect earned progress. */ }
+  return [];
+}
+
+export function milestoneKey(row: MilestoneState["recent"][number]) {
+  return JSON.stringify([row.at, row.provider, row.game, row.title, row.kind, !!row.completed]);
+}
+
+export function unreadMilestones(viewer: string | undefined, state?: MilestoneState) {
+  if (!viewer) return [];
+  const keys = new Set(unreadKeys(viewer));
+  if (!keys.size) return [];
+  return (state ?? readMilestones(viewer)).recent.map(milestoneKey).filter(key => keys.has(key));
+}
+
+export function markMilestonesRead(viewer: string, rows: MilestoneState["recent"]) {
+  const keys = unreadKeys(viewer);
+  const opened = new Set(rows.map(milestoneKey));
+  const remaining = keys.filter(key => !opened.has(key));
+  if (remaining.length !== keys.length && writeDeckyStorageTextPreservingExisting(
+    prefix + "unread:" + viewer, JSON.stringify(remaining))) notify();
 }
 
 export function recordMilestone(viewer: string | undefined, event: MilestoneUnlock): Milestone | undefined {
@@ -67,7 +96,15 @@ export function recordMilestone(viewer: string | undefined, event: MilestoneUnlo
   catch { return; }
   const previous = state.tracked;
   const awards = applyMilestone(state, event);
-  if (state.tracked !== previous && !saveMilestoneHistory(viewer, state)) return;
+  if (state.tracked === previous || !saveMilestoneHistory(viewer, state, false)) return;
+  void saveTrackedUnlock(viewer, event).catch(() => undefined);
+  if (awards.length) {
+    const pending = new Set(unreadKeys(viewer));
+    for (const row of state.recent) if (row.ordinal === state.tracked && row.at === event.at) pending.add(milestoneKey(row));
+    const keys = state.recent.map(milestoneKey).filter(key => pending.has(key));
+    writeDeckyStorageTextPreservingExisting(prefix + "unread:" + viewer, JSON.stringify(keys));
+  }
+  notify();
   const selected = awards.find(award => milestoneEnabled(award.kind));
   if (selected?.kind === "first" && milestoneEnabled("streak")) {
     return awards.find(award => award.kind === "streak") ?? selected;

@@ -5,6 +5,7 @@ export interface MilestoneUnlock {
   provider: string;
   appId: number;
   id: string;
+  targetId?: string | undefined;
   game: string;
   art?: string | undefined;
   title: string;
@@ -14,6 +15,9 @@ export interface MilestoneUnlock {
   completed?: boolean | undefined;
 }
 interface Entry extends Milestone {
+  appId?: number;
+  targetId?: string;
+  ordinal?: number;
   art?: string | undefined;
   game: string;
   title: string;
@@ -108,7 +112,10 @@ export function applyMilestone(state: MilestoneState, event: MilestoneUnlock): M
   if (qualifies && !completed) awards.push({ kind: "streak", count: state.run });
   if (awards.length) {
     const { at, provider, game, title } = event;
-    state.recent = [...awards.map(award => ({ ...award, at, provider, art: event.art, game: game.slice(0, 160), title: title.slice(0, 160), rate })),
+    const targetId = event.targetId ?? event.id;
+    const link = integer(event.appId, 0xffffffff) && event.appId && targetId && targetId.length <= 512
+      ? { appId: event.appId, targetId } : {};
+    state.recent = [...awards.map(award => ({ ...award, ...link, ordinal: state.tracked, at, provider, art: event.art, game: game.slice(0, 160), title: title.slice(0, 160), rate })),
       ...state.recent].sort((a, b) => b.at - a.at).slice(0, 20);
   }
   return awards;
@@ -122,6 +129,9 @@ const ids = (v: unknown, limit: number): v is string[] => Array.isArray(v) && v.
 function validEntry(row: Entry) {
   return row && milestoneKinds.includes(row.kind) && integer(row.count) && integer(row.at, 8640000000000000)
     && [row.game, row.title, row.provider].every(text => typeof text === "string" && text.length <= 160)
+    && (row.appId === undefined || (integer(row.appId, 0xffffffff) && row.appId > 0))
+    && (row.targetId === undefined || ids([row.targetId], 1))
+    && (row.ordinal === undefined || integer(row.ordinal))
     && (row.completed === undefined || typeof row.completed === "boolean")
     && (row.rate === undefined || (Number.isFinite(row.rate) && row.rate >= 0 && row.rate <= 100));
 }
