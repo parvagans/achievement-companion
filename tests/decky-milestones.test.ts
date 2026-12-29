@@ -1,3 +1,4 @@
+import { milestoneWindow } from "../src/platform/decky/ac-milestone-window";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { applyMilestone, currentStreak, emptyMilestones, milestoneWeek, recordMilestone, readMilestones,
@@ -52,6 +53,9 @@ test("real account storage is separate and muted awards stay in Stats", () => {
     getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value),
   } });
   try {
+    for (let i = 0; i < 4; i++) recordMilestone("weekly", { ...base, id: String(i) });
+    assert.equal(recordMilestone("weekly", { ...base, id: "5", first: true })?.kind, "streak");
+    assert.equal(readMilestones("weekly").recent.length, 2);
     assert.equal(setMilestoneEnabled("rare", false), true);
     assert.equal(setMilestoneEnabled("streak", false), true);
     assert.equal(recordMilestone("a", { ...base, rate: 3 }), undefined);
@@ -67,6 +71,21 @@ test("real account storage is separate and muted awards stay in Stats", () => {
     if (original) Object.defineProperty(globalThis, "localStorage", original);
     else Reflect.deleteProperty(globalThis, "localStorage");
   }
+});
+
+test("weekly shortcut toast survives a late refresh with another unlock and displays once", () => {
+  let now = start;
+  const shown: string[] = [];
+  const source = shortcutMilestones(() => "a", () => "game", n => shown.push(n.milestone.kind),
+    () => now, (_, event) => ({ kind: event.id === "5" ? "streak" : "rare", count: 1 }));
+  source.running(9, true);
+  now += 107000;
+  source.running(9, false);
+  const rows = [0, 1].map(i => ({ strID: "ra:" + (5 + i), rtUnlocked: start / 1000 + i * 30,
+    bAchieved: true, strName: "Example", strImage: "" }) as NativeSteamAchievement);
+  for (let i = 0; i < 2; i++) source.observe(9, "retroachievements", { nAchieved: 2, nTotal: 7,
+    vecHighlight: rows, vecAchievedHidden: [], vecUnachieved: [] }, true);
+  assert.deepEqual(shown, ["streak"]);
 });
 
 test("shortcut sources ignore old saves and repeated refreshes, allow delayed postgame results, reject account switches", () => {
@@ -287,7 +306,7 @@ test("a weekly goal accepts five unique unlocks across providers, a rare unlock,
 test("controller focus lands on the summary or the first game row and all history rows can scroll", async () => {
   const { MilestoneHistory } = await components("decky-milestone-stats.tsx", ["MilestoneHistory"], {
     createElement, t: (key: string) => key, useRef: () => ({}), useLayoutEffect: () => {},
-    DeckyModalScroll: "scroll", Focusable: "focusable", MilestoneCard: "card", Mark: "mark", MilestoneDetail: "detail",
+    useLocalMilestoneArt: () => new Map(), DeckyModalScroll: "scroll", Focusable: "focusable", MilestoneCard: "card", Mark: "mark", MilestoneDetail: "detail",
     historyCss: "", medalCss: "", markKind, milestoneSymbols, milestoneTitle: () => "", readNativeSteamLocale: () => "en",
   });
   const state = emptyMilestones();
@@ -415,4 +434,25 @@ test("medals keep the kind visible with artwork and fall back to a symbol when l
   medal.props.children[1].props.children.props.children.props.onError();
   assert.doesNotMatch(render("first", 44, "allowed"), /<img|ac-medal__badge/u);
   assert.match(render("first", 44, "allowed"), /<svg/u);
+});
+
+test("milestones wait for the newest unlock and a free overlay, then stop on teardown", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let busy = true;
+  let shown = 0;
+  const notices = milestoneWindow(() => busy);
+  notices.unlock(() => shown++);
+  t.mock.timers.tick(5000);
+  notices.unlock();
+  t.mock.timers.tick(5999);
+  assert.equal(shown, 0);
+  t.mock.timers.tick(1);
+  assert.equal(shown, 0);
+  busy = false;
+  t.mock.timers.tick(500);
+  assert.equal(shown, 1);
+  notices.unlock(() => shown++);
+  notices.dispose();
+  t.mock.timers.tick(6000);
+  assert.equal(shown, 1);
 });

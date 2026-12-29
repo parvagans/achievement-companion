@@ -1,5 +1,5 @@
 import type { NativeSteamAchievements } from "./decky-native-steam-achievement-types";
-import { deckyStorageKeysWithPrefix, readDeckyStorageText, writeDeckyStorageTextPreservingExisting } from "./storage";
+import { readDeckyStorageText, writeDeckyStorageTextPreservingExisting } from "./storage";
 
 export const NATIVE_GLOBAL_STATS_DISABLED = "data-ac-native-global-stats-disabled";
 
@@ -19,11 +19,6 @@ export function readNativeGlobalStatsPreference(viewer: string, system: string):
   return system === "*" || readNativeGlobalStatsPreference(viewer, "*");
 }
 
-export function globalStatsSnapshot(viewer: string): Record<string, boolean> {
-  const prefix = storageKey(viewer, "");
-  const systems = ["*", ...deckyStorageKeysWithPrefix(prefix).map(key => key.slice(prefix.length))];
-  return Object.fromEntries(systems.map(system => [system, readNativeGlobalStatsPreference(viewer, system)]));
-}
 
 function notifyPreferences() {
   listeners.forEach(listener => listener());

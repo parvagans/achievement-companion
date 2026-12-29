@@ -1,4 +1,4 @@
-import { recordMilestone, type Milestone } from "../decky-milestones";
+import { milestoneEnabled, recordMilestone, type Milestone } from "../decky-milestones";
 import { warmToastRates, toastRate } from "./emulator-rarity";
 import type { ToastNotification } from "@decky/api";
 import type { EmulatorToastConsole } from "@core/settings";
@@ -183,9 +183,11 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
   let showing = false;
   let queue: { unlock: T; completed: boolean }[] = [];
 
+  const celebrations: typeof queue = [];
   function clearQueue() {
     queueRevision++;
     queue = [];
+    celebrations.length = 0;
     clearTimeout(nextToast);
     notification?.dismiss();
     notification = undefined;
@@ -193,10 +195,11 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
   }
 
   let lastPollStatus: string | undefined;
-  function showNext() {
+  function showNext(): void {
     if (disposed || showing || viewer !== currentViewer()) return;
-    const next = queue.shift();
+    const next = queue.shift() ?? celebrations.shift();
     if (next === undefined) return;
+    if (next.unlock.milestone && !milestoneEnabled(next.unlock.milestone.kind)) return showNext();
     showing = true;
     const owner = viewer;
     const revision = queueRevision;
@@ -212,12 +215,14 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
     }).catch(() => {
       if (isCurrent()) recordSupportDiagnostic({ provider: providerId, operation: "toast", surface: "steam-overlay",
         outcome: "failed", detail: "rejected" });
+    }).finally(() => {
+      if (!isCurrent()) return;
+      nextToast = setTimeout(() => {
+        notification = undefined;
+        showing = false;
+        showNext();
+      }, emulatorToastDurationMs + emulatorToastGapMs);
     });
-    nextToast = setTimeout(() => {
-      notification = undefined;
-      showing = false;
-      showNext();
-    }, emulatorToastDurationMs + emulatorToastGapMs);
   }
 
   async function poll() {
@@ -286,7 +291,8 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
                     completed: unlock === completed || (providerId !== "pcsx2" && unlock === unlocks.at(-1)
                       && earned.length === snapshot.achievements.length),
                   });
-                  queue.push({ unlock: milestone ? { ...unlock, milestone } : unlock, completed: unlock === completed });
+                  queue.push({ unlock, completed: unlock === completed });
+                  if (milestone) celebrations.push({ unlock: { ...unlock, milestone }, completed: unlock === completed });
                 }
                 void deckyDiagnosticLogger.record({
                    event: "resource_refresh_completed", providerId, resource: "achievement-toast",

@@ -387,6 +387,7 @@ class Plugin:
     _log("info", "Achievement Companion backend TLS context ready", caSource=_get_backend_http_ssl_context_source())
     home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
     self._emulator_updates = _ac_emulator_updates.EmulatorUpdates(home, SETTINGS_PATH)
+    self._emulator_updates.log = _log
     self._emulator_updates.start()
     _log("info", "Achievement Companion backend loaded")
 
@@ -1335,11 +1336,36 @@ class Plugin:
     return result
 
   async def ac_emulator_updates(self, payload: dict[str, Any]) -> dict[str, Any]:
+    action = payload.get("action") if isinstance(payload, dict) else None
+    if action in ("check", "install", "queue", "restore", "installBatch", "cancel", "cancelBatch", "later", "skip"):
+      _log("info", "ac-emulator-updates request", action=action)
     return self._emulator_updates.request(payload)
+
+  async def ac_tool_event(self, payload: dict[str, Any]) -> bool:
+    if not isinstance(payload, dict):
+      return False
+    operation, outcome = payload.get("operation"), payload.get("outcome")
+    if operation not in ("add-rom", "add-disc", "milestone", "emulator-updates"):
+      return False
+    if outcome not in ("failed", "duplicate", "changed", "conflict", "created", "cancelled",
+                       "separate", "unconfirmed", "linked", "link-failed", "collection-failed",
+                       "batch", "display-accepted", "display-unavailable", "stale", "muted",
+                       "detected", "matched", "unmatched", "unavailable"):
+      return False
+    counts = {key: payload[key] for key in ("count", "total", "delaySeconds")
+              if type(payload.get(key)) is int and 0 <= payload[key] <= 100000}
+    _log("info", "ac-" + operation, outcome=outcome, **counts)
+    return True
 
   async def ac_add_disc(self, payload: dict[str, Any]) -> dict[str, Any]:
     home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
-    return await asyncio.to_thread(_ac_add_disc.prepare, home, payload, _disc_matches)
+    try:
+      result = await asyncio.to_thread(_ac_add_disc.prepare, home, payload, _disc_matches)
+    except Exception:
+      _log("warning", "ac-add-disc probe failed")
+      raise
+    _log("info", "ac-add-disc probe", outcome=result.get("status"), drives=len(result.get("drives", [])))
+    return result
 
   async def ac_add_game_extensions(self) -> list[str]:
     return _ac_add_game.EXTENSIONS
@@ -1351,13 +1377,16 @@ class Plugin:
     except (OSError, RuntimeError):
       return str(home)
 
-  async def ac_list_add_game_roms(self, path: str) -> list[str] | None:
+  async def ac_browse_roms(self, path: str) -> dict[str, Any] | None:
     if not isinstance(path, str) or not path or len(path) > 4096:
       return None
     home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
     try:
-      return await asyncio.to_thread(_ac_add_game.ac_list_add_game_roms, path, home)
+      result = await asyncio.to_thread(_ac_add_game.ac_browse_roms, path, home)
+      _log("info", "ac-add-rom browse", folders=len(result["folders"]), files=len(result["files"]))
+      return result
     except (OSError, ValueError, RuntimeError):
+      _log("warning", "ac-add-rom browse failed")
       return None
 
   async def ac_prepare_add_game(self, payload: dict[str, Any]) -> dict[str, Any]:
@@ -1366,9 +1395,11 @@ class Plugin:
     if not isinstance(path, str) or not path or len(path) > 4096 or not isinstance(viewer, str):
       return {"status": "unsupported"}
     home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
-    return await asyncio.to_thread(_ac_add_game.ac_prepare_add_game, path, viewer, home,
+    result = await asyncio.to_thread(_ac_add_game.ac_prepare_add_game, path, viewer, home,
                                    include_hash=payload.get("includeHash") is True,
                                    selected=payload.get("system", ""))
+    _log("info", "ac-add-rom prepare", outcome=result.get("status"), hashed=bool(result.get("hash")))
+    return result
 
   async def get_steam_shortcut_rom_hash(self, payload: dict[str, Any]) -> dict[str, Any] | None:
     raw_app_id = payload.get("appId")

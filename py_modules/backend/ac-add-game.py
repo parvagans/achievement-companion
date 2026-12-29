@@ -129,6 +129,31 @@ def _media(rom: Path, home: Path, files: dict[Path, os.stat_result]) -> set[str]
   return formats
 
 
+def ac_browse_roms(path: str, home: Path) -> dict:
+  """List one directory. Keep home and removable storage as separate roots."""
+  home = home.resolve()
+  media = Path("/run/media")
+  if path == "/":
+    return dict(folder="/", parent=None, files=[], folders=[str(root) for root in (home, media) if root.is_dir()])
+  folder = Path(path)
+  if not folder.is_absolute():
+    raise ValueError("Invalid ROM folder")
+  folder = folder.resolve(strict=True)
+  files = ac_list_add_game_roms(str(folder), home)
+  folders = []
+  for child in folder.iterdir():
+    if child.name.startswith("."):
+      continue
+    try:
+      target = child.resolve(strict=True)
+      if (target.is_relative_to(home) or target.is_relative_to(media)) and target.is_dir() and target != folder:
+        folders.append(child.name)
+    except (OSError, RuntimeError):
+      continue
+  parent = "/" if folder in (home, media) else str(folder.parent)
+  return dict(folder=str(folder), parent=parent, files=files, folders=sorted(folders, key=str.casefold))
+
+
 def ac_list_add_game_roms(path: str, home: Path) -> list[str]:
   """List candidates in one folder. Hash and check launchers only after selection."""
   folder = Path(path)

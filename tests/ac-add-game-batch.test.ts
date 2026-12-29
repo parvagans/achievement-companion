@@ -75,7 +75,7 @@ test("after a failed collection assignment clearing the option keeps the picker 
   const choice = { option: "id:removed", name: "" };
   const state = [new Set(), "", 0, undefined, "done", [{ state: "added", file: "a", id: 33 }], choice, "", true];
   const { AcAddGameBatch } = await components("ac-add-game-batch.tsx",
-    ["AcAddGameBatch", "ReviewRow", "pageSize", "pair", "stack"], {
+    ["AcAddGameBatch", "ReviewRow", "pair", "stack"], {
       createElement, Fragment, DialogButton: "button", Focusable: "region", AcCollectionFields: "picker",
       acCollectionIssue: () => undefined, t: (key: string) => key,
       useState: (initial: unknown) => [slot < state.length ? state[slot++] : initial, () => {}],
@@ -83,7 +83,7 @@ test("after a failed collection assignment clearing the option keeps the picker 
     });
   const render = () => {
     slot = 0;
-    const tree = AcAddGameBatch({ folder: "/roms", files: ["a"], viewer: "a", onBack() {} });
+    const tree = AcAddGameBatch({ listing: { folder: "/roms", files: ["a"], folders: [], parent: "/" }, viewer: "a", onBack() {} });
     function find(node: any, type: string): any {
       if (!node?.props) return;
       if (node.type === type && (type !== "button" || node.props.children === "acCollectionAdd")) return node;

@@ -71,22 +71,20 @@ test("Quick Access shows toast and language settings in separate native popup ta
     readDeckySteamShortcutViewer: () => "viewer", PanelSectionRow: "row", SteamMetadataField: "steam-metadata", SteamHuntersField: "steam-hunters", SteamHuntersProfileField: "hunters-profile", RaGameStatsField: "ra-game-stats",
     SystemSettings: "system-settings", StyleField: "style-field", gamePageStyles: "page", achievementStyles: "achievements", matchGamePage: "match",
     ThemeDropdown: "theme", NativeAchievementLayoutDropdown: "achievement-layout-dropdown", DeckyResetAppearanceButton: "reset",
-    PresetPanel: "presets", PresetLibraryFields: "preset-fields",
-    GamePageBadgeSettingsFields: "badge", DeckyNotificationSettings: "toast-settings", DeckyDiagnosticsSettings: "diagnostics-settings",
+    LibraryFields: "library-fields", GamePageBadgeSettingsFields: "badge", DeckyNotificationSettings: "toast-settings", DeckyDiagnosticsSettings: "diagnostics-settings",
     NativeSteamLanguageDropdown: "language-dropdown",
   });
-  const [tabs, general, style] = PluginSettingsModalContent().props.children;
+  const [tabs, themeTab, style] = PluginSettingsModalContent().props.children;
   assert.match(style.props.children, /\[data-ac-native-setting\].*combobox/u);
   assert.doesNotMatch(style.props.children, /\.Focusable/u);
   assert.match(style.props.children, /min\(42%, 13rem\)/u);
-  assert.equal(tabs.props.active, "general");
+  assert.equal(tabs.props.active, "theme");
   assert.equal(tabs.props.scrollable, undefined);
-  assert.deepEqual(tabs.props.tabs.map(({ label }: { label: string }) => label), ["General", "Theme", "Game Badge", "Notifications", "Language", "Diagnostics"]);
-  assert.equal(general.key, "general");
+  assert.deepEqual(tabs.props.tabs.map(({ label }: { label: string }) => label), ["Theme", "Game Badge", "Notifications", "Language", "Diagnostics"]);
+  assert.equal(themeTab.key, "theme");
 
   const rows = () => PluginSettingsModalContent().props.children[1].props.children.props.children.filter(Boolean);
-  assert.equal(rows()[0].type, "presets");
-  tabs.props.onFocusTab("theme");
+  assert.equal(rows()[0].props.children[6].type, "library-fields");
   const metadata = rows()[0].props.children[2].props.children;
   assert.equal(metadata.type, "steam-metadata");
   assert.equal(metadata.props.viewer, "viewer");

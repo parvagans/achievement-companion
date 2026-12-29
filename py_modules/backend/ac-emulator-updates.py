@@ -16,6 +16,7 @@ CHECK_INTERVAL = 6 * 3600
 class EmulatorUpdates:
   def __init__(self, home, settings):
     self.home = home.resolve()
+    self.log = lambda *args, **kwargs: None
     self.path = settings / "ac-emulator-updates.json"
     self.state = {"background": False, "nightly": False, "skip": {}, "later": {}, "backup": {}, "history": []}
     try:
@@ -31,8 +32,12 @@ class EmulatorUpdates:
     self.restores = {}
     self.busy = ""
     self.queued = None
+    self.batch = []
+    self.deferred = {}
     self.error = ""
     self.progress = 0
+    self.phase = ""
+    self.active_name = ""
     self.checked = 0
     self.closed = False
     self.job = None
@@ -51,11 +56,13 @@ class EmulatorUpdates:
 
   async def _tick(self):
     while True:
-      await asyncio.sleep(5 if self.queued else 15)
+      await asyncio.sleep(5 if self.queued or self.deferred else 15)
       if self.busy or self.closed:
         continue
       if self.queued:
         self._start("waiting", self._resume)
+      elif self.deferred:
+        self._start("waiting", self._resume_batch)
       elif self.state["background"] and time.time() - self.checked >= CHECK_INTERVAL:
         self._start("checking", self._check)
 
@@ -72,15 +79,17 @@ class EmulatorUpdates:
       skipped = bool(build and self.state["skip"].get(key) == build)
       later = self.state["later"].get(key, {})
       muted = skipped or (later.get("build") == build and later.get("until", 0) > now)
-      rows.append(dict(row, skipped=skipped, notify=bool(build and not muted)))
-    return dict(rows=rows, background=self.state["background"], nightly=self.state["nightly"],
+      rows.append(dict(row, hiddenUntil=later.get("until", 0) if muted and not skipped else 0, skipped=skipped, notify=bool(build and not muted)))
+    return dict(rows=rows, batch=[dict(entry) for entry in self.batch], background=self.state["background"], nightly=self.state["nightly"],
                 history=self.state["history"], checked=self.checked, busy=self.busy,
-                queued=queued[0] if queued else "", progress=self.progress, error=self.error)
+                queued=queued[0] if queued else "", progress=self.progress, phase=self.phase, activeName=self.active_name, error=self.error)
 
   def _start(self, label, work):
     self.error = ""
     self.busy = label
     self.progress = 0
+    self.phase = ""
+    self.active_name = ""
     self.job = asyncio.create_task(self._run(work))
 
   async def _run(self, work):
@@ -91,6 +100,8 @@ class EmulatorUpdates:
     except Exception:
       self.error = "failed"
     finally:
+      self.log("info", "ac-emulator-updates job", operation=self.busy,
+               outcome="failed" if self.error else "finished", count=len(self.rows))
       self.busy = ""
 
   def _inspect(self, item, listing):
@@ -158,7 +169,7 @@ class EmulatorUpdates:
         self.rows = [results[k] for k in items if k in results]
     self.checked = int(time.time())
 
-  def _perform(self, key, revision, offer=None, restore=None):
+  def _perform(self, key, revision, offer=None, restore=None, refresh=True):
     def validate():
       if self.closed:
         raise feeds.Unavailable("changed")
@@ -172,13 +183,20 @@ class EmulatorUpdates:
         raise feeds.Unavailable("running")
 
     def progress(amount):
-      self.progress = amount
+      if isinstance(amount, str):
+        self.phase = amount
+      else:
+        self.progress = amount
+        self.phase = "downloading"
 
     def remember(record):
       self.state["backup"][key] = record
       self._save()
 
     item = validate()
+    self.active_name = item.name
+    context = dict(emulator=item.name, package=item.kind, operation="restore" if restore else "install")
+    self.log("info", "ac-emulator-updates started", **context)
     old = self.state["backup"].get(key)
     try:
       if restore:
@@ -191,9 +209,11 @@ class EmulatorUpdates:
                    version=(restore.get("previous", restore["version"]) if restore else offer["version"]))
       self.state["history"] = [event, *self.state["history"][:29]]
       self._save()
+      self.log("info", "ac-emulator-updates verified", **context, version=event["version"])
       if not restore:
         installer.retire_backup(item, old, self.state["backup"])
-    except Exception:
+    except Exception as exc:
+      self.log("warning", "ac-emulator-updates failed", **context, phase=self.phase, reason=type(exc).__name__)
       # Preserve the last working rollback if the attempted switch never became active.
       current = self.state["backup"].get(key)
       if current != old and current and not installer.active(inv.discover(self.home)[key], current):
@@ -204,9 +224,66 @@ class EmulatorUpdates:
         self._save()
       raise
     finally:
-      if not self.closed:
+      if refresh and not self.closed:
+        self.phase = ""
         self.busy = "checking"
         self._check()
+
+  def _batch_start(self, choices):
+    # Freeze the reviewed builds. Never expand a batch from a new scan or client paths.
+    available = {r["id"]: r for r in self._snapshot()["rows"] if r["notify"]}
+    if not isinstance(choices, list) or not 0 < len(choices) <= len(available):
+      self.error = "changed"
+      return
+    jobs = {}
+    for choice in choices:
+      key = choice.get("id") if isinstance(choice, dict) else None
+      if (not isinstance(key, str) or key in jobs or key not in available or key not in self.offers
+          or self.offers[key][0] != choice.get("review")):
+        self.error = "changed"
+        return
+      _, revision, offer = self.offers[key]
+      jobs[key] = (revision, offer)
+    self.batch = [dict(id=k, name=available[k]["name"], version=available[k]["latest"], status="pending") for k in jobs]
+    self._start("installing", lambda: self._batch_run(jobs))
+
+  def _resume_batch(self):
+    self._batch_run(dict(self.deferred))
+
+  def _batch_run(self, jobs):
+    changed = False
+    for entry in self.batch:
+      key = entry["id"]
+      if self.closed or key not in jobs:
+        continue
+      revision, offer = jobs[key]
+      self.progress = 0
+      self.phase = ""
+      self.active_name = entry["name"]
+      try:
+        item = inv.discover(self.home).get(key)
+        if not item or item.blocked or item.revision != revision:
+          raise feeds.Unavailable("changed")
+        if installer.running(item):
+          raise feeds.Unavailable("running")
+        self.busy = entry["status"] = "installing"
+        changed = True
+        self._perform(key, revision, offer, refresh=False)
+        entry["status"] = "installed"
+      except feeds.Unavailable as exc:
+        if str(exc) == "running":
+          self.deferred[key] = jobs[key]
+          entry["status"] = "waiting"
+          continue
+        entry["status"] = "failed"
+        entry["reason"] = str(exc)
+      except Exception:
+        entry["status"] = "failed"
+      self.deferred.pop(key, None)
+    self.active_name = self.phase = ""
+    if not self.closed and (changed or not self.deferred):
+      self.busy = "checking"
+      self._check()
 
   def _resume(self):
     key, revision, offer = self.queued
@@ -251,10 +328,21 @@ class EmulatorUpdates:
     review = payload.get("review")
     if self.busy or action == "status":
       return self._snapshot()
+    if self.deferred:
+      if action == "cancelBatch":
+        for entry in self.batch:
+          if entry["id"] in self.deferred:
+            entry["status"] = "cancelled"
+        self.deferred.clear()
+      return self._snapshot()
     if action == "cancel" and self.queued and self.queued[0] == key:
       self.queued = None
     elif self.queued:
       return self._snapshot()
+    elif action == "installBatch":
+      self._batch_start(payload.get("choices"))
+    elif action == "dismissBatch":
+      self.batch = []
     elif action == "check":
       self._start("checking", self._check)
     elif action in ("background", "nightly") and type(payload.get("value")) is bool:

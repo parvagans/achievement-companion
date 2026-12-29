@@ -220,10 +220,10 @@ function createSteamAchievementFromSchema(args: {
     return undefined;
   }
 
+  const fullIcon = normalizeSteamArtworkUrl(args.schemaAchievement.icon, args.appId);
   const badgeImageUrl = args.achieved
-    ? normalizeSteamArtworkUrl(args.schemaAchievement.icon, args.appId)
-    : normalizeSteamArtworkUrl(args.schemaAchievement.icongray, args.appId) ??
-      normalizeSteamArtworkUrl(args.schemaAchievement.icon, args.appId);
+    ? fullIcon
+    : normalizeSteamArtworkUrl(args.schemaAchievement.icongray, args.appId) ?? fullIcon;
   const description = pickString(args.schemaAchievement.description, args.playerAchievement?.description);
 
   return {
@@ -233,6 +233,7 @@ function createSteamAchievementFromSchema(args: {
     title,
     ...(description !== undefined ? { description } : {}),
     ...(badgeImageUrl !== undefined ? { badgeImageUrl } : {}),
+    ...(!args.achieved && fullIcon && fullIcon !== badgeImageUrl ? { fullBadgeImageUrl: fullIcon } : {}),
     isUnlocked: args.achieved,
     ...(args.unlockTime !== undefined ? { unlockedAt: args.unlockTime } : {}),
     metrics: buildSteamAchievementMetrics({

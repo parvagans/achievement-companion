@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { initialDeckyGameDetailState, loadDeckyGameDetailState, loadDeckySteamHuntersEnrichedGameDetail } from "./decky-app-services";
 import { buildDeckyAchievementModalModel, type DeckyAchievementModalMetric } from "./decky-achievement-detail-modal-model";
 import { openDeckyStandardModal } from "./decky-standard-modal";
-import { DeckyModalScroll, DeckyModalTabs, getDeckyModalTabStyle } from "./decky-modal-scroll";
+import { DeckyModalScroll, DeckyModalTabs, getDeckyModalTabStyle, scrollDetailRegion } from "./decky-modal-scroll";
 import { applyAchievementCompanionTheme } from "./decky-theme-palette";
 import { readDeckySettings } from "./decky-settings";
 import { useDeckyGameOverviewPreferences } from "./decky-game-overview-preferences";
@@ -53,23 +53,6 @@ function CommunityProgress({ progress }: { readonly progress: NonNullable<DeckyA
       <span style={raRecipes.compactAchievementCommunity.segment("softcore", progress.percent - progress.hardcorePercent)} />
     </> : <div style={{ width: `${progress.percent}%`, background: theme.surface.progressFill }} />}
   </div>;
-}
-
-function scrollDetailRegion(event: GamepadEvent, region: HTMLElement | null): boolean {
-  if (region === null) return false;
-  const maxScroll = region.scrollHeight - region.clientHeight;
-  const direction = event.detail.button;
-  const nextScroll = direction === GamepadButton.DIR_DOWN && region.scrollTop < maxScroll - 1
-    ? Math.min(maxScroll, region.scrollTop + 42)
-    : direction === GamepadButton.DIR_UP && region.scrollTop > 1
-      ? Math.max(0, region.scrollTop - 42)
-      : undefined;
-  if (nextScroll === undefined) return false;
-  region.scrollTop = nextScroll;
-  event.preventDefault();
-  event.stopPropagation();
-  if (!event.detail.is_repeat) playDeckySteamNavigationSound(region.ownerDocument);
-  return true;
 }
 
 function moveDetailFocus(event: GamepadEvent, target: HTMLElement | null | undefined): void {

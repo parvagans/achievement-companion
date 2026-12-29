@@ -22,7 +22,7 @@ CATALOG = (
   ("RPCS3", "rpcs3", "net.rpcs3.RPCS3", "rpcs3"),
   ("shadPS4", "shadps4", "net.shadps4.shadPS4", "shadps4-qt"),
   ("Xenia", "xenia xenia-canary xenia_canary", "", "xenia"),
-  ("Xemu", "xemu", "app.xemu.xemu", "xemu"),
+  ("Xemu", "xemu xemu-emu", "app.xemu.xemu", "xemu"),
   ("PPSSPP", "ppsspp", "org.ppsspp.PPSSPP", "ppsspp"),
   ("DuckStation", "duckstation", "org.duckstation.DuckStation", "duckstation"),
   ("Cemu", "cemu cemu-native cemu-proton", "info.cemu.Cemu", "cemu"),
@@ -38,7 +38,7 @@ CATALOG = (
   ("BigPEmu", "bigpemu", "", "bigpemu"),
   ("Flycast", "flycast", "org.flycast.Flycast", "flycast"),
   ("RMG", "rmg mupen64plus", "com.github.Rosalie241.RMG", "rmg"),
-  ("Model 2", "model2 m2emulator", "", "emulator_multicpu emulator"),
+  ("Model 2", "model2 model-2-emulator m2emulator", "", "emulator_multicpu emulator"),
   ("Supermodel", "supermodel", "", "supermodel"),
 )
 FLATPAK = Path("/usr/bin/flatpak")
@@ -226,9 +226,82 @@ def package_list():
   return packages
 
 
-def launcher_matches(text, home, item, launcher):
+# Multi-step launchers select a binary dynamically. Only recognize reviewed
+# variants, then verify the local search root and require exactly one result.
+# A modified launcher still needs explicit review. Never source shell files.
+_DYNAMIC_LAUNCHERS = {
+  "PCSX2": ("pcsx2-qt", "ca09ead912f230b57e6ea7dfd61f5efcb797df1854a36086e271daf26cdb1d4f"),
+  "DuckStation": ("duckstation", "30418ee109920f719fb0c17d3e4dfae6b7ba213f14f97a5aea7f72ceb7356954"),
+  "Azahar": ("azahar", "951d6c1b03e33e10524715a99c4d8fec78cb25acaf6e4eba6fbb7970babb00d0"),
+  "Cemu": ("cemu", "2edbf69ee8c2c8fe9cc8a5c0e4ccc6bbcdf9b9e17b8a174b57359fd4d2c011b3"),
+  "shadPS4": ("shadps4-qt", "8990aadb9ba76f1904fcc236a50ab652659a344ce0456fc62660c6153d00f3fd"),
+  "RPCS3": ("rpcs3", "b00589ad6f0a4adc97240c8204a9c281295e6d6be577daf28b4a804b24c534e2"),
+}
+
+
+def _application_index(root):
+  # Match the launcher's recursive search without following links. Bound
+  # work and fail closed on unreadable directories and oversized trees.
+  result = []
+  pending = [root]
+  budget = 12000
+  while pending:
+    with os.scandir(pending.pop()) as directory:
+      for entry in directory:
+        budget -= 1
+        if budget < 0:
+          raise ValueError("application directory too large")
+        if entry.is_dir(follow_symlinks=False):
+          pending.append(entry.path)
+        if entry.name.lower().endswith(".appimage"):
+          result.append(Path(entry.path))
+  return result
+
+
+def _dynamic_match(text, home, item, launcher, indexes):
+  spec = _DYNAMIC_LAUNCHERS.get(item.name)
+  if not spec or hashlib.sha256(text.encode()).hexdigest() != spec[1]:
+    return False
+  root = home / "Applications"
+  if root.is_symlink() or launcher.parent != root or launcher.is_symlink():
+    return False
+  backend = home / ".config/EmuDeck/backend"
+  variables = small(backend / "vars.sh")
+  if re.findall(r"(?m)^(?:appFolder|emusFolder)=.*$", variables) != [
+      'appFolder="$HOME/Applications"', 'emusFolder="$appFolder"']:
+    return False
+  if item.name == "shadPS4":
+    config = small(backend / "functions/EmuScripts/emuDeckShadPS4.sh")
+    if re.findall(r"(?m)^ShadPS4_emu(?:FileName|Path)=.*$", config) != [
+        'ShadPS4_emuFileName="Shadps4-qt"', 'ShadPS4_emuPath="$emusFolder"']:
+      return False
+  if root not in indexes:
+    indexes[root] = _application_index(root)
+  return [p for p in indexes[root] if p.name.lower().startswith(spec[0])] == [launcher]
+
+
+def _flatpak_wrapper(lines, item):
+  if len(lines) not in (3, 4, 5) or lines[0] != '. "$HOME/.config/EmuDeck/backend/functions/all.sh"':
+    return False
+  if not re.fullmatch(r'emulatorInit "[a-zA-Z0-9_-]+"', lines[1]):
+    return False
+  if lines[3:] not in ([], ["cloud_sync_uploadForced"],
+                       ["cloud_sync_uploadForced", 'rm -rf "$savesPath/.gaming";']):
+    return False
+  app = item.ref.split("/")[1]
+  command = "/usr/bin/flatpak run " + app
+  return lines[2] == command + ' "${@}"' or (
+    app == "org.libretro.RetroArch" and lines[2] == command + ' $netplayCMD "${@}"')
+
+
+def launcher_matches(text, home, item, launcher, indexes=None):
   """Recognize a single literal launch command without evaluating shell code."""
   lines = [line.strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+  if item.kind == "flatpak" and _flatpak_wrapper(lines, item):
+    return True
+  if item.kind in ("appimage", "shad", "rpcs3") and _dynamic_match(
+      text, home, item, launcher, {} if indexes is None else indexes):
+    return True
   variables = {"HOME": str(home)}
   for line in lines[:-1]:
     assignment = re.fullmatch(r'([A-Za-z_]\w*)=(.*)', line)
@@ -269,16 +342,21 @@ def discover(home):
   folders = {r.resolve() / "tools/launchers" for r in roots if (r / "tools/launchers").is_dir()}
   apps = home / "Applications"
   files = [p for p in apps.iterdir() if p.is_file()] if apps.is_dir() else []
-  for sub in ("xenia", "Xenia", "Vita3K", "Ryujinx", "cemu", "model2", "supermodel", "BigPEmu"):
+  for sub in ("xenia", "Xenia", "Vita3K", "Ryujinx", "publish", "cemu", "model2", "supermodel", "BigPEmu"):
     if (apps / sub).is_dir():
       files.extend(p for p in (apps / sub).iterdir() if p.is_file())
   packages = package_list() if folders else []
   result = {}
+  indexes = {}
   for name, aliases, ids, prefixes in CATALOG:
     wrappers = {f / (alias + ".sh") for f in folders for alias in aliases.split() if (f / (alias + ".sh")).is_file()}
     if not wrappers:
       continue
     links = [(g, a, d) for g, a, d in rows if Path(a[0]) in wrappers]
+    if name == "Cemu":
+      links = [(g, a, d) for g, a, d in links if a[1:2] != ["-w"]]
+    if name == "RPCS3":
+      links = [(g, a, d) for g, a, d in links if not any(arg.endswith(".desktop") for arg in a)]
     entries = []
     launchers = {}
     for scope, app, ref, version, origin in packages:
@@ -328,7 +406,7 @@ def discover(home):
           for wrapper in sorted(wrappers):
             resolved = wrapper.resolve(strict=True)
             text = small(resolved)
-            if not launcher_matches(text, home, entry, launcher):
+            if not launcher_matches(text, home, entry, launcher, indexes):
               raise ValueError("unresolved launcher")
             evidence.append((str(wrapper), stamp(resolved), resolved, text))
           entry.identity = token(entry.identity, evidence, sorted(links))

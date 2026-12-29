@@ -43,6 +43,9 @@ docs/screenshots/0.54.0/*
 !docs/screenshots/0.54.0/ac-add-rom-0[69]-*.png
 !docs/screenshots/0.54.0/ac-add-rom-10-selection.png
 !docs/screenshots/0.54.0/ac-add-rom-11-review.png
+!docs/screenshots/0.54.0/ac-emulator-updates.png
+!docs/screenshots/0.54.0/ac-emulator-queue.png
+!docs/screenshots/0.54.0/ac-disc-no-drive.png
 !docs/screenshots/readme/
 docs/screenshots/readme/*
 !docs/screenshots/readme/.gitkeep

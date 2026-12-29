@@ -108,7 +108,7 @@ test("native appearance dropdowns and toggles retain their primitives and guard 
   const modal = await readFile(new URL("../src/platform/decky/decky-plugin-settings-modal.tsx", import.meta.url), "utf8");
   assert.match(modal, /<DeckyModalTabs label=\{t\("qamPluginSettings"\)\}/u);
   assert.match(modal, /<DeckyAppearanceSettingsRow native=\{native\} hint=\{[^\n]+><ToggleField/);
-  assert.match(modal, /section === "theme" && <>\s*<ThemeDropdown[^>]* native \/>\s*<NativeAchievementLayoutDropdown value=\{settings\.nativeAchievementLayout\} \/>\s*\{viewer && <PanelSectionRow><SteamMetadataField viewer=\{viewer\} \/><\/PanelSectionRow>\}\s*\{viewer && <PanelSectionRow><SteamHuntersField viewer=\{viewer\} \/><\/PanelSectionRow>\}\s*\{viewer && <PanelSectionRow><SteamHuntersProfileField viewer=\{viewer\} \/><\/PanelSectionRow>\}\s*\{viewer && <PanelSectionRow><RaGameStatsField viewer=\{viewer\} \/><\/PanelSectionRow>\}\s*\{viewer && <PresetLibraryFields viewer=\{viewer\} \/>\}\s*<StyleField label=\{t\("qamGamePageStyles"\)\} description=\{t\("settingsGameStylesHelp"\)\} preference=\{gamePageStyles\} \/>\s*<StyleField label=\{t\("qamAchievementStyles"\)\} description=\{t\("settingsAchievementStylesHelp"\)\} preference=\{achievementStyles\} \/>\s*<StyleField label=\{t\("qamMatchGamePage"\)\} description=\{t\("settingsMatchHelp"\)\} preference=\{matchGamePage\} \/>\s*<DeckyResetAppearanceButton compact native onReset=/u);
+  assert.match(modal, /section === "theme" && <>\s*<ThemeDropdown[^>]* native \/>\s*<NativeAchievementLayoutDropdown value=\{settings\.nativeAchievementLayout\} \/>\s*\{viewer && <PanelSectionRow><SteamMetadataField viewer=\{viewer\} \/><\/PanelSectionRow>\}\s*\{viewer && <PanelSectionRow><SteamHuntersField viewer=\{viewer\} \/><\/PanelSectionRow>\}\s*\{viewer && <PanelSectionRow><SteamHuntersProfileField viewer=\{viewer\} \/><\/PanelSectionRow>\}\s*\{viewer && <PanelSectionRow><RaGameStatsField viewer=\{viewer\} \/><\/PanelSectionRow>\}\s*\{viewer && <LibraryFields viewer=\{viewer\} \/>\}\s*<StyleField label=\{t\("qamGamePageStyles"\)\} description=\{t\("settingsGameStylesHelp"\)\} preference=\{gamePageStyles\} \/>\s*<StyleField label=\{t\("qamAchievementStyles"\)\} description=\{t\("settingsAchievementStylesHelp"\)\} preference=\{achievementStyles\} \/>\s*<StyleField label=\{t\("qamMatchGamePage"\)\} description=\{t\("settingsMatchHelp"\)\} preference=\{matchGamePage\} \/>\s*<DeckyResetAppearanceButton compact native onReset=/u);
   assert.match(modal, /for \(const pref of \[gamePageStyles, achievementStyles, matchGamePage\]\) pref\.set\(true\)/u);
   assert.doesNotMatch(modal, /width: 124px|<select/);
   let guardCalls = 0;
@@ -301,7 +301,7 @@ test("settings tabs keep whole labels and SteamHunters stays one selectable row 
   modal.openDeckyStandardModal({ title: "Settings", fitSteamContent: true, renderContent: () => null });
   const cases: string[] = [];
   for (const locale of ["en", "de", "es", "pl", "ru"] as const) {
-    const labels = (["presetGeneral", "qamTheme", "qamBadgeTab", "qamNotificationsTab", "qamLanguage", "qamDiagnosticsTab"] as const)
+    const labels = (["qamTheme", "qamBadgeTab", "qamNotificationsTab", "qamLanguage", "qamDiagnosticsTab"] as const)
       .map(key => t(key, undefined, locale));
     for (const width of [540, 608, 722, 822, 1050]) {
       const row = renderToStaticMarkup(createElement(strip.SteamHuntersStrip, {

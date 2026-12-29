@@ -212,6 +212,7 @@ export interface NormalizedAchievement {
   readonly title: string;
   readonly description?: string;
   readonly badgeImageUrl?: string;
+  readonly fullBadgeImageUrl?: string;
   readonly isUnlocked: boolean;
   readonly unlockedAt?: UnixEpochMs;
   readonly hardcoreUnlockedAt?: UnixEpochMs;

@@ -87,7 +87,7 @@ export function DeckyQamBrowseHeader({ eyebrow, title, children }: {
 export function DeckyQamBrowseArtwork({ src, dimmed }: { readonly src?: string | undefined; readonly dimmed?: boolean }): JSX.Element {
   return <span data-ac-qam-browse-art data-ac-qam-browse-dimmed={dimmed || undefined} aria-hidden="true">
     {src ? <img key={src} src={src} alt="" loading="lazy" onError={event => { event.currentTarget.hidden = true; }} /> : null}
-    <DeckyQamDesignIcon name="gamepad-2" size="sm" />
+    <DeckyQamDesignIcon name={dimmed ? "lock" : "gamepad-2"} size="sm" />
   </span>;
 }
 
@@ -148,7 +148,8 @@ export function DeckyQamBrowseStyles(): JSX.Element {
       width: 2.75rem; height: 2.75rem; border-radius: .5rem; background: var(--ac-provider-surface);
     }
     [data-ac-qam-browse-art] img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
-    [data-ac-qam-browse-art][data-ac-qam-browse-dimmed] img { filter: grayscale(1); opacity: .6; }
+    [data-ac-qam-browse-art] img:not([hidden]) + * { display: none; }
+    [data-ac-qam-browse-art][data-ac-qam-browse-dimmed] img { filter: grayscale(1); }
     [data-ac-qam-browse-copy] { min-width: 0; display: grid; align-self: center; gap: .125rem; }
     [data-ac-qam-browse-copy] > :is(strong,span) {
       display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1;

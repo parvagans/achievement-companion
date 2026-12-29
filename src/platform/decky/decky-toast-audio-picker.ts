@@ -40,12 +40,33 @@ const pickerLayout = `${getDeckySteamModalFrameLayout(pickerPath)}
   }
 `;
 
+const romPickerLayout = pickerLayout + `
+  ${pickerFrame} ${pickerBody} ${pickerList} {
+    padding: 3px 4px;
+    scroll-padding-block: 4px;
+    box-sizing: border-box;
+  }
+  ${pickerFrame} ${pickerBody} ${pickerList} > button.DialogButton {
+    flex: none;
+    border-radius: 6px !important;
+    padding: 7px 12px !important;
+    scroll-margin-block: 3px;
+  }
+  ${pickerFrame} ${pickerBody} ${pickerList} > button.DialogButton:is(.gpfocus,:focus-visible) {
+    background: #204760 !important;
+    color: #fff !important;
+    box-shadow: inset 0 0 0 2px #c7f3ff !important;
+    transform: none !important;
+  }
+  ${pickerFrame} ${pickerBody} ${pickerList} > button.DialogButton > div:last-child {
+    opacity: .88 !important;
+    font-size: 13px !important;
+    margin-top: 3px !important;
+  }
+`;
+
 export async function pickMilestonePath(restore: boolean, start = "/home"): Promise<string | undefined> {
   return pickDeckyPath(restore, start, "milestone-picker");
-}
-
-export function pickDeckyRomFolder(start: string) {
-  return pickDeckyPath(false, start, "ac-rom-folder-picker");
 }
 
 async function pickDeckyPath(restore: boolean, start: string, styleKey: string) {
@@ -57,9 +78,9 @@ async function pickDeckyPath(restore: boolean, start: string, styleKey: string) 
   } finally { release(); }
 }
 
-export async function pickDeckySingleFile(start: string, extensions: readonly string[]): Promise<string | undefined> {
+export async function pickDeckySingleFile(start: string, extensions: readonly string[], rom = false): Promise<string | undefined> {
   // Decky opens its file picker in the main Steam overlay, like our settings dialog.
-  const releaseStyles = retainDeckyDocumentStyles(findSP()?.document ?? document, "ac-single-file-picker", pickerLayout);
+  const releaseStyles = retainDeckyDocumentStyles(findSP()?.document ?? document, "ac-single-file-picker", rom ? romPickerLayout : pickerLayout);
   try {
     const file = await openFilePicker(
       selectSingleFile, start, true, true, undefined, [...extensions], false, false,

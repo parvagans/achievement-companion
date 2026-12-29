@@ -1,7 +1,8 @@
-import { DialogButton, Focusable, GamepadButton, ToggleField } from "@decky/ui";
-import { useEffect, useRef, useState, type MutableRefObject } from "react";
+import { toolEvent } from "./ac-tool-diagnostics";
+import { DialogButton, Focusable, GamepadButton, ToggleField, type GamepadEvent } from "@decky/ui";
+import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { callDeckyBackendMethod } from "./decky-backend-bridge";
-import { DeckyModalScroll, DeckyModalTabs } from "./decky-modal-scroll";
+import { DeckyModalScroll, DeckyModalTabs, scrollDetailRegion } from "./decky-modal-scroll";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 import { DeckyQamProviderMenuRow } from "./decky-qam-provider-menu-row";
 import { openDeckyStandardModal } from "./decky-standard-modal";
@@ -15,11 +16,13 @@ import xenia from "./assets/provider-icons/xenia.png";
 type Row = {
   id: string; name: string; path: string; version: string; latest?: string; channel: string; status: UpdateMessage;
   games: number; cores: number; notes?: string; date?: string; size?: number; build?: string; review?: string;
-  running?: boolean; notify: boolean; restore: string;
+  kind: string; hiddenUntil?: number; running?: boolean; notify: boolean; restore: string;
 };
+type BatchResult = { id: string; name: string; version: string; status: UpdateMessage; reason?: UpdateMessage };
 type Status = {
+  batch?: BatchResult[];
   rows: Row[]; background: boolean; nightly: boolean; busy: UpdateMessage | ""; error: UpdateMessage | "";
-  queued: string; checked: number; progress: number;
+  activeName?: string; phase?: UpdateMessage | ""; queued: string; checked: number; progress: number;
   history: { name: string; version: string; when: number; action: "installed" | "restored" }[];
 };
 type Back = MutableRefObject<() => boolean>;
@@ -29,6 +32,8 @@ const request = (action: string, args: object = {}) => callDeckyBackendMethod<St
 const stack = { display: "flex", flexDirection: "column", gap: "8px", minWidth: 0 } as const;
 const rail = { display: "flex", gap: "6px", alignItems: "center", minWidth: 0 } as const;
 const control = { flex: "1 0 auto", width: "auto", minWidth: 0, whiteSpace: "normal", lineHeight: 1.3, padding: "9px 5px" } as const;
+const iconControl = { display: "grid", placeItems: "center", flex: "0 0 2.75rem", minWidth: 0, width: "2.75rem", padding: 0 } as const;
+const packageOnly = (row: Row) => row.kind === "flatpak" && !!row.latest && row.version === row.latest;
 const paired = { ...control, flex: "1 1 0", overflowWrap: "anywhere" } as const;
 const help = { fontSize: "0.875rem", opacity: 0.86, overflowWrap: "anywhere", lineHeight: 1.4 } as const;
 
@@ -54,12 +59,33 @@ export function AcEmulatorUpdatesSetting() {
       showing.current = true;
       const back = { current: () => false };
       openDeckyStandardModal({
-        title: label, closeLabel: nativeSteamText("close"), viewportSafe: true, fitSteamContent: true,
+        title: updateText(readNativeSteamLocale(), "modalTitle"), closeLabel: nativeSteamText("close"), viewportSafe: true, fitSteamContent: true,
         preserveCompactSession: true, onBack: () => back.current(),
         renderContent: () => <UpdatePanel back={back} updateCount={setCount} />,
         onClose: () => { showing.current = false; requestDeckySteamGamepadFocusAfterMount(opener.current); },
       });
     }} />;
+}
+
+function ReleaseNotes({ text }: { text: string }) {
+  const viewport = useRef<HTMLElement | null>(null);
+  const reader = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // Steam places focus on the footer in read-only dialogs.
+    const dialog = reader.current?.closest("[role='dialog']");
+    if (!dialog) return;
+    const scroll = (event: Event) => {
+      if (!event.defaultPrevented) scrollDetailRegion(event as GamepadEvent, viewport.current);
+    };
+    dialog.addEventListener("vgp_ondirection", scroll, true);
+    return () => dialog.removeEventListener("vgp_ondirection", scroll, true);
+  }, []);
+  return <DeckyModalScroll viewportRef={viewport}>
+    <div ref={reader} data-ac-emulator-notes=""
+      style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", lineHeight: 1.5, padding: "0 6px 8px" }}>
+      {text}
+    </div>
+  </DeckyModalScroll>;
 }
 
 function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: number) => void }) {
@@ -71,9 +97,13 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
   const [selected, setSelected] = useState<Row>();
   const [settings, setSettings] = useState(false);
   const [confirm, setConfirm] = useState<"install" | "queue" | "restore">();
+  const [review, setReview] = useState<Row[]>();
+  const [excluded, setExcluded] = useState(new Set<string>());
+  const selectedUpdates = review?.filter(r => !excluded.has(r.id)) ?? [];
+  const updateAllButton = useRef<HTMLDivElement>(null);
   const [failures, setFailures] = useState(0);
   const failed = failures > 0;
-  const [expanded, setExpanded] = useState(false);
+  const notesButton = useRef<HTMLDivElement>(null);
   const activeTab = useRef<HTMLDivElement | null>(null);
   const returnRow = useRef("");
   const buttons = useRef(new Map<string, HTMLDivElement>());
@@ -82,7 +112,13 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
   const mounted = useRef(false);
   const row = selected && (data?.rows.find(r => r.id === selected.id) ?? (data?.busy ? selected : undefined));
   const busy = Boolean(data?.busy);
-  const locked = busy || Boolean(data?.queued);
+  const batch = data?.batch ?? [];
+  const waiting = batch.some(entry => entry.status === "waiting");
+  const locked = busy || Boolean(data?.queued) || waiting;
+  const index = batch.findIndex(entry => entry.status === "installing");
+  const reviewing = !!review;
+  const hasSummary = batch.length > 0;
+  const initialReview = useRef(false);
   const detail = selected !== undefined;
   const chooseTab = (next: number) => {
     returnRow.current = "";
@@ -94,6 +130,9 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
     void request(action, args).then(result => {
       if (!mounted.current || generation.current !== n) return;
       setFailures(0);
+      if (!result.busy && (result.checked !== data?.checked || result.error !== data?.error)) {
+        toolEvent("emulator-updates", result.error ? "failed" : "batch", { count: badgeCount(result), total: result.rows.length });
+      }
       setData(result);
       updateCount(badgeCount(result));
       if (action === "status" && !result.busy && !result.queued && !result.error &&
@@ -109,21 +148,29 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
     return () => { mounted.current = false; };
   }, []);
   useEffect(() => {
-    if (!busy && !data?.queued && !failed) return;
+    if (!busy && !waiting && !data?.queued && !failed) {
+      const expiration = Math.min(...(data?.rows.flatMap(r => r.hiddenUntil ? [r.hiddenUntil] : []) ?? []));
+      if (!Number.isFinite(expiration)) return;
+      const timer = setTimeout(() => send("status"), Math.max(1000, expiration * 1000 - Date.now() + 100));
+      return () => clearTimeout(timer);
+    }
     const scheduled = generation.current;
     const timer = setTimeout(() => {
       if (mounted.current && scheduled === generation.current) send("status");
     }, failed ? Math.min(30000, failures * 5000) : busy ? 700 : 2500);
     return () => clearTimeout(timer);
-  }, [data, failures, busy]);
+  }, [data, failures, busy, waiting]);
   useEffect(() => {
-    const target = settings || detail ? detailFocus.current : buttons.current.get(returnRow.current) ?? activeTab.current;
+    const returning = initialReview.current && !reviewing;
+    initialReview.current = reviewing;
+    const target = settings || detail || reviewing ? detailFocus.current
+      : returning && updateAllButton.current ? updateAllButton.current : buttons.current.get(returnRow.current) ?? activeTab.current;
     return requestDeckySteamGamepadFocusAfterMount(target);
-  }, [detail, settings, tab, confirm]);
+  }, [detail, settings, tab, confirm, reviewing]);
   back.current = () => {
     if (confirm) setConfirm(undefined);
+    else if (reviewing) setReview(undefined);
     else if (settings) setSettings(false);
-    else if (expanded) setExpanded(false);
     else if (detail) setSelected(undefined);
     else return false;
     return true;
@@ -140,32 +187,68 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
   const rows = tab === 0 ? available : data?.rows ?? [];
   const channel = (r: Row) => r.channel === "nightly" ? t("nightlyLabel") : r.channel === "stable" ? t("stable") : "";
   const version = (r: Row) => [channel(r), r.version].filter(Boolean).join(" · ");
-  const check = () => { if (!locked && !detail && !settings) send("check"); };
-  const openSettings = () => { if (!detail && !settings) setSettings(true); };
+  const phase = data?.phase || data?.busy;
+  const percent = phase === "downloading" ? data?.progress : undefined;
+  const check = () => { if (!locked && !detail && !reviewing && !settings) send("check"); };
+  const openSettings = () => { if (!detail && !reviewing && !settings) setSettings(true); };
   return <Focusable flow-children="column" tabIndex={-1} noFocusRing style={{ ...stack, minHeight: 0, flex: 1 }}
-    {...(!detail && !settings ? {
+    {...(!detail && !reviewing && !settings ? {
       onSecondaryActionDescription: t("check"), onSecondaryButton: check,
       onOptionsActionDescription: t("settings"), onOptionsButton: openSettings,
     } : {})}
     onButtonDown={event => {
       const button = event.detail.button;
-      if (detail || settings || ![GamepadButton.BUMPER_LEFT, GamepadButton.BUMPER_RIGHT].includes(button)) return;
+      if (detail || reviewing || settings || ![GamepadButton.BUMPER_LEFT, GamepadButton.BUMPER_RIGHT].includes(button)) return;
       event.preventDefault();
       event.stopPropagation();
       if (!event.detail.is_repeat) chooseTab(tab + (button === GamepadButton.BUMPER_LEFT ? -1 : 1));
     }}>
-    {!detail && !settings && <DeckyModalTabs label={t("title")}
+    {!detail && !reviewing && !settings && <DeckyModalTabs label={t("title")}
       tabs={tabs.map((id, i) => ({ id, label: t(id) + (i === 0 && available.length ? " (" + available.length + ")" : "") }))}
+      actions={<>
+        <DialogButton aria-label={t("check")} style={iconControl} disabled={locked} onClick={check}>
+          <DeckyQamDesignIcon name="refresh-cw" />
+        </DialogButton>
+        <DialogButton aria-label={t("settings")} style={iconControl} onClick={openSettings}>
+          <DeckyQamDesignIcon name="settings" />
+        </DialogButton>
+      </>}
       active={tabs[tab]} onSelect={id => chooseTab(tabs.indexOf(id))} onFocusTab={id => chooseTab(tabs.indexOf(id))}
       setButton={(id, button) => { if (id === tabs[tab]) activeTab.current = button; }} />}
     {error && <div role="alert" style={help}>{t(error)}</div>}
     {failed && <DialogButton onClick={() => send("status")}>{t("check")}</DialogButton>}
     {data?.queued ? <DialogButton disabled={busy} onClick={() => send("cancel", { id: data.queued })} style={{ ...control, flex: "none" }}>
       {data.rows.find(r => r.id === data.queued)?.name} · {t("waiting")} — {t("cancel")}
-    </DialogButton> : data?.busy && <div role="status" style={help}>{t(data.busy)} {data.busy === "installing" && data.progress ? data.progress + "%" : ""}</div>}
+    </DialogButton> : data?.busy && phase && <div role="status" style={{ ...help, flex: "none" }}>
+      {index >= 0 && <strong>{index + 1} / {batch.length} · </strong>}
+      {data.activeName && data.busy !== "checking" ? data.activeName + " · " : ""}{t(phase)}{percent !== undefined ? " " + percent + "%" : ""}
+      {(data.busy === "installing" || data.busy === "restoring") &&
+        <progress aria-label={t(phase)} max={100} value={percent}
+          style={{ display: "block", width: "100%", height: 10, accentColor: "#38bbff" }} />}
+    </div>}
     <DeckyModalScroll kind="plugin-settings">
       <div style={{ ...stack, padding: "3px 2px" }}>
-        {settings ? <>
+        {review ? <>
+          <DialogButton ref={detailFocus} style={control} onClick={() => back.current()}>{t("back")}</DialogButton>
+          <div style={help}>{t("batchHelp")}</div>
+          {review.map(r => <DialogButton key={r.id} aria-pressed={!excluded.has(r.id)} style={{ ...control, textAlign: "left", paddingInline: 12 }}
+            onClick={() => setExcluded(previous => {
+              const next = new Set(previous);
+              if (!next.delete(r.id)) next.add(r.id);
+              return next;
+            })}>
+            <span style={rail}>
+              <span>{excluded.has(r.id) ? "☐" : "☑"}</span>
+              <span style={{ flex: 1 }}>{r.name} · {r.version} {packageOnly(r) ? "· " + t("packageUpdate") : "→ " + r.latest}</span>
+              {r.running && <span style={help}>{t("waiting")}</span>}
+              {!!r.size && <span>{(r.size / 1048576).toLocaleString(locale, { maximumFractionDigits: 1 })} MiB</span>}
+            </span>
+          </DialogButton>)}
+          <DialogButton style={control} disabled={locked || !selectedUpdates.length} onClick={() => {
+            send("installBatch", { choices: selectedUpdates.map(({ id, review }) => ({ id, review })) });
+            setReview(undefined);
+          }}>{t("approveBatch")} ({selectedUpdates.length})</DialogButton>
+        </> : settings ? <>
           <DialogButton ref={detailFocus} onClick={() => back.current()}>{t("back")}</DialogButton>
           {(["background", "nightly"] as const).map(key => <ToggleField key={key} label={t(key)}
             description={t(key === "background" ? "backgroundHelp" : "nightlyHelp")}
@@ -175,7 +258,8 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
           <DialogButton ref={detailFocus} onClick={() => back.current()} style={control}>{t("back")} · {selected.name}</DialogButton>
           {!row && <div>{t("changed")}</div>}
           {row && <>
-            <strong>{[version(row), row.latest].filter(Boolean).join(" → ") || t(row.status)}</strong>
+            <strong>{[version(row), packageOnly(row) ? t("packageUpdate") : row.latest].filter(Boolean).join(" → ") || t(row.status)}</strong>
+            {!!row.hiddenUntil && <div>{t("until")} · {time(row.hiddenUntil)}</div>}
             <div style={help}>{row.path}</div>
             <div style={help}>{[t("games") + " " + row.games, row.cores ? t("cores") + " " + row.cores : "",
               row.date, row.size ? (row.size / 1048576).toLocaleString(locale, { maximumFractionDigits: 1 }) + " MiB" : ""].filter(Boolean).join(" · ")}</div>
@@ -185,9 +269,13 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
                 onClick={() => action(confirm)} style={control}>{t("confirm")} · {t(confirm)}</DialogButton>
             </> : <>
               {row.build ? <>
-                <DialogButton onClick={() => setExpanded(!expanded)}>{t("notes")} {expanded ? "▴" : "▾"}</DialogButton>
-                {expanded && ((row.notes || t("noNotes")).match(/[\s\S]{1,275}(?:\s|$)|[\s\S]{1,275}/g) ?? []).map((part, i) =>
-                  <Focusable key={i} tabIndex={0} style={{ ...help, whiteSpace: "pre-wrap", padding: 5 }}>{part.trim()}</Focusable>)}
+                <DialogButton ref={notesButton} onClick={() => openDeckyStandardModal({
+                  title: [t("notes"), row.name, row.latest].filter(Boolean).join(" · "),
+                  closeLabel: nativeSteamText("close"), viewportSafe: true, fitSteamContent: true,
+                  preserveCompactSession: true,
+                  renderContent: () => <ReleaseNotes text={row.notes?.trim() || t(packageOnly(row) ? "packageHelp" : "noNotes")} />,
+                  onClose: () => { requestDeckySteamGamepadFocusAfterMount(notesButton.current); },
+                })}>{t("notes")}</DialogButton>
                 <DialogButton style={control} disabled={locked} onClick={() => setConfirm(row.running ? "queue" : "install")}>
                   {t(row.running ? "queue" : "install")}
                 </DialogButton>
@@ -205,8 +293,21 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
             <strong>{event.name} · {event.version}</strong><div style={help}>{t(event.action)} · {time(event.when)}</div>
           </Focusable>)}
         </> : <>
-          {data && !busy && !rows.length && !error && <div style={help}>{t(data.rows.length ? "none" : "empty")}</div>}
-          {rows.map(r => {
+          {tab === 0 && hasSummary && <>
+            <strong>{t("batchResult")}</strong>
+            {batch.map(entry => <Focusable key={entry.id} tabIndex={0} style={help}>
+              {entry.name} · {entry.version} · {t(entry.status)}{entry.reason && " · " + t(entry.reason)}
+            </Focusable>)}
+            <DialogButton disabled={busy} style={control} onClick={() => send(waiting ? "cancelBatch" : "dismissBatch")}>
+              {t(waiting ? "stopWaiting" : "done")}
+            </DialogButton>
+          </>}
+          {tab === 0 && !hasSummary && available.length > 1 && <DialogButton ref={updateAllButton} style={control}
+            disabled={locked} onClick={() => { setExcluded(new Set()); setReview(available); }}>
+            {t("updateAll")} ({available.length})
+          </DialogButton>}
+          {data && !hasSummary && !busy && !rows.length && !error && <div style={help}>{t(data.rows.length ? "none" : "empty")}</div>}
+          {!(tab === 0 && hasSummary) && rows.map(r => {
             const icon = r.name === "shadPS4" ? shad : r.name === "RPCS3" ? rpcs3 : r.name === "Xenia" ? xenia : undefined;
             return <DialogButton key={r.id} ref={node => { if (node) buttons.current.set(r.id, node); else buttons.current.delete(r.id); }}
               style={{ ...control, flex: "none", padding: "10px", textAlign: "left" }}
@@ -216,19 +317,16 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
                 <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{r.name}
                   <span style={{ ...help, display: "block" }}>{version(r)}</span>
                 </span>
-                <span style={{ ...help, maxWidth: "44%", textAlign: "right" }}>{t(r.build ? "alert" : r.status)} {r.latest}</span>
+                <span style={{ ...help, maxWidth: "44%", textAlign: "right" }}>{r.hiddenUntil ? t("until") + " · " + time(r.hiddenUntil)
+                  : packageOnly(r) ? t("packageUpdate") : [t(r.build ? "alert" : r.status), r.latest].filter(Boolean).join(" ")}</span>
               </span>
             </DialogButton>;
           })}
         </>}
       </div>
     </DeckyModalScroll>
-    {!detail && !settings && <>
+    {!detail && !reviewing && !settings && <>
       {Boolean(data?.checked) && <div style={help}>{t("checked")} · {time(data!.checked)}</div>}
-      <Focusable flow-children="row" style={rail}>
-        <DialogButton style={paired} disabled={locked} onClick={check}>{t("check")}</DialogButton>
-        <DialogButton style={paired} onClick={openSettings}>{t("settings")}</DialogButton>
-      </Focusable>
     </>}
   </Focusable>;
 }

@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import shutil
 import uuid
 import stat
@@ -106,15 +107,27 @@ def switch_default(profile, old, new):
   atomic(ini, (raw[:match.start(1)] + str(new) + raw[match.end(1):]).encode())
 
 
-def change_flatpak(item, current, target):
+def change_flatpak(item, current, target, progress=None):
   if (not inv.COMMIT.fullmatch(target) or feeds.flat_commit(item) != current
       or inv.flat("info", item.scope, "--show-origin", item.ref).strip() != "flathub"):
     raise Unavailable("changed")
   if running(item):
     raise Unavailable("running")
-  inv.flat("update", item.scope, "--noninteractive", "--assumeyes", "--no-related", "--no-deps",
+  # A new app commit may require a different runtime branch. Let Flatpak
+  # install dependencies and related extensions for this exact ref.
+  inv.flat("update", item.scope, "--noninteractive", "--assumeyes",
            "--commit=" + target, item.ref, timeout=600)
+  if progress:
+    progress("verifying")
   if feeds.flat_commit(item) != target:
+    raise Unavailable("failed")
+  runtime = inv.flat("info", item.scope, "--show-runtime", item.ref).strip()
+  if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+", runtime):
+    raise Unavailable("failed")
+  # A user app can also use a system-wide runtime.
+  scope = () if item.scope == "--user" else (item.scope,)
+  deployed = inv.flat("info", *scope, "--show-commit", "runtime/" + runtime).strip()
+  if not inv.COMMIT.fullmatch(deployed):
     raise Unavailable("failed")
 
 
@@ -153,7 +166,8 @@ def install(item, offer, guard, progress, remember):
   if item.kind == "flatpak":
     record["old"] = offer["old"]
     remember(record)
-    change_flatpak(item, offer["old"], offer["build"])
+    progress("flatInstalling")
+    change_flatpak(item, offer["old"], offer["build"], progress)
     return
   if item.kind not in ("shad", "rpcs3", "appimage") or not 0 < offer["size"] <= feeds.MAX_PACKAGE:
     raise Unavailable("unsupported")
@@ -163,7 +177,9 @@ def install(item, offer, guard, progress, remember):
     raise Unavailable("space")
   with tempfile.TemporaryDirectory(dir=parent, prefix="ac-download-") as work:
     package = Path(work) / "ac-package"
+    progress(0)
     download(offer, package, progress)
+    progress("verifying")
     if item.kind in ("rpcs3", "appimage"):
       validate_appimage(package)
       if feeds.digest(item.path) != offer["fromDigest"]:
@@ -182,6 +198,7 @@ def install(item, offer, guard, progress, remember):
       record["version"] = offer["version"]
       record["previous"] = offer["installedVersion"]
       # Each installation owns a distinct rollback, even for identical builds.
+      progress("installing")
       os.replace(temp, backup)
       record["owned"] = inv.stamp(backup)
       try:
@@ -207,6 +224,7 @@ def install(item, offer, guard, progress, remember):
     if any(v.get("name") == label and v.get("path") != str(target) for v in versions):
       raise Unavailable("changed")
     guard()
+    progress("installing")
     if not target.parent.exists():
       target.parent.mkdir()
       os.replace(temp, target)

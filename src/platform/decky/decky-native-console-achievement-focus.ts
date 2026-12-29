@@ -214,7 +214,12 @@ ${filterPanel} > :first-child {
   gap: .22rem .72rem;
 }
 /* Steam renders search separately. Keep it beside the dropdowns below the switches. */
-${steam} [data-ac-console-toolbar] > :first-child { flex-basis: 100%; }
+${steam} [data-ac-console-toolbar] > :first-child,
+${xboxNetwork} [data-ac-console-toolbar] > :first-child { flex-basis: 100%; }
+${xboxNetwork} [data-ac-console-toolbar] > :not(:first-child):has(input[type="text"]) {
+  flex: 1 1 9rem;
+  min-inline-size: 0;
+}
 ${filterPanel} [role="combobox"]:not(.gpfocus, :focus-visible, [aria-expanded="true"]) {
   border-radius: var(--ac-row-radius);
   background-color: #0002;

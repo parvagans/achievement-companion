@@ -1,4 +1,4 @@
-import { PresetPanel, PresetLibraryFields } from "./ac-preset-panel";
+import { readLibraryOption, subscribeNativeGlobalStatsPreference, writeLibraryOption } from "./decky-native-achievement-global-stats";
 import { NativeSystemFields, RaGameStatsField, SteamHuntersField, SteamHuntersProfileField, SteamMetadataField } from "./decky-library-settings";
 import { librarySystems } from "./decky-library-systems";
 import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
@@ -142,7 +142,6 @@ function isGamePageAchievementBadgeColor(value: unknown): value is GamePageAchie
 }
 
 const pluginSettingsTabs = [
-  { id: "general", text: "presetGeneral" },
   { id: "theme", text: "qamTheme" },
   { id: "badge", text: "qamBadgeTab" },
   { id: "notifications", text: "qamNotificationsTab" },
@@ -186,7 +185,18 @@ function StyleField({ label, description, preference }: { label: string; descrip
     indentLevel={NATIVE_QAM_FIELD_INDENT} onChange={preference.set} /></PanelSectionRow>;
 }
 
-function PluginSettingsModalContent({ initialSection = "general" }: { readonly initialSection?: PluginSettingsSection } = {}): JSX.Element {
+function LibraryFields({ viewer }: { viewer: string }) {
+  const comparisons = useSyncExternalStore(subscribeNativeGlobalStatsPreference, () => readLibraryOption(viewer, "comparisons"));
+  const summaries = useSyncExternalStore(subscribeNativeGlobalStatsPreference, () => readLibraryOption(viewer, "summaries"));
+  return <>
+    <PanelSectionRow><ToggleField label={t("cmpTitle")} description={t("libraryCompareHelp")} checked={comparisons}
+      highlightOnFocus onChange={value => writeLibraryOption(viewer, "comparisons", value)} /></PanelSectionRow>
+    <PanelSectionRow><ToggleField label={t("activitySession")} description={t("librarySummaryHelp")} checked={summaries}
+      highlightOnFocus onChange={value => writeLibraryOption(viewer, "summaries", value)} /></PanelSectionRow>
+  </>;
+}
+
+function PluginSettingsModalContent({ initialSection = "theme" }: { readonly initialSection?: PluginSettingsSection } = {}): JSX.Element {
   const settings = useDeckySettings();
   const viewer = readDeckySteamShortcutViewer();
   const [section, setSection] = useState<PluginSettingsSection>(initialSection);
@@ -200,7 +210,6 @@ function PluginSettingsModalContent({ initialSection = "general" }: { readonly i
     {section === "notifications" ? <DeckyNotificationSettings settings={settings} /> :
     <DeckyModalScroll key={section} kind="plugin-settings">
       <PanelSection>
-        {section === "general" && (viewer ? <PresetPanel viewer={viewer} key={viewer} /> : <div>{t("presetLogin")}</div>)}
         {section === "theme" && <>
           <ThemeDropdown selectedTheme={settings.theme} native />
           <NativeAchievementLayoutDropdown value={settings.nativeAchievementLayout} />
@@ -208,7 +217,7 @@ function PluginSettingsModalContent({ initialSection = "general" }: { readonly i
           {viewer && <PanelSectionRow><SteamHuntersField viewer={viewer} /></PanelSectionRow>}
           {viewer && <PanelSectionRow><SteamHuntersProfileField viewer={viewer} /></PanelSectionRow>}
           {viewer && <PanelSectionRow><RaGameStatsField viewer={viewer} /></PanelSectionRow>}
-          {viewer && <PresetLibraryFields viewer={viewer} />}
+          {viewer && <LibraryFields viewer={viewer} />}
           <StyleField label={t("qamGamePageStyles")} description={t("settingsGameStylesHelp")} preference={gamePageStyles} />
           <StyleField label={t("qamAchievementStyles")} description={t("settingsAchievementStylesHelp")} preference={achievementStyles} />
           <StyleField label={t("qamMatchGamePage")} description={t("settingsMatchHelp")} preference={matchGamePage} />
