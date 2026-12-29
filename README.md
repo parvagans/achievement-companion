@@ -2,11 +2,16 @@
 
 **Enjoying Achievement Companion?** [Star on GitHub](https://github.com/parvagans/achievement-companion) · [Support on Ko-fi](https://ko-fi.com/parvagans) · [Suggest an enhancement](https://github.com/parvagans/achievement-companion/issues/new?labels=enhancement) · [Report a bug](https://github.com/parvagans/achievement-companion/issues/new?labels=bug)
 
+<p align="center">
+  <a href="https://github.com/parvagans/achievement-companion/releases/latest"><img alt="Latest GitHub release" src="https://img.shields.io/github/v/release/parvagans/achievement-companion?label=GitHub%20release&amp;color=2675a8"></a>
+  <a href="#customize-achievement-companion"><img alt="English, German, Spanish, Polish and Russian" src="https://img.shields.io/badge/Languages-EN%20%C2%B7%20DE%20%C2%B7%20ES%20%C2%B7%20PL%20%C2%B7%20RU-237869"></a>
+</p>
+
 See achievements and trophies in your **Steam Library** and in game with **STEAM → Achievements**. Achievement Companion (AC) is a Decky Loader plugin for Steam Deck, Steam Machine and compatible SteamOS devices.
 
 Compare unlocks with friends, pin your next target and customize achievement notifications for Steam and supported emulators.
 
-[Install](#installation) · [Setup guides](#setup-guides) · [Game pages](#game-pages) · [Add ROMs](#add-rom-to-steam) · [Add discs](#add-disc-to-steam) · [Emulator updates](#emulator-updates) · [What’s new](https://github.com/parvagans/achievement-companion/releases/latest) · [Get help](#privacy-and-support)
+[Install](#installation) · [Setup guides](#setup-guides) · [Game pages](#game-pages) · [Add ROMs](#add-rom-to-steam-experimental) · [Add discs](#add-disc-to-steam-experimental) · [Emulator updates](#emulator-updates-experimental) · [What’s new](https://github.com/parvagans/achievement-companion/releases/latest) · [Get help](#privacy-and-support)
 
 ## Find your provider
 
@@ -38,7 +43,15 @@ For Quick Access totals, enable your emulator under **Add provider**. If prompte
 
 1. Install [Decky Loader](https://decky.xyz/) and open Gaming Mode.
 2. Install **Achievement Companion** from [Decky Extended Plugins](https://decky-extended-plugins.beallio.com/) if configured, or follow the [manual installation steps](#manual-installation).
-3. Press **⋯** on Steam Deck to open Quick Access. Select **Decky → Achievement Companion**, then choose a preset if prompted or select **Keep my settings for now**. Select **Add provider** to connect your account or enable an emulator.
+3. Press **⋯** on Steam Deck to open Quick Access. Select **Decky → Achievement Companion**. Select **Add provider** to connect your account or enable an emulator.
+
+### Manual installation
+
+1. Download the plugin ZIP named `achievement-companion-v<version>.zip` from [GitHub Releases](https://github.com/parvagans/achievement-companion/releases/latest). Leave it zipped.
+2. In Decky settings, enable **Developer Mode** and select **Developer → Browse for ZIP file**.
+3. Choose the downloaded ZIP and confirm the installation.
+
+**Automatic Update Checks** are on by default for GitHub builds. AC checks daily and when you reconnect. When an update is available, select **Update** and confirm in Decky. You can check manually or turn off automatic checks under **Plugin Settings → Updates**.
 
 ## Game pages
 
@@ -56,29 +69,23 @@ Press **R1** on the last tab to reach the **gear**. Change pinning and global st
 
 ![Stardew Valley in My Achievements on Steam Deck with friend comparisons, SteamHunters completion estimates and unlock rates](docs/screenshots/readme/ac-stardew-valley.png)
 
-## Add ROM to Steam
+## Add ROM to Steam (Experimental)
 
-[**0.54.0 preview guide**](https://github.com/parvagans/achievement-companion/discussions/22) · Add one game or a batch of ROMs to your Steam Library in Gaming Mode. Set up [EmuDeck](https://www.emudeck.com/) and a compatible emulator or core first.
+[**ROM setup guide**](https://github.com/parvagans/achievement-companion/discussions/22) · Add one game or a batch of ROMs to your Steam Library in Gaming Mode. Set up [EmuDeck](https://www.emudeck.com/) and a compatible emulator or core first.
 
 Open **Quick Access → Decky → Achievement Companion → Settings → Add ROM to Steam**.
 
-- **Browse for ROM** to add a single ROM, disc image or playlist. Confirm the system if asked, then choose an installed emulator or core.
-- **Select multiple ROMs** to pick games from one folder. Filter by file name or use **Select all** to choose every match across pages. Select **Review selection** to check the games before adding them.
+Choose **Browse ROMs** and select one or more games from the same folder. Press **Y** to go to the top. Reopening the tool starts at your ROM root. Filter the list or use **Select all** to check every match. Choose **Review selection** to confirm the system and emulator before adding games.
 
 Choose an existing Steam collection, create one or select **No collection**. One collection applies to the whole batch. Select **Add to Steam** and keep the original files in place so the shortcuts can launch.
 
 AC checks each game against RetroAchievements. You can still add a supported file if the lookup fails or finds no match. To earn achievements, you need a recognized game file and an emulator configured for RetroAchievements.
 
-<details>
-<summary>Existing shortcuts, multi-disc games and missing matches</summary>
-
-- **Already in your Library?** Bulk imports skip existing shortcuts and title conflicts. Use **Browse for ROM** to open an existing shortcut, add it to a collection or confirm a separate shortcut for a different file with the same title.
+- **Already in your Library?** Bulk imports skip existing shortcuts and title conflicts. Select one game in **Browse ROMs** to open an existing shortcut, add it to a collection or confirm a separate shortcut for a different file with the same title.
 - **Multiple discs?** Select a supported playlist and keep all referenced files together. AC checks the first disc for a match.
 - **Expected a match?** Use **Copy hash** when available and send support the hash, game title and version.
 
-</details>
-
-## Add Disc to Steam
+## Add Disc to Steam (Experimental)
 
 Insert a physical PS2 or PS3 disc and open **Quick Access → Decky → Achievement Companion → Settings → Add Disc to Steam**. AC detects connected optical drives. Choose the system and drive, then select **Read Inserted Disc**.
 
@@ -89,9 +96,13 @@ Confirm the title and emulator, optionally choose a Steam collection, then selec
 
 Already have a shortcut? Use **Disc Match** beside **Play** to link it. [Disc setup guide](https://github.com/parvagans/achievement-companion/discussions/8)
 
-## Emulator Updates
+## Emulator Updates (Experimental)
+
+[How to review, install and restore updates](https://github.com/parvagans/achievement-companion/discussions/24)
 
 In **Quick Access → Decky → Achievement Companion → Settings → Emulator Updates**, press **X** to check for updates. Review the release notes, then install now or wait until the emulator closes.
+
+With two or more available updates, select **Update all**, uncheck any you want to skip and confirm. AC installs them one at a time. Running emulators wait until you close them.
 
 Press **Y** to enable optional background or nightly checks. Both are off by default. You approve each download. If AC can’t verify which installation your launcher uses, it leaves that installation read-only.
 
@@ -100,13 +111,13 @@ Press **Y** to enable optional background or nightly checks. Both are off by def
 - **Compare with friends.** In **My Achievements**, choose **Head-to-head** on Steam or **Compare** on RetroAchievements, PSN or Xbox Network. For PSN and Xbox, both players’ progress must be visible for the same trophy or achievement set.
 - **Estimate time to 100%.** After your first unlock in a Steam game, AC uses your playtime, progress and [SteamHunters](https://steamhunters.com/) completion times to estimate hours remaining when data is available.
 - **Keep a weekly streak.** Earn five achievements, unlock one with a global rate below 10%, or finish a game’s list in a week. Open **Stats** under Steam or RetroAchievements to check your weekly progress. A crown marks games you’ve completed at 100%.
+- **See milestones in game.** AC gives the regular achievement alert time to clear before showing a milestone. Online games may take longer to report unlocks. Adjust alerts under **Plugin Settings → Notifications → Milestones**.
 - **Browse between sessions.** In Quick Access, open Steam or RetroAchievements to search games, filter achievements and check your activity calendar.
 
 ## Customize Achievement Companion
 
 Open **Plugin Settings** in Quick Access.
 
-- **General** lets you preview presets. Try **Standard** for themes, comparisons and milestones or **Minimal** for Steam’s native achievement views.
 - **Game Badge → Badge style** offers **Dial**, **Bar** and **Minimal**. When you reach 80% with one to five achievements left, the badge can show how many remain.
 - **Notifications** lets you preview alerts, pick sounds and adjust size and position. Steam games share one configuration. PCSX2, RPCS3, shadPS4 and Xenia Canary each have separate settings. [Notification guide](https://github.com/parvagans/achievement-companion/discussions/9)
 - **Language** follows Steam or lets you choose English, German, Spanish, Polish or Russian. Translation coverage varies by game and provider.
@@ -115,25 +126,15 @@ Open **Plugin Settings** in Quick Access.
 
 [Browse all guides on GitHub](https://github.com/parvagans/achievement-companion/discussions/categories/guides)
 
-### Manual installation
-
-Download the plugin ZIP from [GitHub Releases](https://github.com/parvagans/achievement-companion/releases/latest). In Decky’s settings, enable **Developer Mode** and choose **Developer → Browse for ZIP file**. Select the ZIP and confirm installation.
-
-<details>
-<summary>Link a PlayStation or Xbox shortcut</summary>
+### Link a PlayStation or Xbox shortcut
 
 For a custom launcher, name the shortcut `PSN - Game name` or `Xbox - Game name` to show the matching button beside **Play**.
 
 For PSN, launch the game on your console and sync its trophies first. To link several sets to one shortcut, choose **Add to linked trophy sets**.
 
-</details>
-
-<details>
-<summary>Set up PS2 achievement notifications</summary>
+### Set up PS2 achievement notifications
 
 Use the same RetroAchievements account in AC and PCSX2. Enable PCSX2 file logging and launch through Steam. Under **Plugin Settings → Notifications → Emulators**, choose PS2 and select **AC toast** or **Steam toast**.
-
-</details>
 
 ## Privacy and support
 
@@ -143,8 +144,7 @@ Decky stores credentials locally. AC contacts providers directly. Keep API keys 
 
 [Report a bug](https://github.com/parvagans/achievement-companion/issues) · [Ask the community](https://github.com/parvagans/achievement-companion/discussions) · [Email support](mailto:achievement-companion@proton.me) · [Support development on Ko-fi](https://ko-fi.com/parvagans)
 
-<details>
-<summary>Credits and acknowledgements</summary>
+## Credits and acknowledgements
 
 Offline Game Info descriptions use [Argos Translate](https://github.com/argosopentech/argos-translate) models with [CTranslate2](https://github.com/OpenNMT/CTranslate2). See [third-party notices](THIRD_PARTY_NOTICES.md) for Wikipedia and Wikidata attribution.
 
@@ -161,6 +161,7 @@ Offline Game Info descriptions use [Argos Translate](https://github.com/argosope
 - Reporting bugs, sharing diagnostic logs and verifying fixes across releases.
 - Reviewing interface layouts, console themes and in-game overlays.
 - Suggesting improvements to game metadata, localization and trophy set support.
+- Proposing emulator updates in Gaming Mode and reporting missing custom artwork in Steam notifications.
 
 ### Projects and services
 
@@ -174,15 +175,10 @@ Offline Game Info descriptions use [Argos Translate](https://github.com/argosope
 
 The maintainer reviews and tests AI-assisted contributions. [BSD 3-Clause License](LICENSE)
 
-</details>
-
-<details>
-<summary>Trademark and non-affiliation notice</summary>
+## Trademark and non-affiliation notice
 
 Achievement Companion is an independent, unofficial, open-source community project. It has no affiliation with Valve Corporation, Microsoft Corporation, Sony Interactive Entertainment, Nintendo, GOG, RetroAchievements, Decky Loader, Heroic Games Launcher, EmuDeck, PCSX2, RPCS3, shadPS4, Xenia, Xenia Canary, OpenXBL, SteamHunters, GitHub, Ko-fi, or any other third party referenced here. These parties do not endorse or sponsor the project.
 
 Third-party names, trademarks, logos, icons, and branding identify the products, services, and platforms referenced or supported by Achievement Companion. This includes Steam, SteamOS, Steam Deck, Steam Machine, Xbox, Xbox 360, Xbox Network, Xbox Cloud Gaming, PlayStation, PlayStation Network, PS1, PS2, PS3, PS4, PS5, NES, SNES, and Nintendo 64. Achievement Companion’s console-inspired themes and custom achievement notifications are unofficial.
 
 Third-party trademarks, service marks, logos, game artwork, achievement imagery, and other intellectual property belong to their respective rights holders. Their inclusion does not imply ownership, affiliation, endorsement, or authorization. See [Third-Party Notices](THIRD_PARTY_NOTICES.md) for artwork credits, license information, and acknowledgements.
-
-</details>

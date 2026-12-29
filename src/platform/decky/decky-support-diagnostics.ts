@@ -8,6 +8,7 @@ export type SupportOutcome = typeof supportOutcomes[number];
 const captureLimit = 100;
 const captureLifetimeMs = 180_000;
 const safeDetails = new Set([
+  "changed", "conflict", "created", "separate", "unconfirmed", "linked", "link-failed", "collection-failed", "batch", "stale", "muted", "matched",
   "ok", "ready", "choose-profile", "no-shortcuts", "provider-refresh", "library-scan", "cached-data", "backend-unavailable", "network", "timeout", "rate-limited", "not-found",
   "unavailable", "no-progress", "unauthorized", "disconnected", "reconnect", "cancelled", "invalid-authorization",
   "invalid-key", "forbidden", "invalid-response", "save-failed", "storage-error", "live-steam-viewer-unavailable",
@@ -30,6 +31,7 @@ const safeDetails = new Set([
   "playback-started", "playback-blocked",
 ]);
 const safeOperations = new Set([
+  "add-rom", "add-disc", "emulator-updates", "milestone",
   "provider-sync", "library-scan", "shortcut-match", "sign-in", "sign-in-browser", "link-save", "title-search",
   "trophy-sync", "achievement-open", "achievement-view", "native-publication", "profile-scan", "unlock", "toast", "toast-audio",
 ]);

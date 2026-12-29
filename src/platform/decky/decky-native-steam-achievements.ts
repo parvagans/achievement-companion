@@ -1,3 +1,6 @@
+import { milestoneWindow } from "./ac-milestone-window";
+import { milestoneEnabled } from "./decky-milestones";
+import { toolEvent } from "./ac-tool-diagnostics";
 import { canReadEmulatorRates, enrichLocalRates, resetEmulatorRates } from "./providers/emulator-rarity";
 import { observeShortcutMedia } from "./decky-shortcut-media";
 import { shortcutGameMilestones } from "./decky-steam-game-milestones";
@@ -632,15 +635,18 @@ export async function openDeckyLocalEmulatorAchievements(request: LocalEmulatorA
 export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   if (registeredCleanup !== undefined) return registeredCleanup;
   const runtime = window as unknown as NativeSteamRuntimeWindow;
+  const celebrations = milestoneWindow();
   const milestones = shortcutMilestones(currentSteamViewer, id => runtime.appStore?.GetAppOverviewByAppID(id)?.display_name ?? "",
-    (notice, current) => {
+    (notice, current) => celebrations.unlock(() => {
+      if (!current() || !milestoneEnabled(notice.milestone.kind)) return;
       void import("./decky-steam-achievement-toast").then(({ showSteamAchievement }) =>
         showSteamAchievement({
           appId: notice.appId, id: notice.id, title: notice.title, game: notice.game, art: notice.art,
           unlockedAt: notice.at, globalRate: notice.rate, milestone: notice.milestone,
           firstTotal: notice.first ? notice.total : undefined, total: notice.completed ? notice.total : undefined,
-        }, current, false, true)).catch(() => undefined);
-    });
+        }, current, false, true)).then(result => toolEvent("milestone", result ? "display-accepted" : "display-unavailable"))
+        .catch(() => toolEvent("milestone", "failed"));
+    }), Date.now, undefined, () => celebrations.unlock());
   const shortcutTime = createShortcutPlaytime({
     viewer: currentSteamViewer,
     isShortcut: id => isShortcutAppId(runtime, id),
@@ -677,10 +683,12 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   interface RunningAchievements {
     readonly queries: ReturnType<typeof createSteamAchievementQueryProjection>;
     readonly ps2Optical?: boolean;
+    milestoneTimer?: ReturnType<typeof setInterval>;
     request?: {
       readonly gameId: string | undefined;
       verifiedGameId?: string;
       refresh?: () => void;
+      checkMilestones?: () => void;
       loading?: boolean;
       retryQueryPublication?: () => void;
     };
@@ -2350,9 +2358,9 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
           if (updated && isSessionCurrent()) notifyRevision(appId);
         }).catch(() => undefined);
       });
+      milestones.observe(appId, local.provider, projection.model, keepQueriesDuringRefresh);
       const published = await publish(projection);
       if (!published || !isCurrent()) return;
-      milestones.observe(appId, local.provider, projection.model, network || local.provider === "gog");
       local.projection = projection;
       session.viewer = viewer;
       notifyRevision(appId);
@@ -2405,6 +2413,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       const observed = deckyRaPresence.runningGameId(String(appId));
       if (observed !== undefined && observed !== publishedGameId) return;
       const verified = projection;
+      milestones.observe(appId, "retroachievements", modelForProjection(verified), !isNativePs2AchievementPlatform(verified));
       request.verifiedGameId = publishedGameId;
       const stillPlaying = () => {
         if (!isCurrent() || session.local) return false;
@@ -2414,8 +2423,8 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       // Keep the launch identity and live Steam queries while fetching new unlocks.
       // Opening the overlay and restoring focus can fire in the same frame.
       let nextRefresh = 0;
-      const refresh = async (client: NonNullable<typeof queryClient>) => {
-        const previous = session.projection;
+      const refresh = async (client: typeof queryClient, background = false) => {
+        const previous = session.projection ?? verified;
         if (!previous || !stillPlaying() || Date.now() < nextRefresh) return;
         nextRefresh = Infinity;
         try {
@@ -2433,12 +2442,14 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
             });
           if (changed(previous, fresh)) {
             const model = modelForProjection(fresh);
+            milestones.observe(appId, "retroachievements", model, !isNativePs2AchievementPlatform(fresh));
+            if (!client || !session.projection) return;
             if (!await session.queries.publish(client, appId, viewer, model, stillPlaying, session.subsets?.sets, undefined, true)
               || !stillPlaying()) return;
             session.projection = fresh;
-            milestones.observe(appId, "retroachievements", model, !isNativePs2AchievementPlatform(fresh));
             notifyRevision(appId);
           }
+          if (background || !client) return;
           const prior = session.subsets;
           if (!prior || (prior.complete && !prior.sets.length)) return;
           const result = await loadVerifiedRaAchievementSets(fresh, stillPlaying, true);
@@ -2455,6 +2466,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
           nextRefresh = Date.now() + 5_000;
         }
       };
+      request.checkMilestones = () => { void refresh(queryClient, true).catch(() => undefined); };
       const publish = async () => {
         const observedGame = deckyRaPresence.runningGameId(String(appId));
         if (!isCurrent() || (observedGame !== undefined && observedGame !== publishedGameId)) return;
@@ -2466,7 +2478,6 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         const published = await session.queries.publish(client, appId, viewer, model, isCurrent);
         if (!published || !isCurrent()) return;
         const firstMatch = session.projection === undefined && gameId === undefined;
-        milestones.observe(appId, "retroachievements", model, !isNativePs2AchievementPlatform(verified));
         session.projection = verified;
         session.viewer = viewer;
         session.accountRevision = account;
@@ -2609,6 +2620,23 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       ps2Optical: shortcut === undefined && (ps2Optical ?? isPs2OpticalLaunch(appId)),
     };
     runningAchievements.set(appId, session);
+    // Local console listeners already watch save changes. Network providers
+    // retain their own cooldown and in-flight guard, shared with the overlay.
+    if (!shortcut || isNetworkAchievementProvider(shortcut.provider) || shortcut.provider === "gog") {
+      const owner = currentSteamViewer();
+      session.milestoneTimer = setInterval(() => {
+        if (disposed || runningAchievements.get(appId) !== session || !owner
+          || currentSteamViewer() !== owner || !milestoneEnabled()) return;
+        if (session.local) {
+          if (isNetworkAchievementProvider(session.local.provider) || session.local.provider === "gog")
+            refreshRunningLocal(appId, session, true);
+        } else if (session.request?.checkMilestones) {
+          session.request.checkMilestones();
+        } else if (session.request?.gameId && !session.request.loading) {
+          refreshRunningAchievements(appId, session, true);
+        }
+      }, shortcut?.provider === "gog" ? 5000 : 15000);
+    }
     if (libraryQueryVisit?.appId === appId) clearLibraryAchievementQueries();
     installNativeOverlayPinning();
     if (shortcut !== undefined) {
@@ -3559,6 +3587,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       toastLaunchConfig.gameExited();
       const session = runningAchievements.get(appId);
       if (session !== undefined) {
+        clearInterval(session.milestoneTimer);
         runningAchievements.delete(appId);
         clearRunningProjection(appId, session);
         if (session.local !== undefined && activePage?.appId !== appId) return;
@@ -3650,12 +3679,16 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     toastLaunchConfig.dispose();
     for (const entry of emulatorToasts.values()) entry.stop?.();
     emulatorToasts.clear();
-    for (const [appId, session] of runningAchievements) clearRunningProjection(appId, session);
+    for (const [appId, session] of runningAchievements) {
+      clearInterval(session.milestoneTimer);
+      clearRunningProjection(appId, session);
+    }
     runningAchievements.clear();
     gameLifetimeHandle?.unregister();
     suspendTime?.unregister();
     resumeTime?.unregister();
     stopShortcutHome();
+    celebrations.dispose();
     milestones.dispose();
     shortcutTime.dispose();
     stopDeckyRaPresence();

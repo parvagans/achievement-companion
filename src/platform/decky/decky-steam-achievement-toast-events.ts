@@ -145,6 +145,7 @@ export function createSteamAchievementToastListener({
   }
 
   return {
+    isBusy: () => busy || queue.length > 0,
     onUnlock(value: unknown) {
       accountChanged();
       if (disposed || viewer === undefined || (!canShow() && (!onSilent || !milestoneEnabled()))) return;

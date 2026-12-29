@@ -274,7 +274,7 @@ export function DeckyQamGameAchievement({ snapshot, achievementId, onBack }: {
         {...{ focusable: true, scrollOnFocus: false }} preferredFocus onGamepadDirection={moveFromDetail} onCancel={onBack}
         style={{ display: "flex", flexDirection: "column", gap: ".75rem" }}>
         <div data-ac-qam-browse-sheet style={{ display: "grid", gridTemplateColumns: "2.75rem minmax(0,1fr)", gap: ".625rem", alignItems: "start" }}>
-          <DeckyQamBrowseArtwork src={model.artworkUrl} dimmed={!model.isUnlocked} />
+          <DeckyQamBrowseArtwork src={achievement?.fullBadgeImageUrl ?? model.artworkUrl} dimmed={!model.isUnlocked} />
           <div style={{ display: "grid", gap: ".25rem" }}>
             {model.unlockHeading && <strong style={{ fontSize: ".8125rem" }}>{model.unlockHeading}</strong>}
             <p style={{ margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere", color: "var(--ac-provider-ink-soft)" }}>{model.description}</p>

@@ -1,3 +1,4 @@
+import { toolEvent } from "./ac-tool-diagnostics";
 import { DialogButton, DropdownItem } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
 import { acAssignCollection, acCollectionIssue } from "./ac-add-game-collections";
@@ -92,6 +93,7 @@ export function AcAddDisc({ onViewInLibrary }: { onViewInLibrary: (id: number, o
     }
     const added = await createRomShortcut(viewer, preview, system, result, active, separate);
     if (!active()) return;
+    toolEvent("add-disc", added.status);
     if (added.status === "separate") return setSeparate(added.title);
     setPreview(undefined);
     if (!("id" in added)) {
@@ -102,10 +104,11 @@ export function AcAddDisc({ onViewInLibrary }: { onViewInLibrary: (id: number, o
     if (added.status === "duplicate") return setMessage(t("acDiscExists"));
     const saved = await linkNewDisc(added.id, viewer, result.identity).catch(() => false);
     if (!active()) return;
+    toolEvent("add-disc", saved ? "linked" : "link-failed");
     setLinked(saved);
     if (collection.option) {
       try { await acAssignCollection(added.id, collection); }
-      catch { if (active()) setMessage(t("acCollectionFailed")); }
+      catch { toolEvent("add-disc", "collection-failed"); if (active()) setMessage(t("acCollectionFailed")); }
     }
   }
 
@@ -130,8 +133,8 @@ export function AcAddDisc({ onViewInLibrary }: { onViewInLibrary: (id: number, o
         onClick={() => void run(read)}>{t("acAddGameConfirm")}</DialogButton>
       <DialogButton disabled={busy} onClick={() => setPreview(undefined)}>{t("acAddGameCancel")}</DialogButton>
     </> : <>
-      <div>{t("acDiscHelp")}</div>
       {drive && <>
+        <div>{t("acDiscHelp")}</div>
         <DropdownItem label={t("acDiscSystem")} selectedOption={system} onMenuWillOpen={guard} disabled={busy}
           rgOptions={[{ data: "ps2", label: "PlayStation 2" }, { data: "ps3", label: "PlayStation 3" }]}
           onChange={({ data }) => { setSystem(data); setMessage(""); }} />

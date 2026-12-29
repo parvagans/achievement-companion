@@ -191,7 +191,14 @@ test("the Decky notifier queues fresh unlocks and dismisses its active toast on 
         assert.equal(calls.length, 1);
         const [toast] = calls;
         // Replaying the same unlock after changing toast mode should not re-award a milestone.
-        assert.match(renderToStaticMarkup(toast.title), mode === "ac" ? /First trophy/ : /You have earned a trophy/);
+        assert.match(renderToStaticMarkup(toast.title), /You have earned a trophy/);
+        mock.timers.tick(4399);
+        await nextTask();
+        assert.equal(calls.length, 1);
+        mock.timers.tick(1);
+        await nextTask();
+        assert.equal(calls.length, mode === "ac" ? 2 : 1);
+        if (mode === "ac") assert.match(renderToStaticMarkup(calls[1].title), /First trophy/);
         assert.match(renderToStaticMarkup(toast.body), /A Real Trophy/);
         assert.match(renderToStaticMarkup(toast.logo), /data:image/);
         assert.equal(toast.playSound, mode === "steam");

@@ -68,5 +68,9 @@ export function recordMilestone(viewer: string | undefined, event: MilestoneUnlo
   const previous = state.tracked;
   const awards = applyMilestone(state, event);
   if (state.tracked !== previous && !saveMilestoneHistory(viewer, state)) return;
-  return awards.find(award => milestoneEnabled(award.kind));
+  const selected = awards.find(award => milestoneEnabled(award.kind));
+  if (selected?.kind === "first" && milestoneEnabled("streak")) {
+    return awards.find(award => award.kind === "streak") ?? selected;
+  }
+  return selected;
 }

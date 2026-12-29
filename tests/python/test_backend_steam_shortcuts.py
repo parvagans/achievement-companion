@@ -159,6 +159,24 @@ class AddGamePrototypeTests(unittest.TestCase):
       with self.assertRaises(ValueError):
         game.ac_list_add_game_roms("relative", home)
 
+  def test_rom_browser_lists_folders_and_all_games_before_selection(self):
+    game = import_module("backend.ac-add-game")
+    with tempfile.TemporaryDirectory() as directory:
+      home = Path(directory).resolve()
+      folder = home / "n64"
+      (folder / "melon").mkdir(parents=True)
+      (folder / ".hidden").mkdir()
+      (folder / "readme.txt").touch()
+      files = [f"Game{i:02}.z64" for i in range(37)]
+      for name in files:
+        (folder / name).write_bytes(b"fixture")
+      self.assertEqual(game.ac_browse_roms(str(folder), home),
+                       dict(folder=str(folder), files=files, folders=["melon"], parent=str(home)))
+      self.assertEqual(game.ac_browse_roms(str(home), home)["parent"], "/")
+      self.assertIn(str(home), game.ac_browse_roms("/", home)["folders"])
+      with self.assertRaises(ValueError):
+        game.ac_browse_roms(str(home.parent), home)
+
   def test_batch_keeps_playable_discs_and_checks_both_shortcut_directions(self):
     game = import_module("backend.ac-add-game")
     with tempfile.TemporaryDirectory() as directory:

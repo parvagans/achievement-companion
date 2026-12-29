@@ -727,6 +727,18 @@ class BackendRuntimeTests(unittest.TestCase):
       self.assertNotIn("url", rows[1])
 
 
+  def test_tool_events_keep_only_known_outcomes_and_counts(self):
+    with tempfile.TemporaryDirectory() as temp_dir:
+      module = load_main_module(Path(temp_dir))
+      plugin = module.Plugin()
+      with unittest.mock.patch.object(module, "_log") as log:
+        for operation in ("add-rom", "add-disc", "emulator-updates", "milestone"):
+          self.assertTrue(asyncio.run(plugin.ac_tool_event(dict(operation=operation, outcome="failed",
+              path="private", token="private", total="private", count=2))))
+          log.assert_called_with("info", "ac-" + operation, outcome="failed", count=2)
+        self.assertFalse(asyncio.run(plugin.ac_tool_event(dict(operation="add-rom", outcome="private"))))
+        self.assertEqual(log.call_count, 4)
+
   def test_backend_diagnostic_event_redacts_secret_like_fields_and_urls(self) -> None:
     with tempfile.TemporaryDirectory() as temp_dir:
       original_logger = FAKE_DECKY.logger

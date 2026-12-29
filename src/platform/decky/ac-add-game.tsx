@@ -1,11 +1,11 @@
+import { toolEvent } from "./ac-tool-diagnostics";
 import { AcAddDisc } from "./ac-add-disc";
 import { acAssignCollection, acCollectionIssue } from "./ac-add-game-collections";
 import { AcCollectionFields } from "./ac-add-game-fields";
-import { AcAddGameBatch } from "./ac-add-game-batch";
+import { AcAddGameBatch, type RomFolder } from "./ac-add-game-batch";
 import { checkRomMatch, collectionName, createRomShortcut, prepareRom, type Core, type Preview,
   type RaCheck, type Ready, type SystemChoice } from "./ac-add-game-shortcuts";
 import { acResumeLibraryFocus } from "./ac-add-game-focus";
-import { pickDeckyRomFolder, pickDeckySingleFile } from "./decky-toast-audio-picker";
 import { DialogButton, DropdownItem, Focusable, Navigation } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
 import { callDeckyBackendMethod } from "./decky-backend-bridge";
@@ -50,7 +50,6 @@ function RomMatch({ check, busy, browse, button }: {
     </> : browse}
   </>;
 }
-let lastFolder: string | undefined;
 
 export function AcAddGameSetting({ disc = false }: { disc?: boolean } = {}) {
   const Content = disc ? AcAddDisc : AddGame;
@@ -60,11 +59,12 @@ export function AcAddGameSetting({ disc = false }: { disc?: boolean } = {}) {
     elementRef={element => { opener.current = element; }}
     onSelect={() => {
       let destination: { route: string; owner: Window | null } | undefined;
+      const back = { current: () => false };
       openDeckyStandardModal({
-        title: label, closeLabel: t("close"), viewportSafe: true, fitSteamContent: true,
-        preserveCompactSession: true,
+        title: t("acExperimentalTitle", { name: label }), closeLabel: t("close"), viewportSafe: true, fitSteamContent: true,
+        preserveCompactSession: true, onBack: () => back.current(),
         renderContent: close => <DeckyModalScroll kind="plugin-settings">
-          <Content onViewInLibrary={(id, owner) => {
+          <Content back={back} onViewInLibrary={(id, owner) => {
             destination = { route: DECKY_GAME_PAGE_ACHIEVEMENT_LIBRARY_ROUTE_PREFIX + id, owner };
             close();
           }} />
@@ -83,10 +83,11 @@ export function AcAddGameSetting({ disc = false }: { disc?: boolean } = {}) {
     }} />;
 }
 
-function AddGame({ onViewInLibrary }: { onViewInLibrary: (id: number, owner: Window | null) => void }) {
+function AddGame({ onViewInLibrary, back }: { back: { current: () => boolean }; onViewInLibrary: (id: number, owner: Window | null) => void }) {
   const guard = useDeckyCompactDropdownPopupGuard();
-  const [batch, setBatch] = useState<{ folder: string; files: string[] }>();
-  const bulkButton = useRef<HTMLDivElement>(null);
+  const lastFolder = useRef<string | undefined>(undefined);
+  const [batch, setBatch] = useState<RomFolder>();
+  const browseRef = useRef<HTMLDivElement>(null);
   const [coreId, setCoreId] = useState<Core["id"]>();
   const viewer = useRef(readDeckySteamShortcutViewer()).current;
   const alive = useRef(false);
@@ -118,7 +119,7 @@ function AddGame({ onViewInLibrary }: { onViewInLibrary: (id: number, owner: Win
     if (hashButton.current) return requestDeckySteamGamepadFocusAfterMount(hashButton.current);
     if (appId !== undefined) return requestDeckySteamGamepadFocusAfterMount(libraryButton.current);
     if (preview !== undefined) return requestDeckySteamGamepadFocusAfterMount(previewButton.current);
-    return undefined;
+    return requestDeckySteamGamepadFocusAfterMount(browseRef.current);
   }, [appId, choice, preview, busy, separate]);
 
   async function run(task: () => Promise<void>) {
@@ -126,7 +127,7 @@ function AddGame({ onViewInLibrary }: { onViewInLibrary: (id: number, owner: Win
     busyRef.current = true;
     setBusy(true);
     setMessage(undefined);
-    try { await task(); } catch { if (alive.current) setMessage(t("acAddGameFailed")); }
+    try { await task(); } catch { toolEvent("add-rom", "failed"); if (alive.current) setMessage(t("acAddGameFailed")); }
     finally {
       busyRef.current = false;
       if (alive.current) setBusy(false);
@@ -139,6 +140,7 @@ function AddGame({ onViewInLibrary }: { onViewInLibrary: (id: number, owner: Win
       const title = await acAssignCollection(id, collection);
       if (alive.current && viewer === readDeckySteamShortcutViewer()) setAssigned(title);
     } catch {
+      toolEvent("add-rom", "collection-failed");
       if (alive.current) setMessage(t("acCollectionFailed"));
     }
   }
@@ -146,6 +148,7 @@ function AddGame({ onViewInLibrary }: { onViewInLibrary: (id: number, owner: Win
   async function checkRom(plan: { systemName: string; hash?: string }) {
     const { check, title } = await checkRomMatch(plan);
     if (alive.current && viewer === readDeckySteamShortcutViewer()) {
+      toolEvent("add-rom", check.match);
       setRaCheck(check);
     }
     return title;
@@ -181,31 +184,28 @@ function AddGame({ onViewInLibrary }: { onViewInLibrary: (id: number, owner: Win
     return undefined;
   }
 
-  async function pick(multiple = false) {
+  async function pick() {
     await run(async () => {
-      const start = lastFolder ?? await callDeckyBackendMethod<string>("ac_add_game_start").catch(() => "/home");
-      if (!alive.current) return;
-      if (multiple) {
-        const folder = await pickDeckyRomFolder(start);
-        if (!folder || !alive.current) return;
-        const files = await callDeckyBackendMethod<string[] | null>("ac_list_add_game_roms", folder);
-        if (!alive.current || viewer !== readDeckySteamShortcutViewer()) return;
-        lastFolder = folder;
-        if (!files?.length) return setMessage(t(files ? "acBatchEmpty" : "acAddGameFailed"));
-        setBatch({ folder, files });
-        return;
-      }
-      const extensions = await callDeckyBackendMethod<string[]>("ac_add_game_extensions");
-      if (!alive.current) return;
-      const path = await pickDeckySingleFile(start, extensions);
-      if (!path || !alive.current) return;
+      const start = lastFolder.current ?? await callDeckyBackendMethod<string>("ac_add_game_start").catch(() => "/");
+      const browse = (path: string) => callDeckyBackendMethod<RomFolder | null>("ac_browse_roms", path);
+      const listing = await browse(start).catch(() => null) ?? await browse("/");
+      if (!alive.current || viewer !== readDeckySteamShortcutViewer()) return;
+      if (!listing) return setMessage(t("acAddGameFailed"));
+      lastFolder.current = listing.folder;
+      setBatch(listing);
+    });
+  }
+
+  async function reviewSingle(path: string) {
+    await run(async () => {
+      setBatch(undefined);
       setChoice(undefined);
       setPreview(undefined);
       setAppId(undefined);
       setAssigned(undefined);
       setRaCheck(undefined);
       setCollection({ option: "", name: "" });
-      lastFolder = path.slice(0, path.lastIndexOf("/")) || "/home";
+      lastFolder.current = path.slice(0, path.lastIndexOf("/")) || "/home";
       await identify(path);
     });
   }
@@ -230,6 +230,7 @@ function AddGame({ onViewInLibrary }: { onViewInLibrary: (id: number, owner: Win
       const result = await createRomShortcut(viewer, preview, coreId, plan,
         () => alive.current && viewer === readDeckySteamShortcutViewer(), separate);
       if (!alive.current || viewer !== readDeckySteamShortcutViewer()) return;
+      toolEvent("add-rom", result.status);
       if (result.status === "separate") return setSeparate(result.title);
       if (result.status === "unconfirmed") return setMessage(t("acAddGameUnconfirmed"));
       if (result.status === "cancelled") return;
@@ -244,9 +245,10 @@ function AddGame({ onViewInLibrary }: { onViewInLibrary: (id: number, owner: Win
     });
   }
 
-  if (batch && viewer) return <AcAddGameBatch {...batch} viewer={viewer} onBack={() => {
+  if (batch && viewer) return <AcAddGameBatch listing={batch} onSingle={reviewSingle} backRef={back} viewer={viewer}
+    onFolder={next => { lastFolder.current = next.folder === "/" ? undefined : next.folder; setBatch(next); }} onBack={() => {
     setBatch(undefined);
-    requestAnimationFrame(() => requestDeckySteamGamepadFocusAfterMount(bulkButton.current));
+    requestAnimationFrame(() => requestDeckySteamGamepadFocusAfterMount(browseRef.current));
   }} />;
 
   if (separate) return <div data-ac-add-game="" style={{ display: "grid", gap: 10, padding: "4px 2px" }}>
@@ -255,7 +257,7 @@ function AddGame({ onViewInLibrary }: { onViewInLibrary: (id: number, owner: Win
     <DialogButton disabled={busy} onClick={() => void add()}>{t("acAddGameSeparate")}</DialogButton>
   </div>;
 
-  const browseButton = <DialogButton disabled={busy || !viewer} onClick={() => void pick()}>
+  const browseButton = <DialogButton ref={browseRef} disabled={busy || !viewer} onClick={() => void pick()}>
     {t(busy ? "acAddGameBusy" : "acAddGameBrowse")}
   </DialogButton>;
 
@@ -276,8 +278,6 @@ function AddGame({ onViewInLibrary }: { onViewInLibrary: (id: number, owner: Win
     {raCheck && (preview || appId !== undefined)
       ? <RomMatch key={raCheck.hash} check={raCheck} busy={busy} button={hashButton} browse={browseButton} />
       : browseButton}
-    {!choice && !preview && appId === undefined && <DialogButton ref={bulkButton}
-      disabled={busy || !viewer} onClick={() => void pick(true)}>{t("acBatchBrowse")}</DialogButton>}
     {preview && preview.prepared.cores.length > 1 && <DropdownItem
       label={t("acAddGameCore")} menuLabel={t("acAddGameCore")} layout="inline" childrenContainerWidth="max"
       selectedOption={coreId} onMenuWillOpen={guard} disabled={busy}

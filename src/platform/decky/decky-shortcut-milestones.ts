@@ -1,3 +1,4 @@
+import { toolEvent } from "./ac-tool-diagnostics";
 import { steamMilestoneArt } from "./decky-steam-game-milestones";
 import type { NativeSteamAchievements } from "./decky-native-steam-achievement-types";
 import { recordMilestone, type MilestoneUnlock, type Milestone } from "./decky-milestones";
@@ -8,7 +9,8 @@ type Notice = MilestoneUnlock & { milestone: Milestone; total: number; art: stri
 // Only count dated unlocks from a launch observed by this plugin instance.
 // Provider caches can reach Steam after the game exits, or before the overlay opens.
 export function shortcutMilestones(viewer: () => string | undefined, game: (id: number) => string,
-  present: (notice: Notice, current: () => boolean) => void, now = Date.now, record = recordMilestone) {
+  present: (notice: Notice, current: () => boolean) => void, now = Date.now, record = recordMilestone,
+  onUnlock?: () => void) {
   const sessions = new Map<number, Session>();
   const grace = 10 * 60_000;
   return {
@@ -34,13 +36,19 @@ export function shortcutMilestones(viewer: () => string | undefined, game: (id: 
         const key = provider + ":" + id;
         if (session.seen.has(key)) continue;
         session.seen.add(key);
+        if (allowToast) onUnlock?.();
         const event = {
           provider, appId, id, title: row.strName, art: steamMilestoneArt(row.strImage), game: game(appId), at: row.rtUnlocked * 1000, rate: row.flAchieved,
           first: model.nAchieved === 1 || (row === dated[0] && dated.length === model.nAchieved),
           completed: model.nTotal === model.nAchieved && earned.length === model.nTotal && row === dated.at(-1),
         };
         const milestone = record(session.viewer, event);
-        if (milestone && allowToast && time - event.at <= 90_000) {
+        if (!milestone) continue;
+        const age = time - event.at;
+        const stale = age > (milestone.kind === "streak" ? grace : 90_000);
+        toolEvent("milestone", !allowToast ? "muted" : stale ? "stale" : "detected",
+          { delaySeconds: Math.max(0, Math.floor(age / 1000)) });
+        if (allowToast && !stale && (notice?.milestone.kind !== "streak" || milestone.completed)) {
           notice = { ...event, milestone, total: model.nTotal, art: row.strImage };
         }
       }

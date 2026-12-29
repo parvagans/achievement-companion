@@ -1,4 +1,5 @@
-import { DialogButton, Focusable, ScrollPanel, type GamepadEvent } from "@decky/ui";
+import { playDeckySteamNavigationSound } from "./decky-steam-navigation-sound";
+import { DialogButton, Focusable, GamepadButton, ScrollPanel, type GamepadEvent } from "@decky/ui";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type MutableRefObject, type ReactNode } from "react";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 import { findDeckyScrollContainerAncestor } from "./decky-scroll-viewport";
@@ -40,6 +41,23 @@ export function DeckyModalTabs<T extends string>({ label, tabs, active, onSelect
   </Focusable>;
   return actions === undefined ? tabList : <Focusable flow-children="left-right" noFocusRing tabIndex={-1}
     style={{ ...tabsStyle, flex: "none", marginBottom: "0.5rem" }}>{tabList}{actions}</Focusable>;
+}
+
+export function scrollDetailRegion(event: GamepadEvent, region: HTMLElement | null): boolean {
+  if (region === null) return false;
+  const maxScroll = region.scrollHeight - region.clientHeight;
+  const direction = event.detail.button;
+  const nextScroll = direction === GamepadButton.DIR_DOWN && region.scrollTop < maxScroll - 1
+    ? Math.min(maxScroll, region.scrollTop + 42)
+    : direction === GamepadButton.DIR_UP && region.scrollTop > 1
+      ? Math.max(0, region.scrollTop - 42)
+      : undefined;
+  if (nextScroll === undefined) return false;
+  region.scrollTop = nextScroll;
+  event.preventDefault();
+  event.stopPropagation();
+  if (!event.detail.is_repeat) playDeckySteamNavigationSound(region.ownerDocument);
+  return true;
 }
 
 export function getDeckyModalScrollCue({ clientHeight, scrollHeight, scrollTop }: {

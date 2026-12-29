@@ -1,3 +1,5 @@
+import { toolEvent } from "./ac-tool-diagnostics";
+import { callDeckyBackendMethod } from "./decky-backend-bridge";
 import { DialogButton, DropdownItem, Focusable } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
 import { acAssignCollection, acCollectionIssue, type AcCollectionChoice } from "./ac-add-game-collections";
@@ -10,10 +12,14 @@ import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
 import { DeckyTextField } from "./decky-text-field";
 import { nativeSteamText as t } from "./native-localization";
 
-const pageSize = 12;
 const pair = { display: "grid", gap: 10, gridTemplateColumns: "repeat(2, minmax(0, 1fr))" };
 const stack = { display: "grid", gap: 8, minWidth: 0 };
-type Props = { folder: string; files: string[]; viewer: string; onBack: () => void };
+export type RomFolder = { folder: string; files: string[]; folders: string[]; parent: string | null };
+type Props = {
+  onSingle: (path: string) => Promise<void>;
+  listing: RomFolder; viewer: string; onBack: () => void; onFolder: (next: RomFolder) => void;
+  backRef: { current: () => boolean };
+};
 type Stage = "select" | "review" | "done";
 type ReadyEntry = Extract<BatchEntry, { state: "ready" }>;
 
@@ -55,10 +61,11 @@ function ReviewRow({ item, update }: { item: BatchEntry; update: (entry: BatchEn
   </div>;
 }
 
-export function AcAddGameBatch({ folder, files, viewer, onBack }: Props) {
+export function AcAddGameBatch({ listing, viewer, onBack, onFolder, backRef, onSingle }: Props) {
+  const { folder, files, folders, parent } = listing;
   const [selection, setSelection] = useState(() => new Set<string>());
   const [query, setQuery] = useState("");
-  const [page, setPage] = useState(0);
+  const [loading, setLoading] = useState(false);
   const [focusedFile, setFocusedFile] = useState<string>();
   const [stage, setStage] = useState<Stage>("select");
   const [rows, setRows] = useState<BatchEntry[]>([]);
@@ -74,24 +81,68 @@ export function AcAddGameBatch({ folder, files, viewer, onBack }: Props) {
   const issue = acCollectionIssue(collection);
   const ready = rows.filter((item): item is ReadyEntry => item.state === "ready");
   const added = rows.flatMap(row => row.state === "added" ? [row.id] : []);
-  const filtered = query ? files.filter(name => name.toLowerCase().includes(query.trim().toLowerCase())) : files;
-  const total = stage === "select" ? filtered.length : rows.length;
-  const pages = Math.ceil(total / pageSize);
-  const offset = page * pageSize;
+  const term = query.trim().toLowerCase();
+  const matches = (name: string) => name.toLowerCase().includes(term);
+  const filtered = term ? files.filter(matches) : files;
+  const directories = term ? folders.filter(matches) : folders;
+  const history = useRef<{ folder: string; child: string; query: string; selection: Set<string> }[]>([]);
+  const returnTo = useRef<string>();
+  const top = useRef<HTMLDivElement>(null);
+  const rowFocus = useRef<HTMLDivElement>(null);
   const active = () => alive.current && viewer === readDeckySteamShortcutViewer();
 
   useEffect(() => {
     alive.current = true;
     return () => { alive.current = false; stop.current = true; };
   }, []);
-  useEffect(() => requestDeckySteamGamepadFocusAfterMount(first.current), [stage, page, !!progress]);
+  useEffect(() => {
+    if (loading) return;
+    return requestDeckySteamGamepadFocusAfterMount(rowFocus.current ?? first.current ?? top.current);
+  }, [stage, folder, loading, !!progress]);
+
+  async function navigate(path: string, child?: string) {
+    if (running.current || !active()) return;
+    running.current = true;
+    setLoading(true);
+    setError("");
+    try {
+      const next = await callDeckyBackendMethod<RomFolder | null>("ac_browse_roms", path);
+      if (!active()) return;
+      if (!next) return setError(t("acAddGameFailed"));
+      const previous = child === undefined ? history.current.pop() : undefined;
+      if (child) history.current.push({ folder, child, query, selection });
+      returnTo.current = previous?.child;
+      setQuery(previous?.query ?? "");
+      setSelection(new Set(next.files.filter(file => previous?.selection.has(file))));
+      setRows([]);
+      setCollection({ option: "", name: "" });
+      onFolder(next);
+    } catch {
+      if (active()) setError(t("acAddGameFailed"));
+    } finally {
+      running.current = false;
+      if (alive.current) setLoading(false);
+    }
+  }
+
+  function goBack() {
+    if (running.current) { stop.current = true; return; }
+    if (stage === "review") { setStage("select"); setError(""); return; }
+    const previous = history.current.at(-1);
+    if (stage === "select" && previous) void navigate(previous.folder);
+    else onBack();
+  }
+  useEffect(() => {
+    backRef.current = () => { goBack(); return true; };
+    return () => { backRef.current = () => false; };
+  });
 
   async function execute(task: () => Promise<void>) {
     if (!active() || running.current) return;
     running.current = true;
     stop.current = false;
     setError("");
-    try { await task(); } catch { if (alive.current) setError(t("acAddGameFailed")); }
+    try { await task(); } catch { toolEvent("add-rom", "failed"); if (alive.current) setError(t("acAddGameFailed")); }
     finally {
       running.current = false;
       if (alive.current) setProgress("");
@@ -105,6 +156,7 @@ export function AcAddGameBatch({ folder, files, viewer, onBack }: Props) {
   async function review() {
     const picked = files.filter(file => selection.has(file)).map(file => ({ file }));
     if (!picked.length) return;
+    if (picked.length === 1) return onSingle(folder + "/" + picked[0]!.file);
     const previous = new Map(rows.map(row => [row.file, row]));
     const entries = await runRomBatch(picked, ({ file }) => reviewRom(file, folder, viewer, previous.get(file)),
       () => active() && !stop.current, (index, file) => report(index, picked.length, file));
@@ -114,7 +166,6 @@ export function AcAddGameBatch({ folder, files, viewer, onBack }: Props) {
     const [system] = systems;
     if (system && systems.size === 1) setCollection(c => c.option || c.name ? c : { ...c, name: collectionName(...system) });
     setRows(entries);
-    setPage(0);
     setStage("review");
   }
 
@@ -150,46 +201,54 @@ export function AcAddGameBatch({ folder, files, viewer, onBack }: Props) {
     const byName = new Map(results.map(row => [row.file, row]));
     const final = rows.map(row => byName.get(row.file) ?? (row.state === "ready" || row.state === "choose"
       ? { file: row.file, state: "skipped" as const, reason: t("acBatchSkipped") } : row));
+    toolEvent("add-rom", "batch", { count: final.filter(row => row.state === "added").length, total: final.length });
     setRows(final);
     setStage("done");
-    setPage(0);
     await assign(final.flatMap(row => row.state === "added" ? [row.id] : []));
   }
 
-  const pager = pages > 1 && <Focusable flow-children="row" style={pair}>
-    <DialogButton disabled={!page} onClick={() => setPage(page - 1)}>‹ {page + 1} / {pages}</DialogButton>
-    <DialogButton disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>{page + 1} / {pages} ›</DialogButton>
-  </Focusable>;
   const count = stage === "select" ? selection.size : ready.length;
   const action = <DialogButton ref={stage === "select" && count ? first : undefined} disabled={!count || (stage === "review" && !!issue)}
     onClick={() => void execute(stage === "select" ? review : add)}>
     {t(stage === "select" ? "acBatchReview" : "acAddGameConfirm")} ({count})
   </DialogButton>;
-  const back = <DialogButton ref={!count || stage !== "select" ? first : undefined} onClick={() => {
-    if (running.current) return;
-    if (stage === "review") { setPage(0); setStage("select"); setError(""); }
-    else onBack();
-  }}>{t(stage === "review" ? "acBatchEdit" : "acBatchBack")}</DialogButton>;
+  const back = <DialogButton ref={stage === "select" ? top : first} onClick={goBack}>{t(stage === "review" ? "acBatchEdit" : "acBatchBack")}</DialogButton>;
 
-  return <div data-ac-add-game="" data-ac-rom-batch={stage} style={{ ...stack, overflowWrap: "anywhere", padding: "4px 2px" }}>
-    {progress ? <>
+  return <Focusable flow-children="column" tabIndex={-1} noFocusRing
+    {...(!loading && !progress && stage === "select" ? {
+      onOptionsActionDescription: t("qamGoToTop"),
+      onOptionsButton: () => {
+        requestDeckySteamGamepadFocusAfterMount(top.current);
+        top.current?.parentElement?.previousElementSibling?.scrollIntoView({ block: "nearest" });
+      },
+    } : {})}
+    data-ac-add-game="" data-ac-rom-batch={stage} style={{ ...stack, overflowWrap: "anywhere", padding: "4px 2px" }}>
+    {loading ? <div role="status">{t("acAddGameBusy")}</div> : progress ? <>
       <div role="status">{progress}</div>
       <DialogButton ref={first} onClick={() => { stop.current = true; }}>{t("acBatchStop")}</DialogButton>
     </> : stage === "select" ? <>
-      <strong>{folder} · {t("acBatchSelected", { count, total: files.length })}</strong>
-      <Focusable flow-children="row" style={pair}>{back}{action}</Focusable>
+      <strong>{folder} {files.length > 0 && "· " + t("acBatchSelected", { count, total: files.length })}</strong>
+      <Focusable flow-children="row" style={pair}>{back}{parent && <DialogButton
+        onClick={() => void navigate(history.current.at(-1)?.folder ?? parent)}>↑ {t("acBatchParent")}</DialogButton>}</Focusable>
       <DeckyTextField label={t("acBatchFilter")} value={query} onChange={event => {
+        returnTo.current = undefined;
         setQuery(event.currentTarget.value);
-        setPage(0);
       }} />
-      <Focusable flow-children="row" style={pair}>
+      {!!files.length && <Focusable flow-children="row" style={{ ...pair, gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>
         <DialogButton disabled={!filtered.length} onClick={() => setSelection(previous => new Set([...previous, ...filtered]))}>
           {t("acBatchAll")} ({filtered.length})
         </DialogButton>
         <DialogButton disabled={!count} onClick={() => setSelection(new Set())}>{t("acBatchClear")}</DialogButton>
-      </Focusable>
-      {pager}
-      {filtered.slice(offset, offset + pageSize).map(file => <DialogButton key={file} aria-pressed={selection.has(file)}
+        {action}
+      </Focusable>}
+      {!directories.length && !filtered.length && <div role="status">{t("acBatchEmpty")}</div>}
+      {directories.map(name => <DialogButton key={name}
+        ref={name === (returnTo.current ?? (!filtered.length ? directories[0] : undefined)) ? rowFocus : undefined}
+        style={{ textAlign: "left", whiteSpace: "normal", overflowWrap: "anywhere", height: "auto" }}
+        onClick={() => void navigate(folder === "/" ? name : folder + "/" + name, name)}>
+        <span style={{ float: "right" }}>›</span>{name}
+      </DialogButton>)}
+      {filtered.map(file => <DialogButton key={file} ref={!returnTo.current && file === filtered[0] ? rowFocus : undefined} aria-pressed={selection.has(file)}
         style={{ textAlign: "left", whiteSpace: "normal", overflowWrap: "anywhere", height: "auto" }}
         onClick={() => setSelection(previous => {
           const next = new Set(previous);
@@ -211,13 +270,12 @@ export function AcAddGameBatch({ folder, files, viewer, onBack }: Props) {
         </>}
         {back}
       </>}
-      {pager}
-      {rows.slice(offset, offset + pageSize).map(row => <Focusable key={row.file} tabIndex={0} {...{ focusable: true }} noFocusRing
+      {rows.map(row => <Focusable key={row.file} tabIndex={0} {...{ focusable: true }} noFocusRing
         onGamepadFocus={() => setFocusedFile(row.file)} onGamepadBlur={() => setFocusedFile(undefined)}
         style={{ outline: focusedFile === row.file ? "2px solid currentColor" : undefined, outlineOffset: -2,
         padding: "8px 10px", background: "rgba(255,255,255,0.06)", borderRadius: 4, minWidth: 0,
       }}><ReviewRow item={row} update={update} /></Focusable>)}
     </>}
     {error && <div role="alert">{error}</div>}
-  </div>;
+  </Focusable>;
 }

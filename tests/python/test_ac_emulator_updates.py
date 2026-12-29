@@ -90,6 +90,53 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
     self.assertFalse(response["error"])
     return response["rows"][0]
 
+  async def test_batch_refuses_hidden_duplicate_and_changed_builds(self):
+    row = await self.check()
+    selection = dict(id=row["id"], review=row["review"])
+    for choices in ([], [selection, selection], [dict(selection, review="old")], [None]):
+      result = await self.act("installBatch", choices=choices)
+      self.assertEqual(result["error"], "changed")
+    await self.act("later", row)
+    self.assertEqual((await self.act("installBatch", choices=[selection]))["error"], "changed")
+    self.fetch.assert_not_called()
+
+  async def test_batch_uses_original_review_when_emulator_closes(self):
+    row = await self.check()
+    self.running.return_value = True
+    result = await self.act("installBatch", choices=[dict(id=row["id"], review=row["review"])])
+    self.assertEqual(result["batch"][0]["status"], "waiting")
+    self.fetch.assert_not_called()
+    self.running.return_value = False
+    self.service._start("waiting", self.service._resume_batch)
+    await self.service.job
+    result = self.service.request({})
+    self.assertEqual(result["batch"][0]["status"], "installed")
+    self.assertTrue(result["rows"][0]["restore"])
+    self.assertEqual(self.fetch.call_count, 1)
+    self.assertFalse((await self.act("dismissBatch"))["batch"])
+
+  async def test_batch_cancel_waiting(self):
+    row = await self.check()
+    self.running.return_value = True
+    await self.act("installBatch", choices=[dict(id=row["id"], review=row["review"])])
+    result = await self.act("cancelBatch")
+    self.assertEqual(result["batch"][0]["status"], "cancelled")
+    self.assertFalse(self.service.deferred)
+    self.fetch.assert_not_called()
+
+  async def test_batch_continues_after_failure_and_respects_selection(self):
+    from types import SimpleNamespace
+    keys = ["first", "skip", "last"]
+    self.service.rows = [dict(id=k, name=k, latest="2", build="build") for k in keys]
+    self.service.offers = {k: ("token" + k, "rev", {}) for k in keys}
+    items = {k: SimpleNamespace(blocked=False, revision="rev") for k in keys}
+    choices = [dict(id=k, review="token" + k) for k in ("first", "last")]
+    with patch.object(inv, "discover", return_value=items), patch.object(self.service, "_check"), patch.object(
+        self.service, "_perform", side_effect=[OSError(), None]) as perform:
+      result = await self.act("installBatch", choices=choices)
+      self.assertEqual([call.args[0] for call in perform.call_args_list], ["first", "last"])
+      self.assertEqual([e["status"] for e in result["batch"]], ["failed", "installed"])
+
   async def test_switch_and_restore_after_restart(self):
     row = await self.check()
     self.assertEqual(row["latest"], "0.22.0")
@@ -129,6 +176,9 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
     self.assertTrue(row["notify"])
     result = await self.act("later", row)
     self.assertFalse(result["rows"][0]["notify"])
+    until = result["rows"][0]["hiddenUntil"]
+    with patch.object(service.time, "time", return_value=until):
+      self.assertTrue(self.service.request({})["rows"][0]["notify"])
     await self.act("skip", row)
     self.service = service.EmulatorUpdates(self.home, self.settings)
     self.assertFalse((await self.check())["notify"])
@@ -196,6 +246,33 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
     self.assertIsNone(self.service.queued)
     self.assertEqual(self.service.state["history"][0]["action"], "installed")
 
+  def test_release_notes_use_version_specific_text(self):
+    item = inv.Install("Dolphin", self.home, "flatpak", ref=REF, scope="--user")
+    item.version = "1"
+    folder = self.home / ".local/share/flatpak/appstream/flathub/x86_64/active"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "appstream.xml").write_text(
+      "<component><id>" + REF.split("/")[1] + "</id><releases>"
+      '<release version="2"><description><p>Better controls</p></description></release>'
+      '<release version="1"><description><p>Old changes</p></description></release></releases></component>')
+    self.assertEqual(feeds.flat_notes(item, "2", self.home), "Better controls")
+    self.assertEqual(feeds.flat_notes(item, "1", self.home), "")
+    self.assertEqual(feeds.flat_notes(item, "3", self.home), "")
+    self.assertEqual(feeds.readable_notes("Merge pull request #382 from flathub/2612"), "")
+    item.ref = "app/org.ppsspp.PPSSPP/x86_64/stable"
+    with patch.object(feeds, "fetch", return_value=io.BytesIO(
+        b"What's new in 2.0.2\n----\nFixed crashes\nOld release\n----\nOld changes")):
+      self.assertEqual(feeds.flat_notes(item, "2.0.2", self.home), "Fixed crashes")
+
+  def test_flatpak_missing_runtime_cannot_report_success(self):
+    item = inv.Install("Dolphin", self.home, "flatpak", ref=REF, scope="--user")
+    old, target = "a" * 64, "b" * 64
+    with patch.object(installer, "running", return_value=False), \
+         patch.object(feeds, "flat_commit", side_effect=[old, target]), \
+         patch.object(inv, "flat", side_effect=["flathub", "", "org.kde.Platform/x86_64/6.12", ""]):
+      with self.assertRaises(feeds.Unavailable):
+        installer.change_flatpak(item, old, target)
+
   async def test_flatpak_commit_and_rollback(self):
     self.wrapper.unlink()
     (self.wrappers / "dolphin-emu.sh").write_text('exec flatpak run org.DolphinEmu.dolphin-emu "$@"')
@@ -204,22 +281,60 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
       if command == "remote-ls":
         return "" if current[0].startswith("b") else "org.DolphinEmu.dolphin-emu\tx86_64\tstable\t2"
       if command == "info":
+        if "--show-runtime" in args:
+          return "org.kde.Platform/x86_64/6.12"
+        if args[-1].startswith("runtime/"):
+          self.assertEqual(args[-1], "runtime/org.kde.Platform/x86_64/6.12")
+          return "c" * 64
         return "flathub" if "--show-origin" in args else current[0]
       if command == "remote-info":
         return "b" * 64 if "--show-commit" in args else "Subject: Test"
       self.assertEqual(command, "update")
+      if current[0].startswith("a"):
+        self.assertEqual(self.service.request({})["phase"], "flatInstalling")
       self.assertEqual(args[-1], REF)
-      self.assertIn("--no-deps", args)
+      self.assertNotIn("--no-deps", args)
+      self.assertNotIn("--no-related", args)
       current[0] = args[-2].split("=")[1]
     with patch.object(inv, "flat", side_effect=flat), patch.object(inv, "package_list", return_value=[
         ("--user", REF.split("/")[1], REF, "1", "flathub")]):
       row = await self.check()
+      self.assertEqual(row["notes"], "")
       result = await self.act("install", row)
       self.assertEqual(current, ["b" * 64])
       self.assertTrue(result["rows"][0]["restore"])
       result = await self.act("restore", result["rows"][0])
       self.assertFalse(result["error"])
       self.assertEqual(current, ["a" * 64])
+
+  def test_flatpak_wrapper_requires_one_matching_application(self):
+    entry = inv.Install("Dolphin", self.home, "flatpak", ref=REF)
+    header = '. "$HOME/.config/EmuDeck/backend/functions/all.sh"\nemulatorInit "dolphin"\n'
+    command = '/usr/bin/flatpak run ' + REF.split("/")[1] + ' "${@}"'
+    for text, expected in [(header + command, True), (header + command + '\ncloud_sync_uploadForced', True),
+                           (header + command.replace(REF.split("/")[1], "other.App"), False),
+                           (header + command + '\nexec /other/app', False)]:
+      self.assertEqual(inv.launcher_matches(text, self.home, entry, entry.path), expected)
+
+  def test_reviewed_launcher_requires_unique_binary_and_known_root(self):
+    config = self.home / ".config/EmuDeck/backend"
+    config.mkdir(parents=True)
+    variables = config / "vars.sh"
+    variables.write_text('appFolder="$HOME/Applications"\nemusFolder="$appFolder"', newline='\n')
+    target = self.apps / "pcsx2-Qt.AppImage"
+    target.touch()
+    entry = inv.Install("PCSX2", target, "appimage")
+    body = "fixture"
+    with patch.dict(inv._DYNAMIC_LAUNCHERS, {"PCSX2": ("pcsx2-qt", sha(body.encode()))}):
+      self.assertTrue(inv.launcher_matches(body, self.home, entry, target))
+      self.assertFalse(inv.launcher_matches(body + " changed", self.home, entry, target))
+      alt = self.apps / "other/PCSX2-Qt-nightly.AppImage"
+      alt.parent.mkdir()
+      alt.touch()
+      self.assertFalse(inv.launcher_matches(body, self.home, entry, target))
+      alt.unlink()
+      variables.write_text('appFolder="$HOME/Elsewhere"\nemusFolder="$appFolder"', newline='\n')
+      self.assertFalse(inv.launcher_matches(body, self.home, entry, target))
 
   async def test_changed_wrapper_invalidates_review_and_hides_unverified_counts(self):
     with patch.object(inv, "shortcuts", return_value=[("1", [str(self.wrapper)], self.home)]):

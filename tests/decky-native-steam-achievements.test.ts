@@ -935,8 +935,19 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     const emptyLaunch = { ...consoleProjection, earned: 0,
       achievements: consoleProjection.achievements.map(a => ({ ...a, isUnlocked: false, unlockedAt: undefined })) };
     queuedProjectionLoads.push(emptyLaunch);
+    const realInterval = globalThis.setInterval;
+    let checkInGame;
+    globalThis.setInterval = (callback, ms, ...args) => {
+      if (ms === 15000) checkInGame = callback;
+      return realInterval(callback, ms, ...args);
+    };
     lifetimeListener({ unAppID: shortcutId, bRunning: true });
     await new Promise(resolve => setImmediate(resolve));
+    globalThis.setInterval = realInterval;
+    let resolveRefresh;
+    overlayDetail = new Promise(resolve => { resolveRefresh = resolve; });
+    checkInGame();
+    assert.equal(overlayReads, 1, "a running game checks for unlocks before the first overlay render");
     assert.equal(detailsStore.GetAppDetails(shortcutId).achievements.nTotal, 3);
     assert.equal(detailsStore.GetAppDetails(shortcutId).launchState, "original");
     assert.equal(nativeShortcutDetails.achievements.nTotal, 0, "the host's stored record is never modified");
@@ -945,8 +956,6 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.match(renderOverlayAchievements(shortcutId, steamViewer), /data-ac-native-achievement-hero-anchor="snes"/u);
     assert.match(renderOverlayAchievements(shortcutId, steamViewer), globalStatsLabel);
     assert.equal(detailsStore.GetAppDetails(shortcutId).achievements.nAchieved, 0);
-    let resolveRefresh;
-    overlayDetail = new Promise(resolve => { resolveRefresh = resolve; });
     nativeEvents.dispatchEvent(new Event("focus"));
     nativeEvents.dispatchEvent(new Event("pageshow"));
     assert.equal(overlayReads, 1, "overlapping foreground events share one progress request");

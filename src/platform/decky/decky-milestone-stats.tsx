@@ -1,5 +1,8 @@
+import { loadDeckyXeniaNativeProjection } from "./providers/xenia/native-projection";
+import { loadDeckyRpcs3NativeProjection } from "./providers/rpcs3/native-projection";
+import { loadDeckyShadPs4NativeProjection } from "./providers/shadps4/native-projection";
 import { nextMilestone } from "./ac-completion-progress";
-import { Focusable } from "@decky/ui";
+import { Focusable, GamepadButton, type GamepadEvent } from "@decky/ui";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 import type { DeckyCompactUpNextFocusTargetProps } from "./decky-compact-up-next-card";
@@ -165,11 +168,68 @@ function MilestoneDetail({ row, game }: { row: GameMilestoneEntry; game: boolean
   </div>;
 }
 
+// Resolve local artwork only while viewing history. Never load paths or URLs from a backup.
+function useLocalMilestoneArt(state: MilestoneState, game: boolean) {
+  const [images, setImages] = useState(new Map<object, string>());
+  useLayoutEffect(() => {
+    if (game) return;
+    const viewer = readDeckySteamShortcutViewer();
+    if (!viewer) return;
+    const store = (globalThis as { appStore?: { GetAppOverviewByAppID(id: number): { display_name?: string } | undefined } }).appStore;
+    if (!store) return;
+    let cancelled = false;
+    const load = async () => {
+      const visited = new Set<string>();
+      for (const key of state.seen) {
+        const [provider, id] = key.split(":");
+        if (!id || !provider || !["xenia", "rpcs3", "shadps4"].includes(provider) || visited.has(id)) continue;
+        visited.add(id);
+        const title = store.GetAppOverviewByAppID(Number(id))?.display_name;
+        const missing = state.recent.filter(row => row.provider === provider && !row.art && row.game === title);
+        if (!missing.length) continue;
+        const projection = await (provider === "xenia" ? loadDeckyXeniaNativeProjection(Number(id), viewer)
+          : provider === "rpcs3" ? loadDeckyRpcs3NativeProjection(Number(id), viewer)
+          : loadDeckyShadPs4NativeProjection(Number(id), viewer));
+        if (cancelled || viewer !== readDeckySteamShortcutViewer()) return;
+        if (!projection || typeof projection !== "object" || !("model" in projection)) continue;
+        for (const row of missing) {
+          const match = projection.model.vecHighlight.find(a => a.strName === row.title && a.rtUnlocked * 1000 === row.at);
+          if (match?.strImage) setImages(prev => new Map(prev).set(row, match.strImage));
+        }
+      }
+    };
+    void load().catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [state, game]);
+  return images;
+}
+
 export function MilestoneHistory({ state, game = false }: { state: MilestoneState; game?: boolean }) {
   const first = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => requestDeckySteamGamepadFocusAfterMount(first.current), []);
   const rows = state.recent;
-  return <DeckyModalScroll kind="achievement-details">
+  const localArt = useLocalMilestoneArt(state, game);
+  const viewport = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const summary = first.current;
+    if (!summary || game) return;
+    const move = (native: Event) => {
+      const event = native as GamepadEvent;
+      const pane = viewport.current;
+      if (!pane || event.defaultPrevented) return;
+      const remaining = summary.getBoundingClientRect().bottom - pane.getBoundingClientRect().bottom + 6;
+      if (event.detail.button === GamepadButton.DIR_UP && pane.scrollTop > 1) {
+        pane.scrollTop = Math.max(0, pane.scrollTop - pane.clientHeight * .7);
+      } else if (event.detail.button === GamepadButton.DIR_DOWN && remaining > 1 && pane.scrollTop + pane.clientHeight < pane.scrollHeight - 1) {
+        pane.scrollTop += Math.min(remaining, pane.clientHeight * .7);
+      } else return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    summary.addEventListener("vgp_ondirection", move, true);
+    return () => summary.removeEventListener("vgp_ondirection", move, true);
+  }, [game]);
+  return <DeckyModalScroll kind="achievement-details" viewportRef={viewport}>
     <style>{medalCss + historyCss + `
       [data-ac-mile-row] { border-radius: 10px; margin: 4px; scroll-margin-block: 6px; }
       [data-ac-mile-row]:is(.gpfocus,:focus-visible) { outline: 2px solid #fff; outline-offset: 1px; }
@@ -185,7 +245,7 @@ export function MilestoneHistory({ state, game = false }: { state: MilestoneStat
     {rows.map((row, i) => <Focusable key={i} ref={game && !i ? first : undefined} preferredFocus={game && !i}
       tabIndex={0} role="group" noFocusRing data-ac-mile-row="" {...{ focusable: true }}
       className="ac-milerow" style={{ "--mk": milestoneSymbols[markKind(row)].color, marginBottom: 8 } as CSSProperties}>
-      <Mark kind={markKind(row)} art={row.art} size={64} rate={row.rate} count={row.count} game={game} />
+      <Mark kind={markKind(row)} art={localArt.get(row) ?? row.art} size={64} rate={row.rate} count={row.count} game={game || localArt.has(row)} />
       <MilestoneDetail row={row} game={game} />
     </Focusable>)}
   </DeckyModalScroll>;

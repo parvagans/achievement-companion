@@ -253,8 +253,15 @@ test("Up Next list navigation requests a temporary reveal without resetting brow
   assert.ok((bootstrapSource.match(/requestDeckyCompactAchievementReveal\(/gu) ?? []).length >= 2);
   assert.ok((bootstrapSource.match(/clearDeckyCompactAchievementRevealRequest\(/gu) ?? []).length >= 2);
   assert.doesNotMatch(bootstrapSource, /writeDeckyCompactAchievementPageState/u);
-  assert.match(listSource, /const visibleRows = revealOverrideActive && revealTarget !== undefined \? \[revealTarget\] : sortedRows/u);
+  assert.match(listSource, /const visibleRows = revealOverrideActive && revealTarget !== undefined \? browseRows\.filter\(row => row\.achievementId === revealTarget\.achievementId\) : sortedRows/u);
   assert.match(listSource, /Showing selected achievement/u);
   assert.match(listSource, /if \(revealRequestRef\.current\?\.achievementId === achievementId\) return/u);
   assert.match(listSource, /clearDeckyCompactAchievementRevealRequest\(model\.providerId, model\.gameId, request\.requestId\)/u);
+});
+
+test("Quick Access keeps hidden locked rows concealed until explicitly revealed", () => {
+  assert.match(listSource, /!a.isUnlocked && a.metrics.some/u);
+  assert.match(listSource, /title: t\("hiddenAchievement"\), description: t\("revealHiddenAchievement"\), searchText: ""/u);
+  assert.match(listSource, /browseRows.filter/u);
+  assert.match(listSource, /t\("showHiddenAchievements"\)/u);
 });

@@ -1,4 +1,5 @@
-import { recordMilestone } from "./decky-milestones";
+import { milestoneWindow } from "./ac-milestone-window";
+import { milestoneEnabled, recordMilestone } from "./decky-milestones";
 import { createSteamAchievementToastListener, readSteamAchievementToastStats, type SteamAchievementUnlock,
   type SteamToastAchievement } from "./decky-steam-achievement-toast-events";
 import { readDeckySettings, saveDeckySettings, subscribeDeckySettings } from "./decky-settings";
@@ -138,14 +139,27 @@ export function startDeckySteamAchievementToasts(currentViewer: () => string | u
     provider: "steam", appId: unlock.appId, id: unlock.id, at: unlock.unlockedAt, title: unlock.title,
     game: unlock.game, art: unlock.art, rate: unlock.globalRate, first: !!unlock.firstTotal, completed: !!unlock.total,
   });
+  const celebrations = milestoneWindow(() => listener.isBusy());
+  function observe(unlock: SteamToastAchievement, current: () => boolean) {
+    const milestone = track(unlock, currentViewer());
+    if (!milestone) return celebrations.unlock();
+    const valid = () => current() && milestoneEnabled(milestone.kind);
+    celebrations.unlock(() => {
+      if (!valid()) return;
+      void import("./decky-steam-achievement-toast").then(({ showSteamAchievement }) =>
+        showSteamAchievement({ ...unlock, milestone }, valid)).catch(() => undefined);
+    });
+  }
+  let stopped = false;
   const listener = createSteamAchievementToastListener({
-    onSilent: track,
+    onSilent: (unlock, owner) => observe(unlock, () => !stopped && currentViewer() === owner
+      && readSteamAchievementToastSetting(runtime) === "enabled"),
     currentViewer, canShow, getDetails: unlock => readDetails(runtime, unlock),
     show: async (unlock, isCurrent) => {
       if (!isCurrent()) return undefined;
-      const milestone = track(unlock, currentViewer());
+      observe(unlock, isCurrent);
       const { showSteamAchievement } = await import("./decky-steam-achievement-toast");
-      return showSteamAchievement({ ...unlock, milestone }, isCurrent);
+      return showSteamAchievement(unlock, isCurrent);
     },
   });
   let handle: { unregister?(): void } | undefined;
@@ -157,6 +171,8 @@ export function startDeckySteamAchievementToasts(currentViewer: () => string | u
   const stopSteam = subscribeSteamAchievementToastSetting(listener.settingsChanged, runtime);
   const stopPlugin = subscribeDeckySettings(listener.settingsChanged);
   return () => {
+    stopped = true;
+    celebrations.dispose();
     stopPlugin();
     stopSteam();
     listener.dispose();

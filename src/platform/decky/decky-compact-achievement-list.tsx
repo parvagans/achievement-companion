@@ -618,10 +618,30 @@ export function DeckyCompactAchievementList({
     () => normalizeCompactAchievementSearchText(pageState.searchQuery),
     [pageState.searchQuery],
   );
+  const hidden = useMemo(() => new Set(qamSnapshot?.achievements
+    .filter(a => !a.isUnlocked && a.metrics.some(metric => metric.key === "hidden" && metric.value === "Yes"))
+    .map(a => a.achievementId)), [qamSnapshot]);
+  const [disclosure, setDisclosure] = useState<{ game: string; all: boolean; ids: Set<string> }>();
+  const gameKey = model.providerId + ":" + model.gameId;
+  const revealed = disclosure?.game === gameKey ? disclosure : undefined;
+  const concealed = useMemo(() => new Set([...hidden].filter(id => !revealed?.all && !revealed?.ids.has(id))),
+    [hidden, revealed]);
+  const browseRows = useMemo<typeof model.rows>(() => {
+    if (!qamSnapshot) return model.rows;
+    const icons = new Map(qamSnapshot.achievements.map(a => [a.achievementId, a.fullBadgeImageUrl]));
+    return model.rows.map(row => {
+      if (concealed.has(row.achievementId)) {
+        const { iconUrl: _icon, ...rest } = row;
+        return { ...rest, title: t("hiddenAchievement"), description: t("revealHiddenAchievement"), searchText: "" };
+      }
+      const iconUrl = icons.get(row.achievementId);
+      return iconUrl ? { ...row, iconUrl } : row;
+    });
+  }, [model.rows, qamSnapshot, concealed]);
   const modeScopedRows = useMemo(
-    () => model.rows.filter((row) =>
+    () => browseRows.filter((row) =>
       !model.supportsModeFilter || matchesCompactAchievementModeFilter(row, pageState.modeFilter)),
-    [model.rows, model.supportsModeFilter, pageState.modeFilter],
+    [browseRows, model.supportsModeFilter, pageState.modeFilter],
   );
   const counts = useMemo(() => getCompactAchievementFilterCounts(modeScopedRows), [modeScopedRows]);
   const filteredRows = useMemo(
@@ -641,7 +661,7 @@ export function DeckyCompactAchievementList({
     () => sortCompactAchievementRows(filteredRows, activeSort, pageState.modeFilter),
     [activeSort, filteredRows, pageState.modeFilter],
   );
-  const visibleRows = revealOverrideActive && revealTarget !== undefined ? [revealTarget] : sortedRows;
+  const visibleRows = revealOverrideActive && revealTarget !== undefined ? browseRows.filter(row => row.achievementId === revealTarget.achievementId) : sortedRows;
   const requestedAchievementId = revealRequestRef.current?.achievementId ?? pageState.focusedAchievementId;
   const requestedRowCount = useMemo(() => qam && requestedAchievementId !== undefined
     ? visibleRows.findIndex(row => row.achievementId === requestedAchievementId) + 1
@@ -839,6 +859,11 @@ export function DeckyCompactAchievementList({
       {!embedded && !qam ? <div aria-label={`Game: ${model.gameTitle}`} title={model.gameTitle} style={getGameTitleStyle(isSteam)}>{model.gameTitle}</div> : null}
 
       {qam && tool === "sort" ? <div ref={toolFocusRef} data-ac-qam-browse-sheet aria-label={t("qamGamesSort")}>
+        {hidden.size > 0 && <DeckyQamBrowseButton role="switch" aria-checked={!!revealed?.all}
+          primary={!!revealed?.all} onSelect={() => {
+            setDisclosure({ game: gameKey, all: !revealed?.all, ids: new Set() });
+            handleBack();
+          }}>{t("showHiddenAchievements")}<span aria-hidden="true" style={{ flex: "0 0 2rem", padding: ".125rem", background: revealed?.all ? "#1986cf" : "#495565", borderRadius: "1rem" }}><span style={{ display: "block", width: "1rem", height: "1rem", marginLeft: revealed?.all ? "auto" : 0, borderRadius: "50%", background: "white" }} /></span></DeckyQamBrowseButton>}
         {supportedSorts.filter(sort => qamSortLabels[sort] !== undefined).map(sort => <DeckyQamBrowseButton key={sort}
           role="radio" aria-checked={activeSort === sort} onSelect={() => {
             commitPageState(current => ({
@@ -1017,7 +1042,7 @@ export function DeckyCompactAchievementList({
               onTogglePin={(() => {
                 const achievement = achievementsById.get(row.achievementId);
                 const mode = settings.retroAchievementsAchievementMode;
-                return !qam || !preferences.canPin || achievement === undefined || isAchievementCompleteForPin(achievement, mode)
+                return concealed.has(row.achievementId) || !qam || !preferences.canPin || achievement === undefined || isAchievementCompleteForPin(achievement, mode)
                   ? undefined : () => { void preferences.togglePinnedAchievement(row.achievementId, mode); };
               })()}
               onBack={handleBack}
@@ -1027,6 +1052,10 @@ export function DeckyCompactAchievementList({
               }}
               onBlurRow={clearPreview}
               onOpen={(target) => {
+                if (concealed.has(row.achievementId)) {
+                  setDisclosure({ game: gameKey, all: false, ids: new Set(revealed?.ids).add(row.achievementId) });
+                  return;
+                }
                 restoreAchievementIdRef.current = row.achievementId;
                 if (revealRequestRef.current?.achievementId !== row.achievementId) {
                   dismissRevealRequest();

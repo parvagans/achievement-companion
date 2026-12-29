@@ -75,7 +75,7 @@ test("achievement details use the shared native modal shell", async () => {
 
 test("achievement description scroll hands directional input back at its edges", async () => {
   let sounds = 0;
-  const { scrollDetailRegion } = await components("decky-achievement-detail-modal.tsx", ["scrollDetailRegion"], {
+  const { scrollDetailRegion } = await components("decky-modal-scroll.tsx", ["scrollDetailRegion"], {
     GamepadButton: { DIR_UP: 9, DIR_DOWN: 10 },
     playDeckySteamNavigationSound: () => { sounds++; },
   });
@@ -94,4 +94,27 @@ test("achievement description scroll hands directional input back at its edges",
   assert.equal(press(9), false);
   assert.equal(consumed, 4);
   assert.equal(sounds, 4);
+});
+
+test("emulator notes scroll from the native dialog footer and release the listener on close", async () => {
+  const viewport = {};
+  const dialog = new EventTarget();
+  const refs = [viewport, { closest: () => dialog }];
+  let cleanup!: () => void;
+  let scrolled = 0;
+  const { ReleaseNotes } = await components("ac-emulator-updates.tsx", ["ReleaseNotes"], {
+    createElement, DeckyModalScroll: "scroll-panel",
+    useRef: () => ({ current: refs.shift() }),
+    useLayoutEffect: (run: () => () => void) => { cleanup = run(); },
+    scrollDetailRegion: (_event: unknown, target: unknown) => { assert.equal(target, viewport); scrolled++; },
+  });
+  const text = "Long line ".repeat(80) + "\n\nNext section";
+  const panel = ReleaseNotes({ text });
+  assert.equal(panel.props.viewportRef.current, viewport);
+  assert.equal(panel.props.children.props.children, text);
+  dialog.dispatchEvent(new Event("vgp_ondirection"));
+  assert.equal(scrolled, 1);
+  cleanup();
+  dialog.dispatchEvent(new Event("vgp_ondirection"));
+  assert.equal(scrolled, 1);
 });
