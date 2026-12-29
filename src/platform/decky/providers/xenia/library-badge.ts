@@ -1,3 +1,4 @@
+import { almostBadge } from "../../decky-game-page-achievement-badge-presentation";
 import { createEmulatorSetupNotice } from "../ac-emulator-setup-notice";
 import { nativeSteamText as t, readNativeSteamLocale } from "../../native-localization";
 import { Navigation } from "@decky/ui";
@@ -37,12 +38,14 @@ export function resolveDeckyXeniaLibraryBadgePresentation(
   if (!Number.isSafeInteger(nTotal) || nTotal <= 0
     || !Number.isSafeInteger(nAchieved) || nAchieved < 0 || nAchieved > nTotal) return undefined;
   const completed = nAchieved === nTotal;
-  const status = t(completed ? "achievementsEarned" : "inProgress");
+  const left = almostBadge(nAchieved, nTotal);
+  const status = left?.text ?? t(completed ? "achievementsEarned" : "inProgress");
   return {
     ariaLabel: t("xeniaAchievements", { title: projection.title, earned: nAchieved, total: nTotal, status }),
     provider: "xenia",
     variant: completed ? "perfected" : "in-progress",
-    statusLabel: t(completed ? "badgeComplete" : "badgeProgress"),
+    ...(left && { almost: true }),
+    statusLabel: left?.label ?? t(completed ? "badgeComplete" : "badgeProgress"),
     countLabel: `${nAchieved} / ${nTotal}`,
     progress: nAchieved / nTotal,
   };

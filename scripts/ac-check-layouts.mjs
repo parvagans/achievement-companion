@@ -30,6 +30,6 @@ check("browser-only settings and store tests", [
   "tests/decky-appearance-settings.test.ts", "tests/decky-public-store-text.test.ts",
 ]);
 for (const name of [
-  "modal-close-layout", "pinned-card-layout", "qam-enhancements-layout", "qam-header-layout",
+  "modal-close-layout", "pinned-card-layout", "qam-enhancements-layout", "qam-header-layout", "ac-progress-layout",
   "native-console-achievement-focus", "native-playstation-hero",
 ]) check(name, ["scripts/check-" + name + ".mts"]);

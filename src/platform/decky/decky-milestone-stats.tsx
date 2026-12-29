@@ -1,3 +1,4 @@
+import { nextMilestone } from "./ac-completion-progress";
 import { Focusable } from "@decky/ui";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
@@ -8,7 +9,7 @@ import { milestoneEnabled, currentStreak, milestoneRevision, milestoneWeek, read
   type MilestoneState } from "./decky-milestones";
 import { markKind, milestoneSymbols, milestoneTitle, type MarkKind } from "./decky-milestone-labels";
 import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
-import { nativeSteamText as t, nativeSteamTrophyGrade, readNativeSteamLocale } from "./native-localization";
+import { nativeSteamText as t, nativeSteamPlural, nativeSteamTrophyGrade, readNativeSteamLocale } from "./native-localization";
 import { openDeckyStandardModal } from "./decky-standard-modal";
 import { DeckyModalScroll } from "./decky-modal-scroll";
 import { historyCss, medalCss } from "./ac-milestone-styles";
@@ -68,6 +69,12 @@ export function MilestoneCard({ state }: { state: MilestoneState }) {
   const done = state.week === week;
   const count = state.weekly?.week === week ? state.weekly.unlocks : 0;
   const locale = readNativeSteamLocale();
+  const need = 5 - Math.min(count, 5);
+  const form = nativeSteamPlural(need, locale);
+  const nudge = run > 0
+    ? form === "one" ? "mileKeepOne" : form === "few" ? "mileKeepFew" : "mileKeepMany"
+    : form === "one" ? "mileStartOne" : form === "few" ? "mileStartFew" : "mileStartMany";
+  const { goal, share, remaining } = nextMilestone(state.tracked);
   const weekStart = now.getDate() - (now.getDay() + 6) % 7;
   const offset = Math.min(3, Math.max(0, run - Number(done)));
   // All supported translations separate the number with a middle dot.
@@ -95,13 +102,19 @@ export function MilestoneCard({ state }: { state: MilestoneState }) {
     </ol>
     <div className="ac-mile__goal">
       {!done && <>
-        <strong className="ac-mile__count">{t("mileProgress", { count: Math.min(count, 5) })}</strong>
+        <strong className="ac-mile__count">{need > 0 ? t(nudge, { count: need }) : t("mileProgress", { count: 5 })}</strong>
+        {need > 0 && <span>{t("mileProgress", { count })}</span>}
         <div className="ac-mile__slots" aria-hidden="true">{[0, 1, 2, 3, 4].map(i =>
           <span key={i} data-filled={i < count ? "" : undefined}>
             {i < count && <MilestoneSymbol kind="streak" size={19} color="#1d1b3c" />}
           </span>)}</div>
       </>}
       <span>{t(done ? "mileDone" : "mileGoal")}</span>
+    </div>
+    <div className="ac-mile__next">
+      <strong><MilestoneSymbol kind="personal" size={20} color="#ffab91" />{t("mileNext")}</strong>
+      <span>{t(remaining === 1 ? "mileNextLast" : "mileNextValue", { goal, count: remaining })}</span>
+      <div aria-hidden="true"><div style={{ width: String(share * 100) + "%" }} /></div>
     </div>
     <dl className="ac-mile__foot">
       <div><dt>{label("mileBest")}</dt><dd>{state.record.toLocaleString(locale)}</dd></div>
@@ -194,9 +207,9 @@ export function DeckyMilestoneStats({ targetProps, onCancel }: {
   if (!milestoneEnabled()) return null;
   const state = readMilestones(readDeckySteamShortcutViewer());
   const focus = (element: HTMLElement) => {
-    // When returning from the summaries, bring the weekly progress back into view with its button.
-    element.parentElement?.scrollIntoView({ block: "center", inline: "nearest" });
     targetProps.onFocused(element);
+    // Home exposes the top of the card. Keep its bottom and the history action together.
+    element.parentElement?.scrollIntoView({ block: "end", inline: "nearest" });
   };
   const open = (element: HTMLElement) => {
     targetProps.onActivated(element);
@@ -206,7 +219,7 @@ export function DeckyMilestoneStats({ targetProps, onCancel }: {
     <style>{`
       [data-ac-mile-open] {
         display: flex; justify-content: space-between; align-items: center; cursor: pointer;
-        margin-top: 6px; padding: 9px 12px; min-height: 40px; box-sizing: border-box;
+        margin-top: 6px; padding: 9px 12px; min-height: 44px; box-sizing: border-box;
         border-radius: 10px; font-size: 14px; font-weight: 650; color: #fff; background: #493375;
       }
       [data-ac-mile-open]:is(.gpfocus,:focus-visible) { color: #162631; background: white; }

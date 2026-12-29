@@ -78,7 +78,7 @@ function ThemedCompactProfileHeader({
   const blur = (): void => { generation.current += 1; setFocused(false); };
   const initials = identity.displayName.trim().split(/\s+/u).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("") || "AC";
   const heading = currentGame ? "Current Game" : "Continue Playing";
-  const actionSize = homeTitle === undefined ? 38 : 44;
+  const actionSize = 44;
   const actionsWidth = 2 * actionSize + 4;
   return <div data-ac-compact-profile-header style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", alignItems: "center", gap: 8, minWidth: 0, width: "100%" }}>
     {homeTitle !== undefined ? <div data-ac-qam-home-heading>
@@ -86,11 +86,11 @@ function ThemedCompactProfileHeader({
       <h2>{homeTitle}</h2>
     </div> : <div data-ac-compact-game-heading style={{ minWidth: 0, overflowWrap: "anywhere", color: quietSection ? theme.color.textSecondary : theme.color.accent,
       fontSize: theme.type.compact.heading, fontWeight: quietSection ? theme.type.weight.strong : 850,
-      letterSpacing: quietSection ? undefined : "0.055em", whiteSpace: quietSection ? undefined : "nowrap", lineHeight: 1.2 }}>
+      letterSpacing: quietSection ? undefined : "0.01em", whiteSpace: "normal", lineHeight: 1.2 }}>
       {currentGame ? <DeckyRetroAchievementsActiveGameDot /> : null}{quietSection ? heading : heading.toUpperCase()}
     </div>}
     <Focusable flow-children="left-right" noFocusRing tabIndex={-1} style={{ display: "flex", gap: 4, width: actionsWidth, minWidth: actionsWidth, maxWidth: actionsWidth }}>
-    <PinnedShortcut targetProps={pinnedTargetProps} onOpen={onOpenPinned} onCancel={onCancel} quietSection={quietSection} actionSize={actionSize} />
+    <PinnedShortcut targetProps={pinnedTargetProps} onOpen={onOpenPinned} onCancel={onCancel} quietSection={quietSection} home={homeTitle !== undefined} actionSize={actionSize} />
     <Focusable noFocusRing role="button" tabIndex={0} aria-label={`Open ${providerName} stats for ${identity.displayName}`} onOKActionDescription="Open Stats"
       data-ac-qam-home-control={homeTitle !== undefined ? "true" : undefined}
       preferredFocus={targetProps.preferredFocus} ref={(node) => { ref.current = node; targetProps.elementRef?.(node); }}
@@ -114,21 +114,21 @@ function ThemedCompactProfileHeader({
   </div>;
 }
 
-function PinnedShortcut({ targetProps, onOpen, onCancel, quietSection, actionSize = 38 }: {
-  targetProps: DeckyCompactUpNextFocusTargetProps; onOpen: (anchor: HTMLDivElement) => void; onCancel: () => void; quietSection: boolean; actionSize?: number;
+function PinnedShortcut({ targetProps, onOpen, onCancel, quietSection, home, actionSize }: {
+  targetProps: DeckyCompactUpNextFocusTargetProps; onOpen: (anchor: HTMLDivElement) => void; onCancel: () => void; quietSection: boolean; home: boolean; actionSize: number;
 }): JSX.Element {
   const ref = useRef<HTMLDivElement | null>(null);
   const [focused, setFocused] = useState(false);
   useDeckyVisualFocusState(ref, setFocused);
   const activate = (): void => { if (ref.current) { targetProps.onActivated(ref.current); onOpen(ref.current); } };
   return <Focusable noFocusRing role="button" tabIndex={0} aria-label="Pinned Achievements" onOKActionDescription="Pinned Achievements" preferredFocus={targetProps.preferredFocus}
-    data-ac-qam-home-control={actionSize === 44 ? "true" : undefined}
+    data-ac-qam-home-control={home ? "true" : undefined}
     ref={(node) => { ref.current = node; targetProps.elementRef?.(node); }} onActivate={activate} onClick={activate} onCancel={onCancel}
     onGamepadFocus={() => { setFocused(true); if (ref.current) { scrollDeckyFocusTargetToTop(ref.current); targetProps.onFocused(ref.current); } }} onGamepadBlur={() => setFocused(false)}
     style={{ width: actionSize, minWidth: actionSize, maxWidth: actionSize, height: actionSize, minHeight: actionSize, maxHeight: actionSize, flex: "0 0 auto", display: "grid", placeItems: "center",
       padding: 0, boxSizing: "border-box", border: `1px solid ${quietSection ? theme.color.borderSubtle : "transparent"}`, borderRadius: theme.radius.small,
       background: quietSection ? (focused ? theme.surface.focusedContentCard : theme.surface.card) : "transparent",
       color: theme.color.textPrimary, ...(focused ? (quietSection ? qamPanelFocusRing : getQamCompactFocusControlStyle()) : {}) }}>
-    {actionSize === 44 ? <DeckyQamDesignIcon name="pin" /> : <span aria-hidden="true" style={{ display: "flex", width: 20, minWidth: 20, maxWidth: 20, height: 20, minHeight: 20, maxHeight: 20, flex: "0 0 20px" }}><DeckyUpNextPinIcon size={20} /></span>}
+    {home ? <DeckyQamDesignIcon name="pin" /> : <span aria-hidden="true" style={{ display: "flex", width: 20, minWidth: 20, maxWidth: 20, height: 20, minHeight: 20, maxHeight: 20, flex: "0 0 20px" }}><DeckyUpNextPinIcon size={20} /></span>}
   </Focusable>;
 }

@@ -219,7 +219,7 @@ function LatestMasterRow({ master, index, elementRef, onGamepadDirection }: {
         {master.rank ?? "—"}
       </span>
       <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-        <span style={{ width: 30, height: 30, flex: "0 0 30px", borderRadius: "50%", overflow: "hidden", display: "grid", placeItems: "center", color: palette.text, background: palette.neutralIcon, fontSize: 11, fontWeight: 700 }}>
+        <span style={{ width: 30, height: 30, flex: "0 0 30px", borderRadius: "50%", overflow: "hidden", display: "grid", placeItems: "center", color: palette.text, background: palette.neutralIcon, fontSize: 13, fontWeight: 700 }}>
           {master.avatarUrl !== undefined && !avatarFailed
             ? <img alt="" aria-hidden="true" src={master.avatarUrl} onError={() => { setAvatarFailed(true); }} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
             : getInitials(master.username)}
@@ -260,7 +260,7 @@ function CommunityModeButton({
       {...(onGamepadDirection === undefined ? {} : { onGamepadDirection })}
       style={{
         minWidth: 92,
-        minHeight: 34,
+        minHeight: 44,
         padding: "4px 12px",
         display: "grid",
         placeItems: "center",
@@ -437,7 +437,7 @@ export function DeckyNativeRetroAchievementsCommunity({
               {t("latestMasters")}
             </div>
             <div data-achievement-companion-native-community-masters-scroll="true" style={{ height: COMMUNITY_PANEL_BODY_HEIGHT, overflowY: "auto", overflowX: "hidden", borderRadius: 8, background: palette.panel, scrollbarWidth: "thin", scrollPaddingTop: 36 }}>
-              <div data-achievement-companion-native-community-masters-header="true" style={{ position: "sticky", top: 0, zIndex: 1, minHeight: 30, display: "grid", gridTemplateColumns: "40px minmax(0, 1fr) 96px", alignItems: "center", gap: 8, padding: "4px 10px", color: palette.muted, background: "rgba(10, 14, 18, 0.96)", borderBottom: `1px solid ${palette.rule}`, boxSizing: "border-box", fontSize: 12, fontWeight: 650 }}>
+              <div data-achievement-companion-native-community-masters-header="true" style={{ position: "sticky", top: 0, zIndex: 1, minHeight: 30, display: "grid", gridTemplateColumns: "40px minmax(0, 1fr) 96px", alignItems: "center", gap: 8, padding: "4px 10px", color: palette.muted, background: "rgba(10, 14, 18, 0.96)", borderBottom: `1px solid ${palette.rule}`, boxSizing: "border-box", fontSize: 13, fontWeight: 650 }}>
                 <span style={{ textAlign: "right" }}>#</span>
                 <span>{t("user")}</span>
                 <span style={{ textAlign: "right" }}>{t("masteredDate")}</span>

@@ -72,7 +72,7 @@ function getSearchFieldStyle(focused: boolean): CSSProperties {
   return {
     width: "100%",
     height: 36,
-    minHeight: 36,
+    minHeight: 44,
     padding: "0 8px 0 32px",
     boxSizing: "border-box",
     border: `1px solid ${focused ? qamTheme.focus.compactBorder : qamTheme.color.borderSubtle}`,
@@ -93,7 +93,7 @@ function getMenuTriggerStyle(focused: boolean, open: boolean): CSSProperties {
     gap: 6,
     flex: "0 0 auto",
     minWidth: 106,
-    minHeight: 36,
+    minHeight: 44,
     padding: "0 10px",
     boxSizing: "border-box",
     border: `1px solid ${qamTheme.color.borderSubtle}`,

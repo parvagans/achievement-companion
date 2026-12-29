@@ -182,7 +182,7 @@ export function getDeckyFocusStylesCss(): string {
 .${DECKY_ACHIEVEMENT_FILTER_OPTION_CLASS} {
   flex: 1 1 0;
   min-width: 0;
-  min-height: 30px;
+  min-height: 44px;
   padding: 7px 10px;
   border: 1px solid transparent;
   border-radius: 999px;

@@ -158,7 +158,7 @@ export const raRecipes = {
       gap: raTheme.space.sm,
       width: "100%",
       minWidth: 0,
-      minHeight: compact ? (primary ? 38 : undefined) : 48,
+      minHeight: compact ? 44 : 48,
       padding: compact ? (primary ? "8px 12px" : 8) : "12px 16px",
       border: `1px solid ${primary ? raTheme.color.borderStrong : raTheme.color.borderSubtle}`,
       borderRadius: raTheme.radius[compact ? "medium" : "large"],
@@ -177,10 +177,10 @@ export const raRecipes = {
     return {
       ...surface,
       flex: "1 1 0",
-      minHeight: 32,
+      minHeight: 44,
       padding: "7px 3px",
       borderRadius: raTheme.radius.small,
-      fontSize: 11,
+      fontSize: 13,
       fontWeight: selected ? raTheme.type.weight.strong : raTheme.type.weight.medium,
       lineHeight: 1.15,
       textAlign: "center",
@@ -308,7 +308,7 @@ export const raRecipes = {
     fallback(size: number): CSSProperties {
       return {
         display: "grid", placeItems: "center", width: "100%", height: "100%",
-        color: raTheme.color.textPrimary, fontSize: Math.max(10, Math.round(size * 0.28)),
+        color: raTheme.color.textPrimary, fontSize: Math.max(13, Math.round(size * 0.28)),
         fontWeight: raTheme.type.weight.strong,
       };
     },
@@ -326,7 +326,7 @@ export const raRecipes = {
     actionIcon: { width: 17, height: 17, filter: raTheme.iconFilter.primary } satisfies CSSProperties,
     section(focused: boolean): CSSProperties { return { ...raRecipes.card("compact"), display: "flex", flexDirection: "column", gap: 6, width: "100%", minWidth: 0, padding: "9px 10px", ...getQamPassiveCardFocusStyle(focused), boxSizing: "border-box" }; },
     sectionLabel: { margin: 0, color: raTheme.color.textSecondary, fontSize: raTheme.type.compact.heading, fontWeight: raTheme.type.weight.strong, lineHeight: 1.25 } satisfies CSSProperties,
-    progress: { display: "flex", alignItems: "center", gap: 6, color: raTheme.color.textPrimary, fontSize: 12, fontWeight: 800, lineHeight: 1.1 } satisfies CSSProperties,
+    progress: { display: "flex", alignItems: "center", gap: 6, color: raTheme.color.textPrimary, fontSize: 13, fontWeight: 800, lineHeight: 1.1 } satisfies CSSProperties,
     metricGrid: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 6, width: "100%" } satisfies CSSProperties,
     metric(): CSSProperties { return { ...raRecipes.metric("compact"), display: "grid", gridTemplateColumns: "26px minmax(0, 1fr)", alignItems: "center", gap: 6, minWidth: 0, minHeight: 48, padding: "7px 8px", boxSizing: "border-box" }; },
     statMetric(): CSSProperties { return { ...raRecipes.metric("compact"), display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "center", minWidth: 0,
@@ -415,14 +415,14 @@ export const raRecipes = {
       display: "inline-flex", alignItems: "center", alignSelf: "flex-start", gap: 5,
       minHeight: 20, padding: "2px 7px", border: `1px solid ${raTheme.color.accentStrong}`,
       borderRadius: raTheme.radius.pill, background: "rgba(3, 22, 35, 0.78)",
-      color: raTheme.color.accentStrong, fontSize: 11, fontWeight: 800,
+      color: raTheme.color.accentStrong, fontSize: 13, fontWeight: 800,
       lineHeight: 1, textTransform: "uppercase", boxSizing: "border-box",
     } satisfies CSSProperties,
     points: {
       display: "inline-flex", alignItems: "center", alignSelf: "flex-start", gap: 5,
       minHeight: 20, padding: "2px 7px", border: `1px solid ${raTheme.color.points}`,
       borderRadius: raTheme.radius.pill, background: "rgba(3, 20, 31, 0.84)",
-      color: raTheme.color.points, fontSize: 11, fontWeight: 800, lineHeight: 1,
+      color: raTheme.color.points, fontSize: 13, fontWeight: 800, lineHeight: 1,
       boxSizing: "border-box",
     } satisfies CSSProperties,
     statusPanel: {
@@ -435,7 +435,7 @@ export const raRecipes = {
       flexDirection: "column", justifyContent: "center", gap: 3, minWidth: 0,
     } satisfies CSSProperties,
     eyebrow: {
-      color: raTheme.color.textSecondary, fontSize: 10, fontWeight: 800,
+      color: raTheme.color.textSecondary, fontSize: 13, fontWeight: 800,
       letterSpacing: "0.08em", lineHeight: 1.1, textTransform: "uppercase",
     } satisfies CSSProperties,
     remaining: {
@@ -443,7 +443,7 @@ export const raRecipes = {
       lineHeight: 1.16, overflowWrap: "anywhere",
     } satisfies CSSProperties,
     awardDate: {
-      color: raTheme.color.textSecondary, fontSize: 10,
+      color: raTheme.color.textSecondary, fontSize: 13,
       lineHeight: 1.2, overflowWrap: "anywhere",
     } satisfies CSSProperties,
     neutralWatermark: {
@@ -598,8 +598,8 @@ export const raRecipes = {
     calendarLegendCell(intensity: 0 | 1 | 2 | 3 | 4): CSSProperties {
       return getQamActivityCalendarLegendCellStyle(intensity);
     },
-    calendarHint: { display: "flex", alignItems: "center", gap: 4, minHeight: 15, color: raTheme.color.textMuted, fontSize: 8.5, fontWeight: 700 } satisfies CSSProperties,
-    calendarHintButton: { display: "inline-grid", placeItems: "center", width: 14, height: 14, borderRadius: "50%", background: raTheme.color.textPrimary, color: raTheme.color.background, fontSize: 8, fontWeight: 900 } satisfies CSSProperties,
+    calendarHint: { display: "flex", alignItems: "center", gap: 4, minHeight: 15, color: raTheme.color.textMuted, fontSize: 13, fontWeight: 700 } satisfies CSSProperties,
+    calendarHintButton: { display: "inline-grid", placeItems: "center", width: 14, height: 14, borderRadius: "50%", background: raTheme.color.textPrimary, color: raTheme.color.background, fontSize: 13, fontWeight: 900 } satisfies CSSProperties,
     listCard: getQamCompactProfileListCardStyle(),
     listRows: { display: "flex", flexDirection: "column", gap: qamTheme.compactProfileSpacing.item, minWidth: 0 } satisfies CSSProperties,
     row(focused: boolean): CSSProperties {
@@ -619,13 +619,13 @@ export const raRecipes = {
     } satisfies CSSProperties,
     rowText: { display: "flex", flexDirection: "column", gap: 3, minWidth: 0 } satisfies CSSProperties,
     rowTitle: { color: raTheme.color.textPrimary, fontSize: raTheme.type.compact.metadata, fontWeight: 800, lineHeight: 1.1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } satisfies CSSProperties,
-    rowMeta: { color: raTheme.color.textMuted, fontSize: 9, lineHeight: 1.1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } satisfies CSSProperties,
+    rowMeta: { color: raTheme.color.textMuted, fontSize: 13, lineHeight: 1.1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } satisfies CSSProperties,
     rowTrailing: { display: "flex", flexDirection: "column", alignItems: "flex-end", justifyContent: "center", gap: 4, minWidth: 0 } satisfies CSSProperties,
     modeBadge(mode: "hardcore" | "softcore"): CSSProperties {
       const color = mode === "hardcore" ? raTheme.color.hardcore : raTheme.color.softcore;
       const surface = mode === "hardcore" ? raTheme.surface.hardcore : raTheme.surface.softcore;
       const borderColor = mode === "hardcore" ? raTheme.color.hardcoreSubtleBorder : raTheme.color.softcoreSubtleBorder;
-      return { display: "inline-flex", alignItems: "center", gap: 4, color, background: surface, border: `1px solid ${borderColor}`, borderRadius: raTheme.radius.pill, padding: "2px 6px", fontSize: 9, fontWeight: 800, lineHeight: 1.1 };
+      return { display: "inline-flex", alignItems: "center", gap: 4, color, background: surface, border: `1px solid ${borderColor}`, borderRadius: raTheme.radius.pill, padding: "2px 6px", fontSize: 13, fontWeight: 800, lineHeight: 1.1 };
     },
     settingsIcon: {
       display: "grid", placeItems: "center", width: 28, height: 28, flex: "0 0 28px",
@@ -648,7 +648,7 @@ export const raRecipes = {
     action(isFocused: boolean): CSSProperties {
       return {
         display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8,
-        width: "100%", minWidth: 0, minHeight: 42, padding: "8px 12px",
+        width: "100%", minWidth: 0, minHeight: 44, padding: "8px 12px",
         border: `1px solid ${raTheme.color.borderSubtle}`,
         borderRadius: raTheme.radius.small,
         background: qamTheme.surface.compactPrimaryAction,

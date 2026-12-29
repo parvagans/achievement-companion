@@ -22,7 +22,7 @@ export const settingsSaveButtonStyle: CSSProperties = {
   alignItems: "center",
   justifyContent: "center",
   textAlign: "center",
-  minHeight: 38,
+  minHeight: 44,
   boxSizing: "border-box",
   padding: "7px 14px",
   borderRadius: steamTheme.radius.pill,

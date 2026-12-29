@@ -71,7 +71,7 @@ const mainStyle: CSSProperties = {
 
 const titleStyle: CSSProperties = {
   color: qamTheme.color.textPrimary,
-  fontSize: 11,
+  fontSize: 14,
   fontWeight: 800,
   lineHeight: 1.17,
   minWidth: 0,
@@ -83,13 +83,12 @@ const titleStyle: CSSProperties = {
 
 const metadataStyle: CSSProperties = {
   color: qamTheme.color.textSecondary,
-  fontSize: 9,
+  fontSize: 13,
   fontWeight: 600,
   lineHeight: 1.18,
   minWidth: 0,
   overflow: "hidden",
-  textOverflow: "ellipsis",
-  whiteSpace: "nowrap",
+  display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflowWrap: "anywhere",
 };
 
 const homeRowStyle: CSSProperties = {

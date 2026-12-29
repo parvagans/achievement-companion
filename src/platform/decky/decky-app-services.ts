@@ -1916,7 +1916,9 @@ async function refreshRaEntryActivity(revision: number, saved: ResourceState<rea
       .flatMap(row => row.ID && row.GameID && row.DateAwarded
         ? [{ ...row, AchievementID: row.ID, Date: row.DateAwarded, HardcoreMode: row.HardcoreAchieved ?? 0 }]
         : []);
-    return { ...saved, data: normalizeRetroAchievementsRecentUnlocks(awards) };
+    // A summary can add recent awards but cannot disprove older unlocks.
+    const recent = normalizeRetroAchievementsRecentUnlocks(awards);
+    return { ...saved, data: selectDeckyAchievementHistoryEntries([...recent, ...(saved.data ?? [])]) };
   } catch {
     return saved;
   }

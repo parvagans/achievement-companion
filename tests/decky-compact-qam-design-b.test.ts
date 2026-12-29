@@ -14,7 +14,7 @@ test("recommendation descriptions follow the artwork/title row and retain full d
   assert.match(html, /width:48px;height:48px/u);
   assert.match(html, /<\/div><\/div><span data-ac-up-next-description/u);
   assert.match(html, /font-size:14px;line-height:1.2/u);
-  assert.match(html, /font-size:12px;line-height:1.3/u);
+  assert.match(html, /font-size:13px;line-height:1.3/u);
   assert.equal((html.match(/-webkit-line-clamp:2/gu) ?? []).length, 2);
   assert.ok(html.includes(description));
   assert.doesNotMatch(html, /min-height|height:66px|line-clamp:3/u);
@@ -60,7 +60,7 @@ test("both providers keep profile navigation outside the nullable game card", ()
     assert.match(source, /\.control === "game"[\s\S]*?initialHomeGameId/u);
   }
   const header = readFileSync("src/platform/decky/decky-compact-profile-header.tsx", "utf8");
-  assert.match(header, /const actionSize = homeTitle === undefined \? 38 : 44/u);
+  assert.match(header, /const actionSize = 44/u);
   assert.doesNotMatch(header, /\{identity.displayName\}<\//u);
   const card = readFileSync("src/platform/decky/decky-compact-up-next-card.tsx", "utf8");
   assert.match(card, /recommendationActionable \? Focusable : "div"/u);

@@ -31,12 +31,12 @@ export function DeckyNativeUpNextPreviewCard({ target, presentation, elementRef,
       {achievement.badgeImageUrl ? <DeckyAchievementArtwork src={achievement.badgeImageUrl} size={layout.icon} />
         : <span aria-hidden="true" data-ac-up-next-artwork-fallback style={{ width: layout.icon, height: layout.icon, background: surface.background }} />}
       <div style={{ minWidth: 0 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", height: 10, gap: 5, marginBottom: 3, fontSize: 8, lineHeight: 1, fontWeight: 800, color: surface.color, letterSpacing: ".04em" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", minHeight: 14, flexWrap: "wrap", gap: 5, marginBottom: 3, fontSize: 13, lineHeight: 1, fontWeight: 800, color: surface.color, letterSpacing: ".04em" }}>
           <span>{t("upNextPreview")}</span>{target.pinned ? <DeckyUpNextPinIcon size={10} /> : null}
         </div>
-        <strong style={{ ...clamp(2), fontSize: 12, lineHeight: 1.12 }}>{achievement.title}</strong>
+        <strong style={{ ...clamp(2), fontSize: 14, lineHeight: 1.12 }}>{achievement.title}</strong>
       </div>
     </div>
-    {presentation === "preview" && achievement.description?.trim() ? <div data-ac-up-next-description style={{ marginTop: 5, fontSize: 10, lineHeight: 1.2, color: surface.color, opacity: .78, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{achievement.description}</div> : null}
+    {presentation === "preview" && achievement.description?.trim() ? <div data-ac-up-next-description style={{ marginTop: 5, fontSize: 13, lineHeight: 1.2, color: surface.color, opacity: .78, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{achievement.description}</div> : null}
   </div>;
 }

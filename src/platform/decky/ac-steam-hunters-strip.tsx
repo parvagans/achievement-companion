@@ -44,7 +44,7 @@ const style = `
 const detailStyle = `
   [data-ac-stats-details] { background:var(--ac-ra-control-panel,transparent); color:var(--ac-ra-control-text,#eef7ff); border-radius:6px; padding:6px; }
   [data-ac-stats-details] strong { color:var(--ac-ra-control-accent,#a7deff); padding:0 8px; }
-  [data-ac-stats-row] { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 12px;
+  [data-ac-stats-row] { display:flex; flex-wrap:wrap; align-items:center; min-height:44px; box-sizing:border-box; gap:2px 12px;
     padding:7px 8px; border-top:1px solid color-mix(in srgb,currentColor 14%,transparent);
     border-radius:4px; scroll-margin-block:6px; overflow-wrap:anywhere; }
   [data-ac-stats-row]:first-child { scroll-margin-block-start: 2.5em; }

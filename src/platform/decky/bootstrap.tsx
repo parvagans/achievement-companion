@@ -142,6 +142,7 @@ import { readDeckyLocalEmulatorProviderState, useDeckyLocalEmulatorProvider } fr
 import { DeckyLocalEmulatorProviderOverview, localEmulatorProviderPresentation } from "./providers/xenia/provider-views";
 import { usePresetWelcome } from "./ac-preset-panel";
 import { AcAddGameSetting } from "./ac-add-game";
+import { AcEmulatorUpdatesSetting } from "./ac-emulator-updates";
 import { openDeckyPluginSettingsModal } from "./decky-plugin-settings-modal";
 import { achievementCompanionThemeUsesDarkText } from "./decky-theme-palette";
 import githubInvertocatBlackUrl from "./assets/brand/github-invertocat-black.svg";
@@ -1408,6 +1409,8 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                             elementRef={element => { pluginSettingsEntry.current = element; }}
                             onSelect={() => openPluginSettings(() => requestDeckySteamGamepadFocusAfterMount(pluginSettingsEntry.current))} />
                           <AcAddGameSetting />
+                          <AcAddGameSetting disc />
+                          <AcEmulatorUpdatesSetting />
                         </DeckyQamProviderGroup>
                         <DeckyQamMenuDivider />
                         <DeckyQamProviderGroup label={t("qamAbout")} palette={settings.theme}>

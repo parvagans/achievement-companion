@@ -881,13 +881,21 @@ def load_rpcs3_optical_shortcut_identity(app_id: str, steam_id64: str, *, home: 
     if match is None:
       return {"status": "unmatched"}
     account_id, shortcut, config_root, drive = match
+    result = read_ps3_disc(drive, home, config_root)
+    if _find_shortcut(home, int(app_id), account_id) != shortcut:
+      return {"status": "unavailable", "reason": "shortcut-changed"}
+    return result
+  except (OSError, RuntimeError, ValueError, struct.error):
+    return {"status": "unavailable", "reason": "disc-unreadable"}
+
+
+def read_ps3_disc(drive: Path, home: Path, config_root: Path) -> dict[str, Any]:
+  try:
     identity = _iso_metadata(drive, home, _resolved_in(config_root, home), optical=True)
     fields = _parse_game_sfo(identity["sfo"])
     sets = _validated_trophy_set_ids(identity["sets"])
     if not sets or fields is None or not fields.get("TITLE"):
       return {"status": "unavailable", "reason": "ps3-trophy-set-unavailable"}
-    if _find_shortcut(home, int(app_id), account_id) != shortcut:
-      return {"status": "unavailable", "reason": "shortcut-changed"}
     selection = {"setId": sets[0]} if len(sets) == 1 else {"setIds": list(sets)}
     return {"status": "matched", "identity": {
       "serial": fields["TITLE_ID"], "title": fields["TITLE"][:256], **selection,

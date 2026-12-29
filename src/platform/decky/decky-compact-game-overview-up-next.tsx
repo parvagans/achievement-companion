@@ -44,7 +44,7 @@ function AchievementArtwork({ achievement, compact }: { readonly achievement: No
   const size = compact ? 38 : 48;
   return achievement.badgeImageUrl !== undefined
     ? <DeckyAchievementArtwork size={size} src={achievement.badgeImageUrl} />
-    : <span aria-hidden="true" style={{ width: size, height: size, flex: `0 0 ${size}px`, display: "grid", placeItems: "center", borderRadius: theme.radius.small, border: `1px solid ${theme.color.borderSubtle}`, background: theme.surface.contentStat, color: theme.color.textMuted, fontSize: compact ? 10 : 12, fontWeight: 800 }}>{initials(achievement.title)}</span>;
+    : <span aria-hidden="true" style={{ width: size, height: size, flex: `0 0 ${size}px`, display: "grid", placeItems: "center", borderRadius: theme.radius.small, border: `1px solid ${theme.color.borderSubtle}`, background: theme.surface.contentStat, color: theme.color.textMuted, fontSize: 13, fontWeight: 800 }}>{initials(achievement.title)}</span>;
 }
 
 function RecommendationRow({
@@ -108,7 +108,7 @@ function RecommendationRow({
   >
     <AchievementArtwork achievement={achievement} compact={compact} />
     <span style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
-      <strong title={achievement.title} style={{ ...lineClamp(compact ? 1 : 2), color: theme.color.textPrimary, fontSize: compact ? 11 : 13, fontWeight: 800, lineHeight: 1.12 }}>{achievement.title}</strong>
+      <strong title={achievement.title} style={{ ...lineClamp(compact ? 1 : 2), color: theme.color.textPrimary, fontSize: 14, fontWeight: 800, lineHeight: 1.12 }}>{achievement.title}</strong>
       {achievement.description !== undefined ? <span title={achievement.description} style={{ ...lineClamp(compact ? 1 : 2), color: theme.color.textSecondary, fontSize: compact ? 9.5 : 10.5, lineHeight: 1.18 }}>{achievement.description}</span> : null}
     </span>
   </Focusable><DeckyUpNextPinButton action={pinAction} onCancel={onCancel} /></Focusable>;
@@ -123,7 +123,7 @@ function StatusFocusTarget({ label, actionLabel, children, onCancel, onActivate 
     style={{ minHeight: 58, padding: "9px 8px", borderRadius: theme.radius.small, border: `1px solid ${focused ? theme.focus.compactBorder : "transparent"}`,
       background: focused ? theme.surface.focusedContentStat : "transparent", boxShadow: focused ? theme.focus.compactShadow : "none", display: "flex", flexDirection: "column", justifyContent: "center", gap: 4 }}>
     {children}
-    {actionLabel !== undefined ? <span style={{ alignSelf: "flex-start", marginTop: 3, padding: "6px 10px", borderRadius: theme.radius.small, border: `1px solid ${theme.color.borderSubtle}`, background: theme.surface.contentStat, color: theme.color.textPrimary, fontSize: 10, fontWeight: 800 }}>{actionLabel}</span> : null}
+    {actionLabel !== undefined ? <span style={{ alignSelf: "flex-start", marginTop: 3, padding: "6px 10px", borderRadius: theme.radius.small, border: `1px solid ${theme.color.borderSubtle}`, background: theme.surface.contentStat, color: theme.color.textPrimary, fontSize: 13, fontWeight: 800 }}>{actionLabel}</span> : null}
   </Focusable>;
 }
 
@@ -268,17 +268,17 @@ export function DeckyCompactGameOverviewUpNext({
       : { title: "No eligible recommendations", detail: "Browse achievements to choose your next goal." };
 
   return <section aria-label="Your Progress and Up Next" data-ac-compact-game-overview-up-next={providerId} style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-    <div data-ac-game-overview-progress-heading style={{ color: theme.color.textSecondary, fontSize: 10, fontWeight: 800, letterSpacing: "0.065em", textTransform: "uppercase" }}>Your Progress</div>
+    <div data-ac-game-overview-progress-heading style={{ color: theme.color.textSecondary, fontSize: 13, fontWeight: 800, letterSpacing: "0.065em", textTransform: "uppercase" }}>Your Progress</div>
     <div style={{ width: "100%", minWidth: 0, padding: 10, display: "flex", flexDirection: "column", gap: 7, boxSizing: "border-box", borderRadius: theme.radius.large, border: `1px solid ${theme.color.borderSubtle}`, background: theme.surface.contentCard }}>
-      <div data-ac-game-overview-progress-count style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, minWidth: 0, color: theme.color.textSecondary, fontSize: 10, fontWeight: 700 }}>
-        <strong style={{ minWidth: 0, color: theme.color.textPrimary, fontSize: 11 }}>{summary.unlockedCount.toLocaleString()} / {summary.totalCount?.toLocaleString() ?? "—"} achievements</strong>
+      <div data-ac-game-overview-progress-count style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, minWidth: 0, color: theme.color.textSecondary, fontSize: 13, fontWeight: 700 }}>
+        <strong style={{ minWidth: 0, color: theme.color.textPrimary, fontSize: 13 }}>{summary.unlockedCount.toLocaleString()} / {summary.totalCount?.toLocaleString() ?? "—"} achievements</strong>
         {completionPercent !== undefined ? <span style={{ flexShrink: 0 }}>{completionPercent}%</span> : null}
       </div>
       {completionPercent !== undefined ? <DeckyCompletionProgressBar compact percent={completionPercent} showCaption={false} {...(steamProgress ? { steamTheme: true } : {})} /> : null}
       {progressDetails}
       <div aria-hidden="true" style={{ height: 1, margin: "3px 0", background: theme.color.borderSubtle }} />
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <span style={{ color: theme.color.accent, fontSize: 10, fontWeight: 800, letterSpacing: "0.055em" }}>{recommendationLabel}</span>
+        <span style={{ color: theme.color.accent, fontSize: 13, fontWeight: 800, letterSpacing: "0.055em" }}>{recommendationLabel}</span>
       </div>
       {model.outcome.kind === "suggestion" ? <>
         {suggestions.map((suggestion, index) => index === 0 || expanded ? <RecommendationRow
@@ -298,18 +298,18 @@ export function DeckyCompactGameOverviewUpNext({
           onSkip={() => preferences.hideSuggestion(suggestion.achievement.achievementId)}
           preferredFocus={focusTarget?.kind === "recommendation" && focusTarget.achievementId === suggestion.achievement.achievementId}
         /> : null)}
-        <span style={{ color: theme.color.textMuted, fontSize: 9 }}>{suggestionCount} suggestion{suggestionCount === 1 ? "" : "s"} available</span>
+        <span style={{ color: theme.color.textMuted, fontSize: 13 }}>{suggestionCount} suggestion{suggestionCount === 1 ? "" : "s"} available</span>
       </> : <StatusFocusTarget label={status.title} onCancel={onCancel} {...(model.outcome.kind === "all-hidden" ? { actionLabel: "Restore Suggestions", onActivate: preferences.restoreAllSuggestions } : {})}>
-        <strong style={{ color: theme.color.textPrimary, fontSize: 12.5 }}>{status.title}</strong>
-        <span style={{ color: theme.color.textSecondary, fontSize: 10 }}>{status.detail}</span>
+        <strong style={{ color: theme.color.textPrimary, fontSize: 13 }}>{status.title}</strong>
+        <span style={{ color: theme.color.textSecondary, fontSize: 13 }}>{status.detail}</span>
         {providerId === "retroachievements" && model.outcome.kind === "completed" && preferences.retroAchievementsGoal === "beat" ? <Focusable noFocusRing role="button" onActivate={() => preferences.setRetroAchievementsGameGoal("master")} onClick={() => preferences.setRetroAchievementsGameGoal("master")} onCancel={onCancel}
-          style={{ alignSelf: "flex-start", minHeight: 32, marginTop: 3, padding: "0 10px", borderRadius: theme.radius.small, border: `1px solid ${theme.color.borderSubtle}`, background: theme.surface.contentStat, color: theme.color.textPrimary, fontSize: 10, fontWeight: 800, display: "grid", placeItems: "center" }}>Continue Toward Mastery</Focusable> : null}
+          style={{ alignSelf: "flex-start", minHeight: 44, marginTop: 3, padding: "0 10px", borderRadius: theme.radius.small, border: `1px solid ${theme.color.borderSubtle}`, background: theme.surface.contentStat, color: theme.color.textPrimary, fontSize: 13, fontWeight: 800, display: "grid", placeItems: "center" }}>Continue Toward Mastery</Focusable> : null}
       </StatusFocusTarget>}
       <Focusable flow-children="left-right" noFocusRing tabIndex={-1} style={{ display: "grid", gridTemplateColumns: canExpand ? "minmax(0, 1fr) 48px" : "48px", justifyContent: canExpand ? "stretch" : "end", gap: 7, minWidth: 0 }}>
         {canExpand ? <Focusable ref={expandRef} noFocusRing role="button" aria-label={expanded ? "Show less suggestions" : "Show more suggestions"} onActivate={() => setExpansion(!expanded)} onClick={() => setExpansion(!expanded)} onCancel={onCancel}
           onFocus={() => setExpandFocused(true)} onBlur={() => setExpandFocused(false)}
           onGamepadFocus={() => { setExpandFocused(true); if (expandRef.current !== null) checkpoint({ kind: "expand" }, expandRef.current); }} onGamepadBlur={() => setExpandFocused(false)} preferredFocus={focusTarget?.kind === "expand"}
-          style={{ minHeight: 34, padding: "0 10px", borderRadius: theme.radius.small, border: `1px solid ${theme.color.borderSubtle}`, background: theme.surface.contentStat, color: theme.color.textPrimary, fontSize: 10, fontWeight: 800, display: "grid", placeItems: "center", boxSizing: "border-box", ...(expandFocused ? getQamCompactFocusControlStyle() : {}) }}>{expanded ? "Show Less" : "Show More Suggestions"}</Focusable> : null}
+          style={{ minHeight: 44, padding: "0 10px", borderRadius: theme.radius.small, border: `1px solid ${theme.color.borderSubtle}`, background: theme.surface.contentStat, color: theme.color.textPrimary, fontSize: 13, fontWeight: 800, display: "grid", placeItems: "center", boxSizing: "border-box", ...(expandFocused ? getQamCompactFocusControlStyle() : {}) }}>{expanded ? "Show Less" : "Show More Suggestions"}</Focusable> : null}
         <DeckyOverviewMenuButton compact label="Suggestion Options" displayLabel={<span aria-hidden="true" style={{ fontSize: 16, letterSpacing: 2 }}>•••</span>} items={menuItems} minHeight={34} preserveCompactSession onCancel={onCancel}
           elementRef={(element) => { optionsRef.current = element; }} onActivated={(element) => checkpoint({ kind: "recommendation-options" }, element)} onFocused={(element) => checkpoint({ kind: "recommendation-options" }, element)} preferredFocus={focusTarget?.kind === "recommendation-options"} />
       </Focusable>

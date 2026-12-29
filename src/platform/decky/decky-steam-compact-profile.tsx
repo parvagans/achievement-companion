@@ -407,7 +407,7 @@ function getMetricLabelStyle(): CSSProperties {
     whiteSpace: "normal",
     ...steamRecipes.text("compact", "metadata"),
     color: steamTheme.color.textSecondary,
-    fontSize: 11,
+    fontSize: 13,
     lineHeight: 1.12,
   };
 }
@@ -420,7 +420,7 @@ function getMetricValueStyle(): CSSProperties {
     whiteSpace: "nowrap",
     ...steamRecipes.text("compact", "title"),
     color: steamTheme.color.textPrimary,
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: 800,
     lineHeight: 1.1,
   };
@@ -522,7 +522,7 @@ function getGameArtworkFallbackStyle(): CSSProperties {
     borderRadius: 6,
     background: steamTheme.surface.contentStat,
     color: steamTheme.color.accent,
-    fontSize: 8,
+    fontSize: 13,
     fontWeight: 800,
     boxSizing: "border-box",
   };
@@ -536,10 +536,9 @@ function getRowTitleStyle(): CSSProperties {
   return {
     minWidth: 0,
     overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
+    display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflowWrap: "anywhere",
     color: "#f1f6fa",
-    fontSize: 11,
+    fontSize: 14,
     fontWeight: 800,
     lineHeight: 1.1,
   };
@@ -549,10 +548,9 @@ function getRowMetaStyle(): CSSProperties {
   return {
     minWidth: 0,
     overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
+    display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflowWrap: "anywhere",
     color: "#83a4bc",
-    fontSize: 9,
+    fontSize: 13,
     lineHeight: 1.1,
   };
 }
@@ -562,7 +560,7 @@ function getRowTrailingStyle(): CSSProperties {
 }
 
 function getLastPlayedStyle(): CSSProperties {
-  return { maxWidth: 78, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: steamTheme.color.textMuted, fontSize: 9, lineHeight: 1.1 };
+  return { maxWidth: 78, overflow: "hidden", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflowWrap: "anywhere", color: steamTheme.color.textMuted, fontSize: 13, lineHeight: 1.1 };
 }
 
 function getPlaytimeStyle(): CSSProperties {
@@ -572,7 +570,7 @@ function getPlaytimeStyle(): CSSProperties {
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
     color: steamTheme.color.textSecondary,
-    fontSize: 8.5,
+    fontSize: 13,
     lineHeight: 1,
   };
 }
@@ -640,7 +638,7 @@ function getRefreshTimestampStyle(): CSSProperties {
     width: "100%",
     paddingTop: 2,
     color: steamTheme.color.textMuted,
-    fontSize: 8.5,
+    fontSize: 13,
     lineHeight: 1.1,
     textAlign: "center",
   };
@@ -756,10 +754,10 @@ function CompactActivityCalendar({ dayCounts, weeks, selectedDay, onSelectDay, o
       }}
     >
       {!localized && <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", minHeight: 11 }}>
-        <span style={{ color: selectedDay === undefined ? steamTheme.color.textMuted : steamTheme.color.accent, fontSize: 9, fontWeight: selectedDay === undefined ? 600 : 800 }}>{status}</span>
+        <span style={{ color: selectedDay === undefined ? steamTheme.color.textMuted : steamTheme.color.accent, fontSize: 13, fontWeight: selectedDay === undefined ? 600 : 800 }}>{status}</span>
       </div>}
       <div style={{ display: "grid", gridTemplateColumns: `18px repeat(${weeks}, minmax(0, 1fr))`, gridTemplateRows: "repeat(7, minmax(0, 1fr))", width: "100%", height: 172, gap: 3, marginTop: 7 }}>
-        {labels.map((label, row) => <span key={`${label}:${row}`} data-ac-qam-stats-calendar-caption={localized || undefined} style={{ gridColumn: 1, gridRow: row + 1, alignSelf: "center", color: steamTheme.color.textMuted, fontSize: 8 }}>{label}</span>)}
+        {labels.map((label, row) => <span key={`${label}:${row}`} data-ac-qam-stats-calendar-caption={localized || undefined} style={{ gridColumn: 1, gridRow: row + 1, alignSelf: "center", color: steamTheme.color.textMuted, fontSize: 13 }}>{label}</span>)}
         {model.days.map(({ day, count, intensity }) => {
           const offset = Math.floor((day - start) / 86_400_000);
           const dayTargetProps = targetProps(day);
@@ -788,7 +786,7 @@ function CompactActivityCalendar({ dayCounts, weeks, selectedDay, onSelectDay, o
         {([0, 1, 2, 3, 4] as const).map((level) => <span key={level} style={getQamActivityCalendarLegendCellStyle(level)} />)}
         <span>{localized ? t("qamStatsMore") : "More"}</span>
       </div>
-      {active ? <div data-ac-qam-stats-calendar-caption={localized || undefined} style={{ marginTop: 4, color: steamTheme.color.textMuted, fontSize: 8, textAlign: "center" }}>{exitLabel}</div> : null}
+      {active ? <div data-ac-qam-stats-calendar-caption={localized || undefined} style={{ marginTop: 4, color: steamTheme.color.textMuted, fontSize: 13, textAlign: "center" }}>{exitLabel}</div> : null}
     </Focusable>
   );
 }
@@ -820,9 +818,9 @@ function ViewAllAction({
       onFocused={onFocused}
       preferredFocus={preferredFocus}
       tone="nested"
-      style={{ minHeight: 38, padding: "8px 10px" }}
+      style={{ minHeight: 44, padding: "8px 10px" }}
     >
-      <span style={{ flex: "1 1 auto", color: qamTheme.selection.compactText, fontSize: 10, fontWeight: 800, textAlign: "center" }}>
+      <span style={{ flex: "1 1 auto", color: qamTheme.selection.compactText, fontSize: 13, fontWeight: 800, textAlign: "center" }}>
         View All
       </span>
       <img alt="" src={chevronRightIconUrl} style={getIconStyle(15)} />
@@ -1405,6 +1403,7 @@ export function DeckySteamCompactProfile({
 
       {!nativeTheme && filteredActivityGames !== undefined ? <DeckyQamHomeSection title={t("qamHomeContinue")}>
         {filteredActivityGames.length ? filteredActivityGames.map(({ game, unlockCount }) => <DeckyQamStatsGameRow key={game.gameId}
+          progress={game.summary}
           title={game.title} summary={t("qamStatsUnlockedCount", { count: unlockCount })}
           artwork={<DeckyGameArtwork compact frameless {...getSteamQamCoverArtworkSources(game)}
             {...(game.appid === undefined ? {} : { steamAppId: game.appid })} size={44} title={game.title} />}

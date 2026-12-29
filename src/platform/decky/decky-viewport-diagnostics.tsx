@@ -128,7 +128,7 @@ function mountReadout(anchor: HTMLElement, surface: DeckyViewportSurface, sectio
       position: "fixed", right: "10px", bottom: "calc(var(--basicui-footer-height, 42px) + 6px)",
       zIndex: "2147483647", pointerEvents: "none", color: "#f0f7ff", background: "#0d1828",
       border: "1px solid #477898", borderRadius: "5px", padding: "5px 8px", maxWidth: "calc(100vw - 20px)",
-      boxSizing: "border-box", font: "12px/1.35 system-ui, sans-serif",
+      boxSizing: "border-box", font: "13px/1.35 system-ui, sans-serif",
       fontVariantNumeric: "tabular-nums", whiteSpace: "pre-line", overflowWrap: "anywhere",
     });
     document.body.append(output);

@@ -17,8 +17,8 @@ export type QamActivityCalendarIntensity = 0 | 1 | 2 | 3 | 4;
 
 export function getQamActivityCalendarLegendStyle(): CSSProperties {
   return {
-    display: "flex", alignItems: "center", justifyContent: "center", gap: 4,
-    marginTop: 7, color: achievementCompanionQamTheme.color.textMuted, fontSize: 8,
+    display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 4,
+    marginTop: 7, color: achievementCompanionQamTheme.color.textMuted, fontSize: 13,
   };
 }
 
@@ -102,8 +102,8 @@ export const achievementCompanionQamTheme = {
     infoSurface: "linear-gradient(135deg,rgba(17,37,57,.9),rgba(12,27,43,.78))",
   },
   type: {
-    compact: { hero: 24, heading: 14, title: 14, body: 13, metadata: 11, caption: 10 },
-    roomy: { hero: 28, heading: 20, title: 16, body: 14, metadata: 12, caption: 11 },
+    compact: { hero: 24, heading: 14, title: 14, body: 13, metadata: 13, caption: 13 },
+    roomy: { hero: 28, heading: 20, title: 16, body: 14, metadata: 13, caption: 13 },
     weight: { regular: 400, medium: 600, strong: 700 },
     fontFamily: '"Motiva Sans", Arial, sans-serif',
   },

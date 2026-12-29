@@ -5,10 +5,10 @@ import { renderCompactProfileHeader } from "./helpers/compact-profile-header-ren
 test("both providers render a fixed utility control and explicitly sized image independent of resolution", () => {
   for (const provider of ["Steam", "RetroAchievements"]) for (const focused of [false, true]) {
     const { html, control } = renderCompactProfileHeader({ provider, focused, avatar: "https://example.invalid/avatar-1024.png", currentGame: provider === "RetroAchievements" });
-    assert.equal(control.style.height, 38);
-    assert.equal(control.style.minHeight, 38);
-    assert.equal(control.style.maxHeight, 38);
-    assert.equal(control.style.width, 38);
+    assert.equal(control.style.height, 44);
+    assert.equal(control.style.minHeight, 44);
+    assert.equal(control.style.maxHeight, 44);
+    assert.equal(control.style.width, 44);
     assert.equal(control.style.whiteSpace, "nowrap");
     assert.match(html, /grid-template-columns:minmax\(0, 1fr\) auto/u);
     assert.match(html, /<img[^>]*width="24" height="24"/u);
@@ -38,7 +38,7 @@ test("the RA panel header uses the inset focus ring with both existing shortcuts
   assert.match(html, /aria-label="Pinned Achievements"/u);
   assert.equal(control.style.outlineOffset, -2);
   assert.equal(pinnedControl.style.outlineOffset, -2);
-  assert.equal(control.style.width, 38);
+  assert.equal(control.style.width, 44);
   assert.doesNotMatch(html, />Account name/u);
 });
 
@@ -76,8 +76,8 @@ test("header thumbtack opens the viewer with its own semantic checkpoint", () =>
   rendered.pinnedControl.onActivate();
   assert.deepEqual(events, ["checkpoint", node]);
   assert.equal(rendered.pinnedControl.onOKActionDescription, "Pinned Achievements");
-  assert.equal(rendered.pinnedControl.style.width, 38);
-  assert.equal(rendered.pinnedControl.style.height, 38);
+  assert.equal(rendered.pinnedControl.style.width, 44);
+  assert.equal(rendered.pinnedControl.style.height, 44);
   assert.equal(rendered.pinnedControl.style.background, "transparent");
 });
 

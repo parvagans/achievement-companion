@@ -1,3 +1,4 @@
+import { almostBadge } from "../../decky-game-page-achievement-badge-presentation";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import type { DeckyGamePageAchievementBadgePresentation } from "../../decky-game-page-achievement-badge-presentation";
 import { formatNativeSteamNumber, nativeSteamText as t, readNativeSteamLocale, type NativeSteamLocale } from "../../native-localization";
@@ -12,14 +13,16 @@ export function resolvePsnLibraryBadge(
   if (nTotal === 0) return undefined;
   const platinum = vecHighlight.some(trophy => trophy.bAchieved && trophy.trophyGrade === "platinum");
   const completed = nAchieved === nTotal;
+  const left = platinum ? undefined : almostBadge(nAchieved, nTotal, locale);
   const earned = formatNativeSteamNumber(nAchieved, locale);
   const total = formatNativeSteamNumber(nTotal, locale);
-  const accessibleStatus = t(platinum ? "platinumEarned" : completed ? "trophiesEarned" : "inProgress");
+  const accessibleStatus = left?.text ?? t(platinum ? "platinumEarned" : completed ? "trophiesEarned" : "inProgress");
   return {
     ariaLabel: [t("myAchievements"), projection.title, t("playStationTrophiesEarned", { earned, total }), accessibleStatus].join(". "),
     provider: projection.platform ?? "psn",
     variant: platinum || completed ? "perfected" : "in-progress",
-    statusLabel: t(platinum ? "badgePlatinum" : completed ? "badgeComplete" : "badgeProgress"),
+    ...(left && { almost: true }),
+    statusLabel: left?.label ?? t(platinum ? "badgePlatinum" : completed ? "badgeComplete" : "badgeProgress"),
     countLabel: `${earned} / ${total}`,
     progress: nAchieved / nTotal,
   };

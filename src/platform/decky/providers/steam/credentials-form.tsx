@@ -99,7 +99,7 @@ function getCompactCardStatusStyle(isConnected: boolean): CSSProperties {
     border: isConnected ? "1px solid rgba(96, 165, 250, 0.38)" : "1px solid rgba(214, 158, 46, 0.48)",
     background: isConnected ? "rgba(96, 165, 250, 0.12)" : "rgba(214, 158, 46, 0.12)",
     color: isConnected ? "rgba(226, 236, 255, 0.98)" : "rgba(255, 244, 201, 0.98)",
-    fontSize: "11px",
+    fontSize: "13px",
     fontWeight: 750,
     letterSpacing: "0.04em",
     lineHeight: 1.15,

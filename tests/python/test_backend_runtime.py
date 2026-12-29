@@ -471,7 +471,9 @@ class BackendRuntimeTests(unittest.TestCase):
 
       with patch.object(module.decky, "DECKY_USER_HOME", str(home), create=True):
         self.assertEqual(request("probe")["reason"], "steam-account-unavailable")
-        offer = request("probe", steamId64=owner)
+        swapped = request("probe", steamId64=owner, expectedIdentity={"romHash": "f" * 32})
+        self.assertEqual(swapped, {"status": "unavailable", "reason": "drive-changed"})
+        offer = request("probe", steamId64=owner, expectedIdentity={"romHash": "0123456789abcdef0123456789abcdef"})
         self.assertEqual(offer["status"], "verified")
         self.assertEqual(request("save", steamId64=other, proof=offer["proof"])["status"], "unavailable")
         self.assertEqual(request("save", steamId64=owner, proof=offer["proof"])["status"], "saved")

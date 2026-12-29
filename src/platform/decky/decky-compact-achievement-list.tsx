@@ -335,7 +335,7 @@ function getClearSearchStyle(focused: boolean): CSSProperties {
     alignItems: "center",
     justifyContent: "center",
     alignSelf: "center",
-    minHeight: 34,
+    minHeight: 44,
     padding: "0 12px",
     border: `1px solid ${qamTheme.color.borderSubtle}`,
     borderRadius: qamTheme.radius.small,

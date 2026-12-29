@@ -1,3 +1,4 @@
+import { almostBadge } from "../../decky-game-page-achievement-badge-presentation";
 import { createEmulatorSetupNotice } from "../ac-emulator-setup-notice";
 import { nativeSteamText as t, readNativeSteamLocale } from "../../native-localization";
 import { Navigation } from "@decky/ui";
@@ -130,13 +131,15 @@ export function resolveDeckyShadPs4LibraryBadgePresentation(
 ): DeckyGamePageAchievementBadgePresentation {
   const { nAchieved, nTotal } = projection.model;
   const completed = nAchieved === nTotal;
-  const statusLabel = t(projection.platinumEarned ? "badgePlatinum" : completed ? "badgeComplete" : "badgeProgress");
-  const accessibleStatus = t(projection.platinumEarned ? "platinumEarned" : completed ? "trophiesEarned" : "inProgress");
+  const left = projection.platinumEarned ? undefined : almostBadge(nAchieved, nTotal);
+  const statusLabel = left?.label ?? t(projection.platinumEarned ? "badgePlatinum" : completed ? "badgeComplete" : "badgeProgress");
+  const accessibleStatus = left?.text ?? t(projection.platinumEarned ? "platinumEarned" : completed ? "trophiesEarned" : "inProgress");
   return {
     ariaLabel: t("shadps4Trophies", { title: projection.title, earned: nAchieved, total: nTotal, status: accessibleStatus }),
     provider: "shadps4",
     variant: projection.platinumEarned || completed ? "perfected" : "in-progress",
     statusLabel,
+    ...(left && { almost: true }),
     countLabel: `${nAchieved} / ${nTotal}`,
     progress: nAchieved / nTotal,
   };

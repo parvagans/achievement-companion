@@ -63,7 +63,7 @@ export function subscribeDeckyOpticalDiscMatch(listener: (appId: number) => void
   return () => { listeners.delete(listener); };
 }
 
-async function getTitle(identity: unknown): Promise<string | undefined> {
+export async function getDiscTitle(identity: unknown): Promise<string | undefined> {
   if (typeof identity !== "object" || identity === null) return undefined;
   const record = identity as Record<string, unknown>;
   if (typeof record["title"] === "string" && record["title"].trim() !== "") return record["title"];
@@ -77,7 +77,7 @@ async function getTitle(identity: unknown): Promise<string | undefined> {
   }
 }
 
-const discReadMessages = new Map<string, NativeSteamMessage>([
+export const discReadMessages = new Map<string, NativeSteamMessage>([
   ["steam-account-unavailable", "discAccount"],
   ["shortcut-unrecognized", "discShortcut"],
   ["shortcut-changed", "discShortcutChanged"],
@@ -117,7 +117,7 @@ export async function readDeckyOpticalDiscMatch(appId: string): Promise<DeckyOpt
     });
     return { status: "unavailable", message: t("discReaderUnavailable") };
   }
-  const [title, saved] = await Promise.all([getTitle(response?.["identity"]), getTitle(response?.["saved"])]);
+  const [title, saved] = await Promise.all([getDiscTitle(response?.["identity"]), getDiscTitle(response?.["saved"])]);
   if (steamId64 !== readDeckySteamShortcutViewer()) {
     return { status: "unavailable", message: t("discSteamChanged") };
   }
@@ -139,9 +139,25 @@ export async function readDeckyOpticalDiscMatch(appId: string): Promise<DeckyOpt
   };
 }
 
+// Steam may publish a new shortcut to the library before writing shortcuts.vdf.
+export async function linkNewDisc(id: number, viewer: string, identity: unknown): Promise<boolean> {
+  const appId = String(id);
+  for (const delay of [0, 300, 700, 1500]) {
+    if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+    if (viewer !== readDeckySteamShortcutViewer()) return false;
+    const result = await callDeckyBackendMethod<{ status: string; reason?: string; proof?: string; saved?: unknown }>(
+      "optical_disc_match", { operation: "probe", appId, steamId64: viewer, expectedIdentity: identity });
+    if (result?.reason === "shortcut-unrecognized") continue;
+    if (result?.status !== "verified" || !result.proof || result.saved || viewer !== readDeckySteamShortcutViewer()) return false;
+    await saveDeckyOpticalDiscMatch(appId, { proof: result.proof });
+    return true;
+  }
+  return false;
+}
+
 export async function saveDeckyOpticalDiscMatch(
   appId: string,
-  match: Extract<DeckyOpticalDiscMatch, { status: "ready" }>,
+  match: { readonly proof: string },
 ): Promise<void> {
   const steamId64 = readDeckySteamShortcutViewer();
   const response = await callDeckyBackendMethod<{ readonly status?: string }>("optical_disc_match", {

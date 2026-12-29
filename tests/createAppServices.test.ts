@@ -4053,9 +4053,13 @@ test("RetroAchievements profile re-entry uses fresh canonical records and never 
     const event = { GameID: 11, GameTitle: "Test", AchievementID: 1, HardcoreMode: 1,
       Title: "Earlier award", Date: "2025-01-02 12:00:00" };
     setDeckyBackendCallImplementationForTests(async (route, payload) => {
-      if (route === "read_retroachievements_calendar") return synced ? { entries: [event] } : null;
+      if (route === "read_retroachievements_calendar") return synced ? { entries: [event,
+        { ...event, AchievementID: 2, Date: "2025-02-02 12:00:00", Title: "Newest award" }] } : null;
       if (route === "synchronize_retroachievements_history") {
         boundaryChecks++;
+        if (boundaryChecks === 2) return { partial: true, history: { complete: false } };
+        if (boundaryChecks === 3) return { error: "offline" };
+        if (boundaryChecks === 4) return { history: { complete: true, entries: [], lastSuccessAt: Date.now() / 1000 } };
         return { history: { complete: true, entries: [event, { ...event, AchievementID: 2,
           Date: "2025-02-02 12:00:00", Title: "Newest award" }], lastSuccessAt: Date.now() / 1000 } };
       }
@@ -4104,6 +4108,12 @@ test("RetroAchievements profile re-entry uses fresh canonical records and never 
       assert.equal(reopened.data?.recentAchievements[0]?.achievement.title, "Newest award");
       assert.equal(reopened.data?.recentUnlocks.length, 2);
       assert.equal(reopened.data?.activityCalendarUnlocks?.length, 2);
+      for (const expected of [2, 2, 0]) {
+        startDeckyProviderProfileDataSession(RETROACHIEVEMENTS_PROVIDER_ID);
+        const retry = await loadDeckyDashboardStateForProviderEntry(RETROACHIEVEMENTS_PROVIDER_ID, "qam-entry", true);
+        assert.equal(retry.data?.activityCalendarUnlocks?.length, expected,
+          "Partial and failed refreshes preserve and deduplicate. A verified reset clears history.");
+      }
     } finally {
       setDeckyBackendCallImplementationForTests(deckyBackendTestCallImplementation);
       resetDeckyAppServicesForTests();
@@ -9985,9 +9995,9 @@ test("steam game page achievement badge uses the route-patched header path witho
   assert.doesNotMatch(minimalBadgeSource, /gradient|boxShadow|textShadow|drop-shadow/u);
   assert.doesNotMatch(minimalBadgeSource, /statusSlot|progressRing|data-ac-game-page-badge-status-icon="bars"/u);
   assert.doesNotMatch(minimalBadgeSource, /focused \?[^\r\n]*scale/u);
-  assert.match(minimalBadgeModelSource, /small: \{ width: 168, height: 32, font: 10, providerIcon: 15, statusIcon: 17/u);
-  assert.match(minimalBadgeModelSource, /medium: \{ width: 188, height: 38, font: 11, providerIcon: 18, statusIcon: 20/u);
-  assert.match(minimalBadgeModelSource, /large: \{ width: 208, height: 44, font: 12, providerIcon: 21, statusIcon: 23/u);
+  assert.match(minimalBadgeModelSource, /small: \{ width: 188, height: 44, font: 13, providerIcon: 18, statusIcon: 20/u);
+  assert.match(minimalBadgeModelSource, /medium: \{ width: 208, height: 48, font: 14, providerIcon: 20, statusIcon: 22/u);
+  assert.match(minimalBadgeModelSource, /large: \{ width: 228, height: 52, font: 15, providerIcon: 23, statusIcon: 25/u);
   assert.match(bubbleSource, /resolveDeckyGamePageAchievementBadgePresentation/u);
   assert.match(bubbleSource, /resolveDeckyGamePageAchievementBadgeProviderIconUrl/u);
   assert.match(badgeThemeSource, /import infoIconUrl from "\.\/assets\/info\.svg"/u);
@@ -10444,9 +10454,9 @@ test("game page achievement badge presentation follows the neon specification va
 
 test("minimal game-page badge model covers all states at all three approved sizes", () => {
   assert.deepStrictEqual(MINIMAL_GAME_PAGE_BADGE_DIMENSIONS, {
-    small: { width: 168, height: 32, font: 10, providerIcon: 15, statusIcon: 17, gap: 5, padding: 8 },
-    medium: { width: 188, height: 38, font: 11, providerIcon: 18, statusIcon: 20, gap: 6, padding: 9 },
-    large: { width: 208, height: 44, font: 12, providerIcon: 21, statusIcon: 23, gap: 7, padding: 11 },
+    small: { width: 188, height: 44, font: 13, providerIcon: 18, statusIcon: 20, gap: 7, padding: 10 },
+    medium: { width: 208, height: 48, font: 14, providerIcon: 20, statusIcon: 22, gap: 8, padding: 11 },
+    large: { width: 228, height: 52, font: 15, providerIcon: 23, statusIcon: 25, gap: 9, padding: 12 },
   });
 
   const states = [

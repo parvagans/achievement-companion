@@ -86,7 +86,9 @@ SECRETS_PATH = SETTINGS_PATH / "provider-secrets.json"
 _CREDENTIALS = CredentialTransaction(CONFIG_PATH, SECRETS_PATH)
 _disc_matches = DiscMatchStore(SETTINGS_PATH / "disc-matches.json")
 STEAM_HUNTERS_REQUEST_TIMEOUT_SECONDS = 8
+_ac_add_disc = import_module("backend.ac-add-disc")
 _ac_add_game = import_module("backend.ac-add-game")
+_ac_emulator_updates = import_module("backend.ac-emulator-updates")
 
 RETROACHIEVEMENTS_API_PATHS = frozenset({
   "API_GetUserProfile.php",
@@ -383,11 +385,14 @@ class Plugin:
     )
     _get_backend_http_ssl_context()
     _log("info", "Achievement Companion backend TLS context ready", caSource=_get_backend_http_ssl_context_source())
+    home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
+    self._emulator_updates = _ac_emulator_updates.EmulatorUpdates(home, SETTINGS_PATH)
+    self._emulator_updates.start()
     _log("info", "Achievement Companion backend loaded")
 
   async def _unload(self) -> None:
     failures = []
-    for attribute in ("_ra_resources", "_ra_history", "_ra_requests"):
+    for attribute in ("_emulator_updates", "_ra_resources", "_ra_history", "_ra_requests"):
       service = getattr(self, attribute, None)
       if service is not None:
         try:
@@ -1280,6 +1285,8 @@ class Plugin:
         if provider == "rpcs3" and "ps3BootProbe" in probe:
           failure["ps3BootProbe"] = probe["ps3BootProbe"]
         return failure
+      if "expectedIdentity" in payload and identity != payload["expectedIdentity"]:
+        return {"status": "unavailable", "reason": "drive-changed"}
       return {"status": "verified", "identity": identity, "proof": _disc_matches.offer(shortcut, identity), "saved": saved}
 
     try:
@@ -1326,6 +1333,13 @@ class Plugin:
       if disc_metadata is not None:
         result["opticalDisc"] = disc_metadata
     return result
+
+  async def ac_emulator_updates(self, payload: dict[str, Any]) -> dict[str, Any]:
+    return self._emulator_updates.request(payload)
+
+  async def ac_add_disc(self, payload: dict[str, Any]) -> dict[str, Any]:
+    home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())
+    return await asyncio.to_thread(_ac_add_disc.prepare, home, payload, _disc_matches)
 
   async def ac_add_game_extensions(self) -> list[str]:
     return _ac_add_game.EXTENSIONS

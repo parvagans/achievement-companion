@@ -69,7 +69,7 @@ export function DeckyResetAppearanceButton({ compact = false, native = false, on
   </ButtonItem>;
   return <DialogButton {...(!compact ? { className: "ac-settings-action" } : {})} data-ac-reset-appearance onClick={() => openAppearanceResetConfirmation(compact)}
     {...(onGamepadDirection ? { onGamepadDirection } : {})}
-    style={{ width: "100%", minHeight: 40, marginTop: 8, whiteSpace: "normal" }}>
+    style={{ width: "100%", minHeight: 44, marginTop: 8, whiteSpace: "normal" }}>
     {t("qamResetAppearance", undefined, compact ? undefined : "en")}
   </DialogButton>;
 }

@@ -29,8 +29,8 @@ window.addEventListener('load', () => {
   const h=box(header), c=box(control), a=box(avatar), t=box(heading), i=image && box(image);
   const range=document.createRange(); range.selectNodeContents(heading); const text=range.getBoundingClientRect();
   const pin=box(row.querySelector('[aria-label="Pinned Achievements"]'));
-  const checks = { pinTarget:pin.width===38 && pin.height===38, headerHeight:Math.abs(h.height-38)<.1, controlHeight:Math.abs(c.height-38)<.1,
-   contentWidth:c.width===38, avatar:a.width===24 && a.height===24, image:!i || i.width===24 && i.height===24,
+  const checks = { pinTarget:pin.width===44 && pin.height===44, headerHeight:Math.abs(h.height-44)<.1, controlHeight:Math.abs(c.height-44)<.1,
+   contentWidth:c.width===44, avatar:a.width===24 && a.height===24, image:!i || i.width===24 && i.height===24,
    noOverlap:t.right<=header.lastElementChild.getBoundingClientRect().left && text.right<=header.lastElementChild.getBoundingClientRect().left, oneLine:t.height<20, inside:c.right<=h.right+.1 };
   const result={name:row.dataset.case,header:h,control:c,avatar:a,image:i,checks}; measurements.push(result);
   if(Object.values(checks).some(v=>!v)) failures.push(result);

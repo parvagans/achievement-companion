@@ -1,3 +1,4 @@
+import { almostLeft } from "./ac-completion-progress";
 import { resolveDeckyUpNextLabel } from "./decky-up-next-label";
 import { DeckyUpNextPinIcon } from "./decky-up-next-pin-icon";
 import { DeckyCompactUpNextContent } from "./decky-compact-up-next-content";
@@ -183,9 +184,9 @@ function SecondaryAction({ label, children, onActivate, onCancel, onGamepadDirec
         targetProps.onFocused(ref.current);
       }
     }} onGamepadBlur={() => setFocused(false)}
-    style={{ minHeight: 38, minWidth: 0, padding: "0 12px", borderRadius: theme.radius.small, border: `1px solid ${focused ? theme.focus.compactBorder : theme.color.borderSubtle}`,
+    style={{ minHeight: 44, minWidth: 0, padding: "0 12px", borderRadius: theme.radius.small, border: `1px solid ${focused ? theme.focus.compactBorder : theme.color.borderSubtle}`,
       background: focused ? theme.surface.focusedContentStat : theme.surface.contentStat, boxShadow: focused ? theme.focus.compactShadow : "none",
-      color: theme.color.textPrimary, fontSize: 10, fontWeight: 750, display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box" }}>{children}</Focusable>;
+      color: theme.color.textPrimary, fontSize: 13, fontWeight: 750, display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box" }}>{children}</Focusable>;
 }
 
 export function DeckyCompactUpNextCard({
@@ -384,6 +385,8 @@ export function DeckyCompactUpNextCard({
   const progress = providerId === "retroachievements"
     ? getRetroAchievementsModeGameProgress(displayedGame, achievementMode) ?? displayedGame.summary
     : displayedGame.summary;
+  const remaining = almostLeft(progress.unlockedCount, progress.totalCount);
+  const leftLabel = remaining ? t("almostLeft", { count: remaining }) : undefined;
   const completionPercent = percent(progress.unlockedCount, progress.totalCount, progress.completionPercent);
   const recommendationsUnavailable = effectiveState.status === "error" && effectiveState.data === undefined;
   const recommendationLabel = suggestion?.selectedQamUpNext ? t("upNext") : resolveDeckyUpNextLabel(suggestion, providerId, preferences.retroAchievementsGoal);
@@ -499,8 +502,9 @@ export function DeckyCompactUpNextCard({
         {identityAction === undefined ? gameField : <Focusable data-ac-qam-home-hero-identity {...identityAction}>{gameField}</Focusable>}
         {recommendationActionable ? <DeckyNativeProviderMenuButton
           label={suggested?.title ?? statusText ?? "Up Next"}
-          ariaLabel={recommendationsUnavailable ? "Recommendations unavailable. Retry" : undefined}
-          description={suggested?.description}
+          ariaLabel={recommendationsUnavailable ? "Recommendations unavailable. Retry" : leftLabel && suggested ? suggested.title + ". " + leftLabel : undefined}
+          description={leftLabel ? <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+            <DeckyQamDesignIcon name="target" size="sm" />{leftLabel}</span> : suggested?.description}
           iconSrc={suggested?.badgeImageUrl}
           actionDescription={suggested !== undefined ? "Details" : recommendationsUnavailable ? "Retry" : "Restore Suggestions"}
           elementRef={(node) => {
@@ -571,7 +575,7 @@ export function DeckyCompactUpNextCard({
         </div> : null}
       </Identity>
       {!home ? <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minWidth: 0, color: theme.color.textSecondary, fontSize: 10, fontWeight: 700, lineHeight: 1.1 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minWidth: 0, color: theme.color.textSecondary, fontSize: 13, fontWeight: 700, lineHeight: 1.1 }}>
           <span style={{ minWidth: 0, whiteSpace: "nowrap" }}>{formatCount(progress.unlockedCount, progress.totalCount)}</span>
           {completionPercent !== undefined ? <span style={{ flexShrink: 0 }}>{completionPercent}%</span> : null}
         </div>
@@ -579,7 +583,7 @@ export function DeckyCompactUpNextCard({
       </div> : null}
       <RecommendationContainer data-ac-qam-home-hero-next={home ? "" : undefined}
         data-ac-qam-home-control={home && recommendationActionable ? "" : undefined}
-        role={recommendationActionable ? "button" : "status"} tabIndex={recommendationActionable ? 0 : -1} aria-label={recommendationsUnavailable ? "Recommendations unavailable. Retry" : suggestion === undefined ? statusText ?? "Loading recommendation" : `${suggestion.achievement.title}. ${suggestion.achievement.description ?? ""}`}
+        role={recommendationActionable ? "button" : "status"} tabIndex={recommendationActionable ? 0 : -1} aria-label={recommendationsUnavailable ? "Recommendations unavailable. Retry" : suggestion === undefined ? statusText ?? "Loading recommendation" : `${suggestion.achievement.title}. ${leftLabel ?? suggestion.achievement.description ?? ""}`}
         {...(recommendationActionable ? { noFocusRing: true, preferredFocus: recommendationTargetProps.preferredFocus } : {})} ref={(node) => { recommendationRef.current = node; recommendationTargetProps.elementRef?.(recommendationActionable ? node : null); }}
         {...(recommendationActionable ? { onActivate: activateRecommendation, onClick: activateRecommendation, onOKActionDescription: suggestion !== undefined ? "Details" : recommendationsUnavailable ? "Retry" : "Restore Suggestions" } : {})} {...(recommendationActionable ? { onCancel } : {})}
         {...(recommendationActionable && home ? { onGamepadDirection: (event: GamepadEvent) => {
@@ -601,11 +605,11 @@ export function DeckyCompactUpNextCard({
           border: `1px solid ${recommendationActionable && recommendationFocused ? theme.focus.compactBorder : theme.color.borderSubtle}`, background: recommendationFocused ? theme.surface.focusedContentStat : theme.surface.contentStat,
           boxShadow: recommendationFocused ? theme.focus.compactShadow : "none", display: "flex", flexDirection: "column", gap: 6 }}>
         {loading ? <div aria-label="Loading Up Next" style={{ display: "flex", flexDirection: "column", gap: 7 }}><span style={{ width: 62, height: 7, borderRadius: theme.radius.pill, background: theme.surface.progressTrack }} /><span style={{ width: "72%", height: 12, borderRadius: 4, background: theme.surface.interactive }} /><span style={{ width: "92%", height: 9, borderRadius: 4, background: theme.surface.progressTrack }} /></div>
-          : suggestion !== undefined ? <DeckyCompactUpNextContent label={recommendationLabel} achievement={suggestion.achievement} homeDensity={home} />
-            : <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 4, minWidth: 0 }}><strong style={{ fontSize: 12.5 }}>{statusText}</strong>{recommendationsUnavailable ? <span style={{ color: theme.color.accent, fontSize: 10, fontWeight: 800 }}>Retry</span> : model?.outcome.kind === "all-hidden" ? <span style={{ color: theme.color.textMuted, fontSize: 10 }}>A Restore Suggestions</span> : null}</div>}
+          : suggestion !== undefined ? <DeckyCompactUpNextContent leftLabel={leftLabel} label={recommendationLabel} achievement={suggestion.achievement} homeDensity={home} />
+            : <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 4, minWidth: 0 }}><strong style={{ fontSize: 13 }}>{statusText}</strong>{recommendationsUnavailable ? <span style={{ color: theme.color.accent, fontSize: 13, fontWeight: 800 }}>Retry</span> : model?.outcome.kind === "all-hidden" ? <span style={{ color: theme.color.textMuted, fontSize: 13 }}>A Restore Suggestions</span> : null}</div>}
       </RecommendationContainer>
       <Focusable data-ac-qam-home-hero-actions={home ? "" : undefined} flow-children="left-right" noFocusRing tabIndex={-1}
-        style={{ display: "grid", gridTemplateColumns: !home && pinAction ? "minmax(0, 1fr) 38px 48px" : "minmax(0, 1fr) 48px", gap: 7, minWidth: 0 }}>
+        style={{ display: "grid", gridTemplateColumns: !home && pinAction ? "minmax(0, 1fr) 44px 48px" : "minmax(0, 1fr) 48px", gap: 7, minWidth: 0 }}>
         <SecondaryAction label={`View achievements for ${currentGame.title}`} onActivate={openAchievements} onCancel={onCancel}
           {...(onHomeActionDirection ? { onGamepadDirection: (event: GamepadEvent) => {
             if (event.detail.button === GamepadButton.DIR_LEFT) moveDeckyQamHomeFocusToTab(event);
@@ -618,7 +622,7 @@ export function DeckyCompactUpNextCard({
         {!home && pinAction ? <SecondaryAction actionDescription={pinAction.label} label={pinAction.pinned ? "Unpin achievement" : "Pin achievement"} onActivate={pinAction.activate} onCancel={onCancel} targetProps={getFocusTargetProps("pin", currentGame.gameId)}><DeckyUpNextPinIcon filled={pinAction.pinned} /></SecondaryAction> : null}
         {(() => {
           const optionTargetProps = getFocusTargetProps("options", currentGame.gameId);
-          return <DeckyOverviewMenuButton label="Suggestion options" displayLabel={home ? <DeckyQamDesignIcon name="ellipsis" /> : <span aria-hidden="true" style={{ fontSize: 16, letterSpacing: 2 }}>•••</span>} items={menuItems} compact preserveCompactSession minHeight={home ? 44 : 38} onCancel={onCancel}
+          return <DeckyOverviewMenuButton label="Suggestion options" displayLabel={home ? <DeckyQamDesignIcon name="ellipsis" /> : <span aria-hidden="true" style={{ fontSize: 16, letterSpacing: 2 }}>•••</span>} items={menuItems} compact preserveCompactSession minHeight={44} onCancel={onCancel}
             {...(onHomeActionDirection ? { onGamepadDirection: (event: GamepadEvent) => {
               if (event.detail.button === GamepadButton.DIR_LEFT) moveDeckyQamHomeFocus(event, achievementsRef.current);
               else onHomeActionDirection(event);

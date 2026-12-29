@@ -52,7 +52,7 @@ export function getNativeAchievementTypeLabelStyle(classification: unknown): CSS
   if (descriptor === undefined) return undefined;
   return {
     color: descriptor.color,
-    fontSize: "12px",
+    fontSize: "13px",
     fontWeight: 700,
     letterSpacing: "0.045em",
     lineHeight: "20px",

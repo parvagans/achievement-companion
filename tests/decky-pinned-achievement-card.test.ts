@@ -31,7 +31,7 @@ test("card separates game identity from a wrapping achievement/action row, prese
   assert.match(html, /width:32px;height:32px/u);
   assert.match(html, /width:40px;height:40px/u);
   assert.match(html, /font-size:14px/u);
-  assert.match(html, /font-size:12px;line-height:1.3/u);
+  assert.match(html, /font-size:13px;line-height:1.3/u);
   assert.match(html, /Nintendo 64 · Hardcore/u);
   assert.equal((html.match(/-webkit-line-clamp:2/gu) ?? []).length, 3);
 });
@@ -94,7 +94,7 @@ test("native pinned list uses Steam buttons and the same account-scoped pins", (
   assert.match(native, /<button[^>]*>Details<\/button>.*<button[^>]*>Unpin<\/button>/u);
   assert.doesNotMatch(native, /var\(--ac-(?!modal-scroll-)/u);
   const actions = harness.controls.filter((control) => control.children === "Details" || control.children === "Unpin");
-  assert.deepEqual(actions.map(({ style }) => [style.width, style.minWidth, style.minHeight]), [["auto", 0, 36], ["auto", 0, 36]]);
+  assert.deepEqual(actions.map(({ style }) => [style.width, style.minWidth, style.minHeight]), [["auto", 0, 44], ["auto", 0, 44]]);
   actions[1].onClick();
   assert.deepEqual(harness.removed, [[pin, "a"]]);
 

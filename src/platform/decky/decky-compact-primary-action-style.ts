@@ -10,7 +10,7 @@ export function getDeckyCompactPrimaryActionStyle(focused: boolean): CSSProperti
     gap: qamTheme.space.sm,
     width: "100%",
     minWidth: 0,
-    minHeight: 38,
+    minHeight: 44,
     padding: "8px 12px",
     border: `1px solid ${qamTheme.color.primaryActionBorder}`,
     borderRadius: qamTheme.radius.medium,

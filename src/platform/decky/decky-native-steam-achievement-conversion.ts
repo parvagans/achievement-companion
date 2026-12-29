@@ -7,11 +7,13 @@ export type { NativeSteamAchievement, NativeSteamAchievements } from "./decky-na
 // Steam renders this in the same image slot as an earned trophy. Keep it local
 // so hidden rows can use it in both the library and the in-game Steam menu.
 const hiddenAchievementSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="64" height="64">'
-  + '<rect width="40" height="40" rx="3" fill="#25303c"/>'
-  + '<g transform="translate(8 7)" fill="none" stroke="#c6d0dc" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
-  + '<rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5"/>'
-  + '<path d="M8 10.5v-3a4 4 0 0 1 8 0v3M12 14.5v3.3"/>'
-  + '</g></svg>';
+  + '<defs><pattern id="s" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="8" fill="#fff" fill-opacity=".1"/></pattern></defs>'
+  + '<rect width="40" height="40" rx="3" fill="#1b2430"/><rect width="40" height="40" rx="3" fill="url(#s)"/>'
+  + '<g transform="translate(8 8)" fill="none" stroke="#e6ecf5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+  + '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>'
+  + '<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>'
+  + '<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>'
+  + '<path d="m2 2 20 20"/></g></svg>';
 export const NATIVE_HIDDEN_ACHIEVEMENT_ICON = `data:image/svg+xml,${encodeURIComponent(hiddenAchievementSvg)}`;
 
 /** Use RA's own locked artwork only for canonical badge URLs. */

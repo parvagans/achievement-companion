@@ -1,3 +1,4 @@
+import { almostBadge } from "../../decky-game-page-achievement-badge-presentation";
 import { useCallback, useSyncExternalStore } from "react";
 import type { DeckyGamePageAchievementBadgePresentation } from "../../decky-game-page-achievement-badge-presentation";
 import { readDeckySteamShortcutViewer } from "../../decky-steam-shortcut-metadata";
@@ -32,11 +33,13 @@ export function useDeckyXboxNetworkLibraryBadge(appId: string): {
   const locale = readNativeSteamLocale();
   const countLabel = `${formatNativeSteamNumber(nAchieved, locale)} / ${formatNativeSteamNumber(nTotal, locale)}`;
   const complete = nAchieved === nTotal;
+  const left = almostBadge(nAchieved, nTotal, locale);
   return { ready: true, presentation: {
-    ariaLabel: `${t("xboxNetworkProvider", undefined, locale)} · ${t("myAchievements", undefined, locale)} · ${countLabel}`,
+    ariaLabel: `${t("xboxNetworkProvider", undefined, locale)} · ${t("myAchievements", undefined, locale)} · ${countLabel}` + (left ? " · " + left.text : ""),
     provider: "xbox-network",
     variant: complete ? "perfected" : "in-progress",
-    statusLabel: t(complete ? "badgeComplete" : "badgeProgress", undefined, locale),
+    ...(left && { almost: true }),
+    statusLabel: left?.label ?? t(complete ? "badgeComplete" : "badgeProgress", undefined, locale),
     countLabel,
     progress: nAchieved / nTotal,
   } };
