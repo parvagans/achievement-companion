@@ -92,6 +92,8 @@ export const polish = {
   cmpNoSharedData: "Nie można porównać tej gry. Znajomy może mieć prywatne postępy, inną edycję lub niezsynchronizowane dane.",
   cmpSteam: "Wybierz znajomego ze Steam, aby porównać postępy w tej grze.",
   cmpEnter: "Nazwa użytkownika RetroAchievements",
+  cmpProfilesHidden: "Znaleziono znajomych w PlayStation, ale nie udało się wczytać ich profili.",
+  mileMore: "Pokaż więcej",
   cmpEmpty: "Nie znaleziono znajomych.",
   cmpUnavailable: "Postępy są niedostępne. Sprawdź nazwę gracza, prywatność lub połączenie.",
   librarySettings: "Ustawienia osiągnięć",

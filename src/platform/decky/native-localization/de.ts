@@ -92,6 +92,8 @@ export const german = {
   cmpNoSharedData: "Vergleich nicht möglich. Der Fortschritt deines Freundes ist eventuell privat, noch nicht synchronisiert oder gehört zu einer anderen Ausgabe.",
   cmpSteam: "Wähle einen Steam-Freund für dieses Spiel.",
   cmpEnter: "RetroAchievements-Benutzername",
+  cmpProfilesHidden: "PlayStation hat Freunde gefunden, aber ihre Profile konnten nicht geladen werden.",
+  mileMore: "Mehr anzeigen",
   cmpEmpty: "Keine Freunde gefunden.",
   cmpUnavailable: "Fortschritt nicht verfügbar. Prüfe Spielername, Datenschutz und Verbindung.",
   librarySettings: "Erfolgseinstellungen",

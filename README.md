@@ -108,7 +108,7 @@ Press **Y** to enable optional background or nightly checks. Both are off by def
 
 ## Track your progress
 
-- **Compare with friends.** In **My Achievements**, choose **Head-to-head** on Steam or **Compare** on RetroAchievements, PSN or Xbox Network. For PSN and Xbox, both players’ progress must be visible for the same trophy or achievement set.
+- **Compare with friends.** In **My Achievements**, choose **Head-to-head** on Steam or **Compare** on RetroAchievements, PSN or Xbox Network. For PSN and Xbox, both players’ progress must be visible for the same trophy or achievement set. If AC loads PlayStation profiles individually, select **Show more** to continue through your friends.
 - **Estimate time to 100%.** After your first unlock in a Steam game, AC uses your playtime, progress and [SteamHunters](https://steamhunters.com/) completion times to estimate hours remaining when data is available.
 - **Keep a weekly streak.** Earn five achievements, unlock one with a global rate below 10%, or finish a game’s list in a week. Open **Stats** under Steam or RetroAchievements to check your weekly progress. A crown marks games you’ve completed at 100%.
 - **Your milestones** in Quick Access shows new cards and keeps your tracked unlocks, completed games and best streak at the top. Select a linked card to revisit the achievement in your Library.

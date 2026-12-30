@@ -487,18 +487,51 @@ class PlayStationNetwork:
     if not isinstance(ids, list) or len(ids) > 50 or any(
         not isinstance(uid, str) or not _PSN_ID.fullmatch(uid) for uid in ids):
       raise PlayStationError("invalid-response")
+    # Profiles may omit accountId, and batch order is not proof of identity.
+    # In that case bind a name only to the account-specific endpoint.
+    pending = dict.fromkeys(uid for uid in ids if uid != account)
     players = []
-    if ids:
-      profiles = _items(request("/profiles", accountIds=",".join(ids)), "profiles")
-      for profile in profiles:
-        if not isinstance(profile, dict):
-          continue
-        uid = profile.get("accountId")
-        # Batch profiles can arrive in any order. Never guess a player by position.
-        name = profile.get("onlineId")
-        if uid in ids and uid != account and isinstance(name, str) and _ONLINE_ID.fullmatch(name):
-          players.append({"id": uid, "name": name})
-    return {"players": players, "next": _next_offset(page, offset, len(ids))}
+    def accept(profile, expected=None):
+      if not isinstance(profile, dict):
+        return
+      uid = profile.get("accountId", expected)
+      if type(uid) is int:
+        uid = str(uid)
+      name = profile.get("onlineId")
+      if (isinstance(uid, str) and uid in pending and (expected is None or uid == expected)
+          and isinstance(name, str) and _ONLINE_ID.fullmatch(name)):
+        players.append({"id": uid, "name": name})
+        del pending[uid]
+
+    if pending:
+      try:
+        batch = request("/profiles", accountIds=",".join(pending))
+        profiles = batch.get("profiles")
+        if isinstance(profiles, list):
+          for profile in profiles:
+            accept(profile)
+      except PlayStationError as error:
+        if error.status not in ("not-found", "invalid-response", "forbidden"):
+          raise
+    matched = len(players)
+    next_offset = _next_offset(page, offset, len(ids))
+    attempts = 0
+    for index, uid in enumerate(ids):
+      if uid not in pending:
+        continue
+      if attempts >= 5:
+        next_offset = offset + index
+        break
+      attempts += 1
+      try:
+        profile = request(f"/{uid}/profiles")
+        accept(profile.get("profile", profile), uid)
+      except PlayStationError as error:
+        if error.status not in ("forbidden", "not-found"):
+          raise
+    self._log("info", "PlayStation friend lookup", operation="friends", received=len(ids),
+              matched=matched, individual=attempts, resolved=len(players), more=next_offset is not None)
+    return {"players": players, "next": next_offset, "individual": bool(attempts), "received": len(ids)}
 
   def _friend_trophies(self, viewer: str, account: str, lang: str, peer: str, npwr: str, service: str) -> dict:
     request = self._api(viewer, account, lang)

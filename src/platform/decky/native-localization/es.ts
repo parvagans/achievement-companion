@@ -92,6 +92,8 @@ export const spanish = {
   cmpNoSharedData: "No se puede comparar. Tu amigo podría tener el progreso privado, otra edición o datos sin sincronizar.",
   cmpSteam: "Elige un amigo de Steam para comparar este juego.",
   cmpEnter: "Usuario de RetroAchievements",
+  cmpProfilesHidden: "PlayStation encontró amigos, pero no se pudieron cargar sus perfiles.",
+  mileMore: "Ver más",
   cmpEmpty: "No se encontraron amigos.",
   cmpUnavailable: "Progreso no disponible. Revisa el nombre, la privacidad o la conexión.",
   librarySettings: "Ajustes de logros",

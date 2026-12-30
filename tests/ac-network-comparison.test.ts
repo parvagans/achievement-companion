@@ -156,3 +156,17 @@ test("relinking while a friend request is in flight discards the old account res
   titles.pop();
   await assert.rejects(request);
 });
+
+test("PSN profile fallback waits for Show more and preserves verified friends", async () => {
+  const { source, calls } = fixture("psn", ["psn:0"], [
+    { status: "ok", data: { players: [peer], received: 7, individual: true, next: 5 } },
+    { status: "ok", data: { players: [{ id: "98765", name: "Other" }], received: 2, individual: true } },
+  ]);
+  assert.ok(source);
+  const signal = new AbortController().signal;
+  assert.deepEqual(await source.friends(signal, valid), [peer]);
+  assert.ok(source.hasMore());
+  assert.equal((await source.friends(signal, valid, true)).length, 2);
+  assert.deepEqual(calls.map(c => c["offset"]), [0, 5]);
+  assert.equal(source.hasMore(), false);
+});
