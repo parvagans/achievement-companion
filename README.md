@@ -149,6 +149,8 @@ Decky stores credentials locally. AC contacts providers directly. Keep API keys 
 
 Open **Plugin Settings → History** to pause recording, enable optional session timing, check the size of your history or export, restore and delete it. Export writes a private file in the plugin settings folder. Restore replaces your local history. Delete removes the history and its local backup. Both actions pause recording.
 
+Choose **Check history** to look for changed or missing records. The report separates unlocks observed in game, those confirmed by a matching provider account, other local records and older or restored history. A flag can mean a timestamp or progress count needs review. This check runs locally. Anyone who controls the device can also change the check data, so it cannot certify results for a leaderboard.
+
 Milestone cards and summaries have separate controls. Optional shared-folder sync under **Plugin Settings → Notifications → Milestones** transfers those summaries. The detailed history stays local.
 
 [Missing achievements?](https://github.com/parvagans/achievement-companion/discussions/21) Use **Plugin Settings → Diagnostics → Copy support info** to prepare a report. Review it before sharing.

@@ -1,3 +1,4 @@
+import { reviewHistory } from "./ac-history-review";
 import type { AchievementCompanionTheme } from "@core/settings";
 import { DeckyQamProviderGroup } from "./decky-qam-provider-menu-row";
 import { DeckyNativeProviderMenuButton } from "./decky-native-provider-menu-button";
@@ -31,9 +32,9 @@ export function HistoryNotice({ viewer, palette, restore }: {
   </DeckyQamProviderGroup>;
 }
 
-type Action = Parameters<typeof transferHistory>[1];
-const help = { size: "historySizeHelp", export: "historyBackupHelp", restore: "historyRestoreHelp", delete: "historyDeleteHelp" } as const;
-const labels = { size: "historySize", export: "historyExport", restore: "historyRestore", delete: "historyDelete" } as const;
+type Action = Parameters<typeof transferHistory>[1] | "audit";
+const help = { audit: "historyAuditHelp", size: "historySizeHelp", export: "historyBackupHelp", restore: "historyRestoreHelp", delete: "historyDeleteHelp" } as const;
+const labels = { audit: "historyAudit", size: "historySize", export: "historyExport", restore: "historyRestore", delete: "historyDelete" } as const;
 
 export function HistoryControls({ viewer }: { viewer: string }) {
   const [prefs, setPrefs] = useState(() => historySettings(viewer));
@@ -49,7 +50,7 @@ export function HistoryControls({ viewer }: { viewer: string }) {
   }
   async function run(action: Action) {
     if (busy) return;
-    if (action !== "size" && pending !== action) { confirm(action); report(""); return; }
+    if (action !== "size" && action !== "audit" && pending !== action) { confirm(action); report(""); return; }
     confirm(undefined);
     setLast(action);
     setBusy(true);
@@ -57,6 +58,14 @@ export function HistoryControls({ viewer }: { viewer: string }) {
     try {
       if (action === "delete" || action === "restore") {
         change({ ...prefs, sessions: false, enabled: false });
+      }
+      if (action === "audit") {
+        const { checked, flagged, legacy, counts } = await reviewHistory(viewer);
+        report(flagged ? t("historyMismatch", { checked, flagged }) : t("historyChecked", {
+          checked, legacy, local: counts.local, observed: counts.observed, verified: counts.provider_verified,
+          imported: counts.imported, flagged: counts.flagged,
+        }));
+        return;
       }
       const result = await transferHistory(viewer, action);
       if (action === "delete") change({ ...prefs, sessions: false, enabled: false, start: Date.now(), since: Date.now() });
@@ -84,7 +93,7 @@ export function HistoryControls({ viewer }: { viewer: string }) {
     <ToggleField label={t("historySessions")} description={t("historySessionsHelp")} checked={prefs.sessions} disabled={busy || !prefs.enabled}
       highlightOnFocus onChange={sessions => update({ sessions })} />
     <div style={{ padding: "12px 10px 4px", fontWeight: 600 }}>{t("historyManage")}</div>
-    {(["size", "export", "restore", "delete"] as const).map(action =>
+    {(["size", "audit", "export", "restore", "delete"] as const).map(action =>
       <div key={action}
         onBlur={() => confirm(current => current === action ? undefined : current)}>
         <ButtonItem layout="below" description={last === action && status ? status : t(help[action])}

@@ -253,6 +253,10 @@ test("PSN keeps cached progress across restart, expiry and offline startup", asy
   const projection = await restarted.loadPsnRunningProjection(shortcut.appId, viewer);
   assert.equal(recovered, 1, "an unavailable result must not throttle reconnect");
   assert.equal(projection.model.nAchieved, 2);
+  assert.equal(restarted.livePsnProgress.get(projection.model)?.account, account.id);
+  const cached = await restarted.loadPsnRunningProjection(shortcut.appId, viewer);
+  assert.equal(restarted.livePsnProgress.has(cached.model), false);
+  assert.equal(restarted.livePsnProgress.has(restarted.readSavedPsnProgress(shortcut.appId, viewer).model), false);
   assert.equal(load().readSavedPsnProgress(shortcut.appId, viewer).model.nAchieved, 2);
 });
 

@@ -256,6 +256,9 @@ test("An explicit OpenXBL refresh bypasses the cached response and saves the new
   const result = await xbox.refreshXboxNetworkBinding(shortcut.appId, viewer, () => true);
   assert.equal(typeof result === "object" && result.model.vecHighlight.some(row => row.rtUnlocked === 1_755_000_000), true);
   assert.equal(calls.filter(call => call.action === "achievements").length, 2);
+  assert.equal(typeof result === "object" && xbox.liveXboxNetworkProgress.get(result.model)?.account, account.id);
+  const cached = await xbox.loadXboxNetworkRunningProjection(shortcut.appId, viewer);
+  assert.equal(xbox.liveXboxNetworkProgress.has(cached?.model), false);
   const restarted = load();
   context.response = () => ({ status: "unavailable" });
   assert.equal(await restarted.loadXboxNetworkAccountStatus(viewer), "unavailable");

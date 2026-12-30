@@ -1,7 +1,7 @@
 import type { MilestoneUnlock } from "./ac-milestone-model";
 
 export function rarityTier(rate?: number) {
-  if (!rate || rate <= 0 || rate > 100) return "unknown";
+  if (!Number.isFinite(rate) || !rate || rate <= 0 || rate > 100) return "unknown";
   return rate < 0.1 ? "legendary" : rate < 1 ? "ultra" : rate < 5 ? "veryRare"
     : rate < 10 ? "rare" : rate < 25 ? "scarce" : rate < 50 ? "uncommon" : "common";
 }
@@ -9,7 +9,7 @@ export function rarityTier(rate?: number) {
 export const historyKinds = [
   "players", "provider_accounts", "games", "game_releases", "achievement_sets", "achievements",
   "unlock_events", "unlocks", "game_progress", "completions", "sessions", "rarity_history",
-  "milestone_definitions", "milestones", "challenges", "player_challenges", "schema_migrations",
+  "milestone_definitions", "milestones", "challenges", "player_challenges", "schema_migrations", "verification",
 ] as const;
 export type HistoryKind = typeof historyKinds[number];
 export type HistoryIdentity = ReturnType<typeof historyIdentity>;
@@ -30,6 +30,7 @@ export function historyIdentity(event: MilestoneUnlock) {
 
 export function acceptsUnlock(event: MilestoneUnlock, since: number, now: number) {
   return Number.isSafeInteger(event.appId) && event.appId > 0 && event.appId <= 0xffffffff &&
-    !!event.provider && !!event.id && event.id.length <= 512 && Number.isSafeInteger(event.at) &&
+    typeof event.provider === "string" && !!event.provider.trim() && event.provider.length <= 160 &&
+    typeof event.id === "string" && !!event.id.trim() && event.id.length <= 512 && Number.isSafeInteger(event.at) &&
     event.at >= Math.floor(since / 1000) * 1000 && event.at <= now + 1500;
 }

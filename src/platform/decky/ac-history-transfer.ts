@@ -1,19 +1,10 @@
-import { historyKinds } from "@core/ac-history-model";
+import { HistoryBackup, type Row } from "./ac-history-import";
 import { callDeckyBackendMethod } from "./decky-backend-bridge";
-import { openLedger, viewerRange } from "./ac-history-db";
+import { openLedger, recordHistoryRow, viewerRange } from "./ac-history-db";
 import { clearHistoryPlayer, queueHistory } from "./ac-history";
 
 type Result = { ok: boolean; offset: number; payload?: string; name?: string };
-type Row = { viewer: string; kind?: typeof historyKinds[number]; schema?: number; key?: string;
-  id?: string; appId?: number; at?: number; provider?: string; data?: object };
 const stores = ["unlocks", "ac_history"];
-
-function valid(row: Row, viewer: string) {
-  return row.viewer === viewer && (row.kind !== undefined
-    ? historyKinds.includes(row.kind) && row.schema === 1 && typeof row.key === "string" && !!row.data
-    : typeof row.id === "string" && typeof row.provider === "string" && Number.isSafeInteger(row.appId)
-      && Number.isSafeInteger(row.at));
-}
 
 function finish(tx: IDBTransaction) {
   return new Promise<void>((resolve, reject) => {
@@ -22,7 +13,7 @@ function finish(tx: IDBTransaction) {
   });
 }
 
-async function pages(db: IDBDatabase, viewer: string, consume: (text: string) => Promise<void>) {
+async function pages(db: IDBDatabase, viewer: string, consume: (text: string) => Promise<void>, backup?: HistoryBackup) {
   let bytes = 0;
   let count = 0;
   for (const name of stores) {
@@ -34,6 +25,7 @@ async function pages(db: IDBDatabase, viewer: string, consume: (text: string) =>
         request.onerror = () => reject(request.error);
       });
       if (!rows.length) break;
+      if (backup) for (const row of rows) backup.validate(row, false);
       const text = JSON.stringify(rows);
       bytes += new TextEncoder().encode(text).length + 1;
       await consume(text);
@@ -43,6 +35,7 @@ async function pages(db: IDBDatabase, viewer: string, consume: (text: string) =>
       lower = name === "unlocks" ? [viewer, last.provider!, last.appId!, last.id!] : [viewer, last.kind!, last.key!];
     }
   }
+  backup?.finish();
   return { bytes, count };
 }
 
@@ -70,12 +63,13 @@ async function transfer(viewer: string, operation: Operation) {
     if (operation === "size") return await pages(db, viewer, async () => {});
     if (operation === "export") {
       await file("begin");
-      const size = await pages(db, viewer, async text => { await file("append", text); });
+      const size = await pages(db, viewer, async text => { await file("append", text); }, new HistoryBackup(viewer));
       await file("append", JSON.stringify([{ viewer, format: "ac-history-v1", length: offset }]));
       return { ...size, name: (await file("finish")).name };
     }
     await clearStage();
     if (operation === "restore") {
+      const backup = new HistoryBackup(viewer);
       let page = 0;
       for (;;) {
         const length = offset;
@@ -84,22 +78,28 @@ async function transfer(viewer: string, operation: Operation) {
         const rows = JSON.parse(payload);
         if (!Array.isArray(rows) || !rows.length || rows.length > 128) throw Error("Invalid page");
         if (rows[0]?.format === "ac-history-v1" && rows[0].viewer === viewer && rows[0].length === length) {
-          if ((await file("read")).payload) throw Error("Invalid footer");
+          if (rows.length !== 1 || Object.keys(rows[0]).length !== 3 || (await file("read")).payload) throw Error("Invalid footer");
           break;
         }
-        if (!rows.every(row => valid(row, viewer))) throw Error("Wrong history");
+        const imported = rows.filter(row => backup.validate(row, true));
         const stage = db.transaction("ac_restore", "readwrite");
-        stage.objectStore("ac_restore").add({ viewer, page: page++, rows });
+        stage.objectStore("ac_restore").add({ viewer, page: page++, rows: imported });
         await finish(stage);
       }
+      backup.finish();
     } else await file("delete");
-    const tx = db.transaction([...stores, "ac_restore"], "readwrite");
+    const tx = db.transaction([...stores, "ac_restore", "ac_integrity"], "readwrite");
+    tx.objectStore("ac_integrity").delete(range);
     for (const name of stores) tx.objectStore(name).delete(range);
     const cursor = tx.objectStore("ac_restore").openCursor(range);
     cursor.onsuccess = () => {
       const item = cursor.result;
       if (!item) return;
-      for (const row of item.value.rows as Row[]) tx.objectStore(row.kind ? "ac_history" : "unlocks").add(row);
+      for (const row of item.value.rows as Row[]) {
+        const name = row.kind ? "ac_history" : "unlocks";
+        tx.objectStore(name).add(row);
+        recordHistoryRow(tx, name, row, true);
+      }
       item.delete();
       item.continue();
     };

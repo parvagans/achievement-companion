@@ -35,32 +35,48 @@ export function shortcutMilestones(viewer: () => string | undefined, game: (id: 
       const prefs = historySettings(owner);
       const live = session && session.viewer === owner && (!session.end || time - session.end <= grace);
       if (!live && !prefs.enabled) return;
-      const { achievements, ...history } = context ?? {};
+      const { achievements, verifiedBy, origin, ...history } = context ?? {};
       const earned = [...model.vecHighlight, ...model.vecAchievedHidden].filter(row => row.bAchieved);
-      const dated = earned.filter(row => (live && row.rtUnlocked * 1000 >= session.start
-        && row.rtUnlocked * 1000 <= (session.end ?? time) + 1000) ||
-        (prefs.enabled && row.rtUnlocked * 1000 >= Math.floor(prefs.since / 1000) * 1000)).sort((a, b) => a.rtUnlocked - b.rtUnlocked);
+      const allDated = earned.length === model.nAchieved && earned.every(candidate => candidate.rtUnlocked > 0);
+      const collection = provider === "psn" && [...earned, ...model.vecUnachieved].some(row => /^psn:[^:]+:[^:]+:/u.test(row.strID));
+      const since = Math.floor(prefs.since / 1000) * 1000;
+      const dated = earned.filter(row => {
+        const stamp = row.rtUnlocked * 1000;
+        return stamp > 0 && stamp <= time + 1000 && ((live && stamp >= session.start && stamp <= (session.end ?? time) + 1000)
+          || (prefs.enabled && stamp >= since));
+      }).sort((a, b) => a.rtUnlocked - b.rtUnlocked);
       const details = dated.length > 8 && achievements ? new Map(achievements.map(a => [a.achievementId, a])) : undefined;
       let notice: Notice | undefined;
       for (const [index, row] of dated.entries()) {
-        const id = row.strID.replace(/^ra:|^xenia:[^:]+:|^(?:rpcs3|shadps4):/u, "");
-        const key = provider + ":" + id;
-        const stamp = row.rtUnlocked * 1000;
-        const fresh = live && stamp >= session.start && stamp <= (session.end ?? time) + 1000 && !session.seen.has(key);
-        const identity = JSON.stringify([owner, provider, history.account, history.release, history.mode, appId, id, stamp]);
-        if (!fresh && (!prefs.enabled || (observations.has(identity) && observations.get(identity) === row.flAchieved))) continue;
+        // Steam prefixes additional PSN sets for navigation. Use the same ID when a set becomes primary.
+        const id = row.strID.replace(/^psn:[^:]+:[^:]+:/u, "psn:").replace(/^ra:|^xenia:[^:]+:|^(?:rpcs3|shadps4):/u, "");
         const secondary = provider === "psn" ? /^psn:[^:]+:([^:]+):/u.exec(row.strID)?.[1] : undefined;
+        const release = secondary ?? history.release;
         const match = details ? details.get(id) : achievements?.find(candidate => candidate.achievementId === id);
         const mode = history.mode === "both" ? match?.unlockMode ?? "unknown" : history.mode;
-        const event = {
-          history: { ...history, mode, rateMode: history.mode, points: match?.points, release: secondary ?? history?.release, hidden: row.bHidden,
+        const key = JSON.stringify([provider, history.account, release, mode, id]);
+        const stamp = row.rtUnlocked * 1000;
+        const fresh = live && stamp >= session.start && stamp <= (session.end ?? time) + 1000 && !session.seen.has(key);
+        const verified = verifiedBy === provider && history.account && release
+          && (provider !== "retroachievements" || (match?.isUnlocked && match.gameId === release && match.providerId === provider
+            && match.unlockMode === mode && match.unlockedAt !== undefined && Math.floor(match.unlockedAt / 1000) === row.rtUnlocked))
+          && (provider !== "xbox-network" || id.startsWith("xbox-network:" + release + ":"));
+        const identity = JSON.stringify([owner, key, appId, stamp, !!verified]);
+        if (!fresh && (!prefs.enabled || (observations.has(identity) && observations.get(identity) === row.flAchieved))) continue;
+        // Tied timestamps and undated unlocks cannot establish a position in the set.
+        const ordered = !collection && allDated
+          && dated[index - 1]?.rtUnlocked !== row.rtUnlocked && dated[index + 1]?.rtUnlocked !== row.rtUnlocked;
+        const event: MilestoneUnlock = {
+          history: { ...history, mode, release, rateMode: history.mode, points: match?.points, hidden: row.bHidden,
+            origin: origin === "live" && fresh && !session.end && time - stamp <= 90_000 ? "live" : "refresh",
+            verifiedBy: verified ? provider : undefined,
             rateSource: provider === "xenia" ? "xbox-network" : provider === "rpcs3" || provider === "shadps4" ? "psn" : provider,
             grade: row.trophyGrade, score: row.xeniaScore?.gamerscore ?? row.xboxNetworkScore?.gamerscore,
             description: row.strDescription, requirement: row.flMaxProgress > 1 ? row.flMaxProgress : undefined,
-            total: model.nTotal, earned: model.nAchieved - dated.length + index + 1 },
+            total: collection ? undefined : model.nTotal, earned: ordered ? model.nAchieved - dated.length + index + 1 : undefined },
           provider, appId, id, targetId: row.strID, title: row.strName, art: steamMilestoneArt(row.strImage), game: game(appId), at: row.rtUnlocked * 1000, rate: row.flAchieved,
-          first: model.nAchieved === 1 || (row === dated[0] && dated.length === model.nAchieved),
-          completed: model.nTotal === model.nAchieved && earned.length === model.nTotal && row === dated.at(-1),
+          first: (!collection && model.nAchieved === 1) || (ordered && row === dated[0] && dated.length === model.nAchieved),
+          completed: ordered && model.nTotal === model.nAchieved && row === dated.at(-1),
         };
         if (observations.size >= 4096) observations.clear();
         observations.set(identity, row.flAchieved);

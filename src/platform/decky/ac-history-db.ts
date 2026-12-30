@@ -1,8 +1,10 @@
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
 import type { HistoryKind } from "@core/ac-history-model";
 
 export function openLedger(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open("ac-unlock-ledger", 3);
+    const request = indexedDB.open("ac-unlock-ledger", 4);
     request.onupgradeneeded = ({ oldVersion }) => {
       const db = request.result;
       if (oldVersion < 1) {
@@ -13,6 +15,20 @@ export function openLedger(): Promise<IDBDatabase> {
       if (oldVersion < 2) {
         const history = db.createObjectStore("ac_history", { keyPath: ["viewer", "kind", "key"] });
         history.createIndex("observed", ["viewer", "kind", "observed"]);
+      }
+      if (oldVersion < 4) {
+        db.createObjectStore("ac_integrity", { keyPath: ["viewer", "id"] });
+        if (oldVersion) {
+          const tx = request.transaction!;
+          for (const name of ["ac_history", "unlocks"] as const) {
+            const rows = tx.objectStore(name).openCursor();
+            rows.onsuccess = () => {
+              if (!rows.result) return;
+              recordHistoryRow(tx, name, rows.result.value, true);
+              rows.result.continue();
+            };
+          }
+        }
       }
     };
     request.onsuccess = () => {
@@ -29,13 +45,58 @@ export async function writeHistory(viewer: string, run: (tx: IDBTransaction,
   const db = await openLedger();
   try {
     await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(["ac_history", "unlocks"], "readwrite");
+      const tx = db.transaction(["ac_history", "unlocks", "ac_integrity"], "readwrite");
       tx.oncomplete = () => resolve();
       tx.onabort = () => reject(tx.error ?? Error("History transaction aborted"));
       const observed = Date.now();
       try {
-        run(tx, (kind, key, data) => tx.objectStore("ac_history").put({ viewer, kind, key, observed, schema: 1, data }));
+        run(tx, (kind, key, data) => {
+          const row = { viewer, kind, key, observed, schema: 1, data };
+          tx.objectStore("ac_history").put(row);
+          recordHistoryRow(tx, "ac_history", row);
+        });
       } catch (error) { tx.abort(); reject(error); }
     });
   } finally { db.close(); }
+}
+
+type Store = "ac_history" | "unlocks";
+type Row = { viewer: string; kind?: string; key?: string; provider?: string; appId?: number; id?: string };
+
+export function historyKey(name: Store, row: Row) {
+  return name === "ac_history" ? [row.viewer, row.kind!, row.key!] : [row.viewer, row.provider!, row.appId!, row.id!];
+}
+
+export function historyId(name: Store, row: Row) {
+  return JSON.stringify([name, ...historyKey(name, row).slice(1)]);
+}
+
+// Sort nested fields and distinguish optional fields from nulls and absent keys.
+// Tag containers so that ordinary user data cannot collide with the undefined marker.
+function canonical(value: unknown): unknown {
+  if (value === undefined) return ["undefined"];
+  if (typeof value === "bigint") return ["bigint", String(value)];
+  if (typeof value === "number" && !Number.isFinite(value)) return ["number", String(value)];
+  if (Array.isArray(value)) return ["array", value.map(canonical)];
+  if (value && typeof value === "object") {
+    const fields = value as Record<string, unknown>;
+    return ["object", Object.keys(fields).sort().map(key => [key, canonical(fields[key])])];
+  }
+  return value;
+}
+
+const encoder = new TextEncoder();
+export function historyDigest(name: Store, row: Row, legacy: boolean) {
+  const payload = JSON.stringify([1, name, legacy, canonical(row)]);
+  return bytesToHex(sha256(encoder.encode(payload)));
+}
+
+// A synchronous digest lets both writes share a transaction, including inside cursor callbacks.
+export function recordHistoryRow(tx: IDBTransaction, name: Store, row: Row, legacy = false) {
+  const id = historyId(name, row);
+  tx.objectStore("ac_integrity").put({ viewer: row.viewer, id, legacy, digest: historyDigest(name, row, legacy) });
+}
+
+export function forgetHistoryRow(tx: IDBTransaction, name: Store, [viewer, ...parts]: IDBValidKey[]) {
+  tx.objectStore("ac_integrity").delete([viewer!, JSON.stringify([name, ...parts])]);
 }

@@ -130,14 +130,16 @@ async function readDetails(runtime: SteamToastClient, unlock: SteamAchievementUn
   } finally { clearTimeout(timeout); }
 }
 
-export function startDeckySteamAchievementToasts(currentViewer: () => string | undefined): () => void {
+export function startDeckySteamAchievementToasts(currentViewer: () => string | undefined,
+  witnessed: (unlock: SteamAchievementUnlock) => boolean = () => false): () => void {
   const runtime = globalThis as SteamToastClient;
   const sessions = runtime.SteamClient?.GameSessions;
   if (!sessions?.RegisterForAchievementNotification) return () => undefined;
   const canShow = () => readDeckySettings().steamAchievementToastsEnabled && readSteamAchievementToastSetting(runtime) === "disabled";
   const track = (unlock: SteamToastAchievement, viewer: string | undefined) => recordMilestone(viewer, {
     provider: "steam", appId: unlock.appId, id: unlock.id, at: unlock.unlockedAt, title: unlock.title,
-    history: { release: String(unlock.appId), source: "steam", total: unlock.historyTotal ?? unlock.total ?? unlock.firstTotal,
+    history: { release: String(unlock.appId), source: "steam", origin: witnessed(unlock) ? "live" : "refresh",
+      verifiedBy: unlock.historyVerified ? "steam" : undefined, total: unlock.historyTotal ?? unlock.total ?? unlock.firstTotal,
       earned: unlock.historyEarned ?? unlock.total ?? (unlock.firstTotal ? 1 : undefined) },
     game: unlock.game, art: unlock.art, rate: unlock.globalRate, first: !!unlock.firstTotal, completed: !!unlock.total,
   });
