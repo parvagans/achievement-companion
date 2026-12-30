@@ -257,14 +257,26 @@ function LifetimeTotals({ state }: { state: MilestoneState }) {
     ["completed", state.finished.length, t("mileCompletedGames", { count: state.finished.length })],
     ["streak", state.record, t("mileBest", { count: state.record })],
   ] as const;
-  return <span style={{ display: "inline-flex", alignItems: "center", flexWrap: "wrap", gap: 12, marginInlineStart: 14,
-    fontSize: "0.78em", fontVariantNumeric: "tabular-nums" }}>
-    {totals.map(([kind, count, label]) => <span key={kind} aria-label={label} title={label}
-      style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-      <MilestoneSymbol kind={kind} size={19} color={milestoneSymbols[kind].color} /><span style={{ display: "grid", lineHeight: 1.15 }}>
-        <small style={{ fontSize: 12, color: "#c5d6e8" }}>{t(kind === "personal" ? "mileUnlockLabel" : kind === "completed" ? "mileFinishLabel" : "mileRecordLabel")}</small>
-        <b>{count.toLocaleString(locale)}</b></span>
-    </span>)}
+  return <span data-ac-lifetime-totals style={{
+    display: "grid", gridTemplateColumns: "1fr 1.13fr 1.26fr", gap: 6, flex: "1 1 360px",
+    minWidth: 0, fontVariantNumeric: "tabular-nums", whiteSpace: "normal",
+  }}>
+    {totals.map(([kind, count, label]) => {
+      const color = milestoneSymbols[kind].color;
+      return <span key={kind} aria-label={label} title={label} style={{
+        display: "grid", gridTemplateColumns: "17px minmax(0, 1fr)", gap: 5, alignItems: "center",
+        padding: "5px 6px", borderRadius: 7, background: "color-mix(in srgb, " + color + " 9%, transparent)",
+        boxShadow: "inset 0 0 0 1px color-mix(in srgb, " + color + " 21%, transparent)",
+      }}>
+        <MilestoneSymbol kind={kind} size={17} color={color} />
+        <span style={{ display: "flex", flexDirection: "column", gap: 2, lineHeight: 1.1 }}>
+          <b style={{ fontSize: 17, color: "#fff" }}>{count.toLocaleString(locale)}</b>
+          <small style={{ fontSize: 12, fontWeight: 500, color: "#d4e0ec", overflowWrap: "anywhere" }}>
+            {t(kind === "personal" ? "mileUnlockLabel" : kind === "completed" ? "mileFinishLabel" : "mileRecordLabel")}
+          </small>
+        </span>
+      </span>;
+    })}
   </span>;
 }
 
@@ -357,8 +369,8 @@ export function openMilestoneHistory(sample?: MilestoneState, onClose?: () => vo
   const unread = sample ? [] : unreadMilestones(viewer, state);
   let navigating = false;
   openDeckyStandardModal({
-    ...(!sample ? { renderTitle: () => <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
-      {t("mileHistory")}<LifetimeTotals state={state} />
+    ...(!sample ? { renderTitle: () => <span style={{ display: "flex", width: "100%", flexWrap: "wrap", alignItems: "center", gap: "6px 16px" }}>
+      <span>{t("mileHistory")}</span><LifetimeTotals state={state} />
     </span> } : {}),
     title: gameTitle ?? (sample ? t("milePreview", { name: t("milestones") }) : t("mileHistory")), closeLabel: t("close"),
     viewportSafe: true, fitSteamContent: true, preserveCompactSession: true, stabilizeCloseFocus: true,

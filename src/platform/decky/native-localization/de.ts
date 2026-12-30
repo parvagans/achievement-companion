@@ -442,7 +442,7 @@ export const german = {
   qamDiagnosticsSkipped: "Übersprungen",
   qamDiagnosticsFailed: "Fehlgeschlagen",
   qamDiagnosticsNotObserved: "Nicht beobachtet",
-  qamTools: "Werkzeuge",
+  qamTools: "Werkzeuge (experimentell)",
   historyNotice: "AC speichert neue Erfolge und ihre Seltenheit auf diesem Gerät. Du kannst das deaktivieren.",
   historyRecordHelp: "Neue Erfolge, Datum und bekannte Seltenheit speichern. Beim Pausieren bleiben Verlauf und Meilensteinmeldungen erhalten.",
   historySessionsHelp: "Ab dem nächsten Spielstart die Spielzeit erfassen. Wird zusammen mit der Verlaufserfassung deaktiviert.",
