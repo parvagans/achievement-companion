@@ -1107,17 +1107,20 @@ def load_rpcs3_shortcut_trophies(
       incomplete["verifiedTotal"] += complete_count
       incomplete["total"] += complete_count
       return {"status": "unavailable", "reason": "trophy-progress-incomplete", "progress": incomplete}
+    history_owner = _provider_profile_id(config_root, hdd0, user)
     if toast_revision is not None:
       source, revision = revisions
       if _toast_revision(config_root, resolved_home, hdd0, serial, media[0] if media else None,
                          user_dir, directories, (target, iso_stamp)) != revisions:
         return {"status": "unavailable"}
-      return {"status": "ready", "source": source, "revision": revision, "achievements": [
+      return {"status": "ready", "accountId": history_owner, "setId": sets[0]["setId"],
+              "source": source, "revision": revision, "achievements": [
         {"id": f'{group["setId"]}:{row["id"]}', "title": row["title"], "grade": row["grade"],
          "unlocked": row["unlocked"], **{key: row[key] for key in ("unlockedAt", "iconUrl") if key in row}}
         for group in sets for row in group["trophies"]
       ]}
     profile_game_identity = {"titleId": serial} if provider_profile_id is not None else {}
+    profile_game_identity["accountId"] = history_owner
     if len(sets) == 1:
       return {"status": "ready", **profile_game_identity, **sets[0]}
     return {"status": "ready", **profile_game_identity, "title": game_title or sets[0]["title"], "sets": sets}

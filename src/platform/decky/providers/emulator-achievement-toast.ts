@@ -164,7 +164,7 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
   readonly providerId: EmulatorToastConsole;
   readonly load: (viewer: string, launch: string, revision: string | undefined) => Promise<unknown>;
   readonly readRow: (row: EmulatorUnlock) => row is T;
-  readonly milestoneDetails?: (unlock: T, viewer: string) => { id: string; first: boolean; rate?: number | undefined } | undefined;
+  readonly milestoneDetails?: (unlock: T, viewer: string) => { id: string; first: boolean; rate?: number | undefined; history?: import("../decky-milestones").MilestoneUnlock["history"] } | undefined;
   readonly selectCompletion?: (snapshot: EmulatorUnlockSnapshot<T>, fresh: readonly T[], viewer: string) => T | undefined;
   readonly show?: (unlock: T, isCurrent: () => boolean, completed: boolean) => Promise<ToastNotification | undefined>;
   readonly onUnlock?: (unlock: T, viewer: string, completed: boolean, observedAt: number) => void;
@@ -285,7 +285,14 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
                 for (const unlock of unlocks) {
                   const extra = milestoneDetails?.(unlock, owner);
                   const rate = providerId === "pcsx2" ? extra?.rate : toastRate(owner, unlock.id, titleId);
+                  const metadata = result as { titleId?: string; setId?: string; accountId?: string };
                   const milestone = recordMilestone(owner, {
+                    history: { grade: "grade" in unlock && typeof unlock.grade === "string" ? unlock.grade : undefined,
+                      score: "gamerscore" in unlock && typeof unlock.gamerscore === "number" ? unlock.gamerscore : undefined,
+                      source: providerId, release: metadata.titleId ?? metadata.setId, account: metadata.accountId,
+                      estimated: !unlock.unlockedAt, earned: earned.length, total: snapshot.achievements.length,
+                      rateSource: providerId === "xenia" ? "xbox-network" : providerId === "pcsx2" ? "retroachievements" : "psn",
+                      ...extra?.history },
                     provider: providerId === "pcsx2" ? "retroachievements" : providerId, appId,
                     targetId: providerId === "xenia" ? "xenia:" + String(titleId) + ":" + unlock.id
                       : providerId === "pcsx2" ? "ra:" + (extra?.id ?? unlock.id) : providerId + ":" + unlock.id,

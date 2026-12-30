@@ -1,3 +1,5 @@
+import { sessionChange, startHistory, tickSessions } from "./ac-history";
+import { historySettings } from "./ac-history-settings";
 import { GameMilestones } from "./decky-steam-game-milestones-view";
 import { milestoneWindow } from "./ac-milestone-window";
 import { milestoneEnabled } from "./decky-milestones";
@@ -637,6 +639,25 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   if (registeredCleanup !== undefined) return registeredCleanup;
   const runtime = window as unknown as NativeSteamRuntimeWindow;
   const celebrations = milestoneWindow();
+  function consoleHistory(provider: string, appId: number, projection: LocalLibraryProjection) {
+    const viewer = currentSteamViewer();
+    const local = projection as LocalLibraryProjection & { titleId?: string; setId?: string; accountId?: string };
+    if (provider === "psn" && viewer) {
+      const binding = readPsnBinding(appId, viewer);
+      return { account: binding?.account, release: binding?.npwr };
+    }
+    if (provider === "xbox-network" && viewer) {
+      const binding = readXboxNetworkBinding(appId, viewer);
+      return { account: binding?.account, release: binding?.id };
+    }
+    return { account: local.accountId, release: local.titleId ?? local.setId };
+  }
+  function raHistory(projection: NativeRetroAchievementsProjection) {
+    return { account: readDeckyProviderConfigs().retroAchievements?.username.toLowerCase(),
+      release: projection.raGameId, mode: projection.mode, platform: projection.platformId,
+      developer: projection.developer, genre: projection.genre, publisher: projection.publisher,
+      achievements: projection.achievements };
+  }
   const milestones = shortcutMilestones(currentSteamViewer, id => runtime.appStore?.GetAppOverviewByAppID(id)?.display_name ?? "",
     (notice, current) => celebrations.unlock(() => {
       if (!current() || !milestoneEnabled(notice.milestone.kind)) return;
@@ -1946,10 +1967,11 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     (preparedLoad ?? load)(scope, (projection: LocalLibraryProjection) => {
       if (isCurrent() && !runningAchievements.has(page.appId)) {
         milestones.observe(page.appId, page.trophySource, projection.model,
-          ["psn", "xbox-network", "gog"].includes(page.trophySource));
+          ["psn", "xbox-network", "gog"].includes(page.trophySource), consoleHistory(page.trophySource, page.appId, projection));
       }
       enrichLocalRates(viewer, projection.model, () => {
         if (!isCurrent() || readLocalLibraryProjection(page)?.model !== projection.model || runningAchievements.has(page.appId)) return;
+        milestones.observe(page.appId, page.trophySource, projection.model, false, consoleHistory(page.trophySource, page.appId, projection));
         if (queryClient) void localAchievementQueries.publish(queryClient, page.appId, viewer,
           projection.queryBase ?? projection.model, isCurrent, projection.querySubsets, adapter, true).catch(() => undefined);
         notifyRevision(page.appId);
@@ -2131,7 +2153,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         && getProjection(appId) === projection;
       if (!isCurrent()) return;
       const model = modelForProjection(projection);
-      milestones.observe(appId, "retroachievements", model, !isNativePs2AchievementPlatform(projection));
+      milestones.observe(appId, "retroachievements", model, !isNativePs2AchievementPlatform(projection), raHistory(projection));
       if (model.nTotal === 0) return;
       queryClient ??= findAchievementQueryClient();
       if (queryClient === undefined) return;
@@ -2355,11 +2377,12 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         && "cacheRevision" in local.projection && projection.cacheRevision === local.projection.cacheRevision)) return;
       enrichLocalRates(viewer, projection.model, () => {
         if (!isSessionCurrent() || local.projection !== projection) return;
+        milestones.observe(appId, local.provider, projection.model, false, consoleHistory(local.provider, appId, projection));
         void publish(projection).then(updated => {
           if (updated && isSessionCurrent()) notifyRevision(appId);
         }).catch(() => undefined);
       });
-      milestones.observe(appId, local.provider, projection.model, keepQueriesDuringRefresh);
+      milestones.observe(appId, local.provider, projection.model, keepQueriesDuringRefresh, consoleHistory(local.provider, appId, projection));
       const published = await publish(projection);
       if (!published || !isCurrent()) return;
       local.projection = projection;
@@ -2414,7 +2437,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       const observed = deckyRaPresence.runningGameId(String(appId));
       if (observed !== undefined && observed !== publishedGameId) return;
       const verified = projection;
-      milestones.observe(appId, "retroachievements", modelForProjection(verified), !isNativePs2AchievementPlatform(verified));
+      milestones.observe(appId, "retroachievements", modelForProjection(verified), !isNativePs2AchievementPlatform(verified), raHistory(verified));
       request.verifiedGameId = publishedGameId;
       const stillPlaying = () => {
         if (!isCurrent() || session.local) return false;
@@ -2443,7 +2466,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
             });
           if (changed(previous, fresh)) {
             const model = modelForProjection(fresh);
-            milestones.observe(appId, "retroachievements", model, !isNativePs2AchievementPlatform(fresh));
+            milestones.observe(appId, "retroachievements", model, !isNativePs2AchievementPlatform(fresh), raHistory(fresh));
             if (!client || !session.projection) return;
             if (!await session.queries.publish(client, appId, viewer, model, stillPlaying, session.subsets?.sets, undefined, true)
               || !stillPlaying()) return;
@@ -2627,7 +2650,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       const owner = currentSteamViewer();
       session.milestoneTimer = setInterval(() => {
         if (disposed || runningAchievements.get(appId) !== session || !owner
-          || currentSteamViewer() !== owner || !milestoneEnabled()) return;
+          || currentSteamViewer() !== owner || (!milestoneEnabled() && !historySettings(owner).enabled)) return;
         if (session.local) {
           if (isNetworkAchievementProvider(session.local.provider) || session.local.provider === "gog")
             refreshRunningLocal(appId, session, true);
@@ -3606,15 +3629,18 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   const unsubscribeXboxAccount = subscribeXboxNetworkAccount((viewer, identityChanged, reauthenticated) =>
     onNetworkAccountChanged("xbox-network", viewer, identityChanged, reauthenticated));
   const initialViewer = currentSteamViewer();
+  if (initialViewer) void startHistory(initialViewer);
+  const historyTimer = setInterval(() => tickSessions("tick"), 60_000);
   if (initialViewer !== undefined) void loadXboxNetworkAccountStatus(initialViewer);
 
   const stopShortcutHome = observeShortcutHome(shortcutTime);
-  const suspendTime = runtime.SteamClient?.User?.RegisterForPrepareForSystemSuspendProgress?.(() => shortcutTime.suspend(true));
-  const resumeTime = runtime.SteamClient?.User?.RegisterForResumeSuspendedGamesProgress?.(() => shortcutTime.suspend(false));
+  const suspendTime = runtime.SteamClient?.User?.RegisterForPrepareForSystemSuspendProgress?.(() => { shortcutTime.suspend(true); tickSessions("pause"); });
+  const resumeTime = runtime.SteamClient?.User?.RegisterForResumeSuspendedGamesProgress?.(() => { shortcutTime.suspend(false); tickSessions("resume"); });
   const gameLifetimeHandle = runtime.SteamClient?.GameSessions?.RegisterForAppLifetimeNotifications((event) => {
     const appId = toAppId(event.unAppID);
     if (appId === undefined || typeof event.bRunning !== "boolean") return;
     shortcutTime.running(appId, event.bRunning);
+    sessionChange(currentSteamViewer(), appId, event.bRunning);
     const emulator = /\b(?:retroarch|emulationstation|pcsx2|duckstation|dolphin|rpcs3|ppsspp|melonDS|mupen|ares|mednafen)\b/iu
       .test(runtime.appStore?.GetAppOverviewByAppID(appId)?.display_name ?? "");
     if (!isShortcutAppId(runtime, appId) && !emulator) return;
@@ -3681,7 +3707,9 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   try {
     for (const app of runtime.SteamUIStore?.GetFocusedWindowInstance?.()?.RunningApps ?? []) {
       const appId = toAppId(app.appid);
-      if (appId === undefined || !isShortcutAppId(runtime, appId) || gameLifetimeStates.get(appId) === true) continue;
+      if (appId === undefined) continue;
+      sessionChange(currentSteamViewer(), appId, true);
+      if (!isShortcutAppId(runtime, appId) || gameLifetimeStates.get(appId) === true) continue;
       shortcutTime.running(appId, true);
       milestones.running(appId, true);
       restoreRunningAchievements(appId);
@@ -3729,6 +3757,8 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     resumeTime?.unregister();
     stopShortcutHome();
     celebrations.dispose();
+    clearInterval(historyTimer);
+    tickSessions("stop");
     milestones.dispose();
     shortcutTime.dispose();
     stopDeckyRaPresence();

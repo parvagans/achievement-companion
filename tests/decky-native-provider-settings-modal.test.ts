@@ -344,6 +344,7 @@ function settingsHarness({ showFails = false } = {}) {
     react: { useLayoutEffect, useRef, useState },
     "./decky-modal-scroll": modalScroll,
     "./decky-standard-modal": standard,
+    "./ac-history-view": { HistoryControls: () => createElement("div", null, "History") },
     "./decky-diagnostics-settings": { DeckyDiagnosticsSettings: () => createElement("div", null, "Diagnostics") },
     "./decky-steam-gamepad-focus": { requestDeckySteamGamepadFocusAfterMount: () => undefined },
     "./decky-compact-dropdown-popup-guard": { useDeckyCompactDropdownPopupGuard: () => undefined },
@@ -526,7 +527,7 @@ test("Plugin Settings uses the same native horizontal tabs and vertical scroll g
   assert.match(updates, /Update options/u);
   assert.deepEqual(harness.buttons.filter(({ selected }) => selected).map(({ label }) => label), ["Updates"]);
   assert.deepEqual(harness.buttons.filter(({ preferredFocus }) => preferredFocus).map(({ label }) => label), ["Updates"]);
-  assert.equal(harness.buttons.length, 6);
+  assert.equal(harness.buttons.length, 7);
   assert.ok(harness.buttons.every(({ focusable }) => focusable));
 
   harness.buttons.find(({ label }) => label === "Notifications")!.onClick();

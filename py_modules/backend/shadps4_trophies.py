@@ -652,12 +652,15 @@ def load_shadps4_shortcut_trophies(
       if diagnose is not None:
         diagnose(stage)
       return {"status": "unavailable"}
+    history_owner = hashlib.sha256(json.dumps((str(data_root), str(user_trophy_root)),
+                                              ensure_ascii=True).encode("ascii")).hexdigest()
     if identity is not None:
       if (not _trophy_popups_disabled(data_root, game.title_id, launch.config_mode)
           or _toast_identity(game, user_trophy_root, game_sets, steam_id64) != identity):
         return {"status": "unavailable"}
       source, revision = identity
-      return {"status": "ready", "source": source, "revision": revision, "achievements": [
+      return {"status": "ready", "accountId": history_owner, "titleId": game.title_id,
+              "source": source, "revision": revision, "achievements": [
         {"id": f"{trophy_set['setId']}:{row['id']}", "title": row["title"], "grade": row["grade"],
          "unlocked": row["unlocked"], **({"unlockedAt": row["unlockedAt"]} if "unlockedAt" in row else {}),
          **({"iconUrl": row["iconUrl"]} if row["unlocked"] and "iconUrl" in row else {})}
@@ -674,7 +677,7 @@ def load_shadps4_shortcut_trophies(
           row["groupTitle"] = group_title
         trophies.append(row)
     return {
-      "status": "matched", "appId": int(app_id), "titleId": game.title_id, "title": game.title,
+      "status": "matched", "accountId": history_owner, "appId": int(app_id), "titleId": game.title_id, "title": game.title,
       "trophies": trophies, "total": len(trophies), "unlocked": sum(row["unlocked"] for row in trophies),
     }
   except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):

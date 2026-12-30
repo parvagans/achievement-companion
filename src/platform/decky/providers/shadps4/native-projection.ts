@@ -8,6 +8,7 @@ import { nativeSteamText } from "../../native-localization";
 import { toNativeLocalTrophyModel, toNativeLocalTrophyRow } from "../local-trophy-projection";
 
 export interface DeckyShadPs4NativeProjection {
+  readonly accountId?: string;
   readonly titleId: string;
   readonly title: string;
   readonly model: NativeSteamAchievements;
@@ -19,6 +20,8 @@ export interface DeckyShadPs4NativeProjection {
 
 function readProjection(response: unknown, appId: number): DeckyShadPs4NativeProjection | undefined {
   if (!isLocalTrophyRecord(response) || response["appId"] !== appId) return undefined;
+  const profile = (response as { accountId?: unknown } | undefined)?.accountId;
+  const owner = typeof profile === "string" && /^[0-9a-f]{64}$/u.test(profile) ? { accountId: profile } : {};
   const data = parseShadPs4Trophies(response);
   if (data === undefined) return undefined;
   const { titleId, title, trophies, base, additional, baseTrophySetTitle, platinumEarned } = data;
@@ -26,7 +29,7 @@ function readProjection(response: unknown, appId: number): DeckyShadPs4NativePro
   // The parsed groups reference the same trophies as the overall list.
   const rowsFor = (set: readonly LocalTrophy<string>[]) => set.map(trophy => rows.get(trophy.id)!);
   return {
-    titleId, title, platinumEarned,
+    ...owner, titleId, title, platinumEarned,
     model: toNativeLocalTrophyModel([...rows.values()]),
     ...(baseTrophySetTitle === undefined ? {} : { baseTrophySetTitle }),
     queryBase: toNativeLocalTrophyModel(rowsFor(base)),

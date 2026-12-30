@@ -90,14 +90,17 @@ export function markMilestonesRead(viewer: string, rows: MilestoneState["recent"
 }
 
 export function recordMilestone(viewer: string | undefined, event: MilestoneUnlock): Milestone | undefined {
-  if (!viewer || !milestoneEnabled()) return;
+  if (!viewer) return;
+  const persist = (awards: Milestone[] = []) => { void saveTrackedUnlock(viewer, event, awards).catch(() => undefined); };
+  if (!milestoneEnabled()) { persist(); return; }
   let state: MilestoneState;
   try { state = loadMilestoneHistory(viewer); }
-  catch { return; }
+  catch { persist(); return; }
   const previous = state.tracked;
   const awards = applyMilestone(state, event);
+  persist(awards);
   if (state.tracked === previous || !saveMilestoneHistory(viewer, state, false)) return;
-  void saveTrackedUnlock(viewer, event).catch(() => undefined);
+
   if (awards.length) {
     const pending = new Set(unreadKeys(viewer));
     for (const row of state.recent) if (row.ordinal === state.tracked && row.at === event.at) pending.add(milestoneKey(row));

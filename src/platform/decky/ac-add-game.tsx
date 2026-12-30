@@ -1,3 +1,4 @@
+import { DeckyNativeProviderMenuButton } from "./decky-native-provider-menu-button";
 import { toolEvent } from "./ac-tool-diagnostics";
 import { AcAddDisc } from "./ac-add-disc";
 import { acAssignCollection, acCollectionIssue } from "./ac-add-game-collections";
@@ -51,11 +52,12 @@ function RomMatch({ check, busy, browse, button }: {
   </>;
 }
 
-export function AcAddGameSetting({ disc = false }: { disc?: boolean } = {}) {
+export function AcAddGameSetting({ disc = false, native = false }: { disc?: boolean; native?: boolean } = {}) {
   const Content = disc ? AcAddDisc : AddGame;
   const label = t(disc ? "acAddDisc" : "acAddGame");
   const opener = useRef<HTMLElement | null>(null);
-  return <DeckyQamProviderMenuRow label={label} icon={<span aria-hidden="true">+</span>}
+  const Action = native ? DeckyNativeProviderMenuButton : DeckyQamProviderMenuRow;
+  return <Action label={label} icon={<span aria-hidden="true">+</span>}
     elementRef={element => { opener.current = element; }}
     onSelect={() => {
       let destination: { route: string; owner: Window | null } | undefined;

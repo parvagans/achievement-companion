@@ -1,3 +1,4 @@
+import { HistoryNotice } from "./ac-history-view";
 import { subscribeMilestones, unreadMilestones } from "./decky-milestones";
 import {
   Fragment,
@@ -1334,6 +1335,7 @@ function DeckyBootstrapStateBridge(): JSX.Element {
         <>
           {compactNavigation.kind === "provider-menu" ? (
             <DeckyNativeProviderMenuPage destination={compactNavigation} onBack={returnFromCompactDestination}
+              tools={<QamTools native />}
               onProviderSettings={openProviderSettings}
               onPluginSettings={openPluginSettings}
               onOpenLatestRelease={openDeckyLatestRelease}
@@ -1389,6 +1391,8 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                             strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>}
                         />
                       </DeckyQamProviderGroup>
+                      {psnViewer && <HistoryNotice key={psnViewer} viewer={psnViewer} palette={settings.theme}
+                        restore={() => requestDeckySteamGamepadFocusAfterMount(milestoneEntry.current ?? addProviderEntry.current)} />}
                       <MilestoneGate><DeckyQamProviderGroup label={t("achievements")} palette={settings.theme}>
                         <ProviderMenuAction label={t("mileHistory") + (unreadCount ? " (" + unreadCount + ")" : "")} icon={<DeckyQamDesignIcon name="medal" />}
                           elementRef={element => { milestoneEntry.current = element; }}
@@ -1417,9 +1421,10 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                           <DeckyQamProviderMenuRow label={t("qamPluginSettings")} icon={<QamSettingsMenuIcon />}
                             elementRef={element => { pluginSettingsEntry.current = element; }}
                             onSelect={() => openPluginSettings(() => requestDeckySteamGamepadFocusAfterMount(pluginSettingsEntry.current))} />
-                          <AcAddGameSetting />
-                          <AcAddGameSetting disc />
-                          <AcEmulatorUpdatesSetting />
+                        </DeckyQamProviderGroup>
+                        <DeckyQamMenuDivider />
+                        <DeckyQamProviderGroup label={t("qamTools")} palette={settings.theme}>
+                          <QamTools />
                         </DeckyQamProviderGroup>
                         <DeckyQamMenuDivider />
                         <DeckyQamProviderGroup label={t("qamAbout")} palette={settings.theme}>
@@ -1545,3 +1550,11 @@ export function DeckyBootstrap(): JSX.Element {
 }
 
 export default DeckyBootstrap;
+
+function QamTools({ native = false }: { native?: boolean }) {
+  return <>
+    <AcAddGameSetting native={native} />
+    <AcAddGameSetting native={native} disc />
+    <AcEmulatorUpdatesSetting native={native} />
+  </>;
+}

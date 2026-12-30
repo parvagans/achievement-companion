@@ -1,3 +1,4 @@
+import { DeckyNativeProviderMenuButton } from "./decky-native-provider-menu-button";
 import { toolEvent } from "./ac-tool-diagnostics";
 import { DialogButton, Focusable, GamepadButton, ToggleField, type GamepadEvent } from "@decky/ui";
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
@@ -37,7 +38,7 @@ const packageOnly = (row: Row) => row.kind === "flatpak" && !!row.latest && row.
 const paired = { ...control, flex: "1 1 0", overflowWrap: "anywhere" } as const;
 const help = { fontSize: "0.875rem", opacity: 0.86, overflowWrap: "anywhere", lineHeight: 1.4 } as const;
 
-export function AcEmulatorUpdatesSetting() {
+export function AcEmulatorUpdatesSetting({ native = false }: { native?: boolean } = {}) {
   const opener = useRef<HTMLElement | null>(null);
   const showing = useRef(false);
   const [count, setCount] = useState(0);
@@ -52,7 +53,8 @@ export function AcEmulatorUpdatesSetting() {
     const id = setInterval(poll, 15000);
     return () => { live = false; clearInterval(id); };
   }, []);
-  return <DeckyQamProviderMenuRow label={count ? label + " (" + count + ")" : label}
+  const Action = native ? DeckyNativeProviderMenuButton : DeckyQamProviderMenuRow;
+  return <Action label={count ? label + " (" + count + ")" : label}
     icon={<DeckyQamDesignIcon name="refresh-cw" />} elementRef={node => { opener.current = node; }}
     onSelect={() => {
       if (showing.current) return;

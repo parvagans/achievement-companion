@@ -72,9 +72,11 @@ Press **R1** on the last tab to reach the **gear**. Change pinning and global st
 
 ## Add ROM to Steam (Experimental)
 
+**Tools** appears below **Settings** in Quick Access. With the native Steam theme, open **Settings & Support → Tools**.
+
 [**ROM setup guide**](https://github.com/parvagans/achievement-companion/discussions/22) · Add one game or a batch of ROMs to your Steam Library in Gaming Mode. Set up [EmuDeck](https://www.emudeck.com/) and a compatible emulator or core first.
 
-Open **Quick Access → Decky → Achievement Companion → Settings → Add ROM to Steam**.
+Open **Quick Access → Decky → Achievement Companion → Tools → Add ROM to Steam**.
 
 Choose **Browse ROMs** and select one or more games from the same folder. Press **Y** to go to the top. Reopening the tool starts at your ROM root. Filter the list or use **Select all** to check every match. Choose **Review selection** to confirm the system and emulator before adding games.
 
@@ -88,7 +90,7 @@ AC checks each game against RetroAchievements. You can still add a supported fil
 
 ## Add Disc to Steam (Experimental)
 
-Insert a physical PS2 or PS3 disc and open **Quick Access → Decky → Achievement Companion → Settings → Add Disc to Steam**. AC detects connected optical drives. Choose the system and drive, then select **Read Inserted Disc**.
+Insert a physical PS2 or PS3 disc and open **Quick Access → Decky → Achievement Companion → Tools → Add Disc to Steam**. AC detects connected optical drives. Choose the system and drive, then select **Read Inserted Disc**.
 
 - **PS2** requires PCSX2 and a RetroAchievements match.
 - **PS3** requires RPCS3, a compatible drive and readable trophy data.
@@ -101,7 +103,7 @@ Already have a shortcut? Use **Disc Match** beside **Play** to link it. [Disc se
 
 [How to review, install and restore updates](https://github.com/parvagans/achievement-companion/discussions/24)
 
-In **Quick Access → Decky → Achievement Companion → Settings → Emulator Updates**, press **X** to check for updates. Review the release notes, then install now or wait until the emulator closes.
+In **Quick Access → Decky → Achievement Companion → Tools → Emulator Updates**, press **X** to check for updates. Review the release notes, then install now or wait until the emulator closes.
 
 With two or more available updates, select **Update all**, uncheck any you want to skip and confirm. AC installs them one at a time. Running emulators wait until you close them.
 
@@ -141,7 +143,11 @@ Use the same RetroAchievements account in AC and PCSX2. Enable PCSX2 file loggin
 
 ## Privacy and support
 
-Decky stores credentials locally. AC contacts providers directly. Keep API keys and PlayStation tokens private. Milestone backups include your Steam ID and play history. Personal progress uses unlocks AC records on this device. The local record includes game and achievement names, IDs, dates, completion and known unlock rates. It stays on this device along with personal targets and unread status. For optional sync, select a shared folder under **Plugin Settings → Notifications → Milestones**.
+Decky stores credentials locally. AC contacts providers directly. Keep API keys and PlayStation tokens private. Milestone backups include your Steam ID and play history. Personal progress uses unlocks AC observes on this device. From **0.54.0**, AC records new unlocks locally by default unless you previously disabled milestones. The history includes account and game identifiers, achievement details, dates, completion and known rarity. A rate observed later can differ from the rate when you earned the achievement.
+
+Open **Plugin Settings → History** to pause recording, enable optional session timing, check the size of your history or export, restore and delete it. Export writes a private file in the plugin settings folder. Restore replaces your local history. Delete removes the history and its local backup. Both actions pause recording.
+
+Milestone cards and summaries have separate controls. Optional shared-folder sync under **Plugin Settings → Notifications → Milestones** transfers those summaries. The detailed history stays local.
 
 [Missing achievements?](https://github.com/parvagans/achievement-companion/discussions/21) Use **Plugin Settings → Diagnostics → Copy support info** to prepare a report. Review it before sharing.
 
