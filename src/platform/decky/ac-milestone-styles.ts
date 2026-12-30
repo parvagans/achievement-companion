@@ -56,14 +56,3 @@ export const historyCss = `
 .ac-milerow__facts { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
 .ac-milerow__facts > span { border-radius: 4px; padding: 2px 7px; background: #ffffff15; color: #d8efff; font-size: 13px; font-variant-numeric: tabular-nums; }
 `;
-
-export const bannerCss = `
-.ac-milebanner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; width: 100%; min-height: 44px; box-sizing: border-box; padding: 12px 14px; border: 0; border-inline-start: 3px solid #bd9bff; border-radius: 6px; background: linear-gradient(110deg, #302953, #16283b); color: #fff; font-weight: 400; font-size: 13px; line-height: 1.3; text-align: start; cursor: pointer; }
-.ac-milebanner:is(:focus-visible, .gpfocus) { outline: 2px solid #fff; outline-offset: -2px; }
-.ac-milebanner__title { color: #e1cfff; font-size: 14px; }
-.ac-milebanner__item { flex: 1 1 176px; min-width: 0; display: flex; align-items: center; gap: 10px; }
-.ac-milebanner__item > span:last-child { min-width: 0; }
-.ac-milebanner__over { display: block; overflow-wrap: anywhere; color: var(--mk); }
-.ac-milebanner b { display: block; overflow-wrap: anywhere; white-space: normal; font-size: 15px; }
-.ac-milebanner > svg { flex: none; margin-inline-start: auto; }
-`;

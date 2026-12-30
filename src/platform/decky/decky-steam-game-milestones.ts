@@ -21,7 +21,7 @@ type GameRow = Pick<SteamAchievementUnlock, "id" | "title" | "unlockedAt" | "glo
 export function steamMilestoneArt(value: unknown): string | undefined {
   if (typeof value !== "string" || value.length > 1024) return;
   if (/^https:\/\/(?:i|media)\.retroachievements\.org\/Badge\/\d+\.png$/iu.test(value)) return value;
-  return /^https:\/\/(?:steamloopback\.host\/clientassets\/achievements|(?:[\w-]+\.)*(?:steamstatic\.com|steamcontent\.com|akamaihd\.net)\/(?:steamcommunity\/public\/images|images)\/apps)\/\d+\/[a-f0-9]+\.(?:jpg|jpeg|png|webp)$/iu.test(value)
+  return /^https:\/\/(?:steamloopback\.host\/clientassets\/achievements|(?:[\w-]+\.)*(?:steamstatic\.com|steamcontent\.com|akamaihd\.net)\/(?:steamcommunity\/public\/images|images)\/apps)\/\d+\/[a-z0-9_-]{1,160}\.(?:jpg|jpeg|png|webp)$/iu.test(value)
     ? value : undefined;
 }
 
@@ -140,5 +140,20 @@ function summarize(rows: readonly MilestoneRow[], provider: string, complete: bo
     if (first && completed.unlockedAt > first.unlockedAt) completed.details.elapsedMs = completed.unlockedAt - first.unlockedAt;
     add(completed, "streak");
   }
-  if (recent.length) return { first, rarest: rare[0], completed, recent, provider };
+  if (!earned.length) return;
+  const daily = new Map<number, number>();
+  for (const row of earned) {
+    const day = new Date(row.unlockedAt).setHours(0, 0, 0, 0);
+    daily.set(day, (daily.get(day) ?? 0) + 1);
+  }
+  const best = [...daily].sort(([a, x], [b, y]) => y - x || b - a)[0];
+  // Only date reached thresholds for a fully enumerated set with dated unlocks.
+  const checkpoints = complete && !undated ? [25, 50, 75, 100].flatMap(percent => {
+    const row = earned[Math.ceil(rows.length * percent / 100) - 1];
+    return row ? [{ percent, at: row.unlockedAt }] : [];
+  }) : [];
+  const lowest = comparable ? earned.reduce((a, b) => a.globalRate! <= b.globalRate! ? a : b) : undefined;
+  return { first, rarest: rare[0], lowest, completed, recent, provider, best, checkpoints,
+    earned: rows.filter(row => row.bAchieved).length, total: complete ? rows.length : undefined,
+    rareCount: rare.length, days: daily.size };
 }

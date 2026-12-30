@@ -1,3 +1,4 @@
+import { GameMilestones } from "./decky-steam-game-milestones-view";
 import { milestoneWindow } from "./ac-milestone-window";
 import { milestoneEnabled } from "./decky-milestones";
 import { toolEvent } from "./ac-tool-diagnostics";
@@ -3285,6 +3286,45 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     return target?.$$typeof === Symbol.for("react.memo") && typeof target.type === "function" ? target : undefined;
   }
 
+  // Like Up Next, this tab belongs to the library page, not Steam's route table.
+  let selectedMilestones: { appId: number; viewer: string; native: string | undefined } | undefined;
+  function withMilestones(props: LibraryTabProps): LibraryTabProps {
+    const tabs = props.tabs;
+    const index = tabs?.findIndex(tab => tab.id === "YourStuff") ?? -1;
+    if (!tabs || index < 0 || !tabs.some(tab => tab.id === "WhatsNew") || tabs.some(tab => tab.id === "acMilestones")) return props;
+    const steam = nativeSteamPlayBarPage;
+    const page = steam ?? activePage;
+    if (!page || !isCurrentLibraryRootPage(page.appId) || !milestoneEnabled()) {
+      selectedMilestones = undefined;
+      return props;
+    }
+    const { appId } = page;
+    const viewer = currentSteamViewer();
+    if (!viewer || (steam ? !canShowPlayBarAchievements(appId) : !readLibrarySettings(appId))) return props;
+    if (selectedMilestones && (selectedMilestones.appId !== appId || selectedMilestones.viewer !== viewer ||
+      selectedMilestones.native !== props.activeTab)) selectedMilestones = undefined;
+    const tab = { id: "acMilestones", title: nativeSteamText("milestones"),
+      content: createElement(GameMilestones, { key: viewer + ":" + appId, appId, viewer,
+        readShortcut: steam ? undefined : readShortcutMilestones, subscribe: subscribeNativeRaPinning }) };
+    const augmented = [...tabs.slice(0, index + 1), tab, ...tabs.slice(index + 1)];
+    // Native games memoize the tab panel. Updating only the page instance
+    // moves the highlight but leaves the previous content mounted.
+    if (steam) return { ...props, tabs: augmented };
+    return { ...props, tabs: augmented,
+      ...(selectedMilestones ? { activeTab: tab.id } : {}),
+      onShowTab: id => {
+        if (id === tab.id) {
+          selectedMilestones = { appId, viewer, native: props.activeTab };
+          page.instance?.forceUpdate?.();
+        } else {
+          const leaving = !!selectedMilestones;
+          selectedMilestones = undefined;
+          props.onShowTab?.(id);
+          if (leaving) page.instance?.forceUpdate?.();
+        }
+      } };
+  }
+
   function installLibraryTabsPatch(): void {
     if (libraryTabsPatched) return;
     const target = libraryTabsTarget();
@@ -3296,7 +3336,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         args[0] = { ...props, tabs: enhanceMyAchievements(props.tabs) };
         return;
       }
-      args[0] = enhanceLibraryTabsProps(props);
+      args[0] = withMilestones(enhanceLibraryTabsProps(props));
     }));
     libraryTabsPatched = true;
   }
@@ -3409,7 +3449,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
                 withoutSpacing.push(createElement(NativeLibraryProviderTab, {
                   key: nativeLibraryProviderTabKey, appId,
                   ...(isShortcutAppId(runtime, appId) ? { shortcutTime } : {}),
-                  subscribe: subscribeNativeRaPinning, readShortcutMilestones, readContent: readProviderLibraryTab, readSettings: readLibrarySettings,
+                  subscribe: subscribeNativeRaPinning, readContent: readProviderLibraryTab, readSettings: readLibrarySettings,
                   readBaseGame: (id: number) => activePage?.appId === id && activePage.verified ? getProjection(id) : undefined,
                   observeMedia, observeArtwork: observeYourStuffLibraryArtwork, readMastery: renderYourStuffMastery,
                   shouldHideTab: shouldHideLibraryTab, artworkCss: nativeAchievementArtworkCss,
