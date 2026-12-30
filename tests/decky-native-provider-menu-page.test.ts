@@ -79,7 +79,7 @@ test("Steam/Decky settings hub keeps every action reachable without inline discl
     "Back to providers",
   ]);
   assert.ok(actions.every(({ expanded }) => expanded === undefined));
-  assert.match(markup, /<h2>Settings<\/h2>.*<h2>Tools<\/h2>.*Tool actions.*<h2>About<\/h2>/u);
+  assert.match(markup, /<h2>Settings<\/h2>.*<h2>Tools \(Experimental\)<\/h2>.*Tool actions.*<h2>About<\/h2>/u);
   assert.match(markup, /Contact: achievement-companion@proton\.me/u);
   assert.doesNotMatch(markup, /Appearance controls|Update controls/u);
   const settingsRow = {} as HTMLDivElement;

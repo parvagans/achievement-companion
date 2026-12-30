@@ -458,7 +458,7 @@ export const spanish = {
   qamDiagnosticsSkipped: "Omitido",
   qamDiagnosticsFailed: "Error",
   qamDiagnosticsNotObserved: "Sin observar",
-  qamTools: "Herramientas",
+  qamTools: "Herramientas (experimental)",
   historyNotice: "AC guarda los logros nuevos y su rareza en este dispositivo. Puedes desactivarlo.",
   historyRecordHelp: "Guarda logros nuevos, fechas y rareza conocida. Al pausar se conservan el historial y los avisos de hitos.",
   historySessionsHelp: "Mide el tiempo desde el próximo inicio del juego. Requiere el historial y se desactiva al pausarlo.",

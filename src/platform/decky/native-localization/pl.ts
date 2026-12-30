@@ -458,7 +458,7 @@ export const polish = {
   qamDiagnosticsSkipped: "Pominięto",
   qamDiagnosticsFailed: "Niepowodzenie",
   qamDiagnosticsNotObserved: "Brak obserwacji",
-  qamTools: "Narzędzia",
+  qamTools: "Narzędzia (eksperymentalne)",
   historyNotice: "AC zapisuje nowe osiągnięcia i ich rzadkość na tym urządzeniu. Możesz to wyłączyć.",
   historyRecordHelp: "Zapisuj nowe osiągnięcia, daty i znaną rzadkość. Wstrzymanie zachowuje historię i nie zmienia powiadomień o kamieniach milowych.",
   historySessionsHelp: "Mierz czas od następnego uruchomienia gry. Wyłączenie historii wyłącza też zapis sesji.",

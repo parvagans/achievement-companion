@@ -456,7 +456,7 @@ export const english = {
   qamDiagnosticsSkipped: "Skipped",
   qamDiagnosticsFailed: "Failed",
   qamDiagnosticsNotObserved: "Not observed",
-  qamTools: "Tools",
+  qamTools: "Tools (Experimental)",
   historyNotice: "AC saves new unlocks and their rarity on this device. You can turn this off.",
   historyRecordHelp: "Save new unlocks, dates and known rarity. Pausing keeps existing history and leaves milestone notifications unchanged.",
   historySessionsHelp: "Track time in games from the next launch. Requires achievement history. Turning history off also turns this off.",

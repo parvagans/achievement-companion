@@ -72,11 +72,11 @@ Press **R1** on the last tab to reach the **gear**. Change pinning and global st
 
 ## Add ROM to Steam (Experimental)
 
-**Tools** appears below **Settings** in Quick Access. With the native Steam theme, open **Settings & Support → Tools**.
+**Tools (Experimental)** appears below **Settings** in Quick Access. With the native Steam theme, open **Settings & Support → Tools (Experimental)**.
 
 [**ROM setup guide**](https://github.com/parvagans/achievement-companion/discussions/22) · Add one game or a batch of ROMs to your Steam Library in Gaming Mode. Set up [EmuDeck](https://www.emudeck.com/) and a compatible emulator or core first.
 
-Open **Quick Access → Decky → Achievement Companion → Tools → Add ROM to Steam**.
+Open **Quick Access → Decky → Achievement Companion → Tools (Experimental) → Add ROM to Steam**.
 
 Choose **Browse ROMs** and select one or more games from the same folder. Press **Y** to go to the top. Reopening the tool starts at your ROM root. Filter the list or use **Select all** to check every match. Choose **Review selection** to confirm the system and emulator before adding games.
 
@@ -90,7 +90,7 @@ AC checks each game against RetroAchievements. You can still add a supported fil
 
 ## Add Disc to Steam (Experimental)
 
-Insert a physical PS2 or PS3 disc and open **Quick Access → Decky → Achievement Companion → Tools → Add Disc to Steam**. AC detects connected optical drives. Choose the system and drive, then select **Read Inserted Disc**.
+Insert a physical PS2 or PS3 disc and open **Quick Access → Decky → Achievement Companion → Tools (Experimental) → Add Disc to Steam**. AC detects connected optical drives. Choose the system and drive, then select **Read Inserted Disc**.
 
 - **PS2** requires PCSX2 and a RetroAchievements match.
 - **PS3** requires RPCS3, a compatible drive and readable trophy data.
@@ -103,7 +103,7 @@ Already have a shortcut? Use **Disc Match** beside **Play** to link it. [Disc se
 
 [How to review, install and restore updates](https://github.com/parvagans/achievement-companion/discussions/24)
 
-In **Quick Access → Decky → Achievement Companion → Tools → Emulator Updates**, press **X** to check for updates. Review the release notes, then install now or wait until the emulator closes.
+In **Quick Access → Decky → Achievement Companion → Tools (Experimental) → Emulator Updates**, press **X** to check for updates. Review the release notes, then install now or wait until the emulator closes.
 
 With two or more available updates, select **Update all**, uncheck any you want to skip and confirm. AC installs them one at a time. Running emulators wait until you close them.
 
