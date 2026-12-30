@@ -216,7 +216,7 @@ ${filterPanel} > :first-child {
 /* Steam renders search separately. Keep it beside the dropdowns below the switches. */
 ${steam} [data-ac-console-toolbar] > :first-child,
 ${xboxNetwork} [data-ac-console-toolbar] > :first-child { flex-basis: 100%; }
-${xboxNetwork} [data-ac-console-toolbar] > :not(:first-child):has(input[type="text"]) {
+${xboxNetwork} [data-ac-console-toolbar] > [style*="--min-width: 15%"]:not(:first-child) {
   flex: 1 1 9rem;
   min-inline-size: 0;
 }

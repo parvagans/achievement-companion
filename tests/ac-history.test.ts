@@ -1,3 +1,4 @@
+import { reviewHistory } from "../src/platform/decky/ac-history-review";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
@@ -111,6 +112,49 @@ test("backup restores both stores atomically, rejects truncated data and isolate
   assert.equal((await records()).length, 0);
   assert.equal((await records("76561198000000001")).length, 1);
   await transferHistory(viewer, "restore");
-  assert.deepEqual(JSON.parse(JSON.stringify(await records())), JSON.parse(JSON.stringify(original)));
+  const restored = await records();
+  assert.deepEqual(restored.map(r => [r.kind, r.key]), original.map(r => [r.kind, r.key]));
+  for (const { data } of restored.filter(r => r.kind === "unlock_events")) {
+    assert.equal(data.origin, "imported");
+    assert.equal(data.verification, "local");
+    assert.equal(data.verifiedBy, undefined);
+  }
+  const review = await reviewHistory(viewer);
+  assert.equal(review.flagged, 0);
+  assert.equal(review.counts.imported, 2);
   assert.equal((await transferHistory(viewer, "size")).count, 3);
+});
+
+test("live evidence, later corroboration and conflicts preserve one immutable award", async () => {
+  const owner = "76561198000000003";
+  storeHistorySettings(owner, { ...historySettings(owner), since: 1, enabled: true });
+  const live = { ...event, history: { ...event.history, origin: "live" as const, verifiedBy: "steam" } };
+  await saveTrackedUnlock(owner, live);
+  assert.equal((await reviewHistory(owner)).counts.observed, 1);
+  const remote = { ...live, appId: 321, history: { ...live.history, verifiedBy: event.provider } };
+  await Promise.all([saveTrackedUnlock(owner, remote), saveTrackedUnlock(owner, remote)]);
+  assert.equal((await reviewHistory(owner)).counts.provider_verified, 1);
+  await saveTrackedUnlock(owner, { ...remote, at: remote.at - 5000 });
+  const rows = await records(owner);
+  assert.deepEqual(rows.filter(r => r.kind === "unlock_events").map(r => r.data.verification), ["observed"]);
+  assert.equal(rows.filter(r => r.kind === "verification").length, 2);
+  assert.equal((await reviewHistory(owner)).counts.flagged, 1);
+  await saveTrackedUnlock(owner, { ...remote, at: remote.at - 5000 }, [], "corrected");
+  assert.equal((await reviewHistory(owner)).flagged, 0);
+  assert.equal((await records(owner)).filter(r => r.kind === "unlock_events").length, 2);
+});
+
+test("impossible events are isolated and a position regression cannot earn a provider label", async () => {
+  const owner = "76561198000000004";
+  storeHistorySettings(owner, { ...historySettings(owner), since: 1, enabled: true });
+  await saveTrackedUnlock(owner, { ...event, at: Date.now() + 60000 });
+  await saveTrackedUnlock(owner, { ...event, history: { ...event.history, earned: 56 } });
+  assert.equal((await records(owner)).filter(r => r.kind === "unlocks").length, 0);
+  await saveTrackedUnlock(owner, { ...event, at: event.at - 1000 });
+  await saveTrackedUnlock(owner, { ...event, id: "2", history: { ...event.history, earned: 3, verifiedBy: event.provider } });
+  const result = await reviewHistory(owner);
+  assert.equal(result.flagged, 0);
+  assert.equal(result.counts.flagged, 3);
+  assert.equal(result.counts.local, 1);
+  assert.equal(result.counts.provider_verified, 0);
 });

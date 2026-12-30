@@ -298,6 +298,7 @@ interface SavedLink {
 
 type LinkResult = XboxNetworkProjection | XboxNetworkFailure;
 type RemoteResult = { readonly projection: XboxNetworkProjection; readonly data: unknown } | XboxNetworkFailure;
+export const liveXboxNetworkProgress = new WeakMap<object, XboxNetworkBinding>();
 interface RemoteEntry {
   readonly viewer: string;
   readonly result: Promise<RemoteResult>;
@@ -375,7 +376,13 @@ function readRemote(viewer: string, binding: XboxNetworkBinding, force = false):
   const key = JSON.stringify([viewer, revision, binding.account, binding.id, binding.legacy, readNativeSteamLocale()]);
   const now = Date.now();
   const previous = remote.get(key);
-  if (previous?.pending || (previous !== undefined && previous.until > now && (!force || previous.failure === "rate-limited"))) return previous.result;
+  if (previous?.pending) return previous.result;
+  if (previous !== undefined && previous.until > now && (!force || previous.failure === "rate-limited")) {
+    return previous.result.then(value => {
+      if (typeof value !== "string") liveXboxNetworkProgress.delete(value.projection.model);
+      return value;
+    });
+  }
 
   const result = request("achievements", viewer, { account: binding.account, titleId: binding.id, legacy: binding.legacy })
     .then((response): RemoteResult => {
@@ -384,6 +391,7 @@ function readRemote(viewer: string, binding: XboxNetworkBinding, force = false):
       reportRemoteStatus(viewer, binding.account, revision, response.status);
       if (response.status !== "ok") return response.status;
       const projection = projectXboxNetworkAchievements(response["data"], binding);
+      if (projection) liveXboxNetworkProgress.set(projection.model, binding);
       return projection === undefined ? "invalid-response" : { projection, data: response["data"] };
     });
   const entry: RemoteEntry = { viewer, result, until: 0, pending: true };

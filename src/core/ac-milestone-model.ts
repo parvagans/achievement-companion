@@ -3,6 +3,8 @@ export type MilestoneKind = typeof milestoneKinds[number];
 export type Milestone = { kind: MilestoneKind; count: number; completed?: boolean };
 export interface MilestoneUnlock {
   history?: {
+    origin?: "live" | "refresh" | undefined;
+    verifiedBy?: string | undefined;
     release?: string | undefined;
     account?: string | undefined;
     mode?: string | undefined;

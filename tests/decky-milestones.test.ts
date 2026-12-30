@@ -126,10 +126,31 @@ test("shortcut sources ignore old saves and repeated refreshes, allow delayed po
     observe("stale");
     assert.equal(toasts, 1);
     assert.equal(seen.length, 1);
+    assert.equal(seen[0]?.history?.origin, "refresh");
     assert.equal(seen[0]?.completed, true);
     assert.equal(seen[0]?.first, false);
     assert.equal(seen[0]?.rate, 4.5);
   }
+});
+
+test("PSN history follows the trophy set when the primary set changes and leaves tied unlock positions unknown", () => {
+  const events: MilestoneUnlock[] = [];
+  const source = shortcutMilestones(() => "a", () => "game", () => {}, () => start + 500, (_, event) => {
+    events.push(event);
+    return undefined;
+  });
+  const row = (strID: string) => ({ strID, rtUnlocked: start / 1000, bAchieved: true, strName: "Trophy", strImage: "" }) as NativeSteamAchievement;
+  const observe = (release: string, extra: string) => source.observe(9, "psn", {
+    nAchieved: 2, nTotal: 2, vecHighlight: [row("psn:0"), row("psn:trophy2:" + extra + ":0")],
+    vecAchievedHidden: [], vecUnachieved: [],
+  }, true, { account: "player", release, origin: "live", verifiedBy: "psn" });
+  source.running(9, true);
+  observe("NPWR00020_00", "NPWR00021_00");
+  observe("NPWR00021_00", "NPWR00020_00");
+  assert.deepEqual(events.map(event => [event.id, event.history?.release]),
+    [["psn:0", "NPWR00020_00"], ["psn:0", "NPWR00021_00"]]);
+  assert.ok(events.every(event => event.history?.origin === "live" && event.history.verifiedBy === "psn"
+    && event.history.earned === undefined && !event.first && !event.completed));
 });
 
 test("Steam confirms a first unlock from its full list and tracks quietly with native notifications enabled", async () => {

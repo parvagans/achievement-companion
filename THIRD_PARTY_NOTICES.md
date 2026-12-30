@@ -91,6 +91,7 @@ The generated Decky frontend bundle includes code from the following components:
 | Package | Version | License | Upstream |
 | --- | ---: | --- | --- |
 | `@decky/api` | `1.1.3` | GNU Lesser General Public License v2.1 (`LGPL-2.1`) | [SteamDeckHomebrew/loader-api v1.1.3](https://github.com/SteamDeckHomebrew/loader-api/tree/v1.1.3) |
+| @noble/hashes | 2.5.1 | [MIT](licenses/ac-noble-hashes.txt) | [paulmillr/noble-hashes](https://github.com/paulmillr/noble-hashes) |
 | `semver` | `7.8.6` | `ISC` | [npm/node-semver v7.8.6](https://github.com/npm/node-semver/tree/v7.8.6) |
 
 The upstream licenses are available at [loader-api v1.1.3 LICENSE](https://github.com/SteamDeckHomebrew/loader-api/blob/v1.1.3/LICENSE) and [node-semver v7.8.6 LICENSE](https://github.com/npm/node-semver/blob/v7.8.6/LICENSE). The complete applicable license texts are reproduced below.

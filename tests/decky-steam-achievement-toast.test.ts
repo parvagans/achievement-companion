@@ -36,7 +36,12 @@ test("only fresh native Steam unlocks qualify and completion uses the full owned
   assert.equal(readSteamAchievementUnlock(event("Future", time / 1000 + 2), time, time), undefined);
 
   const full = { result: 1, data: { rgAchievements: [achievement("Older", time / 1000 - 1), { ...achievement("New"), flAchieved: 7.5 }] } };
-  assert.deepEqual(readSteamAchievementToastStats(full, unlock), { total: 2, globalRate: 7.5, historyTotal: 2, historyEarned: 2 });
+  assert.deepEqual(readSteamAchievementToastStats(full, unlock), { total: 2, globalRate: 7.5, historyTotal: 2, historyEarned: 2, historyVerified: true });
+  const stats = (...rgAchievements: unknown[]) => readSteamAchievementToastStats({ result: 1, data: { rgAchievements } }, unlock);
+  assert.equal(stats(achievement("New", time / 1000 - 1)).historyVerified, undefined);
+  assert.equal(stats(achievement("New"), achievement("New")).historyVerified, undefined);
+  assert.equal(stats(achievement("New"), achievement("Tied")).total, undefined);
+  assert.equal(stats(achievement("New"), achievement("Undated", 0)).total, undefined);
   const future = { result: 1, data: { rgAchievements: [achievement("New"), achievement("Later", time / 1000 + 1)] } };
   assert.equal(readSteamAchievementToastStats(future, unlock).total, undefined);
   const partial = { result: 1, data: { rgAchievements: [achievement("New"), { ...achievement("Locked"), bAchieved: false }] } };

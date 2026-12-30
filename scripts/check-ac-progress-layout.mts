@@ -47,7 +47,7 @@ for (const locale of Object.keys(languages) as messages.NativeSteamLocale[]) {
     "./decky-steam-game-milestones": { steamMilestoneArt: () => undefined },
     "./decky-steam-shortcut-metadata": { readDeckySteamShortcutViewer: () => "sample" },
     "./native-localization": { ...messages, readNativeSteamLocale: () => locale, nativeSteamText: t },
-    "./decky-milestones": { ...model, milestoneEnabled: () => true, readMilestones: () => state },
+    "./decky-milestones": { ...model, milestoneEnabled: () => true, unreadMilestones: () => 0, readMilestones: () => state },
     react: { ...await import("react"), useSyncExternalStore: () => 1 },
   });
   const milestone = render(DeckyMilestoneStats, { targetProps: {} });

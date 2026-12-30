@@ -1,7 +1,8 @@
+import { evidence, historyFlags, confirmedBy, type HistoryChange } from "@core/ac-history-verification";
 import { APP_VERSION } from "../../generated/version";
 import { acceptsUnlock, historyIdentity, rarityTier } from "@core/ac-history-model";
 import type { Milestone, MilestoneUnlock } from "@core/ac-milestone-model";
-import { writeHistory } from "./ac-history-db";
+import { writeHistory, recordHistoryRow, forgetHistoryRow } from "./ac-history-db";
 import { historySettings } from "./ac-history-settings";
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -25,7 +26,10 @@ export function startHistory(viewer: string) {
   return queueHistory(viewer, () => writeHistory(viewer, (tx, put) => {
     const player = tx.objectStore("ac_history").get([viewer, "players", "self"]);
     player.onsuccess = () => {
-      if (!player.result) put("schema_migrations", "3", { version: 3, at: Date.now(), legacy: "unlocks" });
+      const migration = tx.objectStore("ac_history").getKey([viewer, "schema_migrations", "4"]);
+      migration.onsuccess = () => {
+        if (!migration.result) put("schema_migrations", "4", { version: 4, at: Date.now(), legacy: "unlocks" });
+      };
       put("players", "self", { ...(player.result?.data ?? {
         uuid: crypto.randomUUID(), firstVersion: APP_VERSION, start: prefs.start,
       }), timezone: zone(), lastVersion: APP_VERSION });
@@ -68,16 +72,18 @@ export function tickSessions(action: "pause" | "resume" | "tick" | "stop", viewe
 }
 
 export function saveTrackedUnlock(viewer: string, event: MilestoneUnlock, awards: Milestone[] = [],
-  type: "earned" | "reset" | "revoked" | "corrected" = "earned") {
+  type: HistoryChange = "earned") {
   const prefs = historySettings(viewer);
   const observed = Date.now();
-  if (!prefs.enabled || !acceptsUnlock(event, prefs.since, observed)) return Promise.resolve();
+  if (!prefs.enabled || (event.at > 0 && event.at < Math.floor(prefs.since / 1000) * 1000)) return Promise.resolve();
+  const flags = historyFlags(event, observed, type);
+  if (!acceptsUnlock(flags.includes("invalid-time") ? { ...event, at: observed } : event, prefs.since, observed)) return Promise.resolve();
   if (!initialized.has(viewer)) void startHistory(viewer);
   const { appId, provider, at, id, rate, history: h } = event;
   const { key, account, mode, release, set, achievement, progress } = historyIdentity(event);
   const session = active.get(appId);
   const sessionId = session?.viewer === viewer && at >= session.start - 999 ? session.key : undefined;
-  if (sessionId && session) {
+  if (!flags.length && sessionId && session) {
     session.release = release;
     if (h?.earned !== undefined) session.lastEarned = h.earned;
     if (h?.total !== undefined) session.total = h.total;
@@ -89,37 +95,74 @@ export function saveTrackedUnlock(viewer: string, event: MilestoneUnlock, awards
   return queueHistory(viewer, () => writeHistory(viewer, (tx, put) => {
     const store = tx.objectStore("ac_history");
     const rows = tx.objectStore("unlocks");
+    function appendCheck(id: string, data: object) {
+      const previous = store.getKey([viewer, "verification", id]);
+      previous.onsuccess = () => {
+        if (previous.result === undefined) put("verification", id, { identity: key, observed, ...data });
+      };
+    }
+    if (flags.length) {
+      appendCheck(JSON.stringify([key, flags, Number.isSafeInteger(at) ? at : null]), {
+        verification: "flagged", flags, at: Number.isSafeInteger(at) ? at : undefined,
+      });
+      return;
+    }
     const ownership = store.get([viewer, "unlocks", key]);
     ownership.onsuccess = () => {
       const owned = ownership.result?.data;
-      if (owned && at < owned.at && type !== "corrected") return;
       const snapshot = { rate, source: h?.rateSource ?? source, observed, mode: h?.rateMode ?? mode };
       if (type === "earned" && owned?.earned) {
-        if (validRate && rate !== owned.latestRate) {
+        const verifiedBy = confirmedBy(event);
+        if (verifiedBy) {
+          const prior = store.get([viewer, "unlock_events", owned.eventId]);
+          prior.onsuccess = () => {
+            const original = prior.result?.data;
+            if (!original || original.accuracy === "estimated" || original.verification === "flagged") return;
+            if (Math.floor(at / 1000) !== Math.floor(original.at / 1000)) {
+              appendCheck("conflict:" + owned.eventId, { eventId: owned.eventId, at,
+                verification: "flagged", flags: ["timestamp-conflict"] });
+            } else if (original.verification !== "provider_verified") {
+              appendCheck("provider:" + owned.eventId, { eventId: owned.eventId, at,
+                verification: "provider_verified", flags: [], verifiedBy });
+            }
+          };
+        }
+        if (at >= owned.at && validRate && rate !== owned.latestRate) {
           put("rarity_history", crypto.randomUUID(), { ...snapshot, eventId: owned.eventId, achievement });
           put("unlocks", key, { ...owned, latestRate: rate });
           if (owned.latestRate === undefined) {
             const row = rows.get([viewer, provider, owned.appId, owned.eventId]);
-            row.onsuccess = () => { if (row.result) rows.put({ ...row.result, rate, rateObserved: observed }); };
+            row.onsuccess = () => {
+              if (!row.result) return;
+              const updated = { ...row.result, rate, rateObserved: observed };
+              rows.put(updated);
+              recordHistoryRow(tx, "unlocks", updated, updated.origin === "imported");
+            };
           }
         }
         return;
       }
+      if (owned && at < owned.at && type !== "corrected") return;
       if (type !== "earned" && !owned?.earned) return;
       if (type === "earned" && owned && at <= owned.at) return;
       const eventId = crypto.randomUUID();
       const earned = type === "earned" || type === "corrected";
       const revision = JSON.stringify([set, h?.total ?? null, h?.revision ?? null]);
-      const fact = { eventId, type, provider, account, release, set, revision, achievement, mode, appId,
+      const fact = { identity: key, eventId, type, provider, account, release, set, revision, achievement, mode, appId,
         at, observed, timezone: zone(), sessionId, source, accuracy: h?.estimated ? "estimated" : "provider",
         rate: validRate && earned ? snapshot : undefined, points: h?.points, score: h?.score, grade: h?.grade,
         total: h?.total, position: h?.earned, version: APP_VERSION, previous: owned?.eventId };
-      put("unlock_events", eventId, fact);
-      put("unlocks", key, { eventId, at, earned, appId, latestRate: validRate && earned ? rate : undefined });
-      if (type === "corrected" || type === "revoked") rows.delete([viewer, provider, owned.appId, owned.eventId]);
+      put("unlocks", key, { eventId, at, earned, appId, origin: evidence(event, flags).origin, latestRate: validRate && earned ? rate : undefined });
+      if (type === "corrected" || type === "revoked") {
+        const oldKey = [viewer, provider, owned.appId, owned.eventId];
+        rows.delete(oldKey);
+        forgetHistoryRow(tx, "unlocks", oldKey);
+      }
       if (earned) {
-        rows.add({ viewer, provider, appId, id: eventId, gameKey: release, at, game, title,
-          rate: validRate ? rate : undefined, rateObserved: validRate ? observed : undefined, completed: !!event.completed });
+        const summary = { viewer, provider, origin: evidence(event, flags).origin, appId, id: eventId, gameKey: release, at, game, title,
+          rate: validRate ? rate : undefined, rateObserved: validRate ? observed : undefined, completed: !!event.completed };
+        rows.add(summary);
+        recordHistoryRow(tx, "unlocks", summary);
         if (validRate) put("rarity_history", eventId, { ...snapshot, eventId, achievement });
       }
       put("provider_accounts", account, { provider, account: h?.account });
@@ -132,6 +175,10 @@ export function saveTrackedUnlock(viewer: string, event: MilestoneUnlock, awards
       const current = store.get([viewer, "game_progress", progress]);
       current.onsuccess = () => {
         const last = current.result?.data;
+        // A lower position can also mean an unreported reset. Retain the observation for review.
+        if (type === "earned" && last?.revision === revision && last.at < at &&
+          h?.earned !== undefined && last.earned > h.earned) flags.push("position-regression");
+        put("unlock_events", eventId, { ...fact, ...evidence(event, flags) });
         const first = earned ? Math.min(last?.first ?? at, at) : last?.first;
         if (!last || at >= last.at || type === "corrected") put("game_progress", progress, {
           at, revision, first, earned: h?.earned, total: h?.total, eventId, completed: earned && !!event.completed });

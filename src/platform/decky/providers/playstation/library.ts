@@ -377,7 +377,8 @@ export function readSavedPsnProgress(appId: number, viewer: string): PsnProjecti
 
 type Failure = Exclude<PsnStatus, "ok" | "invalid-token"> | "save-failed";
 type Result = PsnProjection | Failure;
-type RemoteResult = Failure | { readonly projection: PsnProjection; readonly data: unknown };
+type RemoteResult = Failure | { readonly projection: PsnProjection; readonly data: unknown; readonly cached?: boolean };
+export const livePsnProgress = new WeakMap<object, PsnBinding>();
 interface CacheEntry {
   readonly viewer: string;
   readonly request: Promise<RemoteResult>;
@@ -415,7 +416,8 @@ function readRemote(appId: number, viewer: string, binding: PsnBinding, entryPoi
   const cached = remote.get(key);
   if (cached?.pending || (cached && (force && !cached.rateLimited ? cached.startedAt + 3_000 > now : cached.until > now))) {
     tracePsnNativeDiagnostic("trophies", cached.pending ? "request-joined" : "cache-hit", { appId }, true);
-    return cached.request;
+    return cached.pending ? cached.request : cached.request.then(value =>
+      typeof value === "string" ? value : { ...value, cached: true });
   }
   const account = readPsnAccount(viewer);
   if (account?.id !== binding.account) return Promise.resolve("disconnected");
@@ -464,14 +466,17 @@ async function refreshPsnLink(
     && readDeckyStorageText(bindingKey(appId, viewer)) === expected;
   const completed: SavedSet[] = [];
   let succeeded = false;
+  let live = true;
   let failure: Failure = "unavailable";
   for (const set of [link, ...link.additional ?? []]) {
     if (!current()) return "save-failed";
     const result = await readRemote(appId, viewer, set.binding, entryPoint, force);
     if (typeof result === "string") {
+      live = false;
       failure = result;
       completed.push({ binding: set.binding, data: set.data });
     } else {
+      if (result.cached) live = false;
       succeeded = true;
       completed.push({ binding: set.binding, data: result.data });
     }
@@ -484,6 +489,7 @@ async function refreshPsnLink(
   const projection = projectLink(next);
   if (projection === undefined) return "unavailable";
   saveLink(appId, viewer, next);
+  if (live) livePsnProgress.set(projection.model, primary.binding);
   return projection;
 }
 

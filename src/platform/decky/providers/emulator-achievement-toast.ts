@@ -286,11 +286,13 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
                   const extra = milestoneDetails?.(unlock, owner);
                   const rate = providerId === "pcsx2" ? extra?.rate : toastRate(owner, unlock.id, titleId);
                   const metadata = result as { titleId?: string; setId?: string; accountId?: string };
+                  const tied = unlocks.length > 1 && (!unlock.unlockedAt ||
+                    earned.some(row => row !== unlock && row.unlockedAt === unlock.unlockedAt));
                   const milestone = recordMilestone(owner, {
                     history: { grade: "grade" in unlock && typeof unlock.grade === "string" ? unlock.grade : undefined,
                       score: "gamerscore" in unlock && typeof unlock.gamerscore === "number" ? unlock.gamerscore : undefined,
-                      source: providerId, release: metadata.titleId ?? metadata.setId, account: metadata.accountId,
-                      estimated: !unlock.unlockedAt, earned: earned.length, total: snapshot.achievements.length,
+                      origin: "live", source: providerId, release: metadata.titleId ?? metadata.setId, account: metadata.accountId,
+                      estimated: !unlock.unlockedAt, earned: unlocks.length === 1 ? earned.length : undefined, total: snapshot.achievements.length,
                       rateSource: providerId === "xenia" ? "xbox-network" : providerId === "pcsx2" ? "retroachievements" : "psn",
                       ...extra?.history },
                     provider: providerId === "pcsx2" ? "retroachievements" : providerId, appId,
@@ -298,8 +300,8 @@ export function startEmulatorAchievementToasts<T extends EmulatorUnlock>({
                       : providerId === "pcsx2" ? "ra:" + (extra?.id ?? unlock.id) : providerId + ":" + unlock.id,
                     id: extra?.id ?? String(unlock.id), at: unlock.unlockedAt ? unlock.unlockedAt * 1000 : observedAt,
                     game, title: unlock.title, rate, first: extra?.first ?? (earned.length === 1 && providerId !== "pcsx2"),
-                    completed: unlock === completed || (providerId !== "pcsx2" && unlock === unlocks.at(-1)
-                      && earned.length === snapshot.achievements.length),
+                    completed: !tied && (unlock === completed || (providerId !== "pcsx2" && unlock === unlocks.at(-1)
+                      && earned.length === snapshot.achievements.length)),
                   });
                   if (show !== undefined) {
                     queue.push({ unlock, completed: unlock === completed });

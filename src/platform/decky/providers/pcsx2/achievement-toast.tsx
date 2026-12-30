@@ -44,14 +44,15 @@ export function startPcsx2AchievementToasts(
       const game = readProjection();
       if (game?.raGameId !== unlock.gameId) return;
       const achievement = game.achievements.find(row => row.achievementId === unlock.achievementId);
+      if (!achievement || achievement.gameId !== unlock.gameId || achievement.providerId !== "retroachievements") return;
       const key = viewer + ":" + unlock.gameId;
       const firstInSession = !observed.has(key);
       observed.add(key);
       return {
         id: unlock.achievementId,
-        history: { release: game.raGameId, mode: unlock.mode, points: achievement?.points,
-          account: readDeckyProviderConfigs().retroAchievements?.username.toLowerCase(), total: game.achievements.length, earned: undefined },
-        first: firstInSession && !!achievement && game.detailSnapshot?.reportedAchievementCount === game.achievements.length
+        history: { release: game.raGameId, mode: unlock.mode, points: achievement.points,
+          account: readDeckyProviderConfigs().retroAchievements?.username.toLowerCase(), total: game.achievements.length },
+        first: firstInSession && game.detailSnapshot?.reportedAchievementCount === game.achievements.length
           && !game.achievements.some(row => row.isUnlocked && row !== achievement),
         rate: achievement && globalPercentage(achievement, unlock.mode, game.totalPlayers),
       };
