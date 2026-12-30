@@ -21,6 +21,7 @@ if _PLUGIN_PY_MODULES_DIR_TEXT not in sys.path:
 import decky
 from backend.credentials import CredentialTransaction
 from backend.milestone_files import milestone_files
+from backend.ac_history_files import history_file
 from backend.disc_matches import DiscMatchStore, get_disc_shortcut, probe_disc
 from backend.gog_heroic import load_gog_library, load_gog_public_game_info, load_gog_shortcut_achievements
 from backend.http import ProviderRequestError as _ProviderRequestError
@@ -305,6 +306,9 @@ def _request_json(
 class Plugin:
   async def get_native_steam_hardware(self) -> SteamHardware:
     return get_steam_hardware()
+
+  async def transfer_ac_history(self, action: str, viewer: str, offset: int, payload: str) -> dict:
+    return await asyncio.to_thread(history_file, SETTINGS_PATH, action, viewer, offset, payload)
 
   async def transfer_milestones(self, action: str, viewer: str, location: str, device: str, history: dict) -> dict:
     home = Path(getattr(decky, "DECKY_USER_HOME", None) or Path.home())

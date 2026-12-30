@@ -1,5 +1,5 @@
 export type LedgerRow = {
-  id?: string; at: number; appId: number; provider: string; rate?: number; game?: string; title?: string; completed?: boolean;
+  gameKey?: string; id?: string; at: number; appId: number; provider: string; rate?: number; game?: string; title?: string; completed?: boolean;
 };
 
 export const targets = {
@@ -62,7 +62,7 @@ export function personalProgress(now: number) {
     month.daily.set(day, (month.daily.get(day) ?? 0) + 1);
     month.days = month.daily.size;
     month.unlocks++;
-    const key = row.provider + ":" + row.appId;
+    const key = row.gameKey ?? row.provider + ":" + row.appId;
     remember(games, key, row);
     remember(providers, row.provider, row);
     if (row.completed === true) remember(finishes, key, row);

@@ -456,7 +456,8 @@ def _read_achievements(home: Path, launcher: Path, media: Path, options: dict) -
     return {"status": "unavailable"}
   if _stable_read(config, _MAX_CONFIG_SIZE) != before or _stamp(media.stat()) != identity:
     return {"status": "unavailable"}
-  return {"status": "ready", "titleId": title_id, **model}
+  return {"status": "ready", "titleId": title_id,
+          "accountId": hashlib.sha256(f"{content}\0{profile}".encode()).hexdigest(), **model}
 
 
 def _watch_stamp(path: Path) -> tuple | None:
@@ -526,6 +527,7 @@ def _read_toast_progress(home: Path, launcher: Path, media: Path, options: dict,
   return {
     "status": "ready",
     "titleId": title_id,
+    "accountId": hashlib.sha256(f"{content}\0{profile}".encode()).hexdigest(),
     "source": hashlib.sha256(f"{progress_path}\n{media_stamp}".encode()).hexdigest(),
     "achievements": [{key: value for key, value in row.items() if key != "description" and key != "hidden"} for row in rows],
     # Internal to the backend reader. The Decky RPC returns only the public fields above.

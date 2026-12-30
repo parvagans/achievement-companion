@@ -137,6 +137,8 @@ export function startDeckySteamAchievementToasts(currentViewer: () => string | u
   const canShow = () => readDeckySettings().steamAchievementToastsEnabled && readSteamAchievementToastSetting(runtime) === "disabled";
   const track = (unlock: SteamToastAchievement, viewer: string | undefined) => recordMilestone(viewer, {
     provider: "steam", appId: unlock.appId, id: unlock.id, at: unlock.unlockedAt, title: unlock.title,
+    history: { release: String(unlock.appId), source: "steam", total: unlock.historyTotal ?? unlock.total ?? unlock.firstTotal,
+      earned: unlock.historyEarned ?? unlock.total ?? (unlock.firstTotal ? 1 : undefined) },
     game: unlock.game, art: unlock.art, rate: unlock.globalRate, first: !!unlock.firstTotal, completed: !!unlock.total,
   });
   const celebrations = milestoneWindow(() => listener.isBusy());

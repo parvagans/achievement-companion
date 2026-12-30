@@ -9,6 +9,7 @@ import { nativeSteamText as t } from "./native-localization";
 import { useDeckyResponsiveSurface } from "./decky-responsive-surface";
 
 interface DeckyNativeProviderMenuPageProps {
+  readonly tools?: import("react").ReactNode;
   readonly destination: DeckyNativeProviderMenuDestination;
   readonly onBack: () => void;
   readonly onProviderSettings: (onClose: () => void) => void;
@@ -20,7 +21,7 @@ interface DeckyNativeProviderMenuPageProps {
 }
 
 export function DeckyNativeProviderMenuPage({
-  destination, onBack, onProviderSettings, onPluginSettings,
+  destination, tools, onBack, onProviderSettings, onPluginSettings,
   onOpenLatestRelease, onOpenGitHub, onOpenKoFi, onOpenIssueTracker,
 }: DeckyNativeProviderMenuPageProps): JSX.Element {
   const surface = useRef<HTMLDivElement | null>(null);
@@ -44,6 +45,7 @@ export function DeckyNativeProviderMenuPage({
           elementRef={element => { pluginSettings.current = element; }}
           onSelect={() => onPluginSettings(() => requestDeckySteamGamepadFocusAfterMount(pluginSettings.current))} />
       </PanelSection>
+      {tools && <PanelSection title={t("qamTools")}>{tools}</PanelSection>}
       <PanelSection title={t("qamAbout")}>
         <DeckyNativeProviderMenuButton label={t("qamWhatsNew")} link onSelect={onOpenLatestRelease} />
         <DeckyNativeProviderMenuButton label={t("qamStarGitHub")} link onSelect={onOpenGitHub} />

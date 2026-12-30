@@ -2,6 +2,29 @@ export const milestoneKinds = ["first", "rare", "ultra", "streak", "personal"] a
 export type MilestoneKind = typeof milestoneKinds[number];
 export type Milestone = { kind: MilestoneKind; count: number; completed?: boolean };
 export interface MilestoneUnlock {
+  history?: {
+    release?: string | undefined;
+    account?: string | undefined;
+    mode?: string | undefined;
+    set?: string | undefined;
+    platform?: string | undefined;
+    developer?: string | undefined;
+    genre?: string | undefined;
+    publisher?: string | undefined;
+    revision?: string | undefined;
+    rateMode?: string | undefined;
+    source?: string | undefined;
+    rateSource?: string | undefined;
+    estimated?: boolean | undefined;
+    earned?: number | undefined;
+    total?: number | undefined;
+    hidden?: boolean | undefined;
+    grade?: string | undefined;
+    score?: number | undefined;
+    points?: number | undefined;
+    description?: string | undefined;
+    requirement?: number | undefined;
+  } | undefined;
   provider: string;
   appId: number;
   id: string;

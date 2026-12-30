@@ -11,6 +11,7 @@ const ACHIEVEMENT_ROW_PATTERN = /^xenia:[0-9A-F]{8}:(0|[1-9][0-9]{0,9})$/u;
 
 export interface DeckyXeniaNativeProjection {
   readonly titleId: string;
+  readonly accountId?: string;
   readonly title: string;
   readonly model: NativeSteamAchievements;
   readonly gamerscore: { readonly earned: number; readonly total: number };
@@ -21,6 +22,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function readProjection(response: unknown): DeckyXeniaNativeProjection | undefined {
+  const profile = isRecord(response) ? response["accountId"] : undefined;
   const data = parseXeniaAchievementData(response);
   if (data === undefined) return undefined;
   const { titleId, title, achievements, gamerscore } = data;
@@ -46,6 +48,7 @@ function readProjection(response: unknown): DeckyXeniaNativeProjection | undefin
     (earned ? unlocked : locked).push(row);
   }
   return {
+    ...(typeof profile === "string" && /^[0-9a-f]{64}$/u.test(profile) ? { accountId: profile } : {}),
     titleId, title, gamerscore,
     model: {
       nAchieved: unlocked.length, nTotal: achievements.length,

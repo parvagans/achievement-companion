@@ -13,6 +13,7 @@ export type DeckyRpcs3TrophyNotice = Rpcs3TrophyNotice;
 export type DeckyRpcs3IncompleteProgress = Rpcs3IncompleteProgress;
 
 export interface DeckyRpcs3NativeProjection {
+  readonly accountId?: string;
   readonly setId: string;
   readonly title: string;
   readonly model: NativeSteamAchievements;
@@ -23,6 +24,8 @@ export interface DeckyRpcs3NativeProjection {
 }
 
 function readProjection(response: unknown): DeckyRpcs3NativeProjection | undefined {
+  const profile = (response as { accountId?: unknown } | undefined)?.accountId;
+  const owner = typeof profile === "string" && /^[0-9a-f]{64}$/u.test(profile) ? { accountId: profile } : {};
   const data = parseRpcs3Trophies(response);
   if (data === undefined) return undefined;
   const { title, base, additional, platinumEarned } = data;
@@ -31,14 +34,14 @@ function readProjection(response: unknown): DeckyRpcs3NativeProjection | undefin
     set.trophies.map(trophy => toNativeLocalTrophyRow(`rpcs3:${set.setId}:${trophy.id}`, trophy)),
   );
   const queryBase = projectSet(base);
-  if (additional.length === 0) return { setId, title, platinumEarned, model: queryBase };
+  if (additional.length === 0) return { ...owner, setId, title, platinumEarned, model: queryBase };
 
   const querySubsets = additional.map((set, index) => ({ id: index + 1, name: set.title, model: projectSet(set) }));
   const models = [queryBase, ...querySubsets.map(set => set.model)];
   const earned = models.flatMap(model => model.vecHighlight);
   const locked = models.flatMap(model => model.vecUnachieved);
   return {
-    setId, title, platinumEarned,
+    ...owner, setId, title, platinumEarned,
     model: {
       nAchieved: earned.length, nTotal: earned.length + locked.length, vecHighlight: earned,
       vecUnachieved: locked, vecAchievedHidden: [],

@@ -1,3 +1,4 @@
+import { readDeckyProviderConfigs } from "../provider-config-store";
 import { globalPercentage } from "../../decky-native-steam-achievement-conversion";
 import type { EmulatorToastMode } from "@core/settings";
 import { callDeckyBackendMethod } from "../../decky-backend-bridge";
@@ -48,6 +49,8 @@ export function startPcsx2AchievementToasts(
       observed.add(key);
       return {
         id: unlock.achievementId,
+        history: { release: game.raGameId, mode: unlock.mode, points: achievement?.points,
+          account: readDeckyProviderConfigs().retroAchievements?.username.toLowerCase(), total: game.achievements.length, earned: undefined },
         first: firstInSession && !!achievement && game.detailSnapshot?.reportedAchievementCount === game.achievements.length
           && !game.achievements.some(row => row.isUnlocked && row !== achievement),
         rate: achievement && globalPercentage(achievement, unlock.mode, game.totalPlayers),
