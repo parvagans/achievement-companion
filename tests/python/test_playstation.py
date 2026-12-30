@@ -132,6 +132,40 @@ class PlayStationTests(unittest.TestCase):
       friends = self.call("friends", account="12345")
       self.assertEqual(friends["data"]["players"], [{"id": "333", "name": "Player2"}])
 
+  def test_missing_batch_ids_use_only_account_specific_names(self):
+    self.connect()
+    def request(path, **params):
+      if path == "/me/friends":
+        return {"friends": ["333", "444", "555", "666"], "totalItemCount": 4}
+      if path == "/profiles":
+        return {"profiles": [{"onlineId": "Wrong"}, {"accountId": 444, "onlineId": "Second"}]}
+      if path == "/333/profiles":
+        return {"profile": {"onlineId": "First"}}
+      if path == "/555/profiles":
+        raise PlayStationError("forbidden")
+      self.assertEqual(path, "/666/profiles")
+      return {"accountId": "333", "onlineId": "Other"}
+    with patch.object(self.api, "_api", return_value=request):
+      result = self.call("friends", account="12345")["data"]
+      self.assertEqual(result["players"], [{"id": "444", "name": "Second"}, {"id": "333", "name": "First"}])
+      self.assertNotIn("First", str(self.logs))
+      self.assertNotIn("333", str(self.logs))
+
+  def test_account_specific_lookups_resume_without_losing_friends(self):
+    self.connect()
+    def request(path, **params):
+      if path == "/me/friends":
+        return {"friends": list("1234567")[params["offset"]:], "totalItemCount": 7}
+      if path == "/profiles":
+        return {"profiles": []}
+      return {"onlineId": "User" + path.split("/")[1]}
+    with patch.object(self.api, "_api", return_value=request):
+      first = self.call("friends", account="12345")["data"]
+      self.assertEqual(first["next"], 5)
+      second = self.call("friends", account="12345", offset=first["next"])["data"]
+      self.assertIsNone(second["next"])
+      self.assertEqual([p["id"] for p in first["players"] + second["players"]], list("1234567"))
+
   def test_private_or_redacted_trophies_do_not_become_locked_rows(self):
     self.connect()
     with patch.object(self.api, "_api") as api:

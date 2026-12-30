@@ -23,11 +23,9 @@ import { takeDeckySteamGamepadFocus } from "./decky-steam-gamepad-focus";
 import { nativeAncestors } from "./decky-native-playstation-list-style";
 import type { ShortcutPlaytime } from "./decky-shortcut-playtime";
 import { observeShortcutGameTime } from "./decky-shortcut-playtime-view";
-import { MilestoneGate } from "./decky-milestone-stats";
 import { NativeAchievementMasteryFoil, NATIVE_ACHIEVEMENT_MASTERY_FOIL_CSS } from "./decky-native-achievement-mastery-foil";
 import { createSteamProgressReader, useSteamLibraryAchievements } from "./decky-steam-library-achievements";
 import { steamCompletedGameIcons } from "./decky-steam-game-milestones";
-import { GameMilestones, type ReadShortcutMilestones } from "./decky-steam-game-milestones-view";
 import { SteamHuntersSummary } from "./decky-steam-hunters-summary";
 
 type ProviderTab = "WhatsNew" | "YourStuff" | "Community" | "GameInfo";
@@ -205,13 +203,12 @@ function readStockFeed(panel: HTMLElement, appId: number, tab: "WhatsNew" | "Com
   return undefined;
 }
 
-export function NativeLibraryProviderTab({ appId, shortcutTime, readSettings, subscribe, readBaseGame, readShortcutMilestones, readContent, observeMedia, observeArtwork, readMastery, shouldHideTab, artworkCss }: {
+export function NativeLibraryProviderTab({ appId, shortcutTime, readSettings, subscribe, readBaseGame, readContent, observeMedia, observeArtwork, readMastery, shouldHideTab, artworkCss }: {
   readonly appId: number;
   readonly subscribe: (listener: () => void) => () => void;
   readonly shortcutTime?: ShortcutPlaytime;
   readonly readSettings: (appId: number) => LibrarySettings | undefined;
   readonly readBaseGame: (id: number) => NativeRetroAchievementsProjection | undefined;
-  readonly readShortcutMilestones: ReadShortcutMilestones;
   readonly readContent: (appId: number, tab: ProviderTab) => ReactElement | undefined;
   readonly observeMedia: (appId: number, notify: (id?: string) => void) => (() => void) | undefined;
   readonly observeArtwork: (pane: HTMLElement, appId: number) => () => void;
@@ -223,7 +220,7 @@ export function NativeLibraryProviderTab({ appId, shortcutTime, readSettings, su
   const revision = useRef(0);
   const subscribeToRevision = useCallback((listener: () => void) =>
     subscribe(() => { revision.current++; listener(); }), [subscribe]);
-  const currentRevision = useSyncExternalStore(subscribeToRevision, () => revision.current);
+  useSyncExternalStore(subscribeToRevision, () => revision.current);
   const settings = readSettings(appId);
   useSyncExternalStore(subscribeNativeGlobalStatsPreference, () =>
     !!settings && readLibraryOption(settings.viewer, settings.system === "steam" ? "metadata" : "summaries"));
@@ -451,11 +448,6 @@ export function NativeLibraryProviderTab({ appId, shortcutTime, readSettings, su
       }
     `}</style>}
     {themed && <style>{gamePageCss[platform]}</style>}
-    {tab === "YourStuff" && pane && settings && <MilestoneGate>
-      <GameMilestones key={settings.viewer + ":" + appId} appId={appId} viewer={settings.viewer}
-        pane={pane} response={steamRows} readShortcut={steam ? undefined : readShortcutMilestones}
-        revision={steam ? 0 : currentRevision} />
-    </MilestoneGate>}
     {tab === "YourStuff" && pane && <ShortcutMedia key={appId} appId={appId} panel={pane} rail={rail} observe={observeMedia} />}
     {tab === "YourStuff" && <style>{artworkCss}</style>}
     {heading && content !== undefined ? <>

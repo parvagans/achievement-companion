@@ -203,6 +203,9 @@ test("Steam milestone art follows each earned achievement and survives a history
   assert.equal(JSON.parse(JSON.stringify(state)).recent[0].art, icon);
   assert.equal(steamMilestoneArt("https://example.com/achievements/1/abcd.jpg"), undefined);
   assert.equal(steamMilestoneArt(icon + "?token=private"), undefined);
+  const named = "https://steamloopback.host/clientassets/achievements/400/portal_beat_game.jpg";
+  assert.equal(steamMilestoneArt(named), named);
+  assert.equal(steamMilestoneArt(named.replace("portal_", "../")), undefined);
 });
 
 test("Your Stuff requires a complete, unique Steam set, independent of dates and rarity", () => {
@@ -225,6 +228,9 @@ test("the Steam game page builds a read-only timeline from earned rows only", ()
   const rows = [row("newest", 400, 10), row("rare", 200, 1), row("ultra", 300, 0.3), row("first", 100, 65)];
   const partial = result(...rows, row("hidden", 0, 0.1, false));
   assert.equal(partial?.first?.title, "first");
+  assert.deepEqual(partial?.checkpoints.map(c => [c.percent, c.at]), [[25, 200000], [50, 300000], [75, 400000]]);
+  assert.equal(partial?.best?.[1], 4);
+  assert.deepEqual(result(...rows, row("undated", 0, 0))?.checkpoints, []);
   assert.equal(partial?.recent[1]?.order, 3);
   assert.equal(partial?.recent[1]?.total, 5);
   assert.equal(partial?.recent[1]?.targetId, "ultra");
@@ -319,18 +325,36 @@ test("a weekly goal accepts five unique unlocks across providers, a rare unlock,
 });
 
 test("controller focus lands on the summary or the first game row and all history rows can scroll", async () => {
+  const actions: string[] = [];
+  let back!: () => void;
   const { MilestoneHistory } = await components("decky-milestone-stats.tsx", ["MilestoneHistory"], {
-    createElement, t: (key: string) => key, useRef: () => ({}), useLayoutEffect: () => {},
+    readDeckySteamShortcutViewer: () => "account",
+    loadPersonalProgress: async () => (id: string, close: () => void) => { actions.push(id); back = close; },
+    requestDeckySteamGamepadFocusAfterMount: () => actions.push("restored"),
+    createElement, t: (key: string) => key, useRef: (initial: unknown) => ({ current: initial ?? {} }), useLayoutEffect: () => {},
     useState: (initial: unknown) => [initial], dayBounds, useLocalMilestoneArt: () => new Map(), DeckyModalScroll: "scroll", Focusable: "focusable", MilestoneCard: "card", Mark: "mark", MilestoneDetail: "detail",
     historyCss: "", medalCss: "", markKind, milestoneSymbols, milestoneTitle: () => "", readNativeSteamLocale: () => "en",
   });
   const state = emptyMilestones();
+  const personal = MilestoneHistory({ state, viewer: "account" });
+  const hero = personal.props.children.flat().find((el: any) => el.type === "focusable");
+  assert.equal(hero.props.role, "button");
+  hero.props.onActivate();
+  hero.props.onClick();
+  await Promise.resolve();
+  assert.deepEqual(actions, ["account"]);
+  back();
+  assert.deepEqual(actions, ["account", "restored"]);
   for (let i = 0; i < 8; i++) applyMilestone(state, { ...base, id: String(i), rate: 1 });
   for (const game of [true, false]) {
     const modal = MilestoneHistory({ state, game });
     const rows = modal.props.children.flat().filter((el: any) => el.type === "focusable");
     assert.equal(rows.length, state.recent.length + Number(!game));
     assert.equal(rows[0].props.preferredFocus, true);
+    if (!game) {
+      assert.equal(rows[0].props.children[0].props.compact, true);
+      assert.equal(rows[0].props.onGamepadDirection, undefined);
+    }
     assert.equal(rows.filter((el: any) => el.props.preferredFocus).length, 1);
     assert.ok(rows.every((el: any) => el.props.tabIndex === 0 && el.props.focusable));
   }
@@ -478,6 +502,9 @@ test("milestone links need a local app and an exact target, including the shortc
     globalThis: { appStore: { GetAppOverviewByAppID: () => overview } },
   });
   assert.equal(milestoneTarget(base), undefined);
+  const old = { ...base, game: "Game", appId: undefined };
+  assert.deepEqual(milestoneTarget(old, ["steam:620:a", "steam:620:b"]), { appId: 620, targetId: undefined });
+  assert.equal(milestoneTarget(old, ["xenia:620:a"]), undefined);
   const steam = { ...base, targetId: "A" };
   assert.deepEqual(milestoneTarget(steam), { appId: 620, targetId: "A" });
   assert.equal(milestoneTarget({ ...steam, appId: 621 }), undefined);
@@ -487,4 +514,20 @@ test("milestone links need a local app and an exact target, including the shortc
   assert.deepEqual(milestoneTarget({ ...base, provider: "retroachievements", targetId: "ra:64" }),
     { appId: 620, targetId: "ra:64" });
   assert.equal(milestoneTarget({ ...base, provider: "xenia", targetId: "xenia:undefined:1" }), undefined);
+});
+
+test("opening an achievement from history skips QAM focus restoration, Back retains it", async () => {
+  let dialog: any;
+  let restores = 0;
+  const { openMilestoneHistory } = await components("decky-milestone-stats.tsx", ["openMilestoneHistory"], {
+    createElement, MilestoneHistory: "history", t: (key: string) => key,
+    readDeckySteamShortcutViewer: () => "viewer", readMilestones: emptyMilestones,
+    unreadMilestones: () => [], openDeckyStandardModal: (options: unknown) => { dialog = options; },
+  });
+  openMilestoneHistory(undefined, () => restores++);
+  dialog.renderContent(dialog.onClose).props.close();
+  assert.equal(restores, 0);
+  openMilestoneHistory(undefined, () => restores++);
+  dialog.onClose();
+  assert.equal(restores, 1);
 });

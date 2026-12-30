@@ -1,3 +1,4 @@
+import type { LedgerRow } from "@core/ac-personal-progress";
 import type { MilestoneUnlock } from "@core/ac-milestone-model";
 
 // Separate from the bounded, portable feed. Keep identifiers on this device
@@ -24,7 +25,10 @@ export async function saveTrackedUnlock(viewer: string, event: MilestoneUnlock) 
       const store = tx.objectStore("unlocks");
       const existing = store.getKey([viewer, provider, appId, id]);
       existing.onsuccess = () => {
-        if (existing.result === undefined) store.add({ viewer, provider, appId, id, at, rate });
+        if (existing.result === undefined) store.add({
+          viewer, provider, appId, id, at, rate, completed: !!event.completed,
+          game: event.game?.slice(0, 160), title: event.title?.slice(0, 160),
+        });
       };
       tx.oncomplete = () => resolve();
       tx.onabort = () => reject(tx.error);
@@ -53,5 +57,29 @@ export async function readUnlockDays(viewer: string, dates: number[]) {
         request.onerror = () => reject(request.error);
       })));
     return counts;
+  } finally { db.close(); }
+}
+
+// Read in bounded pages on demand. A long history should not hold the game
+// thread in a single large getAll() or create one browser task per unlock.
+export async function readPersonalProgress(viewer: string, consume: (row: LedgerRow) => void,
+  active: () => boolean) {
+  if (typeof indexedDB === "undefined") throw Error("Local history unavailable");
+  const db = await openLedger();
+  try {
+    let lower: IDBValidKey = [viewer];
+    while (active()) {
+      const rows = await new Promise<(LedgerRow & { id: string })[]>((resolve, reject) => {
+        const store = db.transaction("unlocks").objectStore("unlocks");
+        const request = store.getAll(IDBKeyRange.bound(lower, [viewer, []], true, true), 256);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      if (!active()) return;
+      rows.forEach(consume);
+      const last = rows.at(-1);
+      if (!last || rows.length < 256) return;
+      lower = [viewer, last.provider, last.appId, last.id];
+    }
   } finally { db.close(); }
 }

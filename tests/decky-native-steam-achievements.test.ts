@@ -664,13 +664,15 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
       ...originalTabs, { id: "Community", title: "Community", content: nativeCommunity }, { id: "GameInfo", title: "Game Info" },
     ]);
     const consoleTabProps = { ...nativeTabProps, tabs: consoleTabs };
-    const consoleTabIds = ["WhatsNew", "YourStuff", "GameInfo"];
+    const consoleTabIds = ["WhatsNew", "YourStuff", "acMilestones", "GameInfo"];
     const insertedTabs = tabsPrimitive.type(nativeTabProps);
-    assert.deepEqual(insertedTabs.tabs.map((tab) => tab.id), ["WhatsNew", "AchievementCompanionUpNext", "YourStuff"]);
+    assert.deepEqual(insertedTabs.tabs.map((tab) => tab.id), ["WhatsNew", "AchievementCompanionUpNext", "YourStuff", "acMilestones"]);
     assert.equal(insertedTabs.tabs[1].content.type.name, "DeckyNativeUpNext");
     assert.deepEqual(tabsPrimitive.type(consoleTabProps).tabs.map(tab => tab.id),
-      ["WhatsNew", "AchievementCompanionUpNext", "YourStuff", "Community", "GameInfo"]);
-    insertedTabs.onShowTab("AchievementCompanionUpNext");
+      ["WhatsNew", "AchievementCompanionUpNext", "YourStuff", "acMilestones", "Community", "GameInfo"]);
+    insertedTabs.onShowTab("acMilestones");
+    assert.equal(tabsPrimitive.type(nativeTabProps).activeTab, "acMilestones");
+    tabsPrimitive.type(nativeTabProps).onShowTab("AchievementCompanionUpNext");
     assert.deepEqual(nativeSelections, []);
     assert.equal(tabsPrimitive.type(nativeTabProps).activeTab, "AchievementCompanionUpNext");
     tabsPrimitive.type(nativeTabProps).onShowTab("YourStuff");
@@ -1086,7 +1088,9 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     const filteredRpcs3Tabs = tabsPrimitive.type(rpcs3TabProps);
     assert.deepEqual(filteredRpcs3Tabs.tabs.map(tab => tab.id), consoleTabIds);
     assert.equal(filteredRpcs3Tabs.activeTab, rpcs3TabProps.activeTab);
-    assert.equal(filteredRpcs3Tabs.onShowTab, rpcs3TabProps.onShowTab);
+    filteredRpcs3Tabs.onShowTab("acMilestones");
+    assert.deepEqual(rpcs3Selections, []);
+    assert.equal(tabsPrimitive.type(rpcs3TabProps).activeTab, "acMilestones");
     assert.equal(filteredRpcs3Tabs.tabs[1], consoleTabs[1], "Steam owns the remaining tabs");
     assert.deepEqual(tabsPrimitive.type({ ...rpcs3TabProps, tabs: consoleTabs.filter(tab => tab.id !== "Community") })
       .tabs.map(tab => tab.id), consoleTabIds, "Game Info stays available when Steam already omits Community");
@@ -1094,7 +1098,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     assert.equal(tabsPrimitive.type(unrelatedTabs), unrelatedTabs, "unrelated Steam tabs are untouched");
     const communityTabProps = { ...rpcs3TabProps, activeTab: "Community" };
     window.location.pathname += "/tab/Community";
-    assert.deepEqual(tabsPrimitive.type(communityTabProps).tabs.map(tab => tab.id), ["WhatsNew", "YourStuff", "Community", "GameInfo"],
+    assert.deepEqual(tabsPrimitive.type(communityTabProps).tabs.map(tab => tab.id), ["WhatsNew", "YourStuff", "acMilestones", "Community", "GameInfo"],
       "an already-open Community route stays valid alongside Game Info");
     communityTabProps.onShowTab("YourStuff");
     assert.deepEqual(rpcs3Selections, ["YourStuff"]);
@@ -1169,7 +1173,9 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     finishOldOwner(fixture);
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(readRpcs3("schema"), undefined, "a late read cannot project onto another page");
-    assert.equal(tabsPrimitive.type(rpcs3TabProps), rpcs3TabProps, "ordinary Steam titles keep Community");
+    const steamMilestoneTabs = tabsPrimitive.type(rpcs3TabProps);
+    assert.deepEqual(steamMilestoneTabs.tabs.map(tab => tab.id), ["WhatsNew", "YourStuff", "acMilestones", "Community", "GameInfo"]);
+    assert.equal(steamMilestoneTabs.onShowTab, rpcs3TabProps.onShowTab, "Steam owns native game tab navigation");
 
     rpcs3Response = { status: "unavailable" };
     window.location.pathname = "/library/app/" + ps3Id;

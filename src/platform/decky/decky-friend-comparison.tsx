@@ -59,9 +59,9 @@ function comparisonSource(scope: Scope) {
     if (result == null || !valid()) throw Error("Comparison unavailable");
     return result;
   }
-  async function friends(signal: AbortSignal) {
+  async function friends(signal: AbortSignal, more = false) {
     if (!valid()) throw Error("Session changed");
-    if (network) return network.friends(signal, valid);
+    if (network) return network.friends(signal, valid, more);
     if (!ra) return (steam.friendStore?.allFriends ?? [])
       .filter(f => f.steamid64 !== viewer && /^\d{17}$/.test(f.steamid64) && f.display_name)
       .map(f => ({ id: f.steamid64, name: f.display_name }));
@@ -218,6 +218,7 @@ function Compare({ source }: { source: Source }) {
 
 function CompareSession({ source }: { source: Source }) {
   const [players, setPlayers] = useState<ComparisonPlayer[]>();
+  const more = useRef(false);
   const [search, setSearch] = useState("");
   const [player, setPlayer] = useState<ComparisonPlayer>();
   const [result, setResult] = useState<Result>();
@@ -234,10 +235,10 @@ function CompareSession({ source }: { source: Source }) {
         const data = await source.compare(player, signal);
         if (!signal.aborted) setResult(data);
       } else {
-        const list = await source.friends(signal);
+        const list = await source.friends(signal, more.current);
         if (signal.aborted) return;
         setPlayers(list.sort((a, b) => a.name.localeCompare(b.name)));
-        if (list.length === 1) setPlayer(list[0]);
+        if (list.length === 1 && !source.network?.hasMore() && !more.current) setPlayer(list[0]);
       }
     };
     void load().catch(() => { if (!signal.aborted) setError(true); });
@@ -263,7 +264,13 @@ function CompareSession({ source }: { source: Source }) {
     <DeckyModalScroll kind="achievement-details">
       {matches.map((p, index) => <DialogButton key={p.id} ref={index === 0 ? first : undefined}
         style={{ marginTop: 5 }} onClick={() => setPlayer(p)}>{p.name}</DialogButton>)}
-      {!matches.length && <div style={{ marginBlock: 8 }}>{t("cmpEmpty")}</div>}
+      {!matches.length && <div style={{ marginBlock: 8 }}>
+        {t(!players.length && source.network?.hadFriends() ? "cmpProfilesHidden" : "cmpEmpty")}
+      </div>}
+      {source.network?.hasMore() && <DialogButton ref={!matches.length ? first : undefined} onClick={() => {
+        more.current = true;
+        setPlayers(undefined);
+      }}>{t("mileMore")}</DialogButton>}
       {source.ra && /^[a-zA-Z0-9_.-]{1,64}$/.test(search.trim()) && !matches.some(p => p.name.toLowerCase() === search.trim().toLowerCase()) &&
         <DialogButton onClick={() => setPlayer({ id: search.trim(), name: search.trim() })}>{t("cmpButton")} · {search.trim()}</DialogButton>}
     </DeckyModalScroll>

@@ -76,12 +76,17 @@ export function networkComparison(provider: string | undefined, app: number, vie
     if (signal.aborted || !valid() || !sameTitle() || result["status"] !== "ok") throw Error("Comparison unavailable");
     return record(result["data"]);
   }
-  async function friends(signal: AbortSignal, valid: () => boolean) {
-    const list = new Map<string, ComparisonPlayer>();
-    let offset = 0;
+  let continuation: number | undefined;
+  let hadFriends = false;
+  async function friends(signal: AbortSignal, valid: () => boolean, more = false) {
+    const list = new Map<string, ComparisonPlayer>(more ? candidates : []);
+    let offset = more ? continuation ?? 0 : 0;
+    let received = more && hadFriends;
+    let resume: number | undefined;
     for (;;) {
-      const { players, next } = await request({ action: "friends", offset }, signal, valid);
+      const { players, next, individual, received: count } = await request({ action: "friends", offset }, signal, valid);
       if (!Array.isArray(players)) throw Error("Friends unavailable");
+      if (typeof count === "number" && count > 0) received = true;
       for (const row of players) {
         const { id, name } = record(row);
         if (typeof id === "string" && /^\d{1,20}$/u.test(id) && id !== account && typeof name === "string" && name.trim()) {
@@ -90,8 +95,14 @@ export function networkComparison(provider: string | undefined, app: number, vie
       }
       if (next == null) break;
       if (typeof next !== "number" || !Number.isInteger(next) || next <= offset || next >= 10000) throw Error("Bad page");
+      if (provider === "psn" && individual === true) {
+        resume = next;
+        break;
+      }
       offset = next;
     }
+    continuation = resume;
+    hadFriends = received;
     candidates = list;
     return Array.from(list.values());
   }
@@ -125,5 +136,5 @@ export function networkComparison(provider: string | undefined, app: number, vie
     const result = compareRows(own, other, false);
     return provider === "xbox-network" && own.some(row => row.points === undefined) ? { ...result, possible: 0 } : result;
   }
-  return { provider, friends, compare, sameTitle };
+  return { provider, friends, compare, sameTitle, hasMore: () => continuation !== undefined, hadFriends: () => hadFriends };
 }
