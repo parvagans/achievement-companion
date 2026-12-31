@@ -61,7 +61,7 @@ export async function matchup(viewer: string, id?: string, after?:MatchupCursor,
   return entry.pending;
 }
 
-export type HistoryTrophy = { key: string; game: string; name: string };
+export type HistoryTrophy = { key: string; game: string; name: string; rate?: number | undefined };
 export async function readHistoryTrophies(viewer: string, active: () => boolean): Promise<HistoryTrophy[]> {
   const db = await openLedger();
   const trophies: HistoryTrophy[] = [];
@@ -83,7 +83,10 @@ export async function readHistoryTrophies(viewer: string, active: () => boolean)
           result(records.get([viewer,"achievements",fact.data["achievement"]])) as Promise<HistoryRow|undefined>,
         ]);
         if (typeof game?.data["game"] !== "string" || typeof achievement?.data["title"] !== "string") return;
-        return {key:cloudHistoryHash(owner.key),game:game.data["game"],name:achievement.data["title"]};
+        const observed = fact.data["rate"];
+        const initialRate = observed && typeof observed === "object" && "rate" in observed ? observed.rate : undefined;
+        return { key:cloudHistoryHash(owner.key), game:game.data["game"], name:achievement.data["title"],
+          rate:trophyRate(initialRate) ?? trophyRate(owner.data["latestRate"]) };
       }));
       for (const entry of entries) if (entry) trophies.push(entry);
       if (owners.length < 128) break;
@@ -135,10 +138,12 @@ export async function loadTrophyGame(viewer:string, appId:number, active:()=>boo
 }
 
 export async function restoreShowcaseSet(viewer: string, game: string, key: string, total: number,
-  active: () => boolean, refreshLabels = false) {
+  active: () => boolean, refreshLabels = false, trophyIndex?:number) {
   const cached = localRows(viewer,key);
   const complete = cached?.length === total;
-  if (complete && (!refreshLabels || cached.every(row => row.description !== undefined))) return true;
+  if (complete && (trophyIndex === undefined
+    ? !refreshLabels || cached.every(row => row.description !== undefined)
+    : cached[trophyIndex]?.rate !== undefined)) return true;
   if (!loadSet || !active()) return complete;
   const load: LoadSet = loadSet;
   const candidates = new Map<number,string>();
@@ -148,7 +153,9 @@ export async function restoreShowcaseSet(viewer: string, game: string, key: stri
       if (!active()) return false;
       const set = await load(viewer,appId,provider,key,total).catch(() => undefined);
       if (set?.key === key && set.total === total && active()) {
-        rememberSet(viewer,set);
+        const refreshed = trophyIndex === undefined ? set : await fillSteamTrophyRates(appId,set);
+        if (!active()) return false;
+        rememberSet(viewer,refreshed);
         return true;
       }
     }
@@ -195,8 +202,33 @@ export async function recoverShowcaseSets(viewer:string,id:string,names:Record<s
 
 // Peer data stays out of storage. Keep the labels of sets loaded locally so the
 // profile can open Compare without loading a provider or uploading shortcut titles.
+export function trophyRate(value:unknown) {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 && value <= 100 ? value : undefined;
+}
+
+const steamTrophyRates = new Map<number,Promise<Readonly<Record<string,number>>>>();
+export async function fillSteamTrophyRates(appId:number,set:LocalComparisonSet) {
+  if (!libraryApps().some(app => app.appid === appId && app.app_type === 1)
+    || !set.rows.some(row => row.bAchieved && trophyRate(row.flAchieved) === undefined)) return set;
+  let request=steamTrophyRates.get(appId);
+  if (!request) {
+    request=callDeckyBackendMethod<Readonly<Record<string,number>>>("ac_steam_trophy_rates",appId).catch(()=>({}));
+    if (steamTrophyRates.size>=24) steamTrophyRates.delete(steamTrophyRates.keys().next().value!);
+    steamTrophyRates.set(appId,request);
+  }
+  const rates=await request;
+  if (!rates || !Object.keys(rates).length) {
+    if (steamTrophyRates.get(appId) === request) steamTrophyRates.delete(appId);
+    return set;
+  }
+  return {...set,rows:set.rows.map(row => {
+    const rate=trophyRate(rates[row.strID]);
+    return rate === undefined ? row : {...row,flAchieved:rate};
+  })};
+}
+
 type Labels = {
-  name: string; icon: string; earned: boolean;
+  name: string; icon: string; earned: boolean; rate?: number | undefined;
   description?: string; hidden?: boolean; points?: number | undefined;
   grade?: LocalComparisonSet["rows"][number]["trophyGrade"];
   mode?: LocalComparisonSet["raMode"];
@@ -220,6 +252,7 @@ export function rememberSet(viewer: string, set: LocalComparisonSet) {
     name: row.bHidden && !row.bAchieved ? "" : row.strName,
     icon: row.bHidden && !row.bAchieved ? "" : row.strImage,
     earned: row.bAchieved,
+    rate: trophyRate(row.flAchieved),
     description: row.bHidden && !row.bAchieved ? "" : row.strDescription,
     hidden: row.bHidden,
     points: row.points,

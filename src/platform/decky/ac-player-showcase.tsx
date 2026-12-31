@@ -1,7 +1,7 @@
 import { WeekendSprintBadge } from "./ac-sprint-badge";
 import { Focusable } from "@decky/ui";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { trophyLibrary, loadTrophyGame, rememberSet, localRows, matchup, pinTrophy, readHistoryTrophies, recoverShowcaseSets, restoreShowcaseSet, type GameScore, type HistoryTrophy, type Matchup, type Trophy } from "./ac-matchup";
+import { trophyLibrary, loadTrophyGame, fillSteamTrophyRates, trophyRate, rememberSet, localRows, matchup, pinTrophy, readHistoryTrophies, recoverShowcaseSets, restoreShowcaseSet, type GameScore, type HistoryTrophy, type Matchup, type Trophy } from "./ac-matchup";
 import { publish, rememberRaceGame, titles } from "./ac-comparison-sync";
 import type { LocalComparisonSet } from "./ac-comparison-set";
 import { compareRows } from "./decky-comparison-model";
@@ -12,10 +12,25 @@ import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
 import { requestComparison } from "./ac-cloud-comparison";
 import { playerLabels } from "./ac-community-text";
 import { CommunityButton } from "./ac-community-player-controls";
-import { readNativeSteamLocale, nativeSteamText as t } from "./native-localization";
+import { formatNativeSteamPercent, readNativeSteamLocale, nativeSteamText as t } from "./native-localization";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
 import { DeckyTextField } from "./decky-text-field";
 import { communityLabels } from "./ac-community-labels";
+
+function normalizedSearch(value:string, locale:string) {
+  return value.toLocaleLowerCase(locale).normalize("NFD").replace(/\p{M}/gu,"").trim();
+}
+function trophyTier(rate?:number) {
+  return rate === undefined ? undefined : rate < 1 ? "ultra" : rate < 5 ? "very-rare" : rate < 10 ? "rare" : undefined;
+}
+function TrophyRate({ rate, locale }: { rate: number | undefined; locale: ReturnType<typeof readNativeSteamLocale> }) {
+  if (rate === undefined) return null;
+  const fraction = rate / 100;
+  const label = rate < .1
+    ? new Intl.NumberFormat(locale,{style:"percent",maximumSignificantDigits:2}).format(fraction)
+    : formatNativeSteamPercent(fraction,locale);
+  return <span className="ac-trophy-rate" data-rarity={trophyTier(rate)}>{label}</span>;
+}
 
 type Props = {
   viewer: string; id?: string | undefined; name: string; badge?: boolean | undefined;
@@ -57,20 +72,27 @@ export function PlayerShowcase({viewer,id,name,badge,level,friend,following,back
   const request = useRef(0);
   const readingTitle = useRef(false);
   const [search, setSearch] = useState("");
+  const [awardSearch, setAwardSearch] = useState("");
   const [busy,setBusy] = useState(false);
   const operation = useRef(false);
   const readingGames = useRef(false);
   const [limit, setLimit] = useState(40);
   const [revision,reload] = useState(0);
+  const [,refreshTrophies] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const restore = useRef<string>("");
   const names = useMemo(() => titles(viewer),[viewer,data]);
   const title = (key: string) => names[key] ?? l.games;
   const apps = useMemo(() => slot !== undefined && !id ? trophyLibrary(locale) : [], [slot,id,locale]);
-  const query = search.trim().toLocaleLowerCase(locale);
-  const matches = useMemo(() => apps.filter(app => app.name.toLocaleLowerCase(locale).includes(query)),[apps,query,locale]);
-  const history = useMemo(() => !query ? trophies : trophies?.filter(row =>
-    (row.game + " " + row.name).toLocaleLowerCase(locale).includes(query)),[trophies,query,locale]);
+  const query = normalizedSearch(search,locale);
+  const hits = (query:string,value:string) => {
+    const haystack=normalizedSearch(value,locale);
+    return query.split(/\s+/u).every(word => haystack.includes(word));
+  };
+  const matches = apps.filter(app => hits(query,app.name));
+  const history = trophies?.filter(row => hits(query,row.game+" "+row.name));
+  const rankedHistory = history?.sort((a,b) => Number(hits(query,b.name)) - Number(hits(query,a.name))
+    || (trophyRate(a.rate) ?? 101) - (trophyRate(b.rate) ?? 101) || a.name.localeCompare(b.name,locale));
   const home = () => { setLibrary(false); setLibraryIssue(""); setSelected(undefined); setSlot(undefined); setPage(undefined); setLimit(40); setError(false); };
   useEffect(() => {
     let active = true;
@@ -93,6 +115,22 @@ export function PlayerShowcase({viewer,id,name,badge,level,friend,following,back
     }).catch(() => {if (active) setTrophies([]);});
     return () => {active = false;};
   },[viewer,id,slot,trophies,data]);
+  useEffect(() => {
+    if (id || !data) return;
+    let active = true;
+    const valid = () => active && readDeckySteamShortcutViewer() === viewer;
+    void (async () => {
+      for (const [key,total,award] of data.pins) {
+        const name = names[key];
+        if (!valid()) return;
+        if (award >= 0 && name && !localRows(viewer,key)?.[award]?.rate
+          && await restoreShowcaseSet(viewer,name,key,total,valid,false,award) && valid()) {
+          refreshTrophies(value => value+1);
+        }
+      }
+    })().catch(() => undefined);
+    return () => {active = false;};
+  },[viewer,id,data,names]);
   useLayoutEffect(() => {
     back.current = () => {
       if (!page && slot === undefined) return false;
@@ -138,7 +176,13 @@ export function PlayerShowcase({viewer,id,name,badge,level,friend,following,back
       if (!set) throw Error("Set unavailable");
       if (!set.count) { setLibraryIssue(l.none); return; }
       rememberSet(viewer,set);
+      setAwardSearch("");
       setSelected({name:app.name,set});
+      void fillSteamTrophyRates(app.id,set).then(updated => {
+        if (updated === set || !current()) return;
+        rememberSet(viewer,updated);
+        setSelected(previous => previous?.set === set ? {...previous,set:updated} : previous);
+      }).catch(() => undefined);
       setPage([set.key,set.total,set.count,0]);
       setLimit(40);
     } catch {
@@ -182,7 +226,7 @@ export function PlayerShowcase({viewer,id,name,badge,level,friend,following,back
         throw Error("Set unavailable");
       }
       if (!root.current) return;
-      if (!id) { setPage(game); setLimit(40); return; }
+      if (!id) { setAwardSearch(""); setPage(game); setLimit(40); return; }
       const peer = await requestComparison(viewer, { action: "read", id, key, total });
       const launcher = root.current?.querySelector<HTMLElement>('[data-item="' + key + '"]');
       if (!launcher || readDeckySteamShortcutViewer() !== viewer) return;
@@ -259,19 +303,27 @@ export function PlayerShowcase({viewer,id,name,badge,level,friend,following,back
     const rows = localRows(viewer,key);
     if (!rows || rows.length !== total || slot === undefined) return <small>{l.open}</small>;
     const earned = rows.map((row,index) => ({row,index})).filter(({row}) => row.earned);
+    const filter = normalizedSearch(awardSearch,locale);
+    const visible = earned.filter(({row}) => hits(filter,row.name))
+      .sort((a,b) => (trophyRate(a.row.rate) ?? 101) - (trophyRate(b.row.rate) ?? 101)
+        || a.row.name.localeCompare(b.row.name,locale));
     return <>
-      {earned.length === total && <CommunityButton onSelect={() => void save([key,total,-1,slot])}>
+      <div data-ac-trophy-search="">
+        <DeckyTextField aria-label={t("acTrophySearch")} placeholder={t("acTrophySearch")} value={awardSearch} bShowClearAction
+          onChange={event => {setAwardSearch(event.currentTarget.value);setLimit(40);}}/>
+      </div>
+      {!filter && earned.length === total && <CommunityButton onSelect={() => void save([key,total,-1,slot])}>
         ♛ {l.completion} · {total}/{total}
       </CommunityButton>}
-      {!earned.length && <small>{l.none}</small>}
-      {earned.slice(0,limit).map(({row,index},position) => <CommunityButton key={index}
-        onGamepadFocus={position === limit-6 && limit < earned.length ? () => setLimit(n => n+40) : undefined}
+      {!visible.length && <small>{filter ? t("acTrophyNoMatch") : l.none}</small>}
+      {visible.slice(0,limit).map(({row,index},position) => <CommunityButton key={index}
+        onGamepadFocus={position === limit-6 && limit < visible.length ? () => setLimit(n => n+40) : undefined}
         onSelect={() => void save([key,total,index,slot])}>
         {row.icon && <img width={32} height={32} src={row.icon} alt="" />}
         <strong>{row.name || l.achievement + " #" + (index+1)}</strong>
-        <span className="ac-match-count">{l.save}</span>
+        <span className="ac-match-count"><TrophyRate rate={trophyRate(row.rate)} locale={locale}/></span>
       </CommunityButton>)}
-      {earned.length > limit && <ScrollEnd key={limit} onReach={() => setLimit(n => n+40)} />}
+      {visible.length > limit && <ScrollEnd key={limit} onReach={() => setLimit(n => n+40)} />}
     </>;
   }
   return <Focusable tabIndex={-1} flow-children="vertical" className="ac-match" ref={root}>
@@ -280,7 +332,7 @@ export function PlayerShowcase({viewer,id,name,badge,level,friend,following,back
     slot !== undefined ? <><strong>{l.pin} · {slot+1}/3</strong>
       {slots[slot] && <CommunityButton onSelect={()=>void save([slots[slot]![0],slots[slot]![1],-2,slot])}>{l.unpin}</CommunityButton>}
       <div data-ac-trophy-search="">
-        <DeckyTextField aria-label={t("acPlayersSearch")} value={search} bShowClearAction
+        <DeckyTextField aria-label={t("acTrophySearchAll")} placeholder={t("acTrophySearchAll")} value={search} bShowClearAction
           onChange={event => {setSearch(event.currentTarget.value);setLimit(40);setLibraryIssue("");}}/>
       </div>
       <CommunityButton data-item="library" onSelect={() => {
@@ -295,6 +347,16 @@ export function PlayerShowcase({viewer,id,name,badge,level,friend,following,back
         <span className="ac-match-count">{library ? l.achievement : matches.length} ›</span>
       </CommunityButton>
       {query && !matches.length && !library && !history?.length && trophies && <small>{t("qamGamesEmpty")}</small>}
+      {!library && <>
+      {trophies === undefined && <small role="status">{labels.loading}</small>}
+      {rankedHistory?.slice(0,limit).map((row,position) => <CommunityButton key={row.key}
+          onGamepadFocus={position === limit-6 ? () => setLimit(n => n+40) : undefined}
+          onSelect={() => void save([row.key,1,-3,slot])}>
+          <div className="ac-showcase-choice"><strong>{row.name}</strong><small>{row.game}</small></div>
+          <span className="ac-match-count"><TrophyRate rate={trophyRate(row.rate)} locale={locale}/></span>
+        </CommunityButton>)}
+      {(history?.length ?? 0)>limit && <ScrollEnd key={limit} onReach={()=>setLimit(n=>n+40)}/>}
+      </>}
       {library || query ? <>
         {!matches.length && library && <small>{t("qamGamesEmpty")}</small>}
         {matches.slice(0,limit).map((app,index) => <CommunityButton key={app.id} data-item={"app"+app.id}
@@ -308,13 +370,6 @@ export function PlayerShowcase({viewer,id,name,badge,level,friend,following,back
         {matches.length>limit && <ScrollEnd key={"apps"+limit} onReach={()=>setLimit(n=>n+40)}/>}
       </> : null}
       {!library && <>
-      {trophies === undefined && <small role="status">{labels.loading}</small>}
-      {history?.slice(0,limit).map((row,position) => <CommunityButton key={row.key}
-          onGamepadFocus={position === limit-6 ? () => setLimit(n => n+40) : undefined}
-          onSelect={() => void save([row.key,1,-3,slot])}>
-          <div className="ac-showcase-choice"><strong>{row.name}</strong><small>{row.game}</small></div>
-        </CommunityButton>)}
-      {(history?.length ?? 0)>limit && <ScrollEnd key={limit} onReach={()=>setLimit(n=>n+40)}/>}
       {!query && games.length > 0 && gameRows()}
       {!query && data.next && <ScrollEnd key={data.next.join(":")} onReach={()=>void loadMoreGames()}/>}
       </>}
@@ -337,13 +392,15 @@ export function PlayerShowcase({viewer,id,name,badge,level,friend,following,back
         {slots.map((pin,i)=>{
           const item = pin && localRows(viewer,pin[0])?.[pin[2]];
           const recorded = pin?.[2] === -3 ? trophies?.find(row => row.key === pin[0]) : undefined;
+          const rate = trophyRate(recorded?.rate ?? item?.rate);
           const content = pin ? <>
             {item?.icon ? <img src={item.icon} width={30} height={30} alt="" /> : <b>{pin[2]===-1?"♛":"★"}</b>}
             <strong>{pin[2]===-1 ? l.completion : recorded?.name || item?.name || (pin[2]<0 ? l.achievement : l.achievement+" #"+(pin[2]+1))}</strong>
             <small>{recorded?.game ?? names[pin[0]] ?? (pin[2]===-1 ? pin[1]+"/"+pin[1] : "")}</small>
+            <TrophyRate rate={rate} locale={locale}/>
           </> : <>＋ {l.pin}</>;
-          return !id ? <CommunityButton key={i} data-item={"slot"+i} onSelect={()=>{restore.current="slot"+i;setSearch("");setSlot(i);setLimit(40);}}>{content}</CommunityButton>
-            : pin ? <div key={i}>{content}</div> : null;
+          return !id ? <CommunityButton key={i} data-rarity={trophyTier(rate)} data-item={"slot"+i} onSelect={()=>{restore.current="slot"+i;setSearch("");setSlot(i);setLimit(40);}}>{content}</CommunityButton>
+            : pin ? <div key={i} data-rarity={trophyTier(rate)}>{content}</div> : null;
         })}
       </Focusable>
       {!data.pins.length && (badge ? <WeekendSprintBadge/> : id ? <small>{l.noPins}</small> : <small>{t("acTrophyLibrary")}</small>)}
