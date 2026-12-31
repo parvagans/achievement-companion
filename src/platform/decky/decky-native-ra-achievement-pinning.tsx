@@ -1,5 +1,6 @@
 import { networkComparison } from "./ac-network-comparison";
 import { FriendComparisonButton } from "./decky-friend-comparison";
+import type { ComparisonProjection } from "./ac-comparison-set";
 import { RaGameSummary } from "./ac-ra-game-summary";
 import { comparisonSets } from "./decky-comparison-model";
 import { afterPatch, beforePatch, findModuleExport, Toggle, type Patch } from "@decky/ui";
@@ -89,6 +90,7 @@ interface PinningOptions {
   }[];
   readProjection(appId: number, viewer: string): NativeRetroAchievementsProjection | undefined;
   readConsoleModel?(appId: number, viewer: string): NativeSteamAchievements | undefined;
+  readComparisonProjection?(appId: number, viewer: string): ComparisonProjection | undefined;
   readConsoleScope?(appId: number, viewer: string): Omit<NativeAchievementPinTarget, "achievementId" | "mode"> | undefined;
   readSubsets?(base: NativeRetroAchievementsProjection): readonly NativeRaAchievementSet[] | undefined;
   onOpen?(base: NativeRetroAchievementsProjection, viewer: string): void;
@@ -475,19 +477,31 @@ function createConsolePanelWrapper(options: PinningOptions, wrapPinPanel: (panel
     const model = useSyncExternalStore(options.subscribe, readModel, readModel);
     const provider = model && options.readConsoleScope?.(appId, viewer)?.providerId;
     const network = useMemo(() => networkComparison(provider, appId, viewer, model, readModel), [provider, appId, viewer, model]);
+    const readConsole = () => options.readComparisonProjection?.(appId, viewer);
+    const local = provider && readConsole();
+    const localTitle = local && (local.titleId ?? local.setId);
+    const acOnly = !!(localTitle && (provider === "gog" || provider === "xenia" || provider === "rpcs3" || provider === "shadps4"));
     const controls: ConsoleToolbarControls = {
       hasFriendBanner,
       ...(base && panel.props["overlayPinned"] !== true ? {
         raSummary: (id?: number) => <RaGameSummary viewer={viewer} base={base} {...(sets && { subsets: sets })}
           {...(id !== undefined && { selected: id })} showRates={enabled} />,
       } : {}),
-      ...(panel.props["overlayPinned"] !== true && (system === "steam" || base || network) ? {
+      ...(panel.props["overlayPinned"] !== true && (system === "steam" || base || network || acOnly) ? {
         comparison: (id?: number, inBanner?: boolean) => {
           const selected = base ? comparisonSets(base, sets ?? [], id) : [];
           if (base && !selected.length) return null;
           return <FriendComparisonButton {...(inBanner ? { banner: setHasFriendBanner } : {})} scope={{
-            network, ...(network ? { subscribe: options.subscribe } : {}), appId, viewer, sets: selected, reveal: spoilerVisibility.all, steamSchema: schema, selectedSet: id,
-            current: () => network
+            network, subscribe: options.subscribe, appId, viewer, sets: selected, reveal: spoilerVisibility.all, steamSchema: schema, selectedSet: id,
+            ...(provider && (acOnly || network) ? { console: { provider, read: readConsole } } : {}),
+            readSets: () => {
+              const latest = readBase();
+              return latest ? comparisonSets(latest, options.readSubsets?.(latest) ?? [], id) : [];
+            },
+            current: () => acOnly && local
+              ? options.readConsoleScope?.(appId, viewer)?.providerId === provider &&
+                (readConsole()?.titleId ?? readConsole()?.setId) === localTitle && readConsole()?.accountId === local.accountId
+              : network
               ? readModel() !== undefined && options.readConsoleScope?.(appId, viewer)?.providerId === provider && network.sameTitle()
               : base
               ? revision === options.readAccountRevision() && readBase()?.raGameId === base.raGameId && readBase()?.mode === base.mode

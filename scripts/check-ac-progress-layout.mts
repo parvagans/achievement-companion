@@ -5,9 +5,13 @@ import { pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { boardFixture, panel as cloudPanel } from "../tests/helpers/ac-cloud-qam";
+import { player, playersView } from "../tests/helpers/ac-cloud-players";
 import { loadLocalComponent } from "../tests/helpers/render-decky-component";
 import * as messages from "../src/platform/decky/native-localization";
 import * as model from "../src/core/ac-milestone-model";
+import { sprintLabels } from "../src/platform/decky/ac-sprint-labels";
+import { communityLabels } from "../src/platform/decky/ac-community-labels";
 
 const output = resolve(".tmp/ac-progress-layout");
 mkdirSync(output, { recursive: true });
@@ -37,20 +41,187 @@ const minimal = load("decky-game-page-achievement-badge-minimal.tsx", {
 });
 const languages = { en: "Unlocked", de: "Freigeschaltet", es: "Desbloqueados", pl: "Odblokowane", ru: "Разблокировано" };
 const panels: string[] = [];
+const community: string[] = [];
+const dialogs: string[] = [];
+// Logical dimensions after Steam's UI scaling, with its top and bottom bars reserved.
+const displays = [[640, 420], [854, 480], [854, 534], [1280, 720], [1706, 960]] as const;
+const react = await import("react");
+const serverReact = { ...react, useLayoutEffect: () => {} };
+const modal = load("decky-modal-scroll.tsx", { "@decky/ui": { ScrollPanel: "div", Focusable: "div", DialogButton: "button" },
+  "./decky-scroll-viewport": {}, "./decky-steam-navigation-sound": {}, react: serverReact });
+const cloudPanels: string[] = [];
+const cloudViews = ["signed-out", "sync-off", "syncing", "offline", "local", "confirm-delete", "profile", "edit-profile",
+  "account", "privacy", "export", "revoke", "stop-all", "delete-cloud", "weekly", "weekly-past",
+  "board", "board-weekly", "board-self", "board-friends", "board-scoring", "social-home", "social-favorite",
+  "social-find", "social-player", "social-report", "social-block", "social-safety", "social-friend"];
 const badges: string[] = [];
+const playerStats = { unlocks: 123456, completions: 1234, streak: 52 };
 for (const locale of Object.keys(languages) as messages.NativeSteamLocale[]) {
   const t = (key: messages.NativeSteamMessage, values = {}) => messages.nativeSteamText(key, values, locale);
+  for (const view of cloudViews) {
+    const enabled = view === "syncing" || view === "offline" || view.startsWith("weekly") || view.startsWith("board");
+    const showProfile = view === "profile" || view === "edit-profile";
+    const page = cloudPanel(view === "signed-out" ? "disconnected" : view === "offline" ? "unavailable" : "connected",
+      { locale, enabled: enabled || showProfile, synced: enabled ? 12345 : 0, pending: enabled ? 145 : 0, importing: enabled,
+        ...(showProfile && { profile: { id: "AC-1234567890ABCDEF1234", name: view === "profile" ? null : "W".repeat(20),
+          prompted: view === "edit-profile", revision: 1, stats: playerStats } }) });
+    let cloud = page.render();
+    if (view.startsWith("board")) {
+      page.openSection("leaderboard");
+      page.render();
+      await new Promise(resolve => setImmediate(resolve));
+      cloud = page.render();
+      if (view === "board-scoring") {
+        page.button("scoring").onActivate();
+        cloud = page.render();
+      } else if (view !== "board") {
+        if (view === "board-friends") page.scopeTrigger("left");
+        else page.button(view === "board-self" ? "near" : "weekly").onActivate();
+        page.render();
+        await new Promise(resolve => setImmediate(resolve));
+        cloud = page.render();
+      }
+      page.back();
+    }
+    if (view.startsWith("weekly")) {
+      page.openSection("weekly");
+      page.render();
+      await new Promise(resolve => setImmediate(resolve));
+      cloud = page.render();
+      if (view === "weekly-past") {
+        page.button("switch-week").onActivate();
+        cloud = page.render();
+      }
+      page.back();
+    }
+    if (view.startsWith("social-")) {
+      const entry = { ...player, name: "W".repeat(20), stats: playerStats };
+      const players = playersView({ locale, name: entry.name, entries: [entry,
+        { ...entry, id: "AC-33333333333333333333", relation: "favorite" },
+        { ...entry, id: "AC-44444444444444444444", relation: "blocked", name: null },
+        { ...entry, id: "AC-55555555555555555555", relation: "friend" }] });
+      players.render();
+      cloud = await players.settle();
+      if (view === "social-safety") cloud = await players.activate("safety");
+      if (view === "social-friend") cloud = await players.activate("player-AC-55555555555555555555");
+      if (view === "social-favorite") cloud = await players.activate("player-AC-33333333333333333333");
+      if (["social-find","social-player","social-report","social-block"].includes(view)) {
+        await players.activate("find");
+        players.edit(entry.id);
+        cloud = players.render();
+        if (view !== "social-find") {
+          cloud = await players.activate("search");
+          if (view !== "social-player") cloud = await players.activate(view.slice("social-".length));
+          if (view === "social-report") cloud = await players.activate("impersonation");
+        }
+      }
+    }
+    if (["account", "privacy", "export", "revoke", "stop-all", "delete-cloud"].includes(view)) {
+      page.button("account").onActivate();
+      page.render();
+      await new Promise(resolve => setImmediate(resolve));
+      cloud = page.render();
+      const action = ({ privacy: "notice", export: "export", revoke: "device-2222222222222222",
+        "stop-all": "stopAll", "delete-cloud": "delete" } as Record<string, string>)[view];
+      if (action) {
+        page.button(action).onActivate();
+        await new Promise(resolve => setImmediate(resolve));
+        cloud = page.render();
+      }
+    }
+    if (showProfile) {
+      page.button("profile").onActivate();
+      cloud = page.render();
+    }
+    if (view === "local" || view === "confirm-delete") {
+      page.button("data").onActivate();
+      cloud = page.render();
+    }
+    if (view === "confirm-delete") {
+      page.button("delete").onActivate();
+      cloud = page.render();
+    }
+    cloud = cloud.replace(/<style>[^]*?<\/style>/gu, css => css.replaceAll("&quot;", '"').replaceAll("&#x27;", "'")
+      .replaceAll("&gt;", ">").replaceAll("&lt;", "<").replaceAll("&amp;", "&"));
+    for (const width of [280, 300, 360]) {
+      cloudPanels.push(`<div data-cloud-case="${locale}/${view}/${width}" lang="${locale}" style="width:${width}px">${cloud}</div>`);
+    }
+  }
   const state = { ...model.emptyMilestones(), tracked: 214, record: 6, run: 3, week: model.milestoneWeek(Date.now()) - 1,
     weekly: { week: model.milestoneWeek(Date.now()), unlocks: 2 } };
-  const { DeckyMilestoneStats } = load("decky-milestone-stats.tsx", {
+  const { DeckyMilestoneStats, MilestoneCard, MilestoneHeading } = load("decky-milestone-stats.tsx", {
+    "./ac-community": {}, "./ac-community-access": { useCommunityViewer: () => undefined },
     "./decky-standard-modal": {}, "./decky-modal-scroll": {}, "./decky-steam-gamepad-focus": {},
     "./decky-steam-game-milestones": { steamMilestoneArt: () => undefined },
     "./decky-steam-shortcut-metadata": { readDeckySteamShortcutViewer: () => "sample" },
     "./native-localization": { ...messages, readNativeSteamLocale: () => locale, nativeSteamText: t },
     "./decky-milestones": { ...model, milestoneEnabled: () => true, unreadMilestones: () => 0, readMilestones: () => state },
-    react: { ...await import("react"), useSyncExternalStore: () => 1 },
+    react: { ...serverReact, useSyncExternalStore: () => 1 },
   });
   const milestone = render(DeckyMilestoneStats, { targetProps: {} });
+  const localization = { readNativeSteamLocale: () => locale, nativeSteamText: t };
+  const shared = { "./ac-player-dialog": {}, "./native-localization": localization, "./decky-steam-navigation-sound": {},
+    "./decky-steam-gamepad-focus": {}, "./ac-profile-stats": {} };
+  const scopeControls = load("ac-community-player-controls.tsx", shared);
+  const level = load("ac-level.tsx", { ...shared, "./ac-cloud-profile": {} });
+  const badge = load("ac-sprint-badge.tsx", shared);
+  const totals = load("ac-player-stats-strip.tsx", shared);
+  const players = load("ac-community-players.tsx", {
+    ...shared, "./ac-community-player-controls": scopeControls, "./ac-level": level, "./ac-sprint-badge": badge,
+    "./ac-player-stats-strip": totals,
+    "./ac-cloud-sync": {}, "./ac-cloud-players": {}, "./decky-text-field": { DeckyTextField: "input" },
+    react: serverReact,
+  });
+  const board = load("ac-cloud-leaderboard-view.tsx", {
+    ...shared, "@decky/api": {}, "./ac-cloud-page": {}, "./ac-cloud-leaderboard": {}, "./ac-community-player-controls": scopeControls,
+    "./ac-cloud-sync": { subscribeCloudAccess: () => {} }, "./ac-cloud-players": { subscribeAcPlayerRelations: () => {} },
+    "./ac-cloud-weekly-view": {}, "./ac-level": level,
+  });
+  const rivals = load("ac-community-rivals.tsx", {
+    ...shared, "./ac-cloud-leaderboard-view": board, "./ac-community-player-controls": scopeControls,
+  });
+  const rankings = load("ac-community-rankings.tsx", {
+    "./ac-community-rivals": rivals,
+    ...shared, "./ac-community-player-controls": scopeControls, "./ac-level": level,
+    "./ac-player-stats-strip": totals,
+    "./ac-community-players": players, "./ac-cloud-players": {},
+    "./ac-cloud-leaderboard-view": { ...board, useStandings: () => ({
+      query: { period: "lifetime", scope: "community", offset: 0 },
+      result: boardFixture({ action: "read", period: "lifetime", scope: "community", offset: 0 }),
+    }) },
+  });
+  const sprint = load("ac-sprint-view.tsx", {
+    ...shared, "./decky-backend-bridge": {}, "./decky-steam-shortcut-metadata": {},
+    react: { ...react, useState: (initial: unknown) => react.useState(initial ?? {
+      startsAt: Date.UTC(2026, 8, 25), endsAt: Date.UTC(2026, 8, 28), nextStartsAt: Date.UTC(2026, 9, 2),
+      now: Date.UTC(2026, 8, 29), target: 5, unlocks: 5, communityUnlocks: 12345, players: 123, finishers: 42,
+    }) },
+  });
+  const communityPanel = (view: string) => {
+    const { AcCommunity } = load("ac-community.tsx", {
+      ...shared, "./decky-modal-scroll": modal, "./ac-cloud-sync": {},
+      "./ac-community-players": players, "./ac-community-rankings": rankings, "./ac-sprint-view": sprint,
+      "./decky-steam-shortcut-metadata": {}, "./ac-cloud-weekly-view": {}, "./ac-race": {},
+      react: { ...serverReact, useState: () => react.useState(view) },
+    });
+    return render(AcCommunity, { viewer: "pilot", history: () => createElement(MilestoneCard, { compact: true, interactive: true, state }) });
+  };
+  const overview = communityPanel("overview");
+  for (const [width, height] of displays) for (const synced of [true, false]) {
+    const title = synced ? communityLabels[locale].title : t("mileHistory");
+    const heading = render(MilestoneHeading, { title, state: width === 640 ? { ...state, tracked: 1234567 } : state });
+    dialogs.push(`<div data-history-case="${locale}/${width}x${height}/${synced ? "synced" : "local"}" lang="${locale}"
+      style="width:${width - 48}px;height:${height - 106}px"><div class="DialogContent"><div class="DialogContent_InnerWidth">
+      <form role="dialog"><div class="DialogHeader">${heading}</div><div class="DialogBody">
+      ${synced ? overview : ""}<div class="DialogFooter"><button>Close</button></div>
+      </div></form></div></div></div>`);
+  }
+  for (const view of ["overview", "rankings", "players", "sprint"]) {
+    const markup = view === "overview" ? overview : communityPanel(view);
+    for (const width of [540, 640, 760]) {
+      community.push(`<div data-community-case="${locale}/${width}/${view}" lang="${locale}" style="width:${width}px">${markup}</div>`);
+    }
+  }
   const row = render(DeckyQamStatsGameRow, { targetProps: {}, title: "Test", summary: languages[locale],
     progress: { unlockedCount: 63, totalCount: 70 } });
   const leftLabel = t("almostLeft", { count: 3 });
@@ -71,7 +242,10 @@ writeFileSync(file, `<!doctype html><meta charset="utf-8">${css}<style>
   main{display:flex}article{width:300px;flex:none;box-sizing:border-box;padding:0 16px;height:406px;overflow:auto;
   scrollbar-width:none;display:flex;flex-direction:column;font-family:var(--ac-qam-home-body)}
   article>*{flex:none}button{height:44px}section[data-badge]{width:max-content;margin:6px}
-</style><main>${panels.join("")}</main>${badges.join("")}<pre id="result"></pre><script>
+  [data-cloud-case]{height:360px;overflow:auto;scrollbar-width:none}
+  [data-history-case] .DialogContent { border:2px solid transparent; }
+  [data-history-case] .DialogHeader { font-weight:bold; }
+</style><main>${panels.join("")}</main>${badges.join("")}${cloudPanels.join("")}${community.join("")}${dialogs.join("")}<pre id="result"></pre><script>
 document.fonts.ready.then(() => {
   const height = el => Math.ceil(el.getBoundingClientRect().height);
   const overflow = el => [el,...el.querySelectorAll("*")].filter(x=>x.clientWidth && x.scrollWidth > x.clientWidth+1)
@@ -92,7 +266,28 @@ document.fonts.ready.then(() => {
   const badges = [...document.querySelectorAll("[data-badge]")].map(el=>({
     label:el.dataset.badge, width:el.offsetWidth, height:height(el.firstElementChild), overflow:overflow(el)
   }));
-  document.querySelector("#result").textContent=JSON.stringify({panes,badges});
+  const cloud = [...document.querySelectorAll("[data-cloud-case]")].map(el=>{
+    const actions = [...el.querySelectorAll("[data-ac-cloud-action]")];
+    const clipped = actions.filter(action=>{
+      action.scrollIntoView({block:"nearest",inline:"nearest"});
+      const box = action.getBoundingClientRect(), pane = el.getBoundingClientRect();
+      return box.top < pane.top-1 || box.bottom > pane.bottom+1 || box.height < 44;
+    }).map(action=>action.dataset.acCloudAction);
+    return {label:el.dataset.cloudCase, actions:actions.length, clipped, overflow:overflow(el),
+      stats:el.querySelectorAll("[data-ac-player-stat]").length};
+  });
+  const community = [...document.querySelectorAll("[data-community-case]")].map(el=>({
+    label:el.dataset.communityCase, overflow:overflow(el),
+    tabs:[...el.querySelectorAll('.ac-community-tabs [role="tab"]')].map(tab => tab.textContent.trim()), height:height(el.querySelector(".ac-community-tabs"))
+  }));
+  const dialogs = [...document.querySelectorAll("[data-history-case]")].map(el=>{
+    const frame = el.querySelector(".DialogContent"), header=el.querySelector(".DialogHeader");
+    const tabs = el.querySelector(".ac-community-tabs"), close=header.querySelector("button");
+    return {label:el.dataset.historyCase, overflow:overflow(el), header:height(header), close:height(close),
+      footer:height(el.querySelector(".DialogFooter")), fits:height(frame)<=height(el),
+      list:frame.clientHeight - 2*parseFloat(getComputedStyle(frame).paddingTop) - height(header) - (tabs ? height(tabs)+7 : 0) - 16};
+  });
+  document.querySelector("#result").textContent=JSON.stringify({panes,badges,cloud,community,dialogs});
 });
 </script>`);
 const result = spawnSync(process.env.AC_LAYOUT_BROWSER ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless", "--disable-gpu", "--no-first-run",
@@ -103,6 +298,31 @@ const report = JSON.parse(result.stdout.match(/<pre id="result">(.*?)<\/pre>/s)!
 writeFileSync(join(output, "measurements.json"), JSON.stringify(report, null, 2));
 assert.equal(report.panes.length, 5);
 assert.equal(report.badges.length, 45);
+assert.equal(report.dialogs.length, displays.length * Object.keys(languages).length * 2);
+for (const panel of report.dialogs) {
+  assert.ok(panel.fits && panel.close >= 36 && !panel.footer, panel.label);
+  assert.ok(panel.header <= 95 && panel.list >= 130, panel.label);
+  if (panel.label.startsWith("en/854x534/")) assert.ok(panel.header <= 36 && panel.list >= 280, panel.label);
+  assert.deepEqual(panel.overflow, [], panel.label);
+}
+assert.equal(report.community.length, 60);
+for (const panel of report.community) {
+  const locale = panel.label.split("/")[0] as messages.NativeSteamLocale;
+  assert.equal(panel.tabs.length, 5, panel.label);
+  assert.equal(panel.tabs[1], messages.nativeSteamText("acRankingsTitle", {}, locale), panel.label);
+  assert.equal(panel.tabs[4], sprintLabels[locale].tab, panel.label);
+  assert.ok(panel.height <= 48, panel.label);
+  assert.deepEqual(panel.overflow, [], panel.label);
+}
+assert.equal(report.cloud.length, Object.keys(languages).length * cloudViews.length * 3);
+for (const panel of report.cloud) {
+  assert.ok(panel.actions >= 2, panel.label);
+  assert.deepEqual(panel.overflow, [], panel.label);
+  assert.deepEqual(panel.clipped, [], panel.label);
+  if (/\/(?:profile|edit-profile|social-player|social-favorite|social-friend)\//.test(panel.label)) {
+    assert.equal(panel.stats, 3, panel.label);
+  }
+}
 for (const pane of report.panes) {
   assert.deepEqual(pane.overflow, [], pane.locale);
   assert.equal(pane.cardWidth, 268);

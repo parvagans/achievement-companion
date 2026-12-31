@@ -108,6 +108,7 @@ export function openDeckyStandardModal({
   wide = false,
   preserveCompactSession = false,
   stabilizeCloseFocus = false,
+  closeInHeader = false,
 }: {
   readonly title: string;
   readonly closeLabel?: string;
@@ -121,6 +122,7 @@ export function openDeckyStandardModal({
   readonly wide?: boolean;
   readonly preserveCompactSession?: boolean;
   readonly stabilizeCloseFocus?: boolean;
+  readonly closeInHeader?: boolean;
 }): void {
   let modal: ReturnType<typeof showModal> | undefined;
   let unregisterPopupCancel: (() => void) | undefined;
@@ -153,7 +155,10 @@ export function openDeckyStandardModal({
   try {
     const body = renderContent(closeModal, focusCloseButton);
     const content = fitSteamContent ? <><style data-ac-steam-content-layout={wide ? "wide" : ""}>{steamContentLayout}</style>{body}</> : body;
+    // Steam's progress variant omits the native action row. Hiding it with
+    // CSS alone leaves an invisible Close button in the gamepad focus tree.
     const dialog = <ConfirmModal
+      {...(closeInHeader ? { bProgressDialog: true } : {})}
       strTitle={renderTitle?.(closeModal) ?? title}
       strOKButtonText={<span ref={closeLabelRef}>{closeLabel}</span>}
       bAlertDialog

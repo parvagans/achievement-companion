@@ -4,7 +4,7 @@ import type { HistoryKind } from "@core/ac-history-model";
 
 export function openLedger(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open("ac-unlock-ledger", 4);
+    const request = indexedDB.open("ac-unlock-ledger", 6);
     request.onupgradeneeded = ({ oldVersion }) => {
       const db = request.result;
       if (oldVersion < 1) {
@@ -15,6 +15,11 @@ export function openLedger(): Promise<IDBDatabase> {
       if (oldVersion < 2) {
         const history = db.createObjectStore("ac_history", { keyPath: ["viewer", "kind", "key"] });
         history.createIndex("observed", ["viewer", "kind", "observed"]);
+      }
+      if (oldVersion < 5) {
+        db.createObjectStore("ac_cloud_state", { keyPath: "viewer" });
+        db.createObjectStore("ac_cloud_outbox", { keyPath: ["viewer", "key"] });
+        db.createObjectStore("ac_cloud_unlocks", { keyPath: ["viewer", "sequence"] });
       }
       if (oldVersion < 4) {
         db.createObjectStore("ac_integrity", { keyPath: ["viewer", "id"] });
@@ -28,6 +33,20 @@ export function openLedger(): Promise<IDBDatabase> {
               rows.result.continue();
             };
           }
+        }
+      }
+      if (oldVersion < 6) {
+        const integrity = request.transaction!.objectStore("ac_integrity");
+        integrity.createIndex("cloudKey", ["viewer", "cloudKey"]);
+        if (oldVersion >= 4) {
+          const records = integrity.openCursor();
+          records.onsuccess = () => {
+            const cursor = records.result;
+            if (!cursor) return;
+            const cloudKey = integrityCloudKey(cursor.value.id);
+            if (cloudKey) cursor.update({ ...cursor.value, cloudKey });
+            cursor.continue();
+          };
         }
       }
     };
@@ -45,7 +64,7 @@ export async function writeHistory(viewer: string, run: (tx: IDBTransaction,
   const db = await openLedger();
   try {
     await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(["ac_history", "unlocks", "ac_integrity"], "readwrite");
+      const tx = db.transaction(["ac_history", "unlocks", "ac_integrity", "ac_cloud_state", "ac_cloud_outbox"], "readwrite");
       tx.oncomplete = () => resolve();
       tx.onabort = () => reject(tx.error ?? Error("History transaction aborted"));
       const observed = Date.now();
@@ -86,15 +105,31 @@ function canonical(value: unknown): unknown {
 }
 
 const encoder = new TextEncoder();
+export const cloudHistoryHash = (value: string) => bytesToHex(sha256(encoder.encode(value)));
+
+export function cloudOwnerKey(id: string) {
+  if (typeof id !== "string" || !id.startsWith('["ac_history","unlocks",')) return;
+  try {
+    const [, , key] = JSON.parse(id) as unknown[];
+    return typeof key === "string" ? key : undefined;
+  } catch { return; }
+}
+
+function integrityCloudKey(id: string) {
+  const key = cloudOwnerKey(id);
+  return key === undefined ? undefined : cloudHistoryHash(key);
+}
+
 export function historyDigest(name: Store, row: Row, legacy: boolean) {
   const payload = JSON.stringify([1, name, legacy, canonical(row)]);
-  return bytesToHex(sha256(encoder.encode(payload)));
+  return cloudHistoryHash(payload);
 }
 
 // A synchronous digest lets both writes share a transaction, including inside cursor callbacks.
 export function recordHistoryRow(tx: IDBTransaction, name: Store, row: Row, legacy = false) {
   const id = historyId(name, row);
-  tx.objectStore("ac_integrity").put({ viewer: row.viewer, id, legacy, digest: historyDigest(name, row, legacy) });
+  const cloudKey = name === "ac_history" && row.kind === "unlocks" ? cloudHistoryHash(row.key!) : undefined;
+  tx.objectStore("ac_integrity").put({ viewer: row.viewer, id, legacy, cloudKey, digest: historyDigest(name, row, legacy) });
 }
 
 export function forgetHistoryRow(tx: IDBTransaction, name: Store, [viewer, ...parts]: IDBValidKey[]) {

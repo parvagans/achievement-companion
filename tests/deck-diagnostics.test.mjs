@@ -11,7 +11,7 @@ const test = hasDeckHarness
 const [
   { parseArgs },
   { latestLog, screenshotRemotePath, screenshotFetchArgs, validateLines, isWithin },
-  { tunnelArgs, localWebSocketUrl, selectTarget, snapshotExpression },
+  { tunnelArgs, localWebSocketUrl, selectTarget, snapshotExpression, keySpec },
   { launchProcess, quoteRemote, redact, setHostNameOverride, sshOptions },
   { SEMANTIC_TARGETS, matchSemanticTarget },
   { SCENARIOS },
@@ -25,6 +25,19 @@ const [
     import("../tools/deck/scenarios.mjs"),
   ])
   : Array.from({ length: 6 }, () => ({}));
+
+test("Community opens from the counted QAM row and Decky modal bumpers target the focused child", () => {
+  const at = (label, role) => ({ focus: { gpfocus: [{ visible: true, label, role }] } });
+  assert.ok(matchSemanticTarget(at("AC Community (4)", "button"), "ac-community"));
+  assert.ok(matchSemanticTarget(at("Your milestones (2)", "button"), "ac-local-milestones"));
+  assert.ok(matchSemanticTarget(at("Rankings", "tab"), "ac-community-rankings"));
+  assert.ok(matchSemanticTarget(at("Players", "tab"), "ac-community-players"));
+  assert.equal(matchSemanticTarget(at("Players", "button"), "ac-community-players"), false);
+  for (const key of ["l1", "r1"]) {
+    assert.deepEqual(keySpec("modal-" + key), { ...keySpec(key), target: "focused" });
+    assert.equal(keySpec(key).target, undefined);
+  }
+});
 
 test("CLI parses maintained commands and bounds numeric options", () => {
   for (const command of ["doctor", "deploy", "reload", "input", "eval"]) {

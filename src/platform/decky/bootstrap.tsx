@@ -1,4 +1,5 @@
 import { HistoryNotice } from "./ac-history-view";
+import { AcCloudControls } from "./ac-cloud-controls";
 import { subscribeMilestones, unreadMilestones } from "./decky-milestones";
 import {
   Fragment,
@@ -65,6 +66,9 @@ import { requestDeckyCompactFocusRestore } from "./decky-compact-focus-restore";
 import { DeckyDashboardView } from "./decky-dashboard-view";
 import { DeckyCompactLoadingState } from "./decky-compact-loading-state";
 import { MilestoneGate, openMilestoneHistory } from "./decky-milestone-stats";
+import { MyAcLevel } from "./ac-level";
+import { useCommunityViewer } from "./ac-community-access";
+
 import { DeckyQamGame, DeckyQamGameAchievement } from "./decky-qam-game";
 import { DeckyQamAllGames, resetDeckyQamAllGamesState } from "./decky-qam-all-games";
 import { DeckyQamFailureState, DeckyQamInlineSync, DeckyQamResourceScreen } from "./decky-qam-states";
@@ -936,6 +940,9 @@ function DeckyBootstrapStateBridge(): JSX.Element {
   const gogProviderEntry = useRef<HTMLElement | null>(null);
   const emulatorEntries = useRef(new Map<LocalEmulatorProviderKind, HTMLElement>());
   const psnViewer = readDeckySteamShortcutViewer();
+  const communityViewer = useCommunityViewer(psnViewer);
+  const menuVisible = useQuickAccessVisible();
+  const milestoneTitle = communityViewer ? t("community") : t("mileHistory");
   const unreadCount = useSyncExternalStore(subscribeMilestones, () => unreadMilestones(psnViewer).length);
   const gogLibrary = useGogQuickAccessLibrary(psnViewer, compactNavigation.kind === "gog-profile");
   const psnStatus = useSyncExternalStore(subscribePsnAccount, () => {
@@ -954,6 +961,9 @@ function DeckyBootstrapStateBridge(): JSX.Element {
     if (psnViewer !== undefined) void loadXboxNetworkAccountStatus(psnViewer);
   }, [psnViewer]);
   const milestoneEntry = useRef<HTMLElement | null>(null);
+  const cloudEntry = useRef<HTMLElement | null>(null);
+  const weeklyEntry = useRef<HTMLElement | null>(null);
+  const rankingEntry = useRef<HTMLElement | null>(null);
   const pluginSettingsEntry = useRef<HTMLElement | null>(null);
   const shouldRestorePluginSettings = useRef(false);
   const [providerChooserFocusRequest, setProviderChooserFocusRequest] = useState(
@@ -965,6 +975,10 @@ function DeckyBootstrapStateBridge(): JSX.Element {
     previousCompactNavigation.current = compactNavigation;
     previousNativeProviderMenu.current = nativeProviderMenu;
     if (compactNavigation.kind === "provider-chooser") {
+      if (previous.kind === "ac-cloud") {
+        const entry = previous.section === "weekly" ? weeklyEntry : previous.section === "leaderboard" ? rankingEntry : cloudEntry;
+        return requestDeckySteamGamepadFocusAfterMount(entry.current ?? cloudEntry.current);
+      }
       if (previous.kind === "psn-profile") {
         return requestDeckySteamGamepadFocusAfterMount(psnProviderEntry.current ?? addProviderEntry.current);
       }
@@ -1143,7 +1157,9 @@ function DeckyBootstrapStateBridge(): JSX.Element {
 
   return (
     <>
-      {compactNavigation.kind === "psn-profile" && psnAccount !== undefined && psnViewer !== undefined ? (
+      {compactNavigation.kind === "ac-cloud" ? (
+        <AcCloudControls key={psnViewer} section={compactNavigation.section} viewer={psnViewer} theme={settings.theme} onBack={returnFromCompactDestination} />
+      ) : compactNavigation.kind === "psn-profile" && psnAccount !== undefined && psnViewer !== undefined ? (
         <DeckyPsnProfile key={`${psnViewer}:${psnAccount.id}`} viewer={psnViewer} account={psnAccount}
           restore={compactNavigation.returnToGame} onBack={returnFromCompactDestination}
           onFocusRestored={() => {
@@ -1392,13 +1408,32 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                         />
                       </DeckyQamProviderGroup>
                       {psnViewer && <HistoryNotice key={psnViewer} viewer={psnViewer} palette={settings.theme}
-                        restore={() => requestDeckySteamGamepadFocusAfterMount(milestoneEntry.current ?? addProviderEntry.current)} />}
-                      <MilestoneGate><DeckyQamProviderGroup label={t("achievements")} palette={settings.theme}>
-                        <ProviderMenuAction label={t("mileHistory") + (unreadCount ? " (" + unreadCount + ")" : "")} icon={<DeckyQamDesignIcon name="medal" />}
-                          elementRef={element => { milestoneEntry.current = element; }}
+                        restore={() => requestDeckySteamGamepadFocusAfterMount(milestoneEntry.current ?? cloudEntry.current)} />}
+                      <DeckyQamProviderGroup label={t("acCloudTitle")} palette={settings.theme}>
+                        <MilestoneGate community={!!communityViewer}>
+                          <ProviderMenuAction label={milestoneTitle + (unreadCount ? " (" + unreadCount + ")" : "")}
+                            icon={<DeckyQamDesignIcon name={communityViewer ? "trophy" : "medal"} />}
+                            accessory={menuVisible && communityViewer ? <MyAcLevel viewer={communityViewer} /> : null}
+                            elementRef={element => { milestoneEntry.current = element; }}
+                            onFocused={() => setProviderListHasReceivedFocus(true)}
+                            onSelect={() => openMilestoneHistory(undefined,
+                              () => requestDeckySteamGamepadFocusAfterMount(milestoneEntry.current), undefined, communityViewer)} />
+                        </MilestoneGate>
+                        {communityViewer && <>
+                          <ProviderMenuAction label={t("acWeeklyTitle")} icon={<DeckyQamDesignIcon name="medal" />}
+                            elementRef={element => { weeklyEntry.current = element; }}
+                            onFocused={() => setProviderListHasReceivedFocus(true)}
+                            onSelect={() => setDeckyCompactNavigation({ kind: "ac-cloud", section: "weekly" })} />
+                          <ProviderMenuAction label={t("acRankingsTitle")} icon={<DeckyQamDesignIcon name="chart-column" />}
+                            elementRef={element => { rankingEntry.current = element; }}
+                            onFocused={() => setProviderListHasReceivedFocus(true)}
+                            onSelect={() => setDeckyCompactNavigation({ kind: "ac-cloud", section: "leaderboard" })} />
+                        </>}
+                        <ProviderMenuAction label={t("qamSettings")} icon={<DeckyQamDesignIcon name="settings" />}
+                          elementRef={element => { cloudEntry.current = element; }}
                           onFocused={() => setProviderListHasReceivedFocus(true)}
-                          onSelect={() => openMilestoneHistory(undefined, () => requestDeckySteamGamepadFocusAfterMount(milestoneEntry.current))} />
-                      </DeckyQamProviderGroup></MilestoneGate>
+                          onSelect={() => setDeckyCompactNavigation({ kind: "ac-cloud" })} />
+                      </DeckyQamProviderGroup>
                       {nativeProviderMenu ? (ACHIEVEMENT_CLIPS_AVAILABLE && <DeckyAchievementClipsButton native />) : <>
                         {ACHIEVEMENT_CLIPS_AVAILABLE && <>
                           <DeckyQamMenuDivider />

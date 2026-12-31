@@ -16,6 +16,7 @@ test("standard modal exposes its existing native Close action without adding ano
   });
   openDeckyStandardModal({ title: "Pinned Achievements", renderContent: (_close: unknown, focus: () => boolean) => { focusClose = focus; return "notes"; } });
   assert.equal(shown.type, "native-confirm");
+  assert.equal(shown.props.bProgressDialog, undefined);
   assert.equal(shown.props.children[0], "notes", "no new content wrapper or focus owner");
   assert.equal(shown.props.children[1].type(), null, "the inactive diagnostic readout adds no focus target");
   const label = shown.props.strOKButtonText;
@@ -31,6 +32,11 @@ test("standard modal exposes its existing native Close action without adding ano
   assert.equal(shown.props.onOK, shown.props.onCancel);
   shown.props.onOK(); shown.props.onCancel();
   assert.equal(closes, 1); assert.equal(unregisters, 1);
+  openDeckyStandardModal({ title: "AC Community", closeInHeader: true,
+    renderTitle: () => "AC Community", renderContent: () => "challenges" });
+  assert.equal(shown.props.bProgressDialog, true, "omit the native action from the controller focus tree");
+  shown.props.onCancel();
+  assert.equal(closes, 2);
 });
 
 test("achievement details use the shared native modal shell", async () => {

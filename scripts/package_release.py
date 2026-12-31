@@ -55,6 +55,7 @@ REQUIRED_RELATIVE_PATHS: tuple[Path, ...] = (
   Path("py_modules/backend/achievement_clip_export.py"),
   Path("py_modules/backend/milestone_files.py"),
   Path("py_modules/backend/ac_history_files.py"),
+  Path("py_modules/backend/ac_cloud_client.py"),
   Path("py_modules/backend/pcsx2_toasts.py"),
   Path("py_modules/backend/rpcs3_trophies.py"),
   Path("py_modules/backend/local_trophy_profiles.py"),

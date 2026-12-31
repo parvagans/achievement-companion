@@ -9,7 +9,7 @@ export function rarityTier(rate?: number) {
 export const historyKinds = [
   "players", "provider_accounts", "games", "game_releases", "achievement_sets", "achievements",
   "unlock_events", "unlocks", "game_progress", "completions", "sessions", "rarity_history",
-  "milestone_definitions", "milestones", "challenges", "player_challenges", "schema_migrations", "verification",
+  "milestone_definitions", "milestones", "challenges", "player_challenges", "schema_migrations", "verification", "milestone_recaps",
 ] as const;
 export type HistoryKind = typeof historyKinds[number];
 export type HistoryIdentity = ReturnType<typeof historyIdentity>;

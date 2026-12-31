@@ -9,6 +9,7 @@ import unittest
 import zipfile
 from importlib import import_module
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import _test_support  # noqa: F401
@@ -71,6 +72,8 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
     self.release["assets"][1]["digest"] = "sha256:" + sha(self.zip)
     self.service = service.EmulatorUpdates(self.home, self.settings)
     self.enterContext(patch.dict(os.environ, XDG_DATA_HOME=str(self.home / ".local/share")))
+    # The host may have its own launcher wrappers on a mounted SD card.
+    self.enterContext(patch.object(inv, "MANUAL_MEDIA", self.home / "removable"))
     self.enterContext(patch.object(inv, "package_list", return_value=[]))
     self.enterContext(patch.object(installer, "writable_host", return_value=True))
     self.running = self.enterContext(patch.object(installer, "running", return_value=False))
@@ -89,6 +92,129 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
     response = await self.act("check")
     self.assertFalse(response["error"])
     return response["rows"][0]
+
+  async def test_manual_location_detects_appimages_persists_and_can_be_forgotten(self):
+    self.wrapper.unlink()
+    folder = self.home / "Portable emulators"
+    nested = folder / "collection" / "portable"
+    nested.mkdir(parents=True)
+    (nested / "Dolphin-emu.AppImage").write_bytes(IMAGE)
+    (folder / "Unknown.AppImage").write_bytes(IMAGE)
+    (folder / "not-an-image.AppImage").write_bytes(b"#! /bin/sh")
+    deeper = nested / "ignored"
+    deeper.mkdir()
+    (deeper / "hidden.AppImage").write_bytes(IMAGE)
+
+    selected = await self.act("setInstallLocation", path=str(folder))
+    self.assertEqual(selected["installLocation"], str(folder))
+    self.assertEqual(selected["manualCount"], 2)
+    self.assertEqual({row["name"] for row in selected["rows"]}, {"Dolphin", "Unknown"})
+    self.assertTrue(all(row["status"] == "unsupported" and not row.get("build") for row in selected["rows"]))
+    self.assertEqual(service.EmulatorUpdates(self.home, self.settings).state["installLocation"], str(folder))
+
+    rejected = await self.act("setInstallLocation", path=str(folder / "missing"))
+    self.assertEqual(rejected["manualError"], "manualUnavailable")
+    self.assertEqual(rejected["installLocation"], str(folder))
+    self.assertEqual(rejected["rows"], selected["rows"])
+
+    forgotten = await self.act("forgetInstallLocation")
+    self.assertEqual(forgotten["installLocation"], "")
+    self.assertEqual(forgotten["manualCount"], 0)
+    self.assertEqual(forgotten["rows"], [])
+    self.assertEqual(service.EmulatorUpdates(self.home, self.settings).state["installLocation"], "")
+    self.feed.assert_not_called()
+
+  async def test_manual_location_deduplicates_automatic_inventory_and_limits_scan(self):
+    folder = self.home / "Portable"
+    folder.mkdir()
+    detected = folder / "Dolphin.AppImage"
+    detected.write_bytes(IMAGE)
+    automatic = inv.Install("Dolphin", detected, blocked="unsupported")
+    with patch.object(inv, "discover", return_value={automatic.key: automatic}):
+      selected = await self.act("setInstallLocation", path=str(folder))
+      self.assertEqual(selected["manualCount"], 1)
+      self.assertEqual([row["id"] for row in selected["rows"]], [automatic.key])
+
+      crowded = self.home / "Crowded"
+      crowded.mkdir()
+      (crowded / "A").touch()
+      (crowded / "B").touch()
+      with patch.object(inv, "MANUAL_SCAN_LIMIT", 1):
+        refused = await self.act("setInstallLocation", path=str(crowded))
+      self.assertEqual(refused["manualError"], "manualTooLarge")
+      self.assertEqual(refused["installLocation"], str(folder))
+      self.assertEqual([row["id"] for row in refused["rows"]], [automatic.key])
+
+  async def test_manual_location_on_local_media_remains_saved_when_disconnected(self):
+    self.wrapper.unlink()
+    with tempfile.TemporaryDirectory() as external:
+      media = Path(external).resolve()
+      drive = media / "USB"
+      drive.mkdir()
+      (drive / "Citra.AppImage").write_bytes(IMAGE)
+      rejected = await self.act("setInstallLocation", path=str(drive))
+      self.assertEqual(rejected["manualError"], "manualUnavailable")
+      with patch.object(inv, "MANUAL_MEDIA", media):
+        selected = await self.act("setInstallLocation", path=str(drive))
+        self.assertEqual(selected["manualError"], "")
+        self.assertEqual(selected["rows"][0]["name"], "Citra")
+        drive.rename(media / "Removed")
+        missing = await self.act("check")
+        self.assertEqual(missing["manualError"], "manualUnavailable")
+        self.assertEqual(missing["installLocation"], str(drive))
+        self.assertEqual(missing["rows"], [])
+
+  async def test_manual_appimage_requires_official_digest_and_preserves_backup_and_restore(self):
+    self.wrapper.unlink()
+    folder = self.home / "Portable"
+    folder.mkdir(mode=0o700)
+    app = folder / "azahar.AppImage"
+    app.write_bytes(IMAGE + b"custom")
+    self.zip = IMAGE
+    latest = dict(tag_name="2", draft=False, prerelease=False, published_at="2026-02-01",
+                  assets=[dict(name="azahar.AppImage", digest="sha256:" + sha(IMAGE), size=len(IMAGE),
+                               browser_download_url="https://github.com/azahar-emu/azahar/releases/download/2/azahar.AppImage")])
+    old = dict(tag_name="1", draft=False, prerelease=False, published_at="2025-01-01",
+               assets=[dict(name="azahar.AppImage", digest="sha256:" + sha(OLD))])
+    self.feed.side_effect = lambda url: latest if url.endswith("/latest") else [latest, old]
+    mode = 0o700
+    if os.name != "posix":
+      # Keep the actual file bytes and install/restore calls. Model the Unix
+      # permission bits that won't round-trip on the Windows test host.
+      inspect = inv._manual_image
+
+      def linux_metadata(path, image, owner, parent, games):
+        info, header = image
+        image_info = SimpleNamespace(st_uid=owner, st_nlink=info.st_nlink, st_size=info.st_size, st_mode=mode)
+        folder_info = SimpleNamespace(st_uid=owner, st_dev=parent.st_dev, st_ino=parent.st_ino, st_mode=0o700)
+        return inspect(path, (image_info, header), owner, folder_info, games)
+
+      self.enterContext(patch.object(inv, "_manual_image", side_effect=linux_metadata))
+
+    selected = await self.act("setInstallLocation", path=str(folder))
+    self.assertFalse(selected["manualError"])
+    self.assertEqual(selected["rows"][0]["status"], "unverified")
+    self.fetch.assert_not_called()
+    app.write_bytes(OLD)
+    row = await self.check()
+    self.assertEqual((row["status"], row["version"]), ("available", "1"))
+
+    mode = 0o666
+    app.chmod(mode)
+    rejected = await self.act("install", row)
+    self.assertEqual(rejected["error"], "changed")
+    self.assertEqual(app.read_bytes(), OLD)
+    self.fetch.assert_not_called()
+
+    mode = 0o700
+    app.chmod(mode)
+    fresh = await self.check()
+    installed = await self.act("install", fresh)
+    self.assertFalse(installed["error"])
+    self.assertEqual(app.read_bytes(), IMAGE)
+    restored = await self.act("restore", installed["rows"][0])
+    self.assertFalse(restored["error"])
+    self.assertEqual(app.read_bytes(), OLD)
 
   async def test_batch_refuses_hidden_duplicate_and_changed_builds(self):
     row = await self.check()

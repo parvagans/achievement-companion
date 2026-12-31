@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import * as React from "react";
 import { cloneElement, createElement, forwardRef, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as coreSettings from "../src/core/settings";
@@ -247,6 +248,8 @@ function settingsHarness({ showFails = false } = {}) {
     return createElement("button", { role: props.role }, props.children);
   });
   const modalScroll = loadLocalComponent("src/platform/decky/decky-modal-scroll.tsx", {
+    // Keep the server renderer from replaying parent hooks to build a layout-effect warning stack.
+    react: { ...React, useLayoutEffect: () => {} },
     "@decky/ui": {
       ScrollPanel,
       DialogButton,
@@ -344,7 +347,6 @@ function settingsHarness({ showFails = false } = {}) {
     react: { useLayoutEffect, useRef, useState },
     "./decky-modal-scroll": modalScroll,
     "./decky-standard-modal": standard,
-    "./ac-history-view": { HistoryControls: () => createElement("div", null, "History") },
     "./decky-diagnostics-settings": { DeckyDiagnosticsSettings: () => createElement("div", null, "Diagnostics") },
     "./decky-steam-gamepad-focus": { requestDeckySteamGamepadFocusAfterMount: () => undefined },
     "./decky-compact-dropdown-popup-guard": { useDeckyCompactDropdownPopupGuard: () => undefined },
@@ -527,14 +529,17 @@ test("Plugin Settings uses the same native horizontal tabs and vertical scroll g
   assert.match(updates, /Update options/u);
   assert.deepEqual(harness.buttons.filter(({ selected }) => selected).map(({ label }) => label), ["Updates"]);
   assert.deepEqual(harness.buttons.filter(({ preferredFocus }) => preferredFocus).map(({ label }) => label), ["Updates"]);
-  assert.equal(harness.buttons.length, 7);
+  assert.equal(harness.buttons.length, 6);
+  assert.doesNotMatch(updates, /Local data|History on this device/u);
   assert.ok(harness.buttons.every(({ focusable }) => focusable));
 
   harness.buttons.find(({ label }) => label === "Notifications")!.onClick();
   const notifications = harness.render(popup);
-  assert.match(notifications, /Toast options/u);
+  assert.match(notifications, /Steam toast options/u);
   assert.doesNotMatch(notifications, /Update options/u);
-  assert.deepEqual(harness.buttons.filter(({ preferredFocus }) => preferredFocus).map(({ label }) => label), ["Notifications"]);
+  assert.ok(harness.buttons.some(({ preferredFocus, label }) => preferredFocus && label === "Notifications"));
+  harness.buttons.find(({ label }) => label === "Emulators")!.onClick();
+  assert.match(harness.render(popup), /Toast options/u);
   harness.nativeConfirm()!.onCancel();
   assert.deepEqual(harness.calls, ["preserve", "unregister", "close", "release", "restore focus"]);
 });

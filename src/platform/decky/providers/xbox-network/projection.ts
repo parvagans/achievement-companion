@@ -22,6 +22,7 @@ export interface XboxNetworkProjection {
   readonly title: string;
   readonly artworkUrl?: string;
   readonly legacy: boolean;
+  readonly reportedTotal?: number;
   readonly model: NativeSteamAchievements;
   readonly queryBase: NativeSteamAchievements;
   readonly querySubsets: readonly NativeSteamAchievementSet[];
@@ -63,6 +64,7 @@ export function projectXboxNetworkAchievements(input: unknown, title: XboxNetwor
   };
   return {
     provider: "xbox-network", titleId: title.id, title: title.title, legacy: title.legacy, model, queryBase: model, querySubsets: [],
+    ...(title.totalAchievements === undefined ? {} : { reportedTotal: title.totalAchievements }),
     ...(data.artworkUrl === undefined ? {} : { artworkUrl: data.artworkUrl }),
     ...(data.gamerscore === undefined ? {} : { gamerscore: data.gamerscore }),
   };

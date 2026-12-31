@@ -139,6 +139,16 @@ def _build_shortcuts_vdf_with_exe(exe: str, *, launch_options: str | None = None
 
 
 class AddGamePrototypeTests(unittest.TestCase):
+  def setUp(self):
+    # A real SD card can provide a second launcher for the fixture's console.
+    glob = Path.glob
+    def fixture_glob(path, pattern, *args, **kwargs):
+      if path == Path("/run/media"):
+        return iter(())
+      return glob(path, pattern, *args, **kwargs)
+
+    self.enterContext(patch.object(Path, "glob", fixture_glob))
+
   def test_batch_lists_one_game_per_playlist_and_filters_tracks_and_unsafe_files(self) -> None:
     game = import_module("backend.ac-add-game")
     with tempfile.TemporaryDirectory() as directory:

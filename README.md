@@ -11,7 +11,7 @@ See achievements and trophies in your **Steam Library** and in game with **STEAM
 
 Compare unlocks with friends, pin your next target and customize achievement notifications for Steam and supported emulators.
 
-[Install](#installation) · [Setup guides](#setup-guides) · [Game pages](#game-pages) · [Add ROMs](#add-rom-to-steam-experimental) · [Add discs](#add-disc-to-steam-experimental) · [Emulator updates](#emulator-updates-experimental) · [What’s new](https://github.com/parvagans/achievement-companion/releases/latest) · [Get help](#privacy-and-support)
+[Install](#installation) · [AC Cloud beta](#ac-cloud-beta) · [Setup guides](#setup-guides) · [Game pages](#game-pages) · [Add ROMs](#add-rom-to-steam-experimental) · [Add discs](#add-disc-to-steam-experimental) · [Emulator updates](#emulator-updates-experimental) · [What’s new](https://github.com/parvagans/achievement-companion/releases/latest) · [Get help](#support)
 
 ## Find your provider
 
@@ -114,8 +114,8 @@ Press **Y** to enable optional background or nightly checks. Both are off by def
 - **Compare with friends.** In **My Achievements**, choose **Head-to-head** on Steam or **Compare** on RetroAchievements, PSN or Xbox Network. For PSN and Xbox, both players’ progress must be visible for the same trophy or achievement set. If AC loads PlayStation profiles individually, select **Show more** to continue through your friends.
 - **Estimate time to 100%.** After your first unlock in a Steam game, AC uses your playtime, progress and [SteamHunters](https://steamhunters.com/) completion times to estimate hours remaining when data is available.
 - **Keep a weekly streak.** Earn five achievements, unlock one with a global rate below 10%, or finish a game’s list in a week. Open **Stats** under Steam or RetroAchievements to check your weekly progress. A crown marks games you’ve completed at 100%.
-- **Your milestones** in Quick Access shows new cards and keeps your tracked unlocks, completed games and best streak at the top. Select a linked card to revisit the achievement in your Library.
-- **Personal progress.** Select the weekly summary in **Your milestones** for monthly recaps, personal records and collections. Set optional monthly targets for achievements, rare unlocks and games with unlocks. They carry over each month without changing your weekly streak.
+- **Your milestones** in Quick Access shows new cards, tracked unlocks, completed games and your best streak. With **Sync unlocks** on, open **AC Community** from that spot for your milestones and weekly standings. Select a linked card to revisit the achievement in your Library.
+- **Personal progress.** Select the weekly summary in **Your milestones** or select **Personal progress** in **AC Community → Overview** for monthly recaps, personal records and collections. Optional monthly targets for achievements, rare unlocks and games with unlocks carry over each month.
 - **See milestones in game.** AC gives the regular achievement alert time to clear before showing a milestone. Online games may take longer to report unlocks. Adjust alerts under **Plugin Settings → Notifications → Milestones**.
 - **Browse between sessions.** In Quick Access, open Steam or RetroAchievements to search games, filter achievements and check your activity calendar.
 
@@ -141,19 +141,43 @@ For PSN, launch the game on your console and sync its trophies first. To link se
 
 Use the same RetroAchievements account in AC and PCSX2. Enable PCSX2 file logging and launch through Steam. Under **Plugin Settings → Notifications → Emulators**, choose PS2 and select **AC toast** or **Steam toast**.
 
-## Privacy and support
+## AC Cloud beta
 
-Decky stores credentials locally. AC contacts providers directly. Keep API keys and PlayStation tokens private. Milestone backups include your Steam ID and play history. Personal progress uses unlocks AC observes on this device. From **0.54.0**, AC records new unlocks locally by default unless you previously disabled milestones. The history includes account and game identifiers, achievement details, dates, completion and known rarity. A rate observed later can differ from the rate when you earned the achievement.
+AC Cloud is an optional pilot for the Achievement Companion community. It brings rankings, challenges and game comparisons together across the providers AC supports. You can keep using AC offline and view **Your Milestones** without joining.
 
-Open **Plugin Settings → History** to pause recording, enable optional session timing, check the size of your history or export, restore and delete it. Export writes a private file in the plugin settings folder. Restore replaces your local history. Delete removes the history and its local backup. Both actions pause recording.
+### Get started
 
-Choose **Check history** to look for changed or missing records. The report separates unlocks observed in game, those confirmed by a matching provider account, other local records and older or restored history. A flag can mean a timestamp or progress count needs review. This check runs locally. Anyone who controls the device can also change the check data, so it cannot certify results for a leaderboard.
+1. Open **Quick Access → Achievement Companion → AC Cloud → Settings**.
+2. Select **Sign in with Steam** and approve it in the Steam browser. Return to Quick Access with **B**. Steam supplies your account ID to AC for sign-in. Your Steam password stays with Steam.
+3. Turn on **Sync unlocks** to join Community and back up your unlock history. If you have paused achievement recording, turn it on under **On-device data** first.
+4. Open **Community**, **Weekly Challenges** or **Rankings** from AC Cloud. You get an AC ID automatically. Choose a username under **Settings → AC profile** or use your Steam display name.
 
-Milestone cards and summaries have separate controls. Optional shared-folder sync under **Plugin Settings → Notifications → Milestones** transfers those summaries. The detailed history stays local.
+**Upgrading from 0.54.0?** Do this on each device that has a local AC history. AC imports eligible saved unlocks automatically, keeps their original dates and skips duplicates. Check **Synced** and **Pending** under **Settings**. A fresh install tracks new unlocks as you earn them. Existing provider trophies can appear in game comparisons independently of your tracked milestone totals.
+
+### Play and compare
+
+- **Community** brings together player profiles, Rivals and the Weekend Unlock Sprint. Pick a player to see their trophy, completion and streak totals. Follow someone to compare shared sets. A mutual follow puts you in **Friends**.
+- **Head-to-head** uses the same achievement comparison in Community and in **My Achievements** from the library or in game. Both players need the same achievement set. RetroAchievements compares matching modes. AC shares complete sets as it loads them, so a game may appear after its game page or achievements load.
+- **Race to Three** lets you challenge a mutual friend from a game comparison. Accept it in **Community → Challenges**. You have 48 hours to accept and 48 hours to play.
+- **Rankings** has all-time and weekly views. Use **L1/R1** for Community tabs and **LT/RT** for Global, Following and Friends. Earn XP from eligible unlocks and weekly goals. All-time XP carries into your level. Weekly rankings reset Monday at 00:00 UTC.
+
+Steam can confirm new unlocks when your Steam game details are public. For other providers, AC checks unlocks against the shared achievement catalog and applies duplicate and rate limits. An edited local save can still report an achievement that exists. XP applies from your join week for the current and previous weeks. Your private history keeps earlier eligible unlocks.
+
+### What AC stores and shares
+
+**On your device.** AC records unlocks locally by default unless you previously disabled recording. This history includes account and game identifiers, achievement details, dates, completion and available rarity. **AC Cloud → Settings → On-device data** controls recording, optional play sessions, integrity checks and backups. These controls work without a cloud account. Backups can contain your Steam ID and play history, so keep them private.
+
+**When you join.** AC uses your Steam ID to link your AC account and devices. It stores your AC profile, permissions, player relationships, eligible unlock identities and dates, and comparison progress. For history and XP checks, AC links eligible unlocks to provider game, set and achievement IDs. These links let AC group past unlocks by game even after the scoring window closes. The shared catalog can include points, trophy grades and hidden flags. Older unlocks without a reliable match keep their dates and provider. Provider API keys and PlayStation tokens stay on your device. AC uses this data to run sync and Community features. AC does not sell it or use it for ads, analytics or model training.
+
+**What other players see.** Synced AC players can see your username or AC ID, profile totals, pinned trophies, level, ranking and badges. Followers can compare individual unlock status, including hidden achievements, for matching sets. Your Steam ID, unlock dates and private history stay private. You can mute, block or report players from Community. A block stops comparisons in both directions.
+
+**Leaving or switching devices.** Turn off **Sync unlocks** to pause this device. **Settings → Account & privacy** lets you export your cloud data, revoke devices, stop sync everywhere or **Delete cloud data** after verifying with Steam. Deletion signs out every device. Local history and saved backups remain on each device until you delete them under **On-device data**. Keep a local backup for a full restore. A shared milestone folder is available under **Plugin Settings → Notifications → Milestones**.
+
+## Support
 
 [Missing achievements?](https://github.com/parvagans/achievement-companion/discussions/21) Use **Plugin Settings → Diagnostics → Copy support info** to prepare a report. Review it before sharing.
 
-[Report a bug](https://github.com/parvagans/achievement-companion/issues) · [Ask the community](https://github.com/parvagans/achievement-companion/discussions) · [Email support](mailto:achievement-companion@proton.me) · [Support development on Ko-fi](https://ko-fi.com/parvagans)
+[Report a bug](https://github.com/parvagans/achievement-companion/issues) · [Ask the community](https://github.com/parvagans/achievement-companion/discussions) · [Email support](mailto:achievement-companion@proton.me)
 
 ## Credits and acknowledgements
 

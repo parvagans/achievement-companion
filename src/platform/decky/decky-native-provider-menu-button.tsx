@@ -21,6 +21,7 @@ const buttonLayout: CSSProperties = {
 interface NativeProviderMenuButtonProps {
   readonly label: string;
   readonly ariaLabel?: string | undefined;
+  readonly accessory?: ReactNode;
   readonly description?: ReactNode;
   readonly iconSrc?: string | undefined;
   readonly icon?: ReactNode;
@@ -36,7 +37,7 @@ interface NativeProviderMenuButtonProps {
 }
 
 export function DeckyNativeProviderMenuButton({
-  label, ariaLabel = label, description, iconSrc, icon, link, expanded, preferredFocus,
+  label, ariaLabel = label, accessory, description, iconSrc, icon, link, expanded, preferredFocus,
   elementRef, onFocused, onSelect, actionDescription, footerActions,
 }: NativeProviderMenuButtonProps): JSX.Element {
   const focus = (target: EventTarget | null): void => {
@@ -66,6 +67,7 @@ export function DeckyNativeProviderMenuButton({
       {label}
       {description === undefined ? null : <span style={{ display: "block", fontSize: "max(13px, 0.85em)" }}>{description}</span>}
     </span>
+    {accessory}
     {expanded === undefined ? null : <span aria-hidden="true" style={{ marginInlineStart: "auto" }}>{expanded ? "▴" : "▾"}</span>}
   </DialogButton>;
 }

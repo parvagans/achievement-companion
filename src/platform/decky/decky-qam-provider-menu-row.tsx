@@ -12,6 +12,7 @@ interface ProviderMenuRowProps {
   readonly icon: ReactNode;
   readonly provider?: boolean;
   readonly expanded?: boolean | undefined;
+  readonly accessory?: ReactNode;
   readonly marker?: string | undefined;
   readonly link?: boolean;
   readonly preferredFocus?: boolean | undefined;
@@ -37,7 +38,7 @@ export function DeckyQamMenuDivider(): JSX.Element {
 }
 
 export function DeckyQamProviderMenuRow({
-  label, ariaLabel, icon, provider, expanded, marker, link, preferredFocus, elementRef, onFocused, onSelect,
+  label, ariaLabel, icon, provider, expanded, accessory, marker, link, preferredFocus, elementRef, onFocused, onSelect,
 }: ProviderMenuRowProps): JSX.Element {
   const handleFocus = (target: EventTarget | null): void => {
     if (target === null) return;
@@ -64,6 +65,7 @@ export function DeckyQamProviderMenuRow({
     >
       <span className="ac-qam-menu-icon" aria-hidden="true">{icon}</span>
       <span className="ac-qam-menu-label">{label}</span>
+      {accessory}
       <svg className="ac-qam-menu-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
         <path d={expanded === undefined ? "m9 6 6 6-6 6" : expanded ? "m6 15 6-6 6 6" : "m6 9 6 6 6-6"}
           stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />

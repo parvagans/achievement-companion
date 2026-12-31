@@ -69,6 +69,10 @@ export async function pickMilestonePath(restore: boolean, start = "/home"): Prom
   return pickDeckyPath(restore, start, "milestone-picker");
 }
 
+export function pickDeckyFolder(start = "/home"): Promise<string | undefined> {
+  return pickDeckyPath(false, start, "ac-folder-picker");
+}
+
 async function pickDeckyPath(restore: boolean, start: string, styleKey: string) {
   const release = retainDeckyDocumentStyles(findSP()?.document ?? document, styleKey, pickerLayout);
   try {

@@ -21,6 +21,7 @@ if _PLUGIN_PY_MODULES_DIR_TEXT not in sys.path:
 import decky
 from backend.milestone_files import milestone_files
 from backend.ac_history_files import history_file
+from backend.ac_cloud_client import cloud_request
 from backend.achievement_clip_export import compose_clip_export, prepare_clip_export
 from backend.disc_matches import DiscMatchStore, get_disc_shortcut, probe_disc
 from backend.gog_heroic import load_gog_library, load_gog_public_game_info, load_gog_shortcut_achievements
@@ -303,6 +304,12 @@ def _request_json(
 class Plugin:
   async def get_native_steam_hardware(self) -> SteamHardware:
     return get_steam_hardware()
+
+  async def ac_cloud_request(self, action: str, viewer: str, payload: dict) -> dict:
+    home = getattr(decky, "DECKY_USER_HOME", None)
+    return await asyncio.to_thread(
+      cloud_request, SETTINGS_PATH, action, viewer, payload, downloads=Path(home) / "Downloads" if home else None,
+    )
 
   async def transfer_ac_history(self, action: str, viewer: str, offset: int, payload: str) -> dict:
     return await asyncio.to_thread(history_file, SETTINGS_PATH, action, viewer, offset, payload)
@@ -1381,7 +1388,8 @@ class Plugin:
 
   async def ac_emulator_updates(self, payload: dict[str, Any]) -> dict[str, Any]:
     action = payload.get("action") if isinstance(payload, dict) else None
-    if action in ("check", "install", "queue", "restore", "installBatch", "cancel", "cancelBatch", "later", "skip"):
+    if action in ("check", "install", "queue", "restore", "installBatch", "cancel", "cancelBatch", "later", "skip",
+                  "setInstallLocation", "forgetInstallLocation"):
       _log("info", "ac-emulator-updates request", action=action)
     return self._emulator_updates.request(payload)
 

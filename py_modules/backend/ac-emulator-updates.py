@@ -18,7 +18,8 @@ class EmulatorUpdates:
     self.home = home.resolve()
     self.log = lambda *args, **kwargs: None
     self.path = settings / "ac-emulator-updates.json"
-    self.state = {"background": False, "nightly": False, "skip": {}, "later": {}, "backup": {}, "history": []}
+    self.state = {"background": False, "nightly": False, "skip": {}, "later": {}, "backup": {}, "history": [],
+                  "installLocation": ""}
     try:
       stored = json.loads(inv.small(self.path))
       if isinstance(stored, dict):
@@ -27,6 +28,8 @@ class EmulatorUpdates:
             self.state[key] = stored[key]
     except (OSError, ValueError):
       pass
+    self.manual_count = 0
+    self.manual_error = ""
     self.rows = []
     self.offers = {}
     self.restores = {}
@@ -82,7 +85,9 @@ class EmulatorUpdates:
       rows.append(dict(row, hiddenUntil=later.get("until", 0) if muted and not skipped else 0, skipped=skipped, notify=bool(build and not muted)))
     return dict(rows=rows, batch=[dict(entry) for entry in self.batch], background=self.state["background"], nightly=self.state["nightly"],
                 history=self.state["history"], checked=self.checked, busy=self.busy,
-                queued=queued[0] if queued else "", progress=self.progress, phase=self.phase, activeName=self.active_name, error=self.error)
+                queued=queued[0] if queued else "", progress=self.progress, phase=self.phase, activeName=self.active_name,
+                error=self.error, installLocation=self.state["installLocation"], manualCount=self.manual_count,
+                manualError=self.manual_error)
 
   def _start(self, label, work):
     self.error = ""
@@ -101,7 +106,7 @@ class EmulatorUpdates:
       self.error = "failed"
     finally:
       self.log("info", "ac-emulator-updates job", operation=self.busy,
-               outcome="failed" if self.error else "finished", count=len(self.rows))
+               outcome="failed" if self.error or self.manual_error else "finished", count=len(self.rows))
       self.busy = ""
 
   def _inspect(self, item, listing):
@@ -134,12 +139,51 @@ class EmulatorUpdates:
                restore=backup["build"] if can_restore else "", **details)
     return row, approval, revision
 
-  def _check(self):
+  def _scan(self, location):
+    items = inv.discover(self.home)
+    if not location:
+      return items, "", 0, ""
+    try:
+      folder, extra, count = inv.manual_appimages(self.home, location, items)
+    except inv.ManualFolderError as exc:
+      return items, location, 0, str(exc)
+    names = {item.name for item in extra}
+    items = {key: item for key, item in items.items() if not (item.blocked == "missing" and item.name in names)}
+    items.update((item.key, item) for item in extra)
+    return items, str(folder), count, ""
+
+  def _discover(self):
+    return self._scan(self.state["installLocation"])[0]
+
+  def _set_install_location(self, path):
+    self.manual_error = ""
+    if not isinstance(path, str) or not path:
+      self.manual_error = "manualUnavailable"
+      return
+    self._save_install_location(path)
+
+  def _save_install_location(self, location):
+    scanned = self._scan(location)
+    _, canonical, _, error = scanned
+    if error:
+      self.manual_error = error
+      return
+    previous = self.state["installLocation"]
+    self.state["installLocation"] = canonical
+    try:
+      self._save()
+    except OSError:
+      self.state["installLocation"] = previous
+      self.manual_error = "failed"
+      return
+    self._check(scanned)
+
+  def _check(self, scanned=None):
     self.checked = int(time.time())
     self.offers = {}
     self.restores = {}
     self.rows = []
-    items = inv.discover(self.home)
+    items, _, self.manual_count, self.manual_error = scanned or self._scan(self.state["installLocation"])
     # Share a single remote listing per Flatpak scope. Limit concurrent disk reads and requests.
     groups = {}
     for item in items.values():
@@ -173,7 +217,7 @@ class EmulatorUpdates:
     def validate():
       if self.closed:
         raise feeds.Unavailable("changed")
-      current = inv.discover(self.home).get(key)
+      current = self._discover().get(key)
       if not current or current.blocked or current.revision != revision:
         raise feeds.Unavailable("changed")
       return current
@@ -216,7 +260,8 @@ class EmulatorUpdates:
       self.log("warning", "ac-emulator-updates failed", **context, phase=self.phase, reason=type(exc).__name__)
       # Preserve the last working rollback if the attempted switch never became active.
       current = self.state["backup"].get(key)
-      if current != old and current and not installer.active(inv.discover(self.home)[key], current):
+      changed = self._discover().get(key) if current != old and current else None
+      if current != old and current and (not changed or not installer.active(changed, current)):
         if old:
           self.state["backup"][key] = old
         else:
@@ -261,7 +306,7 @@ class EmulatorUpdates:
       self.phase = ""
       self.active_name = entry["name"]
       try:
-        item = inv.discover(self.home).get(key)
+        item = self._discover().get(key)
         if not item or item.blocked or item.revision != revision:
           raise feeds.Unavailable("changed")
         if installer.running(item):
@@ -288,7 +333,7 @@ class EmulatorUpdates:
   def _resume(self):
     key, revision, offer = self.queued
     try:
-      item = inv.discover(self.home).get(key)
+      item = self._discover().get(key)
       if not item or item.revision != revision:
         raise feeds.Unavailable("changed")
       if installer.running(item):
@@ -313,7 +358,7 @@ class EmulatorUpdates:
       self._save()
       return
     if action == "queue":
-      item = inv.discover(self.home).get(key)
+      item = self._discover().get(key)
       if not item or item.revision != revision or not installer.running(item):
         raise feeds.Unavailable("changed")
       self.queued = (key, revision, offer)
@@ -345,6 +390,10 @@ class EmulatorUpdates:
       self.batch = []
     elif action == "check":
       self._start("checking", self._check)
+    elif action == "setInstallLocation":
+      self._start("checking", lambda: self._set_install_location(payload.get("path")))
+    elif action == "forgetInstallLocation":
+      self._start("checking", lambda: self._save_install_location(""))
     elif action in ("background", "nightly") and type(payload.get("value")) is bool:
       def update_setting():
         self.state[action] = payload["value"]

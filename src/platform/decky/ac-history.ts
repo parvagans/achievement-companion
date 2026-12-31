@@ -1,3 +1,5 @@
+import { readCloudMilestones } from "./ac-cloud-milestone-history";
+import { queueAcCloudUnlock } from "./ac-cloud-sync";
 import { evidence, historyFlags, confirmedBy, type HistoryChange } from "@core/ac-history-verification";
 import { APP_VERSION } from "../../generated/version";
 import { acceptsUnlock, historyIdentity, rarityTier } from "@core/ac-history-model";
@@ -24,6 +26,13 @@ export function startHistory(viewer: string) {
   if (!prefs.enabled) return;
   initialized.add(viewer);
   return queueHistory(viewer, () => writeHistory(viewer, (tx, put) => {
+    const archive = tx.objectStore("ac_history").getKey([viewer, "milestone_recaps", "retained-v1"]);
+    archive.onsuccess = () => {
+      if (archive.result) return;
+      const cards = readCloudMilestones(viewer)?.recent;
+      if (cards?.length) put("milestone_recaps", "retained-v1", { cards: cards.map(
+        ({provider,game,title,at,rate,completed,appId,targetId}) => ({provider,game,title,at,rate,completed,appId,targetId})) });
+    };
     const player = tx.objectStore("ac_history").get([viewer, "players", "self"]);
     player.onsuccess = () => {
       const migration = tx.objectStore("ac_history").getKey([viewer, "schema_migrations", "4"]);
@@ -95,10 +104,12 @@ export function saveTrackedUnlock(viewer: string, event: MilestoneUnlock, awards
   return queueHistory(viewer, () => writeHistory(viewer, (tx, put) => {
     const store = tx.objectStore("ac_history");
     const rows = tx.objectStore("unlocks");
-    function appendCheck(id: string, data: object) {
+    function appendCheck(id: string, data: object, recorded?: () => void) {
       const previous = store.getKey([viewer, "verification", id]);
       previous.onsuccess = () => {
-        if (previous.result === undefined) put("verification", id, { identity: key, observed, ...data });
+        if (previous.result !== undefined) return;
+        put("verification", id, { identity: key, observed, ...data });
+        recorded?.();
       };
     }
     if (flags.length) {
@@ -123,7 +134,8 @@ export function saveTrackedUnlock(viewer: string, event: MilestoneUnlock, awards
                 verification: "flagged", flags: ["timestamp-conflict"] });
             } else if (original.verification !== "provider_verified") {
               appendCheck("provider:" + owned.eventId, { eventId: owned.eventId, at,
-                verification: "provider_verified", flags: [], verifiedBy });
+                verification: "provider_verified", flags: [], verifiedBy },
+              () => queueAcCloudUnlock(tx, viewer, key, provider, original.at));
             }
           };
         }
@@ -179,6 +191,10 @@ export function saveTrackedUnlock(viewer: string, event: MilestoneUnlock, awards
         if (type === "earned" && last?.revision === revision && last.at < at &&
           h?.earned !== undefined && last.earned > h.earned) flags.push("position-regression");
         put("unlock_events", eventId, { ...fact, ...evidence(event, flags) });
+        if (type === "earned" && !flags.length && !h?.estimated) {
+          const liveSteamApp = provider === "steam" && h?.origin === "live" ? appId : undefined;
+          queueAcCloudUnlock(tx, viewer, key, provider, at, liveSteamApp);
+        }
         const first = earned ? Math.min(last?.first ?? at, at) : last?.first;
         if (!last || at >= last.at || type === "corrected") put("game_progress", progress, {
           at, revision, first, earned: h?.earned, total: h?.total, eventId, completed: earned && !!event.completed });

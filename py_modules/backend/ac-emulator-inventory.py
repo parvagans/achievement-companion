@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shlex
+import stat
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -332,8 +333,138 @@ def launcher_matches(text, home, item, launcher, indexes=None):
   return args in ([], ["$@"])
 
 
+MANUAL_MEDIA = Path("/run/media")
+MANUAL_SCAN_LIMIT = 1024
+MANUAL_SCAN_DEPTH = 2
+MANUAL_IMAGE_LIMIT = 32
+MANUAL_UPDATE_BYTES = 256 * 1024 * 1024
+
+
+class ManualFolderError(ValueError):
+  pass
+
+
+def appimage_emulator(filename):
+  stem = Path(filename).stem
+  for name, aliases, _, prefixes in CATALOG:
+    terms = set((aliases + " " + prefixes).split())
+    if any(re.match(re.escape(term) + r"(?:$|[-_. ])", stem, re.I) for term in terms):
+      return name
+  return ""
+
+
+def _appimage_header(path):
+  # O_NONBLOCK avoids waiting on a pipe swapped in after the directory scan.
+  flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+  with os.fdopen(os.open(path, flags), "rb") as stream:
+    info = os.fstat(stream.fileno())
+    if not stat.S_ISREG(info.st_mode):
+      return None
+    header = stream.read(20)
+  if len(header) != 20 or header[:4] != b"\x7fELF" or header[8:11] not in (b"AI\x01", b"AI\x02"):
+    return None
+  return info, header
+
+
+def _manual_folder(home, value):
+  if (not isinstance(value, str) or not 1 <= len(value) <= 4096
+      or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+    raise ManualFolderError("manualUnavailable")
+  folder = Path(value)
+  if (not folder.is_absolute() or ".." in folder.parts
+      or not (folder.is_relative_to(home) or (folder.is_relative_to(MANUAL_MEDIA) and folder != MANUAL_MEDIA))):
+    raise ManualFolderError("manualUnavailable")
+  try:
+    if folder.resolve(strict=True) != folder or not folder.is_dir():
+      raise ManualFolderError("manualUnavailable")
+  except (OSError, RuntimeError) as exc:
+    raise ManualFolderError("manualUnavailable") from exc
+  return folder
+
+
+def _manual_image(path, image, owner, parent, games):
+  info, header = image
+  emulator = appimage_emulator(path.name)
+  kind = "rpcs3" if emulator == "RPCS3" else "appimage" if emulator in APPIMAGES else "local"
+  # Only the existing digest-verified upstream update paths can replace a
+  # file. The selected location must contain a privately owned regular target.
+  eligible = (kind != "local" and info.st_uid == parent.st_uid == owner and info.st_nlink == 1
+              and not ((info.st_mode | parent.st_mode) & 0o022) and 0 < info.st_size <= MANUAL_UPDATE_BYTES
+              and header[:6] == b"\x7fELF\x02\x01" and header[8:11] == b"AI\x02" and header[18:20] == b"\x3e\x00")
+  return Install(emulator or path.stem[:128], path, kind if eligible else "local", games=games,
+                 identity=token(stamp(path), parent.st_dev, parent.st_ino, parent.st_mode), scope="manual",
+                 blocked=("pinned" if games else "") if eligible else "unsupported")
+
+
+def manual_appimages(home, value, automatic):
+  """Inspect one user-selected folder and two levels below it without running software."""
+  folder = _manual_folder(home, value)
+  owner = home.stat().st_uid
+  seen = set()
+  for entry in automatic.values():
+    try:
+      target = entry.path.stat()
+      if stat.S_ISREG(target.st_mode):
+        seen.add((target.st_dev, target.st_ino))
+    except OSError:
+      continue
+  candidates = []
+  matched = set()
+  linked = {}
+  for game, args, _ in shortcuts(home):
+    linked.setdefault(Path(args[0]), set()).add(game)
+  pending = [(folder, 0)]
+  count = 0
+  while pending:
+    parent, depth = pending.pop()
+    try:
+      if parent.resolve(strict=True) != parent:
+        continue
+      folder_info = parent.stat()
+      with os.scandir(parent) as entries:
+        for entry in entries:
+          count += 1
+          if count > MANUAL_SCAN_LIMIT:
+            raise ManualFolderError("manualTooLarge")
+          if entry.name.startswith(".") or any(ord(char) < 32 or ord(char) == 127 for char in entry.name):
+            continue
+          path = Path(entry.path)
+          if depth < MANUAL_SCAN_DEPTH and entry.is_dir(follow_symlinks=False):
+            pending.append((path, depth + 1))
+          elif entry.name.lower().endswith(".appimage") and entry.is_file(follow_symlinks=False):
+            try:
+              if not (image := _appimage_header(path)):
+                continue
+              info, _ = image
+              current = path.lstat()
+              fingerprint = (info.st_dev, info.st_ino)
+              if fingerprint != (current.st_dev, current.st_ino) or not stat.S_ISREG(current.st_mode):
+                continue
+              if fingerprint in matched:
+                continue
+              matched.add(fingerprint)
+              if len(matched) > MANUAL_IMAGE_LIMIT:
+                raise ManualFolderError("manualTooLarge")
+              if fingerprint not in seen:
+                candidates.append(_manual_image(path, image, owner, folder_info, linked.get(path, set())))
+            except OSError:
+              continue
+    except (OSError, RuntimeError) as exc:
+      if depth == 0:
+        raise ManualFolderError("manualUnavailable") from exc
+
+  counts = {}
+  for item in candidates:
+    if item.kind != "local":
+      counts[item.name] = counts.get(item.name, 0) + 1
+  for item in candidates:
+    if not item.blocked and counts.get(item.name, 0) > 1:
+      item.blocked = "ambiguous"
+  return folder, sorted(candidates, key=lambda item: (item.name.casefold(), str(item.path))), len(matched)
+
+
 def discover(home):
-  roots = [home / "Emulation", *Path("/run/media").glob("*/*/Emulation"), *Path("/run/media").glob("*/Emulation")]
+  roots = [home / "Emulation", *MANUAL_MEDIA.glob("*/*/Emulation"), *MANUAL_MEDIA.glob("*/Emulation")]
   rows = shortcuts(home)
   for _, args, _ in rows:
     exe = Path(args[0])

@@ -1,99 +1,86 @@
-# Dependencies
+# Node dependencies and build products
 node_modules/
 .pnpm-store/
-
-# Build output
-dist/
-.tmp/
-bin/ac-rhash
-backend/out/
 *.tsbuildinfo
+dist/
+/bin/ac-rhash
+/backend/out/
 defaults/THIRD_PARTY_NOTICES.md
-defaults/licenses/
+/defaults/licenses/
 
-# Release artifacts
+# Plugin packages and local updater staging
 release/
 releases/
-*.zip
 .local-update/
+*.zip
 
-# Documentation output and local planning notes
-docs/
-!docs/
-docs/*
-/docs/xbox-360-gaming-mode-recording-plan.md
-/docs/qam-popup-layout.md
-/docs/retroachievements-data-reliability.md
-/docs/ai/
-/docs/discussion-drafts/
-/docs/internal/
-!docs/release-notes/
-docs/release-notes/*
-!docs/release-notes/*.md
-!docs/screenshots/
-docs/screenshots/*
-!docs/screenshots/0.45.0/
-docs/screenshots/0.45.0/*
-!docs/screenshots/0.45.0/*.png
-!docs/screenshots/0.47.0/
-docs/screenshots/0.47.0/*
-!docs/screenshots/0.47.0/*.png
-!docs/screenshots/0.54.0/
-docs/screenshots/0.54.0/*
-!docs/screenshots/0.54.0/ac-add-rom-0[69]-*.png
-!docs/screenshots/0.54.0/ac-add-rom-10-selection.png
-!docs/screenshots/0.54.0/ac-add-rom-11-review.png
-!docs/screenshots/0.54.0/ac-emulator-updates.png
-!docs/screenshots/0.54.0/ac-emulator-queue.png
-!docs/screenshots/0.54.0/ac-disc-no-drive.png
-!docs/screenshots/readme/
-docs/screenshots/readme/*
-!docs/screenshots/readme/.gitkeep
-!docs/screenshots/readme/*.png
-!docs/screenshots/readme/*.jpg
-!docs/screenshots/ra-forum/
-docs/screenshots/ra-forum/*
-!docs/screenshots/ra-forum/.gitkeep
-!docs/screenshots/ra-forum/*.png
-!docs/screenshots/ra-forum/*.jpg
-!docs/screenshots/generated/
-docs/screenshots/generated/*
-!docs/screenshots/generated/.gitkeep
-!docs/screenshots/generated/*.png
-!docs/screenshots/generated/*.jpg
+# The AC Cloud service is deployed separately from the plugin.
+/ac-cloud/
 
-# Python cache/test artifacts
+# Local credentials, provider settings and device authorizations
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+.wrangler/
+provider-config.json
+provider-secrets.json
+ac-cloud-device-*
+ac-cloud-export-*.json
+.ac-cloud-export-*.partial
+
+# Python bytecode, test results and development tools
 __pycache__/
-*.pyc
-*.pyo
+*.py[cod]
 .pytest_cache/
 .ruff_cache/
-
-# Coverage
 coverage/
+tools/
 
-# Logs and temporary files
+# Work files and diagnostics
+.tmp/
 *.log
 *.tmp
 *.bak
 *.local
 
-# Secrets / local provider config
-.env
-.env.*
-provider-config.json
-provider-secrets.json
-**/provider-config.json
-**/provider-secrets.json
-
-# Editor / IDE files
+# Editors and operating systems
 .vscode/
 .idea/
-
-# OS files
 .DS_Store
 Thumbs.db
 desktop.ini
 
-# Testing
-tools/
+# Documentation is private by default. Publish release notes and selected images.
+/docs/**
+!/docs/release-notes/
+!/docs/release-notes/*.md
+!/docs/screenshots/
+
+# Release screenshots
+!/docs/screenshots/0.45.0/
+!/docs/screenshots/0.45.0/*.png
+!/docs/screenshots/0.47.0/
+!/docs/screenshots/0.47.0/*.png
+!/docs/screenshots/0.54.0/
+!/docs/screenshots/0.54.0/ac-add-rom-06-copy-hash.png
+!/docs/screenshots/0.54.0/ac-add-rom-09-duplicate-title.png
+!/docs/screenshots/0.54.0/ac-add-rom-10-selection.png
+!/docs/screenshots/0.54.0/ac-add-rom-11-review.png
+!/docs/screenshots/0.54.0/ac-emulator-updates.png
+!/docs/screenshots/0.54.0/ac-emulator-queue.png
+!/docs/screenshots/0.54.0/ac-disc-no-drive.png
+
+# Shared documentation images
+!/docs/screenshots/readme/
+!/docs/screenshots/readme/.gitkeep
+!/docs/screenshots/readme/*.png
+!/docs/screenshots/readme/*.jpg
+!/docs/screenshots/ra-forum/
+!/docs/screenshots/ra-forum/.gitkeep
+!/docs/screenshots/ra-forum/*.png
+!/docs/screenshots/ra-forum/*.jpg
+!/docs/screenshots/generated/
+!/docs/screenshots/generated/.gitkeep
+!/docs/screenshots/generated/*.png
+!/docs/screenshots/generated/*.jpg

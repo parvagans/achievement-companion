@@ -1,3 +1,10 @@
+import { startAcCloudAutoSync, syncAcCloud } from "./ac-cloud-sync";
+import { registerShowcaseLoader } from "./ac-matchup";
+import { syncComparison } from "./ac-comparison-sync";
+import { comparisonSet, consoleComparisonSet, retroComparisonSet, verifySteamSet } from "./ac-comparison-set";
+import { steamRows } from "./decky-comparison-model";
+import { networkComparison } from "./ac-network-comparison";
+import { cloudGameDetailCatalog, cloudNativeCatalog, cloudSteamSchemaCatalog, contributeCloudCatalog } from "./ac-cloud-catalog-sets";
 import { sessionChange, startHistory, tickSessions } from "./ac-history";
 import { historySettings } from "./ac-history-settings";
 import { GameMilestones } from "./decky-steam-game-milestones-view";
@@ -130,7 +137,10 @@ import { loadDeckyProviderConfigs, readDeckyProviderConfigs } from "./providers/
 import {
   createSteamAchievementQueryProjection,
   isSteamAchievementQueryClient,
+  observeLateNativeSteamAchievementQueryClient,
   readNativeAchievementSchemaTarget,
+  readNativeSteamAchievementSchema,
+  type NativeSteamAchievementProgressSource,
   type NativeSteamAchievementSet,
 } from "./decky-native-steam-achievement-queries";
 import { installNativeRaAchievementPinning, installNativeRaOverlayAchievementPinning, renderNativeAchievementToggle } from "./decky-native-ra-achievement-pinning";
@@ -511,8 +521,18 @@ type PreparedLocalLoad = (
 ) => void;
 interface LocalLibraryProjection {
   readonly model: NativeSteamAchievements;
+  readonly titleId?: string;
+  readonly setId?: string;
+  readonly reportedTotal?: number;
   readonly queryBase?: NativeSteamAchievements;
   readonly querySubsets?: readonly NativeSteamAchievementSet[];
+}
+
+function contributeLocalCatalog(provider: string, projection: LocalLibraryProjection): void {
+  const game = projection.titleId ?? projection.setId;
+  if (game && (projection.reportedTotal === undefined || projection.reportedTotal === projection.model.nTotal)) {
+    cloudNativeCatalog(provider, game, projection.model).forEach(contributeCloudCatalog);
+  }
 }
 
 async function prepareLocalEmulatorLoad(
@@ -797,6 +817,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     readonly instance: SteamLibraryPageInstance;
     readonly hasAchievementSection: boolean;
   } | undefined;
+  let steamCatalogVisit: { appId: number; viewer: string; stop: () => void } | undefined;
   let overlayPinningPatched = false;
   let overlayGuidesPatched = false;
   const nativeRaPinningListeners = new Set<() => void>();
@@ -959,6 +980,143 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     return isOwnNativeSteamGame(appId, viewer) ? discoverAchievementQueryClient() : undefined;
   }
 
+  function syncConsole(appId: number, viewer: string, provider: string, projection: LocalLibraryProjection, current: () => boolean) {
+    const network = networkComparison(provider, appId, viewer, projection.model);
+    if ((provider === "psn" || provider === "xbox-network") && !network) return;
+    const valid = () => current() && currentSteamViewer() === viewer && (!network || network.sameTitle());
+    const game = runtime.appStore?.GetAppOverviewByAppID(appId)?.display_name;
+    if (network?.provider === "xbox-network") {
+      syncComparison(viewer, game, valid, async () => {
+        const { title, rows } = await network.completeXbox(new AbortController().signal, valid);
+        return comparisonSet(provider, title, "standard", rows);
+      });
+      return;
+    }
+    if (projection.reportedTotal !== undefined && projection.reportedTotal !== projection.model.nTotal) return;
+    const selection = projection.querySubsets?.length ? [undefined, 0, ...projection.querySubsets.map(s => s.id)] : [undefined];
+    for (const id of selection) {
+      syncComparison(viewer, game, valid, () => consoleComparisonSet(provider, projection, id, network?.psnBase));
+    }
+  }
+
+  const steamReads = new Map<number, object>();
+  function syncSteam(appId: number, viewer: string) {
+    const request = {};
+    steamReads.set(appId, request);
+    const valid = () => !disposed && steamReads.get(appId) === request && isOwnNativeSteamGame(appId, viewer);
+    const game = runtime.appStore?.GetAppOverviewByAppID(appId)?.display_name;
+    syncComparison(viewer,game,valid,()=>readSteamComparisonSet(appId,valid));
+  }
+
+  async function readSteamComparisonSet(appId:number, valid:()=>boolean) {
+    const apps = (globalThis as { SteamClient?: { Apps?: {
+      GetMyAchievementsForApp?(id: string): Promise<Parameters<typeof steamRows>[0]>;
+    } } }).SteamClient?.Apps;
+    const own = await apps?.GetMyAchievementsForApp?.(String(appId));
+    if (!own || !valid()) throw Error("Steam progress unavailable");
+    const client = discoverAchievementQueryClient();
+    const schema = client && readNativeSteamAchievementSchema(client, appId);
+    const rows = steamRows(own, schema);
+    verifySteamSet(schema, undefined, rows);
+    const set = comparisonSet("steam", String(appId), "standard", rows);
+    const groups = (schema as { groups?: { id: number; archived?: boolean; developeronly?: boolean }[] } | undefined)?.groups;
+    if (groups?.length && groups.length > 1) {
+      set.alternatives = groups.flatMap(group => {
+        if (group.archived || group.developeronly) return [];
+        try {
+          const subset = steamRows(own, schema, group.id);
+          verifySteamSet(schema, group.id, subset);
+          return [comparisonSet("steam", String(appId), "standard", subset)];
+        } catch { return []; }
+      });
+    }
+    return set;
+  }
+
+  const stopShowcaseLoader = registerShowcaseLoader(async (viewer,appId,sourceHint,key,total) => {
+    const provider = sourceHint !== "auto" ? sourceHint :
+      isOwnNativeSteamGame(appId,viewer) ? "steam" : readLocalLibraryShortcut(appId)?.trophySource ?? "retroachievements";
+    const current = () => !disposed && currentSteamViewer() === viewer;
+    if (!current()) return;
+    if (provider === "steam" && isOwnNativeSteamGame(appId,viewer)) {
+      const set = await readSteamComparisonSet(appId, () => current() && isOwnNativeSteamGame(appId,viewer));
+      if (key === undefined) return set;
+      return [set,...set.alternatives ?? []].find(item => item.key === key && item.total === total);
+    }
+    if (provider === "retroachievements") {
+      const mode=currentMode();
+      const projection=await loadDeckyNativeRetroAchievementsProjection(String(appId),mode);
+      if (projection?.status!=="ready" || !current() || currentMode()!==mode) return;
+      const match = (set:ReturnType<typeof retroComparisonSet>) =>
+        [set,...set.alternatives ?? []].find(item=>item.key===key && item.total===total);
+      const primary = retroComparisonSet([projection],mode);
+      if (key === undefined) return primary;
+      const base = match(primary);
+      if (base) return base;
+      const verified = await loadVerifiedRaAchievementSets(projection, () => current() && currentMode()===mode);
+      if (verified?.complete && verified.sets.length && current()) {
+        return match(retroComparisonSet([projection,...verified.sets.map(item=>item.projection)],mode));
+      }
+      return;
+    }
+    if (!Object.hasOwn(localTrophyProviders,provider)) return;
+    const source = provider as LocalTrophyProvider;
+    const shortcut = readLocalLibraryShortcut(appId);
+    if (!isShortcutAppId(runtime,appId) || (shortcut?.trophySource && shortcut.trophySource!==source)) return;
+    const projection = await (source==="rpcs3" && shortcut?.opticalDisc
+      ? loadDeckyRpcs3NativeProjection(appId,viewer,true,true)
+      : localTrophyProviders[source].loadRunning(appId,viewer));
+    if (!current() || !projection || typeof projection !== "object" || !("model" in projection)) return;
+    const data:LocalLibraryProjection = projection;
+    const network=networkComparison(source,appId,viewer,data.model);
+    if (source==="xbox-network") {
+      if (network?.provider!=="xbox-network") return;
+      const {title, rows}=await network.completeXbox(new AbortController().signal,current);
+      const set=comparisonSet(source,title,"standard",rows);
+      return current() && (key === undefined || (set.key===key && set.total===total)) ? set : undefined;
+    }
+    if (source==="psn" && (!network || !network.sameTitle())) return;
+    for (const selection of [undefined,0,...(data.querySubsets?.map(item=>item.id) ?? [])]) {
+      try {
+        const set=consoleComparisonSet(source,data,selection,network?.psnBase);
+        if (key === undefined || (set.key===key && set.total===total)) return set;
+      } catch { /* Older and partial provider sets can be skipped. */ }
+    }
+  });
+
+  function syncSteamCatalogVisit(): void {
+    const root = nativeSteamPlayBarPage?.appId;
+    const appId = root !== undefined && isCurrentLibraryRootPage(root) ? root : currentLibraryAchievementListAppId();
+    const viewer = currentSteamViewer();
+    const previous = steamCatalogVisit;
+    if (previous?.appId === appId && previous?.viewer === viewer) return;
+    previous?.stop();
+    steamCatalogVisit = undefined;
+    if (appId === undefined || viewer === undefined || !isOwnNativeSteamGame(appId, viewer)) return;
+
+    syncSteam(appId, viewer);
+    const current = () => isOwnNativeSteamGame(appId, viewer)
+      && (isCurrentLibraryRootPage(appId) || isCurrentLibraryAchievementListPage(appId));
+    let stopDiscovery: (() => void) | undefined;
+    let unsubscribe: (() => void) | undefined;
+    steamCatalogVisit = { appId, viewer, stop: () => { stopDiscovery?.(); unsubscribe?.(); } };
+    const observe = (client: NativeSteamAchievementProgressSource) => {
+      if (!current()) return;
+      const read = () => {
+        if (current()) contributeCloudCatalog(cloudSteamSchemaCatalog(appId, readNativeSteamAchievementSchema(client, appId)));
+      };
+      unsubscribe = client.getQueryCache().subscribe(({ query, type }) => {
+        const key = query?.queryKey;
+        if (type === "updated" && key?.[0] === "achievements" && key[1] === appId && key.length === 3
+          && (key[2] === "schema" || key[2] === "schema_v2")) read();
+      });
+      read();
+    };
+    const client = discoverAchievementQueryClient();
+    if (client) observe(client);
+    else stopDiscovery = observeLateNativeSteamAchievementQueryClient(discoverAchievementQueryClient, observe);
+  }
+
   function installNativeRaPinning(): void {
     if (nativeRaPinningPatched) return;
     try {
@@ -1010,6 +1168,8 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
           ? getProjection(appId) : undefined,
         readConsoleModel: (appId, viewer) => isCurrentLocalAchievementList(appId, viewer) && activePage !== undefined
           ? readLocalLibraryModel(activePage) : undefined,
+        readComparisonProjection: (appId, viewer) => isCurrentLocalAchievementList(appId, viewer) && activePage !== undefined
+          ? readLocalLibraryProjection(activePage) : undefined,
         readConsoleScope: (appId, viewer) => {
           const source = activePage?.trophySource;
           return source !== undefined && source !== "retroachievements" && isCurrentLocalAchievementList(appId, viewer)
@@ -1315,6 +1475,10 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         readConsoleModel: (appId, viewer) => {
           const session = runningAchievements.get(appId);
           return session !== undefined && viewer === currentSteamViewer() ? readRunningLocalModel(session) : undefined;
+        },
+        readComparisonProjection: (appId, viewer) => {
+          const session = runningAchievements.get(appId);
+          return session !== undefined && viewer === currentSteamViewer() ? readRunningLocalProjection(session) : undefined;
         },
         readConsoleScope: (appId, viewer) => {
           const session = runningAchievements.get(appId);
@@ -1974,6 +2138,10 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       } } : {}),
     };
     (preparedLoad ?? load)(scope, (projection: LocalLibraryProjection) => {
+      if (isCurrent()) {
+        contributeLocalCatalog(page.trophySource, projection);
+        if (!runningAchievements.has(page.appId)) syncConsole(page.appId, viewer, page.trophySource, projection, isCurrent);
+      }
       if (isCurrent() && !runningAchievements.has(page.appId)) {
         milestones.observe(page.appId, page.trophySource, projection.model,
           ["psn", "xbox-network", "gog"].includes(page.trophySource), consoleHistory(page.trophySource, page.appId, projection, true));
@@ -2027,6 +2195,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   }
 
   function onNativeHistoryEntryChanged(event: Event): void {
+    syncSteamCatalogVisit();
     retireRaLibraryConfigVisit();
     const visit = localListReturn;
     if (visit === undefined) return;
@@ -2161,6 +2330,11 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         && accountRevision === getDeckyAccountRevision("retroachievements") && page.raSteamViewer === viewer && currentSteamViewer() === viewer
         && getProjection(appId) === projection;
       if (!isCurrent()) return;
+      const detail = projection.detailSnapshot;
+      if (detail?.canonicalSourceRevision !== undefined) {
+        contributeCloudCatalog(cloudGameDetailCatalog(detail));
+        syncComparison(viewer, detail.game.title, isCurrent, () => retroComparisonSet([projection], projection.mode));
+      }
       const model = modelForProjection(projection);
       milestones.observe(appId, "retroachievements", model, !isNativePs2AchievementPlatform(projection), raHistory(projection));
       if (model.nTotal === 0) return;
@@ -2206,6 +2380,10 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     }
     if (!isCurrent()) return undefined;
     const sets = buildNativeRaAchievementSets(base, verifiedDetails);
+    const viewer = currentSteamViewer();
+    if (viewer && sets.length && sets.length === relationships.length) {
+      syncComparison(viewer, game.title, isCurrent, () => retroComparisonSet([base, ...sets.map(s => s.projection)], base.mode));
+    }
     return { sets, complete: sets.length === relationships.length };
   }
 
@@ -2360,6 +2538,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       ? local.provider === "psn" ? readSavedPsnProgress(appId, viewer) : readSavedXboxNetworkProgress(appId, viewer)
       : undefined;
     if (saved !== undefined) {
+      contributeLocalCatalog(local.provider, saved);
       local.projection = saved;
       session.viewer = viewer;
     }
@@ -2382,6 +2561,8 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
         }
         return;
       }
+      contributeLocalCatalog(local.provider, projection);
+      syncConsole(appId, viewer, local.provider, projection, isCurrent);
       if ((network && local.projection === projection) || ("cacheRevision" in projection && local.projection !== undefined
         && "cacheRevision" in local.projection && projection.cacheRevision === local.projection.cacheRevision)) return;
       enrichLocalRates(viewer, projection.model, () => {
@@ -2446,6 +2627,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
       const observed = deckyRaPresence.runningGameId(String(appId));
       if (observed !== undefined && observed !== publishedGameId) return;
       const verified = projection;
+      syncComparison(viewer, verified.detailSnapshot?.game.title, isCurrent, () => retroComparisonSet([verified], mode));
       milestones.observe(appId, "retroachievements", modelForProjection(verified), !isNativePs2AchievementPlatform(verified), raHistory(verified));
       request.verifiedGameId = publishedGameId;
       const stillPlaying = () => {
@@ -2633,7 +2815,9 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   const steamStarts = new Map<number, { viewer: string; at: number }>();
   const stopSteamAchievementToasts = startDeckySteamAchievementToasts(currentSteamViewer, unlock => {
     const launch = steamStarts.get(unlock.appId);
-    return !!launch && launch.viewer === currentSteamViewer() && unlock.unlockedAt >= launch.at;
+    const live = !!launch && launch.viewer === currentSteamViewer() && unlock.unlockedAt >= launch.at;
+    if (live) syncSteam(unlock.appId, launch.viewer);
+    return live;
   });
   const unsubscribeToastMode = subscribeDeckySettings(() => {
     toastLaunchConfig.settingsChanged();
@@ -2729,6 +2913,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
 
   function syncGameInfo(): void {
     if (disposed) return;
+    syncSteamCatalogVisit();
     const page = activePage;
     const pageFiber = page?.instance;
     const pageHost = findSteamFiber(pageFiber?._reactInternals, (fiber) => fiber.stateNode?.nodeType === 1)?.stateNode;
@@ -3211,7 +3396,10 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     const date = ra?.releaseDate;
     const releaseDate = ra?.releaseDateGranularity === "year" ? date?.slice(0, 4)
       : ra?.releaseDateGranularity === "month" ? date?.slice(0, 7) : date;
-    const rawProgress = !shortcut ? runtime.appDetailsStore?.GetAchievements(appId) as { readonly nAchieved?: number; readonly nTotal?: number } | undefined : undefined;
+    const rawProgress = !shortcut ? runtime.appDetailsStore?.GetAchievements(appId) as NativeSteamAchievements | undefined : undefined;
+    if (viewer !== undefined && isOwnNativeSteamGame(appId, viewer)) {
+      cloudNativeCatalog("steam", String(appId), rawProgress).forEach(contributeCloudCatalog);
+    }
     const steamAchievements = rawProgress && typeof rawProgress.nAchieved === "number" && typeof rawProgress.nTotal === "number" && rawProgress.nTotal > 0
       ? nativeSteamText("achievementProgress", { earned: formatNativeSteamNumber(rawProgress.nAchieved), total: formatNativeSteamNumber(rawProgress.nTotal) }) : undefined;
     return { appId, steam: !shortcut, platform, provider, local,
@@ -3653,7 +3841,12 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     onNetworkAccountChanged("xbox-network", viewer, identityChanged, reauthenticated));
   const initialViewer = currentSteamViewer();
   if (initialViewer) void startHistory(initialViewer);
-  const historyTimer = setInterval(() => tickSessions("tick"), 60_000);
+  const stopCloudAutoSync = startAcCloudAutoSync(currentSteamViewer);
+  const historyTimer = setInterval(() => {
+    tickSessions("tick");
+    const viewer = currentSteamViewer();
+    if (viewer) void syncAcCloud(viewer, undefined, true).catch(() => undefined);
+  }, 60_000);
   if (initialViewer !== undefined) void loadXboxNetworkAccountStatus(initialViewer);
 
   const stopShortcutHome = observeShortcutHome(shortcutTime);
@@ -3665,9 +3858,13 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     shortcutTime.running(appId, event.bRunning);
     const owner = currentSteamViewer();
     sessionChange(owner, appId, event.bRunning);
-    if (!event.bRunning) steamStarts.delete(appId);
+    if (!event.bRunning) {
+      if (owner && steamStarts.get(appId)?.viewer === owner) syncSteam(appId, owner);
+      steamStarts.delete(appId);
+    }
     else if (owner && appId < 0x80000000 && steamStarts.get(appId)?.viewer !== owner) {
       steamStarts.set(appId, { viewer: owner, at: Math.floor(Date.now() / 1000) * 1000 });
+      syncSteam(appId, owner);
     }
     const emulator = /\b(?:retroarch|emulationstation|pcsx2|duckstation|dolphin|rpcs3|ppsspp|melonDS|mupen|ares|mednafen)\b/iu
       .test(runtime.appStore?.GetAppOverviewByAppID(appId)?.display_name ?? "");
@@ -3750,6 +3947,7 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
   const cleanup = () => {
     if (disposed) return;
     disposed = true;
+    steamCatalogVisit?.stop();
     clearShortcutPlayBar();
     if (registeredCleanup === cleanup) registeredCleanup = undefined;
     if (openLocalEmulatorList === openVerifiedLocalList) openLocalEmulatorList = undefined;
@@ -3786,6 +3984,8 @@ export function ensureDeckyNativeSteamAchievementsRegistered(): () => void {
     stopShortcutHome();
     celebrations.dispose();
     clearInterval(historyTimer);
+    stopCloudAutoSync();
+    stopShowcaseLoader();
     tickSessions("stop");
     milestones.dispose();
     shortcutTime.dispose();
