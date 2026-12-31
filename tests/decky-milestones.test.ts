@@ -385,6 +385,7 @@ test("Stats focuses only the history button, activates with A and restores focus
   const origin = {};
   const actions: unknown[] = [];
   const { DeckyMilestoneStats } = await components("decky-milestone-stats.tsx", ["DeckyMilestoneStats"], {
+    useCommunityViewer: () => undefined,
     createElement, t: (key: string) => key, useSyncExternalStore: () => {}, subscribeMilestones: () => {},
     milestoneRevision: () => 0, milestoneEnabled: () => true, readMilestones: emptyMilestones, unreadMilestones: () => [],
     readDeckySteamShortcutViewer: () => "viewer", Focusable: "focusable", MilestoneCard: "card", DeckyQamDesignIcon: "icon",
@@ -537,16 +538,58 @@ test("milestone links need a local app and an exact target, including the shortc
   assert.equal(milestoneTarget({ ...base, provider: "xenia", targetId: "xenia:undefined:1" }), undefined);
 });
 
+test("Community reuses the original history, header and unread cards only for a matching synced viewer", async () => {
+  let modal: any;
+  const state = emptyMilestones();
+  const { openMilestoneHistory } = await components("decky-milestone-stats.tsx", ["openMilestoneHistory", "MilestoneHeading"], {
+    createElement, MilestoneHistory: "history", LifetimeTotals: "totals", AcCommunity: "community", milestoneDialogStyles: "",
+    readNativeSteamLocale: () => "en", communityLabels: { en: { title: "AC Community" } },
+    t: (key: string) => key, readDeckySteamShortcutViewer: () => "me", readMilestones: () => state,
+    milestoneEnabled: () => true, unreadMilestones: () => ["unread"], openDeckyStandardModal: (opts: any) => { modal = opts; },
+  });
+  for (const grant of [undefined, "different-account", "me"]) {
+    openMilestoneHistory(undefined, undefined, undefined, grant);
+    const synced = grant === "me";
+    assert.equal(modal.title, synced ? "AC Community" : "mileHistory");
+    assert.equal(modal.closeInHeader, true);
+    let closed = 0;
+    const header = modal.renderTitle(() => { closed++; });
+    const [, summary, close] = header.type(header.props).props.children;
+    const totals = summary.props.children[1];
+    assert.equal(summary.props.children[0].props.children, modal.title);
+    assert.equal(close.props.type, "button");
+    assert.equal(close.props["aria-label"], "close");
+    close.props.onClick();
+    assert.equal(closed, 1);
+    assert.equal(totals.type, "totals");
+    assert.equal(totals.props.state, state);
+    const body = modal.renderContent(() => {});
+    assert.equal(body.type, "community");
+    assert.equal(typeof body.props.personal, synced ? "undefined" : "function");
+    const history = body.props.history(true);
+    assert.equal(history.type, "history");
+    assert.equal(history.props.state, state);
+    assert.equal(history.props.autoFocus, true);
+    assert.deepEqual(history.props.unread, ["unread"]);
+  }
+  for (const title of [undefined, "Game milestones"]) {
+    openMilestoneHistory(state, undefined, title, "me");
+    assert.equal(modal.renderContent(() => {}).type, "history");
+    assert.equal(modal.renderTitle, undefined);
+    assert.equal(modal.closeInHeader, undefined);
+  }
+});
+
 test("opening an achievement from history skips QAM focus restoration, Back retains it", async () => {
   let dialog: any;
   let restores = 0;
   const { openMilestoneHistory } = await components("decky-milestone-stats.tsx", ["openMilestoneHistory"], {
-    createElement, MilestoneHistory: "history", t: (key: string) => key,
+    createElement, MilestoneHistory: "history", AcCommunity: "community", t: (key: string) => key,
     readDeckySteamShortcutViewer: () => "viewer", readMilestones: emptyMilestones,
     unreadMilestones: () => [], openDeckyStandardModal: (options: unknown) => { dialog = options; },
   });
   openMilestoneHistory(undefined, () => restores++);
-  dialog.renderContent(dialog.onClose).props.close();
+  dialog.renderContent(dialog.onClose).props.history(true).props.close();
   assert.equal(restores, 0);
   openMilestoneHistory(undefined, () => restores++);
   dialog.onClose();

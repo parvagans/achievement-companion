@@ -1,0 +1,136 @@
+import type { GameDetailSnapshot } from "@core/domain";
+import { isTrophyGrade } from "@core/trophy";
+import { isGogProductId } from "../../providers/gog/model";
+import { isPsnTitleId, isPsnTrophyId } from "../../providers/playstation/model";
+import { readShadPs4TrophyId } from "../../providers/shadps4/trophies";
+import { isXboxNetworkAchievementId, isXboxNetworkTitleId } from "../../providers/xbox-network/model";
+import { isXeniaTitleId } from "../../providers/xenia/achievements";
+import { publishCloudCatalog, type CloudCatalogInput } from "./ac-cloud-catalog";
+import type { NativeSteamAchievements } from "./decky-native-steam-achievement-types";
+import { comparisonGamerscore } from "./providers/xbox-network/projection";
+import { readXeniaGamerscore } from "./providers/xenia/native-projection";
+
+type Row = CloudCatalogInput["rows"][number];
+const raId = /^[1-9]\d{0,9}$/u;
+const trophySet = /^NPWR\d{5}_\d{2}$/u;
+const localTrophy = /^NPWR\d{5}_\d{2}:(0|[1-9]\d{0,2})$/u;
+const psnRow = /^psn:(?:(?:trophy|trophy2):(NPWR\d{5,8}_\d{2}):)?(0|[1-9]\d*)$/u;
+
+function steamApp(value: string) {
+  return /^[1-9]\d{0,9}$/u.test(value) && Number(value) <= 0xffff_ffff;
+}
+
+function steamApiName(value: unknown): value is string {
+  return typeof value === "string" && value === value.trim() && /^[\x20-\x7e]{1,160}$/u.test(value)
+    && value !== "." && value !== ".." && !/[\\/]/u.test(value) && !/^[a-z]:/iu.test(value);
+}
+
+function catalogRow(id: string, points?: number, grade?: unknown, hidden?: unknown, requirement?: number): Row {
+  return { id,
+    ...(typeof points === "number" && Number.isSafeInteger(points) && points >= 0 && points <= 100_000 ? { points } : {}),
+    ...(isTrophyGrade(grade) ? { grade } : {}),
+    ...(typeof hidden === "boolean" ? { hidden } : {}),
+    ...(typeof requirement === "number" && Number.isInteger(requirement) && requirement >= 2 && requirement <= 2_147_483_647
+      ? { requirement } : {}),
+  };
+}
+
+function catalogSet(provider: string, game: string, rows: Row[]): CloudCatalogInput | undefined {
+  if (!rows.length || rows.length > 8192 || new Set(rows.map(row => row.id)).size !== rows.length) return undefined;
+  return { provider, game, group: "base", rows };
+}
+
+export function cloudGameDetailCatalog(snapshot: GameDetailSnapshot): CloudCatalogInput | undefined {
+  const { providerId: provider, gameId: game } = snapshot.game;
+  const { achievements } = snapshot;
+  if (provider === "steam") {
+    if (!steamApp(game) || snapshot.achievementStateIsComplete !== true || snapshot.game.summary.totalCount !== achievements.length) return;
+  } else if (provider === "retroachievements") {
+    if (!raId.test(game) || snapshot.reportedAchievementCount !== achievements.length) return;
+  } else return;
+
+  const rows: Row[] = [];
+  for (const achievement of achievements) {
+    const id = achievement.achievementId;
+    if (achievement.providerId !== provider || achievement.gameId !== game
+      || !(provider === "steam" ? steamApiName(id) : raId.test(id))) return;
+    const hidden = achievement.metrics.find(metric => metric.key === "hidden")?.value;
+    rows.push(catalogRow(id, achievement.points, undefined, hidden === "Yes" ? true : hidden === "No" ? false : undefined));
+  }
+  return catalogSet(provider, game, rows);
+}
+
+export function cloudSteamSchemaCatalog(appId: number, schema: unknown): CloudCatalogInput | undefined {
+  type Group = { archived?: boolean; developeronly?: boolean; achievements?: readonly { archived?: boolean; api_name?: string; hidden?: boolean }[] };
+  const game = String(appId);
+  const data = schema as { appid?: number; groups?: readonly Group[] } | undefined;
+  if (!steamApp(game) || !Array.isArray(data?.groups) || (data.appid !== undefined && data.appid !== appId)) return;
+  const rows: Row[] = [];
+  for (const group of data.groups as readonly Group[]) {
+    if (group?.archived || group?.developeronly) continue;
+    if (!Array.isArray(group?.achievements)) return;
+    for (const row of group.achievements as NonNullable<Group["achievements"]>) {
+      if (row?.archived) continue;
+      if (!steamApiName(row?.api_name)) return;
+      rows.push(catalogRow(row.api_name, undefined, undefined, row.hidden));
+    }
+  }
+  return catalogSet("steam", game, rows);
+}
+
+function consoleId(provider: string, game: string, id: string): string | undefined {
+  if (provider === "xbox-network" && isXboxNetworkTitleId(game)) {
+    const prefix = `xbox-network:${game}:`;
+    if (id.startsWith(prefix) && isXboxNetworkAchievementId(id.slice(prefix.length))) return id;
+  }
+  if (provider === "gog" && isGogProductId(game)) {
+    const prefix = `gog:${game}:`;
+    if (id.startsWith(prefix) && /^[1-9]\d{0,31}$/u.test(id.slice(prefix.length))) return id;
+  }
+  if (provider === "xenia" && isXeniaTitleId(game)) {
+    const prefix = `xenia:${game}:`;
+    const achievement = id.slice(prefix.length);
+    if (id.startsWith(prefix) && isXboxNetworkAchievementId(achievement)) return achievement;
+  }
+  if (provider === "rpcs3" && trophySet.test(game) && id.startsWith("rpcs3:")) {
+    const trophy = id.slice("rpcs3:".length);
+    if (localTrophy.test(trophy)) return trophy;
+  }
+  if (provider === "shadps4" && /^CUSA\d{5}$/u.test(game) && id.startsWith("shadps4:")) {
+    const trophy = id.slice("shadps4:".length);
+    if (readShadPs4TrophyId(trophy)) return trophy;
+  }
+  if (provider === "steam" && steamApp(game) && steamApiName(id)) return id;
+}
+
+export function cloudNativeCatalog(provider: string, game: string, model: NativeSteamAchievements | undefined): CloudCatalogInput[] {
+  if (!Array.isArray(model?.vecHighlight) || !Array.isArray(model.vecAchievedHidden) || !Array.isArray(model.vecUnachieved)) return [];
+  const rows = [...model.vecHighlight, ...model.vecAchievedHidden, ...model.vecUnachieved];
+  if (!rows.length || rows.length !== model.nTotal || rows.length > 8192
+    || rows.some(row => typeof row?.bAchieved !== "boolean" || typeof row.strID !== "string")
+    || rows.filter(row => row.bAchieved).length !== model.nAchieved) return [];
+  const sets = new Map<string, Row[]>();
+  for (const row of rows) {
+    let release = game;
+    let id: string | undefined;
+    if (provider === "psn" && isPsnTitleId(game)) {
+      const match = psnRow.exec(row.strID);
+      if (match && isPsnTrophyId(Number(match[2]))) {
+        release = match[1] ?? game;
+        id = `psn:${match[2]}`;
+      }
+    } else id = consoleId(provider, game, row.strID);
+    if (id === undefined) return [];
+    const members = sets.get(release) ?? [];
+    const points = provider === "xbox-network" ? comparisonGamerscore(row) : provider === "xenia" ? readXeniaGamerscore(row) : undefined;
+    members.push(catalogRow(id, points, row.trophyGrade, row.bHidden, row.flMaxProgress));
+    sets.set(release, members);
+  }
+  if (!sets.has(game)) return [];
+  const inputs = [...sets].map(([release, members]) => catalogSet(provider, release, members));
+  return inputs.every(input => input !== undefined) ? inputs : [];
+}
+
+export function contributeCloudCatalog(input: CloudCatalogInput | undefined): void {
+  if (input) void publishCloudCatalog(input).catch(() => undefined);
+}

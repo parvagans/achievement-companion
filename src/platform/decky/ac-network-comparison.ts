@@ -136,5 +136,23 @@ export function networkComparison(provider: string | undefined, app: number, vie
     const result = compareRows(own, other, false);
     return provider === "xbox-network" && own.some(row => row.points === undefined) ? { ...result, possible: 0 } : result;
   }
-  return { provider, friends, compare, sameTitle, hasMore: () => continuation !== undefined, hadFriends: () => hadFriends };
+  // The Xbox 360 legacy endpoint can omit locked achievements. Require a
+  // complete, consistent title before offering an AC snapshot of those rows.
+  async function completeXbox(signal: AbortSignal, valid: () => boolean) {
+    const title = readXboxNetworkBinding(app, viewer);
+    if (!title || !sameTitle()) throw Error("Title changed");
+    const data = title.legacy && title.totalAchievements !== readModel()?.nTotal
+      ? await request({ action: "achievements", titleId: title.id, legacy: false }, signal, valid) : undefined;
+    const snapshot = readModel();
+    const current = ownRows(snapshot);
+    if (!valid() || !sameTitle() || signal.aborted || current.some(row => !row.strID.startsWith("xbox-network:" + title.id + ":"))
+      || current.filter(row => row.bAchieved).length !== snapshot?.nAchieved) throw Error("Incomplete Xbox progress");
+    const rows = data ? ownRows(projectXboxNetworkAchievements(data, title)?.model) : current;
+    const byId = new Map(rows.map(row => [row.strID, row]));
+    if ((title.totalAchievements !== undefined && rows.length !== title.totalAchievements)
+      || current.some(row => byId.get(row.strID)?.bAchieved !== row.bAchieved)) throw Error("Incomplete Xbox progress");
+    return { title: title.id, rows };
+  }
+  return { provider, friends, compare, sameTitle, completeXbox, psnBase: games[0]?.fields,
+    hasMore: () => continuation !== undefined, hadFriends: () => hadFriends };
 }

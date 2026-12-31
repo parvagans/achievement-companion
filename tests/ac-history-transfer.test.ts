@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { openLedger, viewerRange } from "../src/platform/decky/ac-history-db";
+import { historySettings } from "../src/platform/decky/ac-history-settings";
 import { saveTrackedUnlock } from "../src/platform/decky/ac-history";
 import { transferHistory } from "../src/platform/decky/ac-history-transfer";
 import { auditHistory } from "../src/platform/decky/ac-history-integrity";
@@ -45,6 +46,8 @@ function load(rows: any[]) {
   lines.push(JSON.stringify([{ viewer, format: "ac-history-v1", length: lines.length }]));
 }
 
+// Establish the recording boundary before constructing the dated unlock fixture.
+historySettings(viewer);
 const event = { provider: "steam", appId: 321, id: "award", title: "Test", game: "Test game", at: Date.now(),
   history: { release: "321", verifiedBy: "steam", earned: 1, total: 1, origin: "live" as const }, completed: true };
 

@@ -8,6 +8,11 @@ import { withNativeHiddenAchievementDetails } from "../../decky-native-hidden-ac
 import { xeniaGrayscaleIconUrl } from "./grayscale-artwork";
 
 const ACHIEVEMENT_ROW_PATTERN = /^xenia:[0-9A-F]{8}:(0|[1-9][0-9]{0,9})$/u;
+const hiddenScores = new WeakMap<NativeSteamAchievement, number>();
+
+export function readXeniaGamerscore(row: NativeSteamAchievement): number | undefined {
+  return row.xeniaScore?.gamerscore ?? hiddenScores.get(row);
+}
 
 export interface DeckyXeniaNativeProjection {
   readonly titleId: string;
@@ -45,6 +50,7 @@ function readProjection(response: unknown): DeckyXeniaNativeProjection | undefin
       flCurrentProgress: earned ? 1 : 0,
       flMaxProgress: 1,
     }, hiddenDetails, lockedIcon);
+    if (concealed) hiddenScores.set(row, gamerscore);
     (earned ? unlocked : locked).push(row);
   }
   return {

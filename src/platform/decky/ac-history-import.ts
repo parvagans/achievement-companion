@@ -36,6 +36,9 @@ const progress = { eventId: id, at: timestamp, revision: text, total: optional(p
 const shapes: Record<HistoryKind, Shape> = {
   players: { uuid: id, firstVersion: id, lastVersion: id, timezone: id, start: timestamp },
   schema_migrations: { version: positive, at: timestamp, legacy: id },
+  milestone_recaps: { cards: value => Array.isArray(value) && value.length <= 20 && value.every(card =>
+    matches(card, { provider: id, game: text, title: text, at: timestamp, rate: optional(rate),
+      completed: optional(boolean), appId: optional(app), targetId: optional(id) })) },
   provider_accounts: { provider: id, account: optional(text) },
   games: { game: optional(text), provider: id },
   game_releases: { game: optional(text), provider: id, externalId: optional(text), platform: optional(text),
@@ -121,6 +124,7 @@ export class HistoryBackup {
     check(historyKinds.includes(kind) && row.schema === 1 && text(key) && key.trim() && timestamp(row.observed)
       && Object.keys(row).every(field => ["viewer", "kind", "schema", "key", "observed", "data"].includes(field))
       && matches(data, shapes[kind]));
+    if (kind === "milestone_recaps") return key === "retained-v1";
     if (kind === "verification") return !importing;
     const { eventId, appId, at, provider, total, earned } = data;
     if (eventId && kind !== "unlock_events") {

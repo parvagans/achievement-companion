@@ -1,4 +1,3 @@
-import { HistoryControls } from "./ac-history-view";
 import { readLibraryOption, subscribeNativeGlobalStatsPreference, writeLibraryOption } from "./decky-native-achievement-global-stats";
 import { NativeSystemFields, RaGameStatsField, SteamHuntersField, SteamHuntersProfileField, SteamMetadataField } from "./decky-library-settings";
 import { librarySystems } from "./decky-library-systems";
@@ -147,7 +146,6 @@ const pluginSettingsTabs = [
   { id: "badge", text: "qamBadgeTab" },
   { id: "notifications", text: "qamNotificationsTab" },
   { id: "language", text: "qamLanguage" },
-  { id: "history", text: "historyTab" },
   { id: "diagnostics", text: "qamDiagnosticsTab" },
 ] as const;
 
@@ -230,7 +228,6 @@ function PluginSettingsModalContent({ initialSection = "theme" }: { readonly ini
         </>}
         {section === "badge" && <GamePageBadgeSettingsFields settings={settings} native />}
         {section === "language" && <NativeSteamLanguageDropdown value={settings.nativeSteamLanguage} native />}
-        {section === "history" && (viewer ? <HistoryControls viewer={viewer} key={viewer} /> : <div>{t("historyLogin")}</div>)}
         {section === "diagnostics" && <DeckyDiagnosticsSettings />}
       </PanelSection>
     </DeckyModalScroll>}

@@ -34,6 +34,7 @@ EXPECTED_RELEASE_ARCHIVE_NAMES = {
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/emulator_toast_config.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/milestone_files.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/ac_history_files.py",
+  f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/ac_cloud_client.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/pcsx2_toasts.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/rpcs3_trophies.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/local_trophy_profiles.py",

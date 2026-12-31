@@ -210,6 +210,9 @@ class CoordinatorTests(unittest.IsolatedAsyncioTestCase):
     self.assertEqual((await self.ensure(restarted))["cacheState"], "fresh")
 
   async def test_active_community_success_after_scheduler_wait_is_persisted_and_shared(self):
+    # Keep the short scheduler deadline from expiring before dispatch.
+    scheduler_time = self.scheduler.now()
+    self.scheduler.now = lambda: scheduler_time
     self.scheduler.policy = SchedulerPolicy(spacing_seconds=0, jitter_seconds=0, background_seconds=.01)
     started, release = asyncio.Event(), asyncio.Event()
     async def response():
@@ -218,8 +221,10 @@ class CoordinatorTests(unittest.IsolatedAsyncioTestCase):
       await release.wait()
       return {"MedianTimeToMaster": 123}
     task = asyncio.create_task(self.coordinator.ensure("API_GetGameProgression.php", {"i":1}, "alice", response))
-    await started.wait()
+    await asyncio.wait_for(started.wait(), timeout=5)
+    # Let the event-loop timers elapse too, in case the active wait regresses.
     await asyncio.sleep(.02)
+    scheduler_time += .02
     self.assertFalse(task.done())
     joined = asyncio.create_task(self.coordinator.ensure("API_GetGameProgression.php", {"i":1}, "alice", response))
     release.set()

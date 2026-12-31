@@ -1,5 +1,11 @@
 import { getDeckyRetroAchievementsProfileResourceRevision, getDeckyRetroAchievementsRecentGamesRequest } from "./providers/retroachievements/backend-transport";
 import { publishDeckyGameDetail } from "./decky-game-detail-publication";
+import { syncComparison } from "./ac-comparison-sync";
+import { comparisonSet, retroComparisonSet } from "./ac-comparison-set";
+import { projectNativeRetroAchievementsDetail } from "./decky-native-retroachievements-projection";
+import { readDeckySettings } from "./decky-settings";
+import { cloudGameDetailCatalog, contributeCloudCatalog } from "./ac-cloud-catalog-sets";
+import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
 import { redactFrontendLogText } from "@core/redaction";
 import { createDeckyDashboardRefreshCoordinator } from "./decky-dashboard-refresh-coordinator";
 import { callDeckyBackendMethod } from "./decky-backend-bridge";
@@ -2431,9 +2437,32 @@ async function loadDeckyGameDetailStateImpl(
   options?: { readonly forceRefresh?: boolean; readonly recommendationOnly?: boolean },
 ): Promise<ResourceState<GameDetailSnapshot>> {
   const revision = getDeckyAccountRevision(providerId);
+  const catalogViewer = loadDeckyRuntimeMode() === "live" ? readDeckySteamShortcutViewer() : undefined;
   const state = await loadDeckyGameDetailStateRaw(providerId, gameId, options);
   if (revision === getDeckyAccountRevision(providerId) && state.status === "success" && state.data !== undefined
-    && (providerId !== RETROACHIEVEMENTS_PROVIDER_ID || state.data.canonicalSourceRevision === getDeckyRetroAchievementsGameResourceRevision(gameId))) publishDeckyGameDetail(state.data);
+    && (providerId !== RETROACHIEVEMENTS_PROVIDER_ID || state.data.canonicalSourceRevision === getDeckyRetroAchievementsGameResourceRevision(gameId))) {
+    publishDeckyGameDetail(state.data);
+    if (catalogViewer !== undefined && catalogViewer === readDeckySteamShortcutViewer() && loadDeckyRuntimeMode() === "live"
+      && state.data.game.providerId === providerId && state.data.game.gameId === gameId) {
+      const detail = state.data;
+      const catalog = cloudGameDetailCatalog(detail);
+      contributeCloudCatalog(catalog);
+      if (catalog && !state.isStale) {
+        const mode = readDeckySettings().retroAchievementsAchievementMode;
+        syncComparison(catalogViewer, detail.game.title, () => catalogViewer === readDeckySteamShortcutViewer()
+          && revision === getDeckyAccountRevision(providerId) && loadDeckyRuntimeMode() === "live"
+          && (providerId !== RETROACHIEVEMENTS_PROVIDER_ID || (mode === readDeckySettings().retroAchievementsAchievementMode
+            && detail.canonicalSourceRevision === getDeckyRetroAchievementsGameResourceRevision(gameId))), () => {
+          if (providerId === "steam") return comparisonSet("steam", gameId, "standard", detail.achievements.map(a => ({
+            strID: a.achievementId, bAchieved: a.isUnlocked, strName: a.title, strDescription: "", strImage: "", bHidden: false, rtUnlocked: 0,
+          })));
+          const projection = projectNativeRetroAchievementsDetail(gameId, gameId, mode, detail);
+          if (projection.status !== "ready") throw Error("Incomplete RA progress");
+          return retroComparisonSet([projection], mode);
+        });
+      }
+    }
+  }
   return state;
 }
 

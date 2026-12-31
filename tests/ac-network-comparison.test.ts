@@ -96,6 +96,15 @@ test("an open picker compares refreshed progress and keeps the original title bi
   assert.equal((await source.compare(peer, controller.signal, valid)).groups.both.length, 1);
 });
 
+test("Xbox sync rejects stale title rows and mismatched earned totals", async () => {
+  const wrong = fixture("xbox-network", ["xbox-network:23:0"], []);
+  await assert.rejects(wrong.source!.completeXbox(controller.signal, valid), /Incomplete Xbox/);
+  const matching = fixture("xbox-network", ["xbox-network:22:0"], []);
+  assert.equal((await matching.source!.completeXbox(controller.signal, valid)).rows.length, 1);
+  matching.refresh();
+  await assert.rejects(matching.source!.completeXbox(controller.signal, valid), /Incomplete Xbox/);
+});
+
 test("360 title gaps require the viewer's own full list and verified progress", async () => {
   const peerList = data(earned, { ...earned, id: "1", earned: false });
   for (const [id, unlocked] of [["1", false], ["2", false], ["1", true]] as const) {

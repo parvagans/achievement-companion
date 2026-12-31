@@ -386,7 +386,7 @@ test("runtime adapter preserves Steam data, gives dialogs Back priority, and unp
     let gogBackend;
     let providerConfigsBackend;
     mock.module("@decky/api", {
-      namedExports: { routerHook, async call(route, payload) {
+      namedExports: { routerHook, useQuickAccessVisible: () => false, async call(route, payload) {
         if (route === "get_provider_configs") return providerConfigsBackend?.();
         if (route === "get_steam_shortcut_metadata") return shortcutMetadataBackend?.(payload);
         if (route === "playstation_network") return psnBackend?.(payload);

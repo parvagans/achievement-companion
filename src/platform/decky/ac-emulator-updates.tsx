@@ -1,5 +1,7 @@
 import { DeckyNativeProviderMenuButton } from "./decky-native-provider-menu-button";
 import { toolEvent } from "./ac-tool-diagnostics";
+import { beginDeckyCompactPopup } from "./decky-compact-popup-state";
+import { pickDeckyFolder } from "./decky-toast-audio-picker";
 import { DialogButton, Focusable, GamepadButton, ToggleField, type GamepadEvent } from "@decky/ui";
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { callDeckyBackendMethod } from "./decky-backend-bridge";
@@ -24,6 +26,7 @@ type Status = {
   batch?: BatchResult[];
   rows: Row[]; background: boolean; nightly: boolean; busy: UpdateMessage | ""; error: UpdateMessage | "";
   activeName?: string; phase?: UpdateMessage | ""; queued: string; checked: number; progress: number;
+  installLocation?: string; manualCount?: number; manualError?: "manualUnavailable" | "manualTooLarge" | "failed";
   history: { name: string; version: string; when: number; action: "installed" | "restored" }[];
 };
 type Back = MutableRefObject<() => boolean>;
@@ -98,6 +101,10 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
   const [tab, setTab] = useState(0);
   const [selected, setSelected] = useState<Row>();
   const [settings, setSettings] = useState(false);
+  const [locationPending, setLocationPending] = useState(false);
+  const locationTask = useRef(false);
+  const restoreLocationFocus = useRef(false);
+  const locationButton = useRef<HTMLDivElement>(null);
   const [confirm, setConfirm] = useState<"install" | "queue" | "restore">();
   const [review, setReview] = useState<Row[]>();
   const [excluded, setExcluded] = useState(new Set<string>());
@@ -116,7 +123,7 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
   const busy = Boolean(data?.busy);
   const batch = data?.batch ?? [];
   const waiting = batch.some(entry => entry.status === "waiting");
-  const locked = busy || Boolean(data?.queued) || waiting;
+  const locked = busy || Boolean(data?.queued) || waiting || locationPending;
   const index = batch.findIndex(entry => entry.status === "installing");
   const reviewing = !!review;
   const hasSummary = batch.length > 0;
@@ -129,7 +136,7 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
 
   function send(action: string, args?: object) {
     const n = ++generation.current;
-    void request(action, args).then(result => {
+    return request(action, args).then(result => {
       if (!mounted.current || generation.current !== n) return;
       setFailures(0);
       if (!result.busy && (result.checked !== data?.checked || result.error !== data?.error)) {
@@ -150,6 +157,7 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
     return () => { mounted.current = false; };
   }, []);
   useEffect(() => {
+    if (locationPending) return;
     if (!busy && !waiting && !data?.queued && !failed) {
       const expiration = Math.min(...(data?.rows.flatMap(r => r.hiddenUntil ? [r.hiddenUntil] : []) ?? []));
       if (!Number.isFinite(expiration)) return;
@@ -161,7 +169,7 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
       if (mounted.current && scheduled === generation.current) send("status");
     }, failed ? Math.min(30000, failures * 5000) : busy ? 700 : 2500);
     return () => clearTimeout(timer);
-  }, [data, failures, busy, waiting]);
+  }, [data, failures, busy, waiting, locationPending]);
   useEffect(() => {
     const returning = initialReview.current && !reviewing;
     initialReview.current = reviewing;
@@ -170,6 +178,7 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
     return requestDeckySteamGamepadFocusAfterMount(target);
   }, [detail, settings, tab, confirm, reviewing]);
   back.current = () => {
+    if (locationTask.current) return true;
     if (confirm) setConfirm(undefined);
     else if (reviewing) setReview(undefined);
     else if (settings) setSettings(false);
@@ -177,6 +186,43 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
     else return false;
     return true;
   };
+
+  useLayoutEffect(() => {
+    if (locationPending || !restoreLocationFocus.current) return;
+    restoreLocationFocus.current = false;
+    return requestDeckySteamGamepadFocusAfterMount(locationButton.current ?? activeTab.current);
+  }, [locationPending]);
+
+  async function editInstallLocation(forget = false) {
+    if (!data || locked || locationTask.current) return;
+    locationTask.current = true;
+    setLocationPending(true);
+
+    try {
+      if (forget) {
+        await send("forgetInstallLocation");
+        return;
+      }
+
+      const releasePopup = beginDeckyCompactPopup();
+      let path: string | undefined;
+      try {
+        const start = data.manualError === "manualUnavailable" ? "/home" : data.installLocation || "/home";
+        path = await pickDeckyFolder(start);
+      } finally {
+        releasePopup();
+      }
+      if (path && mounted.current) await send("setInstallLocation", { path });
+    } catch {
+      if (mounted.current) setFailures(count => count + 1);
+    } finally {
+      locationTask.current = false;
+      if (mounted.current) {
+        restoreLocationFocus.current = true;
+        setLocationPending(false);
+      }
+    }
+  }
 
   const action = (name: string) => {
     if (!row || locked) return;
@@ -187,6 +233,7 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
   const error = failed ? "offline" : data?.error;
   const available = data?.rows.filter(r => r.notify) ?? [];
   const rows = tab === 0 ? available : data?.rows ?? [];
+  const missingInstall = data !== undefined && data.rows.length === 0 && !busy;
   const channel = (r: Row) => r.channel === "nightly" ? t("nightlyLabel") : r.channel === "stable" ? t("stable") : "";
   const version = (r: Row) => [channel(r), r.version].filter(Boolean).join(" · ");
   const phase = data?.phase || data?.busy;
@@ -255,7 +302,24 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
           {(["background", "nightly"] as const).map(key => <ToggleField key={key} label={t(key)}
             description={t(key === "background" ? "backgroundHelp" : "nightlyHelp")}
             checked={Boolean(data?.[key])} disabled={!data || locked}
-            onChange={value => send(key, { value })} />)}
+            onChange={value => void send(key, { value })} />)}
+          <div style={stack}>
+            <strong>{t("installLocation")}</strong>
+            <div style={help}>{t("installLocationHelp")}</div>
+            {data?.installLocation && <div style={help}>
+              {data.installLocation}
+              {data.manualCount !== undefined && <div>{t("manualCount")} · {data.manualCount.toLocaleString(locale)}</div>}
+            </div>}
+            {data?.manualError && <div role="alert" style={help}>{t(data.manualError)}</div>}
+            <Focusable flow-children="row" tabIndex={-1} style={rail}>
+              <DialogButton ref={locationButton} style={paired} disabled={!data || locked}
+                onClick={() => void editInstallLocation()}>
+                {t(data?.installLocation ? "changeInstallLocation" : "chooseInstallLocation")}
+              </DialogButton>
+              {data?.installLocation && <DialogButton style={paired} disabled={locked}
+                onClick={() => void editInstallLocation(true)}>{t("forgetInstallLocation")}</DialogButton>}
+            </Focusable>
+          </div>
         </> : detail ? <>
           <DialogButton ref={detailFocus} onClick={() => back.current()} style={control}>{t("back")} · {selected.name}</DialogButton>
           {!row && <div>{t("changed")}</div>}
@@ -309,6 +373,13 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
             {t("updateAll")} ({available.length})
           </DialogButton>}
           {data && !hasSummary && !busy && !rows.length && !error && <div style={help}>{t(data.rows.length ? "none" : "empty")}</div>}
+          {missingInstall && !hasSummary && <>
+            <div style={help}>{t("installLocationHelp")}</div>
+            {data.manualError && <div role="alert" style={help}>{t(data.manualError)}</div>}
+            <DialogButton ref={locationButton} style={control} disabled={locked} onClick={() => void editInstallLocation()}>
+              {t(data.installLocation ? "changeInstallLocation" : "chooseInstallLocation")}
+            </DialogButton>
+          </>}
           {!(tab === 0 && hasSummary) && rows.map(r => {
             const icon = r.name === "shadPS4" ? shad : r.name === "RPCS3" ? rpcs3 : r.name === "Xenia" ? xenia : undefined;
             return <DialogButton key={r.id} ref={node => { if (node) buttons.current.set(r.id, node); else buttons.current.delete(r.id); }}

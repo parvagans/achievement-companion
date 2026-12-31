@@ -1,5 +1,7 @@
 import type { LedgerRow } from "@core/ac-personal-progress";
 export { saveTrackedUnlock } from "./ac-history";
+import { recapCards, type SavedCard } from "@core/ac-milestone-recap";
+import { readCloudMilestones } from "./ac-cloud-milestone-history";
 import { openLedger } from "./ac-history-db";
 
 export function dayBounds(at: number) {
@@ -33,18 +35,24 @@ export async function readPersonalProgress(viewer: string, consume: (row: Ledger
   if (typeof indexedDB === "undefined") throw Error("Local history unavailable");
   const db = await openLedger();
   try {
+    const archived = await new Promise<SavedCard[]>((resolve,reject) => {
+      const request = db.transaction("ac_history").objectStore("ac_history").get([viewer,"milestone_recaps","retained-v1"]);
+      request.onsuccess = () => resolve(request.result?.data?.cards ?? []);
+      request.onerror = () => reject(request.error);
+    });
+    const report = recapCards([...archived, ...(readCloudMilestones(viewer)?.recent ?? [])], consume);
     let lower: IDBValidKey = [viewer];
     while (active()) {
-      const rows = await new Promise<(LedgerRow & { id: string })[]>((resolve, reject) => {
+      const rows = await new Promise<(LedgerRow & { id: string; appId: number })[]>((resolve, reject) => {
         const store = db.transaction("unlocks").objectStore("unlocks");
         const request = store.getAll(IDBKeyRange.bound(lower, [viewer, []], true, true), 256);
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
       });
       if (!active()) return;
-      rows.forEach(consume);
+      rows.forEach(report.add);
       const last = rows.at(-1);
-      if (!last || rows.length < 256) return;
+      if (!last || rows.length < 256) { if (active()) report.finish(); return; }
       lower = [viewer, last.provider, last.appId, last.id];
     }
   } finally { db.close(); }

@@ -7,6 +7,7 @@ import { withNativeHiddenAchievementDetails } from "../../decky-native-hidden-ac
 import { nativeSteamText } from "../../native-localization";
 
 export interface PsnProjection {
+  readonly titleId: string;
   readonly title: string;
   readonly platform: PsnTrophyStyle | undefined;
   readonly isPs5: boolean;
@@ -55,7 +56,7 @@ export function projectPsnTrophies(input: unknown, title: PsnTitle, extraSet = f
       id: Number(id), name: data.groupNames.get(id) || nativeSteamText("trophyGroup", { id: Number(id) }), model: model(groupRows),
     }));
   return {
-    title: title.title, platform: data.platform, isPs5: data.platform === "ps5",
+    titleId: title.npwr, title: title.title, platform: data.platform, isPs5: data.platform === "ps5",
     model: model(rows), queryBase: model(base), querySubsets: subsets,
   };
 }

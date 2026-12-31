@@ -8,12 +8,13 @@ import { milestoneSymbols, type MarkKind } from "./decky-milestone-labels";
 import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
 import { readDeckyStorageText, writeDeckyStorageTextPreservingExisting } from "./storage";
 import { useDeckyCompactDropdownPopupGuard } from "./decky-compact-dropdown-popup-guard";
-import { DeckyModalScroll, DeckyModalTabs } from "./decky-modal-scroll";
+import { AcCommunity, type PersonalSection } from "./ac-community";
+import { MilestoneHeading } from "./decky-milestone-stats";
+import { DeckyModalScroll } from "./decky-modal-scroll";
 import { openDeckyStandardModal } from "./decky-standard-modal";
 import { nativeSteamText as t, readNativeSteamLocale } from "./native-localization";
 
 type Report = ReturnType<ReturnType<typeof personalProgress>["finish"]>;
-const tabs = ["mileRecap", "mileChallenges", "mileRecords", "mileCollections"] as const;
 const labels = { unlocks: "achievements", rare: "mileRareCount", games: "mileExplorer" } as const;
 
 function Panel({ title, value, kind, children, open, initial = false }: { open?: (node: HTMLDivElement) => void; initial?: boolean; title: string; value: string; kind: MarkKind; children?: ReactNode }) {
@@ -71,8 +72,7 @@ function CollectionList({ item, viewer }: { item: Collection; viewer: string }) 
 
 const cardCss = "[data-ac-personal-card]:is(.gpfocus,:focus-visible){outline:2px solid white;outline-offset:-2px}";
 
-function PersonalProgress({ viewer }: { viewer: string }) {
-  const [tab, select] = useState<typeof tabs[number]>("mileRecap");
+export function PersonalProgress({ viewer, tab }: { viewer: string; tab: PersonalSection }) {
   const [report, setReport] = useState<Report>();
   const [failed, setFailed] = useState(false);
   const [at, setAt] = useState(() => monthStart(Date.now()));
@@ -80,10 +80,7 @@ function PersonalProgress({ viewer }: { viewer: string }) {
   const key = "ac-personal-goals:v1:" + viewer;
   const [goals, setGoals] = useState(() => parseGoals(readDeckyStorageText(key)));
   const [saveError, setSaveError] = useState(false);
-  const first = useRef<HTMLDivElement | null>(null);
   const showing = useRef(false);
-  const ready = !!report;
-  useLayoutEffect(() => ready ? requestDeckySteamGamepadFocusAfterMount(first.current, 6) : undefined, [ready]);
   function show(item: Collection, node: HTMLDivElement) {
     if (showing.current || viewer !== readDeckySteamShortcutViewer()) return;
     showing.current = true;
@@ -128,10 +125,8 @@ function PersonalProgress({ viewer }: { viewer: string }) {
     setSaveError(!saved);
     if (saved) setGoals(next);
   };
-  return <Focusable flow-children="column" tabIndex={-1} noFocusRing style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
+  return <Focusable data-ac-personal-content="" flow-children="column" tabIndex={-1} noFocusRing style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
     <style>{cardCss}</style>
-    <DeckyModalTabs label={t("milePersonalHub")} tabs={tabs.map(id => ({ id, label: t(id) }))}
-      setButton={(id, node) => { if (id === "mileRecap") first.current = node; }} active={tab} onSelect={select} onFocusTab={select} />
     <div style={{ fontSize: 13, lineHeight: 1.3, marginBottom: 6, color: "#c5d6e8" }}>
       {tab === "mileCollections" ? ((!report.best ? t("mileNoLedger") + " " : "") + t("mileTierHelp"))
         : t(tab === "mileChallenges" ? "mileChallengeHelp" : "mileLocalHelp")}
@@ -186,5 +181,7 @@ function PersonalProgress({ viewer }: { viewer: string }) {
 export function openPersonalProgress(viewer: string, onClose: () => void) {
   openDeckyStandardModal({ title: t("milePersonalHub"), closeLabel: t("close"), onClose,
     viewportSafe: true, fitSteamContent: true, preserveCompactSession: true, stabilizeCloseFocus: true,
-    renderContent: () => <PersonalProgress viewer={viewer} /> });
+    closeInHeader: true, renderTitle: close => <MilestoneHeading title={t("milePersonalHub")} state={undefined} close={close} />,
+    renderContent: close => <AcCommunity viewer={viewer} history={undefined} close={close}
+      personal={tab => <PersonalProgress viewer={viewer} tab={tab} />} /> });
 }

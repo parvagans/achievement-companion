@@ -1,5 +1,5 @@
 export type LedgerRow = {
-  gameKey?: string; id?: string; at: number; appId: number; provider: string; rate?: number; game?: string; title?: string; completed?: boolean;
+  gameKey?: string; id?: string; at: number; appId?: number; historicalCard?: true; provider: string; rate?: number; game?: string; title?: string; completed?: boolean;
 };
 
 export const targets = {
@@ -47,8 +47,9 @@ export function personalProgress(now: number) {
   const counted = new Set<string>();
   function add(row: LedgerRow) {
     if (!Number.isSafeInteger(row.at) || row.at <= 0 || row.at > now + 1500) return;
-    if (!Number.isSafeInteger(row.appId) || row.appId <= 0 || row.appId > 0xffffffff ||
-        typeof row.provider !== "string" || !row.provider.trim()) return;
+    const hasGame = row.appId === undefined ? row.historicalCard && !!row.gameKey && !!row.game :
+      Number.isSafeInteger(row.appId) && row.appId > 0 && row.appId <= 0xffffffff;
+    if (!hasGame || typeof row.provider !== "string" || !row.provider.trim()) return;
     if (row.id !== undefined) {
       if (typeof row.id !== "string" || !row.id.trim()) return;
       const identity = JSON.stringify([row.provider, row.appId, row.id]);

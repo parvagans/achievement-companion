@@ -80,7 +80,7 @@ test("Quick Access shows toast and language settings in separate native popup ta
   assert.match(style.props.children, /min\(42%, 13rem\)/u);
   assert.equal(tabs.props.active, "theme");
   assert.equal(tabs.props.scrollable, undefined);
-  assert.deepEqual(tabs.props.tabs.map(({ label }: { label: string }) => label), ["Theme", "Game Badge", "Notifications", "Language", "History", "Diagnostics"]);
+  assert.deepEqual(tabs.props.tabs.map(({ label }: { label: string }) => label), ["Theme", "Game Badge", "Notifications", "Language", "Diagnostics"]);
   assert.equal(themeTab.key, "theme");
 
   const rows = () => PluginSettingsModalContent().props.children[1].props.children.props.children.filter(Boolean);

@@ -1,28 +1,30 @@
-import { nativeSteamTrophyGrade } from "./native-localization";
+import { ComparisonHeading, ResultPanel } from "./ac-comparison-results";
 import type { networkComparison } from "./ac-network-comparison";
-import { formatNativeAchievementUnlockTime, useAchievementDateLocale } from "./decky-native-achievement-dates";
+import { comparisonSet, consoleComparisonSet, retroComparisonSet, verifySteamSet, type ComparisonProjection } from "./ac-comparison-set";
+import { AcComparisonView, publishOpenSet } from "./ac-comparison-view";
 import { MilestoneGate, openMilestoneHistory } from "./decky-milestone-stats";
 import { emptyMilestones } from "./decky-milestones";
 import { steamGameMilestones } from "./decky-steam-game-milestones";
-import { DialogButton, Focusable } from "@decky/ui";
+import { DialogButton } from "@decky/ui";
 import { readLibraryOption, subscribeNativeGlobalStatsPreference } from "./decky-native-achievement-global-stats";
-import { useSyncExternalStore, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useSyncExternalStore, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { callDeckyBackendMethod } from "./decky-backend-bridge";
 import { readDeckyProviderConfigs } from "./providers/provider-config-store";
 import { openDeckyStandardModal } from "./decky-standard-modal";
 import { DeckyModalScroll, DeckyModalTabs } from "./decky-modal-scroll";
 import { DeckyTextField } from "./decky-text-field";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
-import { isAchievementPinned, pinAchievement, unpinAchievement } from "./decky-game-overview-preferences";
 import type { NativeAchievementPinTarget, NativeAchievementRow } from "./decky-native-achievement-actions";
 import type { NativeRetroAchievementsProjection } from "./decky-native-retroachievements-projection";
-import { compareRows, filters, loadFollowing, raRows, steamRows, type ComparisonFilter, type ComparisonPlayer, type ComparedRow } from "./decky-comparison-model";
-import { nativeSteamText as t, formatNativeSteamPercent } from "./native-localization";
+import { compareRows, loadFollowing, raRows, steamRows, type ComparisonPlayer } from "./decky-comparison-model";
+import { nativeSteamText as t } from "./native-localization";
 
 type Result = ReturnType<typeof compareRows>;
 interface Scope {
   subscribe?(listener: () => void): () => void;
   network?: ReturnType<typeof networkComparison>;
+  console?: { provider: string; read(): ComparisonProjection | undefined };
+  readSets?(): NativeRetroAchievementsProjection[];
   appId: number;
   viewer: string;
   sets: NativeRetroAchievementsProjection[];
@@ -33,6 +35,7 @@ interface Scope {
   resolve(row: NativeAchievementRow): NativeAchievementPinTarget | undefined;
 }
 interface SteamFriends {
+  appStore?: { GetAppOverviewByAppID?(appId: number): { display_name?: string } | undefined };
   friendStore?: {
     currentUserSteamID?: { ConvertTo64BitString(): string };
     allFriends?: readonly { display_name: string; steamid64: string }[];
@@ -43,7 +46,7 @@ interface SteamFriends {
   } };
 }
 
-function comparisonSource(scope: Scope) {
+function comparisonSource(scope: Scope, owner?: Document) {
   const { sets, viewer, reveal, network } = scope;
   const app = String(scope.appId);
   const steam = globalThis as SteamFriends;
@@ -84,123 +87,37 @@ function comparisonSource(scope: Scope) {
     }
     return compareRows(sets.flatMap(set => raRows(set)), theirs, reveal);
   }
-  return { friends, compare, valid, scope, ra, network };
+  async function localSet(signal: AbortSignal) {
+    signal.throwIfAborted();
+    if (!valid()) throw Error("Session changed");
+    if (ra) return retroComparisonSet(scope.readSets?.() ?? sets, ra.mode);
+    if (scope.console) {
+      const projection = scope.console.read();
+      if (!projection) throw Error("Missing progress");
+      const provider = scope.console.provider;
+      if (network?.provider === "xbox-network") {
+        const { title, rows } = await network.completeXbox(signal, valid);
+        return comparisonSet(provider, title, "standard", rows);
+      }
+      return consoleComparisonSet(provider, projection, scope.selectedSet, network?.psnBase);
+    }
+    const own = await steam.SteamClient!.Apps.GetMyAchievementsForApp(app);
+    if (!valid()) throw Error("Session changed");
+    const rows = steamRows(own, scope.steamSchema, scope.selectedSet);
+    verifySteamSet(scope.steamSchema, scope.selectedSet, rows);
+    return comparisonSet("steam", app, "standard", rows);
+  }
+  const game = ra?.title || steam.appStore?.GetAppOverviewByAppID?.(scope.appId)?.display_name || "";
+  return { friends, compare, valid, scope, ra, network, game, localSet, owner, back: undefined as (() => boolean) | undefined };
 }
 
 type Source = ReturnType<typeof comparisonSource>;
-const ellipsis: CSSProperties = { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
-const accents = ["#9be065", "#6bd5ff"] as const;
-
-function Progress({ name, count, points, result, color, xbox }: {
-  name: string; count: number; points: number; result: Result; color: string; xbox: boolean;
-}) {
-  return <div style={{ flex: 1, minWidth: 0 }}>
-    <div style={{ display: "flex", gap: 6, alignItems: "baseline" }}>
-      <b style={{ ...ellipsis, flex: 1 }}>{name}</b>
-      <span>{count} / {result.total}</span>
-      <b style={{ color }}>{formatNativeSteamPercent(count / result.total)}</b>
-    </div>
-    <div style={{ height: 6, borderRadius: 4, overflow: "hidden", background: "#080f1c99", marginTop: 6 }}>
-      <div style={{ width: count * 100 / result.total + "%", height: "100%", background: color }} />
-    </div>
-    {result.possible > 0 && <div style={{ fontSize: 13, marginTop: 3 }}>{t(xbox ? "xeniaGamerscore" : "points")} · {points} / {result.possible}</div>}
-  </div>;
-}
-
-function comparisonClock(locale?: string) {
-  const clock = new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", second: "2-digit" });
-  return {
-    date: (time: number) => formatNativeAchievementUnlockTime(time, locale, undefined, true),
-    time: (time: number) => clock.format(time * 1000),
-  };
-}
-
-function Status({ earned, time, color, clock }: { earned: boolean; time: number; color: string; clock: ReturnType<typeof comparisonClock> }) {
-  const date = earned && clock.date(time);
-  return <span style={{ textAlign: "center", fontSize: 13, fontVariantNumeric: "tabular-nums" }}>
-    <span style={{ display: "block", fontSize: 14, fontWeight: 600, color: earned ? color : "inherit" }}>
-      {earned ? "✓" : "—"} {date}
-    </span>
-    {date ? <time dateTime={new Date(time * 1000).toISOString()}>{clock.time(time)}</time>
-      : t(earned ? "qamHomeUnlocked" : "qamGamesLocked")}
-  </span>;
-}
-
-const columns: CSSProperties = { display: "grid", gridTemplateColumns: "minmax(0,1fr) repeat(2, 17%)", padding: "5px 9px", gap: 6, alignItems: "center" };
-function Achievement({ source, row, more, clock }: { clock: ReturnType<typeof comparisonClock>; source: Source; row: ComparedRow; more: (() => void) | undefined }) {
-  const { mine, friend } = row;
-  const target = !mine.bAchieved ? source.scope.resolve(mine) : undefined;
-  const [pinned, setPinned] = useState(() => !!target && isAchievementPinned(target, target.achievementId));
-  function toggle() {
-    if (!target || !source.valid()) return;
-    const live = source.scope.resolve(mine);
-    if (!live || live.gameId !== target.gameId || live.accountId !== target.accountId || live.mode !== target.mode) return;
-    if (isAchievementPinned(live, live.achievementId)) unpinAchievement(live, live.achievementId);
-    else pinAchievement(live, live.achievementId, live.mode);
-    setPinned(isAchievementPinned(live, live.achievementId));
-  }
-  return <Focusable tabIndex={0} noFocusRing {...{ focusable: true }} onGamepadFocus={() => more?.()} role={target ? "button" : "group"} data-ac-comparison-row=""
-    {...(target ? { onClick: toggle, onActivate: toggle, onOKActionDescription: t(pinned ? "unpin" : "pin") } : {})}
-    style={{ ...columns, borderRadius: 5, marginBottom: 5, minHeight: 54, background: "#ffffff12", fontSize: 15 }}>
-    <div style={{ display: "flex", gap: 9, alignItems: "center", overflowWrap: "anywhere", minWidth: 0 }}>
-      {mine.strImage && <img width={42} height={42} loading="lazy" src={mine.strImage} alt="" style={{ borderRadius: 4, flex: "none", filter: mine.bAchieved ? undefined : "grayscale(1)" }} />}
-      <div><b>{mine.trophyGrade && nativeSteamTrophyGrade(mine.trophyGrade) + " · "}{mine.strName || t("hiddenAchievement")}</b>
-        {pinned && <strong style={{ color: accents[0] }}> · {t("pinned")}</strong>}
-        {mine.strDescription && <div style={{ fontSize: 13, opacity: .88 }}>{mine.strDescription}</div>}</div>
-    </div>
-    <Status clock={clock} earned={mine.bAchieved} time={mine.rtUnlocked} color={accents[0]} />
-    <Status clock={clock} {...friend} color={accents[1]} />
-  </Focusable>;
-}
-
-function ResultPanel({ source, result, name, change }: { source: Source; result: Result; name: string; change(): void }) {
-  const [filter, setFilter] = useState<ComparisonFilter>(() => filters.find(k => result.groups[k].length > 0) ?? "theirs");
-  const [limit, setLimit] = useState(40);
-  const rows = result.groups[filter];
-  const { locale, readLocale } = useAchievementDateLocale();
-  const clock = useMemo(() => comparisonClock(locale), [locale]);
-  const active = useRef<HTMLDivElement | null>(null);
-  useEffect(() => requestDeckySteamGamepadFocusAfterMount(active.current), []);
-  const select = (k: ComparisonFilter) => { if (filter !== k) { setFilter(k); setLimit(40); } };
-  const labels = { theirs: t("cmpTheirs"), mine: t("cmpMine"), both: t("cmpBoth"), neither: t("cmpNeither") };
-  return <>
-    <div style={{ display: "flex", gap: 22, padding: "6px 12px", marginBottom: 6, flex: "none", borderRadius: 7, fontSize: 16,
-      background: "linear-gradient(112deg,#32493b,#182e42 65%,#214862)" }}>
-      <Progress xbox={source.network?.provider === "xbox-network"} name={t("cmpYou")} color={accents[0]} count={result.mine} points={result.myPoints} result={result} />
-      <Progress xbox={source.network?.provider === "xbox-network"} name={name} color={accents[1]} count={result.theirs} points={result.theirPoints} result={result} />
-    </div>
-    <DeckyModalTabs label={t("cmpTitle")} tabs={filters.map(id => ({ id, label: labels[id] + " (" + result.groups[id].length + ")" }))}
-      active={filter} onSelect={select} onFocusTab={select} setButton={(k, node) => { if (k === filter && node) active.current = node; }} />
-    <style>{`
-      [data-ac-comparison-row].gpfocus, [data-ac-comparison-row]:hover {
-        box-shadow: inset 0 0 0 2px #c3ebff;
-        background: linear-gradient(110deg,#325775,#253e50) !important;
-      }
-      [data-ac-compare-switch].gpfocus { color: white; background: #35566d; }
-    `}</style>
-    <div ref={readLocale} style={{ ...columns, paddingBlock: 0, marginBottom: 4, fontSize: 14, flex: "none" }}>
-      <Focusable data-ac-compare-switch="" tabIndex={0} role="button" onClick={change} onActivate={change}
-        onOKActionDescription={t("cmpSwitch")} style={{ justifySelf: "start", cursor: "pointer", padding: "3px 6px", borderRadius: 3 }}>
-        {t("cmpSwitch")} ▾
-      </Focusable>
-      <b style={{ textAlign: "center", color: accents[0] }}>{t("cmpYou")}</b>
-      <b style={{ ...ellipsis, textAlign: "center", color: accents[1] }}>{name}</b>
-    </div>
-    <DeckyModalScroll key={filter} kind="achievement-details">
-      {rows.length === 0 && <div>{t("qamStateNoAchievementFilter")}</div>}
-      {rows.slice(0, limit).map((row, i) => <Achievement key={row.mine.strID} row={row} source={source} clock={clock}
-        more={i === limit - 5 && limit < rows.length ? () => setLimit(n => n + 40) : undefined} />)}
-      {rows.length > limit && <DialogButton onClick={() => setLimit(limit + 40)}>{t("qamStatsMore")}</DialogButton>}
-    </DeckyModalScroll>
-  </>;
-}
-
 // The Steam modal is a separate React root. A provider unlink or account
 // change must also unmount cached names/results when no request is in flight.
 function Compare({ source }: { source: Source }) {
   const [expired, expire] = useState(false);
   useEffect(() => {
-    if (expired || !source.network) return;
+    if (expired) return;
     const check = () => { if (!source.valid()) expire(true); };
     const unsubscribe = source.scope.subscribe?.(check);
     // Steam account changes can occur outside the achievement store.
@@ -212,11 +129,32 @@ function Compare({ source }: { source: Source }) {
       window.removeEventListener("focus", check);
     };
   }, [source, expired]);
-  if (expired || (source.network && !source.valid())) return <p role="status">{t("cmpUnavailable")}</p>;
+  if (expired || !source.valid()) return <p role="status">{t("cmpUnavailable")}</p>;
   return <CompareSession source={source} />;
 }
 
 function CompareSession({ source }: { source: Source }) {
+  const localOnly = !!source.scope.console && !source.network;
+  const [cloud, setCloud] = useState(localOnly);
+  const [selected, setSelected] = useState(false);
+  const tab = useRef<HTMLDivElement | null>(null);
+  const mode = cloud ? "players" : "friends";
+  useLayoutEffect(() => !selected && !localOnly ? requestDeckySteamGamepadFocusAfterMount(tab.current) : undefined,
+    [selected, localOnly]);
+  return <>
+    {!localOnly && !selected && <DeckyModalTabs label={t("cmpTitle")}
+      tabs={[{ id: "friends", label: t("acCmpFriends") }, { id: "players", label: t("acPlayersTitle") }]}
+      active={mode} setButton={(id, node) => { if (id === mode && node) tab.current = node; }}
+      onSelect={id => setCloud(id === "players")} onFocusTab={id => setCloud(id === "players")} />}
+    {cloud ? <AcComparisonView game={source.game} owner={source.owner ?? document} viewer={source.scope.viewer} readSet={source.localSet} valid={source.valid}
+      navigation={source} onSelection={setSelected} localOnly={localOnly}
+      renderResult={(name, result, change, mode, race, level) =>
+        <ResultPanel viewer={source.scope.viewer} xbox={source.network?.provider === "xbox-network" || source.scope.console?.provider === "xenia"} resolve={source.scope.resolve} valid={source.valid} name={name} result={result} change={change} mode={mode} race={race} level={level} shared />} />
+      : <ProviderCompare source={source} onSelection={setSelected} />}
+  </>;
+}
+
+function ProviderCompare({ source, onSelection }: { source: Source; onSelection(selected: boolean): void }) {
   const [players, setPlayers] = useState<ComparisonPlayer[]>();
   const more = useRef(false);
   const [search, setSearch] = useState("");
@@ -238,24 +176,31 @@ function CompareSession({ source }: { source: Source }) {
         const list = await source.friends(signal, more.current);
         if (signal.aborted) return;
         setPlayers(list.sort((a, b) => a.name.localeCompare(b.name)));
-        if (list.length === 1 && !source.network?.hasMore() && !more.current) setPlayer(list[0]);
       }
     };
     void load().catch(() => { if (!signal.aborted) setError(true); });
     return () => controller.abort();
   }, [player, players, attempt, source]);
   useEffect(() => {
-    if ((!player && players) || error) return requestDeckySteamGamepadFocusAfterMount(first.current);
+    if (error && player) return requestDeckySteamGamepadFocusAfterMount(first.current);
     return undefined;
   }, [players, player, error]);
   const change = () => { setPlayer(undefined); setResult(undefined); setError(false); setSearch(""); };
+  useLayoutEffect(() => {
+    onSelection(!!player);
+    source.back = () => {
+      if (!player) return false;
+      change();
+      return true;
+    };
+    return () => { source.back = undefined; };
+  }, [source, player, onSelection]);
   if (error) return <>
     <p>{t(source.network && player ? "cmpNoSharedData" : "cmpUnavailable")}</p>
     <DialogButton ref={first} onClick={() => retry(n => n + 1)}>{t("qamGamesRetry")}</DialogButton>
-    {player && <DialogButton onClick={change}>{t("cmpSwitch")}</DialogButton>}
   </>;
   if (!players || (player && !result)) return <div>{t("qamStateLoadingAchievements")}</div>;
-  if (result && player) return <ResultPanel source={source} name={player.name} result={result} change={change} />;
+  if (result && player) return <ResultPanel viewer={source.scope.viewer} xbox={source.network?.provider === "xbox-network" || source.scope.console?.provider === "xenia"} resolve={source.scope.resolve} valid={source.valid} name={player.name} result={result} change={change} mode={source.ra?.mode} />;
   const matches = players.filter(p => p.name.toLowerCase().includes(search.trim().toLowerCase()));
   return <>
     <div style={{ fontSize: 15, marginBottom: 6 }}>{t(source.ra ? "cmpFollowing" : source.network?.provider === "psn" ? "cmpPsn" : source.network ? "cmpXbox" : "cmpSteam")}</div>
@@ -316,6 +261,24 @@ export function FriendComparisonButton({ scope, banner }: { scope: Scope; banner
   const opened = useRef(false);
   const readEnabled = () => readLibraryOption(scope.viewer, "comparisons");
   const enabled = useSyncExternalStore(subscribeNativeGlobalStatsPreference, readEnabled, readEnabled);
+  const latest = useRef(scope);
+  latest.current = scope;
+  const mode = scope.sets[0]?.mode;
+  // Publish once the current page settles. This also covers a player who never
+  // opens Compare. No network lookups run for private-only or offline accounts.
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    const sync = () => {
+      const current = latest.current;
+      if (!ref.current?.isConnected || !current.current()) return;
+      const source = comparisonSource(current);
+      void publishOpenSet({ game: source.game, viewer: current.viewer, valid: source.valid, readSet: source.localSet },
+        controller.signal).catch(() => { /* An explicit comparison retries and reports errors. */ });
+    };
+    const timer = window.setTimeout(sync, 900);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [enabled, scope.viewer, scope.appId, scope.selectedSet, scope.console?.provider, mode]);
   useLayoutEffect(() => {
     if (!banner) return;
     banner(true);
@@ -324,13 +287,13 @@ export function FriendComparisonButton({ scope, banner }: { scope: Scope; banner
   function open() {
     const origin = ref.current;
     if (!origin || opened.current || !scope.current()) return;
-    const source = comparisonSource(scope);
-    const mode = source.ra?.mode;
-    const subtitle = source.ra ? " · " + (mode === "hardcore" ? t("emulatorToastHardcore") : mode === "softcore" ? t("emulatorToastSoftcore") : t("qamBoth")) : "";
+    const source = comparisonSource(scope, origin.ownerDocument);
     opened.current = true;
     openDeckyStandardModal({
-      title: t("cmpTitle") + subtitle, closeLabel: t("close"), viewportSafe: true, fitSteamContent: true, wide: true,
+      title: t("cmpTitle"), closeLabel: t("close"), viewportSafe: true, fitSteamContent: true, wide: true,
+      renderTitle: close => <ComparisonHeading game={source.game} back={() => { if (!source.back?.()) close(); }} />,
       renderContent: () => <Compare source={source} />,
+      onBack: () => source.back?.() ?? false,
       onClose: () => {
         opened.current = false;
         if (origin.isConnected) requestDeckySteamGamepadFocusAfterMount(origin);
@@ -341,7 +304,7 @@ export function FriendComparisonButton({ scope, banner }: { scope: Scope; banner
       fontSize: banner ? ".8125rem" : ".875rem", lineHeight: "1.0625rem", padding: "0 .7em", minWidth: 0, borderRadius: 2,
       height: banner ? "2.25rem" : "1.85rem", width: "auto", flex: "none", whiteSpace: "nowrap" };
   return <>
-    {!scope.network && <MilestoneGate><GameMilestonesButton scope={scope} style={style} /></MilestoneGate>}
+    {!scope.network && !scope.console && <MilestoneGate><GameMilestonesButton scope={scope} style={style} /></MilestoneGate>}
     {enabled && <DialogButton ref={ref} data-ac-compare={banner ? "banner" : "toolbar"} aria-label={t("cmpTitle")}
       onClick={open} onOKActionDescription={t("cmpTitle")} style={style}>
     <svg width="1.15em" height="1.15em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">

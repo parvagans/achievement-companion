@@ -1,3 +1,4 @@
+import { readAcCloud, setAcCloudEnabled, startAcCloudImport, syncAcCloud } from "../src/platform/decky/ac-cloud-sync";
 import { reviewHistory } from "../src/platform/decky/ac-history-review";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -157,4 +158,129 @@ test("impossible events are isolated and a position regression cannot earn a pro
   assert.equal(result.counts.flagged, 3);
   assert.equal(result.counts.local, 1);
   assert.equal(result.counts.provider_verified, 0);
+});
+
+test("pilot sync requires consent, retries queued unlocks and keeps cloud data out of the local milestone ledger", async () => {
+  const owner = "76561198000000006";
+  storeHistorySettings(owner, { ...historySettings(owner), since: 1, enabled: true });
+  const original = Date.now() - 86_400_000;
+  await saveTrackedUnlock(owner, { ...event, id: "before-consent", at: original });
+  await syncAcCloud(owner);
+  assert.equal((await readAcCloud(owner)).pending, 0);
+  assert.equal((await readAcCloud(owner)).importing, undefined);
+  setDeckyBackendCallImplementationForTests(async <T>(_route: string, ...args: unknown[]) => {
+    assert.deepEqual(args, ["account", owner, { action: "enable", version: 4 }]);
+    return { ok: true, version: 4, access: "sync" } as T;
+  });
+  await setAcCloudEnabled(owner, true);
+  const consent = await readAcCloud(owner);
+  assert.equal(consent.importing?.startedAt, consent.since);
+  assert.equal(consent.importing?.complete, false);
+  const next = consent.since + 1;
+  await saveTrackedUnlock(owner, { ...event, id: "after-consent", at: next });
+  assert.equal((await readAcCloud(owner)).pending, 1);
+  let attempts = 0;
+  setDeckyBackendCallImplementationForTests(async <T>(route: string, ...args: unknown[]) => {
+    assert.equal(route, "ac_cloud_request");
+    if (args[0] === "account") {
+      assert.deepEqual(args[2], { action: "pause" });
+      return { ok: true, access: "off" } as T;
+    }
+    assert.equal(args[0], "sync");
+    assert.equal(args[1], owner);
+    const payload = args[2] as { cursor: number; unlocks: { identity: string[]; earnedAt: number }[] };
+    assert.equal(payload.cursor, attempts < 2 ? 0 : 91);
+    assert.equal(payload.unlocks.length, 1);
+    const row = payload.unlocks[0]!;
+    assert.match(row.identity[1]!, /^[a-f0-9]{64}$/);
+    assert.deepEqual(Object.keys(row).sort(), ["earnedAt", "identity"]);
+    assert.equal(row.earnedAt, attempts < 2 ? original : next);
+    if (++attempts === 1) return { ok: false } as T;
+    const sequence = attempts === 2 ? 91 : 92;
+    return { ok: true, unlocks: [{ ...row, sequence }], cursor: sequence, hasMore: false } as T;
+  });
+  try {
+    await assert.rejects(syncAcCloud(owner));
+    assert.equal((await readAcCloud(owner)).pending, 1);
+    await syncAcCloud(owner);
+    const state = await readAcCloud(owner);
+    assert.equal(state.pending, 0);
+    assert.equal(state.synced, 2);
+    assert.equal(state.importing?.complete, true);
+    assert.equal(state.importing?.eligible, 1);
+    assert.equal(state.cursor, 92);
+    assert.equal((await records(owner)).filter(row => row.kind === "unlock_events").length, 2);
+    await saveTrackedUnlock(owner, { ...event, id: "discard-when-pausing", at: Date.now() });
+    assert.equal((await readAcCloud(owner)).pending, 1);
+    await setAcCloudEnabled(owner, false);
+    await syncAcCloud(owner);
+    assert.equal((await readAcCloud(owner)).pending, 0);
+    assert.equal(attempts, 3);
+  } finally { setDeckyBackendCallImplementationForTests(undefined); }
+});
+
+test("history import requires sync, keeps recorded dates, skips revoked or estimated data and resumes", async () => {
+  const owner = "76561198000000007";
+  storeHistorySettings(owner, { ...historySettings(owner), since: 1, enabled: true });
+  const old = Date.now() - 3 * 86400_000;
+  // Include more than one upload page and a row from another Steam account.
+  for (let index = 0; index < 34; index++) {
+    await saveTrackedUnlock(owner, { ...event, id: "archive-" + index, at: old + index });
+  }
+  await saveTrackedUnlock(owner, { ...event, id: "revoked", at: old + 50 });
+  await saveTrackedUnlock(owner, { ...event, id: "revoked", at: old + 60 }, [], "revoked");
+  await saveTrackedUnlock(owner, { ...event, id: "estimated", at: old + 90,
+    history: { ...event.history, estimated: true } });
+  await saveTrackedUnlock("76561198000000008", { ...event, id: "different-viewer", at: old + 100 });
+
+  type CloudRow = { identity: string[]; earnedAt: number; sequence: number };
+  const server = new Map<string, CloudRow>();
+  let failure = true;
+  setDeckyBackendCallImplementationForTests(async <T>(route: string, ...args: unknown[]) => {
+    assert.equal(route, "ac_cloud_request");
+    assert.equal(args[1], owner);
+    if (args[0] === "status") return { ok: true, connected: true } as T;
+    if (args[0] === "account") return { ok: true, version: 4,
+      access: (args[2] as { action: string }).action === "enable" ? "sync" : "off" } as T;
+    assert.equal(args[0], "sync");
+    const payload = args[2] as { cursor: number; unlocks: Omit<CloudRow, "sequence">[] };
+    assert.ok(payload.unlocks.length <= 32);
+    for (const row of payload.unlocks) {
+      const key = JSON.stringify(row.identity);
+      if (!server.has(key)) server.set(key, { ...row, sequence: server.size + 1 });
+    }
+    // Simulate the server saving the page just before the connection drops.
+    if (failure) { failure = false; return { ok: false } as T; }
+    const unlocks = [...server.values()].filter(row => row.sequence > payload.cursor).slice(0, 50);
+    return { ok: true, unlocks, cursor: unlocks.at(-1)?.sequence ?? payload.cursor, hasMore: false } as T;
+  });
+  try {
+    await syncAcCloud(owner);
+    assert.equal(server.size, 0);
+    await startAcCloudImport(owner);
+    await syncAcCloud(owner);
+    assert.equal((await readAcCloud(owner)).importing, undefined);
+    assert.equal(server.size, 0);
+    await setAcCloudEnabled(owner, true);
+    await assert.rejects(syncAcCloud(owner));
+    assert.equal((await readAcCloud(owner)).importing?.eligible, 0);
+    await syncAcCloud(owner);
+    let status = await readAcCloud(owner);
+    assert.equal(status.enabled, true);
+    assert.equal(status.importing?.complete, true);
+    assert.equal(status.importing?.eligible, 34);
+    assert.equal(status.synced, 34);
+    assert.deepEqual([...server.values()].map(row => row.earnedAt).sort((a,b) => a-b),
+      Array.from({ length: 34 }, (_, index) => old + index));
+
+    await startAcCloudImport(owner);
+    await syncAcCloud(owner);
+    status = await readAcCloud(owner);
+    assert.equal(status.importing?.eligible, 34);
+    assert.equal(server.size, 34);
+    assert.equal(status.synced, 34);
+    await setAcCloudEnabled(owner, false);
+    await saveTrackedUnlock(owner, { ...event, id: "after-import", at: Date.now() });
+    assert.equal((await readAcCloud(owner)).pending, 0);
+  } finally { setDeckyBackendCallImplementationForTests(undefined); }
 });

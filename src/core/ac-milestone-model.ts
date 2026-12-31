@@ -63,6 +63,10 @@ export interface MilestoneState {
   finished: string[];
 }
 
+export function lifetimeMilestoneStats(state: MilestoneState) {
+  return { unlocks: state.tracked, completions: state.finished.length, streak: state.record };
+}
+
 export function emptyMilestones(): MilestoneState {
   return { tracked: 0, week: 0, run: 0, record: 0, recent: [], seen: [], finished: [] };
 }

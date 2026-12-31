@@ -5,6 +5,7 @@ import type {
 } from "@core/domain";
 import { readDeckyDashboardSnapshotCacheEntry } from "./decky-dashboard-snapshot-cache";
 import { createDeckyGamePageSummaryRevisionStore } from "./decky-game-page-achievement-lifecycle";
+import { useSteamBadgeProgress } from "./ac-steam-badge-progress";
 import { subscribeDeckyRaNativeAchievementInvalidation } from "./decky-ra-native-achievement-invalidation";
 import { readDeckyRaShortcutHashMatch, writeDeckyRaShortcutHashMatch } from "./decky-ra-shortcut-hash-cache";
 import {
@@ -57,7 +58,7 @@ export type GamePageAchievementSummary =
       readonly sourceRevision?: string | undefined;
       readonly earned: number;
       readonly total: number;
-      readonly source: "cache" | "backend" | "snapshot";
+      readonly source: "cache" | "backend" | "snapshot" | "native";
       readonly updatedAt?: string;
       readonly completionStatus?: RetroAchievementsCompletionStatus;
     }
@@ -2564,6 +2565,7 @@ export function useGamePageAchievementSummary(
   appId: string | undefined,
 ): GamePageAchievementSummary | undefined {
   const steamProviderConfig = useDeckyProviderConfigs().steam;
+  const nativeSteamProgress = useSteamBadgeProgress(appId, steamProviderConfig?.steamId64);
   const subscribeToRevision = useCallback(
     (listener: () => void) =>
       appId === undefined
@@ -2661,8 +2663,17 @@ export function useGamePageAchievementSummary(
     };
   }, [appId, cacheRevision, steamProviderConfig]);
 
-  return useMemo(
-    () => selectDeckyGamePageAchievementSummaryForAppId(summary, appId),
-    [appId, summary],
-  );
+  return useMemo(() => {
+    const resolved = selectDeckyGamePageAchievementSummaryForAppId(summary, appId);
+    if (!nativeSteamProgress || appId === undefined || (resolved?.status === "ready" && resolved.provider === "retroachievements")) {
+      return resolved;
+    }
+    return {
+      status: "ready",
+      provider: "steam",
+      appId,
+      source: "native",
+      ...nativeSteamProgress,
+    };
+  }, [appId, summary, nativeSteamProgress]);
 }

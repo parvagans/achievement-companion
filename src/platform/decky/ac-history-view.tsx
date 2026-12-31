@@ -1,9 +1,11 @@
+import { setAcCloudEnabled, stopAcCloudImport } from "./ac-cloud-sync";
 import { reviewHistory } from "./ac-history-review";
 import type { AchievementCompanionTheme } from "@core/settings";
 import { DeckyQamProviderGroup } from "./decky-qam-provider-menu-row";
 import { DeckyNativeProviderMenuButton } from "./decky-native-provider-menu-button";
 import { useState } from "react";
-import { ButtonItem, Field, ToggleField } from "@decky/ui";
+import { AcCloudPage, type AcCloudRow } from "./ac-cloud-page";
+import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 import { nativeSteamText as t } from "./native-localization";
 import { historySettings, storeHistorySettings, type HistorySettings } from "./ac-history-settings";
 import { startHistory, tickSessions } from "./ac-history";
@@ -19,7 +21,7 @@ export function HistoryNotice({ viewer, palette, restore }: {
     <div data-ac-history-notice style={{ padding: "10px 12px 6px", color: "var(--ac-provider-ink, inherit)" }}>
       <div style={{ fontSize: "0.91rem", lineHeight: 1.35 }}>{t("historyNotice")}</div>
       <div style={{ fontSize: "0.82rem", lineHeight: 1.4, marginBlock: "4px 8px", opacity: 0.85 }}>
-        {t("qamPluginSettings")} → {t("historyTab")}
+        {t("acCloudTitle")} → {t("qamSettings")} → {t("acCloudData")}
       </div>
       <DeckyNativeProviderMenuButton label={t("historyDismiss")} onSelect={() => {
         try {
@@ -36,7 +38,11 @@ type Action = Parameters<typeof transferHistory>[1] | "audit";
 const help = { audit: "historyAuditHelp", size: "historySizeHelp", export: "historyBackupHelp", restore: "historyRestoreHelp", delete: "historyDeleteHelp" } as const;
 const labels = { audit: "historyAudit", size: "historySize", export: "historyExport", restore: "historyRestore", delete: "historyDelete" } as const;
 
-export function HistoryControls({ viewer }: { viewer: string }) {
+type DataAction = Action | "record" | "sessions";
+
+export function HistoryControls({ viewer, theme, onBack }: {
+  viewer: string; theme: AchievementCompanionTheme; onBack: () => void;
+}) {
   const [prefs, setPrefs] = useState(() => historySettings(viewer));
   const [pending, confirm] = useState<Action>();
   const [status, report] = useState("");
@@ -50,13 +56,15 @@ export function HistoryControls({ viewer }: { viewer: string }) {
   }
   async function run(action: Action) {
     if (busy) return;
-    if (action !== "size" && action !== "audit" && pending !== action) { confirm(action); report(""); return; }
+    if (action !== "size" && action !== "audit" && pending !== action) { confirm(action); setLast(undefined); report(""); return; }
     confirm(undefined);
     setLast(action);
     setBusy(true);
     report("…");
     try {
       if (action === "delete" || action === "restore") {
+        await stopAcCloudImport(viewer);
+        await setAcCloudEnabled(viewer, false);
         change({ ...prefs, sessions: false, enabled: false });
       }
       if (action === "audit") {
@@ -80,27 +88,37 @@ export function HistoryControls({ viewer }: { viewer: string }) {
     setLast(undefined);
     try { change({ ...prefs, ...patch }); } catch { report(t("historyError")); }
   }
-  return <>
-    <div style={{ padding: "8px 10px", lineHeight: 1.35 }}>
-      <strong>{t("historyHeading")}</strong>
-      <div style={{ fontSize: "0.9rem", marginTop: 4 }}>{t("historyHelp")}</div>
-      <div style={{ fontSize: "0.82rem", opacity: 0.8, marginTop: 5 }}>
-        {t("historyStart", { date: new Date(prefs.start).toLocaleDateString() })}
-      </div>
+  function operation(action: Action, group?: string): AcCloudRow<DataAction> {
+    return {
+      action, ...(group ? { group } : {}),
+      label: (pending === action ? t("historyConfirm") + " · " : "") + t(labels[action]),
+      hint: t(help[action]),
+      ...(last === action && status ? { result: status } : {}),
+    };
+  }
+  const rows: AcCloudRow<DataAction>[] = [
+    { action: "record", label: t("historyRecord"), hint: t("historyRecordHelp"), checked: prefs.enabled },
+    { action: "sessions", label: t("historySessions"), hint: t("historySessionsHelp"), checked: prefs.sessions, disabled: !prefs.enabled },
+    operation("size", t("historyManage")),
+    operation("audit"),
+    operation("export", t("historyBackups")),
+    operation("restore", t("historyLocalOnly")),
+    operation("delete"),
+  ];
+  function select(action: DataAction) {
+    if (busy) return;
+    if (action === "record") update({ enabled: !prefs.enabled, since: Date.now(), sessions: false });
+    else if (action === "sessions") {
+      if (prefs.enabled) update({ sessions: !prefs.sessions });
+    } else void run(action);
+  }
+  return <AcCloudPage page="ac-cloud-data" theme={theme} rows={rows} busy={busy} pending={pending}
+    onSelect={select} onDismiss={() => confirm(undefined)} onBack={onBack}>
+    <div className="ac-cloud-title">
+      <DeckyQamDesignIcon name="settings" /><strong>{t("acCloudData")}</strong>
     </div>
-    <ToggleField label={t("historyRecord")} description={t("historyRecordHelp")} checked={prefs.enabled} disabled={busy} highlightOnFocus
-      onChange={enabled => update({ enabled, since: Date.now(), sessions: false })} />
-    <ToggleField label={t("historySessions")} description={t("historySessionsHelp")} checked={prefs.sessions} disabled={busy || !prefs.enabled}
-      highlightOnFocus onChange={sessions => update({ sessions })} />
-    <div style={{ padding: "12px 10px 4px", fontWeight: 600 }}>{t("historyManage")}</div>
-    {(["size", "audit", "export", "restore", "delete"] as const).map(action =>
-      <div key={action}
-        onBlur={() => confirm(current => current === action ? undefined : current)}>
-        <ButtonItem layout="below" description={last === action && status ? status : t(help[action])}
-          disabled={busy} onClick={() => void run(action)}>
-          {pending === action ? t("historyConfirm") + " · " : ""}{t(labels[action])}
-        </ButtonItem>
-      </div>)}
-    {!last && status && <Field description={status} />}
-  </>;
+    <div>{t("historyHelp")}</div>
+    <div>{t("historyStart", { date: new Date(prefs.start).toLocaleDateString() })}</div>
+    {!last && status && <div role="alert">{status}</div>}
+  </AcCloudPage>;
 }
