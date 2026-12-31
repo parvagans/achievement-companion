@@ -12,6 +12,7 @@ export interface ComparisonAchievement {
   bHidden: boolean;
   bAchieved: boolean;
   rtUnlocked: number;
+  flAchieved?: number | undefined;
   trophyGrade?: NativeTrophyGrade | undefined;
   points?: number | undefined;
 }

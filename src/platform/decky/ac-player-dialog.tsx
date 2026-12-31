@@ -241,6 +241,12 @@ background:linear-gradient(110deg,#213c58,#213055);border-radius:8px;padding:9px
 .ac-trophies>:is(div,.ac-community-control) {display:flex;flex-direction:column;justify-content:center;align-items:center;
 min-width:0;gap:3px;padding:7px;background:linear-gradient(135deg,#3b3465,#1e4058);border-radius:7px;font-size:.92em}
 .ac-trophies b {color:#ffdc81}
+.ac-trophy-rate {font-size:.84em;font-weight:700;font-variant-numeric:tabular-nums;padding:2px 6px;border-radius:4px;background:#102537;color:#d4e5f4;white-space:nowrap}
+.ac-match [data-rarity=rare] {--ac-trophy-glow:#72ceff}
+.ac-match [data-rarity=very-rare] {--ac-trophy-glow:#cd9cff}
+.ac-match [data-rarity=ultra] {--ac-trophy-glow:#ffd184}
+.ac-trophies > [data-rarity] {box-shadow:inset 0 0 0 1px var(--ac-trophy-glow), inset 0 0 19px color-mix(in srgb,var(--ac-trophy-glow) 23%,transparent)}
+.ac-trophy-rate[data-rarity] {color:var(--ac-trophy-glow)}
 .ac-showcase-choice {display:grid;min-width:0;text-align:start;gap:2px}
 .ac-match img {object-fit:contain;flex:none;border-radius:4px}
 @container (max-width:440px) {

@@ -904,6 +904,26 @@ class Plugin:
       handled_http_statuses=handled_http_statuses,
     )
 
+  async def ac_steam_trophy_rates(self, app_id: int) -> dict[str, float]:
+    if type(app_id) is not int or not 1 <= app_id <= 0xffffffff:
+      return {}
+    response = await asyncio.to_thread(
+      _request_json, provider_id="steam", provider_label="Steam",
+      base_url="https://api.steampowered.com/",
+      path="ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/",
+      query={"gameid": app_id}, auth_query={}, handled_http_statuses={404, 429},
+      timeout_seconds=4,
+    )
+    percentages = response.get("achievementpercentages") if isinstance(response, Mapping) else None
+    rows = percentages.get("achievements") if isinstance(percentages, Mapping) else None
+    if not isinstance(rows, list) or len(rows) > 8192:
+      return {}
+    return {
+      row["name"]: float(row["percent"]) for row in rows
+      if isinstance(row, Mapping) and isinstance(row.get("name"), str)
+      and type(row.get("percent")) in (int, float) and 0 < row["percent"] <= 100
+    }
+
   async def request_steamhunters_json(self, payload: dict[str, Any]) -> Any:
     resource = _coerce_string(payload.get("resource"))
     if resource == "profile":
