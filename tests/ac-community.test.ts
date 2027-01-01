@@ -154,16 +154,16 @@ test("Community rankings keep scope controls, weekly XP, levels and an on-demand
     }),
     useCommunityScopeTriggers: () => {},
     CommunityScopes: (props: typeof scopes) => { scopes = props; return null; },
-    CommunityButton: ({ children, onSelect, "aria-expanded": expanded, "aria-selected": selected }: {
-      children: ReactNode; onSelect: () => void; "aria-expanded"?: boolean; "aria-selected"?: boolean;
+    CommunityButton: ({ children, onSelect, "aria-expanded": expanded, "aria-selected": selected, "aria-label": label }: {
+      children: ReactNode; onSelect: () => void; "aria-expanded"?: boolean; "aria-selected"?: boolean; "aria-label"?: string;
     }) => {
-      if (Array.isArray(children) && children[0] === "How XP works") toggleScoring = onSelect;
+      if (label === "How XP works") toggleScoring = onSelect;
       if (children === "All-time") selectAllTime = onSelect;
       if (Array.isArray(children) && children.some(child => isValidElement<{ children: ReactNode }>(child)
         && child.type === "strong" && child.props.children === "Pilot")) {
         selectSelf = onSelect;
       }
-      return createElement("button", { "aria-expanded": expanded, "aria-selected": selected }, children);
+      return createElement("button", { "aria-expanded": expanded, "aria-selected": selected, "aria-label": label }, children);
     },
     Rivals: () => null, openPlayer: (viewer: string, entry: {self:boolean}) => {
       assert.equal(entry.self,true);
@@ -184,14 +184,14 @@ test("Community rankings keep scope controls, weekly XP, levels and an on-demand
   assert.doesNotMatch(render(), /ac-community-player-details/);
   assert.deepEqual(statsViewers, ["pilot"]);
   selectSelf();
-  assert.match(html, /aria-expanded="false">How XP works/);
+  assert.match(html, /aria-expanded="false" aria-label="How XP works">XP/);
   assert.match(html, /aria-selected="false">All-time.*aria-selected="true">Weekly/);
   selectAllTime();
   assert.deepEqual(chosen, { scope: "following", offset: 0, period: "lifetime" });
   assert.doesNotMatch(html, /per eligible unlock|Active providers this week/);
   toggleScoring();
   const expanded = render();
-  assert.match(expanded, /aria-expanded="true">How XP works.*10 XP per eligible unlock/);
+  assert.match(expanded, /aria-expanded="true" aria-label="How XP works">XP.*10 XP per eligible unlock/);
   assert.match(expanded, /Unlocks \(6 × 10\) \+ challenges \(2 × 25\) \+ milestones \(1 × 50\) = 160 XP/);
   assert.match(expanded, /Active providers this week · 2/);
   assert.deepEqual(scopes.options.map(option => option.value), ["community", "following", "friends"]);

@@ -39,7 +39,7 @@ const theme = load("decky-game-page-achievement-badge-theme.tsx", {
 const minimal = load("decky-game-page-achievement-badge-minimal.tsx", {
   ...assets("decky-game-page-achievement-badge-minimal.tsx"), "./decky-game-page-achievement-badge-theme": theme,
 });
-const languages = { en: "Unlocked", de: "Freigeschaltet", es: "Desbloqueados", pl: "Odblokowane", ru: "Разблокировано" };
+const languages = { en: "Unlocked", de: "Freigeschaltet", es: "Desbloqueados", pl: "Odblokowane", ru: "Ð Ð°Ð·Ð±Ð»Ð¾ÐºÐ¸Ñ€Ð¾Ð²Ð°Ð½Ð¾" };
 const panels: string[] = [];
 const community: string[] = [];
 const dialogs: string[] = [];
@@ -190,11 +190,16 @@ for (const locale of Object.keys(languages) as messages.NativeSteamLocale[]) {
       result: boardFixture({ action: "read", period: "lifetime", scope: "community", offset: 0 }),
     }) },
   });
+  let upcomingSprint = false;
   const sprint = load("ac-sprint-view.tsx", {
     ...shared, "./decky-backend-bridge": {}, "./decky-steam-shortcut-metadata": {},
+    "./ac-community-player-controls":scopeControls,"./ac-matchup":{},"./decky-standard-modal":{},"./decky-modal-scroll":modal,
     react: { ...react, useState: (initial: unknown) => react.useState(initial ?? {
       startsAt: Date.UTC(2026, 8, 25), endsAt: Date.UTC(2026, 8, 28), nextStartsAt: Date.UTC(2026, 9, 2),
-      now: Date.UTC(2026, 8, 29), target: 5, unlocks: 5, communityUnlocks: 12345, players: 123, finishers: 42,
+      now: upcomingSprint ? Date.UTC(2026, 8, 24) : Date.UTC(2026, 8, 26),
+      target: 5, goal: 50, rank: 1, unlocks: 5, communityUnlocks: 12345, players: 123, finishers: 42,
+      entries:[{rank:1,name:"W".repeat(20),count:25,self:true}],providers:[{provider:"steam",count:24}],items:[],
+      played:53,best:30,wins:2,finished:36,history:[],
     }) },
   });
   const communityPanel = (view: string) => {
@@ -216,8 +221,11 @@ for (const locale of Object.keys(languages) as messages.NativeSteamLocale[]) {
       ${synced ? overview : ""}<div class="DialogFooter"><button>Close</button></div>
       </div></form></div></div></div>`);
   }
-  for (const view of ["overview", "rankings", "players", "sprint"]) {
-    const markup = view === "overview" ? overview : communityPanel(view);
+  for (const view of ["overview", "rankings", "players", "sprint", "upcoming"]) {
+    upcomingSprint = view === "upcoming";
+    const markup = view === "overview" ? overview : communityPanel(upcomingSprint ? "sprint" : view);
+    if (view === "upcoming") assert.match(markup, /class="ac-sp-hero ac-sp-kickoff"/);
+    if (view === "sprint") assert.match(markup, /class="ac-sp-top"/);
     for (const width of [540, 640, 760]) {
       community.push(`<div data-community-case="${locale}/${width}/${view}" lang="${locale}" style="width:${width}px">${markup}</div>`);
     }
@@ -276,10 +284,16 @@ document.fonts.ready.then(() => {
     return {label:el.dataset.cloudCase, actions:actions.length, clipped, overflow:overflow(el),
       stats:el.querySelectorAll("[data-ac-player-stat]").length};
   });
-  const community = [...document.querySelectorAll("[data-community-case]")].map(el=>({
-    label:el.dataset.communityCase, overflow:overflow(el),
-    tabs:[...el.querySelectorAll('.ac-community-tabs [role="tab"]')].map(tab => tab.textContent.trim()), height:height(el.querySelector(".ac-community-tabs"))
-  }));
+  const community = [...document.querySelectorAll("[data-community-case]")].map(el=>{
+    const controls = [...el.querySelectorAll(".ac-community-ranking-controls .ac-community-control")];
+    return { label:el.dataset.communityCase, overflow:overflow(el),
+      tabs:[...el.querySelectorAll('.ac-community-tabs [role="tab"]')].map(tab => tab.textContent.trim()),
+      height:height(el.querySelector(".ac-community-tabs")),
+      rankingControls:controls.length,
+      rankingRows:new Set(controls.map(control=>Math.round(control.getBoundingClientRect().top))).size,
+      rankingHeight:Math.max(0,...controls.map(height)),
+    };
+  });
   const dialogs = [...document.querySelectorAll("[data-history-case]")].map(el=>{
     const frame = el.querySelector(".DialogContent"), header=el.querySelector(".DialogHeader");
     const tabs = el.querySelector(".ac-community-tabs"), close=header.querySelector("button");
@@ -305,7 +319,7 @@ for (const panel of report.dialogs) {
   if (panel.label.startsWith("en/854x534/")) assert.ok(panel.header <= 36 && panel.list >= 280, panel.label);
   assert.deepEqual(panel.overflow, [], panel.label);
 }
-assert.equal(report.community.length, 60);
+assert.equal(report.community.length, 75);
 for (const panel of report.community) {
   const locale = panel.label.split("/")[0] as messages.NativeSteamLocale;
   assert.equal(panel.tabs.length, 5, panel.label);
@@ -313,6 +327,11 @@ for (const panel of report.community) {
   assert.equal(panel.tabs[4], sprintLabels[locale].tab, panel.label);
   assert.ok(panel.height <= 48, panel.label);
   assert.deepEqual(panel.overflow, [], panel.label);
+  if (panel.label.endsWith("/rankings")) {
+    assert.equal(panel.rankingControls, 6, panel.label);
+    assert.equal(panel.rankingRows, 1, panel.label);
+    assert.ok(panel.rankingHeight <= 44, panel.label);
+  }
 }
 assert.equal(report.cloud.length, Object.keys(languages).length * cloudViews.length * 3);
 for (const panel of report.cloud) {

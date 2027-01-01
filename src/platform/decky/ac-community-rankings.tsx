@@ -66,8 +66,9 @@ export function CommunityRankings({ viewer }: { viewer: string }) {
               {t("acBoardWeekly")}
             </CommunityButton>
           </Focusable>
-          <CommunityButton aria-expanded={scoring} onSelect={() => setScoring(value => !value)}>
-            {t("acBoardScoringTitle")}
+          <CommunityButton aria-expanded={scoring} aria-label={t("acBoardScoringTitle")} title={t("acBoardScoringTitle")}
+            onSelect={() => setScoring(value => !value)}>
+            {labels.rankingXp}
             <DeckyQamDesignIcon name={scoring ? "chevron-up" : "chevron-down"} size="sm" />
           </CommunityButton>
         </Focusable>
@@ -133,9 +134,16 @@ const rankingStyles = `
   .ac-rival strong {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .ac-rival b {flex:none;margin-inline-start:auto;color:#ffdf91}
   .ac-rival.ac-community-control-focused b {color:inherit}
-  .ac-community-ranking-controls { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; }
-  .ac-community-ranking-actions { display:flex; flex:0 1 auto; max-width:100%; min-width:0; flex-wrap:wrap; gap:6px; }
-  .ac-community-periods { display:flex; gap:4px; }
+  .ac-community-ranking-controls { display:flex; align-items:stretch; justify-content:space-between; gap:8px; min-width:0; }
+  .ac-community-ranking-controls .ac-community-scopes,
+  .ac-community-ranking-actions, .ac-community-periods {
+    display:flex; flex:0 1 auto; align-items:stretch; min-width:0; flex-wrap:nowrap; gap:4px;
+  }
+  [data-ac-community-rankings] .ac-community-ranking-controls .ac-community-control {
+    padding-inline:4px; gap:4px; font-size:.84em; white-space:normal; overflow-wrap:anywhere;
+  }
+  .ac-community-ranking-controls :is(kbd,svg) { flex:none; }
+  .ac-community-ranking-actions { gap:6px; }
   .ac-community-periods [aria-selected=true]:not(.ac-community-control-focused) { border-color:#9171da; background:#503882; color:#fff; }
   .ac-community-ranking-summary .ac-board-score { grid-column:1 / -1; color:#d5e6f4; }
   .ac-community-ranking-stats { display:flex; flex:none; align-items:baseline; gap:.6rem; white-space:nowrap; }

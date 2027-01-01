@@ -145,7 +145,7 @@ Use the same RetroAchievements account in AC and PCSX2. Enable PCSX2 file loggin
 
 ## AC Cloud beta
 
-AC Cloud is an optional pilot for the Achievement Companion community. It brings rankings, challenges and game comparisons together across the providers AC supports. You can keep using AC offline and view **Your Milestones** without joining.
+AC Cloud is an optional pilot for the Achievement Companion community, introduced in [0.55.0](docs/release-notes/0.55.0.md). It brings rankings, challenges and game comparisons together across the providers AC supports. You can keep using AC offline and view **Your Milestones** without joining.
 
 ### Get started
 
@@ -160,7 +160,8 @@ AC Cloud is an optional pilot for the Achievement Companion community. It brings
 
 ### Play and compare
 
-- **Community** brings together player profiles, Rivals and the Weekend Unlock Sprint. Pick a player to see their unlocks, completed games, best weekly streak and up to three pins. AC uses your local library and unlock history to show game titles and platforms. Follow someone to find them in **My Achievements**. A mutual follow puts you in **Friends**.
+- **Community** brings together player profiles and Rivals. Pick a player to see their unlocks, completed games, best weekly streak and up to three pins. Pins show milestone badges for rare unlocks when AC has a rarity rate. Follow someone to find them in **My Achievements**. A mutual follow puts you in **Friends**.
+- **Community Event** is the home of the Weekend Unlock Sprint. It runs Friday through Sunday (UTC) across supported providers. Aim for five eligible unlocks while the community works toward 50. See the countdown, standings and your Sprint Trophy Case in Community.
 - **Achievement comparisons** are available in **My Achievements** from the library or in game. Choose **Head-to-head** on Steam or **Compare** on another supported platform, then **AC Players**. Both players need the same achievement set. RetroAchievements compares matching modes.
 - **Rankings** has all-time and weekly views. Use **L1/R1** for Community tabs and **LT/RT** for Global, Following and Friends. Earn XP from eligible unlocks and weekly goals. All-time XP carries into your level. Weekly rankings reset Monday at 00:00 UTC.
 
@@ -172,7 +173,7 @@ Steam can confirm new unlocks when your Steam game details are public. For other
 
 **When you join.** AC uses your Steam ID to link your AC account and devices. It stores your AC profile, permissions, player relationships, eligible unlock identities and dates, and comparison progress. For history and XP checks, AC links eligible unlocks to provider game, set and achievement IDs. These links let AC group past unlocks by game even after the scoring window closes. The shared catalog can include points, trophy grades and hidden flags. Older unlocks without a reliable match keep their dates and provider. Provider API keys and PlayStation tokens stay on your device. AC uses this data to run sync and Community features. AC does not sell it or use it for ads, analytics or model training.
 
-**What other players see.** Synced AC players can see your username or AC ID, profile totals, pinned trophies, level, ranking and badges. Followers can compare individual unlock status, including hidden achievements, for matching sets. Your Steam ID, unlock dates and private history stay private. You can mute, block or report players from Community. A block stops comparisons in both directions.
+**What other players see.** Synced AC players can see your username or AC ID, profile totals, pinned trophies, level, ranking, badges and Sprint Trophy Case results. The sprint standings show participant names and unlock counts. Followers can compare individual unlock status, including hidden achievements, for matching sets. Your Steam ID, unlock dates and private history stay private. You can mute, block or report players from Community. A block stops comparisons in both directions.
 
 **Leaving or switching devices.** Turn off **Sync unlocks** to pause this device. **Settings → Account & privacy** lets you export your cloud data, revoke devices, stop sync everywhere or **Delete cloud data** after verifying with Steam. Deletion signs out every device. Local history and saved backups remain on each device until you delete them under **On-device data**. Keep a local backup for a full restore. A shared milestone folder is available under **Plugin Settings → Notifications → Milestones**.
 
