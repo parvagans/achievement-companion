@@ -73,8 +73,9 @@ export function useCommunityScopeTriggers(
         playDeckySteamNavigationSound(container.ownerDocument);
       });
     }
-    container.addEventListener("vgp_onbuttondown", handle, true);
-    return () => container.removeEventListener("vgp_onbuttondown", handle, true);
+    const options = { capture: true };
+    container.addEventListener("vgp_onbuttondown", handle, options);
+    return () => container.removeEventListener("vgp_onbuttondown", handle, options);
   }, [root]);
 }
 
