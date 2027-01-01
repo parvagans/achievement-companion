@@ -271,8 +271,8 @@ for (const locale of Object.keys(languages) as messages.NativeSteamLocale[]) {
     createElement(medal.PlatformStatistics, {
       viewer: "pilot", event: "weekly", showPlayer: () => {},
       activity: {
-        startsAt: Date.UTC(2026, 8, 25), endsAt: Date.UTC(2026, 8, 28), total: 14,
-        providers: [{ provider: "steam", count: 6, players: 3 }, { provider: "retroachievements", count: 7, players: 2 },
+        startsAt: Date.UTC(2026, 8, 25), endsAt: Date.UTC(2026, 8, 28), total: 246913,
+        providers: [{ provider: "steam", count: 123456, players: 6300 }, { provider: "retroachievements", count: 123456, players: 12000 },
           { provider: "psn", count: 1, players: 1 }],
       },
     })));
@@ -407,9 +407,14 @@ document.fonts.ready.then(() => {
       const rect = row.querySelector(selector).getBoundingClientRect();
       return Math.round(rect.width) + "x" + Math.round(rect.height);
     })).size === 1;
-    return { label:el.dataset.providerStatCase, rows:rows.length, overflow:overflow(el),
-      uniform:uniform("small") && uniform("progress"),
-      wraps:rows.filter(row=>height(row.querySelector("strong")) > parseFloat(getComputedStyle(row.querySelector("strong")).lineHeight) + 1).length };
+    const names = rows.map(row=>row.querySelector(".ac-sp-platform-stat-name"));
+    const wraps = names.filter(name=>{
+      const range = document.createRange();
+      range.selectNodeContents(name);
+      return new Set([...range.getClientRects()].map(rect=>Math.round(rect.top))).size > 1;
+    }).map(name=>name.textContent);
+    return { label:el.dataset.providerStatCase, rows:rows.length, overflow:overflow(el), wraps,
+      uniform:uniform(".ac-sp-platform-stat-facts") && uniform("progress") };
   });
   document.querySelector("#result").textContent=JSON.stringify({panes,badges,cloud,community,dialogs,medals,sprintAwardRows,providerStats});
 });
@@ -451,7 +456,7 @@ for (const panel of report.dialogs) {
 assert.equal(report.providerStats.length, Object.keys(languages).length * 3);
 for (const panel of report.providerStats) {
   assert.equal(panel.rows, 3, panel.label);
-  assert.equal(panel.wraps, 0, panel.label);
+  assert.deepEqual(panel.wraps, [], panel.label);
   assert.equal(panel.uniform, true, panel.label);
   assert.deepEqual(panel.overflow, [], panel.label);
 }
