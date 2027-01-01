@@ -92,7 +92,13 @@ test("the Community home uses bumpers for main sections and reserves triggers fo
 });
 
 test("Community Event uses LT and RT without consuming the top-tab bumpers", async () => {
-  const panel = new EventTarget();
+  const target = new EventTarget();
+  const panel = {
+    addEventListener: target.addEventListener.bind(target),
+    // Node 24 requires an options object to remove a capturing listener.
+    removeEventListener: (type: string, listener: EventListener, capture: boolean) =>
+      target.removeEventListener(type, listener, { capture }),
+  };
   const button = { BUMPER_LEFT: 5, BUMPER_RIGHT: 6, TRIGGER_LEFT: 7, TRIGGER_RIGHT: 8 };
   let section = "sprint";
   let cleanup: (() => void) | undefined;
@@ -106,7 +112,7 @@ test("Community Event uses LT and RT without consuming the top-tab bumpers", asy
     playDeckySteamNavigationSound: () => sounds++,
   });
   CommunityEventView({ viewer: "pilot", openPlayer: () => {} });
-  const press = (key: number, repeat = false) => panel.dispatchEvent(new CustomEvent("vgp_onbuttondown", {
+  const press = (key: number, repeat = false) => target.dispatchEvent(new CustomEvent("vgp_onbuttondown", {
     detail: { button: key, is_repeat: repeat }, cancelable: true,
   }));
   assert.equal(press(button.BUMPER_LEFT), true);
