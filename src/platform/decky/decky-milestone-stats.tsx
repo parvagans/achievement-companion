@@ -295,11 +295,17 @@ const milestoneDialogStyles = `
   [data-ac-lifetime-totals] b { font-size: 16px; color: white; }
   [data-ac-lifetime-totals] small { font-size: 13px; font-weight: 500; color: #d4e0ec; }
   @container ac-milestone-header (max-width: 740px) {
-    [data-ac-milestone-heading] > span { font-size: 18px; gap: 4px 8px; }
+    [data-ac-milestone-heading] > span { font-size: 17px; gap: 4px 8px; }
     [data-ac-lifetime-totals] { gap: 4px; flex-wrap: nowrap; }
-    [data-ac-lifetime-totals] > span { padding: 4px 5px; gap: 3px; }
+    [data-ac-lifetime-totals] > span { padding: 3px 4px; gap: 3px; }
+    [data-ac-lifetime-totals] svg { width: 14px; height: 14px; flex: none; }
     [data-ac-lifetime-totals] b { font-size: 14px; white-space: nowrap; }
-    [data-ac-lifetime-totals] small { font-size: 12px; }
+    [data-ac-lifetime-totals] small { font-size: 11px; }
+  }
+  @container ac-milestone-header (min-width: 600px) and (max-width: 740px) {
+    [data-ac-milestone-heading] > span { flex-wrap: nowrap; }
+    [data-ac-milestone-heading] > span > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+    [data-ac-lifetime-totals] { flex: none; }
   }
   @container ac-milestone-header (max-width: 445px) {
     [data-ac-lifetime-totals] { flex-wrap: wrap; }
