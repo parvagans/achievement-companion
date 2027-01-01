@@ -261,7 +261,7 @@ export function AcCloudLeaderboardView({ viewer, theme, onBack }: Props) {
 }
 
 export const boardScoreStyles = `
-  .ac-board-score { display:grid; gap:.3rem; min-width:0; }
+  .ac-board-score { display:grid; grid-template-columns:minmax(0,1fr); gap:.3rem; min-width:0; }
   .ac-board-line {
     display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between;
     gap:.15rem .65rem; font-variant-numeric:tabular-nums;
@@ -271,10 +271,11 @@ export const boardScoreStyles = `
   .ac-board-week b { font-size:1.16em; }
   .ac-board-points { color:#82f6d5; white-space:nowrap; font-variant-numeric:tabular-nums; }
   .ac-board-xp {
-    display:grid; gap:.25rem; padding:.35rem .5rem; border-radius:.45rem;
+    display:grid; grid-template-columns:minmax(0,1fr); gap:.25rem; padding:.35rem .5rem; border-radius:.45rem;
     background:#101a3c66; font-size:.88em;
   }
   .ac-board-level { color:#e4d7ff; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .ac-board-score .ac-board-line > * { min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
   .ac-board-track { height:4px; background:#ffffff36; border-radius:4px; overflow:hidden; }
   .ac-board-track span { display:block; height:100%; background:#bd9fff; border-radius:inherit; }
   .ac-board-scoring { display:grid; gap:.3rem; }
