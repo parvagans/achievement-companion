@@ -268,7 +268,7 @@ export function panel(connection: string, options: Options = {}) {
   return {
     calls, render, button, accountRequests,
     scopeTrigger: (side: "left" | "right") => page.controls[0].onButtonDown({
-      detail: { button: side === "left" ? 5 : 6 }, preventDefault() {}, stopPropagation() {},
+      detail: { button: side === "left" ? 7 : 8 }, preventDefault() {}, stopPropagation() {},
     }),
     changeRelations: () => { for (const listener of relationListeners) listener("viewer"); },
     openSection: switchSection,

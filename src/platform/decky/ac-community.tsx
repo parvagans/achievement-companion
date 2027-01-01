@@ -105,8 +105,8 @@ export function AcCommunity({ viewer, close, history, personal }: Props) {
   }
   function changeSection(event: GamepadEvent) {
     const { button, is_repeat } = event.detail;
-    const left = button === GamepadButton.TRIGGER_LEFT;
-    if (!left && button !== GamepadButton.TRIGGER_RIGHT) return;
+    const left = button === GamepadButton.BUMPER_LEFT;
+    if (event.defaultPrevented || (!left && button !== GamepadButton.BUMPER_RIGHT)) return;
     event.preventDefault();
     event.stopPropagation();
     if (is_repeat) return;
@@ -130,7 +130,7 @@ export function AcCommunity({ viewer, close, history, personal }: Props) {
     onButtonDown={changeSection}>
     <style>{styles}</style>
     <div className="ac-community-tabs">
-      <kbd aria-hidden="true">LT</kbd>
+      <kbd aria-hidden="true">L1</kbd>
       <div role="tablist" aria-label={personal ? t(history ? "mileHistory" : "milePersonalHub") : labels.title} data-ac-modal-tablist>
         {available.map(id => <button key={id} type="button" role="tab" tabIndex={-1} aria-selected={id === tab}
           onClick={() => select(id)}>
@@ -138,7 +138,7 @@ export function AcCommunity({ viewer, close, history, personal }: Props) {
             : id === "overview" || id === "players" || id === "challenges" ? labels[id] : t(id)}
         </button>)}
       </div>
-      <kbd aria-hidden="true">RT</kbd>
+      <kbd aria-hidden="true">R1</kbd>
     </div>
     {tab === "overview" ? history?.(initial.current, personal ? () => select("mileRecap") : undefined)
       : personal && (personalSections as readonly string[]).includes(tab) ? personal(tab as PersonalSection) : <DeckyModalScroll key={tab} kind="achievement-details">

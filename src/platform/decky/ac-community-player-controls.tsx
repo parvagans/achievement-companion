@@ -40,8 +40,8 @@ type CommunityScope = typeof communityScopes[number];
 
 export function onCommunityScopeTrigger(event: GamepadEvent, current: string, onChange: (scope: CommunityScope) => void) {
   const { button, is_repeat } = event.detail;
-  const left = button === GamepadButton.BUMPER_LEFT;
-  if ((!left && button !== GamepadButton.BUMPER_RIGHT) || event.defaultPrevented) return;
+  const left = button === GamepadButton.TRIGGER_LEFT;
+  if ((!left && button !== GamepadButton.TRIGGER_RIGHT) || event.defaultPrevented) return;
   event.preventDefault();
   event.stopPropagation();
   if (is_repeat) return;
@@ -94,10 +94,10 @@ export function CommunityScopes<Scope extends string>({
 }) {
   return (
     <div role="group" aria-label={label} className="ac-community-scopes">
-      <kbd className="ac-community-trigger-hint" aria-hidden="true">L1</kbd>
+      <kbd className="ac-community-trigger-hint" aria-hidden="true">LT</kbd>
       {options.map(option => option.icon
         ? <Fragment key={option.value}>
-          <kbd className="ac-community-trigger-hint" aria-hidden="true">R1</kbd>
+          <kbd className="ac-community-trigger-hint" aria-hidden="true">RT</kbd>
           <CommunityButton
             aria-pressed={option.value === value}
             aria-label={option.label}
@@ -122,7 +122,7 @@ export function CommunityScopes<Scope extends string>({
           {option.label}
         </button>
       )}
-      {!options.some(option => option.icon) && <kbd className="ac-community-trigger-hint" aria-hidden="true">R1</kbd>}
+      {!options.some(option => option.icon) && <kbd className="ac-community-trigger-hint" aria-hidden="true">RT</kbd>}
     </div>
   );
 }

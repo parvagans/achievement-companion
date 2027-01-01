@@ -1,5 +1,5 @@
 import { awardImageSources, fallbackAwardImages } from "./ac-award-artwork";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, type CSSProperties } from "react";
 import { Focusable, GamepadButton, type GamepadEvent } from "@decky/ui";
 import { createCloudProgressCache } from "./ac-cloud-progress-cache";
 import { subscribeAcPlayerRelations } from "./ac-cloud-players";
@@ -19,6 +19,8 @@ import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-f
 import { AcLevel } from "./ac-level";
 import { trophyLibrary } from "./ac-matchup";
 import { WeekendSprintBadge } from "./ac-sprint-badge";
+import { Mark } from "./ac-milestone-mark";
+import { medalCss } from "./ac-milestone-styles";
 import { MilestoneSymbol } from "./ac-milestone-symbol";
 import { milestoneSymbols, type MarkKind } from "./decky-milestone-labels";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
@@ -178,7 +180,7 @@ function inspect(title:string,node:React.ReactNode,launcher:HTMLElement|null,opt
   openDeckyStandardModal({title,closeLabel:t("close"),viewportSafe:true,fitSteamContent:true,preserveCompactSession:true,
     onClose:()=>{if(launcher?.isConnected)requestDeckySteamGamepadFocusAfterMount(launcher);},
     renderContent:close=><SprintModalContent viewer={viewer} close={close}>{options?.ownsScroll ? node :
-      <DeckyModalScroll kind="achievement-details"><div className="ac-sp-detail"><style>{styles}</style>{node}</div></DeckyModalScroll>}
+      <DeckyModalScroll kind="achievement-details"><div className="ac-sp-detail"><style>{styles}{medalCss}</style>{node}</div></DeckyModalScroll>}
     </SprintModalContent>});
 }
 function PlaceList({viewer,event,openPlayer}:{viewer:string;event:EventData;openPlayer:OpenEventPlayer}) {
@@ -245,14 +247,17 @@ function SprintParticipantMedal({event,count,saved}:{event:EventData;count:numbe
   </div>;
 }
 
+function sprintAwardRarity(rate?:number):"rare"|"ultra"|undefined {
+  if(rate===undefined||!(rate>0&&rate<10))return undefined;
+  return rate<1?"ultra":"rare";
+}
+
 function SprintAwardMilestones({award,compact=false}:{award:SprintAward|undefined;compact?:boolean}) {
   if(!award)return null;
   const badges:{kind:MarkKind;label:string}[]=[];
   if(award.first)badges.push({kind:"first",label:t("mileFirst")});
-  if(award.rate!==undefined&&award.rate>0&&award.rate<10){
-    const ultra=award.rate<1;
-    badges.push({kind:ultra?"ultra":"rare",label:t(ultra?"mileUltra":"mileRare")});
-  }
+  const rarity=sprintAwardRarity(award.rate);
+  if(rarity)badges.push({kind:rarity,label:t(rarity==="ultra"?"mileUltra":"mileRare")});
   if(award.completed)badges.push({kind:"completed",label:t("milestoneCompleted")});
   if(!badges.length)return null;
   return <div className="ac-sp-milestones">
@@ -263,8 +268,9 @@ function SprintAwardMilestones({award,compact=false}:{award:SprintAward|undefine
   </div>;
 }
 
-function SprintAwardArtwork({icon,backup,app,provider="steam"}:{
+function SprintAwardArtwork({icon,backup,app,provider="steam",kind,size=36}:{
   icon?:string|undefined;backup?:string|undefined;app?:string|undefined;provider?:string;
+  kind?:MarkKind|undefined;size?:number;
 }) {
   const [attempt,setAttempt]=useState(0);
   const [inline,setInline]=useState<string>();
@@ -279,8 +285,10 @@ function SprintAwardArtwork({icon,backup,app,provider="steam"}:{
     return ()=>{active=false;};
   },[provider,app,icon,backup,missing]);
   const source=sources[attempt]??(missing?inline:undefined);
+  const nextImage=()=>setAttempt(n=>n+1);
+  if(kind)return <Mark kind={kind} size={size} art={source} game onArtError={nextImage}/>;
   return source
-    ? <img className="ac-sp-award-icon" src={source} alt="" onError={()=>setAttempt(n=>n+1)}/>
+    ? <img className="ac-sp-award-icon" src={source} alt="" onError={nextImage}/>
     : <span className="ac-sp-award-placeholder ac-sp-award-icon" aria-hidden="true"><DeckyQamDesignIcon name="trophy" size="sm"/></span>;
 }
 
@@ -443,7 +451,7 @@ function SprintAwards({viewer,event,entry,onProfile,provider}:{viewer:string;eve
     }
   },[items,loading,awards]);
   return <div className="ac-sp-detail ac-sp-participant">
-    <style>{styles}{qamStateStyles}</style>
+    <style>{styles}{medalCss}{qamStateStyles}</style>
     <div className="ac-sp-participant-header">
       <div className="ac-sp-between">
         <strong>{self?l.progress:l.participantUnlocks} · {count}{self&&sprint&&"/"+sprint.target}{rank>0&&" · #"+rank}</strong>
@@ -460,22 +468,30 @@ function SprintAwards({viewer,event,entry,onProfile,provider}:{viewer:string;eve
         const time=self&&item.at!==undefined?new Date(item.at).toLocaleString(undefined,{
           dateStyle:"medium",timeStyle:"short",
         }):undefined;
-        const percent=award?.rate===undefined?undefined:(award.rate/100).toLocaleString(readNativeSteamLocale(),{
-          style:"percent",maximumFractionDigits:2,
-        });
+        const rarity=sprintAwardRarity(award.rate);
+        const kind:MarkKind|undefined=rarity??(award.completed?"completed":award.first?"first":undefined);
+        const theme=kind?{ "--mk":milestoneSymbols[kind].color } as CSSProperties:undefined;
+        const fractional=award.rate!==undefined&&award.rate>0&&award.rate<.01;
+        const percent=award.rate===undefined?undefined:(fractional?"<":"")+
+          ((fractional ? .01 : award.rate)/100).toLocaleString(readNativeSteamLocale(),{
+            style:"percent",maximumFractionDigits:2,
+          });
         const title=award.name||l.unknownDetails;
-        const info=[award?.game,platform(item.provider),time].filter(Boolean).join(" · ");
-        const art=<SprintAwardArtwork key={JSON.stringify([item.provider,item.game,award?.icon,award?.backupIcon])}
-          icon={award?.icon} backup={award?.backupIcon} app={item.game} provider={item.provider}/>;
+        const info=[award.game,platform(item.provider),time].filter(Boolean).join(" · ");
+        const artwork={ icon:award.icon, backup:award.backupIcon, app:item.game, provider:item.provider, kind };
+        const artworkKey=JSON.stringify([item.provider,item.game,award.icon,award.backupIcon]);
         const key=detail?.keys?.[index];
-        return <CommunityButton className="ac-sp-line ac-sp-award"
-          key={key&&detail?.keys?.lastIndexOf(key)===index?key:index} onSelect={()=>inspect(title,<div className="ac-sp-stack">
-          <div className="ac-sp-award-summary">{art}<div><strong>{title}</strong><small>{info}</small></div></div>
-          {award?.description&&<p className="ac-sp-achievement-description">{award.description}</p>}
-          <p>{percent ? l.rarity.replace("{rate}",percent) : l.unknownRarity}</p>
+        return <CommunityButton className="ac-sp-line ac-sp-award" data-ac-award-mark={kind}
+          style={theme} key={key&&detail?.keys?.lastIndexOf(key)===index?key:index}
+          onSelect={()=>inspect(title,<div className="ac-sp-stack ac-sp-award-detail" data-ac-award-mark={kind} style={theme}>
+          <div className="ac-sp-award-summary">
+            <SprintAwardArtwork {...artwork} size={48}/><div><strong>{title}</strong><small>{info}</small></div>
+          </div>
+          {award.description&&<p className="ac-sp-achievement-description">{award.description}</p>}
+          <p className="ac-sp-award-rate">{percent ? l.rarity.replace("{rate}",percent) : l.unknownRarity}</p>
           <SprintAwardMilestones award={award}/>
         </div>,root.current?.ownerDocument.activeElement as HTMLElement|null)}>
-          {art}
+          <SprintAwardArtwork key={artworkKey} {...artwork}/>
           <div><strong>{title}</strong><small>{info}</small>
             <SprintAwardMilestones award={award} compact/>
           </div>
@@ -709,29 +725,43 @@ function EventActivityView({viewer,event,openPlayer}:{viewer:string;event:Activi
       :<SprintAwards viewer={viewer} event={activity} entry={player} provider={provider} onProfile={onProfile}/>;
     inspect(provider?player.name+" · "+platform(provider):player.name,detail,launcher,{ownsScroll:true});
   };
-  return <div className="ac-sp" ref={content}>
-    <Focusable role="group" tabIndex={0} {...{focusable:true}} className="ac-sp-week-section" onGamepadFocus={showHeader} data-ac-community-entry="">
-      <div className="ac-sp-between"><strong>{monthly?l.monthlyCompletionist:l.weeklyUnlocks}</strong>
+  const title=monthly?l.monthlyCompletionist:l.weeklyUnlocks;
+  const standingsTitle=monthly?l.monthlyTop:l.weeklyTop;
+  const numbers=new Intl.NumberFormat(readNativeSteamLocale());
+  return <div className="ac-sp ac-sp-activity" ref={content}>
+    <style>{qamStateStyles}</style>
+    <Focusable role="group" tabIndex={0} {...{focusable:true}} className="ac-sp-week-section ac-sp-hero ac-sp-activity-summary"
+      onGamepadFocus={showHeader} data-ac-community-entry="">
+      <div className="ac-sp-between"><strong>{title}</strong>
         {activity&&<small>{date(activity.startsAt)} – {date(activity.endsAt-1)}</small>}</div>
-      {activity ? <div className="ac-sp-between">
-        <span>{monthly?l.yourCompletions:l.progress} · {activity.unlocks}{activity.rank?" · #"+activity.rank:""}</span>
-        <span>{monthly?l.communityCompletions:l.community} · {activity.total}</span>
-      </div> : !error&&<small role="status">{t("qamChecking")}</small>}
+      {activity ? <dl className="ac-sp-activity-metrics">
+        <div><dt>{monthly?l.yourCompletions:l.progress}</dt><dd>{numbers.format(activity.unlocks)}</dd></div>
+        <div><dt>{monthly?l.communityCompletions:l.community}</dt><dd>{numbers.format(activity.total)}</dd></div>
+        <div><dt>{t("acBoardNear")}</dt><dd>{activity.rank?"#"+numbers.format(activity.rank):"—"}</dd></div>
+      </dl> : !error&&<div className="ac-sp-load-state"><DeckyQamStateSkeleton label={t("acBoardLoad")} rows={1}/></div>}
     </Focusable>
     {activity&&<>
-    {activity.total===0&&<p className="ac-sp-week-section">{monthly?l.noCompletions:l.empty}</p>}
-    {!!activity.providers.length&&<CommunityButton className="ac-sp-week-section" aria-haspopup="dialog"
-      onSelect={()=>inspect(l.topPlatforms,<PlatformStatistics activity={activity} viewer={viewer} event={event} showPlayer={showPlayer}/>,
-        content.current?.ownerDocument.activeElement as HTMLElement|null)}>
-      <div className="ac-sp-between"><strong>{l.topPlatforms}</strong><b>›</b></div>
-      {activity.providers.slice(0,3).map(p=><div className="ac-sp-between" key={p.provider}><span>{platform(p.provider)}</span><b>{p.count}</b></div>)}
-    </CommunityButton>}
-    {!!activity.entries.length&&<strong>{monthly?l.monthlyTop:l.weeklyTop}</strong>}
-    {activity.entries.map(p=><CommunityButton key={p.id} aria-haspopup="dialog"
-      className="ac-sp-row ac-sp-week-section" data-self={p.self}
-      onSelect={()=>showPlayer(p,content.current?.ownerDocument.activeElement as HTMLElement|null)}>
-      <b>#{p.rank}</b><strong>{p.name}{p.self&&p.name!==l.you?" · "+l.you:""}</strong><b>{p.count}</b>
-    </CommunityButton>)}
+      {activity.total===0&&<p className="ac-sp-week-section ac-sp-activity-empty">{monthly?l.noCompletions:l.empty}</p>}
+      {!!activity.providers.length&&<CommunityButton className="ac-sp-week-section ac-sp-activity-platforms" aria-haspopup="dialog"
+        onSelect={()=>inspect(l.topPlatforms,<PlatformStatistics activity={activity} viewer={viewer} event={event} showPlayer={showPlayer}/>,
+          content.current?.ownerDocument.activeElement as HTMLElement|null)}>
+        <div className="ac-sp-between"><strong>{l.topPlatforms}</strong><b aria-hidden="true">›</b></div>
+        <div className="ac-sp-activity-platform-list">
+          {activity.providers.slice(0,3).map(p=><span key={p.provider}>
+            <strong>{platform(p.provider)}</strong><b>{numbers.format(p.count)}</b>
+          </span>)}
+        </div>
+      </CommunityButton>}
+      {!!activity.entries.length&&<section aria-label={standingsTitle} className="ac-sp-activity-standings">
+        <strong className="ac-sp-activity-standings-title">{standingsTitle}</strong>
+        {activity.entries.map(p=><CommunityButton key={p.id} aria-haspopup="dialog"
+          className="ac-sp-row ac-sp-week-section ac-sp-activity-player" data-self={p.self}
+          onSelect={()=>showPlayer(p,content.current?.ownerDocument.activeElement as HTMLElement|null)}>
+          <span className="ac-sp-activity-rank">#{numbers.format(p.rank)}</span>
+          <strong>{p.name}{p.self&&p.name!==l.you?" · "+l.you:""}</strong>
+          <b>{numbers.format(p.count)}</b><span aria-hidden="true">›</span>
+        </CommunityButton>)}
+      </section>}
     </>}
     {error&&<CommunityButton onSelect={()=>retry(n=>n+1)}>{t("qamGamesRetry")}</CommunityButton>}
   </div>;
@@ -753,7 +783,7 @@ export function CommunityEventView({viewer,openPlayer}:{viewer:string;openPlayer
     const onTrigger=(input:Event)=>{
       const event=input as GamepadEvent;
       const {button,is_repeat}=event.detail;
-      const direction=button===GamepadButton.BUMPER_LEFT?-1:button===GamepadButton.BUMPER_RIGHT?1:0;
+      const direction=button===GamepadButton.TRIGGER_LEFT?-1:button===GamepadButton.TRIGGER_RIGHT?1:0;
       if(!direction||event.defaultPrevented)return;
       event.preventDefault();
       event.stopPropagation();
@@ -906,7 +936,14 @@ const styles=`
 .ac-sp-milestones>span{display:inline-flex;align-items:center;gap:4px;min-width:0;padding:2px 6px;border-radius:5px;background:#101b2c;box-shadow:inset 0 0 0 1px #ffffff38;line-height:1.2;overflow-wrap:anywhere}
 .ac-sp-milestones svg{flex:none}
 .ac-sp-award>div{flex:1;min-width:0;overflow-wrap:anywhere}
-.ac-sp-award>b{flex:none}
+.ac-sp-award>b{flex:none;font-variant-numeric:tabular-nums}
+.ac-sp-detail .ac-sp-award[data-ac-award-mark],.ac-sp-award-detail[data-ac-award-mark]{
+  background:linear-gradient(105deg,color-mix(in srgb,var(--mk) 24%,#112739),#112739 62%);
+  border:1px solid color-mix(in srgb,var(--mk) 38%,transparent)
+}
+.ac-sp-award-detail[data-ac-award-mark]{padding:12px;border-radius:8px}
+.ac-sp-award:is([data-ac-award-mark="rare"],[data-ac-award-mark="ultra"])>b,
+.ac-sp-award-detail:is([data-ac-award-mark="rare"],[data-ac-award-mark="ultra"])>.ac-sp-award-rate{color:var(--mk)}
 .ac-sp-award-summary{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
 .ac-sp-award-summary small{display:block}
 .ac-sp-line>div,.ac-sp-case>div{display:flex;flex-direction:column;align-items:flex-start}
@@ -952,6 +989,29 @@ const styles=`
   min-width:0;min-height:36px;border-radius:7px;padding:8px 11px;background:#223649;color:#f1f8ff;box-sizing:border-box;font-size:1em}
 .ac-sp .ac-community-control:is(:focus,.gpfocus,:hover),.ac-sp-detail .ac-community-control:is(:focus,.gpfocus,:hover),.ac-sp-case.ac-community-control:is(:focus,.gpfocus,:hover){background:#214c69;color:white;box-shadow:inset 0 0 0 2px #a5eaff}
 .ac-sp .ac-sp-week-section.ac-community-control,.ac-sp-detail .ac-sp-week-section.ac-community-control{display:grid;gap:4px}
+.ac-sp-activity .ac-sp-activity-summary{gap:7px}
+.ac-sp-activity-summary .ac-sp-between>strong{font-size:1.04em}
+.ac-sp-activity-summary small{color:#d4e5ef}
+.ac-sp-activity-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0}
+.ac-sp-activity-metrics>div{display:grid;align-content:space-between;gap:3px;padding:5px 8px;border-radius:6px;background:#102338a6}
+.ac-sp-activity-metrics dt{font-size:.84em;color:#d4e5ef;overflow-wrap:anywhere}
+.ac-sp-activity-metrics dd{min-width:0;margin:0;color:#a6f2f3;font-weight:700;font-size:1.24em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ac-sp-activity-empty{margin:0;color:#d4e5ef}
+.ac-sp .ac-sp-activity-platforms.ac-community-control{grid-template-columns:minmax(0,1fr);gap:6px}
+.ac-sp .ac-sp-activity-platforms:where(:not(:focus,.gpfocus,:hover,.ac-community-control-focused)){background:#172e45}
+.ac-sp-activity-platform-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:5px}
+.ac-sp-activity-platform-list>span{display:flex;align-items:baseline;justify-content:space-between;gap:6px;
+  min-width:0;padding:5px 7px;border-radius:5px;background:#ffffff0b}
+.ac-sp-activity-platform-list strong{min-width:0;font-size:.88em;overflow-wrap:anywhere}
+.ac-sp-activity-platform-list b{color:#a6f2f3;font-size:.92em;font-variant-numeric:tabular-nums}
+.ac-sp-activity-standings{display:grid;min-width:0;gap:4px}
+.ac-sp-activity-standings-title{padding:3px 4px;color:#d4e5ef;font-size:.93em}
+.ac-sp .ac-sp-week-section.ac-sp-activity-player.ac-community-control{
+  grid-template-columns:2.6em minmax(0,1fr) auto 10px;gap:9px;min-height:39px}
+.ac-sp-activity-player .ac-sp-activity-rank{min-width:0;text-align:center;padding:3px 2px;border-radius:5px;
+  color:#ffdf97;background:#ffffff0c;font-size:.84em;font-weight:700}
+.ac-sp-activity-player>b{text-align:right;font-size:.95em}
+.ac-sp-activity-player>span:last-child{color:#b4cadf;text-align:right}
 .ac-sp-platform-stat{grid-template-columns:minmax(0,1fr)}
 .ac-sp-platform-stat-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:8px}
 .ac-sp-platform-stat-heading strong{font-size:.94em;overflow-wrap:anywhere}

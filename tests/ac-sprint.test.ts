@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { components } from "./helpers/decky-component-declarations";
 import { sprintLabels } from "../src/platform/decky/ac-sprint-labels";
+import { Mark } from "../src/platform/decky/ac-milestone-mark";
 import { MilestoneSymbol } from "../src/platform/decky/ac-milestone-symbol";
 import { milestoneSymbols } from "../src/platform/decky/decky-milestone-labels";
 import { nativeSteamText } from "../src/platform/decky/native-localization";
@@ -85,18 +86,18 @@ test("both Sprint award views pin the medal above scrollable unlocks", async () 
   const [ownRows, peerRows] = [[selfItem], [peerItem]];
   const entry = { id, self, count: 5, rank: 2 };
   const hooks = await components("ac-sprint-view.tsx", [
-    "SprintAwards", "SprintParticipantMedal", "SprintAwardMilestones", "SprintAwardArtwork", "sprintMedalTier", "noUnlocks", "platform", "platforms",
+    "SprintAwards", "SprintParticipantMedal", "SprintAwardMilestones", "SprintAwardArtwork", "sprintAwardRarity", "sprintMedalTier", "noUnlocks", "platform", "platforms",
   ], {
-    createElement, Fragment, styles: "", qamStateStyles: "", DeckyQamStateSkeleton: "span",
-    MilestoneSymbol, milestoneSymbols, DeckyQamDesignIcon: "span",
+    createElement, Fragment, styles: "", medalCss: "", qamStateStyles: "", DeckyQamStateSkeleton: "span",
+    Mark, MilestoneSymbol, milestoneSymbols, DeckyQamDesignIcon: "span",
     awardImageSources: (_provider: string, _app: string, icon: string) => [icon],
     DeckyModalScroll: ({ children }: { children: React.ReactNode }) => createElement("div", { "data-test-scroll": "" }, children),
     AcLevel: ({ level }: { level: number }) => createElement("strong", null, "Level ", level),
     WeekendSprintBadge: () => createElement("span", null, "Weekend Sprint finisher"),
     SprintCase: ({ id: target }: { id: string }) => createElement("div", { "data-sprint-case": target }, "Sprint Trophy Case"),
-    CommunityButton: ({ children, onSelect }: { children: React.ReactNode; onSelect: () => void }) => {
+    CommunityButton: ({ onSelect, ...props }: React.ComponentProps<"button"> & { onSelect: () => void }) => {
       selectAward = onSelect;
-      return createElement("button", null, children);
+      return createElement("button", props);
     },
     inspect: (_title: string, node: React.ReactNode) => { achievementDetails = renderToStaticMarkup(node); },
     Medal: () => null, useEffect: () => {}, useRef: () => ({ current: null }),
@@ -109,11 +110,13 @@ test("both Sprint award views pin the medal above scrollable unlocks", async () 
   const peer = renderToStaticMarkup(createElement(hooks.SprintAwards, { viewer: "pilot", event, entry }));
   assert.match(peer, /class="ac-sp-participant-header"[^>]*>.*Level 8.*Current Sprint medal.*Silver · Finisher.*Saved after the Sprint.*data-test-scroll="".*Weekend Sprint finisher.*award\.png.*First Victory.*Sample Game · Steam.*Ultra-rare achievement.*0\.6%.*Sprint Trophy Case/);
   assert.match(peer, /data-ac-sprint-milestone="ultra"[^>]*aria-label="Ultra-rare achievement"[^>]*><svg/);
+  assert.match(peer, /data-ac-award-mark="ultra"[^>]*--mk:#67ffde/);
+  assert.match(peer, /class="ac-medal"[^>]*data-kind="ultra"[^>]*>.*ac-medal__rays/);
   assert.match(peer, new RegExp('data-sprint-case="' + id + '"'));
   assert.doesNotMatch(peer, /Sep 25/);
   assert.ok(selectAward);
   selectAward();
-  assert.match(achievementDetails!, /Sample Game · Steam.*Win the opening match\..*data-ac-sprint-milestone="ultra"/);
+  assert.match(achievementDetails!, /data-ac-award-mark="ultra".*data-kind="ultra".*Sample Game · Steam.*Win the opening match\..*data-ac-sprint-milestone="ultra"/);
   self = true;
   stateIndex = 0;
   const own = renderToStaticMarkup(createElement(hooks.SprintAwards, { viewer: "pilot", event }));
@@ -122,7 +125,7 @@ test("both Sprint award views pin the medal above scrollable unlocks", async () 
 });
 
 test("Sprint award badges use known rarity boundaries and recorded milestone flags", async () => {
-  const { SprintAwardMilestones } = await components("ac-sprint-view.tsx", ["SprintAwardMilestones"], {
+  const { SprintAwardMilestones } = await components("ac-sprint-view.tsx", ["SprintAwardMilestones", "sprintAwardRarity"], {
     createElement, MilestoneSymbol, milestoneSymbols,
     t: (key: Parameters<typeof nativeSteamText>[0]) => nativeSteamText(key, undefined, "en"),
   });
@@ -212,7 +215,7 @@ test("Sprint refreshes pending metadata once and replaces the current page", asy
   const { SprintAwards } = await components("ac-sprint-view.tsx", ["SprintAwards", "noUnlocks", "platform", "platforms"], {
     createElement, Fragment, AcLevel: "span", WeekendSprintBadge: "span", SprintCase: "span",
     CommunityButton: "button", Medal: () => null, SprintParticipantMedal: "span", DeckyModalScroll: "div", styles: "",
-    SprintAwardMilestones: "span", SprintAwardArtwork: "span", qamStateStyles: "", DeckyQamStateSkeleton: "span",
+    SprintAwardMilestones: "span", SprintAwardArtwork: "span", medalCss: "", qamStateStyles: "", DeckyQamStateSkeleton: "span",
     useRef: (initial: unknown) => ({ current: initial }),
     useEffect: (run: () => () => void) => effects.push(run),
     useState: () => {

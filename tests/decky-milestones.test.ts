@@ -469,7 +469,7 @@ test("a completed streak keeps its saved identity and draws a separate completio
 test("medals keep the kind visible with artwork and fall back to a symbol when loading fails", async () => {
   const { MilestoneSymbol } = await components("ac-milestone-symbol.tsx", ["MilestoneSymbol"], { createElement, milestoneSymbols });
   let failed: string | undefined;
-  const { Mark } = await components("decky-milestone-stats.tsx", ["Mark", "medalPlate"], {
+  const { Mark } = await components("ac-milestone-mark.tsx", ["Mark", "medalPlate"], {
     createElement, milestoneSymbols, MilestoneSymbol, readNativeSteamLocale: () => "en",
     steamMilestoneArt: (url: string) => url === "allowed" ? url : undefined,
     useState: () => [failed, (url: string) => { failed = url; }],

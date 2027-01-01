@@ -12,6 +12,8 @@ import { loadLocalComponent } from "../tests/helpers/render-decky-component";
 import * as messages from "../src/platform/decky/native-localization";
 import * as model from "../src/core/ac-milestone-model";
 import { sprintLabels } from "../src/platform/decky/ac-sprint-labels";
+import { Mark } from "../src/platform/decky/ac-milestone-mark";
+import { medalCss } from "../src/platform/decky/ac-milestone-styles";
 import { communityLabels } from "../src/platform/decky/ac-community-labels";
 
 const output = resolve(".tmp/ac-progress-layout");
@@ -209,10 +211,15 @@ for (const locale of Object.keys(languages) as messages.NativeSteamLocale[]) {
       startsAt: Date.UTC(2026, 8, 25), endsAt: Date.UTC(2026, 8, 28), nextStartsAt: Date.UTC(2026, 9, 2),
       now: upcomingSprint ? Date.UTC(2026, 8, 24) : Date.UTC(2026, 8, 26),
       target: 5, goal: 50, rank: 1, unlocks: 5, communityUnlocks: 12345, players: 123, finishers: 42,
-      entries:eventSection === "completionist" ? [] : [{id:"AC-1234567890ABCDEF1234",rank:1,name:"W".repeat(20),count:25,self:true}],
-      providers:eventSection === "completionist" ? [] : [{provider:"steam",count:24}],items:[],
+      entries:eventSection === "completionist" ? [] : [
+        {id:"AC-1234567890ABCDEF1234",rank:1,name:"W".repeat(20),count:25,self:true},
+        {id:"AC-1234567890ABCDEF4321",rank:2,name:"A second player",count:4,self:false},
+      ],
+      providers:eventSection === "completionist" ? [] : [
+        {provider:"steam",count:24}, {provider:"retroachievements",count:7}, {provider:"psn",count:4},
+      ],items:[],
       played:53,best:30,wins:2,finished:36,history:[],
-      total: eventSection === "completionist" ? 0 : 25,
+      total: eventSection === "completionist" ? 0 : 987654321,
     }) },
   });
   const communityPanel = (view: string) => {
@@ -225,24 +232,27 @@ for (const locale of Object.keys(languages) as messages.NativeSteamLocale[]) {
     return render(AcCommunity, { viewer: "pilot", history: () => createElement(MilestoneCard, { compact: true, interactive: true, state }) });
   };
   const medal = await components("ac-sprint-view.tsx", [
-    "SprintParticipantMedal", "sprintMedalTier", "Medal", "SprintAwardMilestones", "SprintAwardArtwork", "styles",
+    "SprintParticipantMedal", "sprintMedalTier", "Medal", "SprintAwardMilestones", "SprintAwardArtwork", "sprintAwardRarity", "styles",
     "PlatformStatistics", "date", "platform", "platforms",
   ], {
     createElement, labels: () => sprintLabels[locale], t, useState: react.useState, useEffect: react.useEffect,
-    awardImageSources: () => [], useRef: react.useRef,
+    awardImageSources: () => [], useRef: react.useRef, Mark,
     readNativeSteamLocale: () => locale, CommunityButton: scopeControls.CommunityButton,
     MilestoneSymbol: milestoneIcon.MilestoneSymbol, milestoneSymbols: milestoneLabels.milestoneSymbols,
     DeckyQamDesignIcon: designIcon.DeckyQamDesignIcon,
   });
   for (const [kind, award] of [
     ["three-badges", { first: true, rate: 3.25, completed: true }],
+    ["ultra", { rate: .42 }],
     ["ordinary", { rate: 42 }],
   ] as const) {
+    const rarity = medal.sprintAwardRarity(award.rate);
     const markup = render(() => createElement("div", { className: "ac-sp-detail" },
-      createElement("style", null, medal.styles),
+      createElement("style", null, medal.styles + medalCss),
       createElement("div", { className: "ac-sp-stack" },
-        createElement(scopeControls.CommunityButton, { className: "ac-sp-line ac-sp-award", onSelect: () => {} },
-          createElement(medal.SprintAwardArtwork),
+        createElement(scopeControls.CommunityButton, { className: "ac-sp-line ac-sp-award", onSelect: () => {},
+          "data-ac-award-mark": rarity, style: rarity && { "--mk": milestoneLabels.milestoneSymbols[rarity].color } },
+          createElement(medal.SprintAwardArtwork, { kind: rarity }),
           createElement("div", null, createElement("strong", null, "Sprint achievement"),
             createElement("small", null, "Sample Game · Steam"), createElement(medal.SprintAwardMilestones, { award, compact: true })),
           createElement("b", null, new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 }).format(award.rate / 100))))));
@@ -356,6 +366,10 @@ document.fonts.ready.then(() => {
       rankingRows:new Set(controls.map(control=>Math.round(control.getBoundingClientRect().top))).size,
       rankingHeight:Math.max(0,...controls.map(height)),
       rankingClipped:controls.filter(control=>control.scrollHeight>control.clientHeight+1).map(control=>control.textContent.trim()),
+      metrics:el.querySelectorAll(".ac-sp-activity-metrics dd").length,
+      metricsClipped:[...el.querySelectorAll(".ac-sp-activity-metrics dd")].filter(metric=>metric.scrollWidth>metric.clientWidth+1).length,
+      platformPreview:el.querySelectorAll(".ac-sp-activity-platform-list>span").length,
+      activityRows:el.querySelectorAll(".ac-sp-activity-player").length,
     };
   });
   const dialogs = [...document.querySelectorAll("[data-history-case]")].map(el=>{
@@ -372,8 +386,14 @@ document.fonts.ready.then(() => {
     const row = el.querySelector(".ac-sp-award");
     const bounds = row.getBoundingClientRect();
     const chips = [...row.querySelectorAll("[data-ac-sprint-milestone]")];
-    return { label:el.dataset.sprintAwardCase, overflow:overflow(el), height:height(row),
-      kinds:chips.map(chip=>chip.dataset.acSprintMilestone),
+    // The rays extend beyond the medal, with room inside the row's padding.
+    const decorations = [...row.querySelectorAll(".ac-medal__rays,.ac-medal__badge")];
+    return { label:el.dataset.sprintAwardCase, overflow:overflow(el).filter(name=>name!=="ac-medal"), height:height(row),
+      decorationsClipped:decorations.some(decoration=>{
+        const box = decoration.getBoundingClientRect();
+        return box.left < bounds.left-1 || box.right > bounds.right+1 || box.top < bounds.top-1 || box.bottom > bounds.bottom+1;
+      }),
+      kinds:chips.map(chip=>chip.dataset.acSprintMilestone), frame:row.querySelector(".ac-medal")?.dataset.kind,
       symbols:chips.filter(chip=>chip.querySelector("svg")).length,
       clipped:chips.filter(chip=>{
         const box = chip.getBoundingClientRect();
@@ -407,13 +427,15 @@ for (const medal of report.medals) {
   assert.deepEqual(medal.overflow, [], medal.label);
   assert.ok(medal.height <= 88, `${medal.label}: medal is ${medal.height}px tall (limit 88px)`);
 }
-assert.equal(report.sprintAwardRows.length, 2 * Object.keys(languages).length);
+assert.equal(report.sprintAwardRows.length, 3 * Object.keys(languages).length);
 for (const row of report.sprintAwardRows) {
-  const kinds = row.label.endsWith("/three-badges") ? ["first", "rare", "completed"] : [];
+  const kinds = row.label.endsWith("/three-badges") ? ["first", "rare", "completed"] : row.label.endsWith("/ultra") ? ["ultra"] : [];
   assert.deepEqual(row.kinds, kinds, row.label);
+  assert.equal(row.frame, kinds.find(kind => kind === "rare" || kind === "ultra"), row.label);
   assert.equal(row.symbols, kinds.length, row.label);
   assert.deepEqual(row.overflow, [], row.label);
   assert.deepEqual(row.clipped, [], row.label);
+  assert.equal(row.decorationsClipped, false, row.label);
   assert.ok(row.height >= 44, row.label);
 }
 assert.equal(report.dialogs.length, displays.length * Object.keys(languages).length * 2);
@@ -441,6 +463,12 @@ for (const panel of report.community) {
   assert.equal(panel.tabs[4], sprintLabels[locale].tab, panel.label);
   assert.ok(panel.height <= 48, panel.label);
   assert.deepEqual(panel.overflow, [], panel.label);
+  if (panel.label.endsWith("/weekly")) {
+    assert.equal(panel.metrics, 3, panel.label);
+    assert.equal(panel.metricsClipped, 0, panel.label);
+    assert.equal(panel.platformPreview, 3, panel.label);
+    assert.equal(panel.activityRows, 2, panel.label);
+  }
   if (panel.label.endsWith("/rankings")) {
     assert.equal(panel.rankingControls, 6, panel.label);
     assert.equal(panel.rankingRows, 1, panel.label);
