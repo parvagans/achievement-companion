@@ -14,6 +14,7 @@ function model(earned: NativeSteamAchievement, ...locked: NativeSteamAchievement
 }
 
 test("console catalogs use the same release and achievement IDs as history", () => {
+  const display = {name: "Private label", description: "Private description"};
   const cases = [
     { provider: "gog", game: "1000000000", native: ["gog:1000000000:9", "gog:1000000000:10"], ids: ["gog:1000000000:9", "gog:1000000000:10"] },
     { provider: "xbox-network", game: "400", native: ["xbox-network:400:0", "xbox-network:400:1"], ids: ["xbox-network:400:0", "xbox-network:400:1"] },
@@ -29,7 +30,7 @@ test("console catalogs use the same release and achievement IDs as history", () 
     });
     const locked = nativeRow(native[1], false);
     assert.deepEqual(cloudNativeCatalog(provider, game, model(earned, locked)), [{ provider, game, group: "base", rows: [
-      { id: ids[0], hidden: true, ...(provider === "xbox-network" ? { points: 0 } : {}), ...(provider === "xenia" ? { points: 20 } : {}),
+      { id: ids[0], hidden: true, display, ...(provider === "xbox-network" ? { points: 0 } : {}), ...(provider === "xenia" ? { points: 20 } : {}),
         ...(provider === "rpcs3" || provider === "shadps4" ? { grade: "platinum" } : {}) },
       { id: ids[1], hidden: false },
     ] }]);
@@ -44,9 +45,9 @@ test("PSN collection sets use their own NPWR release and preserve locked trophy 
   const secondary = nativeRow("psn:trophy2:NPWR00002_00:0", false, { trophyGrade: "gold", bHidden: true, flMaxProgress: 20 });
   const next = nativeRow("psn:trophy2:NPWR00002_00:1", false, { trophyGrade: "silver", flMaxProgress: 2.5 });
   assert.deepEqual(cloudNativeCatalog("psn", "NPWR00001_00", model(primary, secondary, next)), [
-    { provider: "psn", game: "NPWR00001_00", group: "base", rows: [{ id: "psn:0", grade: "platinum", hidden: false }] },
+    { provider: "psn", game: "NPWR00001_00", group: "base", rows: [{ id: "psn:0", grade: "platinum", hidden: false, psnDisplay: { name: "Private label", description: "Private description" } }] },
     { provider: "psn", game: "NPWR00002_00", group: "base", rows: [{ id: "psn:0", grade: "gold", hidden: true, requirement: 20 },
-      { id: "psn:1", grade: "silver", hidden: false }] },
+      { id: "psn:1", grade: "silver", hidden: false, psnDisplay: { name: "Private label", description: "Private description" } }] },
   ]);
   assert.deepEqual(cloudNativeCatalog("psn", "NPWR00001_00", model(primary, { ...secondary, strID: "psn:000" })), []);
 });
@@ -75,7 +76,7 @@ test("canonical game details require an independent completeness signal", () => 
   assert.equal(cloudGameDetailCatalog(ra), undefined);
   assert.equal(cloudGameDetailCatalog({ ...ra, reportedAchievementCount: 3 }), undefined);
   assert.deepEqual(cloudGameDetailCatalog({ ...ra, reportedAchievementCount: 2 }), {
-    provider: "retroachievements", game: "12", group: "base", rows: [{ id: "345", points: 5 }, { id: "678" }],
+    provider: "retroachievements", game: "12", group: "base", rows: [{ id: "345", points: 5, display: { name: "Private title", game: "Private title" } }, { id: "678" }],
   });
   const steam = detail("steam", "620", ["AK_UNLOCKED", "AK_LOCKED"]);
   assert.equal(cloudGameDetailCatalog(steam), undefined);

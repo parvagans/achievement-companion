@@ -138,8 +138,7 @@ function Standing({ entry }: { entry: LeaderboardEntry }) {
 }
 
 export function LeaderboardScore({ board, lifetime = false }: { board: Leaderboard; lifetime?: boolean }) {
-  const locale = readNativeSteamLocale();
-  const date = new Date(board.start + weekMs).toLocaleString(locale, {
+  const date = new Date(board.start + weekMs).toLocaleString(undefined, {
     weekday: "short", hour: "numeric", minute: "2-digit",
   });
   const xp = board.xp % xpPerLevel;

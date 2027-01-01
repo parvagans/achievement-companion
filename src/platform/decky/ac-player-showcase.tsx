@@ -187,7 +187,10 @@ export function PlayerShowcase({viewer,id,name,level,friend,following,back}: Pro
   useLayoutEffect(() => {
     const node = root.current;
     if (!node || !data) return;
-    if (stage === "home" && id && !restore.current) return;
+    if (stage === "home" && !restore.current) {
+      const summary=node.querySelector<HTMLElement>(".ac-profile-summary");
+      if (summary) return requestDeckySteamGamepadFocusAfterMount(summary);
+    }
     const target = node.querySelector<HTMLElement>('[data-item="' + restore.current + '"]') ??
       node.querySelector<HTMLElement>("[data-ac-trophy-search] input, .ac-community-control");
     if (target) return requestDeckySteamGamepadFocusAfterMount(target);

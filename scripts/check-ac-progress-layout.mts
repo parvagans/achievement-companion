@@ -46,6 +46,7 @@ const community: string[] = [];
 const dialogs: string[] = [];
 const medals: string[] = [];
 const sprintAwardRows: string[] = [];
+const providerStatRows: string[] = [];
 // Logical dimensions after Steam's UI scaling, with its top and bottom bars reserved.
 const displays = [[640, 420], [854, 480], [854, 534], [1280, 720], [1706, 960]] as const;
 const react = await import("react");
@@ -197,18 +198,21 @@ for (const locale of Object.keys(languages) as messages.NativeSteamLocale[]) {
   const milestoneIcon = load("ac-milestone-symbol.tsx", { "./decky-milestone-labels": milestoneLabels });
   const designIcon = load("decky-qam-design-icon.tsx");
   let upcomingSprint = false;
+  let eventSection = "sprint";
   const sprint = load("ac-sprint-view.tsx", {
     ...shared, "./decky-backend-bridge": {}, "./decky-steam-shortcut-metadata": {},
     "./ac-community-player-controls":scopeControls,"./ac-sprint-awards":{},"./ac-level":level,"./ac-sprint-badge":badge,
     "./decky-standard-modal":{},"./decky-modal-scroll":modal,
     "./ac-milestone-symbol": milestoneIcon, "./decky-milestone-labels": milestoneLabels, "./decky-qam-design-icon": designIcon,
     "./ac-cloud-sync": {}, "./ac-cloud-players": { subscribeAcPlayerRelations: () => {} },
-    react: { ...react, useState: (initial: unknown) => react.useState(initial ?? {
+    react: { ...react, useState: (initial: unknown) => react.useState((initial === "sprint" ? eventSection : initial) ?? {
       startsAt: Date.UTC(2026, 8, 25), endsAt: Date.UTC(2026, 8, 28), nextStartsAt: Date.UTC(2026, 9, 2),
       now: upcomingSprint ? Date.UTC(2026, 8, 24) : Date.UTC(2026, 8, 26),
       target: 5, goal: 50, rank: 1, unlocks: 5, communityUnlocks: 12345, players: 123, finishers: 42,
-      entries:[{rank:1,name:"W".repeat(20),count:25,self:true}],providers:[{provider:"steam",count:24}],items:[],
+      entries:eventSection === "completionist" ? [] : [{id:"AC-1234567890ABCDEF1234",rank:1,name:"W".repeat(20),count:25,self:true}],
+      providers:eventSection === "completionist" ? [] : [{provider:"steam",count:24}],items:[],
       played:53,best:30,wins:2,finished:36,history:[],
+      total: eventSection === "completionist" ? 0 : 25,
     }) },
   });
   const communityPanel = (view: string) => {
@@ -222,8 +226,11 @@ for (const locale of Object.keys(languages) as messages.NativeSteamLocale[]) {
   };
   const medal = await components("ac-sprint-view.tsx", [
     "SprintParticipantMedal", "sprintMedalTier", "Medal", "SprintAwardMilestones", "SprintAwardArtwork", "styles",
+    "PlatformStatistics", "date", "platform", "platforms",
   ], {
-    createElement, labels: () => sprintLabels[locale], t, useState: react.useState,
+    createElement, labels: () => sprintLabels[locale], t, useState: react.useState, useEffect: react.useEffect,
+    awardImageSources: () => [], useRef: react.useRef,
+    readNativeSteamLocale: () => locale, CommunityButton: scopeControls.CommunityButton,
     MilestoneSymbol: milestoneIcon.MilestoneSymbol, milestoneSymbols: milestoneLabels.milestoneSymbols,
     DeckyQamDesignIcon: designIcon.DeckyQamDesignIcon,
   });
@@ -249,6 +256,19 @@ for (const locale of Object.keys(languages) as messages.NativeSteamLocale[]) {
     medals.push('<div data-sprint-medal-case="' + locale + "/" + width + "/" + kind + '" lang="' + locale
       + '" style="width:' + width + 'px">' + markup + "</div>");
   }
+  const providerStats = render(() => createElement("div", { className: "ac-sp-detail" },
+    createElement("style", null, scopeControls.communityPlayerStyles + medal.styles),
+    createElement(medal.PlatformStatistics, {
+      viewer: "pilot", event: "weekly", showPlayer: () => {},
+      activity: {
+        startsAt: Date.UTC(2026, 8, 25), endsAt: Date.UTC(2026, 8, 28), total: 14,
+        providers: [{ provider: "steam", count: 6, players: 3 }, { provider: "retroachievements", count: 7, players: 2 },
+          { provider: "psn", count: 1, players: 1 }],
+      },
+    })));
+  for (const width of [280, 480, 720]) {
+    providerStatRows.push(`<div data-provider-stat-case="${locale}/${width}" lang="${locale}" style="width:${width}px">${providerStats}</div>`);
+  }
   const overview = communityPanel("overview");
   for (const [width, height] of displays) for (const synced of [true, false]) {
     const title = synced ? communityLabels[locale].modalTitle : t("mileHistory");
@@ -259,11 +279,16 @@ for (const locale of Object.keys(languages) as messages.NativeSteamLocale[]) {
       ${synced ? overview : ""}<div class="DialogFooter"><button>Close</button></div>
       </div></form></div></div></div>`);
   }
-  for (const view of ["overview", "rankings", "players", "sprint", "upcoming"]) {
+  for (const view of ["overview", "rankings", "players", "sprint", "upcoming", "weekly", "completionist"]) {
     upcomingSprint = view === "upcoming";
-    const markup = view === "overview" ? overview : communityPanel(upcomingSprint ? "sprint" : view);
+    eventSection = view === "weekly" || view === "completionist" ? view : "sprint";
+    const markup = view === "overview" ? overview : communityPanel(
+      upcomingSprint || eventSection !== "sprint" ? "sprint" : view,
+    );
     if (view === "upcoming") assert.match(markup, /class="ac-sp-hero ac-sp-kickoff"/);
     if (view === "sprint") assert.match(markup, /class="ac-sp-top"/);
+    if (view === "weekly") assert.ok(markup.includes(sprintLabels[locale].topPlatforms));
+    if (view === "completionist") assert.ok(markup.includes(sprintLabels[locale].noCompletions));
     for (const width of [540, 640, 760]) {
       community.push(`<div data-community-case="${locale}/${width}/${view}" lang="${locale}" style="width:${width}px">${markup}</div>`);
     }
@@ -291,7 +316,7 @@ writeFileSync(file, `<!doctype html><meta charset="utf-8">${css}<style>
   [data-cloud-case]{height:360px;overflow:auto;scrollbar-width:none}
   [data-history-case] .DialogContent { border:2px solid transparent; }
   [data-history-case] .DialogHeader { font-weight:bold; }
-</style><main>${panels.join("")}</main>${medals.join("")}${sprintAwardRows.join("")}${badges.join("")}${cloudPanels.join("")}${community.join("")}${dialogs.join("")}<pre id="result"></pre><script>
+</style><main>${panels.join("")}</main>${medals.join("")}${sprintAwardRows.join("")}${providerStatRows.join("")}${badges.join("")}${cloudPanels.join("")}${community.join("")}${dialogs.join("")}<pre id="result"></pre><script>
 document.fonts.ready.then(() => {
   const height = el => Math.ceil(el.getBoundingClientRect().height);
   const overflow = el => [el,...el.querySelectorAll("*")].filter(x=>x.clientWidth && x.scrollWidth > x.clientWidth+1)
@@ -356,12 +381,22 @@ document.fonts.ready.then(() => {
       }).map(chip=>chip.dataset.acSprintMilestone),
     };
   });
-  document.querySelector("#result").textContent=JSON.stringify({panes,badges,cloud,community,dialogs,medals,sprintAwardRows});
+  const providerStats = [...document.querySelectorAll("[data-provider-stat-case]")].map(el=>{
+    const rows = [...el.querySelectorAll(".ac-sp-platform-stat")];
+    const uniform = selector => new Set(rows.map(row=>{
+      const rect = row.querySelector(selector).getBoundingClientRect();
+      return Math.round(rect.width) + "x" + Math.round(rect.height);
+    })).size === 1;
+    return { label:el.dataset.providerStatCase, rows:rows.length, overflow:overflow(el),
+      uniform:uniform("small") && uniform("progress"),
+      wraps:rows.filter(row=>height(row.querySelector("strong")) > parseFloat(getComputedStyle(row.querySelector("strong")).lineHeight) + 1).length };
+  });
+  document.querySelector("#result").textContent=JSON.stringify({panes,badges,cloud,community,dialogs,medals,sprintAwardRows,providerStats});
 });
 </script>`);
 const result = spawnSync(process.env.AC_LAYOUT_BROWSER ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless", "--disable-gpu", "--no-first-run",
   "--user-data-dir=" + join(output, "browser-profile"), "--dump-dom", "--virtual-time-budget=3000",
-  "--window-size=1600,800", pathToFileURL(file).href], { encoding: "utf8", timeout: 45000, maxBuffer: 8 * 1024 * 1024 });
+  "--window-size=1600,800", pathToFileURL(file).href], { encoding: "utf8", timeout: 45000, maxBuffer: 16 * 1024 * 1024 });
 assert.equal(result.status, 0, result.stderr);
 const report = JSON.parse(result.stdout.match(/<pre id="result">(.*?)<\/pre>/s)![1]);
 writeFileSync(join(output, "measurements.json"), JSON.stringify(report, null, 2));
@@ -391,7 +426,14 @@ for (const panel of report.dialogs) {
   }
   assert.deepEqual(panel.overflow, [], panel.label);
 }
-assert.equal(report.community.length, 75);
+assert.equal(report.providerStats.length, Object.keys(languages).length * 3);
+for (const panel of report.providerStats) {
+  assert.equal(panel.rows, 3, panel.label);
+  assert.equal(panel.wraps, 0, panel.label);
+  assert.equal(panel.uniform, true, panel.label);
+  assert.deepEqual(panel.overflow, [], panel.label);
+}
+assert.equal(report.community.length, Object.keys(languages).length * 3 * 7);
 for (const panel of report.community) {
   const locale = panel.label.split("/")[0] as messages.NativeSteamLocale;
   assert.equal(panel.tabs.length, 5, panel.label);

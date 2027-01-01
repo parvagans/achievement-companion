@@ -197,6 +197,8 @@ def install(item, offer, guard, progress, remember):
       record["published"] = offer.get("published", "")
       if offer.get("channel") in ("stable", "nightly"):
         record["channel"] = offer["channel"]
+      if offer.get("variant") in ("standard", "pgo"):
+        record["variant"] = offer["variant"]
       record["version"] = offer["version"]
       record["previous"] = offer["installedVersion"]
       # Each installation owns a distinct rollback, even for identical builds.

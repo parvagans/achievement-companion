@@ -1,3 +1,4 @@
+import { DeckyQamStateSkeleton } from "./ac-qam-state-skeleton";
 import type { AppError } from "@core/errors";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { registerCompactGameDetailCancelCallback } from "./decky-compact-cancel-bridge";
@@ -112,14 +113,6 @@ export function DeckyQamInlineSync({ title, progress }: {
   </div>;
 }
 
-export function DeckyQamStateSkeleton({ label }: { readonly label: string }): JSX.Element {
-  return <div data-ac-qam-state-skeleton role="status" aria-label={label} aria-busy="true">
-    {Array.from({ length: 5 }, (_, index) => <div data-ac-qam-state-skeleton-row key={index} aria-hidden="true">
-      <span /><span><i /><i /></span>
-    </div>)}
-  </div>;
-}
-
 export function DeckyQamListLoading({ label }: { readonly label: string }): JSX.Element {
   const [longWait, setLongWait] = useState(false);
   useEffect(() => {
@@ -191,3 +184,5 @@ export function DeckyQamResourceScreen({ provider, eyebrow, title, loading, erro
         : <DeckyQamLoadingMark title={progress === undefined ? t(loading) : t("qamStateSyncing", { provider })} progress={progress} />}
   </div>;
 }
+
+export { DeckyQamStateSkeleton } from "./ac-qam-state-skeleton";

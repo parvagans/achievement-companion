@@ -14,6 +14,20 @@ const event = { startsAt: start, endsAt: start + 3 * 86400000, now: start + 6000
 const selfItem = { provider: "steam", at: start, hash: "a".repeat(64), game: "10", achievement: "FIRST" };
 const peerItem = { provider: "steam", game: "10", achievement: "FIRST" };
 
+test("Artwork falls back to the next source once and stops as soon as one loads", async () => {
+  const tried: string[] = [];
+  const { fallbackAwardImages } = await components("ac-award-artwork.ts", ["fallbackAwardImages"], {
+    fallbackAwardImage: async (provider: string, source: string) => {
+      tried.push(source);
+      assert.equal(provider, "retroachievements");
+      return source === "backup" ? "data:image/png;base64,abc=" : undefined;
+    },
+  });
+  const result = await fallbackAwardImages("retroachievements", ["first", "first", "backup", "unused"]);
+  assert.equal(result, "data:image/png;base64,abc=");
+  assert.deepEqual(tried, ["first", "backup"]);
+});
+
 test("Sprint requests only the selected standing and rejects private fields in the peer result", async () => {
   let payload: object;
   let self = true;
@@ -29,26 +43,53 @@ test("Sprint requests only the selected standing and rejects private fields in t
     },
   });
   const own = await fetchDetail("viewer", event);
-  assert.deepEqual(payload!, { action: "detail", offset: 0, start });
+  assert.deepEqual(payload!, { action: "detail", offset: 0, start, pageSize: 100 });
   assert.equal(own.items[0].at, start);
   self = false;
   await assert.rejects(() => fetchDetail("viewer", event, { id, self }), /Invalid Sprint detail/);
   items = [peerItem];
-  const peer = await fetchDetail("viewer", event, { id, self }, 10);
-  assert.deepEqual(payload!, { action: "detail", id, offset: 10, start });
+  const peer = await fetchDetail("viewer", event, { id, self }, 100);
+  assert.deepEqual(payload!, { action: "detail", id, offset: 100, start, pageSize: 100 });
   assert.deepEqual(peer.items, [peerItem]);
   assert.equal(peer.level, 8);
+});
+
+test("participant deltas reuse known rows in the server's new order", async () => {
+  const firstKey = "a".repeat(32);
+  const addedKey = "b".repeat(32);
+  const added = { provider: "psn", game: "NPWR57054_00", achievement: "psn:13" };
+  let replyKeys = [addedKey, firstKey];
+  const { fetchDetail } = await components("ac-sprint-view.tsx", [
+    "fetchDetail", "validUnlock", "playerId", "integer",
+  ], {
+    request: async (_viewer: string, command: { known: string[] }) => {
+      assert.deepEqual(command.known, [firstKey]);
+      return { id, rank: 2, count: 2, name: "Pilot", level: 8, self: false,
+        more: false, keys: replyKeys, items: [added, firstKey] };
+    },
+  });
+  const retained = { keys: [firstKey], items: [peerItem] };
+  const entry = { id, self: false };
+  const result = await fetchDetail("viewer", event, entry, 0, true, undefined, retained);
+  assert.deepEqual(result.items, [added, peerItem]);
+  assert.equal(result.items[1], peerItem);
+  replyKeys = [addedKey, addedKey];
+  await assert.rejects(() => fetchDetail("viewer", event, entry, 0, true, undefined, retained), /Invalid Sprint detail/);
 });
 
 test("both Sprint award views pin the medal above scrollable unlocks", async () => {
   let self = false;
   let selectAward: (() => void) | undefined;
   let achievementDetails: string | undefined;
+  let stateIndex = 0;
+  const [ownRows, peerRows] = [[selfItem], [peerItem]];
   const entry = { id, self, count: 5, rank: 2 };
   const hooks = await components("ac-sprint-view.tsx", [
     "SprintAwards", "SprintParticipantMedal", "SprintAwardMilestones", "SprintAwardArtwork", "sprintMedalTier", "noUnlocks", "platform", "platforms",
   ], {
-    createElement, Fragment, styles: "", MilestoneSymbol, milestoneSymbols, DeckyQamDesignIcon: "span",
+    createElement, Fragment, styles: "", qamStateStyles: "", DeckyQamStateSkeleton: "span",
+    MilestoneSymbol, milestoneSymbols, DeckyQamDesignIcon: "span",
+    awardImageSources: (_provider: string, _app: string, icon: string) => [icon],
     DeckyModalScroll: ({ children }: { children: React.ReactNode }) => createElement("div", { "data-test-scroll": "" }, children),
     AcLevel: ({ level }: { level: number }) => createElement("strong", null, "Level ", level),
     WeekendSprintBadge: () => createElement("span", null, "Weekend Sprint finisher"),
@@ -60,9 +101,10 @@ test("both Sprint award views pin the medal above scrollable unlocks", async () 
     inspect: (_title: string, node: React.ReactNode) => { achievementDetails = renderToStaticMarkup(node); },
     Medal: () => null, useEffect: () => {}, useRef: () => ({ current: null }),
     labels: () => sprintLabels.en, readNativeSteamLocale: () => "en", t: (key: Parameters<typeof nativeSteamText>[0]) => nativeSteamText(key, undefined, "en"),
-    useState: (initial: unknown) => [Array.isArray(initial)
-      ? [{ name: "First Victory", game: "Sample Game", description: "Win the opening match.", icon: "https://example.test/award.png", rate: 0.6 }]
-      : initial ?? { count: 5, rank: 2, level: 8, items: [self ? selfItem : peerItem], more: false }, () => {}],
+    useState: (initial: unknown) => [initial ?? (stateIndex++ === 0
+      ? { count: 5, rank: 2, level: 8, items: (self ? ownRows : peerRows), more: false }
+      : { items: (self ? ownRows : peerRows), values: [{ name: "First Victory", game: "Sample Game",
+        description: "Win the opening match.", icon: "https://example.test/award.png", rate: 0.6 }] }), () => {}],
   });
   const peer = renderToStaticMarkup(createElement(hooks.SprintAwards, { viewer: "pilot", event, entry }));
   assert.match(peer, /class="ac-sp-participant-header"[^>]*>.*Level 8.*Current Sprint medal.*Silver · Finisher.*Saved after the Sprint.*data-test-scroll="".*Weekend Sprint finisher.*award\.png.*First Victory.*Sample Game · Steam.*Ultra-rare achievement.*0\.6%.*Sprint Trophy Case/);
@@ -73,9 +115,10 @@ test("both Sprint award views pin the medal above scrollable unlocks", async () 
   selectAward();
   assert.match(achievementDetails!, /Sample Game · Steam.*Win the opening match\..*data-ac-sprint-milestone="ultra"/);
   self = true;
+  stateIndex = 0;
   const own = renderToStaticMarkup(createElement(hooks.SprintAwards, { viewer: "pilot", event }));
   assert.match(own, /class="ac-sp-participant-header"[^>]*>.*Your unlocks.*Current Sprint medal.*Silver · Finisher.*data-test-scroll="".*First Victory/);
-  assert.match(own, /Steam · Sep 25|Steam · Sep 24/);
+  assert.ok(own.includes(new Date(start).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})));
 });
 
 test("Sprint award badges use known rarity boundaries and recorded milestone flags", async () => {
@@ -169,7 +212,7 @@ test("Sprint refreshes pending metadata once and replaces the current page", asy
   const { SprintAwards } = await components("ac-sprint-view.tsx", ["SprintAwards", "noUnlocks", "platform", "platforms"], {
     createElement, Fragment, AcLevel: "span", WeekendSprintBadge: "span", SprintCase: "span",
     CommunityButton: "button", Medal: () => null, SprintParticipantMedal: "span", DeckyModalScroll: "div", styles: "",
-    SprintAwardMilestones: "span", SprintAwardArtwork: "span",
+    SprintAwardMilestones: "span", SprintAwardArtwork: "span", qamStateStyles: "", DeckyQamStateSkeleton: "span",
     useRef: (initial: unknown) => ({ current: initial }),
     useEffect: (run: () => () => void) => effects.push(run),
     useState: () => {
@@ -178,7 +221,7 @@ test("Sprint refreshes pending metadata once and replaces the current page", asy
     },
     labels: () => sprintLabels.en, readNativeSteamLocale: () => "en", t: (key: string) => key,
     sprintMetadataRetry: 5000,
-    detailCache: { read: (_viewer: string, fetch: () => Promise<unknown>) => fetch() },
+    detailCache: { retained: () => undefined, read: (_viewer: string, fetch: () => Promise<unknown>) => fetch() },
     fetchDetail: async (_viewer: string, _event: object, _entry: object, offset: number) => {
       assert.equal(offset, 10);
       requests++;
@@ -232,4 +275,108 @@ test("participant medals follow the player's standing and only saved winners rec
     assert.ok(saved.includes(labels.winner));
     assert.ok(!saved.includes(labels.saveMedal));
   }
+});
+
+test("Sprint can render shared PSN trophy details without a local copy", async () => {
+  const { resolveSprintAwards } = await components("ac-sprint-awards.ts", [
+    "resolveSprintAwards", "providerRow", "localProjection", "descriptionText", "needsPsnAwardMetadata",
+  ], {
+    trophyLibrary: () => [{ id: 5 }],
+    trophyRate: (rate: unknown) => typeof rate === "number" && rate > 0 && rate <= 100 ? rate : undefined,
+    readDeckySteamShortcutViewer: () => "viewer",
+    readPsnLibrary: () => undefined, readSavedPsnProgress: () => undefined,
+    catalogDisplayIcon: (_provider: string, url: string) => url.startsWith("https://image.playstation.com/") ? url : undefined,
+  });
+  const result: unknown[] = [];
+  await resolveSprintAwards("viewer", [{
+    provider: "psn", game: "NPWR00432_00", achievement: "psn:2",
+    psnDisplay: { name: "Pilot Trophy", game: "Pilot Game", description: "Finish the event.",
+      icon: "https://image.playstation.com/trophy.png", rate: 7.25 },
+  }], false, () => true, (_index: number, award: unknown) => result.push(award));
+  assert.deepEqual(result, [{ name: "Pilot Trophy", game: "Pilot Game", description: "Finish the event.",
+    icon: "https://image.playstation.com/trophy.png", rate: 7.25, completed: undefined }]);
+});
+
+test("PSN award references fill missing fields in a local projection", async () => {
+  const icon = "https://image.playstation.com/trophy.png";
+  const { resolveSprintAwards } = await components("ac-sprint-awards.ts", [
+    "resolveSprintAwards", "descriptionText", "needsPsnAwardMetadata",
+  ], {
+    trophyLibrary: () => [{ id: 5 }],
+    trophyRate: (rate: unknown) => rate,
+    readDeckySteamShortcutViewer: () => "viewer",
+    providerRow: () => ({ name: "Local title", icon, rate: 8 }),
+    catalogDisplayIcon: (_provider: string, value: string) => value,
+  });
+  const result: unknown[] = [];
+  await resolveSprintAwards("viewer", [{
+    provider: "psn", game: "NPWR00432_00", achievement: "psn:2",
+    display: { name: "Pilot Trophy", game: "Pilot Game", description: "Finish the event.", rate: 7.25 },
+  }], false, () => true, (_index: number, award: unknown) => result.push(award));
+  assert.deepEqual(result, [{ name: "Pilot Trophy", game: "Pilot Game", description: "Finish the event.",
+    icon, rate: 8, completed: undefined }]);
+});
+
+test("PSN events look up one exact set for missing details and preserve cached values", async () => {
+  const calls: unknown[][] = [];
+  const game = "NPWR11556_00";
+  const icon = "https://image.playstation.com/example.png";
+  const { resolveSprintAwards } = await components("ac-sprint-awards.ts", [
+    "resolveSprintAwards", "psnAwardMetadata", "descriptionText", "needsPsnAwardMetadata",
+  ], {
+    trophyLibrary: () => [], readDeckySteamShortcutViewer: () => "viewer",
+    trophyRate: (rate: unknown) => rate, catalogDisplayIcon: (_provider: string, value: string) => value,
+    isPsnTitleId: (npwr: unknown) => npwr === game, readNativeSteamLocale: () => "de",
+    callDeckyBackendMethod: async (...args: unknown[]) => {
+      calls.push(args);
+      return {
+        "psn:2": { game: "Public Game", name: "Public Trophy", description: "Win the round.", icon, rate: 21.3 },
+        "psn:3": { game: "Public Game", name: "Other Trophy", description: "Win twice.", icon, rate: 40 },
+      };
+    },
+  });
+  const result = new Map<number, unknown>();
+  const complete = { game: "Cached Game", name: "Cached name", description: "Complete.", icon, rate: 1.2 };
+  await resolveSprintAwards("viewer", [
+    { provider: "psn", game, achievement: "psn:2", display: { name: "Cached name", rate: 7.5 } },
+    { provider: "psn", game, achievement: "psn:3" },
+    { provider: "psn", game, achievement: "psn:4", display: complete },
+    { provider: "psn", game: "not-an-npwr", achievement: "psn:2" },
+  ], false, () => true, (index: number, award: unknown) => result.set(index, award));
+
+  assert.deepEqual(calls, [["ac_psn_catalog", game, "de"]]);
+  assert.deepEqual(result.get(0), { game: "Public Game", name: "Cached name", description: "Win the round.",
+    icon, rate: 7.5, completed: undefined });
+  assert.deepEqual(result.get(1), { game: "Public Game", name: "Other Trophy", description: "Win twice.",
+    icon, rate: 40, completed: undefined });
+  assert.deepEqual(result.get(2), { ...complete, completed: undefined });
+  assert.equal((result.get(3) as { name?: string }).name, undefined);
+});
+
+test("Sprint renders shared RA and local emulator awards without the viewer's library", async () => {
+  const { catalogDisplayIcon } = await components("ac-cloud-catalog.ts", ["catalogDisplayIcon", "isCatalogThumbnail"], {
+    providers: new Set(["retroachievements", "xenia"]),
+    trophyDomains: ["image.playstation.com"], xboxDomains: ["xboxlive.com"],
+  });
+  const { resolveSprintAwards } = await components("ac-sprint-awards.ts", [
+    "resolveSprintAwards", "providerRow", "localProjection", "descriptionText",
+  ], {
+    trophyLibrary: () => [], trophyRate: (rate: unknown) => rate,
+    readDeckySteamShortcutViewer: () => "viewer", catalogDisplayIcon,
+  });
+  const result: unknown[] = [];
+  await resolveSprintAwards("viewer", [{
+    provider: "retroachievements", game: "23", achievement: "456",
+    display: { name: "First clear", game: "Example", description: "Finish the stage.",
+      icon: "https://i.retroachievements.org/Badge/000123_lock.png", rate: 3 },
+  }, {
+    provider: "xenia",
+    display: { name: "Second clear", game: "Example II", description: "Finish the second stage.",
+      icon: "https://images.xboxlive.com/achievement.png" },
+  }], false, () => true, (_index: number, award: unknown) => result.push(award));
+  assert.deepEqual(result, [{ name: "First clear", game: "Example", description: "Finish the stage.",
+    icon: "https://i.retroachievements.org/Badge/000123.png", rate: 3, completed: undefined },
+  { name: "Second clear", game: "Example II", description: "Finish the second stage.",
+    icon: "https://images.xboxlive.com/achievement.png", rate: undefined, completed: undefined }]);
+  assert.equal(catalogDisplayIcon("xenia", "https://images.xboxlive.com.example.org/pixel.png"), undefined);
 });

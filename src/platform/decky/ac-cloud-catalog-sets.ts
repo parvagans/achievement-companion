@@ -1,12 +1,13 @@
 import type { GameDetailSnapshot } from "@core/domain";
 import { isTrophyGrade } from "@core/trophy";
 import { isGogProductId } from "../../providers/gog/model";
-import { isPsnTitleId, isPsnTrophyId } from "../../providers/playstation/model";
+import { isPsnTitleId, isPsnTrophyId, readPsnArtworkUrl } from "../../providers/playstation/model";
 import { readShadPs4TrophyId } from "../../providers/shadps4/trophies";
 import { isXboxNetworkAchievementId, isXboxNetworkTitleId } from "../../providers/xbox-network/model";
 import { isXeniaTitleId } from "../../providers/xenia/achievements";
-import { publishCloudCatalog, type CloudCatalogInput } from "./ac-cloud-catalog";
+import { catalogDisplayIcon, rememberEarnedBadge, publishCloudCatalog, type CatalogDisplay, type CloudCatalogInput } from "./ac-cloud-catalog";
 import type { NativeSteamAchievements } from "./decky-native-steam-achievement-types";
+import { globalPercentage } from "./decky-native-steam-achievement-conversion";
 import { comparisonGamerscore } from "./providers/xbox-network/projection";
 import { readXeniaGamerscore } from "./providers/xenia/native-projection";
 
@@ -40,6 +41,18 @@ function catalogSet(provider: string, game: string, rows: Row[]): CloudCatalogIn
   return { provider, game, group: "base", rows };
 }
 
+function displayMetadata(provider: string, name: string, game?: string, description?: string, artwork?: string, rate?: number): CatalogDisplay | undefined {
+  if (!name.trim()) return;
+  const icon = catalogDisplayIcon(provider, artwork);
+  return {
+    name: name.trim().slice(0, 256),
+    ...(game?.trim() && { game: game.trim().slice(0, 256) }),
+    ...(description?.trim() && { description: description.trim().slice(0, 800) }),
+    ...(icon && { icon }),
+    ...(typeof rate === "number" && rate > 0 && rate <= 100 && { rate }),
+  };
+}
+
 export function cloudGameDetailCatalog(snapshot: GameDetailSnapshot): CloudCatalogInput | undefined {
   const { providerId: provider, gameId: game } = snapshot.game;
   const { achievements } = snapshot;
@@ -49,13 +62,23 @@ export function cloudGameDetailCatalog(snapshot: GameDetailSnapshot): CloudCatal
     if (!raId.test(game) || snapshot.reportedAchievementCount !== achievements.length) return;
   } else return;
 
+  const players = Number(snapshot.game.metrics.find(metric => metric.key === "total-players")?.value);
   const rows: Row[] = [];
   for (const achievement of achievements) {
     const id = achievement.achievementId;
     if (achievement.providerId !== provider || achievement.gameId !== game
       || !(provider === "steam" ? steamApiName(id) : raId.test(id))) return;
     const hidden = achievement.metrics.find(metric => metric.key === "hidden")?.value;
-    rows.push(catalogRow(id, achievement.points, undefined, hidden === "Yes" ? true : hidden === "No" ? false : undefined));
+    const row = catalogRow(id, achievement.points, undefined, hidden === "Yes" ? true : hidden === "No" ? false : undefined);
+    if (provider === "retroachievements" && achievement.isUnlocked) {
+      const display = displayMetadata(provider, achievement.title, snapshot.game.title, achievement.description, achievement.badgeImageUrl,
+        globalPercentage(achievement, "both", players));
+      if (display) {
+        rememberEarnedBadge(display, achievement.badgeImageUrl);
+        row.display = display;
+      }
+    }
+    rows.push(row);
   }
   return catalogSet(provider, game, rows);
 }
@@ -103,7 +126,7 @@ function consoleId(provider: string, game: string, id: string): string | undefin
   if (provider === "steam" && steamApp(game) && steamApiName(id)) return id;
 }
 
-export function cloudNativeCatalog(provider: string, game: string, model: NativeSteamAchievements | undefined): CloudCatalogInput[] {
+export function cloudNativeCatalog(provider: string, game: string, model: NativeSteamAchievements | undefined, gameTitle?: string): CloudCatalogInput[] {
   if (!Array.isArray(model?.vecHighlight) || !Array.isArray(model.vecAchievedHidden) || !Array.isArray(model.vecUnachieved)) return [];
   const rows = [...model.vecHighlight, ...model.vecAchievedHidden, ...model.vecUnachieved];
   if (!rows.length || rows.length !== model.nTotal || rows.length > 8192
@@ -123,7 +146,27 @@ export function cloudNativeCatalog(provider: string, game: string, model: Native
     if (id === undefined) return [];
     const members = sets.get(release) ?? [];
     const points = provider === "xbox-network" ? comparisonGamerscore(row) : provider === "xenia" ? readXeniaGamerscore(row) : undefined;
-    members.push(catalogRow(id, points, row.trophyGrade, row.bHidden, row.flMaxProgress));
+    const member = catalogRow(id, points, row.trophyGrade, row.bHidden, row.flMaxProgress);
+    if (provider === "psn" && (!row.bHidden || row.bAchieved) && row.strName.trim()) {
+      const icon = readPsnArtworkUrl(row.strImage);
+      const rate = row.flAchieved;
+      member.psnDisplay = {
+        name: row.strName.trim().slice(0, 256),
+        ...(release === game && gameTitle?.trim() && { game: gameTitle.trim().slice(0, 256) }),
+        ...(row.strDescription?.trim() && { description: row.strDescription.trim().slice(0, 800) }),
+        ...(icon && !new URL(icon).search && !new URL(icon).hash && { icon }),
+        ...(typeof rate === "number" && rate > 0 && rate <= 100 && { rate }),
+      };
+    }
+    if (provider !== "steam" && provider !== "psn" && row.bAchieved) {
+      const display = displayMetadata(provider, row.strName, gameTitle, row.strDescription, row.strImage, row.flAchieved);
+      if (display) {
+        rememberEarnedBadge(display, row.strImage);
+        member.display = display;
+      }
+    }
+    if (row.bAchieved && member.psnDisplay) rememberEarnedBadge(member.psnDisplay, row.strImage);
+    members.push(member);
     sets.set(release, members);
   }
   if (!sets.has(game)) return [];

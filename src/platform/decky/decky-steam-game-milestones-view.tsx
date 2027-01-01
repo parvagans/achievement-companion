@@ -5,7 +5,7 @@ import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
 import { steamGameMilestones } from "./decky-steam-game-milestones";
 import { Mark, MilestoneDetail } from "./decky-milestone-stats";
-import { nativeSteamText as t, formatNativeSteamPercent, readNativeSteamLocale } from "./native-localization";
+import { nativeSteamText as t, formatNativeSteamPercent } from "./native-localization";
 import { useSteamLibraryAchievements } from "./decky-steam-library-achievements";
 import { openNativeSteamAchievements } from "./decky-native-achievement-jump";
 
@@ -22,7 +22,7 @@ export function GameMilestones({ appId, viewer, readShortcut, subscribe }: {
   if (viewer !== readDeckySteamShortcutViewer()) return null;
   const total = summary?.total;
   const earned = summary?.earned ?? 0;
-  const date = (at: number) => new Date(at).toLocaleDateString(readNativeSteamLocale(), { dateStyle: "medium" });
+  const date = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle:"short" });
   return <Focusable flow-children="column" noFocusRing tabIndex={-1} data-ac-game-timeline=""
     style={{ maxWidth: 1080, margin: "0 auto", padding: "calc(14px + var(--ac-tabs-overlap, 0px)) 4% 32px" }}>
     <style>{medalCss + historyCss + `

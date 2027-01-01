@@ -120,7 +120,7 @@ export function MilestoneCard({ state, compact = false, interactive = false }: {
           <span className="ac-mile__node" aria-hidden="true">{filled && <svg width="16" height="16" viewBox="0 0 16 16">
             <path d="M3 8l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2.5" />
           </svg>}</span>
-          {date.toLocaleDateString(locale, { day: "numeric", month: "numeric" })}
+          {date.toLocaleDateString(undefined, { day: "numeric", month: "numeric" })}
         </li>;
       })}
     </ol>
@@ -180,7 +180,7 @@ export function MilestoneDetail({ row, game, dayCount }: { row: GameMilestoneEnt
   return <div className="ac-milerow__body">
     <div className="ac-milerow__head">
       <b className="ac-milerow__kind">{milestoneTitle(row, undefined, trophy)}</b>
-      <time>{new Date(row.at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })}</time>
+      <time>{new Date(row.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>
     </div>
     <div className="ac-milerow__title">{row.title}</div>
     {!game && <div className="ac-milerow__soft">{row.game || row.provider}</div>}

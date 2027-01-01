@@ -27,6 +27,8 @@ CATALOG = (
   ("PPSSPP", "ppsspp", "org.ppsspp.PPSSPP", "ppsspp"),
   ("DuckStation", "duckstation", "org.duckstation.DuckStation", "duckstation"),
   ("Cemu", "cemu cemu-native cemu-proton", "info.cemu.Cemu", "cemu"),
+  ("Lichii", "lichii litchi", "", ""),
+  ("Eden", "eden", "", ""),
   ("Azahar", "azahar", "org.azahar_emu.Azahar", "azahar"),
   ("Citra", "citra citra-qt", "org.citra_emu.citra", "citra"),
   ("melonDS", "melonds", "net.kuribo64.melonDS", "melonds"),
@@ -45,6 +47,7 @@ CATALOG = (
 FLATPAK = Path("/usr/bin/flatpak")
 SDL = "Shadps4-sdl.AppImage"
 APPIMAGES = {
+  "Lichii": ("zortos293/Lichii", r"lichii-linux-x86_64(?:-pgo)?\.AppImage"),
   "PCSX2": ("PCSX2/pcsx2", r"pcsx2-v[\d.]+-linux-appimage-x64-Qt\.AppImage"),
   "DuckStation": ("stenzek/duckstation", r"DuckStation-x64\.AppImage"),
   "Azahar": ("azahar-emu/azahar", r"azahar\.AppImage"),
@@ -353,6 +356,8 @@ def appimage_emulator(filename):
   if shad_qt_appimage(filename):
     return "shadPS4"
   stem = Path(filename).stem
+  if stem.casefold() == "ns2":
+    return "Lichii"
   for name, aliases, _, prefixes in CATALOG:
     terms = set((aliases + " " + prefixes).split())
     if any(re.match(re.escape(term) + r"(?:$|[-_. ])", stem, re.I) for term in terms):

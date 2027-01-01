@@ -235,8 +235,10 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
   const rows = tab === 0 ? available : data?.rows ?? [];
   const missingInstall = data !== undefined && data.rows.length === 0 && !busy;
   const channel = (r: Row) => r.channel === "nightly" ? t("nightlyLabel") : r.channel === "stable" ? t("stable") : "";
-  const version = (r: Row) => [channel(r), r.version].filter(Boolean).join(" · ");
-  const versionSummary = row && [version(row), packageOnly(row) ? t("packageUpdate") : row.latest].filter(Boolean).join(" → ");
+  const displayVersion = (r: Row, value: string | undefined) =>
+    r.name === "shadPS4" && value && /^[a-f0-9]{12,64}$/i.test(value) ? value.slice(0, 10) : value;
+  const version = (r: Row) => [channel(r), displayVersion(r, r.version)].filter(Boolean).join(" · ");
+  const versionSummary = row && [version(row), packageOnly(row) ? t("packageUpdate") : displayVersion(row, row.latest)].filter(Boolean).join(" → ");
   const hasOffer = Boolean(row?.build && row.review);
   const manualAppImage = row?.manual === true && (row.kind === "appimage" || row.kind === "rpcs3");
   const blockedHelp = row?.status === "pinned" ? "pinnedHelp" : row?.status === "unsupported" ? "unsupportedHelp"
@@ -293,7 +295,7 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
             })}>
             <span style={rail}>
               <span>{excluded.has(r.id) ? "☐" : "☑"}</span>
-              <span style={{ flex: 1 }}>{r.name} · {r.version} {packageOnly(r) ? "· " + t("packageUpdate") : "→ " + r.latest}</span>
+              <span style={{ flex: 1 }}>{r.name} · {displayVersion(r, r.version)} {packageOnly(r) ? "· " + t("packageUpdate") : "→ " + displayVersion(r, r.latest)}</span>
               {r.running && <span style={help}>{t("waiting")}</span>}
               {!!r.size && <span>{(r.size / 1048576).toLocaleString(locale, { maximumFractionDigits: 1 })} MiB</span>}
             </span>
@@ -400,7 +402,7 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
                   <span style={{ ...help, display: "block" }}>{version(r)}</span>
                 </span>
                 <span style={{ ...help, maxWidth: "44%", textAlign: "right" }}>{r.hiddenUntil ? t("until") + " · " + time(r.hiddenUntil)
-                  : packageOnly(r) ? t("packageUpdate") : [t(r.build ? "alert" : r.status), r.latest].filter(Boolean).join(" ")}</span>
+                  : packageOnly(r) ? t("packageUpdate") : [t(r.build ? "alert" : r.status), displayVersion(r, r.latest)].filter(Boolean).join(" ")}</span>
               </span>
             </DialogButton>;
           })}

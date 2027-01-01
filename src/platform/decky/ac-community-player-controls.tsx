@@ -40,8 +40,8 @@ type CommunityScope = typeof communityScopes[number];
 
 export function onCommunityScopeTrigger(event: GamepadEvent, current: string, onChange: (scope: CommunityScope) => void) {
   const { button, is_repeat } = event.detail;
-  const left = button === GamepadButton.TRIGGER_LEFT;
-  if ((!left && button !== GamepadButton.TRIGGER_RIGHT) || event.defaultPrevented) return;
+  const left = button === GamepadButton.BUMPER_LEFT;
+  if ((!left && button !== GamepadButton.BUMPER_RIGHT) || event.defaultPrevented) return;
   event.preventDefault();
   event.stopPropagation();
   if (is_repeat) return;
@@ -94,10 +94,10 @@ export function CommunityScopes<Scope extends string>({
 }) {
   return (
     <div role="group" aria-label={label} className="ac-community-scopes">
-      <kbd className="ac-community-trigger-hint" aria-hidden="true">LT</kbd>
+      <kbd className="ac-community-trigger-hint" aria-hidden="true">L1</kbd>
       {options.map(option => option.icon
         ? <Fragment key={option.value}>
-          <kbd className="ac-community-trigger-hint" aria-hidden="true">RT</kbd>
+          <kbd className="ac-community-trigger-hint" aria-hidden="true">R1</kbd>
           <CommunityButton
             aria-pressed={option.value === value}
             aria-label={option.label}
@@ -122,7 +122,7 @@ export function CommunityScopes<Scope extends string>({
           {option.label}
         </button>
       )}
-      {!options.some(option => option.icon) && <kbd className="ac-community-trigger-hint" aria-hidden="true">RT</kbd>}
+      {!options.some(option => option.icon) && <kbd className="ac-community-trigger-hint" aria-hidden="true">R1</kbd>}
     </div>
   );
 }
@@ -206,11 +206,11 @@ export const communityPlayerStyles = `
     border-color:#9171da; background:#503882; color:#fff;
   }
   .ac-community-scopes .ac-community-scope-icon { padding-inline:11px; }
-  [data-ac-cloud-controls="ac-cloud-leaderboard"] .ac-community-scopes {
+  :is([data-ac-cloud-controls="ac-cloud-leaderboard"],.ac-community-scopes-fluid) .ac-community-scopes {
     display:grid; grid-template-columns:auto minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr) auto;
     align-items:stretch; justify-self:stretch; gap:4px;
   }
-  [data-ac-cloud-controls="ac-cloud-leaderboard"] .ac-community-scopes .ac-community-control {
+  :is([data-ac-cloud-controls="ac-cloud-leaderboard"],.ac-community-scopes-fluid) .ac-community-scopes .ac-community-control {
     padding:4px 2px; min-height:32px; border-radius:6px; font-size:.87em; overflow-wrap:anywhere;
   }
   .ac-community-search {

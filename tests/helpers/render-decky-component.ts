@@ -22,7 +22,7 @@ export function loadLocalComponent(file: string, overrides: Record<string, unkno
     ?? (name === "@decky/ui" ? {
       DialogButton,
       Focusable,
-      GamepadButton: { TRIGGER_LEFT: 7, TRIGGER_RIGHT: 8, DIR_UP: 9, DIR_DOWN: 10, DIR_LEFT: 11, DIR_RIGHT: 12 },
+      GamepadButton: { BUMPER_LEFT: 5, BUMPER_RIGHT: 6, TRIGGER_LEFT: 7, TRIGGER_RIGHT: 8, DIR_UP: 9, DIR_DOWN: 10, DIR_LEFT: 11, DIR_RIGHT: 12 },
       useQuickAccessVisible: () => true,
     } : require(name)), exports);
   return { exports, controls };

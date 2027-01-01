@@ -1,7 +1,8 @@
 import { Focusable, GamepadButton, type GamepadEvent } from "@decky/ui";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { sprintLabels } from "./ac-sprint-labels";
-import { WeekendSprintView } from "./ac-sprint-view";
+import { CommunityEventView } from "./ac-sprint-view";
+import { openPlayer } from "./ac-player-dialog";
 // import { RacePanel } from "./ac-race";
 import { goalLabel, useWeeklyChallenges, WeekSummary, weeklyStyles } from "./ac-cloud-weekly-view";
 import { subscribeCloudAccess, comparisonSyncEnabled } from "./ac-cloud-sync";
@@ -104,8 +105,8 @@ export function AcCommunity({ viewer, close, history, personal }: Props) {
   }
   function changeSection(event: GamepadEvent) {
     const { button, is_repeat } = event.detail;
-    const left = button === GamepadButton.BUMPER_LEFT;
-    if (!left && button !== GamepadButton.BUMPER_RIGHT) return;
+    const left = button === GamepadButton.TRIGGER_LEFT;
+    if (!left && button !== GamepadButton.TRIGGER_RIGHT) return;
     event.preventDefault();
     event.stopPropagation();
     if (is_repeat) return;
@@ -129,7 +130,7 @@ export function AcCommunity({ viewer, close, history, personal }: Props) {
     onButtonDown={changeSection}>
     <style>{styles}</style>
     <div className="ac-community-tabs">
-      <kbd aria-hidden="true">L1</kbd>
+      <kbd aria-hidden="true">LT</kbd>
       <div role="tablist" aria-label={personal ? t(history ? "mileHistory" : "milePersonalHub") : labels.title} data-ac-modal-tablist>
         {available.map(id => <button key={id} type="button" role="tab" tabIndex={-1} aria-selected={id === tab}
           onClick={() => select(id)}>
@@ -137,12 +138,13 @@ export function AcCommunity({ viewer, close, history, personal }: Props) {
             : id === "overview" || id === "players" || id === "challenges" ? labels[id] : t(id)}
         </button>)}
       </div>
-      <kbd aria-hidden="true">R1</kbd>
+      <kbd aria-hidden="true">RT</kbd>
     </div>
     {tab === "overview" ? history?.(initial.current, personal ? () => select("mileRecap") : undefined)
       : personal && (personalSections as readonly string[]).includes(tab) ? personal(tab as PersonalSection) : <DeckyModalScroll key={tab} kind="achievement-details">
       {tab === "rankings" ? <CommunityRankings viewer={viewer} /> : tab === "players" ? <CommunityPlayers viewer={viewer} />
-        : tab === "sprint" ? <WeekendSprintView key={viewer} viewer={viewer} /> : <WeeklyChallenges viewer={viewer} />}
+        : tab === "sprint" ? <CommunityEventView key={viewer} viewer={viewer}
+            openPlayer={(player,launcher)=>openPlayer(viewer,player,launcher)}/> : <WeeklyChallenges viewer={viewer} />}
     </DeckyModalScroll>}
   </Focusable>;
 }
