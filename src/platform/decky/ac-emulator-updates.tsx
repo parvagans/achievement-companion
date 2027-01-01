@@ -19,7 +19,7 @@ import xenia from "./assets/provider-icons/xenia.png";
 type Row = {
   id: string; name: string; path: string; version: string; latest?: string; channel: string; status: UpdateMessage;
   games: number; cores: number; notes?: string; date?: string; size?: number; build?: string; review?: string;
-  kind: string; hiddenUntil?: number; running?: boolean; notify: boolean; restore: string;
+  kind: string; manual?: boolean; hiddenUntil?: number; running?: boolean; notify: boolean; restore: string;
 };
 type BatchResult = { id: string; name: string; version: string; status: UpdateMessage; reason?: UpdateMessage };
 type Status = {
@@ -236,6 +236,11 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
   const missingInstall = data !== undefined && data.rows.length === 0 && !busy;
   const channel = (r: Row) => r.channel === "nightly" ? t("nightlyLabel") : r.channel === "stable" ? t("stable") : "";
   const version = (r: Row) => [channel(r), r.version].filter(Boolean).join(" · ");
+  const versionSummary = row && [version(row), packageOnly(row) ? t("packageUpdate") : row.latest].filter(Boolean).join(" → ");
+  const hasOffer = Boolean(row?.build && row.review);
+  const manualAppImage = row?.manual === true && (row.kind === "appimage" || row.kind === "rpcs3");
+  const blockedHelp = row?.status === "pinned" ? "pinnedHelp" : row?.status === "unsupported" ? "unsupportedHelp"
+    : row?.status === "unverified" ? "unverifiedHelp" : undefined;
   const phase = data?.phase || data?.busy;
   const percent = phase === "downloading" ? data?.progress : undefined;
   const check = () => { if (!locked && !detail && !reviewing && !settings) send("check"); };
@@ -324,17 +329,18 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
           <DialogButton ref={detailFocus} onClick={() => back.current()} style={control}>{t("back")} · {selected.name}</DialogButton>
           {!row && <div>{t("changed")}</div>}
           {row && <>
-            <strong>{[version(row), packageOnly(row) ? t("packageUpdate") : row.latest].filter(Boolean).join(" → ") || t(row.status)}</strong>
+            <strong>{versionSummary || t(row.status)}</strong>
             {!!row.hiddenUntil && <div>{t("until")} · {time(row.hiddenUntil)}</div>}
             <div style={help}>{row.path}</div>
             <div style={help}>{[t("games") + " " + row.games, row.cores ? t("cores") + " " + row.cores : "",
               row.date, row.size ? (row.size / 1048576).toLocaleString(locale, { maximumFractionDigits: 1 }) + " MiB" : ""].filter(Boolean).join(" · ")}</div>
             {confirm ? <>
-              <div>{t("shared")}</div>
+              <div style={help}>{t(manualAppImage && confirm !== "restore" ? "manualReplace" : "shared")}</div>
               <DialogButton disabled={locked || (confirm === "restore" ? !row.restore || row.restore !== selected.restore : !row.review || row.review !== selected.review)}
                 onClick={() => action(confirm)} style={control}>{t("confirm")} · {t(confirm)}</DialogButton>
             </> : <>
-              {row.build ? <>
+              {hasOffer ? <>
+                {manualAppImage && <div style={help}>{t("manualReplace")}</div>}
                 <DialogButton ref={notesButton} onClick={() => openDeckyStandardModal({
                   title: [t("notes"), row.name, row.latest].filter(Boolean).join(" · "),
                   closeLabel: nativeSteamText("close"), viewportSafe: true, fitSteamContent: true,
@@ -349,7 +355,10 @@ function UpdatePanel({ back, updateCount }: { back: Back; updateCount: (n: numbe
                   <DialogButton style={paired} disabled={locked} onClick={() => action("later")}>{t("later")}</DialogButton>
                   <DialogButton style={paired} disabled={locked} onClick={() => action("skip")}>{t("skip")}</DialogButton>
                 </Focusable> : <DialogButton disabled={locked} onClick={() => action("undoSkip")}>{t("undoSkip")}</DialogButton>}
-              </> : <div>{t(row.status)}</div>}
+              </> : <>
+                {versionSummary && <div>{t(row.status)}</div>}
+                {blockedHelp && <div style={help}>{t(blockedHelp)}</div>}
+              </>}
               {row.restore && <DialogButton disabled={locked} style={control} onClick={() => setConfirm("restore")}>{t("restore")}</DialogButton>}
             </>}
           </>}
