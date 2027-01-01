@@ -2409,6 +2409,7 @@ export async function loadDeckyGameDetailState(
     readonly forceRefresh?: boolean;
     readonly entryPoint?: string;
     readonly recommendationOnly?: boolean;
+    readonly publishCloud?: boolean;
   },
 ): Promise<ResourceState<GameDetailSnapshot>> {
   return logDeckyResourceRefresh({ providerId, resource: "game-detail", entryPoint: options?.entryPoint ?? "game-page", gameId, forceRefresh: options?.forceRefresh ?? providerId !== RETROACHIEVEMENTS_PROVIDER_ID },
@@ -2434,10 +2435,10 @@ export async function loadDeckyGameDetailState(
 async function loadDeckyGameDetailStateImpl(
   providerId: ProviderId,
   gameId: string,
-  options?: { readonly forceRefresh?: boolean; readonly recommendationOnly?: boolean },
+  options?: { readonly forceRefresh?: boolean; readonly recommendationOnly?: boolean; readonly publishCloud?: boolean },
 ): Promise<ResourceState<GameDetailSnapshot>> {
   const revision = getDeckyAccountRevision(providerId);
-  const catalogViewer = loadDeckyRuntimeMode() === "live" ? readDeckySteamShortcutViewer() : undefined;
+  const catalogViewer = options?.publishCloud !== false && loadDeckyRuntimeMode() === "live" ? readDeckySteamShortcutViewer() : undefined;
   const state = await loadDeckyGameDetailStateRaw(providerId, gameId, options);
   if (revision === getDeckyAccountRevision(providerId) && state.status === "success" && state.data !== undefined
     && (providerId !== RETROACHIEVEMENTS_PROVIDER_ID || state.data.canonicalSourceRevision === getDeckyRetroAchievementsGameResourceRevision(gameId))) {

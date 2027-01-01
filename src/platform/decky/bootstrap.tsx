@@ -1,3 +1,4 @@
+import { AcCloudInvitation } from "./ac-cloud-invitation";
 import { HistoryNotice } from "./ac-history-view";
 import { AcCloudControls } from "./ac-cloud-controls";
 import { subscribeMilestones, unreadMilestones } from "./decky-milestones";
@@ -1408,6 +1409,8 @@ function DeckyBootstrapStateBridge(): JSX.Element {
                       {psnViewer && <HistoryNotice key={psnViewer} viewer={psnViewer} palette={settings.theme}
                         restore={() => requestDeckySteamGamepadFocusAfterMount(milestoneEntry.current ?? cloudEntry.current)} />}
                       <DeckyQamProviderGroup label={t("acCloudTitle")} palette={settings.theme}>
+                      {psnViewer && menuVisible && !communityViewer && <AcCloudInvitation key={psnViewer} viewer={psnViewer}
+                        restore={() => requestDeckySteamGamepadFocusAfterMount(milestoneEntry.current ?? cloudEntry.current)} />}
                         <MilestoneGate community={!!communityViewer}>
                           <ProviderMenuAction label={milestoneTitle + (unreadCount ? " (" + unreadCount + ")" : "")}
                             icon={<DeckyQamDesignIcon name={communityViewer ? "trophy" : "medal"} />}

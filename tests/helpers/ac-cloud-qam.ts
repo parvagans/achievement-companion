@@ -211,6 +211,7 @@ export function panel(connection: string, options: Options = {}) {
           devices = devices.filter(device => device.id !== command.device);
           return { revoked: true };
         case "beginDelete":
+          if (deletion === "verified") return { deletion };
           deletion = "pending";
           return { signInUrl: "https://steamcommunity.com/openid/login" };
         case "cancelDelete":

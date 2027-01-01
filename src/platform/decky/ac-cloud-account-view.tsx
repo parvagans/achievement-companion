@@ -90,6 +90,10 @@ export function AcCloudAccountView({ viewer, theme, onBack }: Props & { viewer: 
           setMessage({ action: "export", text: t("acCloudAccountExported", { count: result.count, path: result.path }) });
           break;
         case "beginDelete": {
+          if (result.deletion === "verified") {
+            setAccount(current => ({ ...current, deletion: "verified" }));
+            break;
+          }
           const url = result.signInUrl;
           if (!url) throw new Error("Missing Steam verification URL");
           setAccount(current => ({ ...current, deletion: "pending" }));
@@ -154,16 +158,18 @@ export function AcCloudAccountView({ viewer, theme, onBack }: Props & { viewer: 
   }
 
   if (page === "delete") {
-    const rows: AcCloudRow<"verify" | "check" | "erase">[] = deletion === "verified"
+    const rows: AcCloudRow<"verify" | "check" | "erase" | "cancelDelete">[] = deletion === "verified"
       ? [{ action: "erase", icon: "triangle-alert", label: t("acCloudAccountConfirmDelete") }]
       : deletion === "pending"
         ? [{ action: "check", icon: "refresh-cw", label: t("acCloudAccountCheckDelete") }]
         : [{ action: "verify", icon: "lock", label: t("acCloudAccountVerifyDelete") }];
 
+    if (verifying) rows.push({ action: "cancelDelete", label: t("acCloudAccountCancelDelete") });
+
     return <AcCloudPage key={deletion} page="ac-cloud-delete" theme={theme} rows={rows}
-      busy={busy} pending={undefined} backDisabled={blockBack} preferred={deletion === "verified" ? "back" : undefined}
-      backLabel={t(verifying ? "acCloudAccountCancelDelete" : "qamCancel")}
+      busy={busy} pending={undefined} backDisabled={blockBack} preferred={deletion === "verified" ? "cancelDelete" : undefined}
       onSelect={action => {
+        if (action === "cancelDelete" && verifying) void run({ action: "cancelDelete" });
         if (action === "verify" && deletion === "none") void run({ action: "beginDelete" });
         if (action === "check" && deletion === "pending") void run({ action: "read" });
         if (action === "erase" && deletion === "verified") void run({ action: "delete" });
@@ -173,12 +179,10 @@ export function AcCloudAccountView({ viewer, theme, onBack }: Props & { viewer: 
           if (!blockBack) onBack();
           return;
         }
-        if (verifying) void run({ action: "cancelDelete" });
-        else {
-          setFailed(false);
-          setPreferred("delete");
-          setPage("account");
-        }
+        // A browser Back event can reach the QAM. Cancel only on explicit selection.
+        setFailed(false);
+        setPreferred("delete");
+        setPage("account");
       }}>
       <div className="ac-cloud-title">
         <DeckyQamDesignIcon name="triangle-alert" /><strong>{t("acCloudAccountDelete")}</strong>
@@ -206,7 +210,7 @@ export function AcCloudAccountView({ viewer, theme, onBack }: Props & { viewer: 
       : confirm === action ? "acCloudAccountRevoke" : "acCloudAccountOtherDevice";
     return {
       action, label: t(label, { id }), icon: device.current ? "gamepad-2" : "user-round",
-      hint: device.current || confirm === action ? details : details + " · " + t("acCloudAccountRevokeHint"),
+      hint: device.current || confirm === action ? details : details + " Ã‚Â· " + t("acCloudAccountRevokeHint"),
       readOnly: device.current,
       ...(index === 0 && { group: t("acCloudAccountDevices") }),
     };
@@ -218,7 +222,7 @@ export function AcCloudAccountView({ viewer, theme, onBack }: Props & { viewer: 
         ...(operation === "export" ? { result: t("qamChecking") } : message?.action === "export" && { result: message.text }) },
       { action: "stopAll", label: t(confirm === "stopAll" ? "acCloudAccountConfirmStopAll" : "acCloudAccountStopAll"),
         hint: t("acCloudAccountStopAllHelp") },
-      { action: "delete", icon: "triangle-alert", label: t("acCloudAccountDelete") });
+      { action: "delete", icon: "triangle-alert", label: t(deletion === "verified" ? "acCloudAccountConfirmDelete" : deletion === "pending" ? "acCloudAccountCheckDelete" : "acCloudAccountDelete") });
   }
 
   function select(action: Action) {
@@ -231,6 +235,7 @@ export function AcCloudAccountView({ viewer, theme, onBack }: Props & { viewer: 
         setFailed(false);
         setMessage(undefined);
         setPage("delete");
+        if (account?.deletion === "pending") void run({ action: "read" });
         return;
       default:
         if (confirm !== action) {

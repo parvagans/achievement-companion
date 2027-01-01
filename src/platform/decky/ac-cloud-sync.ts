@@ -177,6 +177,7 @@ async function withdraw(viewer: string, action: "pause" | "stopImport" = "pause"
 }
 
 export function setAcCloudEnabled(viewer: string, enabled: boolean) {
+  joining.delete(viewer);
   return serialize(viewer, async () => {
     if (enabled) {
       await grant(viewer);
@@ -329,6 +330,7 @@ async function prepareEvidenceReview(db: IDBDatabase, viewer: string, progress: 
 // This only removes the remote mirror and outgoing queue. The original history
 // and milestones are in different stores, even after cloud erasure.
 async function clearCloudCache(viewer: string) {
+  joining.delete(viewer);
   const db = await openLedger();
   try {
     const tx = db.transaction(["ac_cloud_state", "ac_cloud_outbox", "ac_cloud_unlocks"], "readwrite");
@@ -349,11 +351,36 @@ export function endAcCloudSessions(viewer: string, action: "stopAll" | "delete",
   });
 }
 
+// Keep the one-step choice in memory only, scoped to this Steam session.
+// An old browser login or a restored device token never grants consent.
+const joining = new Map<string, number>();
+export function joiningAcCloud(viewer: string) {
+  return (joining.get(viewer) ?? 0) > Date.now();
+}
+
+async function finishJoin(viewer: string, deadline: number) {
+  if (joining.get(viewer) !== deadline) return;
+  if (!joiningAcCloud(viewer) || viewer !== readDeckySteamShortcutViewer()) {
+    joining.delete(viewer);
+    return;
+  }
+  try {
+    if (await acCloudConnection(viewer) !== "pending") return;
+  } catch {
+    // A transient status failure can retry. The join is consumed before grant.
+  }
+  if (joining.get(viewer) === deadline) setTimeout(() => void finishJoin(viewer, deadline), 5000);
+}
+
 export function beginAcCloudLogin(viewer: string) {
   return serialize(viewer, async () => {
+    if (viewer !== readDeckySteamShortcutViewer()) throw Error("AC viewer changed");
     await clearCloudCache(viewer);
     const value = await backend("start", viewer);
     if (!value?.ok || !value.signInUrl) throw new Error("Cloud sign-in");
+    const deadline = Date.now() + 10 * 60_000;
+    joining.set(viewer, deadline);
+    setTimeout(() => void finishJoin(viewer, deadline), 4000);
     return value.signInUrl;
   });
 }
@@ -367,6 +394,19 @@ export function acCloudConnection(viewer: string) {
     }
     if (!value?.ok) throw new Error("Cloud unavailable");
     if (!value.connected) return "pending" as const;
+    const join = joiningAcCloud(viewer);
+    joining.delete(viewer);
+    if (join && viewer === readDeckySteamShortcutViewer()) {
+      await grant(viewer);
+      if (viewer !== readDeckySteamShortcutViewer()) {
+        await withdraw(viewer);
+        throw Error("AC viewer changed");
+      }
+      await changeAcCloud(viewer, true);
+      // Upload only after this serialized status check releases its lock.
+      scheduleCloudUpload?.(viewer);
+      return "connected" as const;
+    }
     const state = await readAcCloud(viewer);
     // Retire old pilot grants on this device so a local-only switch cannot
     // leave an older comparison or import permission active on the service.
