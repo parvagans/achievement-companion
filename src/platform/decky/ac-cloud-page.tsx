@@ -179,6 +179,9 @@ const cloudStyles = `
   [data-ac-cloud-controls="ac-cloud"] [data-ac-cloud-action] {
     display:flex; flex-direction:column; justify-content:center; box-sizing:border-box; min-height:44px; padding:.5rem .8rem;
   }
+  [data-ac-cloud-controls="ac-cloud-privacy"] [data-ac-cloud-action] {
+    box-sizing:border-box; min-height:44px; padding:.65rem .8rem;
+  }
   .ac-cloud-entry+.ac-cloud-entry { border-top:1px solid var(--ac-provider-line); }
   .ac-cloud-entry { min-width:0; }
   .ac-cloud-group { font-size:.9rem; font-weight:600; padding:.75rem 1rem .25rem; color:var(--ac-provider-success); }
