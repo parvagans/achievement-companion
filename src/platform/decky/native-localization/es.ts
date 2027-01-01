@@ -507,7 +507,7 @@ export const spanish = {
   acCloudPrivacyFieldsTitle: "Datos que guardamos",
   acCloudPrivacyFields: "AC guarda tus ID de Steam y AC, sesiones, permisos con fecha y versión del aviso, nombre, seguidos, bloqueos y silencios. Para el historial y la EXP, AC vincula los desbloqueos aptos con los ID públicos de juego y logro, valores y marcas de logros ocultos.",
   acCloudPrivacyVisibilityTitle: "Quién puede verlos",
-  acCloudPrivacyVisibility: "Apareces en el directorio global de Jugadores. Los jugadores que sincronizan pueden encontrarte por tu nombre de usuario o ID de AC y seguirte sin tu aprobación. Si os seguís mutuamente, aparecéis en Amigos. Tu ID de Steam y las fechas de desbloqueo siguen siendo privados. No vendemos estos datos ni los usamos para publicidad, análisis, entrenamiento o enriquecimiento de perfiles externos.",
+  acCloudPrivacyVisibility: "Quienes sincronizan pueden encontrarte en el directorio por nombre o ID de AC y seguirte sin aprobación. Si os seguís, aparecéis en Amigos. Tu ID de Steam y las fechas de desbloqueo son privados. No vendemos tus datos ni los usamos para anuncios, análisis, entrenamiento de modelos o perfiles externos.",
   acCloudPrivacyComparisonTitle: "Comparaciones de logros",
   acCloudPrivacyComparison: "Con la sincronización activa, AC comparte el identificador, los totales y el estado de cada logro de los conjuntos completos que carga, incluso los ocultos. Tus seguidores pueden comparar el mismo juego, conjunto y modo. Ambos puede incluir resultados separados de Hardcore y Softcore. Detén la sincronización en todos tus dispositivos para salir de la comunidad.",
   acCloudPrivacyProcessorsTitle: "Proveedores de alojamiento",

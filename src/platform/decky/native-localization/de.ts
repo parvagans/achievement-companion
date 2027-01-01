@@ -507,7 +507,7 @@ export const german = {
   acCloudPrivacyFieldsTitle: "Gespeicherte Daten",
   acCloudPrivacyFields: "AC speichert Steam- und AC-ID, Anmeldungen, Freigaben mit Datum und Hinweisversion, Namen, Abos, Sperren und Stummschaltungen. Für Verlauf und EP verknüpft AC geeignete Erfolge mit öffentlichen Spiel- und Erfolgs-IDs, Werten und dem Status „versteckt“.",
   acCloudPrivacyVisibilityTitle: "Wer die Daten sehen kann",
-  acCloudPrivacyVisibility: "Du erscheinst im weltweiten Spielerverzeichnis. Andere Spieler mit aktivem Sync können dich per AC-Name oder AC-ID finden und dir ohne Zustimmung folgen. Wenn ihr einander folgt, erscheint ihr unter „Freunde“. Deine Steam-ID und Freischaltdaten bleiben privat. Wir verkaufen diese Daten nicht und verwenden sie weder für Werbung, Analysen oder Training noch zur Ergänzung externer Profile.",
+  acCloudPrivacyVisibility: "Spieler mit Sync können dich im Verzeichnis per AC-Name oder ID finden und dir ohne Zustimmung folgen. Folgt ihr euch gegenseitig, seht ihr euch unter Freunde. Steam-ID und Freischaltdaten bleiben privat. Wir verkaufen keine Daten und nutzen sie weder für Werbung, Analysen, Modelltraining noch für externe Profile.",
   acCloudPrivacyComparisonTitle: "Spielvergleiche",
   acCloudPrivacyComparison: "Bei aktivem Sync teilt AC für vollständig geladene Sets die Set-Kennung, Anzahl und den Status der Erfolge, auch versteckter. Dir folgende Spieler können dasselbe Spiel, Set und denselben Modus vergleichen. „Beide“ kann Hardcore und Softcore getrennt anzeigen. Beende die Synchronisierung überall, um die Community zu verlassen.",
   acCloudPrivacyProcessorsTitle: "Hosting-Anbieter",

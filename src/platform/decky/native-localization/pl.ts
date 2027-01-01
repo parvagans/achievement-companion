@@ -507,7 +507,7 @@ export const polish = {
   acCloudPrivacyFieldsTitle: "Przechowywane dane",
   acCloudPrivacyFields: "AC zapisuje ID Steam i AC, sesje, zgody z datą i wersją informacji, nazwę, obserwowanych, blokady i wyciszenia. Na potrzeby historii i PD AC łączy kwalifikujące się odblokowania z publicznymi ID gier i osiągnięć, wartościami i oznaczeniem ukrycia.",
   acCloudPrivacyVisibilityTitle: "Kto ma dostęp",
-  acCloudPrivacyVisibility: "Pojawiasz się w globalnym katalogu graczy. Gracze korzystający z synchronizacji mogą znaleźć cię po nazwie lub ID AC i obserwować bez twojej zgody. Jeśli obserwujecie się nawzajem, pojawicie się w sekcji Znajomi. Identyfikator Steam i daty zdobycia pozostają prywatne. Nie sprzedajemy tych danych ani nie używamy ich do reklam, analiz, trenowania modeli czy uzupełniania zewnętrznych profili.",
+  acCloudPrivacyVisibility: "Gracze z aktywną synchronizacją mogą znaleźć cię w katalogu po nazwie lub ID AC i obserwować bez zgody. Gdy obserwujecie się nawzajem, traficie do Znajomych. Twój Steam ID i daty zdobycia są prywatne. Nie sprzedajemy danych ani nie używamy ich do reklam, analiz, trenowania modeli lub zewnętrznych profili.",
   acCloudPrivacyComparisonTitle: "Porównania osiągnięć",
   acCloudPrivacyComparison: "Przy włączonej synchronizacji AC udostępnia identyfikator, liczbę i stan osiągnięć z wczytanych pełnych zestawów, także ukrytych. Obserwujący mogą porównać tę samą grę, zestaw i tryb. Opcja Oba może pokazać oddzielne wyniki Hardcore i Softcore. Zatrzymaj synchronizację wszędzie, aby opuścić społeczność.",
   acCloudPrivacyProcessorsTitle: "Dostawcy hostingu",
