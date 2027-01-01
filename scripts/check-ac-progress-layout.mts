@@ -316,7 +316,10 @@ assert.equal(report.dialogs.length, displays.length * Object.keys(languages).len
 for (const panel of report.dialogs) {
   assert.ok(panel.fits && panel.close >= 36 && !panel.footer, panel.label);
   assert.ok(panel.header <= 95 && panel.list >= 130, panel.label);
-  if (panel.label.startsWith("en/854x534/")) assert.ok(panel.header <= 36 && panel.list >= 280, panel.label);
+  if (panel.label.startsWith("en/854x534/")) {
+    assert.ok(panel.header <= 36 && panel.list >= 280,
+      `${panel.label} (header ${panel.header}px, list ${panel.list}px)`);
+  }
   assert.deepEqual(panel.overflow, [], panel.label);
 }
 assert.equal(report.community.length, 75);
