@@ -505,7 +505,7 @@ export const english = {
   acCloudPrivacyFieldsTitle: "Data we store",
   acCloudPrivacyFields: "AC stores Steam and AC IDs, sign-ins, dated permissions and notice versions, your name, follows, blocks and mutes. Unlocks include provider, hashed ID and date. For history and XP, AC links eligible unlocks to public game and achievement IDs, values and hidden flags.",
   acCloudPrivacyVisibilityTitle: "Who can see it",
-  acCloudPrivacyVisibility: "Synced players can find you in the directory by AC name or ID and follow you without approval. Mutual follows appear under Friends. Your Steam ID and unlock dates stay private. We don’t sell your data or use it for ads, analytics, model training or external profiles.",
+  acCloudPrivacyVisibility: "Synced players can find you in the directory by AC name or ID and follow you without approval. If you follow each other, you appear under Friends. Your Steam ID and unlock dates stay private. We don’t sell your data or use it for ads, analytics, model training or external profiles.",
   acCloudPrivacyComparisonTitle: "Game comparisons",
   acCloudPrivacyComparison: "With sync on, AC shares a set fingerprint, counts and unlock status for complete achievement sets it loads, including hidden achievements. Followers can compare the same game, set and mode. RetroAchievements’ Both can include separate Hardcore and Softcore results. Stop sync everywhere to leave Community.",
   acCloudPrivacyProcessorsTitle: "Hosting providers",
