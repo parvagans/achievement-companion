@@ -672,8 +672,11 @@ function PlatformStatistics({activity,viewer,event,showPlayer}:{
       return <CommunityButton key={p.provider} className="ac-sp-week-section ac-sp-platform-stat" aria-haspopup="dialog"
         onSelect={()=>inspect(platform(p.provider),<PlatformPlayers activity={activity} viewer={viewer} event={event}
           provider={p.provider} showPlayer={showPlayer}/>,root.current?.ownerDocument.activeElement as HTMLElement|null)}>
-        <div className="ac-sp-platform-stat-heading"><strong>{platform(p.provider)}</strong><b>{p.count} · {percent}</b></div>
-        {p.players!==undefined&&<small>{l.players} · {p.players}</small>}
+        <strong className="ac-sp-platform-stat-name">{platform(p.provider)}</strong>
+        <div className="ac-sp-platform-stat-facts">
+          {p.players!==undefined&&<small>{l.players} · {p.players}</small>}
+          <b>{p.count} · {percent}</b>
+        </div>
         <progress value={p.count} max={activity.total||1} aria-label={platform(p.provider)}/>
       </CommunityButton>;
     })}
@@ -1013,10 +1016,11 @@ const styles=`
 .ac-sp-activity-player>b{text-align:right;font-size:.95em}
 .ac-sp-activity-player>span:last-child{color:#b4cadf;text-align:right}
 .ac-sp-platform-stat{grid-template-columns:minmax(0,1fr)}
-.ac-sp-platform-stat-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:8px}
-.ac-sp-platform-stat-heading strong{font-size:.94em;overflow-wrap:anywhere}
-.ac-sp-platform-stat-heading b{font-size:.89em;white-space:nowrap}
-.ac-sp-platform-stat-heading b,.ac-sp-platform-stat small{font-variant-numeric:tabular-nums}
+.ac-sp-platform-stat-name{min-width:0;font-size:.94em;overflow-wrap:anywhere}
+.ac-sp-platform-stat-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));
+  align-items:baseline;gap:4px 8px;font-variant-numeric:tabular-nums}
+.ac-sp-platform-stat-facts small{min-width:0;overflow-wrap:anywhere}
+.ac-sp-platform-stat-facts b{justify-self:end;font-size:.89em;white-space:nowrap}
 .ac-sp-platform-stat progress{height:8px}
 .ac-sp-case>div,.ac-sp-line>div,.ac-sp-own>div{min-width:0;flex:1}
 .ac-sp-case small,.ac-sp-line small,.ac-sp-own small,.ac-sp-standings small{display:block;color:#cadce9;white-space:normal;overflow-wrap:anywhere;line-height:1.25;margin-top:3px}
