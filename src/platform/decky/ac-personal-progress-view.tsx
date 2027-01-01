@@ -60,7 +60,7 @@ function CollectionList({ item, viewer }: { item: Collection; viewer: string }) 
       const game = row.game || provider + " #" + row.appId;
       const rare = item.id === "mileCollector" || item.id === "mileDiscover";
       const title = item.id === "mileAcross" ? provider : rare && row.title ? row.title : game;
-      return <Panel key={i} initial={!i} title={title} kind={item.kind} value={new Date(row.at).toLocaleDateString(locale)}>
+      return <Panel key={i} initial={!i} title={title} kind={item.kind} value={new Date(row.at).toLocaleString(undefined, {dateStyle:"medium", timeStyle:"short"})}>
         {[title !== game && game, title !== provider && provider, rare && row.rate &&
           (row.rate / 100).toLocaleString(locale, { style: "percent", maximumFractionDigits: 4 })].filter(Boolean).join(" · ")}
       </Panel>;
@@ -111,7 +111,7 @@ export function PersonalProgress({ viewer, tab }: { viewer: string; tab: Persona
   if (!report) return <div role="status">{t("qamStateLoadingAchievements")}</div>;
   const locale = readNativeSteamLocale();
   const number = (n: number) => n.toLocaleString(locale);
-  const date = (value: number, day = false) => new Date(value).toLocaleDateString(locale,
+  const date = (value: number, day = false) => new Date(value).toLocaleDateString(undefined,
     { month: "long", year: "numeric", ...(day ? { day: "numeric" } : {}) });
   const selected = report.history.find(p => p.at === month) ?? report.current;
   const record = (row?: LedgerRow) => row?.rate ? <Panel title={t("activityRarest")} kind="ultra"

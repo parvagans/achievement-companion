@@ -206,11 +206,11 @@ export const communityPlayerStyles = `
     border-color:#9171da; background:#503882; color:#fff;
   }
   .ac-community-scopes .ac-community-scope-icon { padding-inline:11px; }
-  [data-ac-cloud-controls="ac-cloud-leaderboard"] .ac-community-scopes {
+  :is([data-ac-cloud-controls="ac-cloud-leaderboard"],.ac-community-scopes-fluid) .ac-community-scopes {
     display:grid; grid-template-columns:auto minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr) auto;
     align-items:stretch; justify-self:stretch; gap:4px;
   }
-  [data-ac-cloud-controls="ac-cloud-leaderboard"] .ac-community-scopes .ac-community-control {
+  :is([data-ac-cloud-controls="ac-cloud-leaderboard"],.ac-community-scopes-fluid) .ac-community-scopes .ac-community-control {
     padding:4px 2px; min-height:32px; border-radius:6px; font-size:.87em; overflow-wrap:anywhere;
   }
   .ac-community-search {

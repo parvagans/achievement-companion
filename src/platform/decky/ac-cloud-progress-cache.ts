@@ -10,24 +10,30 @@ type Entry<T> = {
 
 // Keep recently viewed progress in memory. Device data and permissions remain
 // authoritative. An unlock or access change invalidates only its own account.
-export function createCloudProgressCache<T>(ttl: (value: T) => number, maxEntries = 8) {
+export function createCloudProgressCache<T>(
+  ttl: (value: T) => number, maxEntries = 8, options: { invalidateOnScore?: boolean } = {},
+) {
   const entries = new Map<string, Entry<T>>();
   const keyFor = (viewer: string, scope: string) => JSON.stringify([viewer, scope]);
   const invalidate = (viewer: string) => {
     for (const [key, entry] of entries) if (entry.viewer === viewer) entries.delete(key);
   };
   subscribeCloudAccess(invalidate);
-  subscribeCloudScore(invalidate);
+  if (options.invalidateOnScore !== false) subscribeCloudScore(invalidate);
 
   function peek(viewer: string, scope = "") {
     const entry = entries.get(keyFor(viewer, scope));
     return entry && entry.expiresAt > Date.now() ? entry.value : undefined;
   }
 
-  function read(viewer: string, fetch: () => Promise<T>, scope = ""): Promise<T> {
+  function retained(viewer: string, scope = "") {
+    return entries.get(keyFor(viewer, scope))?.value;
+  }
+
+  function read(viewer: string, fetch: () => Promise<T>, scope = "", refresh = false): Promise<T> {
     const key = keyFor(viewer, scope);
     const cached = peek(viewer, scope);
-    if (cached !== undefined) return Promise.resolve(cached);
+    if (!refresh && cached !== undefined) return Promise.resolve(cached);
     const pending = entries.get(key)?.pending;
     if (pending) return pending;
     const entry: Entry<T> = { viewer, expiresAt: 0 };
@@ -52,5 +58,5 @@ export function createCloudProgressCache<T>(ttl: (value: T) => number, maxEntrie
   }
 
   const timeLeft = (viewer: string, scope = "") => Math.max(0, (entries.get(keyFor(viewer, scope))?.expiresAt ?? 0) - Date.now());
-  return { peek, read, invalidate, timeLeft };
+  return { peek, retained, read, invalidate, timeLeft };
 }

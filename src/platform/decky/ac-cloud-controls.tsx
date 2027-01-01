@@ -163,7 +163,7 @@ function CloudOverview({ viewer, theme, onBack, onNavigate, restore, previous, o
           <span><strong>{state.pending.toLocaleString(locale)}</strong> {t("acCloudWaiting")}</span>
         </div>
         {state.lastSync && <div>{t("acCloudLastSync", { date: new Date(state.lastSync).toLocaleString(
-          locale, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) })}</div>}
+          undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) })}</div>}
         {importing && <div>{t("acCloudImportProgress", { count: state.importing?.eligible ?? 0 })}</div>}
         {state.importing?.complete && state.importing.eligible > 0 && <div>{t("acCloudImportDone", { count: state.importing.eligible })}</div>}
         {!recording && <div>{t("acCloudNoHistory", { tab: t("acCloudData") })}</div>}

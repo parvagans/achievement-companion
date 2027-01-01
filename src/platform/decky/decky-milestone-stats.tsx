@@ -10,64 +10,22 @@ import { Focusable } from "@decky/ui";
 import { requestDeckySteamGamepadFocusAfterMount } from "./decky-steam-gamepad-focus";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 import type { DeckyCompactUpNextFocusTargetProps } from "./decky-compact-up-next-card";
-import { steamMilestoneArt, type GameMilestoneEntry } from "./decky-steam-game-milestones";
+import type { GameMilestoneEntry } from "./decky-steam-game-milestones";
 import { lazy, Suspense, type CSSProperties, useLayoutEffect, useState, useRef, useSyncExternalStore } from "react";
 import { milestoneEnabled, currentStreak, milestoneRevision, milestoneWeek, readMilestones, subscribeMilestones,
   type MilestoneState } from "./decky-milestones";
 import { lifetimeMilestoneStats } from "@core/ac-milestone-model";
-import { markKind, milestoneSymbols, milestoneTitle, type MarkKind } from "./decky-milestone-labels";
+import { markKind, milestoneSymbols, milestoneTitle } from "./decky-milestone-labels";
 import { readDeckySteamShortcutViewer } from "./decky-steam-shortcut-metadata";
 import { nativeSteamText as t, nativeSteamPlural, nativeSteamTrophyGrade, readNativeSteamLocale } from "./native-localization";
 import { openDeckyStandardModal } from "./decky-standard-modal";
 import { DeckyModalScroll } from "./decky-modal-scroll";
 import { historyCss, medalCss } from "./ac-milestone-styles";
 import { MilestoneSymbol } from "./ac-milestone-symbol";
+import { Mark } from "./ac-milestone-mark";
 import { AcCommunity } from "./ac-community";
 import { communityLabels } from "./ac-community-labels";
 import { useCommunityViewer } from "./ac-community-access";
-
-function medalPlate(kind: MarkKind, rate?: number, count?: number) {
-  const locale = readNativeSteamLocale();
-  if (kind === "completed") return new Intl.NumberFormat(locale, { style: "percent" }).format(1);
-  if ((kind === "rare" || kind === "ultra") && rate && rate > 0 && rate <= 100) {
-    const digits = rate < 1 ? 2 : 1;
-    const format = new Intl.NumberFormat(locale, {
-      style: "percent", minimumFractionDigits: digits, maximumFractionDigits: digits,
-    });
-    return rate < .01 ? "<" + format.format(.0001) : format.format(rate / 100);
-  }
-  if (kind === "personal" && count) return count.toLocaleString(locale);
-  if (kind === "streak" && count && count > 1) return "\u00d7" + count.toLocaleString(locale);
-  return undefined;
-}
-
-export function Mark({ kind, art, size = 44, game = false, rate, count }: {
-  game?: boolean; kind: MarkKind; art?: string | undefined; size?: number;
-  rate?: number | undefined; count?: number;
-}) {
-  const [failed, setFailed] = useState<string>();
-  // Only game summaries have provider-validated live art. Keep the saved-history allowlist.
-  const source = game ? art : steamMilestoneArt(art);
-  const image = source && source !== failed ? source : undefined;
-  const plate = size >= 52 ? medalPlate(kind, rate, count) : undefined;
-  const badge = Math.max(18, 2 * Math.round(size * .2));
-  const style = { "--mk": milestoneSymbols[kind].color, "--ms": size + "px" } as CSSProperties;
-  return <span aria-hidden="true" className="ac-medal" style={style} data-kind={kind}
-    data-art={image ? "" : undefined} data-plate={plate ? "" : undefined} data-small={size < 40 ? "" : undefined}>
-    {kind === "ultra" && <svg className="ac-medal__rays" viewBox="-64 -64 128 128">
-      {(plate ? [0, 180, 240, 300] : [0, 60, 120, 180, 240, 300]).map(angle =>
-        <line key={angle} x1={49} x2={60} y1={0} y2={0} transform={"rotate(" + angle + ")"} />)}
-    </svg>}
-    <span className="ac-medal__rim"><span className="ac-medal__face">
-      {image ? <img src={image} alt="" onError={() => setFailed(image)} />
-        : <MilestoneSymbol kind={kind} size={Math.round(size * .58)} />}
-    </span></span>
-    {image && size >= 30 && <span className="ac-medal__badge" style={{ width: badge, height: badge }}>
-      <MilestoneSymbol kind={kind} size={badge - 6} />
-    </span>}
-    {plate && <span className="ac-medal__plate">{plate}</span>}
-  </span>;
-}
 
 export function MilestoneGate({ children, community }: { children: React.ReactNode; community?: boolean }) {
   const enabled = useSyncExternalStore(subscribeMilestones, milestoneEnabled, milestoneEnabled);
@@ -120,7 +78,7 @@ export function MilestoneCard({ state, compact = false, interactive = false }: {
           <span className="ac-mile__node" aria-hidden="true">{filled && <svg width="16" height="16" viewBox="0 0 16 16">
             <path d="M3 8l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2.5" />
           </svg>}</span>
-          {date.toLocaleDateString(locale, { day: "numeric", month: "numeric" })}
+          {date.toLocaleDateString(undefined, { day: "numeric", month: "numeric" })}
         </li>;
       })}
     </ol>
@@ -180,7 +138,7 @@ export function MilestoneDetail({ row, game, dayCount }: { row: GameMilestoneEnt
   return <div className="ac-milerow__body">
     <div className="ac-milerow__head">
       <b className="ac-milerow__kind">{milestoneTitle(row, undefined, trophy)}</b>
-      <time>{new Date(row.at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })}</time>
+      <time>{new Date(row.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>
     </div>
     <div className="ac-milerow__title">{row.title}</div>
     {!game && <div className="ac-milerow__soft">{row.game || row.provider}</div>}

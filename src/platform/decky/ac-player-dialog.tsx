@@ -48,6 +48,9 @@ function Dialog(props:ProfileProps) {
   const {viewer,target,close}=props;
   const viewport = useRef<HTMLElement | null>(null);
   const surface = useRef<HTMLDivElement>(null);
+  useLayoutEffect(()=>{
+    if (viewport.current) viewport.current.scrollTop=0;
+  },[target.id]);
   useLayoutEffect(() => {
     const dialog = surface.current?.closest("[role=dialog]");
     if (!dialog) return;

@@ -258,7 +258,76 @@ def pcsx2(item, previous, nightly):
   return dict(offer, fromDigest=current)
 
 
+LICHII_TAG = r"(?:build-\d+|nightly(?:-\d{4}-\d{2}-\d{2})?)"
+
+
+def lichii_releases(repo, pattern, release):
+  if not isinstance(release, dict):
+    return []
+  tag, published = release.get("tag_name"), release.get("published_at")
+  if (release.get("draft") is not False or not isinstance(tag, str) or not re.fullmatch(LICHII_TAG, tag)
+      or not isinstance(published, str) or not re.fullmatch(GITHUB_TIMESTAMP, published)):
+    return []
+  nightly = tag.startswith("nightly")
+  assets = release.get("assets")
+  if release.get("prerelease") is not nightly or not isinstance(assets, list):
+    return []
+  offers = []
+  for asset in assets:
+    name = asset.get("name") if isinstance(asset, dict) else None
+    if not isinstance(name, str) or not re.fullmatch(pattern, name):
+      continue
+    if asset.get("browser_download_url") != f"https://github.com/{repo}/releases/download/{tag}/{name}":
+      continue
+    if sum(isinstance(other, dict) and other.get("name") == name for other in assets) != 1:
+      continue
+    try:
+      notes = release.get("body")
+      offer = package(repo, asset, tag, notes if isinstance(notes, str) else "", published)
+    except (Unavailable, KeyError, TypeError, ValueError):
+      continue
+    offers.append(dict(offer, published=published, channel="nightly" if nightly else "stable",
+                       variant="pgo" if name.endswith("-pgo.AppImage") else "standard"))
+  return offers
+
+
+def lichii(item, previous, nightly):
+  repo, pattern = inv.APPIMAGES[item.name]
+  url = GITHUB + repo + "/releases"
+  current = digest(item.path)
+  recent = read_json(url + "?per_page=24")
+  if not isinstance(recent, list):
+    raise Unavailable("unverified")
+  releases = [read_json(url + "/latest"), *recent[:24]]
+  offers = [offer for release in releases for offer in lichii_releases(repo, pattern, release)]
+  matches = [offer for offer in offers if offer["build"] == current]
+  if len({(offer["channel"], offer["variant"]) for offer in matches}) > 1:
+    raise Unavailable("unverified")
+  installed = max(matches, key=lambda offer: offer["published"], default=None)
+  if (installed is None and previous and previous.get("identity") == current
+      and previous.get("channel") in ("stable", "nightly")
+      and previous.get("variant") in ("standard", "pgo")
+      and re.fullmatch(LICHII_TAG, previous.get("version") or "")
+      and re.fullmatch(GITHUB_TIMESTAMP, previous.get("published") or "")):
+    installed = previous
+  if installed is None:
+    raise Unavailable("unverified")
+  item.version, item.channel = installed["version"], installed["channel"]
+  if item.channel == "nightly" and not nightly:
+    raise Unavailable("disabled")
+  offer = max((candidate for candidate in offers if candidate["channel"] == item.channel
+               and candidate["variant"] == installed["variant"]),
+              key=lambda candidate: candidate["published"], default=None)
+  if not offer:
+    raise Unavailable("unverified")
+  if offer["build"] == current or offer["published"] <= installed["published"]:
+    return None
+  return dict(offer, fromDigest=current)
+
+
 def appimage(item, previous, *, nightly=False):
+  if item.name == "Lichii":
+    return lichii(item, previous, nightly)
   if item.name == "PCSX2":
     return pcsx2(item, previous, nightly)
   # Never infer the installed channel from an AppImage's filename or mtime.

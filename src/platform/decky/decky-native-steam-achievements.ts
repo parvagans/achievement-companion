@@ -532,6 +532,7 @@ interface LocalLibraryProjection {
   readonly titleId?: string;
   readonly setId?: string;
   readonly reportedTotal?: number;
+  readonly title?: string;
   readonly queryBase?: NativeSteamAchievements;
   readonly querySubsets?: readonly NativeSteamAchievementSet[];
 }
@@ -539,7 +540,7 @@ interface LocalLibraryProjection {
 function contributeLocalCatalog(provider: string, projection: LocalLibraryProjection): void {
   const game = projection.titleId ?? projection.setId;
   if (game && (projection.reportedTotal === undefined || projection.reportedTotal === projection.model.nTotal)) {
-    cloudNativeCatalog(provider, game, projection.model).forEach(contributeCloudCatalog);
+    cloudNativeCatalog(provider, game, projection.model, projection.title).forEach(contributeCloudCatalog);
   }
 }
 

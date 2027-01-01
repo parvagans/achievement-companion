@@ -31,6 +31,7 @@ _COMPARISON_KEY = re.compile(r"[a-f0-9]{64}")
 _COMPARISON_BITS = re.compile(r"[01]+")
 _COMPARISON_MAX_TOTAL = 8192
 _COMPARISON_RESULT_REASONS = ("unavailable", "limited", "missing", "disabled")
+_SPRINT_ITEM_KEY = re.compile(r"[a-f0-9]{32}")
 _CATALOG_PROVIDERS = ("steam", "retroachievements", "psn", "xbox-network", "gog", "xenia", "rpcs3", "shadps4")
 _CATALOG_ID = re.compile(r"(?![A-Za-z]:)[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}")
 _STEAM_CATALOG_ID = re.compile(r"(?![A-Za-z]:)[\x20-\x7e]{1,160}")
@@ -93,7 +94,10 @@ def _post(action: str, data: dict, token: str | None = None, *, timeout: float =
     headers["Authorization"] = f"Bearer {token}"
   request = Request(_ORIGIN + _ROUTES[action], data=body, headers=headers, method="POST")
   opener = build_opener(_NoRedirect(), HTTPSHandler(context=get_backend_http_ssl_context()))
-  limit = _EXPORT_PAGE_LIMIT if action == "account" and data.get("action") == "export" else _LIMIT
+  large_detail = action == "sprint" and data.get("pageSize") == 100
+  limit = _EXPORT_PAGE_LIMIT if large_detail or (action == "account" and data.get("action") == "export") else _LIMIT
+  if large_detail and "known" in data:
+    limit += 4 * 1024  # Up to 100 parallel response keys in addition to the items.
   with opener.open(request, timeout=timeout) as response:
     payload = response.read(limit + 1)
   if len(payload) > limit:
@@ -368,13 +372,26 @@ def _valid_catalog_payload(payload: dict) -> bool:
   steam = payload["provider"] == "steam"
   previous = ""
   for row in rows:
-    if (not isinstance(row, dict) or row.keys() - {"id", "points", "grade", "hidden", "requirement"}
+    if (not isinstance(row, dict) or row.keys() - {"id", "points", "grade", "hidden", "requirement", "psnDisplay", "display"}
         or not _valid_catalog_id(row.get("id"), steam=steam) or row["id"] <= previous
         or ("points" in row and (type(row["points"]) is not int or not 0 <= row["points"] <= 100_000))
         or ("grade" in row and row["grade"] not in _CATALOG_GRADES)
         or ("hidden" in row and type(row["hidden"]) is not bool)
         or ("requirement" in row and (type(row["requirement"]) is not int or not 2 <= row["requirement"] <= 2_147_483_647))):
       return False
+    for key in ("psnDisplay", "display"):
+      if key not in row:
+        continue
+      display = row[key]
+      if (payload["provider"] == "steam" or (key == "psnDisplay" and payload["provider"] != "psn")
+          or not isinstance(display, dict)
+          or display.keys() - {"name", "game", "description", "icon", "rate"}
+          or not isinstance(display.get("name"), str) or not display["name"].strip()
+          or any(not isinstance(display[key], str) or len(display[key]) > limit
+                 for key, limit in (("name", 256), ("game", 256), ("description", 800), ("icon", 2048))
+                 if key in display)
+          or ("rate" in display and (type(display["rate"]) not in (int, float) or not 0 < display["rate"] <= 100))):
+        return False
     previous = row["id"]
   return True
 
@@ -694,6 +711,24 @@ def _export_account(path: Path, token: str, downloads: Path) -> dict:
   return {"ok": False}
 
 
+def _sprint_delta_result(result: dict, known: list[str]) -> dict:
+  if result.get("ok") is not True:
+    return result
+  items = result.get("items")
+  if not isinstance(items, list) or len(items) > 100:
+    return {"ok": False}
+  if "keys" not in result:
+    return result if all(isinstance(item, dict) for item in items) else {"ok": False}
+  keys = result["keys"]
+  if (not isinstance(keys, list) or len(keys) != len(items)
+      or any(not isinstance(key, str) or not _SPRINT_ITEM_KEY.fullmatch(key) for key in keys)):
+    return {"ok": False}
+  accepted = set(known)
+  if any(not isinstance(item, dict) and (item != key or key not in accepted) for item, key in zip(items, keys)):
+    return {"ok": False}
+  return result
+
+
 def cloud_request(root: Path, action: str, viewer: str, payload: dict, *, downloads: Path | None = None) -> dict:
   if not isinstance(viewer, str) or not re.fullmatch(r"7656119[0-9]{10}", viewer):
     return {"ok": False}
@@ -721,20 +756,38 @@ def cloud_request(root: Path, action: str, viewer: str, payload: dict, *, downlo
       or not isinstance(payload["key"], str) or re.fullmatch(r"[a-f0-9]{64}", payload["key"]) is None
       or type(payload["earnedAt"]) is not int or not 0 < payload["earnedAt"] <= 9007199254740991):
     return {"ok": False}
-  if action == "sprint" and payload != {"action": "read"}:
-    if payload.get("action") == "event":
+  if action == "sprint" and payload not in ({"action": "read"}, {"action": "weekly_activity"}, {"action": "monthly_completions"}):
+    if payload.get("action") in ("weekly_activity", "monthly_completions"):
+      offset = payload.get("offset", 0)
+      if (payload.keys() - {"action", "provider", "start", "offset"}
+          or not isinstance(payload.get("provider"), str) or not re.fullmatch(r"[a-z0-9-]{1,32}", payload["provider"])
+          or type(payload.get("start")) is not int or not 0 < payload["start"] <= 9007199254740991
+          or type(offset) is not int or not 0 <= offset <= 1000000 or offset % 10):
+        return {"ok": False}
+    elif payload.get("action") == "event":
       offset = payload.get("offset", 0)
       if payload.keys() - {"action", "offset"} or type(offset) is not int or not 0 <= offset <= 1000000 or offset % 10:
         return {"ok": False}
-    elif payload.get("action") == "detail":
+    elif payload.get("action") in ("detail", "weekly_detail", "monthly_detail"):
       start = payload.get("start", 1)
       offset = payload.get("offset", 0)
       player_id = payload.get("id")
-      if (payload.keys() - {"action", "id", "start", "offset"}
+      if (payload.keys() - {"action", "id", "start", "offset", "provider", "pageSize", "known"}
+          or ("provider" in payload and (payload["action"] == "detail" or not isinstance(payload["provider"], str)
+              or not re.fullmatch(r"[a-z0-9-]{1,32}", payload["provider"])))
+          or ("pageSize" in payload and (type(payload["pageSize"]) is not int or payload["pageSize"] != 100
+              or type(offset) is not int or offset % 100))
           or type(start) is not int or not 0 < start <= 9007199254740991
           or type(offset) is not int or not 0 <= offset <= 1000000 or offset % 10
           or ("id" in payload and (not isinstance(player_id, str) or not re.fullmatch(r"AC-[A-F0-9]{20}", player_id)))):
         return {"ok": False}
+      if "known" in payload:
+        known = payload["known"]
+        if (payload["action"] == "monthly_detail" or payload.get("pageSize") != 100
+            or not isinstance(known, list) or len(known) > 100
+            or any(not isinstance(key, str) or not _SPRINT_ITEM_KEY.fullmatch(key) for key in known)
+            or len(set(known)) != len(known)):
+          return {"ok": False}
     elif payload.get("action") == "case":
       before = payload.get("before", 1)
       if (payload.keys() - {"action", "id", "before"} or type(before) is not int or not 0 < before <= 9007199254740991
@@ -774,6 +827,8 @@ def cloud_request(root: Path, action: str, viewer: str, payload: dict, *, downlo
             return _weekly_result(result)
           if action == "leaderboard":
             return _leaderboard_result(payload["offset"], result, payload.get("period") == "lifetime")
+          if action == "sprint" and "known" in payload:
+            return _sprint_delta_result(result, payload["known"])
           if operation == "beginDelete" and result.get("ok") is True:
             if result.get("deletion") == "verified":
               return {"ok": True, "deletion": "verified"}

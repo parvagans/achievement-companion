@@ -8,7 +8,7 @@ import { AcCloudPage, type AcCloudRow } from "./ac-cloud-page";
 import { requestAcProfile, steamDisplayName, validAcName, type AcProfile } from "./ac-cloud-profile";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
 import { DeckyTextField } from "./decky-text-field";
-import { nativeSteamText as t, readNativeSteamLocale } from "./native-localization";
+import { nativeSteamText as t } from "./native-localization";
 
 type Action = "steam" | "save" | "later";
 type Props = {
@@ -52,7 +52,7 @@ export function AcCloudProfileView({ viewer, theme, profile, onBack }: Props) {
         case "taken": return show(t("acProfileTaken"));
         case "blocked": return show(t("acProfileBlocked"));
         case "limited": return show(t("acProfileLimited", { time: new Date(result.retryAt).toLocaleTimeString(
-          readNativeSteamLocale(), { hour: "numeric", minute: "2-digit", second: "2-digit" }) }));
+          undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" }) }));
         case "stale":
           if (result.profile?.id === current.id) setCurrent(result.profile);
           return show(t("acProfileStale"));

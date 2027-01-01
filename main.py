@@ -23,6 +23,8 @@ from backend.credentials import CredentialTransaction
 from backend.milestone_files import milestone_files
 from backend.ac_history_files import history_file
 from backend.ac_cloud_client import cloud_request
+from backend.ac_award_artwork import award_artwork
+from backend.ac_psn_catalog import psn_catalog
 from backend.disc_matches import DiscMatchStore, get_disc_shortcut, probe_disc
 from backend.gog_heroic import load_gog_library, load_gog_public_game_info, load_gog_shortcut_achievements
 from backend.http import ProviderRequestError as _ProviderRequestError
@@ -307,6 +309,12 @@ def _request_json(
 class Plugin:
   async def get_native_steam_hardware(self) -> SteamHardware:
     return get_steam_hardware()
+
+  async def ac_award_artwork(self, provider: str, url: str) -> str | None:
+    return await asyncio.to_thread(award_artwork, provider, url)
+
+  async def ac_psn_catalog(self, npwr: str, language: str) -> dict:
+    return await asyncio.to_thread(psn_catalog, SETTINGS_PATH, npwr, language)
 
   async def ac_cloud_request(self, action: str, viewer: str, payload: dict) -> dict:
     home = getattr(decky, "DECKY_USER_HOME", None)

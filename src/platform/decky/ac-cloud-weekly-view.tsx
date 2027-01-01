@@ -7,7 +7,7 @@ import { createCloudProgressCache } from "./ac-cloud-progress-cache";
 import { watchCloudScore } from "./ac-cloud-score-refresh";
 import { requestWeekly, type WeeklyBoard, type WeeklyGoal, type WeeklyWeek } from "./ac-cloud-weekly";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
-import { nativeSteamText as t, readNativeSteamLocale } from "./native-localization";
+import { nativeSteamText as t } from "./native-localization";
 
 type Props = { viewer: string; theme: AchievementCompanionTheme; onBack: () => void };
 type Action = WeeklyGoal["kind"] | "switch-week" | "retry";
@@ -33,11 +33,10 @@ function goalsDone(week: WeeklyWeek) {
 
 export function WeekSummary({ week, past }: { week: WeeklyWeek; past: boolean }) {
   const done = goalsDone(week);
-  const locale = readNativeSteamLocale();
   const end = week.start + weekMs;
-  const date = (time: number) => new Date(time).toLocaleDateString(locale, { day: "numeric", month: "short", timeZone: "UTC" });
-  const period = past ? `${date(week.start)} – ${date(end - 1)} UTC` : t("acWeeklyReset", {
-    date: new Date(end).toLocaleString(locale, { weekday: "short", hour: "numeric", minute: "2-digit" }),
+  const date = (time: number) => new Date(time).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  const period = past ? `${date(week.start)} – ${date(end - 1)}` : t("acWeeklyReset", {
+    date: new Date(end).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }),
   });
   return <>
     <div className="ac-weekly-line">

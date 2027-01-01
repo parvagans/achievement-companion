@@ -69,6 +69,22 @@ test("Sprint reads share in-flight work only for the same viewer and scope", asy
   assert.equal(cache.peek("another-owner", firstPage), undefined);
 });
 
+test("participant details can keep an unchanged page and retain expired rows for a delta", async t => {
+  let now = 100;
+  t.mock.method(Date, "now", () => now);
+  const cache = createCloudProgressCache<number>(() => 1000, 4, { invalidateOnScore: false });
+  const scope = "participant";
+  assert.equal(await cache.read("owner", async () => 3, scope), 3);
+  cloudScoreChanged("owner");
+  assert.equal(await cache.read("owner", () => assert.fail("fetched unchanged rows"), scope), 3);
+  assert.equal(await cache.read("owner", async () => 4, scope, true), 4);
+  now = 1101;
+  assert.equal(cache.peek("owner", scope), undefined);
+  assert.equal(cache.retained("owner", scope), 4);
+  cache.invalidate("owner");
+  assert.equal(cache.retained("owner", scope), undefined);
+});
+
 test("a rejected Sprint cache request can retry without dropping successful pages", async () => {
   const cache = createCloudProgressCache<number>(() => 30_000);
   const firstPage = "detail/peer-a/0";

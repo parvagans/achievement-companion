@@ -514,6 +514,43 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
       self.assertFalse(result["error"])
       self.assertEqual(current, ["a" * 64])
 
+  def test_lichii_offer_keeps_channel_and_pgo_variant(self):
+    releases = import_module("backend.ac-emulator-releases")
+    repo = "zortos293/Lichii"
+    old = self.apps / "Litchi-renamed.AppImage"
+    old.write_bytes(OLD)
+    self.assertEqual(inv.appimage_emulator(old.name), "Lichii")
+    self.assertEqual(inv.appimage_emulator("ns2.AppImage"), "Lichii")
+    self.assertEqual(inv.appimage_emulator("eden.AppImage"), "Eden")
+
+    def build(tag, day, standard, pgo):
+      assets = []
+      for suffix, payload in (("", standard), ("-pgo", pgo)):
+        name = f"lichii-linux-x86_64{suffix}.AppImage"
+        assets.append(dict(name=name, digest="sha256:" + sha(payload), size=len(payload),
+                           browser_download_url=f"https://github.com/{repo}/releases/download/{tag}/{name}"))
+      return dict(tag_name=tag, draft=False, prerelease=tag.startswith("nightly"),
+                  published_at=f"2026-12-{day}T08:00:00Z", assets=assets)
+
+    installed = build("nightly-2026-12-26", 26, OLD + b"standard", OLD)
+    nightly = build("nightly", 27, IMAGE + b"standard", IMAGE)
+    stable = build("build-7", 28, b"stable", b"stable-pgo")
+    preview = build("lobby-test-8", 29, b"preview", b"preview-pgo")
+    self.feed.side_effect = lambda url: stable if url.endswith("/latest") else [preview, nightly, installed]
+    with self.assertRaises(releases.Unavailable) as disabled:
+      releases.appimage(inv.Install("Lichii", old, "appimage"), None)
+    self.assertEqual(str(disabled.exception), "disabled")
+
+    item = inv.Install("Lichii", old, "appimage")
+    result = releases.appimage(item, None, nightly=True)
+    self.assertEqual((item.channel, item.version), ("nightly", "nightly-2026-12-26"))
+    self.assertEqual((result["version"], result["variant"], result["build"]), ("nightly", "pgo", sha(IMAGE)))
+    self.assertEqual(result["fromDigest"], sha(OLD))
+    old.write_bytes(OLD + b"unknown")
+    with self.assertRaises(releases.Unavailable) as unverified:
+      releases.appimage(item, None, nightly=True)
+    self.assertEqual(str(unverified.exception), "unverified")
+
   def test_flatpak_wrapper_requires_one_matching_application(self):
     entry = inv.Install("Dolphin", self.home, "flatpak", ref=REF)
     header = '. "$HOME/.config/EmuDeck/backend/functions/all.sh"\nemulatorInit "dolphin"\n'

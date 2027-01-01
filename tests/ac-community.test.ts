@@ -20,15 +20,15 @@ test("Rivals uses period XP and absolute position for ties, first place, unranke
   assert.equal(rivalTarget({...data,total:0,position:0},false),undefined);
 });
 
-test("the Community home reuses history and uses only bumpers to change controller sections", async () => {
-  const button = { BUMPER_LEFT: 5, BUMPER_RIGHT: 6, DIR_DOWN: 10, DIR_LEFT: 11, DIR_RIGHT: 12 };
+test("the Community home uses bumpers for main sections and reserves triggers for sub-navigation", async () => {
+  const button = { TRIGGER_LEFT: 7, TRIGGER_RIGHT: 8, BUMPER_LEFT: 5, BUMPER_RIGHT: 6, DIR_DOWN: 10, DIR_LEFT: 11, DIR_RIGHT: 12 };
   let sounds = 0;
   let consumed = 0;
   const labels = communityLabels.en;
   let section: string | undefined;
   const first = { current: true };
   const { AcCommunity } = await components("ac-community.tsx", ["AcCommunity", "sections", "personalSections", "styles"], {
-    createElement, Fragment, GamepadButton: button, communityLabels, sprintLabels, WeekendSprintView: "sprint", readNativeSteamLocale: () => "en", t: text,
+    createElement, Fragment, GamepadButton: button, communityLabels, sprintLabels, CommunityEventView: "sprint", readNativeSteamLocale: () => "en", t: text,
     useEffect: () => {}, useLayoutEffect: () => {}, useRef: (x: unknown) => typeof x === "boolean" ? first : { current: x ?? { ownerDocument: {} } },
     useState: (initial: string) => [section ?? initial, (value: string) => { section = value; }],
     Focusable: "focusable", DeckyModalTabs: "tabs", DeckyModalScroll: "scroll",
@@ -44,31 +44,35 @@ test("the Community home reuses history and uses only bumpers to change controll
   const tabs = () => strip().children;
   const active = () => tabs().find((tab: any) => tab.props["aria-selected"])?.key;
   assert.equal(strip()["aria-label"], labels.title);
+  assert.equal(render().props.children[1].props.children[0].props.children, "L1");
+  assert.equal(render().props.children[1].props.children[2].props.children, "R1");
   assert.equal(render().props.children[2].props.initial, true);
   assert.deepEqual(tabs().map((tab: any) => tab.key), ["overview", "rankings", "players", "challenges", "sprint"]);
   assert.equal(tabs()[1].props.children, "Rankings");
   assert.ok(tabs().every((tab: any) => tab.type === "button" && tab.props.tabIndex === -1));
   press(9);
+  press(button.TRIGGER_LEFT);
+  press(button.TRIGGER_RIGHT);
   press(12);
   press(11);
   assert.equal(consumed, 0);
-  press(6);
+  press(button.BUMPER_RIGHT);
   assert.equal(consumed, 1);
   assert.equal(render().props.children[2].props.children.type, "ranks");
-  press(6, true);
+  press(button.BUMPER_RIGHT, true);
   assert.equal(active(), "rankings");
   assert.equal(sounds, 1);
   press(12);
   assert.equal(active(), "rankings");
-  press(6);
+  press(button.BUMPER_RIGHT);
   assert.equal(render().props.children[2].props.children.type, "players");
-  press(6);
+  press(button.BUMPER_RIGHT);
   assert.equal(render().props.children[2].props.children.type, "weekly");
-  press(6);
+  press(button.BUMPER_RIGHT);
   assert.equal(render().props.children[2].props.children.type, "sprint");
-  press(6);
+  press(button.BUMPER_RIGHT);
   assert.equal(render().props.children[2].props.initial, false);
-  press(5);
+  press(button.BUMPER_LEFT);
   assert.equal(active(), "sprint");
   section = undefined;
   assert.equal(render(false).props.children[2].props.children.type, "ranks");
@@ -77,14 +81,48 @@ test("the Community home reuses history and uses only bumpers to change controll
   const buttonEvent = (key: number) => ({ detail: { button: key, is_repeat: false }, preventDefault() {}, stopPropagation() {} });
   section = undefined;
   assert.equal(personal(true).props.children[2], "local history");
-  personal(true).props.onButtonDown(buttonEvent(5));
+  personal(true).props.onButtonDown(buttonEvent(button.BUMPER_LEFT));
   assert.equal(personal(true).props.children[2], "mileCollections");
-  personal(true).props.onButtonDown(buttonEvent(6));
+  personal(true).props.onButtonDown(buttonEvent(button.BUMPER_RIGHT));
   assert.equal(personal(true).props.children[2], "local history");
   section = undefined;
   assert.equal(personal(false).props.children[2], "mileRecap");
-  personal(false).props.onButtonDown(buttonEvent(6));
+  personal(false).props.onButtonDown(buttonEvent(button.BUMPER_RIGHT));
   assert.equal(personal(false).props.children[2], "mileChallenges");
+});
+
+test("Community Event uses LT and RT without consuming the top-tab bumpers", async () => {
+  const panel = new EventTarget();
+  const button = { BUMPER_LEFT: 5, BUMPER_RIGHT: 6, TRIGGER_LEFT: 7, TRIGGER_RIGHT: 8 };
+  let section = "sprint";
+  let cleanup: (() => void) | undefined;
+  let sounds = 0;
+  const { CommunityEventView } = await components("ac-sprint-view.tsx", ["CommunityEventView", "communityEvents"], {
+    createElement, Fragment, GamepadButton: button, Focusable: "div", CommunityScopes: "div",
+    SprintView: "div", EventActivityView: "div", styles: "", communityPlayerStyles: "",
+    labels: () => sprintLabels.en, useState: () => [section, (next: (current: string) => string) => { section = next(section); }],
+    useRef: (initial: unknown) => ({ current: initial === null ? { closest: () => panel } : initial }),
+    useEffect: (run: () => (() => void) | void) => { cleanup ??= run() ?? undefined; },
+    playDeckySteamNavigationSound: () => sounds++,
+  });
+  CommunityEventView({ viewer: "pilot", openPlayer: () => {} });
+  const press = (key: number, repeat = false) => panel.dispatchEvent(new CustomEvent("vgp_onbuttondown", {
+    detail: { button: key, is_repeat: repeat }, cancelable: true,
+  }));
+  assert.equal(press(button.BUMPER_LEFT), true);
+  assert.equal(press(button.BUMPER_RIGHT), true);
+  assert.equal(section, "sprint");
+  assert.equal(press(button.TRIGGER_RIGHT), false);
+  assert.equal(section, "weekly");
+  assert.equal(press(button.TRIGGER_RIGHT, true), false);
+  assert.equal(section, "weekly");
+  assert.equal(press(button.TRIGGER_RIGHT), false);
+  assert.equal(section, "completionist");
+  assert.equal(press(button.TRIGGER_LEFT), false);
+  assert.equal(section, "weekly");
+  assert.equal(sounds, 3);
+  cleanup?.();
+  assert.equal(press(button.TRIGGER_LEFT), true);
 });
 
 test("community access follows committed sync changes and discards stale account reads", async () => {

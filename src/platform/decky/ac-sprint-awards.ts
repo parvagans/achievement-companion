@@ -1,6 +1,9 @@
+import { isPsnTitleId } from "../../providers/playstation/model";
+import { readNativeSteamLocale } from "./native-localization";
 import { getNativeSteamAchievementArtworkSources, normalizeSteamArtworkUrl } from "../../providers/steam/artwork";
 import { cloudOwnerKey, openLedger } from "./ac-history-db";
 import type { HistoryRow } from "./ac-cloud-evidence";
+import { catalogDisplayIcon, type CatalogDisplay } from "./ac-cloud-catalog";
 import { trophyLibrary, trophyRate } from "./ac-matchup";
 import { loadDeckyGameDetailState } from "./decky-app-services";
 import { callDeckyBackendMethod } from "./decky-backend-bridge";
@@ -27,6 +30,8 @@ export type SprintUnlock = {
   steamName?: string;
   steamGame?: string;
   steamDescription?: string;
+  psnDisplay?: CatalogDisplay;
+  display?: CatalogDisplay;
   at?: number;
   hash?: string | null;
 };
@@ -36,11 +41,12 @@ export type SprintAward = {
   name?: string | undefined;
   description?: string | undefined;
   icon?: string | undefined;
+  backupIcon?: string | undefined;
   rate?: number | undefined;
   first?: boolean | undefined;
   completed?: boolean | undefined;
 };
-type LedgerAward = SprintAward & { appId?: number; id?: string };
+type LedgerAward = SprintAward & { appId?: number; id?: string; externalId?: string };
 type SteamRuntime = {
   SteamClient?: { Apps?: { GetMyAchievementsForApp?(id: string): Promise<Parameters<typeof steamRows>[0]> } };
 };
@@ -77,6 +83,7 @@ async function ledgerAward(db: IDBDatabase, viewer: string, item: SprintUnlock) 
       const earnedRate = fact.data["rate"] as { rate?: unknown } | undefined;
       return {
         appId, ...(typeof id === "string" && { id }),
+        ...(typeof game?.data["externalId"] === "string" && { externalId: game.data["externalId"] }),
         game: summary?.game ?? game?.data["game"],
         name: summary?.title ?? award?.data["title"],
         description: descriptionText(award?.data["description"]),
@@ -145,6 +152,17 @@ function descriptionText(value: unknown) {
   return typeof value === "string" ? value.trim().slice(0, 800) || undefined : undefined;
 }
 
+function psnAwardMetadata(display: CatalogDisplay | undefined): SprintAward | undefined {
+  if (!display) return;
+  return { name: descriptionText(display.name), game: descriptionText(display.game),
+    description: descriptionText(display.description), icon: catalogDisplayIcon("psn", display.icon),
+    rate: trophyRate(display.rate) };
+}
+
+export function needsPsnAwardMetadata(award: SprintAward): boolean {
+  return !award.name || !award.game || !award.description || !award.icon || award.rate === undefined;
+}
+
 function steamPublicArt(game: string, value: string | undefined) {
   if (!value || value.length > 1024) return;
   try {
@@ -176,13 +194,15 @@ function steamAwardArt(achievement: { fullBadgeImageUrl?: string; badgeImageUrl?
 }
 
 export async function resolveSprintAwards(viewer: string, items: SprintUnlock[], self: boolean,
-  active: () => boolean, publish: (index: number, award: SprintAward) => void) {
+  active: () => boolean, publish: (index: number, award: SprintAward) => void,
+  existingAwards: readonly (SprintAward | undefined)[] = []) {
   const current = () => active() && readDeckySteamShortcutViewer() === viewer;
   const library = trophyLibrary("en");
   const db = self && typeof indexedDB !== "undefined" ? await openLedger().catch(() => undefined) : undefined;
   let ledger: (LedgerAward | undefined)[] = [];
   try {
-    if (db) ledger = await Promise.all(items.map(item => {
+    if (db) ledger = await Promise.all(items.map((item, index) => {
+      if (existingAwards[index]) return undefined;
       const unique = item.hash || item.at === undefined || items.filter(row => row.provider === item.provider
         && row.at !== undefined && Math.floor(row.at / 1000) === Math.floor(item.at! / 1000)).length === 1;
       return unique ? ledgerAward(db, viewer, item).catch(() => undefined) : undefined;
@@ -193,10 +213,12 @@ export async function resolveSprintAwards(viewer: string, items: SprintUnlock[],
   const schemas = new Map<number, unknown>();
   const catalogs = new Map<string, ReturnType<typeof loadDeckyGameDetailState>>();
   const rates = new Map<number, Promise<Record<string, number> | undefined>>();
+  const missingPsn = new Map<string, { index: number; id: string; award: SprintAward }[]>();
   const activity = self ? readDeckyCompactSteamActivityState()?.data : undefined;
   const recent = activity?.profile.identity.accountId === viewer ? activity.entries : [];
   for (const [index, item] of items.entries()) {
     if (!current()) break;
+    if (existingAwards[index]) continue;
     const local = ledger[index];
     const provider = item.provider === "ra" ? "retroachievements" : item.provider;
     const second = item.at === undefined ? undefined : Math.floor(item.at / 1000);
@@ -204,14 +226,20 @@ export async function resolveSprintAwards(viewer: string, items: SprintUnlock[],
       && items.filter(row => row.provider === item.provider && row.at !== undefined && Math.floor(row.at / 1000) === second).length === 1
       ? recent.filter(row => row.unlockedAt !== undefined && Math.floor(row.unlockedAt / 1000) === second) : [];
     const cached = candidates.length === 1 ? candidates[0] : undefined;
-    const game = item.game ?? cached?.game.gameId ?? (provider === "steam" && local?.appId ? String(local.appId) : undefined);
+    const localGame = provider === "retroachievements" && local?.externalId && /^[1-9]\d{0,9}$/.test(local.externalId)
+      ? local.externalId : provider === "steam" && local?.appId ? String(local.appId) : undefined;
+    const game = item.game ?? cached?.game.gameId ?? localGame;
     const id = item.achievement ?? local?.id ?? cached?.achievement.achievementId;
+    const shared = provider !== "steam" ? item.display ?? (provider === "psn" ? item.psnDisplay : undefined) : undefined;
+    const sharedAward = shared ? { game: descriptionText(shared.game), name: descriptionText(shared.name),
+      description: descriptionText(shared.description), icon: catalogDisplayIcon(provider, shared.icon),
+      rate: trophyRate(shared.rate) } : undefined;
     const steamGame = provider === "steam" ? item.steamGame?.trim() : undefined;
     const steamDescription = provider === "steam" ? descriptionText(item.steamDescription) : undefined;
     let metadata: SprintAward | undefined = cached ? { game: cached.game.title, name: cached.achievement.title,
       description: descriptionText(cached.achievement.description),
       icon: cached.achievement.badgeImageUrl, rate: trophyRate(Number(cached.achievement.metrics.find(metric =>
-        metric.key === "global-percent")?.value)) } : undefined;
+        metric.key === "global-percent")?.value)) } : sharedAward;
     if (id && game && (provider === "steam" || provider === "retroachievements")) {
       const appId = Number(game);
       if (provider === "steam" && /^[1-9]\d{0,9}$/.test(game) && appId <= 0xffffffff) {
@@ -247,7 +275,7 @@ export async function resolveSprintAwards(viewer: string, items: SprintUnlock[],
       }
       if (!current()) break;
       if (!metadata?.name || !metadata?.icon || !metadata?.game || !metadata.description
-        || (provider !== "steam" && metadata.rate === undefined)) {
+        || (provider !== "steam" && !sharedAward?.name && metadata.rate === undefined)) {
         const cache = readDeckyCompactGameState(provider, game)
           ?? (provider === "steam" ? readDeckySteamGameDetailState(game) : readDeckyCompactRecommendationGameState(game));
         let request = catalogs.get(provider + ":" + game);
@@ -263,7 +291,7 @@ export async function resolveSprintAwards(viewer: string, items: SprintUnlock[],
         const hidden = row?.metrics.some(metric => metric.key === "hidden" && metric.value === "Yes");
         metadata = { game: metadata?.game || detail?.game.title, name: metadata?.name || row?.title,
           description: metadata?.description || (row?.isUnlocked || !hidden ? descriptionText(row?.description) : undefined),
-          icon: metadata?.icon || (provider === "steam" ? steamAwardArt(row) : row?.badgeImageUrl), rate: metadata?.rate ?? trophyRate(rate) };
+          icon: metadata?.icon || (provider === "steam" ? steamAwardArt(row) : catalogDisplayIcon(provider, row?.badgeImageUrl)), rate: metadata?.rate ?? trophyRate(rate) };
       }
       if (current() && provider === "steam" && /^[1-9]\d{0,9}$/.test(game) && appId <= 0xffffffff
         && local?.rate === undefined && metadata?.rate === undefined) {
@@ -277,13 +305,53 @@ export async function resolveSprintAwards(viewer: string, items: SprintUnlock[],
     } else if (id) {
       const candidates = local?.appId ? [local.appId] : library.map(app => app.id);
       for (const appId of candidates) {
-        metadata = providerRow(provider, game, id, appId, viewer);
-        if (metadata) break;
+        const localRow = providerRow(provider, game, id, appId, viewer);
+        if (localRow) {
+          metadata = provider === "psn" && sharedAward ? {
+            name: sharedAward.name || localRow.name,
+            game: sharedAward.game || localRow.game,
+            description: sharedAward.description || localRow.description,
+            icon: localRow.icon || sharedAward.icon,
+            rate: localRow.rate ?? sharedAward.rate,
+          } : localRow;
+          break;
+        }
       }
     }
-    if (current()) publish(index, { game: metadata?.game || local?.game || steamGame, name: metadata?.name || local?.name,
-      description: metadata?.description || local?.description || steamDescription,
-      icon: metadata?.icon, rate: local?.rate ?? metadata?.rate, ...(local?.first && { first: true }),
-      completed: local?.completed });
+    const icon = metadata?.icon || local?.icon || sharedAward?.icon;
+    const backupIcon = [sharedAward?.icon, local?.icon, provider === "steam" && game ? steamPublicArt(game, item.steamArt) : undefined]
+      .find(source => source && source !== icon);
+    const award = { game: metadata?.game || local?.game || steamGame || sharedAward?.game,
+      name: metadata?.name || local?.name || sharedAward?.name,
+      description: metadata?.description || local?.description || steamDescription || sharedAward?.description,
+      icon, ...(backupIcon && { backupIcon }),
+      rate: local?.rate ?? metadata?.rate ?? sharedAward?.rate, ...(local?.first && { first: true }),
+      completed: local?.completed };
+    if (!current()) break;
+    if (provider === "psn" && needsPsnAwardMetadata(award)
+      && isPsnTitleId(game) && id && /^psn:(?:0|[1-9][0-9]{0,9})$/u.test(id)) {
+      const queued = missingPsn.get(game) ?? [];
+      queued.push({ index, id, award });
+      missingPsn.set(game, queued);
+      // Show existing details while missing fields are looked up.
+      if (award.name) publish(index, award);
+    } else publish(index, award);
+  }
+
+  if (!missingPsn.size) return;
+  const locale = readNativeSteamLocale();
+  const sets = [...missingPsn];
+  for (let offset = 0; offset < sets.length && current(); offset += 3) {
+    await Promise.all(sets.slice(offset, offset + 3).map(async ([game, entries]) => {
+      const catalog = await callDeckyBackendMethod<Record<string, CatalogDisplay>>("ac_psn_catalog", game, locale)
+        .catch(() => undefined);
+      if (!current()) return;
+      for (const { index, id, award } of entries) {
+        const fallback = psnAwardMetadata(catalog?.[id]);
+        publish(index, { ...award, name: award.name || fallback?.name, game: award.game || fallback?.game,
+          description: award.description || fallback?.description, icon: award.icon || fallback?.icon,
+          rate: award.rate ?? fallback?.rate });
+      }
+    }));
   }
 }
