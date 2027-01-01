@@ -722,7 +722,17 @@ def cloud_request(root: Path, action: str, viewer: str, payload: dict, *, downlo
       or type(payload["earnedAt"]) is not int or not 0 < payload["earnedAt"] <= 9007199254740991):
     return {"ok": False}
   if action == "sprint" and payload != {"action": "read"}:
-    return {"ok": False}
+    if payload.get("action") == "event":
+      offset = payload.get("offset", 0)
+      if payload.keys() - {"action", "offset"} or type(offset) is not int or not 0 <= offset <= 1000000 or offset % 10:
+        return {"ok": False}
+    elif payload.get("action") == "case":
+      before = payload.get("before", 1)
+      if (payload.keys() - {"action", "id", "before"} or type(before) is not int or not 0 < before <= 9007199254740991
+          or ("id" in payload and (not isinstance(payload["id"], str) or not re.fullmatch(r"AC-[A-F0-9]{20}", payload["id"])))):
+        return {"ok": False}
+    else:
+      return {"ok": False}
   if action == "leaderboard" and not _valid_leaderboard_payload(payload):
     return {"ok": False}
   operation = payload.get("action") if action == "account" else None

@@ -87,6 +87,7 @@ export async function matchup(viewer: string, id?: string, after?:MatchupCursor,
 }
 
 export type HistoryTrophy = {
+  at?: number;
   key: string; game: string; name: string; rate?: number | undefined; provider?: string | undefined;
   steam?: { appId: number; achievementId: string };
 };
@@ -119,7 +120,7 @@ export async function readHistoryTrophies(viewer: string, active: () => boolean)
         const steam = fact.data["provider"] === "steam" && typeof appId === "number"
           && Number.isSafeInteger(appId) && appId > 0 && typeof achievementId === "string" && achievementId
           ? { appId, achievementId } : undefined;
-        return { provider: typeof provider === "string" ? provider : undefined, key:cloudHistoryHash(owner.key), game:game.data["game"], name:achievement.data["title"],
+        return { at: Number(fact.data["at"]), provider: typeof provider === "string" ? provider : undefined, key:cloudHistoryHash(owner.key), game:game.data["game"], name:achievement.data["title"],
           rate:trophyRate(initialRate) ?? trophyRate(owner.data["latestRate"]), ...(steam && {steam}) };
       }));
       for (const entry of entries) if (entry) trophies.push(entry);

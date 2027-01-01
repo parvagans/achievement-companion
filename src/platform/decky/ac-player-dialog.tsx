@@ -243,6 +243,8 @@ min-width:0;gap:3px;padding:7px;background:linear-gradient(135deg,#3b3465,#1e405
 .ac-trophies b {color:#ffdc81}
 .ac-trophies .ac-pin-game,.ac-trophies strong {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
   white-space:normal;overflow-wrap:anywhere;line-height:1.2;text-align:center;max-width:100%;overflow:hidden}
+.ac-pin-emblem{display:grid;place-items:center;position:relative;min-height:34px}
+.ac-pin-emblem img+span{position:absolute;bottom:-3px;right:-7px;background:#0e1a2e;border-radius:50%;padding:2px;box-shadow:0 0 0 1px var(--ac-trophy-glow,#94c8ed)}
 .ac-trophies .ac-pin-platform {color:#b4dbff;font-weight:600;font-size:.81em}
 .ac-trophy-rate {font-size:.84em;font-weight:700;font-variant-numeric:tabular-nums;padding:2px 6px;border-radius:4px;background:#102537;color:#d4e5f4;white-space:nowrap}
 .ac-match [data-rarity=rare] {--ac-trophy-glow:#72ceff}

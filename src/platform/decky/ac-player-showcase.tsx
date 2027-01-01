@@ -1,4 +1,5 @@
-import { WeekendSprintBadge } from "./ac-sprint-badge";
+import { SprintCase } from "./ac-sprint-view";
+import { MilestoneSymbol } from "./ac-milestone-symbol";
 import { Focusable } from "@decky/ui";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { trophyLibrary, loadTrophyGame, fillSteamTrophyRates, fillHistoryTrophyRates, preferCompleteSharedGames, trophyRate, rememberSet, localRows, matchup, pinTrophy, readHistoryTrophies, recoverShowcaseSets, restoreShowcaseSet, type GameScore, type HistoryTrophy, type Matchup, type Trophy } from "./ac-matchup";
@@ -69,7 +70,7 @@ function ProfileComparison({ viewer, close, ...props }: Parameters<typeof Result
   return <ResultPanel {...props} viewer={viewer} />;
 }
 
-export function PlayerShowcase({viewer,id,name,badge,level,friend,following,back}: Props) {
+export function PlayerShowcase({viewer,id,name,level,friend,following,back}: Props) {
   const locale = readNativeSteamLocale();
   const l = playerLabels(locale);
   const labels = communityLabels[locale];
@@ -432,8 +433,15 @@ export function PlayerShowcase({viewer,id,name,badge,level,friend,following,back
           const provider = recorded?.provider ?? setRows?.[0]?.provider;
           const game = pin && (recorded?.game || names[pin[0]]);
           const platform = provider && platformLabels[provider];
+          const milestone = pin?.[2]===-1 ? "completed" : rate !== undefined && rate<1 ? "ultra"
+            : rate !== undefined && rate<10 ? "rare" : undefined;
           const content = pin ? <>
-            {item?.icon ? <img src={item.icon} width={30} height={30} alt="" /> : <b>{pin[2]===-1?"♛":"★"}</b>}
+            <span className="ac-pin-emblem">
+              {item?.icon ? <img src={item.icon} width={34} height={34} alt="" /> : !milestone && <b>★</b>}
+              {milestone && <span title={t(milestone==="completed"?"mileFinishLabel":milestone==="ultra"?"mileUltra":"mileRare")}>
+                <MilestoneSymbol kind={milestone} size={item?.icon?17:28}/>
+              </span>}
+            </span>
             <strong>{pin[2]===-1 ? l.completion : recorded?.name || item?.name || (pin[2]<0 ? l.achievement : l.achievement+" #"+(pin[2]+1))}</strong>
             {game && <small className="ac-pin-game" title={game}>{game}</small>}
             {platform && <small className="ac-pin-platform">{platform}</small>}
@@ -443,7 +451,8 @@ export function PlayerShowcase({viewer,id,name,badge,level,friend,following,back
             : pin ? <div key={i} data-rarity={trophyTier(rate)}>{content}</div> : null;
         })}
       </Focusable>
-      {!data.pins.length && (badge ? <WeekendSprintBadge/> : id ? <small>{l.noPins}</small> : <small>{t("acTrophyLibrary")}</small>)}
+      <SprintCase viewer={viewer} id={id}/>
+      {!data.pins.length && (id ? <small>{l.noPins}</small> : <small>{t("acTrophyLibrary")}</small>)}
     </>}
     {busy && <small role="status">{labels.loading}</small>}
   </Focusable>;
