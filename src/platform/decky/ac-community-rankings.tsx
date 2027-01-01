@@ -140,7 +140,7 @@ const rankingStyles = `
     display:flex; flex:0 1 auto; align-items:stretch; min-width:0; flex-wrap:nowrap; gap:4px;
   }
   [data-ac-community-rankings] .ac-community-ranking-controls .ac-community-control {
-    padding-inline:4px; gap:4px; font-size:.84em; white-space:normal; overflow-wrap:anywhere;
+    padding:4px; gap:4px; font-size:.84em; line-height:1.12; white-space:normal; overflow-wrap:anywhere;
   }
   .ac-community-ranking-controls :is(kbd,svg) { flex:none; }
   .ac-community-ranking-actions { gap:6px; }

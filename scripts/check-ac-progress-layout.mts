@@ -292,6 +292,7 @@ document.fonts.ready.then(() => {
       rankingControls:controls.length,
       rankingRows:new Set(controls.map(control=>Math.round(control.getBoundingClientRect().top))).size,
       rankingHeight:Math.max(0,...controls.map(height)),
+      rankingClipped:controls.filter(control=>control.scrollHeight>control.clientHeight+1).map(control=>control.textContent.trim()),
     };
   });
   const dialogs = [...document.querySelectorAll("[data-history-case]")].map(el=>{
@@ -333,7 +334,8 @@ for (const panel of report.community) {
   if (panel.label.endsWith("/rankings")) {
     assert.equal(panel.rankingControls, 6, panel.label);
     assert.equal(panel.rankingRows, 1, panel.label);
-    assert.ok(panel.rankingHeight <= 44, panel.label);
+    assert.ok(panel.rankingHeight <= 44, `${panel.label} (${panel.rankingHeight}px)`);
+    assert.deepEqual(panel.rankingClipped, [], panel.label);
   }
 }
 assert.equal(report.cloud.length, Object.keys(languages).length * cloudViews.length * 3);
