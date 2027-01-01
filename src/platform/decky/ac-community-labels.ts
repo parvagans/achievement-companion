@@ -2,6 +2,7 @@ import type { NativeSteamLocale } from "./native-localization";
 
 const english = {
   title: "AC Community",
+  modalTitle: "AC Community (Preview)",
   overview: "Overview",
   players: "Players",
   challenges: "Challenges",
@@ -31,6 +32,7 @@ export const communityLabels = {
   en: english,
   de: {
     title: "AC Community",
+    modalTitle: "AC Community (Vorschau)",
     overview: "Übersicht",
     players: "Spieler",
     challenges: "Herausforderungen",
@@ -55,6 +57,7 @@ export const communityLabels = {
   },
   es: {
     title: "AC Community",
+    modalTitle: "AC Community (Vista previa)",
     overview: "Resumen",
     players: "Jugadores",
     challenges: "Desafíos",
@@ -79,6 +82,7 @@ export const communityLabels = {
   },
   pl: {
     title: "AC Community",
+    modalTitle: "AC Community (Podgląd)",
     overview: "Przegląd",
     players: "Gracze",
     challenges: "Wyzwania",
@@ -103,6 +107,7 @@ export const communityLabels = {
   },
   ru: {
     title: "AC Community",
+    modalTitle: "AC Community (Предпросмотр)",
     overview: "Обзор",
     players: "Игроки",
     challenges: "Испытания",

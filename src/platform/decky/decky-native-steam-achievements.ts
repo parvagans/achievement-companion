@@ -312,6 +312,13 @@ function findNativeLibraryBinding(match: (candidate: unknown) => boolean): unkno
   return findModuleExport(match) ?? runtime.DFL?.findVar?.(match);
 }
 
+export function readDeckyNativeSteamAchievementSchema(appId: number): unknown {
+  try {
+    const candidate = findNativeLibraryBinding(isSteamAchievementQueryClient);
+    if (isSteamAchievementQueryClient(candidate)) return readNativeSteamAchievementSchema(candidate, appId);
+  } catch { /* The Steam query cache may not be ready. */ }
+}
+
 function findSteamLibraryPageClass(): SteamLibraryPageClass | undefined {
   return findNativeLibraryBinding((value) => {
     if (typeof value !== "function") return false;

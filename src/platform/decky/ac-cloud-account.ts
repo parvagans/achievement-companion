@@ -51,6 +51,7 @@ export async function accountRequest(viewer: string, command: AccountCommand): P
       if (value.deletion === "none") return value;
       break;
     case "beginDelete": {
+      if (value.deletion === "verified") return value;
       if (!value.signInUrl) break;
       const url = new URL(value.signInUrl);
       if (url.origin === "https://steamcommunity.com" && url.pathname === "/openid/login" && !url.username && !url.password) return value;

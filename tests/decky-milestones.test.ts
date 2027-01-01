@@ -1,3 +1,4 @@
+import { communityLabels } from "../src/platform/decky/ac-community-labels";
 import { dayBounds } from "../src/platform/decky/ac-unlock-ledger";
 import { milestoneWindow } from "../src/platform/decky/ac-milestone-window";
 import test from "node:test";
@@ -543,14 +544,14 @@ test("Community reuses the original history, header and unread cards only for a 
   const state = emptyMilestones();
   const { openMilestoneHistory } = await components("decky-milestone-stats.tsx", ["openMilestoneHistory", "MilestoneHeading"], {
     createElement, MilestoneHistory: "history", LifetimeTotals: "totals", AcCommunity: "community", milestoneDialogStyles: "",
-    readNativeSteamLocale: () => "en", communityLabels: { en: { title: "AC Community" } },
+    readNativeSteamLocale: () => "en", communityLabels,
     t: (key: string) => key, readDeckySteamShortcutViewer: () => "me", readMilestones: () => state,
     milestoneEnabled: () => true, unreadMilestones: () => ["unread"], openDeckyStandardModal: (opts: any) => { modal = opts; },
   });
   for (const grant of [undefined, "different-account", "me"]) {
     openMilestoneHistory(undefined, undefined, undefined, grant);
     const synced = grant === "me";
-    assert.equal(modal.title, synced ? "AC Community" : "mileHistory");
+    assert.equal(modal.title, synced ? "AC Community (Preview)" : "mileHistory");
     assert.equal(modal.closeInHeader, true);
     let closed = 0;
     const header = modal.renderTitle(() => { closed++; });

@@ -726,6 +726,15 @@ def cloud_request(root: Path, action: str, viewer: str, payload: dict, *, downlo
       offset = payload.get("offset", 0)
       if payload.keys() - {"action", "offset"} or type(offset) is not int or not 0 <= offset <= 1000000 or offset % 10:
         return {"ok": False}
+    elif payload.get("action") == "detail":
+      start = payload.get("start", 1)
+      offset = payload.get("offset", 0)
+      player_id = payload.get("id")
+      if (payload.keys() - {"action", "id", "start", "offset"}
+          or type(start) is not int or not 0 < start <= 9007199254740991
+          or type(offset) is not int or not 0 <= offset <= 1000000 or offset % 10
+          or ("id" in payload and (not isinstance(player_id, str) or not re.fullmatch(r"AC-[A-F0-9]{20}", player_id)))):
+        return {"ok": False}
     elif payload.get("action") == "case":
       before = payload.get("before", 1)
       if (payload.keys() - {"action", "id", "before"} or type(before) is not int or not 0 < before <= 9007199254740991
@@ -766,6 +775,8 @@ def cloud_request(root: Path, action: str, viewer: str, payload: dict, *, downlo
           if action == "leaderboard":
             return _leaderboard_result(payload["offset"], result, payload.get("period") == "lifetime")
           if operation == "beginDelete" and result.get("ok") is True:
+            if result.get("deletion") == "verified":
+              return {"ok": True, "deletion": "verified"}
             sign_in = _steam_sign_in(result)
             return {"ok": True, "signInUrl": sign_in} if sign_in is not None else {"ok": False}
           if (action == "disconnect" and result.get("disconnected") is True

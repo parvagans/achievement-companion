@@ -7,6 +7,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { boardFixture, panel as cloudPanel } from "../tests/helpers/ac-cloud-qam";
 import { player, playersView } from "../tests/helpers/ac-cloud-players";
+import { components } from "../tests/helpers/decky-component-declarations";
 import { loadLocalComponent } from "../tests/helpers/render-decky-component";
 import * as messages from "../src/platform/decky/native-localization";
 import * as model from "../src/core/ac-milestone-model";
@@ -43,6 +44,8 @@ const languages = { en: "Unlocked", de: "Freigeschaltet", es: "Desbloqueados", p
 const panels: string[] = [];
 const community: string[] = [];
 const dialogs: string[] = [];
+const medals: string[] = [];
+const sprintAwardRows: string[] = [];
 // Logical dimensions after Steam's UI scaling, with its top and bottom bars reserved.
 const displays = [[640, 420], [854, 480], [854, 534], [1280, 720], [1706, 960]] as const;
 const react = await import("react");
@@ -190,10 +193,16 @@ for (const locale of Object.keys(languages) as messages.NativeSteamLocale[]) {
       result: boardFixture({ action: "read", period: "lifetime", scope: "community", offset: 0 }),
     }) },
   });
+  const milestoneLabels = load("decky-milestone-labels.ts", { "./native-localization": localization });
+  const milestoneIcon = load("ac-milestone-symbol.tsx", { "./decky-milestone-labels": milestoneLabels });
+  const designIcon = load("decky-qam-design-icon.tsx");
   let upcomingSprint = false;
   const sprint = load("ac-sprint-view.tsx", {
     ...shared, "./decky-backend-bridge": {}, "./decky-steam-shortcut-metadata": {},
-    "./ac-community-player-controls":scopeControls,"./ac-matchup":{},"./decky-standard-modal":{},"./decky-modal-scroll":modal,
+    "./ac-community-player-controls":scopeControls,"./ac-sprint-awards":{},"./ac-level":level,"./ac-sprint-badge":badge,
+    "./decky-standard-modal":{},"./decky-modal-scroll":modal,
+    "./ac-milestone-symbol": milestoneIcon, "./decky-milestone-labels": milestoneLabels, "./decky-qam-design-icon": designIcon,
+    "./ac-cloud-sync": {}, "./ac-cloud-players": { subscribeAcPlayerRelations: () => {} },
     react: { ...react, useState: (initial: unknown) => react.useState(initial ?? {
       startsAt: Date.UTC(2026, 8, 25), endsAt: Date.UTC(2026, 8, 28), nextStartsAt: Date.UTC(2026, 9, 2),
       now: upcomingSprint ? Date.UTC(2026, 8, 24) : Date.UTC(2026, 8, 26),
@@ -211,9 +220,38 @@ for (const locale of Object.keys(languages) as messages.NativeSteamLocale[]) {
     });
     return render(AcCommunity, { viewer: "pilot", history: () => createElement(MilestoneCard, { compact: true, interactive: true, state }) });
   };
+  const medal = await components("ac-sprint-view.tsx", [
+    "SprintParticipantMedal", "sprintMedalTier", "Medal", "SprintAwardMilestones", "SprintAwardArtwork", "styles",
+  ], {
+    createElement, labels: () => sprintLabels[locale], t, useState: react.useState,
+    MilestoneSymbol: milestoneIcon.MilestoneSymbol, milestoneSymbols: milestoneLabels.milestoneSymbols,
+    DeckyQamDesignIcon: designIcon.DeckyQamDesignIcon,
+  });
+  for (const [kind, award] of [
+    ["three-badges", { first: true, rate: 3.25, completed: true }],
+    ["ordinary", { rate: 42 }],
+  ] as const) {
+    const markup = render(() => createElement("div", { className: "ac-sp-detail" },
+      createElement("style", null, medal.styles),
+      createElement("div", { className: "ac-sp-stack" },
+        createElement(scopeControls.CommunityButton, { className: "ac-sp-line ac-sp-award", onSelect: () => {} },
+          createElement(medal.SprintAwardArtwork),
+          createElement("div", null, createElement("strong", null, "Sprint achievement"),
+            createElement("small", null, "Sample Game · Steam"), createElement(medal.SprintAwardMilestones, { award, compact: true })),
+          createElement("b", null, new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 }).format(award.rate / 100))))));
+    sprintAwardRows.push('<div data-sprint-award-case="' + locale + "/" + kind + '" lang="' + locale
+      + '" style="width:242px">' + markup + "</div>");
+  }
+  for (const width of [242, 320, 480]) for (const [unlocks, total, kind] of [[1, 100, "bronze"], [5, 99, "silver"], [5, 100, "gold"]] as const) {
+    const props = { event: { target: 5, goal: 100, communityUnlocks: total }, count: unlocks };
+    const markup = render(() => createElement("div", { className: "ac-sp-detail" },
+      createElement("style", null, medal.styles), createElement(medal.SprintParticipantMedal, props)));
+    medals.push('<div data-sprint-medal-case="' + locale + "/" + width + "/" + kind + '" lang="' + locale
+      + '" style="width:' + width + 'px">' + markup + "</div>");
+  }
   const overview = communityPanel("overview");
   for (const [width, height] of displays) for (const synced of [true, false]) {
-    const title = synced ? communityLabels[locale].title : t("mileHistory");
+    const title = synced ? communityLabels[locale].modalTitle : t("mileHistory");
     const heading = render(MilestoneHeading, { title, state: width === 640 ? { ...state, tracked: 1234567 } : state });
     dialogs.push(`<div data-history-case="${locale}/${width}x${height}/${synced ? "synced" : "local"}" lang="${locale}"
       style="width:${width - 48}px;height:${height - 106}px"><div class="DialogContent"><div class="DialogContent_InnerWidth">
@@ -253,7 +291,7 @@ writeFileSync(file, `<!doctype html><meta charset="utf-8">${css}<style>
   [data-cloud-case]{height:360px;overflow:auto;scrollbar-width:none}
   [data-history-case] .DialogContent { border:2px solid transparent; }
   [data-history-case] .DialogHeader { font-weight:bold; }
-</style><main>${panels.join("")}</main>${badges.join("")}${cloudPanels.join("")}${community.join("")}${dialogs.join("")}<pre id="result"></pre><script>
+</style><main>${panels.join("")}</main>${medals.join("")}${sprintAwardRows.join("")}${badges.join("")}${cloudPanels.join("")}${community.join("")}${dialogs.join("")}<pre id="result"></pre><script>
 document.fonts.ready.then(() => {
   const height = el => Math.ceil(el.getBoundingClientRect().height);
   const overflow = el => [el,...el.querySelectorAll("*")].filter(x=>x.clientWidth && x.scrollWidth > x.clientWidth+1)
@@ -302,7 +340,23 @@ document.fonts.ready.then(() => {
       footer:height(el.querySelector(".DialogFooter")), fits:height(frame)<=height(el),
       list:frame.clientHeight - 2*parseFloat(getComputedStyle(frame).paddingTop) - height(header) - (tabs ? height(tabs)+7 : 0) - 16};
   });
-  document.querySelector("#result").textContent=JSON.stringify({panes,badges,cloud,community,dialogs});
+  const medals = [...document.querySelectorAll("[data-sprint-medal-case]")].map(el=>({
+    label:el.dataset.sprintMedalCase, overflow:overflow(el), height:height(el.querySelector(".ac-sp-participant-medal")),
+  }));
+  const sprintAwardRows = [...document.querySelectorAll("[data-sprint-award-case]")].map(el=>{
+    const row = el.querySelector(".ac-sp-award");
+    const bounds = row.getBoundingClientRect();
+    const chips = [...row.querySelectorAll("[data-ac-sprint-milestone]")];
+    return { label:el.dataset.sprintAwardCase, overflow:overflow(el), height:height(row),
+      kinds:chips.map(chip=>chip.dataset.acSprintMilestone),
+      symbols:chips.filter(chip=>chip.querySelector("svg")).length,
+      clipped:chips.filter(chip=>{
+        const box = chip.getBoundingClientRect();
+        return box.left < bounds.left-1 || box.right > bounds.right+1 || box.top < bounds.top-1 || box.bottom > bounds.bottom+1;
+      }).map(chip=>chip.dataset.acSprintMilestone),
+    };
+  });
+  document.querySelector("#result").textContent=JSON.stringify({panes,badges,cloud,community,dialogs,medals,sprintAwardRows});
 });
 </script>`);
 const result = spawnSync(process.env.AC_LAYOUT_BROWSER ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless", "--disable-gpu", "--no-first-run",
@@ -313,6 +367,20 @@ const report = JSON.parse(result.stdout.match(/<pre id="result">(.*?)<\/pre>/s)!
 writeFileSync(join(output, "measurements.json"), JSON.stringify(report, null, 2));
 assert.equal(report.panes.length, 5);
 assert.equal(report.badges.length, 45);
+assert.equal(report.medals.length, 45);
+for (const medal of report.medals) {
+  assert.deepEqual(medal.overflow, [], medal.label);
+  assert.ok(medal.height <= 88, medal.label);
+}
+assert.equal(report.sprintAwardRows.length, 2 * Object.keys(languages).length);
+for (const row of report.sprintAwardRows) {
+  const kinds = row.label.endsWith("/three-badges") ? ["first", "rare", "completed"] : [];
+  assert.deepEqual(row.kinds, kinds, row.label);
+  assert.equal(row.symbols, kinds.length, row.label);
+  assert.deepEqual(row.overflow, [], row.label);
+  assert.deepEqual(row.clipped, [], row.label);
+  assert.ok(row.height >= 44, row.label);
+}
 assert.equal(report.dialogs.length, displays.length * Object.keys(languages).length * 2);
 for (const panel of report.dialogs) {
   assert.ok(panel.fits && panel.close >= 36 && !panel.footer, panel.label);

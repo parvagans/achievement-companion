@@ -8,7 +8,7 @@ test("AC Cloud is an in-panel destination with controller Back to the chooser", 
   for (const section of ["weekly", "leaderboard"] as const) {
     assert.deepEqual(getDeckyCompactParentDestination({ kind: "ac-cloud", section }), { kind: "provider-chooser" });
   }
-  assert.match(panel("disconnected", { enabled: false }).render(), /Sign in with Steam, then turn on Sync unlocks.*import automatically/);
+  assert.match(panel("disconnected", { enabled: false }).render(), /Sign in with Steam to sync automatically.*Sign in &amp; sync.*including hidden ones/);
   const p = panel("connected");
   const html = p.render();
   assert.match(html, /<h2[^>]*>.*AC Cloud · Settings<\/h2>/);
@@ -232,7 +232,7 @@ test("Steam browser verification returns to a separate confirmation with Cancel 
   p.render();
   await settleAccount();
   assert.match(p.render(), /Steam verified.*Permanently delete cloud data/);
-  assert.ok(p.button("back").preferredFocus);
+  assert.ok(p.button("cancelDelete").preferredFocus);
   assert.deepEqual(p.accountRequests, [{ action: "read" }, { action: "beginDelete" }, { action: "read" }]);
   p.button("erase").onActivate();
   await settleAccount();
@@ -243,21 +243,35 @@ test("Steam browser verification returns to a separate confirmation with Cancel 
   assert.deepEqual(p.accountRequests.map(command => command.action), ["read", "beginDelete", "read", "delete"]);
 });
 
-test("B cancels a pending or verified cloud deletion without deleting data", async () => {
+test("Steam confirmation completed outside a stale panel resumes instead of restarting sign-in", async () => {
+  const p = await openAccount();
+  p.button("delete").onActivate();
+  p.render();
+  p.setDeletion("verified");
+  p.button("verify").onActivate();
+  await settleAccount();
+  assert.match(p.render(), /Permanently delete cloud data/);
+  assert.deepEqual(p.calls, []);
+  assert.ok(p.button("cancelDelete").preferredFocus);
+});
+
+test("Back preserves the Steam check and only explicit cancel invalidates it", async () => {
   for (const deletion of ["pending", "verified"] as const) {
     const p = await openAccount(panel("connected", { deletion }));
     assert.match(p.render(), /Cancel deletion/);
-    if (deletion === "pending") {
-      p.button("check").onActivate();
-      await settleAccount();
-      assert.equal(p.button("erase"), undefined);
-    }
     p.back();
+    p.render();
+    assert.deepEqual(p.accountRequests, [{action:"read"}]);
+    p.setDeletion("verified");
+    p.button("delete").onActivate();
+    await settleAccount();
+    assert.match(p.render(), /Permanently delete cloud data/);
+    assert.ok(p.button("cancelDelete").preferredFocus);
+    p.button("cancelDelete").onActivate();
     await settleAccount();
     assert.match(p.render(), /Deletion canceled/);
-    assert.ok(p.button("delete").preferredFocus);
     assert.equal(p.button("erase"), undefined);
-    assert.deepEqual(p.accountRequests.map(command => command.action),
+    assert.deepEqual(p.accountRequests.map(c => c.action),
       deletion === "pending" ? ["read", "read", "cancelDelete"] : ["read", "cancelDelete"]);
   }
 });

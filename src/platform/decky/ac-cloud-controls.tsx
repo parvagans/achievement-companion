@@ -103,7 +103,8 @@ function CloudOverview({ viewer, theme, onBack, onNavigate, restore, previous, o
       if (importing) rows.push({ action: "stopImport", label: t("acCloudImportStop"), hint: t("acCloudImportStopHelp") });
     } else {
       if (waiting) rows.push({ action: "check", label: t("acCloudCheck"), icon: "refresh-cw" });
-      rows.push({ action: "signIn", icon: "user-round", label: waiting ? t("acCloudRestart") : t("acCloudSignIn") });
+      rows.push({ action: "signIn", icon: "user-round", label: waiting ? t("acCloudRestart") : t("acCloudJoin"),
+        hint: t("acCloudJoinHelp") });
     }
   }
   if (connected && viewer) {
@@ -155,6 +156,7 @@ function CloudOverview({ viewer, theme, onBack, onNavigate, restore, previous, o
     </h2>
     <div className="ac-cloud-overview-status" role="status">
       {status}
+      {!recording && connection === "disconnected" && viewer && <div>{t("acCloudJoinHistoryOff")}</div>}
       {state && (connected || connection === "unavailable") && <>
         <div className="ac-cloud-counts">
           <span><strong>{state.synced.toLocaleString(locale)}</strong> {t("acCloudSynced")}</span>

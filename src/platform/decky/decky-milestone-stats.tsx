@@ -429,7 +429,7 @@ export function MilestoneHistory({ state, game = false, viewer, close, unread = 
 export function openMilestoneHistory(sample?: MilestoneState, onClose?: () => void, gameTitle?: string, communityViewer?: string) {
   const viewer = sample && !gameTitle ? undefined : readDeckySteamShortcutViewer();
   const member = !sample && !gameTitle && viewer === communityViewer ? viewer : undefined;
-  const title = member ? communityLabels[readNativeSteamLocale()].title : t("mileHistory");
+  const title = member ? communityLabels[readNativeSteamLocale()].modalTitle : t("mileHistory");
   const state = sample ?? readMilestones(viewer);
   const unread = sample ? [] : unreadMilestones(viewer, state);
   let navigating = false;

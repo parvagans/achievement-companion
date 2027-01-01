@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { historyDigest, historyId } from "../src/platform/decky/ac-history-db";
-import { acCloudConnection, readAcCloud, setAcCloudEnabled, syncAcCloud } from "../src/platform/decky/ac-cloud-sync";
+import { acCloudConnection, beginAcCloudLogin, readAcCloud, setAcCloudEnabled, syncAcCloud } from "../src/platform/decky/ac-cloud-sync";
 import { setDeckyBackendCallImplementationForTests } from "../src/platform/decky/decky-backend-bridge";
 
 const viewer = "76561198000000009";
@@ -44,16 +44,34 @@ async function seed054() {
   });
 }
 
-test("0.54 upgrade and sign-in stay private until opt-in, then resume a bounded import and deduplicate on re-enable", async t => {
+test("Sign in and sync waits for Steam, then imports 0.54 history once with its original dates", async t => {
   await seed054();
   const server = new Map<string, CloudRow>();
   let attempts = 0;
   let offline = true;
+  let connected = true;
+  let grants = 0;
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "friendStore");
+  Object.defineProperty(globalThis, "friendStore", {
+    configurable: true, value: { currentUserSteamID: { ConvertTo64BitString: () => viewer } },
+  });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "friendStore", previous);
+    else Reflect.deleteProperty(globalThis, "friendStore");
+  });
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   setDeckyBackendCallImplementationForTests(async <T>(_name: string, action: unknown, account: unknown, request: unknown) => {
     assert.equal(account, viewer);
-    if (action === "status") return { ok: true, connected: true } as T;
-    if (action === "account") return { ok: true, version: 4,
-      access: (request as { action: string }).action === "enable" ? "sync" : "off" } as T;
+    if (action === "start") {
+      connected = false;
+      return { ok: true, signInUrl: "https://steamcommunity.com/openid/login" } as T;
+    }
+    if (action === "status") return { ok: true, connected, access: grants ? "sync" : "off" } as T;
+    if (action === "account") {
+      if ((request as { action: string }).action === "enable") grants++;
+      return { ok: true, version: 4,
+        access: (request as { action: string }).action === "enable" ? "sync" : "off" } as T;
+    }
     assert.equal(action, "sync");
     attempts++;
     const {cursor, unlocks} = request as {cursor: number; unlocks: CloudRow[]};
@@ -72,7 +90,18 @@ test("0.54 upgrade and sign-in stay private until opt-in, then resume a bounded 
   assert.equal(await acCloudConnection(viewer), "connected");
   await syncAcCloud(viewer);
   assert.equal(attempts, 0);
-  await setAcCloudEnabled(viewer, true);
+  assert.equal(grants, 0);
+  assert.equal(await beginAcCloudLogin(viewer), "https://steamcommunity.com/openid/login");
+  assert.equal(await acCloudConnection(viewer), "pending");
+  assert.equal(grants, 0);
+  await syncAcCloud(viewer);
+  assert.equal(attempts, 0);
+  connected = true;
+  assert.equal(await acCloudConnection(viewer), "connected");
+  assert.equal(grants, 1);
+  assert.equal((await readAcCloud(viewer)).enabled, true);
+  assert.equal(await acCloudConnection(viewer), "connected");
+  assert.equal(grants, 1);
   await assert.rejects(syncAcCloud(viewer));
   assert.equal(server.size, 32);
   assert.equal((await readAcCloud(viewer)).importing?.eligible, 0);
