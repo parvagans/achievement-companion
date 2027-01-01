@@ -11,6 +11,31 @@ import type { LocalComparisonSet } from "./ac-comparison-set";
 
 export type GameScore = [key: string, total: number, mine: number, theirs: number];
 export type Trophy = [key: string, total: number, award: number, slot: number];
+
+export function preferCompleteSharedGames(games: GameScore[], titles: Readonly<Record<string, string>>) {
+  const families = new Map<string, GameScore[]>();
+  for (const game of games) {
+    const title = titles[game[0]];
+    if (!title) continue;
+    const baseTitle = title.replace(/\s*\[Subset[^\]]*\]$/u, "");
+    const family = families.get(baseTitle) ?? [];
+    family.push(game);
+    families.set(baseTitle, family);
+  }
+  const components = new Set<GameScore>();
+  for (const [title, family] of families) {
+    if (family.length < 3) continue;
+    const full = family.reduce((largest, game) => game[1] > largest[1] ? game : largest);
+    if (titles[full[0]] !== title) continue;
+    const parts = family.filter(game => game !== full);
+    // Keep distinct sets unless their sizes and both players' progress all
+    // reconcile with the full set already in the list.
+    if ([1, 2, 3].every(index => parts.reduce((sum, game) => sum + game[index as 1 | 2 | 3], 0) === full[index as 1 | 2 | 3])) {
+      for (const part of parts) components.add(part);
+    }
+  }
+  return games.filter(game => !components.has(game));
+}
 export type MatchupCursor = [updatedAt:number,key:string,total:number];
 export type Matchup = {
   self: boolean; myXp: number; myGoals: number; xp: number; goals: number;
@@ -61,7 +86,10 @@ export async function matchup(viewer: string, id?: string, after?:MatchupCursor,
   return entry.pending;
 }
 
-export type HistoryTrophy = { key: string; game: string; name: string; rate?: number | undefined };
+export type HistoryTrophy = {
+  key: string; game: string; name: string; rate?: number | undefined; provider?: string | undefined;
+  steam?: { appId: number; achievementId: string };
+};
 export async function readHistoryTrophies(viewer: string, active: () => boolean): Promise<HistoryTrophy[]> {
   const db = await openLedger();
   const trophies: HistoryTrophy[] = [];
@@ -84,9 +112,15 @@ export async function readHistoryTrophies(viewer: string, active: () => boolean)
         ]);
         if (typeof game?.data["game"] !== "string" || typeof achievement?.data["title"] !== "string") return;
         const observed = fact.data["rate"];
+        const provider = fact.data["provider"];
         const initialRate = observed && typeof observed === "object" && "rate" in observed ? observed.rate : undefined;
-        return { key:cloudHistoryHash(owner.key), game:game.data["game"], name:achievement.data["title"],
-          rate:trophyRate(initialRate) ?? trophyRate(owner.data["latestRate"]) };
+        const appId = game.data["appId"];
+        const achievementId = achievement.data["id"];
+        const steam = fact.data["provider"] === "steam" && typeof appId === "number"
+          && Number.isSafeInteger(appId) && appId > 0 && typeof achievementId === "string" && achievementId
+          ? { appId, achievementId } : undefined;
+        return { provider: typeof provider === "string" ? provider : undefined, key:cloudHistoryHash(owner.key), game:game.data["game"], name:achievement.data["title"],
+          rate:trophyRate(initialRate) ?? trophyRate(owner.data["latestRate"]), ...(steam && {steam}) };
       }));
       for (const entry of entries) if (entry) trophies.push(entry);
       if (owners.length < 128) break;
@@ -143,7 +177,7 @@ export async function restoreShowcaseSet(viewer: string, game: string, key: stri
   const complete = cached?.length === total;
   if (complete && (trophyIndex === undefined
     ? !refreshLabels || cached.every(row => row.description !== undefined)
-    : cached[trophyIndex]?.rate !== undefined)) return true;
+    : cached[trophyIndex]?.rate !== undefined && cached[trophyIndex]?.provider)) return true;
   if (!loadSet || !active()) return complete;
   const load: LoadSet = loadSet;
   const candidates = new Map<number,string>();
@@ -207,9 +241,7 @@ export function trophyRate(value:unknown) {
 }
 
 const steamTrophyRates = new Map<number,Promise<Readonly<Record<string,number>>>>();
-export async function fillSteamTrophyRates(appId:number,set:LocalComparisonSet) {
-  if (!libraryApps().some(app => app.appid === appId && app.app_type === 1)
-    || !set.rows.some(row => row.bAchieved && trophyRate(row.flAchieved) === undefined)) return set;
+async function getSteamTrophyRates(appId:number) {
   let request=steamTrophyRates.get(appId);
   if (!request) {
     request=callDeckyBackendMethod<Readonly<Record<string,number>>>("ac_steam_trophy_rates",appId).catch(()=>({}));
@@ -219,8 +251,36 @@ export async function fillSteamTrophyRates(appId:number,set:LocalComparisonSet) 
   const rates=await request;
   if (!rates || !Object.keys(rates).length) {
     if (steamTrophyRates.get(appId) === request) steamTrophyRates.delete(appId);
-    return set;
+    return undefined;
   }
+  return rates;
+}
+
+export async function fillHistoryTrophyRates(rows: HistoryTrophy[], active: () => boolean) {
+  const games = new Map<number, HistoryTrophy[]>();
+  for (const row of rows) {
+    if (row.rate !== undefined || !row.steam) continue;
+    const pending = games.get(row.steam.appId) ?? [];
+    pending.push(row);
+    games.set(row.steam.appId, pending);
+  }
+  const found: Record<string,number> = {};
+  for (const [appId, pending] of games) {
+    if (!active()) break;
+    const rates = await getSteamTrophyRates(appId);
+    for (const row of pending) {
+      const rate = trophyRate(rates?.[row.steam!.achievementId]);
+      if (rate !== undefined) found[row.key] = rate;
+    }
+  }
+  return found;
+}
+
+export async function fillSteamTrophyRates(appId:number,set:LocalComparisonSet) {
+  if (!libraryApps().some(app => app.appid === appId && app.app_type === 1)
+    || !set.rows.some(row => row.bAchieved && trophyRate(row.flAchieved) === undefined)) return set;
+  const rates = await getSteamTrophyRates(appId);
+  if (!rates) return set;
   return {...set,rows:set.rows.map(row => {
     const rate=trophyRate(rates[row.strID]);
     return rate === undefined ? row : {...row,flAchieved:rate};
@@ -228,6 +288,7 @@ export async function fillSteamTrophyRates(appId:number,set:LocalComparisonSet) 
 }
 
 type Labels = {
+  provider?: string | undefined;
   name: string; icon: string; earned: boolean; rate?: number | undefined;
   description?: string; hidden?: boolean; points?: number | undefined;
   grade?: LocalComparisonSet["rows"][number]["trophyGrade"];
@@ -257,6 +318,7 @@ export function rememberSet(viewer: string, set: LocalComparisonSet) {
     hidden: row.bHidden,
     points: row.points,
     grade: row.trophyGrade,
+    provider: set.provider,
     mode: set.raMode,
     xbox: /^(xenia|xbox[-_]network|xbl):/u.test(row.strID),
   })));

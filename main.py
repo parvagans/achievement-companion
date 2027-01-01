@@ -918,11 +918,20 @@ class Plugin:
     rows = percentages.get("achievements") if isinstance(percentages, Mapping) else None
     if not isinstance(rows, list) or len(rows) > 8192:
       return {}
-    return {
-      row["name"]: float(row["percent"]) for row in rows
-      if isinstance(row, Mapping) and isinstance(row.get("name"), str)
-      and type(row.get("percent")) in (int, float) and 0 < row["percent"] <= 100
-    }
+    rates = {}
+    for row in rows:
+      if not isinstance(row, Mapping) or not isinstance(row.get("name"), str):
+        continue
+      value = row.get("percent")
+      if type(value) not in (str, int, float):
+        continue
+      try:
+        rate = float(value)
+      except (ValueError, OverflowError):
+        continue
+      if 0 < rate <= 100:
+        rates[row["name"]] = rate
+    return rates
 
   async def request_steamhunters_json(self, payload: dict[str, Any]) -> Any:
     resource = _coerce_string(payload.get("resource"))

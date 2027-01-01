@@ -334,7 +334,7 @@ export const german = {
   mileSynced: "Letzter Abgleich",
   mileNone: "Noch keine datierten Meilensteine.",
   mileEnable: "Meilensteine aktivieren",
-  mileEnableHelp: "Zeigt Meilensteine im Schnellzugriff, unter „Meine Inhalte“ und „Meine Errungenschaften“. Beim Ausschalten pausiert die Erfassung. Der Verlauf bleibt erhalten.",
+  mileEnableHelp: "Meilensteine und Hinweise anzeigen. Der aktive Freischaltverlauf zählt weiter. Sync in AC Cloud verwalten.",
   mileProgress: "Diese Woche · {count} / 5",
   mileGoalMet: "Wochenziel erreicht",
   mileStreak: "Wochenserie",

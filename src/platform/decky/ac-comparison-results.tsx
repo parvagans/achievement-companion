@@ -1,7 +1,7 @@
 import { DialogButton, Focusable } from "@decky/ui";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { AcLevel, MyAcLevel } from "./ac-level";
-import { RacePanel } from "./ac-race";
+// import { RacePanel } from "./ac-race";
 import { formatNativeAchievementUnlockTime, useAchievementDateLocale } from "./decky-native-achievement-dates";
 import { filters, type compareRows, type ComparisonFilter, type ComparedRow } from "./decky-comparison-model";
 import { isAchievementPinned, pinAchievement, unpinAchievement } from "./decky-game-overview-preferences";
@@ -85,7 +85,7 @@ function Achievement({ resolve, valid, row, more, clock }: {
   </Focusable>;
 }
 
-export function ResultPanel({ viewer, xbox, resolve, valid, result, name, change, shared, race, level, mode,
+export function ResultPanel({ viewer, xbox, resolve, valid, result, name, change, shared, level, mode,
   continuous }: {
   viewer: string; xbox?: boolean; resolve?: Resolve; valid?: () => boolean; continuous?: boolean;
   level?: number | undefined;
@@ -108,7 +108,7 @@ export function ResultPanel({ viewer, xbox, resolve, valid, result, name, change
       <Progress xbox={xbox} viewer={shared ? viewer : undefined} name={t("cmpYou")} color={accents[0]} count={result.mine} points={result.myPoints} result={result} />
       <Progress xbox={xbox} level={level} name={name} color={accents[1]} count={result.theirs} points={result.theirPoints} result={result} />
     </div>
-    {race && <RacePanel key={race.key+race.peer} viewer={viewer} match={race} />}
+    {/* race && <RacePanel key={race.key+race.peer} viewer={viewer} match={race} /> */}
     <DeckyModalTabs label={t("cmpTitle")} tabs={filters.map(id => ({ id, label: labels[id] + " (" + result.groups[id].length + ")" }))}
       active={filter} onSelect={select} onFocusTab={select} setButton={(k, node) => { if (k === filter && node) active.current = node; }} />
     <style>{`

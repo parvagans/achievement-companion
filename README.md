@@ -154,13 +154,14 @@ AC Cloud is an optional pilot for the Achievement Companion community. It brings
 3. Turn on **Sync unlocks** to join Community and back up your unlock history. If you have paused achievement recording, turn it on under **On-device data** first.
 4. Open **Community**, **Weekly Challenges** or **Rankings** from AC Cloud. You get an AC ID automatically. Choose a username under **Settings → AC profile** or use your Steam display name.
 
+**Milestones** controls cards and celebrations. If unlock history is enabled, AC keeps tracking personal progress while those are hidden. **Sync unlocks** controls cloud sharing separately.
+
 **Upgrading from 0.54.0?** Do this on each device that has a local AC history. AC imports eligible saved unlocks automatically, keeps their original dates and skips duplicates. Check **Synced** and **Pending** under **Settings**. A fresh install tracks new unlocks as you earn them. Existing provider trophies can appear in game comparisons independently of your tracked milestone totals.
 
 ### Play and compare
 
-- **Community** brings together player profiles, Rivals and the Weekend Unlock Sprint. Pick a player to see their trophy, completion and streak totals. Follow someone to compare shared sets. A mutual follow puts you in **Friends**.
-- **Head-to-head** uses the same achievement comparison in Community and in **My Achievements** from the library or in game. Both players need the same achievement set. RetroAchievements compares matching modes. AC shares complete sets as it loads them, so a game may appear after its game page or achievements load.
-- **Race to Three** lets you challenge a mutual friend from a game comparison. Accept it in **Community → Challenges**. You have 48 hours to accept and 48 hours to play.
+- **Community** brings together player profiles, Rivals and the Weekend Unlock Sprint. Pick a player to see their unlocks, completed games, best weekly streak and up to three pins. AC uses your local library and unlock history to show game titles and platforms. Follow someone to find them in **My Achievements**. A mutual follow puts you in **Friends**.
+- **Achievement comparisons** are available in **My Achievements** from the library or in game. Choose **Head-to-head** on Steam or **Compare** on another supported platform, then **AC Players**. Both players need the same achievement set. RetroAchievements compares matching modes.
 - **Rankings** has all-time and weekly views. Use **L1/R1** for Community tabs and **LT/RT** for Global, Following and Friends. Earn XP from eligible unlocks and weekly goals. All-time XP carries into your level. Weekly rankings reset Monday at 00:00 UTC.
 
 Steam can confirm new unlocks when your Steam game details are public. For other providers, AC checks unlocks against the shared achievement catalog and applies duplicate and rate limits. An edited local save can still report an achievement that exists. XP applies from your join week for the current and previous weeks. Your private history keeps earlier eligible unlocks.
