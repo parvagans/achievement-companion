@@ -294,7 +294,7 @@ const milestoneDialogStyles = `
   }
   [data-ac-lifetime-totals] b { font-size: 16px; color: white; }
   [data-ac-lifetime-totals] small { font-size: 13px; font-weight: 500; color: #d4e0ec; }
-  @container ac-milestone-header (max-width: 620px) {
+  @container ac-milestone-header (max-width: 740px) {
     [data-ac-milestone-heading] > span { font-size: 18px; gap: 4px 8px; }
     [data-ac-lifetime-totals] { gap: 4px; flex-wrap: nowrap; }
     [data-ac-lifetime-totals] > span { padding: 4px 5px; gap: 3px; }
