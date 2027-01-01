@@ -370,7 +370,7 @@ assert.equal(report.badges.length, 45);
 assert.equal(report.medals.length, 45);
 for (const medal of report.medals) {
   assert.deepEqual(medal.overflow, [], medal.label);
-  assert.ok(medal.height <= 88, medal.label);
+  assert.ok(medal.height <= 88, `${medal.label}: medal is ${medal.height}px tall (limit 88px)`);
 }
 assert.equal(report.sprintAwardRows.length, 2 * Object.keys(languages).length);
 for (const row of report.sprintAwardRows) {

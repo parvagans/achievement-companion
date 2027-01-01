@@ -505,9 +505,11 @@ const styles=`
 .ac-sp .ac-community-control,.ac-sp-detail .ac-community-control,.ac-sp-case.ac-community-control{width:100%;text-align:left;justify-content:space-between}
 .ac-sp .ac-community-control:is(:focus,.gpfocus,.ac-community-control-focused),.ac-sp-detail .ac-community-control:is(:focus,.gpfocus,.ac-community-control-focused),.ac-sp-case.ac-community-control:is(:focus,.gpfocus,.ac-community-control-focused){background:#214c69;color:white;box-shadow:inset 0 0 0 2px #a5eaff}
 .ac-sp-achievement-description{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-.ac-sp-participant-medal{font-size:clamp(12px,1vw,15px);line-height:1.22;display:flex;align-items:center;gap:8px;padding:5px 8px;border:1px solid #6be4fd45;border-radius:8px;background:#10293d}
+.ac-sp-participant-medal{font-size:clamp(12px,1vw,15px);line-height:1.22;display:flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid #6be4fd45;border-radius:8px;background:#10293d}
 .ac-sp-participant-medal>div{min-width:0;overflow-wrap:anywhere}
 .ac-sp-participant-medal strong,.ac-sp-participant-medal small{display:block}
+.ac-sp-participant-medal strong{line-height:1.12}
+.ac-sp-participant-medal small{font-size:clamp(11px,.8vw,12px);line-height:1.15}
 .ac-sp-award-icon{width:36px;height:36px;flex:none;object-fit:contain}
 .ac-sp-award-placeholder{display:grid;place-items:center;border-radius:6px;background:#142639;color:#cadce9}
 .ac-sp-milestones{display:flex;flex-wrap:wrap;gap:4px;max-width:100%;margin-top:4px;font-size:.81em}
