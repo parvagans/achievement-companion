@@ -107,7 +107,7 @@ In **Quick Access → Decky → Achievement Companion → Tools (Experimental) �
 
 With two or more available updates, select **Update all**, uncheck any you want to skip and confirm. AC installs them one at a time. Running emulators wait until you close them.
 
-Press **Y** to enable optional background or nightly checks. Both are off by default. You approve each download. If AC can’t verify which installation your launcher uses, it leaves that installation read-only.
+Press **Y** to enable optional background or nightly checks. Both are off by default. To find portable AppImages, choose **Update settings → Choose AppImage folder**. Verified file updates keep their paths and Steam shortcuts. Each install requires approval. If AC detects a build but can’t verify an update for it, open its Installed entry for the reason.
 
 ## Track your progress
 

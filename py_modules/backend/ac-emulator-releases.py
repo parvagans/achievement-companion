@@ -7,6 +7,7 @@ import json
 import re
 import urllib.request
 from importlib import import_module
+from urllib.error import HTTPError
 
 from .tls import get_backend_http_ssl_context
 
@@ -15,7 +16,12 @@ GITHUB = "https://api.github.com/repos/"
 SHAD = "shadps4-emu/shadPS4"
 RPC = "RPCS3/rpcs3-binaries-linux"
 RPC_FEED = "https://update.rpcs3.net/?api=v3&c=" + "0" * 40 + "&os_type=linux&os_arch=x64&os_version=6.1.0"
+RPC_APPIMAGE = re.compile(r"rpcs3-v(\d+\.\d+\.\d+-\d+)-([a-f0-9]{7,40})_linux64\.AppImage", re.I)
 MAX_PACKAGE = 256 * 1024 * 1024
+PCSX2_TAG = r"v(?:0|[1-9][0-9]{0,3})\.(?:0|[1-9][0-9]{0,3})\.(?:0|[1-9][0-9]{0,3})"
+PCSX2_APPIMAGE = "pcsx2-{tag}-linux-appimage-x64-Qt.AppImage"
+GITHUB_TIMESTAMP = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"
+PCSX2_RELEASE_LIMIT = 24
 
 
 class Unavailable(Exception):
@@ -108,19 +114,37 @@ def rpc(item, home, previous):
   if previous and previous.get("identity") == current:
     item.version = previous["version"]
   else:
-    for log in (home / ".cache/rpcs3/RPCS3.log", home / ".config/rpcs3/RPCS3.log"):
+    tags = []
+    filename = RPC_APPIMAGE.fullmatch(item.path.name)
+    if filename:
+      tags.append((filename[2].lower(), item.path.name))
+    for log in dict.fromkeys((item.path.parent / "RPCS3.log",
+                              home / ".cache/rpcs3/RPCS3.log", home / ".config/rpcs3/RPCS3.log")):
       if not log.is_file() or log.is_symlink():
         continue
       with log.open("rb") as stream:
         match = re.search(rb"RPCS3 v?(\d+\.\d+\.\d+-\d+)-([a-f0-9]{7,40})", stream.read(8192), re.I)
-      if not match:
+      if match:
+        tags.append((match[2].decode().lower(), None))
+    for hint, official_name in dict.fromkeys(tags):
+      try:
+        commit = read_json(GITHUB + "RPCS3/rpcs3/commits/" + hint)["sha"]
+        if not re.fullmatch("[a-f0-9]{40}", commit) or not commit.startswith(hint):
+          continue
+        record = read_json(GITHUB + RPC + "/releases/tags/build-" + commit)
+      except HTTPError as exc:
+        if exc.code != 404:
+          raise
+        exc.close()
         continue
-      commit = read_json(GITHUB + "RPCS3/rpcs3/commits/" + match[2].decode())["sha"]
-      if not re.fullmatch("[a-f0-9]{40}", commit):
-        break
-      record = read_json(GITHUB + RPC + "/releases/tags/build-" + commit)
-      if any(a.get("digest") == "sha256:" + current for a in record["assets"]):
-        item.version = match[1].decode()
+      for asset in record["assets"]:
+        name = asset.get("name", "")
+        build = RPC_APPIMAGE.fullmatch(name)
+        if (build and commit.startswith(build[2].lower()) and asset.get("digest") == "sha256:" + current
+            and (official_name is None or name == official_name)):
+          item.version = build[1]
+          break
+      if item.version:
         break
   if not item.version:
     raise Unavailable("unverified")
@@ -130,7 +154,113 @@ def rpc(item, home, previous):
   return candidate
 
 
-def appimage(item, previous):
+def pcsx2_release(repo, release):
+  if not isinstance(release, dict):
+    return None
+  tag, published = release.get("tag_name"), release.get("published_at")
+  prerelease = release.get("prerelease")
+  if (release.get("draft") is not False or type(prerelease) is not bool
+      or not isinstance(tag, str) or not re.fullmatch(PCSX2_TAG, tag)
+      or not isinstance(published, str) or not re.fullmatch(GITHUB_TIMESTAMP, published)):
+    return None
+  name = PCSX2_APPIMAGE.format(tag=tag)
+  assets = release.get("assets")
+  if not isinstance(assets, list):
+    return None
+  matching = [asset for asset in assets if isinstance(asset, dict) and asset.get("name") == name]
+  if (len(matching) != 1
+      or matching[0].get("browser_download_url") != f"https://github.com/{repo}/releases/download/{tag}/{name}"):
+    return None
+  notes = release.get("body")
+  try:
+    offer = package(repo, matching[0], tag, notes if isinstance(notes, str) else "", published)
+  except (Unavailable, KeyError, TypeError, ValueError):
+    return None
+  return dict(offer, published=published, channel="nightly" if prerelease else "stable")
+
+
+def pcsx2_tag_release(repo, url, tag):
+  try:
+    offer = pcsx2_release(repo, read_json(url + "/tags/" + tag))
+  except HTTPError as exc:
+    if exc.code != 404:
+      raise
+    exc.close()
+    return None
+  return offer if offer and offer["version"] == tag else None
+
+
+def pcsx2(item, previous, nightly):
+  repo, _ = inv.APPIMAGES["PCSX2"]
+  url = GITHUB + repo + "/releases"
+  current = digest(item.path)
+  stable = pcsx2_release(repo, read_json(url + "/latest"))
+  if stable and stable["channel"] != "stable":
+    stable = None
+  installed = stable if stable and stable["build"] == current else None
+  hints = []
+  if previous and previous.get("identity") == current:
+    tag = previous.get("version")
+    channel, published = previous.get("channel"), previous.get("published")
+    if isinstance(tag, str) and re.fullmatch(PCSX2_TAG, tag):
+      if not installed and channel in ("stable", "nightly") and isinstance(published, str) and re.fullmatch(GITHUB_TIMESTAMP, published):
+        installed = previous
+      hints.append(tag)
+  basename = re.fullmatch(r"pcsx2-(" + PCSX2_TAG + r")-linux-appimage-x64-Qt\.AppImage", item.path.name, re.I)
+  if basename:
+    hints.append(basename[1].lower())
+  for tag in dict.fromkeys(hints):
+    if installed:
+      break
+    offer = pcsx2_tag_release(repo, url, tag)
+    if offer and offer["build"] == current:
+      installed = offer
+
+  recent = []
+  if not installed or (installed["channel"] == "nightly" and nightly):
+    releases = read_json(url + f"?per_page={PCSX2_RELEASE_LIMIT}")
+    if not isinstance(releases, list):
+      raise Unavailable("unverified")
+    recent = [offer for release in releases[:PCSX2_RELEASE_LIMIT] if (offer := pcsx2_release(repo, release))]
+    if not installed:
+      matches = [offer for offer in recent if offer["build"] == current]
+      if len({offer["channel"] for offer in matches}) > 1:
+        raise Unavailable("unverified")
+      installed = matches[0] if matches else None
+
+  if not installed and stable:
+    # Recent releases often contain only nightlies. Check the preceding stable patch tags
+    # for renamed AppImages, and reuse any exact-tag lookups already attempted.
+    major, minor, fix = numbers(stable["version"])
+    for patch in range(fix - 1, max(-1, fix - 4), -1):
+      tag = f"v{major}.{minor}.{patch}"
+      if tag in hints:
+        continue
+      offer = pcsx2_tag_release(repo, url, tag)
+      if offer and offer["channel"] == "stable" and offer["build"] == current:
+        installed = offer
+        break
+  if not installed:
+    raise Unavailable("unverified")
+  item.version, item.channel = installed["version"], installed["channel"]
+  if item.channel == "nightly" and not nightly:
+    raise Unavailable("disabled")
+  if item.channel == "stable":
+    offer = stable
+  else:
+    offer = max((candidate for candidate in recent if candidate["channel"] == "nightly"),
+                key=lambda candidate: numbers(candidate["version"]), default=None)
+  if not offer:
+    raise Unavailable("unverified")
+  if (offer["build"] == current or offer["published"] <= installed["published"]
+      or numbers(offer["version"]) <= numbers(item.version)):
+    return None
+  return dict(offer, fromDigest=current)
+
+
+def appimage(item, previous, *, nightly=False):
+  if item.name == "PCSX2":
+    return pcsx2(item, previous, nightly)
   # Never infer the installed channel from an AppImage's filename or mtime.
   repo, pattern = inv.APPIMAGES[item.name]
   current = digest(item.path)
@@ -148,11 +278,6 @@ def appimage(item, previous):
     item.version = previous["version"]
   else:
     releases = read_json(GITHUB + repo + "/releases?per_page=12")
-    if item.name == "PCSX2":
-      # Its regular feed often consists entirely of nightly builds.
-      major, minor, fix = numbers(version)
-      for patch in range(fix - 1, max(-1, fix - 4), -1):
-        releases.append(read_json(GITHUB + repo + f"/releases/tags/v{major}.{minor}.{patch}"))
     for r in releases:
       if r["draft"] or r["prerelease"] or r["published_at"] >= latest["published_at"]:
         continue
@@ -263,13 +388,13 @@ def flatpak(item, listing, home):
               notes=flat_notes(item, version, home), date=date[1] if date else "", size=0)
 
 
-def check(item, home, previous, listing):
+def check(item, home, previous, listing, *, nightly=False):
   if item.kind == "shad":
     return shad(item)
   if item.kind == "rpcs3":
     return rpc(item, home, previous)
   if item.kind == "appimage":
-    return appimage(item, previous)
+    return appimage(item, previous, nightly=nightly)
   if item.kind == "flatpak":
     return flatpak(item, listing, home)
   raise Unavailable("unsupported")

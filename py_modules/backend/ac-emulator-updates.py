@@ -120,7 +120,7 @@ class EmulatorUpdates:
     try:
       can_restore = bool(backup and not item.blocked and installer.active(item, backup))
       if not status:
-        offer = feeds.check(item, self.home, backup, listing)
+        offer = feeds.check(item, self.home, backup, listing, nightly=self.state["nightly"])
         if offer:
           status = "available"
           offer["installedVersion"] = item.version
@@ -135,7 +135,7 @@ class EmulatorUpdates:
     except Exception:
       status = "offline"
     row = dict(id=key, name=item.name, path=str(item.path), kind=item.kind, channel=item.channel,
-               version=item.version, games=len(item.games), cores=item.cores, status=status,
+               version=item.version, games=len(item.games), cores=item.cores, manual=item.manual, status=status,
                restore=backup["build"] if can_restore else "", **details)
     return row, approval, revision
 
@@ -148,7 +148,10 @@ class EmulatorUpdates:
     except inv.ManualFolderError as exc:
       return items, location, 0, str(exc)
     names = {item.name for item in extra}
-    items = {key: item for key, item in items.items() if not (item.blocked == "missing" and item.name in names)}
+    manual_targets = {item.path for item in extra if item.kind in ("rpcs3", "appimage")}
+    items = {key: item for key, item in items.items()
+             if not (item.blocked == "missing" and item.name in names)
+             and not (item.kind == "local" and item.blocked == "unsupported" and item.path in manual_targets)}
     items.update((item.key, item) for item in extra)
     return items, str(folder), count, ""
 

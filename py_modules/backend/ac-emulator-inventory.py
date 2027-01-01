@@ -8,7 +8,7 @@ import re
 import shlex
 import stat
 import subprocess
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .steam_shortcuts import iter_steam_account_shortcut_rows, iter_steam_shortcuts_files
@@ -93,6 +93,7 @@ class Install:
   scope: str = ""
   ref: str = ""
   cores: int = 0
+  manual: bool = False
 
   @property
   def key(self):
@@ -100,7 +101,7 @@ class Install:
 
   @property
   def revision(self):
-    return token(self.key, self.identity, self.version, self.channel, self.blocked, sorted(self.games))
+    return token(self.key, self.identity, self.version, self.channel, self.blocked, self.manual, sorted(self.games))
 
 
 def shortcuts(home):
@@ -344,7 +345,13 @@ class ManualFolderError(ValueError):
   pass
 
 
+def shad_qt_appimage(filename):
+  return filename.casefold() in {"shadps4-qt.appimage", "shadps4qtlauncher-qt.appimage"}
+
+
 def appimage_emulator(filename):
+  if shad_qt_appimage(filename):
+    return "shadPS4"
   stem = Path(filename).stem
   for name, aliases, _, prefixes in CATALOG:
     terms = set((aliases + " " + prefixes).split())
@@ -382,37 +389,41 @@ def _manual_folder(home, value):
   return folder
 
 
-def _manual_image(path, image, owner, parent, games):
+def _private_appimage(image, owner, parent):
   info, header = image
+  return (info.st_uid == parent.st_uid == owner and info.st_nlink == 1
+          and not ((info.st_mode | parent.st_mode) & 0o022) and 0 < info.st_size <= MANUAL_UPDATE_BYTES
+          and header[:6] == b"\x7fELF\x02\x01" and header[8:11] == b"AI\x02" and header[18:20] == b"\x3e\x00")
+
+
+def _manual_image(path, image, owner, parent, games):
   emulator = appimage_emulator(path.name)
   kind = "rpcs3" if emulator == "RPCS3" else "appimage" if emulator in APPIMAGES else "local"
-  # Only the existing digest-verified upstream update paths can replace a
-  # file. The selected location must contain a privately owned regular target.
-  eligible = (kind != "local" and info.st_uid == parent.st_uid == owner and info.st_nlink == 1
-              and not ((info.st_mode | parent.st_mode) & 0o022) and 0 < info.st_size <= MANUAL_UPDATE_BYTES
-              and header[:6] == b"\x7fELF\x02\x01" and header[8:11] == b"AI\x02" and header[18:20] == b"\x3e\x00")
+  eligible = kind != "local" and _private_appimage(image, owner, parent)
+  # A directly linked AppImage can be updated after explicit review of the
+  # manually selected path. Replacing it in place preserves the shortcut.
   return Install(emulator or path.stem[:128], path, kind if eligible else "local", games=games,
-                 identity=token(stamp(path), parent.st_dev, parent.st_ino, parent.st_mode), scope="manual",
-                 blocked=("pinned" if games else "") if eligible else "unsupported")
+                 identity=token(stamp(path), parent.st_dev, parent.st_ino, parent.st_mode),
+                 scope="manual", manual=True, blocked="" if eligible else "unsupported")
 
 
 def manual_appimages(home, value, automatic):
   """Inspect one user-selected folder and two levels below it without running software."""
   folder = _manual_folder(home, value)
   owner = home.stat().st_uid
-  seen = set()
+  seen = {}
   for entry in automatic.values():
     try:
       target = entry.path.stat()
       if stat.S_ISREG(target.st_mode):
-        seen.add((target.st_dev, target.st_ino))
+        seen.setdefault((target.st_dev, target.st_ino), entry)
     except OSError:
       continue
   candidates = []
   matched = set()
   linked = {}
-  for game, args, _ in shortcuts(home):
-    linked.setdefault(Path(args[0]), set()).add(game)
+  for game, args, cwd in shortcuts(home):
+    linked.setdefault(Path(args[0]), []).append((game, args, cwd))
   pending = [(folder, 0)]
   count = 0
   while pending:
@@ -445,8 +456,27 @@ def manual_appimages(home, value, automatic):
               matched.add(fingerprint)
               if len(matched) > MANUAL_IMAGE_LIMIT:
                 raise ManualFolderError("manualTooLarge")
-              if fingerprint not in seen:
-                candidates.append(_manual_image(path, image, owner, folder_info, linked.get(path, set())))
+              links = linked.get(path, [])
+              detected = seen.get(fingerprint)
+              portable_qt = path.parent / "launcher"
+              if (detected is None and shad_qt_appimage(path.name) and _private_appimage(image, owner, folder_info)
+                  and not os.path.lexists(portable_qt)):
+                try:
+                  targets = shad(home, path, links)
+                except (ValueError, OSError, TypeError):
+                  pass
+                else:
+                  candidates.extend(replace(item, manual=True) for item in targets if item.key not in automatic)
+                  continue
+              entry = _manual_image(path, image, owner, folder_info, {game for game, _, _ in links})
+              if detected is None:
+                candidates.append(entry)
+              elif not entry.blocked and detected.path == path:
+                if detected.kind == entry.kind and detected.blocked in ("", "pinned"):
+                  candidates.append(replace(detected, blocked="", manual=True,
+                                            identity=token(detected.identity, entry.identity)))
+                elif detected.kind == "local" and detected.blocked == "unsupported":
+                  candidates.append(entry)
             except OSError:
               continue
     except (OSError, RuntimeError) as exc:
@@ -542,7 +572,8 @@ def discover(home):
             evidence.append((str(wrapper), stamp(resolved), resolved, text))
           entry.identity = token(entry.identity, evidence, sorted(links))
         except (ValueError, OSError, RuntimeError):
-          entry.blocked = entry.blocked or "ambiguous"
+          if not entry.blocked or entry.blocked == "pinned" and entry.kind in ("rpcs3", "appimage"):
+            entry.blocked = "ambiguous"
           entry.games.clear()
         if entry.blocked == "ambiguous":
           entry.games.clear()

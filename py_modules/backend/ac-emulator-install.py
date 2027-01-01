@@ -195,6 +195,8 @@ def install(item, offer, guard, progress, remember):
       guard()
       record["identity"] = offer["build"]
       record["published"] = offer.get("published", "")
+      if offer.get("channel") in ("stable", "nightly"):
+        record["channel"] = offer["channel"]
       record["version"] = offer["version"]
       record["previous"] = offer["installedVersion"]
       # Each installation owns a distinct rollback, even for identical builds.

@@ -170,6 +170,9 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
     folder.mkdir(mode=0o700)
     app = folder / "azahar.AppImage"
     app.write_bytes(IMAGE + b"custom")
+    self.enterContext(patch.object(inv, "shortcuts", return_value=[
+      ("direct", [str(app), "--fullscreen"], folder),
+    ]))
     self.zip = IMAGE
     latest = dict(tag_name="2", draft=False, prerelease=False, published_at="2026-02-01",
                   assets=[dict(name="azahar.AppImage", digest="sha256:" + sha(IMAGE), size=len(IMAGE),
@@ -198,6 +201,7 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
     app.write_bytes(OLD)
     row = await self.check()
     self.assertEqual((row["status"], row["version"]), ("available", "1"))
+    self.assertEqual((row["games"], row["manual"]), (1, True))
 
     mode = 0o666
     app.chmod(mode)
@@ -215,6 +219,83 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
     restored = await self.act("restore", installed["rows"][0])
     self.assertFalse(restored["error"])
     self.assertEqual(app.read_bytes(), OLD)
+
+  def test_manual_rpcs3_pick_keeps_automatic_launcher_evidence(self):
+    self.wrapper.unlink()
+    wrapper = self.wrappers / "rpcs3.sh"
+    wrapper.write_text('exec "$HOME/Applications/rpcs3.AppImage" "$@"')
+    app = self.apps / "rpcs3.AppImage"
+    app.write_bytes(OLD)
+    links = [("direct", [str(app), "--no-gui"], self.apps)]
+    with patch.object(inv, "shortcuts", return_value=links):
+      if os.name != "posix":
+        self.enterContext(patch.object(inv, "_private_appimage", return_value=True))
+      automatic = inv.discover(self.home)
+      pinned, = automatic.values()
+      self.assertEqual(pinned.blocked, "pinned")
+      _, matches, _ = inv.manual_appimages(self.home, str(self.apps), automatic)
+      selected, = matches
+      self.assertEqual((selected.key, selected.blocked, selected.manual, selected.games),
+                       (pinned.key, "", True, {"direct"}))
+      self.assertNotEqual(selected.revision, pinned.revision)
+
+      wrapper.write_text('exec "$HOME/Applications/another-build.AppImage" "$@"')
+      ambiguous = inv.discover(self.home)
+      self.assertEqual(next(iter(ambiguous.values())).blocked, "ambiguous")
+      self.assertEqual(inv.manual_appimages(self.home, str(self.apps), ambiguous)[1], [])
+
+  async def test_manual_rpcs3_matches_the_official_filename_and_digest_without_logs(self):
+    self.wrapper.unlink()
+    self.apps.chmod(0o700)
+    app = self.apps / "rpcs3-v0.0.44-20000-abcdef12_linux64.AppImage"
+    app.write_bytes(OLD)
+    (self.wrappers / "rpcs3.sh").write_text(f'exec "$HOME/Applications/{app.name}" "$@"')
+    links = [("direct", [str(app), "--no-gui"], self.apps)]
+
+    def response(url):
+      if url == feeds.RPC_FEED:
+        return dict(latest_build=dict(version="0.0.44-20100", datetime="2026-01-01",
+          linux=dict(download="https://github.com/" + feeds.RPC + "/releases/download/build-a/example.AppImage",
+                     checksum=sha(IMAGE), size=len(IMAGE))))
+      if url.endswith("/commits/abcdef12"):
+        return {"sha": "abcdef12" + "a" * 32}
+      return {"assets": [{"name": app.name, "digest": "sha256:" + sha(OLD)}]}
+
+    self.feed.side_effect = response
+    with patch.object(inv, "shortcuts", return_value=links):
+      if os.name != "posix":
+        self.enterContext(patch.object(inv, "_private_appimage", return_value=True))
+      self.assertEqual((await self.check())["status"], "unsupported")
+      result = await self.act("setInstallLocation", path=str(self.apps))
+      row, = result["rows"]
+      self.assertEqual((row["status"], row["version"], row["games"]), ("available", "0.0.44-20000", 1))
+      app.write_bytes(OLD + b" altered")
+      self.assertEqual((await self.check())["status"], "unverified")
+      self.fetch.assert_not_called()
+
+  async def test_manual_shad_qt_launcher_updates_only_the_managed_default(self):
+    self.wrapper.unlink()
+    folder = self.home / "Portable"
+    folder.mkdir(mode=0o700)
+    launcher = folder / "shadPS4QtLauncher-qt.AppImage"
+    launcher.write_bytes(IMAGE)
+    links = [("direct", [str(launcher), "-g", "CUSA00001"], folder)]
+    with patch.object(inv, "shortcuts", return_value=links):
+      if os.name != "posix":
+        self.enterContext(patch.object(inv, "_private_appimage", return_value=True))
+      selected = await self.act("setInstallLocation", path=str(folder))
+      row, = selected["rows"]
+      self.assertEqual((row["kind"], row["status"], row["manual"], row["games"]),
+                       ("shad", "available", True, 1))
+      self.assertEqual(Path(row["path"]), self.old)
+      links[0][1].extend(["-e", str(self.old)])
+      pinned = await self.check()
+      self.assertEqual(pinned["status"], "pinned")
+      self.assertNotIn("build", pinned)
+      self.assertEqual(self.ini.read_bytes(), self.original)
+      (folder / "launcher").mkdir()
+      portable = await self.check()
+      self.assertEqual((portable["kind"], portable["status"]), ("local", "unsupported"))
 
   async def test_batch_refuses_hidden_duplicate_and_changed_builds(self):
     row = await self.check()
@@ -606,7 +687,7 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
     exe.write_bytes(OLD)
     log = self.home / ".cache/rpcs3/RPCS3.log"
     log.parent.mkdir(parents=True)
-    log.write_text("RPCS3 v0.0.44-20000-abcdef123")
+    log.write_text("RPCS3 v0.0.44-10000-abcdef123")
     self.zip = IMAGE
     def response(url):
       if url == feeds.RPC_FEED:
@@ -614,10 +695,12 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
           linux=dict(download="https://github.com/" + feeds.RPC + "/releases/download/build-a/example.AppImage",
                      checksum=sha(IMAGE), size=len(IMAGE))))
       if "/commits/" in url:
-        return {"sha": "a" * 40}
-      return {"assets": [{"digest": "sha256:" + sha(OLD)}]}
+        return {"sha": "abcdef123" + "a" * 31}
+      return {"assets": [{"name": "rpcs3-v0.0.44-20000-abcdef12_linux64.AppImage",
+                          "digest": "sha256:" + sha(OLD)}]}
     self.feed.side_effect = response
     row = await self.check()
+    self.assertEqual(row["version"], "0.0.44-20000")
     result = await self.act("install", row)
     self.assertFalse(result["error"])
     self.assertEqual(exe.read_bytes(), IMAGE)
