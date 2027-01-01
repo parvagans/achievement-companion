@@ -1,3 +1,4 @@
+import { historySettings } from "./ac-history-settings";
 import { historyFlags } from "@core/ac-history-verification";
 import { saveTrackedUnlock } from "./ac-unlock-ledger";
 import { readDeckyStorageText, writeDeckyStorageTextPreservingExisting } from "./storage";
@@ -93,7 +94,8 @@ export function markMilestonesRead(viewer: string, rows: MilestoneState["recent"
 export function recordMilestone(viewer: string | undefined, event: MilestoneUnlock): Milestone | undefined {
   if (!viewer) return;
   const persist = (awards: Milestone[] = []) => { void saveTrackedUnlock(viewer, event, awards).catch(() => undefined); };
-  if (!milestoneEnabled() || historyFlags(event, Date.now()).length) { persist(); return; }
+  const show = milestoneEnabled();
+  if ((!show && !historySettings(viewer).enabled) || historyFlags(event, Date.now()).length) { persist(); return; }
   let state: MilestoneState;
   try { state = loadMilestoneHistory(viewer); }
   catch { persist(); return; }
@@ -102,6 +104,7 @@ export function recordMilestone(viewer: string | undefined, event: MilestoneUnlo
   persist(awards);
   if (state.tracked === previous || !saveMilestoneHistory(viewer, state, false)) return;
 
+  if (!show) { notify(); return; }
   if (awards.length) {
     const pending = new Set(unreadKeys(viewer));
     for (const row of state.recent) if (row.ordinal === state.tracked && row.at === event.at) pending.add(milestoneKey(row));

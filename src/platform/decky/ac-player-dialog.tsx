@@ -241,6 +241,9 @@ background:linear-gradient(110deg,#213c58,#213055);border-radius:8px;padding:9px
 .ac-trophies>:is(div,.ac-community-control) {display:flex;flex-direction:column;justify-content:center;align-items:center;
 min-width:0;gap:3px;padding:7px;background:linear-gradient(135deg,#3b3465,#1e4058);border-radius:7px;font-size:.92em}
 .ac-trophies b {color:#ffdc81}
+.ac-trophies .ac-pin-game,.ac-trophies strong {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  white-space:normal;overflow-wrap:anywhere;line-height:1.2;text-align:center;max-width:100%;overflow:hidden}
+.ac-trophies .ac-pin-platform {color:#b4dbff;font-weight:600;font-size:.81em}
 .ac-trophy-rate {font-size:.84em;font-weight:700;font-variant-numeric:tabular-nums;padding:2px 6px;border-radius:4px;background:#102537;color:#d4e5f4;white-space:nowrap}
 .ac-match [data-rarity=rare] {--ac-trophy-glow:#72ceff}
 .ac-match [data-rarity=very-rare] {--ac-trophy-glow:#cd9cff}

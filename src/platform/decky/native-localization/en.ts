@@ -348,7 +348,7 @@ export const english = {
   mileSynced: "Last sync",
   mileNone: "No dated milestones yet.",
   mileEnable: "Enable milestones",
-  mileEnableHelp: "Show milestones in Quick Access, Your Stuff and My Achievements. Turning this off pauses tracking and keeps your history.",
+  mileEnableHelp: "Show milestone cards and celebrations. Unlock history keeps tracking progress while enabled. Manage sync in AC Cloud.",
   mileProgress: "This week · {count} / 5",
   mileGoalMet: "Weekly goal reached",
   mileStreak: "Weekly streak",

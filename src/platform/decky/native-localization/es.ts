@@ -350,7 +350,7 @@ export const spanish = {
   mileSynced: "Última sincronización",
   mileNone: "Aún no hay hitos con fecha.",
   mileEnable: "Activar hitos",
-  mileEnableHelp: "Muestra hitos en el acceso rápido, Tu contenido y Mis logros. Al desactivarlo se pausa el registro y se conserva el historial.",
+  mileEnableHelp: "Muestra hitos y avisos. El historial activo sigue registrando tu progreso. Gestiona la sincronización en AC Cloud.",
   mileProgress: "Esta semana · {count} / 5",
   mileGoalMet: "Objetivo semanal cumplido",
   mileStreak: "Racha semanal",

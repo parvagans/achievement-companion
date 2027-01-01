@@ -2,7 +2,7 @@ import { Focusable, GamepadButton, type GamepadEvent } from "@decky/ui";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { sprintLabels } from "./ac-sprint-labels";
 import { WeekendSprintView } from "./ac-sprint-view";
-import { RacePanel } from "./ac-race";
+// import { RacePanel } from "./ac-race";
 import { goalLabel, useWeeklyChallenges, WeekSummary, weeklyStyles } from "./ac-cloud-weekly-view";
 import { subscribeCloudAccess, comparisonSyncEnabled } from "./ac-cloud-sync";
 import { communityLabels } from "./ac-community-labels";
@@ -33,7 +33,7 @@ function WeeklyChallenges({ viewer }: { viewer: string }) {
       <div className="ac-weekly-status"><WeekSummary week={week} past={past} /></div>
       <strong>{other} ›</strong>
     </Focusable>
-    {!past && <RacePanel viewer={viewer} key={viewer} />}
+    {/* !past && <RacePanel viewer={viewer} key={viewer} /> */}
     {week.goals.map(goal => <Focusable key={goal.kind} role="group" tabIndex={0} noFocusRing
       className="ac-community-goal" {...{ focusable: true }}>
       <span>{goalLabel(goal)}</span><b>{goal.progress} / {goal.target}</b>

@@ -350,7 +350,7 @@ export const polish = {
   mileSynced: "Ostatnia synchronizacja",
   mileNone: "Brak kamieni milowych z datą.",
   mileEnable: "Włącz kamienie milowe",
-  mileEnableHelp: "Pokaż kamienie milowe w szybkim dostępie oraz na kartach „Twoje rzeczy” i „Moje osiągnięcia”. Wyłączenie wstrzymuje śledzenie i zachowuje historię.",
+  mileEnableHelp: "Pokazuj karty i powiadomienia o kamieniach milowych. Włączona historia nadal zapisuje postępy. Synchronizację ustawisz w AC Cloud.",
   mileProgress: "W tym tygodniu · {count} / 5",
   mileGoalMet: "Cel tygodniowy osiągnięty",
   mileStreak: "Seria tygodniowa",

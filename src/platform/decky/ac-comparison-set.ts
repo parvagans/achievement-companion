@@ -16,6 +16,7 @@ export interface ComparisonProjection {
 }
 
 export type LocalComparisonSet = {
+  provider?: string | undefined;
   key: string;
   total: number;
   count: number;
@@ -66,7 +67,7 @@ export function comparisonSet(provider: string, title: string, mode: string, row
   const ordered = ids.map(id => byId.get(id)!);
   const bytes = new TextEncoder().encode(JSON.stringify(["ac-comparison-v1", provider, title, mode, ids]));
   return {
-    key: bytesToHex(sha256(bytes)), total: ordered.length, count: ordered.filter(row => row.bAchieved).length,
+    provider, key: bytesToHex(sha256(bytes)), total: ordered.length, count: ordered.filter(row => row.bAchieved).length,
     bits: ordered.map(row => row.bAchieved ? "1" : "0").join(""), rows: ordered,
   };
 }
