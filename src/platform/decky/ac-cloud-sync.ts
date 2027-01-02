@@ -28,6 +28,10 @@ type BackendResult = {
 
 const calls = new Map<string, Promise<unknown>>();
 let scheduleCloudUpload: ((viewer: string) => void) | undefined;
+
+export function scheduleAcMilestoneSync(viewer: string) {
+  scheduleCloudUpload?.(viewer);
+}
 const accessListeners = new Set<(viewer: string) => void>();
 export function subscribeCloudAccess(listener: (viewer: string) => void) {
   accessListeners.add(listener);

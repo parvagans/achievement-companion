@@ -1,4 +1,5 @@
 import { historySettings } from "./ac-history-settings";
+import { scheduleAcMilestoneSync } from "./ac-cloud-sync";
 import { historyFlags } from "@core/ac-history-verification";
 import { saveTrackedUnlock } from "./ac-unlock-ledger";
 import { readDeckyStorageText, writeDeckyStorageTextPreservingExisting } from "./storage";
@@ -102,7 +103,8 @@ export function recordMilestone(viewer: string | undefined, event: MilestoneUnlo
   const previous = state.tracked;
   const awards = applyMilestone(state, event);
   persist(awards);
-  if (state.tracked === previous || !saveMilestoneHistory(viewer, state, false)) return;
+  if ((state.tracked === previous && !awards.some(award => award.completed)) || !saveMilestoneHistory(viewer, state, false)) return;
+  if (event.provider === "psn" && awards.some(award => award.completed)) scheduleAcMilestoneSync(viewer);
 
   if (!show) { notify(); return; }
   if (awards.length) {

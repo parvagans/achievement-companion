@@ -386,13 +386,22 @@ def _valid_catalog_id(value: object, *, steam: bool = False) -> bool:
 
 
 def _valid_catalog_payload(payload: dict) -> bool:
-  if (payload.keys() != {"provider", "game", "group", "rows"} or payload["provider"] not in _CATALOG_PROVIDERS
+  required = {"provider", "game", "group", "rows"}
+  if (payload.keys() not in (required, required | {"completion"}) or payload["provider"] not in _CATALOG_PROVIDERS
       or not _valid_catalog_id(payload["game"]) or not _valid_catalog_id(payload["group"])):
     return False
   rows = payload["rows"]
   if not isinstance(rows, list) or not 1 <= len(rows) <= 8192:
     return False
   steam = payload["provider"] == "steam"
+  if "completion" in payload:
+    completion = payload["completion"]
+    if (steam or not isinstance(completion, dict) or completion.keys() not in ({"id", "at"}, {"id", "at", "platinum"})
+        or not _valid_catalog_id(completion["id"]) or type(completion["at"]) is not int
+        or ("platinum" in completion and (completion["platinum"] is not True
+            or payload["provider"] not in ("psn", "rpcs3", "shadps4")))
+        or not 1 <= completion["at"] <= _MAX_SAFE_INTEGER):
+      return False
   previous = ""
   for row in rows:
     if (not isinstance(row, dict) or row.keys() - {"id", "points", "grade", "hidden", "requirement", "psnDisplay", "display"}

@@ -139,18 +139,39 @@ export function saveTrackedUnlock(viewer: string, event: MilestoneUnlock, awards
             }
           };
         }
-        if (at >= owned.at && validRate && rate !== owned.latestRate) {
+        const repairCompletion = provider === "psn" && !!event.completed && owned.at === at;
+        const rateChanged = at >= owned.at && validRate && rate !== owned.latestRate;
+        if (rateChanged) {
           put("rarity_history", crypto.randomUUID(), { ...snapshot, eventId: owned.eventId, achievement });
           put("unlocks", key, { ...owned, latestRate: rate });
-          if (owned.latestRate === undefined) {
-            const row = rows.get([viewer, provider, owned.appId, owned.eventId]);
-            row.onsuccess = () => {
-              if (!row.result) return;
-              const updated = { ...row.result, rate, rateObserved: observed };
-              rows.put(updated);
-              recordHistoryRow(tx, "unlocks", updated, updated.origin === "imported");
-            };
-          }
+        }
+        const addRate = rateChanged && owned.latestRate === undefined;
+        if (repairCompletion || addRate) {
+          const row = rows.get([viewer, provider, owned.appId, owned.eventId]);
+          row.onsuccess = () => {
+            if (!row.result) return;
+            const addCompletion = repairCompletion && !row.result.completed;
+            if (!addCompletion && !addRate) return;
+            const updated = { ...row.result, ...(addRate && { rate, rateObserved: observed }),
+              ...(addCompletion && { completed: true }) };
+            rows.put(updated);
+            recordHistoryRow(tx, "unlocks", updated, updated.origin === "imported");
+            if (addCompletion) {
+              const prior = store.get([viewer, "unlock_events", owned.eventId]);
+              prior.onsuccess = () => {
+                if (!prior.result) return;
+                const current = store.get([viewer, "game_progress", progress]);
+                current.onsuccess = () => {
+                  const last = current.result?.data;
+                  const total = h?.total ?? prior.result?.data.total;
+                  put("completions", owned.eventId, { eventId: owned.eventId, at,
+                    revision: prior.result?.data.revision, progress, total, earned: total,
+                    firstObservedUnlock: last?.first ?? at });
+                  if (last?.eventId === owned.eventId) put("game_progress", progress, { ...last, completed: true });
+                };
+              };
+            }
+          };
         }
         return;
       }
