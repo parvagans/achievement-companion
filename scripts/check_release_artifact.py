@@ -55,6 +55,7 @@ EXPECTED_RELEASE_ARCHIVE_NAMES = {
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/ac-add-disc.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/ac-rom-systems.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/ac-emulator-inventory.py",
+  f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/ac-appimage-metadata.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/ac-emulator-releases.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/ac-emulator-install.py",
   f"{PLUGIN_ARCHIVE_ROOT}/py_modules/backend/ac-emulator-updates.py",

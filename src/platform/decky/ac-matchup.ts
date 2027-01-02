@@ -8,6 +8,7 @@ import { readPersonalProgress } from "./ac-unlock-ledger";
 import { cloudHistoryHash, openLedger } from "./ac-history-db";
 import type { HistoryRow } from "./ac-cloud-evidence";
 import type { LocalComparisonSet } from "./ac-comparison-set";
+import type { SprintUnlock } from "./ac-sprint-awards";
 
 export type GameScore = [key: string, total: number, mine: number, theirs: number];
 export type Trophy = [key: string, total: number, award: number, slot: number];
@@ -39,7 +40,7 @@ export function preferCompleteSharedGames(games: GameScore[], titles: Readonly<R
 export type MatchupCursor = [updatedAt:number,key:string,total:number];
 export type Matchup = {
   self: boolean; myXp: number; myGoals: number; xp: number; goals: number;
-  games: GameScore[]; pins: Trophy[]; next?: MatchupCursor;
+  games: GameScore[]; pins: Trophy[]; pinAwards?: (SprintUnlock & {slot: number})[]; next?: MatchupCursor;
 };
 
 type Command = { action: "matchup"; id?: string; after?:MatchupCursor } | { action:"missingSets"; id:string; keys:string[] } | { action: "pin"; key: string; total: number; slot: number; award: number };

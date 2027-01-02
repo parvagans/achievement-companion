@@ -1,4 +1,5 @@
-import { SprintCase } from "./ac-sprint-view";
+import { SprintCase, openPinnedAward } from "./ac-sprint-view";
+import { resolveSprintAwards, type SprintAward, type SprintUnlock } from "./ac-sprint-awards";
 import { MilestoneSymbol } from "./ac-milestone-symbol";
 import { Focusable } from "@decky/ui";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -80,6 +81,7 @@ export function PlayerShowcase({viewer,id,name,level,friend,following,back}: Pro
   const [slot,setSlot] = useState<number>();
   const [trophies, setTrophies] = useState<HistoryTrophy[]>();
   const [historyRates, setHistoryRates] = useState<Record<string, number>>({});
+  const [pinDetails, setPinDetails] = useState<{profile:Matchup; awards:Readonly<Record<number,SprintAward>>}>();
   const [library, setLibrary] = useState(false);
   const [selected, setSelected] = useState<{name: string; set: LocalComparisonSet}>();
   const [libraryIssue, setLibraryIssue] = useState("");
@@ -120,6 +122,30 @@ export function PlayerShowcase({viewer,id,name,level,friend,following,back}: Pro
       .catch(() => { if (active) setError(true); });
     return () => { active = false; };
   },[viewer,id,revision,following]);
+  useEffect(() => {
+    if (!data?.pins.length) return;
+    const pins = data.pins.filter(pin => pin[2] === -3).flatMap(([hash,,,slot]) => {
+      const reference = data.pinAwards?.find(award => award.slot === slot);
+      const recorded = !id && trophies?.find(row => row.key === hash);
+      const provider = reference?.provider || (recorded && recorded.provider);
+      if (!provider) return [];
+      const item: SprintUnlock = { ...reference, provider, ...(!id && {hash}) };
+      return [{slot,item}];
+    });
+    if (!pins.length) return;
+    let active = true;
+    const update = (slot:number, award:SprintAward) => {
+      if (active) setPinDetails(previous => ({
+        profile:data,awards:{ ...(previous?.profile===data && previous.awards),[slot]:award },
+      }));
+    };
+    void resolveSprintAwards(viewer,pins.map(pin=>pin.item),!id,()=>active,(index,award)=>{
+      update(pins[index]!.slot,award);
+    }).catch(() => {
+      for (const {slot,item} of pins) update(slot,item.display ?? {});
+    });
+    return () => {active=false;};
+  },[viewer,id,data,trophies]);
   useEffect(() => {
     if (id || trophies || (slot === undefined && !data?.pins.some(pin => pin[2] === -3))) return;
     let active = true;
@@ -432,26 +458,41 @@ export function PlayerShowcase({viewer,id,name,level,friend,following,back}: Pro
           const setRows = pin && localRows(viewer,pin[0]);
           const item = pin && setRows?.[pin[2]];
           const recorded = pin?.[2] === -3 ? trophies?.find(row => row.key === pin[0]) : undefined;
-          const rate = recorded ? historyRate(recorded) : trophyRate(item?.rate);
-          const provider = recorded?.provider ?? setRows?.[0]?.provider;
-          const game = pin && (recorded?.game || names[pin[0]]);
+          const reference = pin && data.pinAwards?.find(award=>award.slot===i);
+          const details = pinDetails?.profile===data ? pinDetails.awards[i] : undefined;
+          const rate = details?.rate ?? (recorded ? historyRate(recorded) : trophyRate(item?.rate));
+          const provider = reference?.provider ?? recorded?.provider ?? setRows?.[0]?.provider;
+          const game = pin && (details?.game || recorded?.game || names[pin[0]]);
           const platform = provider && platformLabels[provider];
           const milestone = pin?.[2]===-1 ? "completed" : rate !== undefined && rate<1 ? "ultra"
-            : rate !== undefined && rate<10 ? "rare" : undefined;
+            : rate !== undefined && rate<10 ? "rare" : details?.completed ? "completed" : details?.first ? "first" : undefined;
+          const icon = details?.icon || item?.icon;
+          const awardName = details?.name || recorded?.name || item?.name;
+          const title = pin?.[2]===-1 ? l.completion : awardName || l.achievement;
+          const edit = () => {restore.current="slot"+i;setSearch("");setSlot(i);setLimit(40);};
+          const openPin = () => {
+            const launcher = root.current?.querySelector<HTMLElement>('[data-item="slot'+i+'"]') ?? null;
+            const unlock: SprintUnlock | undefined = provider ? {
+              ...reference,provider,...(recorded?.at && {at:recorded.at}),
+            } : undefined;
+            openPinnedAward(title,{...details,game,name:awardName,icon,rate,
+              description:details?.description || item?.description,completed:pin?.[2]===-1 || details?.completed},
+              unlock,launcher,id?undefined:{label:l.pin,run:edit});
+          };
           const content = pin ? <>
             <span className="ac-pin-emblem">
-              {item?.icon ? <img src={item.icon} width={34} height={34} alt="" /> : !milestone && <b>★</b>}
-              {milestone && <span title={t(milestone==="completed"?"mileFinishLabel":milestone==="ultra"?"mileUltra":"mileRare")}>
-                <MilestoneSymbol kind={milestone} size={item?.icon?17:28}/>
+              {icon ? <img src={icon} width={34} height={34} alt="" /> : !milestone && <b>★</b>}
+              {milestone && <span title={t(milestone==="completed"?"mileFinishLabel":milestone==="ultra"?"mileUltra":milestone==="first"?"mileFirst":"mileRare")}>
+                <MilestoneSymbol kind={milestone} size={icon?17:28}/>
               </span>}
             </span>
-            <strong>{pin[2]===-1 ? l.completion : recorded?.name || item?.name || (pin[2]<0 ? l.achievement : l.achievement+" #"+(pin[2]+1))}</strong>
+            <strong>{reference && !details && !awardName ? labels.loading : title}</strong>
             {game && <small className="ac-pin-game" title={game}>{game}</small>}
             {platform && <small className="ac-pin-platform">{platform}</small>}
             <TrophyRate rate={rate} locale={locale}/>
           </> : <>＋ {l.pin}</>;
-          return !id ? <CommunityButton key={i} data-rarity={trophyTier(rate)} data-item={"slot"+i} onSelect={()=>{restore.current="slot"+i;setSearch("");setSlot(i);setLimit(40);}}>{content}</CommunityButton>
-            : pin ? <div key={i} data-rarity={trophyTier(rate)}>{content}</div> : null;
+          return pin || !id ? <CommunityButton key={i} data-rarity={trophyTier(rate)} data-item={"slot"+i}
+            disabled={!!reference && !details && !awardName} onSelect={pin?openPin:edit}>{content}</CommunityButton> : null;
         })}
       </Focusable>
       <SprintCase viewer={viewer} id={id}/>

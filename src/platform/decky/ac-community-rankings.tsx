@@ -1,3 +1,4 @@
+import { acDisplayName } from "./ac-player-name";
 import { openPlayer } from "./ac-player-dialog";
 import { Rivals } from "./ac-community-rivals";
 import { AcLevel } from "./ac-level";
@@ -96,7 +97,7 @@ export function CommunityRankings({ viewer }: { viewer: string }) {
                 <span className="ac-community-ranking-position" data-rank={entry.rank}>
                   #{entry.rank}
                 </span>
-                <strong>{entry.name}</strong><AcLevel level={entry.level} />
+                <strong>{acDisplayName(entry)}</strong><AcLevel level={entry.level} />
                 {entry.self && <small className="ac-community-ranking-you">{t("acBoardYou")}</small>}
                 <span className="ac-community-player-badge ac-community-ranking-stats">
                   <b className="ac-board-points">{t("acBoardXp", { xp: entry.xp ?? entry.weeklyXp })}</b>

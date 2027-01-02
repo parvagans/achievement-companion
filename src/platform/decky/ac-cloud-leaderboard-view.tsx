@@ -1,3 +1,4 @@
+import { acDisplayName } from "./ac-player-name";
 import { openPlayer } from "./ac-player-dialog";
 import { communityLabels } from "./ac-community-labels";
 import { CommunityScopes, communityPlayerStyles, onCommunityScopeTrigger } from "./ac-community-player-controls";
@@ -129,7 +130,7 @@ export function useStandings(viewer: string, visible: boolean) {
 function Standing({ entry }: { entry: LeaderboardEntry }) {
   return <div className="ac-board-standing" data-self={entry.self}>
     <span className="ac-board-rank" data-rank={entry.rank}>#{entry.rank}</span>
-    <strong>{entry.name}{entry.self && <small>{t("acBoardYou")}</small>}</strong>
+    <strong>{acDisplayName(entry)}{entry.self && <small>{t("acBoardYou")}</small>}</strong>
     <span className="ac-board-entry-stats">
       <AcLevel level={entry.level} />
       <b className="ac-board-points">{t("acBoardXp", { xp: entry.xp ?? entry.weeklyXp })}</b>
@@ -198,7 +199,7 @@ export function AcCloudLeaderboardView({ viewer, theme, onBack }: Props) {
     if (offset > pageSize) rows.push({ action: "top", icon: "chevron-up", label: t("acBoardTop") });
     if (offset) rows.push({ action: "previous", icon: "chevron-up", label: t("acBoardPrevious") });
     board.entries.forEach((entry, index) => rows.push({
-      action: `place-${offset + index + 1}`, label: entry.name, content: <Standing entry={entry} />,
+      action: `place-${offset + index + 1}`, label: acDisplayName(entry), content: <Standing entry={entry} />,
     }));
     if (offset + pageSize < board.total) rows.push({ action: "more", icon: "chevron-down", label: t("acBoardMore") });
     const solo = scope === "friends" && board.position > 0 && board.total === 1;

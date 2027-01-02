@@ -9,10 +9,12 @@ import shlex
 import stat
 import subprocess
 from dataclasses import dataclass, field, replace
+from importlib import import_module
 from pathlib import Path
 
 from .steam_shortcuts import iter_steam_account_shortcut_rows, iter_steam_shortcuts_files
 
+appimage_metadata = import_module(".ac-appimage-metadata", __package__).appimage_metadata
 
 # Display name, launcher basenames, known package IDs, native file basenames/prefixes.
 CATALOG = (
@@ -107,7 +109,7 @@ class Install:
     return token(self.key, self.identity, self.version, self.channel, self.blocked, self.manual, sorted(self.games))
 
 
-def shortcuts(home):
+def shortcuts(home, *, titles=None):
   rows = []
   accounts = {int(p.parents[1].name) for p in iter_steam_shortcuts_files(home=home)
               if re.fullmatch(r"[0-9]{1,10}", p.parents[1].name)}
@@ -121,6 +123,8 @@ def shortcuts(home):
       if args and args[0] in ("/bin/bash", "/usr/bin/bash", "/bin/sh"):
         args = args[1:]
       if args:
+        if titles is not None and Path(args[0]).is_absolute():
+          titles.setdefault(Path(args[0]), set()).add(values.get("appname", "").strip())
         rows.append((token(account, values.get("appid", index)), args, Path(values.get("startdir", "").strip('"'))))
   return rows
 
@@ -349,14 +353,14 @@ class ManualFolderError(ValueError):
 
 
 def shad_qt_appimage(filename):
-  return filename.casefold() in {"shadps4-qt.appimage", "shadps4qtlauncher-qt.appimage"}
+  return bool(re.match(r"shadps4(?:[-_. ]?qt[-_. ]?launcher|[-_. ]qt)(?:$|[-_. ])", Path(filename).stem, re.I))
 
 
 def appimage_emulator(filename):
   if shad_qt_appimage(filename):
     return "shadPS4"
   stem = Path(filename).stem
-  if stem.casefold() == "ns2":
+  if re.match(r"ns2(?:$|[-_. ])", stem, re.I):
     return "Lichii"
   for name, aliases, _, prefixes in CATALOG:
     terms = set((aliases + " " + prefixes).split())
@@ -365,7 +369,33 @@ def appimage_emulator(filename):
   return ""
 
 
-def _appimage_header(path):
+def _embedded_identity(update, desktops):
+  # Update metadata can identify a project, never a download URL or an
+  # installed version. Release checks still use AC's own trusted feeds.
+  hints = set()
+  for desktop in desktops:
+    for name, _, ids, _ in CATALOG:
+      if desktop.casefold() in ids.casefold().split():
+        hints.add((name, False))
+    stem = desktop.rsplit(".", 1)[-1] if desktop.startswith(("org.", "net.", "io.", "com.", "app.")) else desktop
+    if emulator := appimage_emulator(stem + ".AppImage"):
+      hints.add((emulator, shad_qt_appimage(stem + ".AppImage")))
+  repository = re.match(r"gh-releases-zsync\|([\w.-]+)\|([\w.-]+)\|", update, re.I)
+  source = "/".join(repository.groups()) if repository else ""
+  if not source:
+    github = re.match(r"zsync\|https://github\.com/([\w.-]+/[\w.-]+)/releases/", update, re.I)
+    source = github[1] if github else ""
+  if source:
+    for name, (repo, _) in APPIMAGES.items():
+      if repo.casefold() == source.casefold():
+        hints.add((name, False))
+  names = {name for name, _ in hints}
+  if len(names) > 1:
+    return None, False
+  return next(iter(names), ""), any(qt for _, qt in hints)
+
+
+def _appimage_header(path, verified=None):
   # O_NONBLOCK avoids waiting on a pipe swapped in after the directory scan.
   flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
   with os.fdopen(os.open(path, flags), "rb") as stream:
@@ -373,9 +403,23 @@ def _appimage_header(path):
     if not stat.S_ISREG(info.st_mode):
       return None
     header = stream.read(20)
-  if len(header) != 20 or header[:4] != b"\x7fELF" or header[8:11] not in (b"AI\x01", b"AI\x02"):
-    return None
-  return info, header
+    if len(header) != 20 or header[:4] != b"\x7fELF" or header[8:11] not in (b"AI\x01", b"AI\x02"):
+      return None
+    name, qt = _embedded_identity(*appimage_metadata(stream))
+    # A renamed AC install can lack both update info and a desktop entry.
+    # Only hash files whose size matches a previously verified download.
+    if name == "" and verified and info.st_size in verified:
+      stream.seek(0)
+      digest = hashlib.sha256()
+      remaining = info.st_size
+      while remaining:
+        block = stream.read(min(remaining, 1024 * 1024))
+        if not block:
+          return None
+        digest.update(block)
+        remaining -= len(block)
+      name = verified[info.st_size].get(digest.hexdigest(), "")
+  return info, header, name, qt
 
 
 def _manual_folder(home, value):
@@ -395,14 +439,14 @@ def _manual_folder(home, value):
 
 
 def _private_appimage(image, owner, parent):
-  info, header = image
+  info, header = image[:2]
   return (info.st_uid == parent.st_uid == owner and info.st_nlink == 1
           and not ((info.st_mode | parent.st_mode) & 0o022) and 0 < info.st_size <= MANUAL_UPDATE_BYTES
           and header[:6] == b"\x7fELF\x02\x01" and header[8:11] == b"AI\x02" and header[18:20] == b"\x3e\x00")
 
 
 def _manual_image(path, image, owner, parent, games):
-  emulator = appimage_emulator(path.name)
+  emulator = image[2]
   kind = "rpcs3" if emulator == "RPCS3" else "appimage" if emulator in APPIMAGES else "local"
   eligible = kind != "local" and _private_appimage(image, owner, parent)
   # A directly linked AppImage can be updated after explicit review of the
@@ -412,10 +456,19 @@ def _manual_image(path, image, owner, parent, games):
                  scope="manual", manual=True, blocked="" if eligible else "unsupported")
 
 
-def manual_appimages(home, value, automatic):
+def manual_appimages(home, value, automatic, *, backups=None):
   """Inspect one user-selected folder and two levels below it without running software."""
   folder = _manual_folder(home, value)
   owner = home.stat().st_uid
+  verified = {}
+  for record in (backups or {}).values():
+    if not isinstance(record, dict):
+      continue
+    name, size, build = record.get("emulator"), record.get("bytes"), record.get("build")
+    if (isinstance(name, str) and (name in APPIMAGES or name == "RPCS3")
+        and type(size) is int and 0 < size <= MANUAL_UPDATE_BYTES
+        and isinstance(build, str) and COMMIT.fullmatch(build)):
+      verified.setdefault(size, {})[build] = name
   seen = {}
   for entry in automatic.values():
     try:
@@ -427,7 +480,8 @@ def manual_appimages(home, value, automatic):
   candidates = []
   matched = set()
   linked = {}
-  for game, args, cwd in shortcuts(home):
+  titles = {}
+  for game, args, cwd in shortcuts(home, titles=titles):
     linked.setdefault(Path(args[0]), []).append((game, args, cwd))
   pending = [(folder, 0)]
   count = 0
@@ -447,11 +501,12 @@ def manual_appimages(home, value, automatic):
           path = Path(entry.path)
           if depth < MANUAL_SCAN_DEPTH and entry.is_dir(follow_symlinks=False):
             pending.append((path, depth + 1))
-          elif entry.name.lower().endswith(".appimage") and entry.is_file(follow_symlinks=False):
+          elif (entry.is_file(follow_symlinks=False)
+                and (entry.name.lower().endswith(".appimage") or not path.suffix)):
             try:
-              if not (image := _appimage_header(path)):
+              if not (image := _appimage_header(path, verified)):
                 continue
-              info, _ = image
+              info, header, emulator, qt = image
               current = path.lstat()
               fingerprint = (info.st_dev, info.st_ino)
               if fingerprint != (current.st_dev, current.st_ino) or not stat.S_ISREG(current.st_mode):
@@ -462,9 +517,21 @@ def manual_appimages(home, value, automatic):
               if len(matched) > MANUAL_IMAGE_LIMIT:
                 raise ManualFolderError("manualTooLarge")
               links = linked.get(path, [])
+              # Conflicting metadata leaves the file read-only, even if its
+              # filename suggests a supported emulator.
+              if emulator == "":
+                named = {title for title in titles.get(path, ()) if title}
+                if len(named) == 1:
+                  emulator, _ = _embedded_identity("", named)
+                if not emulator:
+                  emulator = appimage_emulator(path.name)
+              # Some Qt packages only ship the generic shadPS4 desktop ID.
+              # A shortcut title alone cannot select a managed Qt profile.
+              if emulator == "shadPS4" and shad_qt_appimage(path.name):
+                qt = True
               detected = seen.get(fingerprint)
               portable_qt = path.parent / "launcher"
-              if (detected is None and shad_qt_appimage(path.name) and _private_appimage(image, owner, folder_info)
+              if (detected is None and qt and _private_appimage(image, owner, folder_info)
                   and not os.path.lexists(portable_qt)):
                 try:
                   targets = shad(home, path, links)
@@ -473,7 +540,7 @@ def manual_appimages(home, value, automatic):
                 else:
                   candidates.extend(replace(item, manual=True) for item in targets if item.key not in automatic)
                   continue
-              entry = _manual_image(path, image, owner, folder_info, {game for game, _, _ in links})
+              entry = _manual_image(path, (info, header, emulator), owner, folder_info, {game for game, _, _ in links})
               if detected is None:
                 candidates.append(entry)
               elif not entry.blocked and detected.path == path:

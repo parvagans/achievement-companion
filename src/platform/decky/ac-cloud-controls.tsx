@@ -1,3 +1,4 @@
+import { acDisplayName } from "./ac-player-name";
 import { useState } from "react";
 import type { AchievementCompanionTheme } from "@core/settings";
 import { AcCloudAccountView, AcCloudPrivacyNotice } from "./ac-cloud-account-view";
@@ -78,7 +79,7 @@ function CloudOverview({ viewer, theme, onBack, onNavigate, restore, previous, o
         rows.push({ action: "profile", icon: "refresh-cw", label: t("acProfileRetry"), hint: t("acProfileError") });
       } else if (state.enabled && player) {
         rows.push({ action: "profile", icon: "user-round", label: t("acProfileTitle"), level: player.level,
-          hint: player.name ?? (player.prompted ? t("acProfileChoose") : t("acProfileOptional")) });
+          hint: acDisplayName(player) });
         rows.push({ action: "players", icon: "search", label: t("acPlayersTitle") });
       } else if (state.enabled && profile === undefined) {
         rows.push({ action: "profile", icon: "user-round", label: t("acProfileTitle"), hint: t("qamChecking"), disabled: true });

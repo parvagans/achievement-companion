@@ -175,7 +175,9 @@ def install(item, offer, guard, progress, remember):
   needed = offer["size"] + (feeds.MAX_PACKAGE if item.kind == "shad" else item.path.stat().st_size)
   if shutil.disk_usage(parent).free < needed + 64 * 1024**2:
     raise Unavailable("space")
-  with tempfile.TemporaryDirectory(dir=parent, prefix="ac-download-") as work:
+  # A guard rescans this folder before replacing the target. An extensionless
+  # staged AppImage must never appear as a second installed emulator.
+  with tempfile.TemporaryDirectory(dir=parent, prefix=".ac-download-") as work:
     package = Path(work) / "ac-package"
     progress(0)
     download(offer, package, progress)

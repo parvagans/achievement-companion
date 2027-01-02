@@ -2,9 +2,23 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { panel } from "./helpers/ac-cloud-qam";
 import { loadLocalComponent } from "./helpers/render-decky-component";
+import { acDisplayName } from "../src/platform/decky/ac-player-name";
 
 const profile = { id: "AC-0123456789ABCDEF1234", name: null, prompted: false, revision: 0 };
 const wait = () => new Promise(resolve => setImmediate(resolve));
+
+test("unnamed players share a stable display name across rankings, events and player lists", () => {
+  const { id } = profile;
+  const generated = acDisplayName(profile);
+  assert.match(generated, /^[A-Z][a-z]+ [A-Z][a-z]+ [A-Z][a-z]+$/);
+  assert.ok(generated.length <= 20);
+  assert.equal(acDisplayName({ id, name: id }), generated);
+  assert.equal(acDisplayName({ id, name: "AC-" + id.slice(-6) }), generated);
+  assert.equal(acDisplayName({ id: id.toLowerCase(), name: null }), generated);
+  assert.notEqual(acDisplayName({ id: "AC-FFFFFFFFFFFFFF" + id.slice(-6), name: null }), generated);
+  assert.equal(acDisplayName({ id, name: "d_" }), "d_");
+  assert.equal(acDisplayName({ id: "", name: "You" }), "You");
+});
 
 test("Players requires a synced profile and restores focus on Back", () => {
   for (const guest of [panel("disconnected", { profile }), panel("connected"), panel("connected", { profile, enabled: false })]) {
@@ -23,10 +37,13 @@ test("Players requires a synced profile and restores focus on Back", () => {
 
 test("AC profile offers an optional Steam display name without sending it before Save", async () => {
   const view = panel("connected", { profile, steamName: "SteamFan3" });
+  const alias = acDisplayName(profile);
+  assert.ok(view.render().includes(alias));
   assert.doesNotMatch(view.render(), /SteamFan3/);
   assert.ok(view.button("profile").preferredFocus);
   view.button("profile").onActivate();
   assert.match(view.render(), /AC-0123456789ABCDEF1234/);
+  assert.ok(view.render().includes(alias));
   assert.equal(view.input().value, "");
   view.button("steam").onActivate();
   view.render();
@@ -35,6 +52,7 @@ test("AC profile offers an optional Steam display name without sending it before
   view.button("save").onActivate();
   await wait();
   assert.match(view.render(), /SteamFan3/);
+  assert.ok(!view.render().includes(alias));
   assert.deepEqual(view.calls, ["rename"]);
   assert.equal(view.button("later"), undefined);
   view.back();

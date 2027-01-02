@@ -1,3 +1,4 @@
+import { acDisplayName } from "./ac-player-name";
 import { AcPlayerStatsStrip } from "./ac-player-stats-strip";
 import { AcLevel } from "./ac-level";
 import { errors, publish, rememberRaceGame } from "./ac-comparison-sync";
@@ -89,14 +90,14 @@ function FindPlayer({ viewer, owner, valid, select }: Pick<Props, "viewer" | "ow
     try {
       if (!await comparisonSyncEnabled(viewer)) { if (live()) setMessage("acCmpDisabled"); return; }
       if (!live()) return;
-      if (match && match.relation !== "none") return select({ id: match.id, level: match.level, name: match.name ?? match.id });
+      if (match && match.relation !== "none") return select({ id: match.id, level: match.level, name: acDisplayName(match) });
       const response = await requestPlayers(viewer, match
         ? { action: "favorite", id: match.id } : { action: "find", query: value, stats: true });
       if (!live()) return;
       if (response.reason === "limited") return setMessage("acPlayersLimited");
       if (response.reason === "full") return setMessage("acPlayersFull");
       if (match) {
-        if (response.updated) return select({ id: match.id, level: match.level, name: match.name ?? match.id });
+        if (response.updated) return select({ id: match.id, level: match.level, name: acDisplayName(match) });
         setMatch(undefined);
         return setMessage("acCmpUnavailable");
       }
@@ -118,7 +119,7 @@ function FindPlayer({ viewer, owner, valid, select }: Pick<Props, "viewer" | "ow
           }} />
       </div>
       {match && <div className="ac-match-card">
-        <strong>{match.name ?? match.id}</strong><AcLevel level={match.level} />
+        <strong>{acDisplayName(match)}</strong><AcLevel level={match.level} />
         <AcPlayerStatsStrip stats={match.stats} />
       </div>}
       {message && <div role="status">{t(message)}</div>}
@@ -181,7 +182,7 @@ export function AcComparisonView(props: Props) {
           setProblem(undefined);
           setPlayers(directory.players.flatMap(p =>
             !p.muted && (p.relation === "favorite" || p.relation === "friend")
-              ? [{ id: p.id, name: p.name ?? p.id, level: p.level, relation: p.relation }] : []
+              ? [{ id: p.id, name: acDisplayName(p), level: p.level, relation: p.relation }] : []
           ).sort((a,b) => a.relation === b.relation ? a.name.localeCompare(b.name) : a.relation === "favorite" ? -1 : 1));
           return;
         }

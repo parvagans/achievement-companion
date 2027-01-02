@@ -1,3 +1,4 @@
+import { acDisplayName } from "./ac-player-name";
 import { openPlayer } from "./ac-player-dialog";
 import { usePublicPlayerStats } from "./ac-profile-stats";
 import { AcPlayerStatsStrip } from "./ac-player-stats-strip";
@@ -60,7 +61,7 @@ export function AcCloudPlayersView({ viewer, theme, profile, onBack }: Props) {
   function showProfile(peer:CloudPlayer, from:"ac-cloud-players"|"ac-cloud-find") {
     const manage = () => setRoute({page:"ac-cloud-player",player:peer,from});
     if (peer.relation === "blocked" || peer.muted) return manage();
-    openPlayer(viewer,{id:peer.id,name:peer.name ?? peer.id, manage},
+    openPlayer(viewer,{id:peer.id,name:acDisplayName(peer), manage},
       globalThis.document?.activeElement as HTMLElement, () => { needsRead.current=true; setDirectory(undefined); });
   }
 
@@ -166,7 +167,7 @@ export function AcCloudPlayersView({ viewer, theme, profile, onBack }: Props) {
 
   function playerRows(list: CloudPlayer[], group: NativeSteamMessage) {
     rows.push(...list.map((item, index): AcCloudRow<Action> => ({
-      action: `player-${item.id}`, label: item.name ?? item.id, level: item.level,
+      action: `player-${item.id}`, label: acDisplayName(item), level: item.level,
       icon: "user-round",
       ...(index === 0 && { group: t(group) }),
     })));
@@ -200,7 +201,7 @@ export function AcCloudPlayersView({ viewer, theme, profile, onBack }: Props) {
       break;
     case "ac-cloud-player":
       if (!player) break;
-      title = player.name ?? player.id;
+      title = acDisplayName(player);
       if (player.relation === "blocked") {
         rows.push({ action: "unblock", label: t("acPlayersUnblock") });
         break;

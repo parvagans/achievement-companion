@@ -71,6 +71,7 @@ REQUIRED_RELATIVE_PATHS: tuple[Path, ...] = (
   Path("py_modules/backend/ac-add-disc.py"),
   Path("py_modules/backend/ac-rom-systems.py"),
   Path("py_modules/backend/ac-emulator-inventory.py"),
+  Path("py_modules/backend/ac-appimage-metadata.py"),
   Path("py_modules/backend/ac-emulator-releases.py"),
   Path("py_modules/backend/ac-emulator-install.py"),
   Path("py_modules/backend/ac-emulator-updates.py"),

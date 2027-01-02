@@ -1,5 +1,6 @@
 import { createElement, Fragment, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { acDisplayName } from "../src/platform/decky/ac-player-name";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { components } from "./helpers/decky-component-declarations";
@@ -180,6 +181,7 @@ test("Community rankings keep scope controls, weekly XP, levels and an on-demand
     createElement, t: text,
   });
   const { CommunityRankings } = await components("ac-community-rankings.tsx", ["CommunityRankings", "rankingStyles"], {
+    acDisplayName,
     createElement, Fragment, communityLabels, readNativeSteamLocale: () => "en", t: text,
     useState: (initial: unknown) => initial === false
       ? [showScoring, (update: (value: boolean) => boolean) => { showScoring = update(showScoring); }]
