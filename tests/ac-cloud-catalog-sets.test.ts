@@ -29,7 +29,8 @@ test("console catalogs use the same release and achievement IDs as history", () 
       ...(provider === "rpcs3" || provider === "shadps4" ? { trophyGrade: "platinum" } : {}),
     });
     const locked = nativeRow(native[1], false);
-    assert.deepEqual(cloudNativeCatalog(provider, game, model(earned, locked)), [{ provider, game, group: "base", rows: [
+    assert.deepEqual(cloudNativeCatalog(provider, game, model(earned, locked)), [{ provider, game, group: "base",
+      ...(provider === "rpcs3" || provider === "shadps4" ? {completion:{id:ids[0],at:1234000,platinum:true}} : {}), rows: [
       { id: ids[0], hidden: true, display, ...(provider === "xbox-network" ? { points: 0 } : {}), ...(provider === "xenia" ? { points: 20 } : {}),
         ...(provider === "rpcs3" || provider === "shadps4" ? { grade: "platinum" } : {}) },
       { id: ids[1], hidden: false },
@@ -45,7 +46,8 @@ test("PSN collection sets use their own NPWR release and preserve locked trophy 
   const secondary = nativeRow("psn:trophy2:NPWR00002_00:0", false, { trophyGrade: "gold", bHidden: true, flMaxProgress: 20 });
   const next = nativeRow("psn:trophy2:NPWR00002_00:1", false, { trophyGrade: "silver", flMaxProgress: 2.5 });
   assert.deepEqual(cloudNativeCatalog("psn", "NPWR00001_00", model(primary, secondary, next)), [
-    { provider: "psn", game: "NPWR00001_00", group: "base", rows: [{ id: "psn:0", grade: "platinum", hidden: false, psnDisplay: { name: "Private label", description: "Private description" } }] },
+    { provider: "psn", game: "NPWR00001_00", group: "base", completion: {id:"psn:0",at:1234000,platinum:true},
+      rows: [{ id: "psn:0", grade: "platinum", hidden: false, psnDisplay: { name: "Private label", description: "Private description" } }] },
     { provider: "psn", game: "NPWR00002_00", group: "base", rows: [{ id: "psn:0", grade: "gold", hidden: true, requirement: 20 },
       { id: "psn:1", grade: "silver", hidden: false, psnDisplay: { name: "Private label", description: "Private description" } }] },
   ]);

@@ -142,8 +142,10 @@ test("PSN history follows the trophy set when the primary set changes and leaves
   });
   const row = (strID: string) => ({ strID, rtUnlocked: start / 1000, bAchieved: true, strName: "Trophy", strImage: "" }) as NativeSteamAchievement;
   const observe = (release: string, extra: string) => source.observe(9, "psn", {
-    nAchieved: 2, nTotal: 2, vecHighlight: [row("psn:0"), row("psn:trophy2:" + extra + ":0")],
-    vecAchievedHidden: [], vecUnachieved: [],
+    nAchieved: 2, nTotal: 4, vecHighlight: [row("psn:0"), row("psn:trophy2:" + extra + ":0")],
+    vecAchievedHidden: [], vecUnachieved: [
+      { ...row("psn:1"), bAchieved:false }, { ...row("psn:trophy2:" + extra + ":1"), bAchieved:false },
+    ],
   }, true, { account: "player", release, origin: "live", verifiedBy: "psn" });
   source.running(9, true);
   observe("NPWR00020_00", "NPWR00021_00");
@@ -152,6 +154,31 @@ test("PSN history follows the trophy set when the primary set changes and leaves
     [["psn:0", "NPWR00020_00"], ["psn:0", "NPWR00021_00"]]);
   assert.ok(events.every(event => event.history?.origin === "live" && event.history.verifiedBy === "psn"
     && event.history.earned === undefined && !event.first && !event.completed));
+});
+
+test("PSN completion uses the finished set and prefers Platinum when unlock times tie", () => {
+  const state = emptyMilestones();
+  const shown: string[] = [];
+  const source = shortcutMilestones(() => "a", () => "Game", notice => {
+    if (notice.milestone.completed) shown.push(notice.id);
+  }, () => start + 500, (_, event) => applyMilestone(state,event)[0]);
+  const row = (strID: string, trophyGrade: NativeSteamAchievement["trophyGrade"], bAchieved: boolean) =>
+    ({strID,trophyGrade,bAchieved,rtUnlocked:start/1000,strName:"Trophy",strImage:""}) as NativeSteamAchievement;
+  const model = {nAchieved:2,nTotal:3,vecHighlight:[row("psn:0","platinum",true),row("psn:1","gold",true)],
+    vecAchievedHidden:[],vecUnachieved:[row("psn:trophy2:NPWR00021_00:0","gold",false)]};
+  source.running(9,true);
+  source.observe(9,"psn",model,true,{account:"player",release:"NPWR00020_00",verifiedBy:"psn"});
+  source.observe(9,"psn",model,true,{account:"player",release:"NPWR00020_00",verifiedBy:"psn"});
+  assert.deepEqual(shown,["psn:0"]);
+  assert.equal(state.finished.length,1);
+  assert.equal(state.tracked,2);
+  const saved = emptyMilestones();
+  const event = {provider:"psn",appId:9,id:"psn:0",at:start,title:"Platinum",game:"Game"};
+  applyMilestone(saved,event);
+  applyMilestone(saved,{...event,completed:true,completionOnly:true});
+  applyMilestone(saved,{...event,completed:true,completionOnly:true});
+  assert.equal(saved.finished.length,1);
+  assert.equal(saved.tracked,1);
 });
 
 test("Steam confirms a first unlock from its full list and tracks quietly with native notifications enabled", async () => {

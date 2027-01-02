@@ -38,6 +38,7 @@ export interface MilestoneUnlock {
   rate?: number | undefined;
   first?: boolean | undefined;
   completed?: boolean | undefined;
+  completionOnly?: true;
 }
 interface Entry extends Milestone {
   appId?: number;
@@ -97,10 +98,23 @@ export function updateStreak(state: MilestoneState, weeks: Iterable<number>) {
 export function applyMilestone(state: MilestoneState, event: MilestoneUnlock): Milestone[] {
   const gameKey = event.provider + ":" + event.appId;
   const key = gameKey + ":" + event.id;
+  const secondary = event.provider === "psn" && /^psn:[^:]+:([^:]+):/u.exec(event.targetId ?? "")?.[1];
+  const completionKey = secondary ? gameKey + ":" + secondary : gameKey;
+  const completed = !!event.completed && !state.finished.includes(completionKey);
+  const alreadySeen = state.seen.includes(key);
   if (!event.id || key.length > 512 || !Number.isSafeInteger(event.at) || event.at <= 0 ||
-      event.provider.length > 160 || state.seen.includes(key)) return [];
+      event.provider.length > 160 || (alreadySeen || event.completionOnly) && !(event.provider === "psn" && completed)) return [];
   const week = milestoneWeek(event.at);
   if (!Number.isSafeInteger(week) || week > 100000) return [];
+  if (alreadySeen || event.completionOnly) {
+    state.finished.push(completionKey);
+    updateStreak(state, [...state.goals ?? Array.from({length:state.run},(_,i)=>state.week-i), week]);
+    const award:Milestone = {kind:"streak",count:state.run,completed:true};
+    state.recent = [{...award,appId:event.appId,targetId:event.targetId??event.id,at:event.at,
+      provider:event.provider,game:event.game.slice(0,160),title:event.title.slice(0,160),art:event.art,rate:event.rate},
+      ...state.recent].sort((a,b)=>b.at-a.at).slice(0,20);
+    return [award];
+  }
   // Keep enough IDs to reconcile devices that have played offline.
   state.seen.unshift(key);
   if (state.seen.length > 16000) state.seen.pop();
@@ -119,7 +133,6 @@ export function applyMilestone(state: MilestoneState, event: MilestoneUnlock): M
   if (week === state.weekly.week) state.weekly.unlocks++;
   const rate = event.rate !== undefined && event.rate > 0 && event.rate <= 100 ? event.rate : undefined;
   const rare = rate !== undefined && rate < 10;
-  const completed = event.completed && !state.finished.includes(gameKey);
   const reachedGoal = completed || rare || bucket.keys.length >= 5 ||
     (state.weekly.week === week && state.weekly.unlocks >= 5);
   const qualifies = reachedGoal && week > state.week;
@@ -128,7 +141,7 @@ export function applyMilestone(state: MilestoneState, event: MilestoneUnlock): M
     if (!goals.includes(week)) updateStreak(state, [...goals, week]);
   }
   if (completed) {
-    state.finished.push(gameKey);
+    state.finished.push(completionKey);
     awards.push({ kind: "streak", count: state.run, completed: true });
   }
   if ([100, 500].includes(state.tracked) || state.tracked % 1000 === 0) {

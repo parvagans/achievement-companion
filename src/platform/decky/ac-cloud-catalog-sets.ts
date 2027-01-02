@@ -41,6 +41,27 @@ function catalogSet(provider: string, game: string, rows: Row[]): CloudCatalogIn
   return { provider, game, group: "base", rows };
 }
 
+function completeCatalog(input: CloudCatalogInput | undefined, earned: ReadonlyMap<string, number>): CloudCatalogInput | undefined {
+  if (!input || input.provider === "steam") return input;
+  const platinum = ["psn","rpcs3","shadps4"].includes(input.provider)
+    ? input.rows.filter(row => row.grade === "platinum") : [];
+  if (platinum.length === 1) {
+    const id = platinum[0]!.id;
+    const at = earned.get(id);
+    if (at && Number.isSafeInteger(at) && at > 0 && at <= Date.now()) {
+      return {...input,completion:{id,at,platinum:true}};
+    }
+  }
+  if (input.rows.length !== earned.size) return input;
+  let final: CloudCatalogInput["completion"];
+  for (const {id} of input.rows) {
+    const at = earned.get(id);
+    if (at === undefined || !Number.isSafeInteger(at) || at <= 0 || at > Date.now()) return input;
+    if (!final || at > final.at) final = {id,at};
+  }
+  return { ...input, ...(final && {completion:final}) };
+}
+
 function displayMetadata(provider: string, name: string, game?: string, description?: string, artwork?: string, rate?: number): CatalogDisplay | undefined {
   if (!name.trim()) return;
   const icon = catalogDisplayIcon(provider, artwork);
@@ -64,6 +85,7 @@ export function cloudGameDetailCatalog(snapshot: GameDetailSnapshot): CloudCatal
 
   const players = Number(snapshot.game.metrics.find(metric => metric.key === "total-players")?.value);
   const rows: Row[] = [];
+  const earned = new Map<string, number>();
   for (const achievement of achievements) {
     const id = achievement.achievementId;
     if (achievement.providerId !== provider || achievement.gameId !== game
@@ -79,8 +101,9 @@ export function cloudGameDetailCatalog(snapshot: GameDetailSnapshot): CloudCatal
       }
     }
     rows.push(row);
+    if (achievement.isUnlocked && achievement.unlockedAt !== undefined) earned.set(id,achievement.unlockedAt);
   }
-  return catalogSet(provider, game, rows);
+  return completeCatalog(catalogSet(provider, game, rows),earned);
 }
 
 export function cloudSteamSchemaCatalog(appId: number, schema: unknown): CloudCatalogInput | undefined {
@@ -133,6 +156,7 @@ export function cloudNativeCatalog(provider: string, game: string, model: Native
     || rows.some(row => typeof row?.bAchieved !== "boolean" || typeof row.strID !== "string")
     || rows.filter(row => row.bAchieved).length !== model.nAchieved) return [];
   const sets = new Map<string, Row[]>();
+  const earned = new Map<string, Map<string, number>>();
   for (const row of rows) {
     let release = game;
     let id: string | undefined;
@@ -168,9 +192,15 @@ export function cloudNativeCatalog(provider: string, game: string, model: Native
     if (row.bAchieved && member.psnDisplay) rememberEarnedBadge(member.psnDisplay, row.strImage);
     members.push(member);
     sets.set(release, members);
+    if (row.bAchieved) {
+      const unlocked = earned.get(release) ?? new Map<string, number>();
+      unlocked.set(id,row.rtUnlocked * 1000);
+      earned.set(release,unlocked);
+    }
   }
   if (!sets.has(game)) return [];
-  const inputs = [...sets].map(([release, members]) => catalogSet(provider, release, members));
+  const inputs = [...sets].map(([release, members]) =>
+    completeCatalog(catalogSet(provider, release, members),earned.get(release) ?? new Map()));
   return inputs.every(input => input !== undefined) ? inputs : [];
 }
 

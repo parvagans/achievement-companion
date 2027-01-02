@@ -43,7 +43,8 @@ export function catalogDisplayIcon(provider: string, value: unknown): string | u
 }
 
 type CatalogRow = { id: string; points?: number; grade?: string; hidden?: boolean; requirement?: number; psnDisplay?: CatalogDisplay; display?: CatalogDisplay };
-export type CloudCatalogInput = { provider: string; game: string; group: string; rows: readonly CatalogRow[] };
+export type CloudCatalogInput = { provider: string; game: string; group: string; rows: readonly CatalogRow[];
+  completion?: { id: string; at: number; platinum?: true } };
 type Attempt = { failures: number; retryAt: number; pending: boolean };
 type CatalogResult = { ok: true; revision: string; total: number; status: string };
 
@@ -78,7 +79,12 @@ function normalizeCatalog(input: CloudCatalogInput): CloudCatalogInput | undefin
       ...(hidden === undefined ? {} : { hidden }), ...(requirement === undefined ? {} : { requirement }),
       ...(provider === "psn" && psnDisplay && { psnDisplay }), ...(provider !== "steam" && display && { display }) });
   }
-  return { provider, game, group, rows: [...rows.keys()].sort().map(id => rows.get(id)!) };
+  const {completion} = input;
+  if (completion && (provider === "steam" || !rows.has(completion.id)
+    || (completion.platinum && (!["psn","rpcs3","shadps4"].includes(provider) || rows.get(completion.id)?.grade !== "platinum"))
+    || !Number.isSafeInteger(completion.at) || completion.at <= 0)) return;
+  return { provider, game, group, rows: [...rows.keys()].sort().map(id => rows.get(id)!),
+    ...(completion && {completion}) };
 }
 
 function beginAttempt(key: string) {
