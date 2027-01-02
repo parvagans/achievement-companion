@@ -1,3 +1,4 @@
+import { acDisplayName } from "./ac-player-name";
 import { openPlayer } from "./ac-player-dialog";
 import { AcLevel } from "./ac-level";
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
@@ -154,10 +155,10 @@ export function CommunityPlayers({ viewer }: { viewer: string }) {
             <CommunityButton
               aria-haspopup="dialog"
               className="ac-community-player-heading"
-              onSelect={() => openPlayer(viewer, { id:p.id, name:p.name ?? "AC-" + p.id.slice(-6), restricted:p.relation === "blocked" || p.muted },
+              onSelect={() => openPlayer(viewer, { id:p.id, name:acDisplayName(p), restricted:p.relation === "blocked" || p.muted },
                 root.current?.ownerDocument.activeElement as HTMLElement, reload)}
             >
-              <strong>{p.name ?? "AC-" + p.id.slice(-6)}</strong><AcLevel level={p.level} />
+              <strong>{acDisplayName(p)}</strong><AcLevel level={p.level} />
               <span className="ac-community-player-badge">
                 {p.relation === "friend"
                   ? t("acPlayersFriends")

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { PlayerResult } from "../src/platform/decky/ac-cloud-players";
 import { ownId, player, playersView } from "./helpers/ac-cloud-players";
+import { acDisplayName } from "../src/platform/decky/ac-player-name";
 
 test("AC Players separates Following from mutual Friends without discovery or requests", async () => {
   const friend = { ...player, id: "AC-33333333333333333333", name: "d_", relation: "friend" as const };
@@ -114,7 +115,8 @@ test("AC IDs alone support exact search and saving a favorite", async () => {
   await p.activate("find");
   p.edit(player.id);
   const found=await p.activate("search");
-  assert.match(found, new RegExp(player.id));
+  assert.ok(found.includes(acDisplayName({ id: player.id, name: null })));
+  assert.doesNotMatch(found, new RegExp(player.id));
   assert.doesNotMatch(found, /null ·/);
   assert.equal(p.button("report"), undefined);
   await p.activate("favorite");

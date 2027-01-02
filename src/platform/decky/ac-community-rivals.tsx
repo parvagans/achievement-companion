@@ -1,3 +1,4 @@
+import { acDisplayName } from "./ac-player-name";
 import { useEffect, useState } from "react";
 import type { Leaderboard, LeaderboardCommand, LeaderboardEntry } from "./ac-cloud-leaderboard";
 import { readPage } from "./ac-cloud-leaderboard-view";
@@ -39,6 +40,6 @@ export function Rivals({viewer, board, query, open}: {
   const gap = Math.abs((rival.xp ?? rival.weeklyXp) - target.score);
   return <CommunityButton className="ac-rival" onSelect={() => open(rival)}>
     <small>{l.rivals} · {gap ? target.behind ? l.chasing : l.ahead : l.tied}</small>
-    <strong>{rival.name}</strong><b>{gap} XP ›</b>
+    <strong>{acDisplayName(rival)}</strong><b>{gap} XP ›</b>
   </CommunityButton>;
 }

@@ -1,3 +1,4 @@
+import { acDisplayName } from "./ac-player-name";
 import { openDeckyStandardModal } from "./decky-standard-modal";
 import { DeckyModalScroll, scrollDetailRegion } from "./decky-modal-scroll";
 import { DeckyQamDesignIcon } from "./decky-qam-design-icon";
@@ -40,7 +41,7 @@ function PeerProfile({ viewer, target, close, back, changed }: ProfileProps) {
   },[viewer,target.id,target.restricted,revision]);
   if (player === null) return <CommunityButton onSelect={()=>retry(n=>n+1)}>{t("acPlayersNotFound")} · {communityLabels[readNativeSteamLocale()].retry}</CommunityButton>;
   if (!player) return <small role="status">{t("qamChecking")}</small>;
-  return <PlayerDetails player={player} viewer={viewer} name={player.name ?? target.name} back={back} manage={target.manage ? () => { close(); target.manage?.(); } : undefined}
+  return <PlayerDetails player={player} viewer={viewer} name={acDisplayName(player)} back={back} manage={target.manage ? () => { close(); target.manage?.(); } : undefined}
     refresh={() => { changed(); close(); }}/>;
 }
 
@@ -80,6 +81,7 @@ function Dialog(props:ProfileProps) {
 }
 
 export function openPlayer(viewer:string,target:Target,launcher?:HTMLElement|null,refresh?:()=>void) {
+  target = { ...target, name: acDisplayName(target) };
   const back:Back={current:undefined};
   let changed=false;
   openDeckyStandardModal({

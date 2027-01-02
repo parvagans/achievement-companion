@@ -109,7 +109,7 @@ In **Quick Access → Decky → Achievement Companion → Tools (Experimental) �
 
 With two or more available updates, select **Update all**, uncheck any you want to skip and confirm. AC installs them one at a time. Running emulators wait until you close them.
 
-Press **Y** to enable optional background or nightly checks. Both are off by default. To find portable AppImages, choose **Update settings → Choose AppImage folder**. Verified file updates keep their paths and Steam shortcuts. Each install requires approval. If AC detects a build but can’t verify an update for it, open its Installed entry for the reason.
+Press **Y** to enable optional background or nightly checks. Both are off by default. To find portable AppImages, choose **Update settings → Choose AppImage folder**. You can keep custom filenames. AC checks embedded AppImage information, previously verified builds and matching Steam shortcuts. If a file has no identifying details, AC falls back to its filename and leaves unknown builds read-only. Verified updates keep the selected path and Steam shortcuts. Each install requires approval. Open an **Installed** entry to see why an update is unavailable.
 
 ## Track your progress
 
@@ -151,7 +151,7 @@ AC Cloud is an optional pilot for the Achievement Companion community, introduce
 
 1. Open **Quick Access → Achievement Companion → AC Cloud**. Choose **Sign in & sync** to join, or **Maybe later** to stay local. You can sign in later from **Settings**.
 2. Confirm your Steam account, then close the browser with **×**. Sync starts automatically and imports eligible saved unlocks with their original dates. Steam supplies your account ID. Your password stays with Steam.
-3. Open **Community**, **Weekly Challenges** or **Rankings** from AC Cloud. You get an AC ID automatically. Choose a username under **Settings → AC profile** or use your Steam display name.
+3. Open **Community**, **Weekly Challenges** or **Rankings** from AC Cloud. AC gives you a permanent ID and a generated display name. Keep it or choose a username under **Settings → AC profile**. You can also use your Steam display name. For player search, use an AC ID or an exact username.
 
 **Milestones** controls cards and celebrations. If unlock history is enabled, AC keeps tracking personal progress while those are hidden. **Sync unlocks** controls cloud sharing separately.
 
@@ -172,7 +172,7 @@ Steam can confirm new unlocks when your Steam game details are public. For other
 
 **When you join.** AC uses your Steam ID to link your AC account and devices. It stores your AC profile, permissions, player relationships, eligible unlock identities and dates, and comparison progress. For history and XP checks, AC links eligible unlocks to provider game, set and achievement IDs. These links let AC group past unlocks by game even after the scoring window closes. The shared catalog can include points, trophy grades and hidden flags. Older unlocks without a reliable match keep their dates and provider. Provider API keys and PlayStation tokens stay on your device. AC uses this data to run sync and Community features. AC does not sell it or use it for ads, analytics or model training.
 
-**What other players see.** Synced AC players can see your username or AC ID, profile totals, pinned trophies, level, ranking, badges and Sprint Trophy Case results. Sprint participants share their credited unlocks, with achievement details where available. Other players see no exact unlock dates. Followers can compare individual unlock status, including hidden achievements, for matching sets. Your Steam ID, unlock dates and private history stay private. You can mute, block or report players from Community. A block stops comparisons in both directions.
+**What other players see.** Synced AC players can see your chosen username or generated display name, profile totals, pinned trophies, level, ranking, badges and Sprint Trophy Case results. Sprint participants share their credited unlocks, with achievement details where available. Other players see no exact unlock dates. Followers can compare individual unlock status, including hidden achievements, for matching sets. Your Steam ID, unlock dates and private history stay private. You can mute, block or report players from Community. A block stops comparisons in both directions.
 
 **Leaving or switching devices.** Turn off **Sync unlocks** to pause this device. **Settings → Account & privacy** lets you export your cloud data, revoke devices, stop sync everywhere or **Delete cloud data** after verifying with Steam. Close the Steam tab with **×**, reopen **Account & privacy** and choose **Permanently delete cloud data**. Deletion signs out every device. Local history and saved backups remain on each device until you delete them under **On-device data**. Keep a local backup for a full restore. A shared milestone folder is available under **Plugin Settings → Notifications → Milestones**.
 

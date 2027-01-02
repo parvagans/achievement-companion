@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import os
+import struct
 import tempfile
 import unittest
 import zipfile
@@ -21,6 +22,37 @@ installer = service.installer
 IMAGE = b"\x7fELF\x02\x01\0\0AI\x02" + bytes(7) + b"\x3e\0new"
 OLD = IMAGE + b"old"
 REF = "app/org.DolphinEmu.dolphin-emu/x86_64/stable"
+
+
+def image_with_metadata(desktops=(), update="", *, compressed=True):
+  """Small ELF64 runtime with a SquashFS root listing, no executable code."""
+  import zlib
+
+  def block(data):
+    payload = zlib.compress(data) if compressed else data
+    return struct.pack("<H", len(payload) | (0 if compressed else 0x8000)) + payload
+
+  runtime = bytearray(512)
+  runtime[:20] = IMAGE[:20]
+  struct.pack_into("<Q10xHHH", runtime, 40, 320, 64, 3, 1)
+  names = b"\0.shstrtab\0.upd_info\0"
+  runtime[64:64 + len(names)] = names
+  raw = update.encode("ascii") + b"\0"
+  runtime[96:96 + len(raw)] = raw
+  struct.pack_into("<I20xQQ", runtime, 384, 1, 64, len(names))
+  struct.pack_into("<I20xQQ", runtime, 448, names.index(b".upd_info"), 96, len(raw))
+  filesystem = bytearray(96)
+  filesystem[:4] = b"hsqs"
+  struct.pack_into("<H", filesystem, 20, 1)
+  struct.pack_into("<HH", filesystem, 28, 4, 0)
+  listing = bytearray()
+  for index, name in enumerate(["AppRun", *[n + ".desktop" for n in desktops]]):
+    entry = name.encode("utf-8")
+    listing.extend(struct.pack("<I8x6xH", 0, len(entry) - 1) + entry)
+  directory = block(listing)
+  inode = block(struct.pack("<H14xI4xHH4x", 1, 0, len(listing) + 3, 0))
+  struct.pack_into("<QQ", filesystem, 64, 96, 96 + len(inode))
+  return bytes(runtime + filesystem + inode + directory)
 
 
 def sha(data):
@@ -92,6 +124,88 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
     response = await self.act("check")
     self.assertFalse(response["error"])
     return response["rows"][0]
+
+  def test_custom_appimage_names_use_embedded_desktop_identity_without_execution(self):
+    folder = self.home / "Portable"
+    folder.mkdir(mode=0o700)
+    for filename, desktop, expected in (
+        ("xbox.AppImage", "Xenia-Canary", "Xenia"),
+        ("Other console.AppImage", "app.xemu.xemu", "Xemu"),
+        ("Totally custom.AppImage", "org.pcsx2.PCSX2", "PCSX2"),
+        ("a", "net.rpcs3.RPCS3", "RPCS3"),
+        ("some name.AppImage", "Lichii", "Lichii")):
+      path = folder / filename
+      path.write_bytes(image_with_metadata([desktop]))
+      path.chmod(0o700)
+      with self.subTest(filename=filename), patch.object(inv.subprocess, "run") as run:
+        _, matches, _ = inv.manual_appimages(self.home, str(folder), {})
+        self.assertEqual(next(row.name for row in matches if row.path == path), expected)
+        run.assert_not_called()
+    self.assertEqual(inv.appimage_emulator("NS2-nightly.AppImage"), "Lichii")
+    self.assertEqual(inv.appimage_emulator("ns200.AppImage"), "")
+
+  def test_update_hint_uses_only_the_official_project_and_does_not_supply_a_version(self):
+    repo = inv.APPIMAGES["PCSX2"][0]
+    path = self.apps / "console.AppImage"
+    for hint, expected in (
+        ("gh-releases-zsync|" + repo.replace("/", "|") + "|latest|*.zsync", "PCSX2"),
+        ("zsync|https://github.com/" + repo + "/releases/download/latest/latest.zsync", "PCSX2"),
+        ("zsync|https://example.com/" + repo + "/releases/download/latest/latest.zsync", ""),
+        ("gh-releases-zsync|other|pcsx2|latest|*.zsync", "")):
+      with self.subTest(hint=hint):
+        path.write_bytes(image_with_metadata(update=hint, compressed=False))
+        self.assertEqual(inv._appimage_header(path)[2], expected)
+    self.feed.assert_not_called()
+
+  def test_renamed_shad_qt_uses_managed_profile_and_respects_portable_folder(self):
+    folder = self.home / "Portable"
+    folder.mkdir(mode=0o700)
+    launcher = folder / "ps4.AppImage"
+    launcher.write_bytes(image_with_metadata(["net.shadps4.shadPS4QtLauncher"]))
+    with patch.object(inv, "_private_appimage", return_value=True):
+      _, entries, _ = inv.manual_appimages(self.home, str(folder), {})
+      row, = entries
+      self.assertEqual((row.name, row.kind, row.version, row.path), ("shadPS4", "shad", self.entry["name"], self.old))
+      launcher = launcher.rename(folder / "shadPS4QtLauncher-qt.AppImage")
+      launcher.write_bytes(image_with_metadata(["net.shadps4.shadPS4"]))
+      _, rescanned, _ = inv.manual_appimages(self.home, str(folder), {})
+      self.assertEqual((rescanned[0].kind, rescanned[0].version), ("shad", self.entry["name"]))
+      (folder / "launcher").mkdir()
+      _, portable, _ = inv.manual_appimages(self.home, str(folder), {})
+      self.assertEqual(portable[0].blocked, "unsupported")
+    self.assertEqual(self.ini.read_bytes(), self.original)
+
+  def test_unknown_or_conflicting_appimage_metadata_never_approves_a_target(self):
+    folder = self.home / "Portable"
+    folder.mkdir(mode=0o700)
+    path = folder / "Mystery.AppImage"
+    for data in (IMAGE, image_with_metadata(["PCSX2", "RPCS3"]), image_with_metadata(["PCSX2"])[:-2],
+                 image_with_metadata(["Unknown"]) + b"RPCS3.desktop"):
+      path.write_bytes(data)
+      _, entries, _ = inv.manual_appimages(self.home, str(folder), {})
+      self.assertEqual((entries[0].name, entries[0].blocked), ("Mystery", "unsupported"))
+    self.feed.assert_not_called()
+    path.unlink()
+    misleading = folder / "PCSX2.AppImage"
+    misleading.write_bytes(image_with_metadata(["PCSX2", "RPCS3"]))
+    with patch.object(inv, "_private_appimage", return_value=True):
+      _, entries, _ = inv.manual_appimages(self.home, str(folder), {})
+      self.assertEqual((entries[0].kind, entries[0].blocked), ("local", "unsupported"))
+
+  def test_direct_steam_shortcut_can_identify_a_custom_name_without_embedded_hints(self):
+    folder = self.home / "Portable"
+    folder.mkdir(mode=0o700)
+    path = folder / "xbox.AppImage"
+    path.write_bytes(IMAGE)
+    shortcuts = self.home / "Steam/userdata/42/config/shortcuts.vdf"
+    links = [{"exe": f'"{path}"', "appname": "Xenia Canary", "appid": "1"}]
+    with patch.object(inv, "iter_steam_shortcuts_files", return_value=[shortcuts]), \
+         patch.object(inv, "iter_steam_account_shortcut_rows", return_value=links):
+      _, rows, _ = inv.manual_appimages(self.home, str(folder), {})
+      self.assertEqual((rows[0].name, rows[0].blocked, len(rows[0].games)), ("Xenia", "unsupported", 1))
+      links.append({"exe": f'"{path}"', "appname": "Xemu", "appid": "2"})
+      _, rows, _ = inv.manual_appimages(self.home, str(folder), {})
+      self.assertEqual((rows[0].name, rows[0].blocked), ("xbox", "unsupported"))
 
   async def test_manual_location_detects_appimages_persists_and_can_be_forgotten(self):
     self.wrapper.unlink()
@@ -187,10 +301,10 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
       inspect = inv._manual_image
 
       def linux_metadata(path, image, owner, parent, games):
-        info, header = image
+        info, header, emulator = image
         image_info = SimpleNamespace(st_uid=owner, st_nlink=info.st_nlink, st_size=info.st_size, st_mode=mode)
         folder_info = SimpleNamespace(st_uid=owner, st_dev=parent.st_dev, st_ino=parent.st_ino, st_mode=0o700)
-        return inspect(path, (image_info, header), owner, folder_info, games)
+        return inspect(path, (image_info, header, emulator), owner, folder_info, games)
 
       self.enterContext(patch.object(inv, "_manual_image", side_effect=linux_metadata))
 
@@ -216,6 +330,20 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
     installed = await self.act("install", fresh)
     self.assertFalse(installed["error"])
     self.assertEqual(app.read_bytes(), IMAGE)
+    self.feed.side_effect = OSError("offline")
+    offline = await self.check()
+    self.assertEqual((offline["name"], offline["version"], offline["status"]), ("Azahar", "2", "offline"))
+    self.assertNotIn("review", offline)
+    renamed = folder / "A name I chose.AppImage"
+    app.rename(renamed)
+    identified = await self.check()
+    self.assertEqual((identified["name"], identified["status"], identified["restore"]), ("Azahar", "offline", ""))
+    renamed.write_bytes(OLD[:len(IMAGE) - 1] + b"!")
+    self.assertEqual((await self.check())["status"], "unsupported")
+    renamed.write_bytes(IMAGE)
+    renamed.rename(app)
+    self.feed.side_effect = lambda url: latest if url.endswith("/latest") else [latest, old]
+    installed = await self.act("check")
     restored = await self.act("restore", installed["rows"][0])
     self.assertFalse(restored["error"])
     self.assertEqual(app.read_bytes(), OLD)

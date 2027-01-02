@@ -322,7 +322,30 @@ def _matchup_result(payload: dict, result: dict) -> dict:
         return invalid
   if "next" in result and not _valid_matchup_cursor(result["next"]):
     return invalid
-  return {k: result[k] for k in ("ok", "self", "myXp", "myGoals", "xp", "goals", "games", "pins", "next") if k in result}
+  matchup = {k: result[k] for k in ("ok", "self", "myXp", "myGoals", "xp", "goals", "games", "pins", "next") if k in result}
+  awards = result.get("pinAwards")
+  if isinstance(awards, list) and len(awards) <= 3:
+    slots = {pin[3] for pin in result["pins"] if pin[2] == -3}
+    for award in awards:
+      if not isinstance(award, dict):
+        continue
+      slot, provider, game, achievement = (award.get(key) for key in ("slot", "provider", "game", "achievement"))
+      if (type(slot) is not int or slot not in slots or provider not in _CATALOG_PROVIDERS
+          or not _valid_catalog_id(game) or not _valid_catalog_id(achievement, steam=provider == "steam")):
+        continue
+      slots.remove(slot)
+      entry = {"slot": slot, "provider": provider, "game": game, "achievement": achievement}
+      display = award.get("display")
+      if isinstance(display, dict):
+        metadata = {k: display[k] for k, limit in (("name", 256), ("game", 256), ("description", 800), ("icon", 2048))
+                    if isinstance(display.get(k), str) and len(display[k]) <= limit}
+        rate = display.get("rate")
+        if type(rate) in (int, float) and 0 < rate <= 100:
+          metadata["rate"] = rate
+        if metadata:
+          entry["display"] = metadata
+      matchup.setdefault("pinAwards", []).append(entry)
+  return matchup
 
 
 def _comparison_result(payload: dict, result: dict) -> dict:

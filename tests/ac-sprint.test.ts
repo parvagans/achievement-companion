@@ -86,7 +86,7 @@ test("both Sprint award views pin the medal above scrollable unlocks", async () 
   const [ownRows, peerRows] = [[selfItem], [peerItem]];
   const entry = { id, self, count: 5, rank: 2 };
   const hooks = await components("ac-sprint-view.tsx", [
-    "SprintAwards", "SprintParticipantMedal", "SprintAwardMilestones", "SprintAwardArtwork", "sprintAwardRarity", "sprintMedalTier", "noUnlocks", "platform", "platforms",
+    "SprintAwards", "SprintParticipantMedal", "SprintAwardMilestones", "SprintAwardArtwork", "AchievementAwardDetails", "sprintAwardRarity", "sprintMedalTier", "noUnlocks", "platform", "platforms",
   ], {
     createElement, Fragment, styles: "", medalCss: "", qamStateStyles: "", DeckyQamStateSkeleton: "span",
     Mark, MilestoneSymbol, milestoneSymbols, DeckyQamDesignIcon: "span",
@@ -122,6 +122,35 @@ test("both Sprint award views pin the medal above scrollable unlocks", async () 
   const own = renderToStaticMarkup(createElement(hooks.SprintAwards, { viewer: "pilot", event }));
   assert.match(own, /class="ac-sp-participant-header"[^>]*>.*Your unlocks.*Current Sprint medal.*Silver · Finisher.*data-test-scroll="".*First Victory/);
   assert.ok(own.includes(new Date(start).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})));
+});
+
+test("profile pins use the event achievement details and return to the launching pin", async () => {
+  let detail = "";
+  const launcher = { isConnected: true };
+  let editOptions: unknown;
+  const { openPinnedAward } = await components("ac-sprint-view.tsx", [
+    "openPinnedAward", "AchievementAwardDetails", "SprintAwardMilestones", "sprintAwardRarity", "platform", "platforms",
+  ], {
+    createElement, Fragment, milestoneSymbols, MilestoneSymbol, SprintAwardArtwork: "span",
+    labels: () => sprintLabels.en, readNativeSteamLocale: () => "en",
+    t: (key: Parameters<typeof nativeSteamText>[0]) => nativeSteamText(key, undefined, "en"),
+    inspect: (title: string, node: React.ReactNode, button: unknown, options: unknown) => {
+      assert.equal(title,"First Victory");
+      assert.equal(button,launcher);
+      detail = renderToStaticMarkup(node);
+      editOptions = options;
+    },
+  });
+  openPinnedAward("First Victory",{name:"First Victory",game:"Sample Game",description:"Win the opening match.",rate:.6,first:true},
+    {provider:"psn",game:"NPWR00001_00",achievement:"psn:1"},launcher);
+  assert.match(detail,/data-ac-award-mark="ultra".*Sample Game · PSN.*Win the opening match.*0\.6%/);
+  assert.match(detail,/data-ac-sprint-milestone="first"/);
+  assert.match(detail,/data-ac-sprint-milestone="ultra"/);
+  assert.equal(editOptions,undefined);
+  const action={label:"Pin achievement",run(){}};
+  openPinnedAward("First Victory",{},undefined,launcher,action);
+  assert.match(detail,/Achievement details are unavailable/);
+  assert.deepEqual(editOptions,{action});
 });
 
 test("Sprint award badges use known rarity boundaries and recorded milestone flags", async () => {

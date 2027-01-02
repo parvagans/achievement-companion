@@ -1,3 +1,4 @@
+import { acDisplayName } from "./ac-player-name";
 import { useOwnPlayerStats } from "./ac-profile-stats";
 import { AcPlayerStatsStrip } from "./ac-player-stats-strip";
 import { WeekendSprintBadge } from "./ac-sprint-badge";
@@ -81,7 +82,7 @@ export function AcCloudProfileView({ viewer, theme, profile, onBack }: Props) {
   return <AcCloudPage page="ac-cloud-profile" theme={theme} rows={rows} busy={busy} pending={undefined}
     onSelect={select} onDismiss={() => {}} onBack={() => onBack(current)}>
     <div className="ac-cloud-title">
-      <DeckyQamDesignIcon name="user-round" /><strong>{current.name || t("acProfileTitle")}</strong><AcLevel level={current.level} />
+      <DeckyQamDesignIcon name="user-round" /><strong>{acDisplayName(current)}</strong><AcLevel level={current.level} />
     </div>
     <AcPlayerStatsStrip stats={stats} />
     {current.sprintBadge && <WeekendSprintBadge />}

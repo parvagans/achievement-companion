@@ -1,3 +1,4 @@
+import { acDisplayName } from "./ac-player-name";
 import { awardImageSources, fallbackAwardImages } from "./ac-award-artwork";
 import { useEffect, useState, useRef, type CSSProperties } from "react";
 import { Focusable, GamepadButton, type GamepadEvent } from "@decky/ui";
@@ -34,14 +35,14 @@ type EventData = {
   entries:Standing[]; more:boolean;
   providers:{provider:string;count:number}[]; items:SprintUnlock[];
 };
-type Standing = {id?:string|undefined;name:string;rank:number;count:number;self:boolean};
+type Standing = {id?:string|undefined;name:string;rank:number;count:number;self:boolean;tied?:true};
 type SprintDetail = Standing & {
   level:number;items:SprintUnlock[];more:boolean;metadataPending?:true;
   keys?:string[];observedCount?:number;
 };
 type EventActivity = {
   startsAt:number; endsAt:number; unlocks:number; rank:number; total:number;
-  more?:boolean; entries:(Standing & {id:string})[]; providers:{provider:string;count:number;players?:number}[];
+  more?:boolean; tied?:true; entries:(Standing & {id:string})[]; providers:{provider:string;count:number;players?:number}[];
 };
 type RecordRow = {start:number;count:number;rank:number;total:number;goal:number;founder:boolean};
 type TrophyCase = {played:number;finished:number;best:number;wins:number;founder:boolean;history:RecordRow[];before?:number};
@@ -68,6 +69,10 @@ subscribeAcPlayerRelations(viewer=>{
 });
 
 const labels=()=>sprintLabels[readNativeSteamLocale()];
+function weeklyRank(rank:number,tied:boolean|undefined) {
+  const value=new Intl.NumberFormat(readNativeSteamLocale()).format(rank);
+  return tied?labels().tiedRank.replace("{rank}",value):"#"+value;
+}
 const date=(stamp:number)=>new Date(stamp).toLocaleDateString(undefined,{dateStyle:"medium"});
 const localStart=(stamp:number)=>new Intl.DateTimeFormat(undefined,{
   weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZoneName:"short",
@@ -174,13 +179,21 @@ function SprintModalContent({viewer,close,children}:{viewer:string;close:()=>voi
   return <>{children}</>;
 }
 
-function inspect(title:string,node:React.ReactNode,launcher:HTMLElement|null,options?:{ownsScroll:boolean}) {
+function inspect(title:string,node:React.ReactNode,launcher:HTMLElement|null,options?:{
+  ownsScroll?:boolean; action?: {label:string;run():void};
+}) {
   const viewer=readDeckySteamShortcutViewer();
   if(!viewer)return;
+  let actionSelected=false;
   openDeckyStandardModal({title,closeLabel:t("close"),viewportSafe:true,fitSteamContent:true,preserveCompactSession:true,
-    onClose:()=>{if(launcher?.isConnected)requestDeckySteamGamepadFocusAfterMount(launcher);},
+    onClose:()=>{
+      if(actionSelected)options?.action?.run();
+      else if(launcher?.isConnected)requestDeckySteamGamepadFocusAfterMount(launcher);
+    },
     renderContent:close=><SprintModalContent viewer={viewer} close={close}>{options?.ownsScroll ? node :
-      <DeckyModalScroll kind="achievement-details"><div className="ac-sp-detail"><style>{styles}{medalCss}</style>{node}</div></DeckyModalScroll>}
+      <DeckyModalScroll kind="achievement-details"><div className="ac-sp-detail"><style>{styles}{medalCss}</style>
+        {node}{options?.action&&<CommunityButton onSelect={()=>{actionSelected=true;close();}}>{options.action.label}</CommunityButton>}
+      </div></DeckyModalScroll>}
     </SprintModalContent>});
 }
 function PlaceList({viewer,event,openPlayer}:{viewer:string;event:EventData;openPlayer:OpenEventPlayer}) {
@@ -204,13 +217,13 @@ function PlaceList({viewer,event,openPlayer}:{viewer:string;event:EventData;open
   useEffect(()=>{const row=root.current?.querySelector<HTMLElement>('[role="button"]');if(row)return requestDeckySteamGamepadFocusAfterMount(row);},[page]);
   return <div ref={root} className="ac-sp-stack">
     {page.entries.map((p,i)=>{
-      const row=<><b>#{p.rank}</b><strong>{p.name}{p.self&&p.name!==l.you?" · "+l.you:""}</strong><b>{p.count}</b></>;
+      const row=<><b>#{p.rank}</b><strong>{acDisplayName(p)}{p.self&&p.name!==l.you?" · "+l.you:""}</strong><b>{p.count}</b></>;
       if (!p.id&&!p.self) return <div key={offset+i} className="ac-sp-row">{row}</div>;
       return <CommunityButton key={p.id??offset+i} onSelect={()=>{
         const cached=eventCache.peek(viewer,offset?JSON.stringify([event.startsAt,offset]):"");
         const latest=cached?.startsAt===page.startsAt?cached:page;
         const entry=latest.entries.find(candidate=>p.id?candidate.id===p.id:candidate.self)??p;
-        inspect(entry.name,<SprintAwards viewer={viewer} event={latest} entry={entry}
+        inspect(acDisplayName(entry),<SprintAwards viewer={viewer} event={latest} entry={entry}
           onProfile={()=>{if(entry.id)openPlayer({...entry,id:entry.id},root.current?.ownerDocument.activeElement as HTMLElement|null);}}/>,
           root.current?.ownerDocument.activeElement as HTMLElement|null,{ownsScroll:true});
       }} className="ac-sp-row" data-self={p.self}>{row}</CommunityButton>;
@@ -290,6 +303,38 @@ function SprintAwardArtwork({icon,backup,app,provider="steam",kind,size=36}:{
   return source
     ? <img className="ac-sp-award-icon" src={source} alt="" onError={nextImage}/>
     : <span className="ac-sp-award-placeholder ac-sp-award-icon" aria-hidden="true"><DeckyQamDesignIcon name="trophy" size="sm"/></span>;
+}
+
+function AchievementAwardDetails({award,artwork,title,info,percent,theme}:{
+  award:SprintAward; artwork:Parameters<typeof SprintAwardArtwork>[0]; title:string;
+  info:string; percent:string|undefined; theme:CSSProperties|undefined;
+}) {
+  const l=labels();
+  return <div className="ac-sp-stack ac-sp-award-detail" data-ac-award-mark={artwork.kind} style={theme}>
+    <div className="ac-sp-award-summary">
+      <SprintAwardArtwork {...artwork} size={48}/><div><strong>{title}</strong><small>{info}</small></div>
+    </div>
+    {award.description&&<p className="ac-sp-achievement-description">{award.description}</p>}
+    <p className="ac-sp-award-rate">{percent ? l.rarity.replace("{rate}",percent) : l.unknownRarity}</p>
+    <SprintAwardMilestones award={award}/>
+  </div>;
+}
+
+export function openPinnedAward(title:string,award:SprintAward,item:SprintUnlock|undefined,launcher:HTMLElement|null,
+  action?:{label:string;run():void}) {
+  const locale=readNativeSteamLocale();
+  const kind:MarkKind|undefined=sprintAwardRarity(award.rate)??(award.completed?"completed":award.first?"first":undefined);
+  const theme=kind?{ "--mk":milestoneSymbols[kind].color } as CSSProperties:undefined;
+  const fractional=award.rate!==undefined&&award.rate>0&&award.rate<.01;
+  const percent=award.rate===undefined?undefined:(fractional?"<":"")+
+    ((fractional ? .01 : award.rate)/100).toLocaleString(locale,{style:"percent",maximumFractionDigits:2});
+  const info=[award.game,item?.provider ? platform(item.provider) : undefined,
+    item?.at===undefined ? undefined : new Date(item.at).toLocaleString(locale,{dateStyle:"medium",timeStyle:"short"})]
+    .filter(Boolean).join(" · ");
+  const artwork={icon:award.icon,backup:award.backupIcon,app:item?.game,kind,...(item?.provider&&{provider:item.provider})};
+  inspect(title,award.name || award.completed
+    ? <AchievementAwardDetails award={award} artwork={artwork} title={title} info={info} percent={percent} theme={theme}/>
+    : <p>{labels().unknownDetails}</p>,launcher,action?{action}:undefined);
 }
 
 function CaseList({viewer,id,initial}:{viewer:string;id?:string|undefined;initial:TrophyCase}) {
@@ -454,7 +499,8 @@ function SprintAwards({viewer,event,entry,onProfile,provider}:{viewer:string;eve
     <style>{styles}{medalCss}{qamStateStyles}</style>
     <div className="ac-sp-participant-header">
       <div className="ac-sp-between">
-        <strong>{self?l.progress:l.participantUnlocks} · {count}{self&&sprint&&"/"+sprint.target}{rank>0&&" · #"+rank}</strong>
+        <strong>{self?l.progress:l.participantUnlocks} · {count}{self&&sprint&&"/"+sprint.target}
+          {rank>0&&" · "+(sprint?"#"+rank:weeklyRank(rank,detail ? detail.tied : entry?.tied))}</strong>
         {entry&&<AcLevel level={detail?.level}/>}
         {onProfile&&<CommunityButton className="ac-sp-profile-link" onSelect={onProfile}>{l.viewProfile} ›</CommunityButton>}
       </div>
@@ -483,14 +529,8 @@ function SprintAwards({viewer,event,entry,onProfile,provider}:{viewer:string;eve
         const key=detail?.keys?.[index];
         return <CommunityButton className="ac-sp-line ac-sp-award" data-ac-award-mark={kind}
           style={theme} key={key&&detail?.keys?.lastIndexOf(key)===index?key:index}
-          onSelect={()=>inspect(title,<div className="ac-sp-stack ac-sp-award-detail" data-ac-award-mark={kind} style={theme}>
-          <div className="ac-sp-award-summary">
-            <SprintAwardArtwork {...artwork} size={48}/><div><strong>{title}</strong><small>{info}</small></div>
-          </div>
-          {award.description&&<p className="ac-sp-achievement-description">{award.description}</p>}
-          <p className="ac-sp-award-rate">{percent ? l.rarity.replace("{rate}",percent) : l.unknownRarity}</p>
-          <SprintAwardMilestones award={award}/>
-        </div>,root.current?.ownerDocument.activeElement as HTMLElement|null)}>
+          onSelect={()=>inspect(title,<AchievementAwardDetails award={award} artwork={artwork} title={title}
+            info={info} percent={percent} theme={theme}/>,root.current?.ownerDocument.activeElement as HTMLElement|null)}>
           <SprintAwardArtwork key={artworkKey} {...artwork}/>
           <div><strong>{title}</strong><small>{info}</small>
             <SprintAwardMilestones award={award} compact/>
@@ -643,8 +683,9 @@ function PlatformPlayers({activity,viewer,event,provider,showPlayer}:{
   return <div ref={root} className="ac-sp-stack">
     <strong>{event==="weekly"?l.weeklyUnlocks:l.monthlyCompletionist} · {page?.total??activity.providers.find(p=>p.provider===provider)?.count}</strong>
     {page?.entries.map(p=><CommunityButton key={p.id} className="ac-sp-week-section ac-sp-row" aria-haspopup="dialog"
+      data-ac-weekly-rank={event==="weekly"?"":undefined}
       onSelect={()=>showPlayer(p,root.current?.ownerDocument.activeElement as HTMLElement|null,provider)}>
-      <b>#{p.rank}</b><strong>{p.name}{p.self&&p.name!==l.you?" · "+l.you:""}</strong><b>{p.count} ›</b>
+      <b>{event==="weekly"?weeklyRank(p.rank,p.tied):"#"+p.rank}</b><strong>{acDisplayName(p)}{p.self&&p.name!==l.you?" · "+l.you:""}</strong><b>{p.count} ›</b>
     </CommunityButton>)}
     {loading&&!page&&<div className="ac-sp-load-state"><style>{qamStateStyles}</style>
       <DeckyQamStateSkeleton label={t("qamChecking")} rows={3}/>
@@ -726,7 +767,8 @@ function EventActivityView({viewer,event,openPlayer}:{viewer:string;event:Activi
     const onProfile=()=>openPlayer(player,launcher?.ownerDocument.activeElement as HTMLElement|null);
     const detail=monthly?<CompletionAwards viewer={viewer} activity={activity} entry={player} provider={provider} onProfile={onProfile}/>
       :<SprintAwards viewer={viewer} event={activity} entry={player} provider={provider} onProfile={onProfile}/>;
-    inspect(provider?player.name+" · "+platform(provider):player.name,detail,launcher,{ownsScroll:true});
+    const title=acDisplayName(player);
+    inspect(provider?title+" · "+platform(provider):title,detail,launcher,{ownsScroll:true});
   };
   const title=monthly?l.monthlyCompletionist:l.weeklyUnlocks;
   const standingsTitle=monthly?l.monthlyTop:l.weeklyTop;
@@ -740,7 +782,7 @@ function EventActivityView({viewer,event,openPlayer}:{viewer:string;event:Activi
       {activity ? <dl className="ac-sp-activity-metrics">
         <div><dt>{monthly?l.yourCompletions:l.progress}</dt><dd>{numbers.format(activity.unlocks)}</dd></div>
         <div><dt>{monthly?l.communityCompletions:l.community}</dt><dd>{numbers.format(activity.total)}</dd></div>
-        <div><dt>{t("acBoardNear")}</dt><dd>{activity.rank?"#"+numbers.format(activity.rank):"—"}</dd></div>
+        <div><dt>{t("acBoardNear")}</dt><dd>{activity.rank?(monthly?"#"+numbers.format(activity.rank):weeklyRank(activity.rank,activity.tied)):"—"}</dd></div>
       </dl> : !error&&<div className="ac-sp-load-state"><DeckyQamStateSkeleton label={t("acBoardLoad")} rows={1}/></div>}
     </Focusable>
     {activity&&<>
@@ -755,13 +797,14 @@ function EventActivityView({viewer,event,openPlayer}:{viewer:string;event:Activi
           </span>)}
         </div>
       </CommunityButton>}
-      {!!activity.entries.length&&<section aria-label={standingsTitle} className="ac-sp-activity-standings">
+      {!!activity.entries.length&&<section aria-label={standingsTitle} className="ac-sp-activity-standings"
+        data-ac-weekly={monthly?undefined:""}>
         <strong className="ac-sp-activity-standings-title">{standingsTitle}</strong>
         {activity.entries.map(p=><CommunityButton key={p.id} aria-haspopup="dialog"
           className="ac-sp-row ac-sp-week-section ac-sp-activity-player" data-self={p.self}
           onSelect={()=>showPlayer(p,content.current?.ownerDocument.activeElement as HTMLElement|null)}>
-          <span className="ac-sp-activity-rank">#{numbers.format(p.rank)}</span>
-          <strong>{p.name}{p.self&&p.name!==l.you?" · "+l.you:""}</strong>
+          <span className="ac-sp-activity-rank">{monthly?"#"+numbers.format(p.rank):weeklyRank(p.rank,p.tied)}</span>
+          <strong>{acDisplayName(p)}{p.self&&p.name!==l.you?" · "+l.you:""}</strong>
           <b>{numbers.format(p.count)}</b><span aria-hidden="true">›</span>
         </CommunityButton>)}
       </section>}
@@ -862,7 +905,7 @@ function SprintView({viewer,openPlayer}:{viewer:string;openPlayer:OpenEventPlaye
       onGamepadFocus={ended?showHeader:undefined} onSelect={()=>open(l.players,<PlaceList viewer={viewer} event={event} openPlayer={openPlayer}/>)}>
       <span className="ac-sp-between"><strong>{ended?l.topPlayers:l.players}</strong><span>{l.all} ›</span></span>
       {event.entries.slice(0,3).map((p,i)=><span className="ac-sp-row" key={i} data-self={p.self}>
-        <b data-podium={ended&&p.rank<=3?p.rank:undefined}>#{p.rank}</b><strong>{p.name}{p.self&&p.name!==l.you?" · "+l.you:""}</strong><b>{p.count}</b>
+        <b data-podium={ended&&p.rank<=3?p.rank:undefined}>#{p.rank}</b><strong>{acDisplayName(p)}{p.self&&p.name!==l.you?" · "+l.you:""}</strong><b>{p.count}</b>
       </span>)}
       {!event.entries.length&&<small>{l.empty}</small>}
     </CommunityButton>;
@@ -1011,6 +1054,8 @@ const styles=`
 .ac-sp-activity-standings-title{padding:3px 4px;color:#d4e5ef;font-size:.93em}
 .ac-sp .ac-sp-week-section.ac-sp-activity-player.ac-community-control{
   grid-template-columns:2.6em minmax(0,1fr) auto 10px;gap:9px;min-height:39px}
+.ac-sp [data-ac-weekly] .ac-sp-week-section.ac-sp-activity-player.ac-community-control{
+  grid-template-columns:6.25em minmax(0,1fr) auto 10px}
 .ac-sp-activity-player .ac-sp-activity-rank{min-width:0;text-align:center;padding:3px 2px;border-radius:5px;
   color:#ffdf97;background:#ffffff0c;font-size:.84em;font-weight:700}
 .ac-sp-activity-player>b{text-align:right;font-size:.95em}
@@ -1031,6 +1076,7 @@ const styles=`
 .ac-sp .ac-sp-standings{display:grid;grid-template-columns:minmax(0,1fr);gap:3px}
 .ac-sp-standings .ac-sp-between span{font-size:.91em;color:#98dafa}
 .ac-sp-row,.ac-sp-detail .ac-sp-row{display:grid;grid-template-columns:3.3em minmax(0,1fr) auto;align-items:center;gap:4px;padding-block:2px;font-variant-numeric:tabular-nums}
+.ac-sp-detail .ac-sp-row[data-ac-weekly-rank]{grid-template-columns:6.25em minmax(0,1fr) auto}
 .ac-sp-row strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ac-sp-row b:first-child{color:#ffda8a}
 .ac-sp-row[data-self=true] strong{color:#88f5e1}

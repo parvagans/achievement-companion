@@ -1,3 +1,4 @@
+import { acDisplayName } from "./ac-player-name";
 import { Focusable } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
 import { createCloudProgressCache } from "./ac-cloud-progress-cache";
@@ -78,12 +79,13 @@ export function RacePanel({ viewer, match }: { viewer: string; match?: Match }) 
     {visible?.map(r=>{
       const done=r.target>0 && Math.max(r.mine,r.theirs)>=r.target;
       const waiting=r.target===0;
+      const peerName=acDisplayName({ id:r.peer, name:r.name });
       const status=waiting?t(r.out?"raceSent":"raceIncoming"):done?t(r.mine>=r.target?"raceWon":"raceLost"):t("raceTitle");
       const time=new Date(r.expires).toLocaleString(undefined,{weekday:"short",hour:"2-digit",minute:"2-digit"});
       return <div key={r.id} className="ac-race">
         <div className="ac-race-info">
-          <b>{status}{!match && " · "+(names[r.key] || t("cmpTitle"))+" · "+r.name}</b>
-          {!waiting && <strong> · {t("cmpYou")} {r.mine}/{r.target} · {r.name} {r.theirs}/{r.target}</strong>}
+          <b>{status}{!match && " · "+(names[r.key] || t("cmpTitle"))+" · "+peerName}</b>
+          {!waiting && <strong> · {t("cmpYou")} {r.mine}/{r.target} · {peerName} {r.theirs}/{r.target}</strong>}
           {!done && <small>{t("raceRules")} · ⏱ {time}</small>}
         </div>
         {waiting && !r.out && button(t("raceAccept"),{action:"raceAccept",id:r.id})}

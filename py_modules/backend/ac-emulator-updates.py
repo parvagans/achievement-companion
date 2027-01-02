@@ -134,6 +134,11 @@ class EmulatorUpdates:
       status = str(exc)
     except Exception:
       status = "offline"
+    # Keep a verified local version visible even if the release service is offline.
+    # This never turns a failed check into an approval.
+    if can_restore and item.kind in ("appimage", "rpcs3") and not item.version:
+      item.version = backup.get("version", "")
+      item.channel = backup.get("channel", "")
     row = dict(id=key, name=item.name, path=str(item.path), kind=item.kind, channel=item.channel,
                version=item.version, games=len(item.games), cores=item.cores, manual=item.manual, status=status,
                restore=backup["build"] if can_restore else "", **details)
@@ -144,7 +149,7 @@ class EmulatorUpdates:
     if not location:
       return items, "", 0, ""
     try:
-      folder, extra, count = inv.manual_appimages(self.home, location, items)
+      folder, extra, count = inv.manual_appimages(self.home, location, items, backups=self.state["backup"])
     except inv.ManualFolderError as exc:
       return items, location, 0, str(exc)
     names = {item.name for item in extra}
@@ -237,6 +242,8 @@ class EmulatorUpdates:
         self.phase = "downloading"
 
     def remember(record):
+      if item.kind in ("appimage", "rpcs3"):
+        record.update(emulator=item.name, bytes=offer["size"])
       self.state["backup"][key] = record
       self._save()
 

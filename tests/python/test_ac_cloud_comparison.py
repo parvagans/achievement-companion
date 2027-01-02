@@ -54,6 +54,15 @@ class AcCloudComparisonTests(unittest.TestCase):
                    {"games":[[self.set["key"],4,5,0]]}):
       self.assertFalse(self.request(peer, {**response, **change})["ok"])
 
+  def test_matchup_preserves_public_pin_details_without_private_unlock_fields(self):
+    peer = {"action": "matchup", "id": self.player_id}
+    award = {"slot": 2, "provider": "psn", "game": "NPWR00001_00", "achievement": "psn:1",
+             "display": {"name": "First Victory", "rate": 0.6}}
+    response = {"self": False, "xp": 30, "goals": 0, "myXp": 35, "myGoals": 1,
+                "games": [], "pins": [[self.set["key"], 1, -3, 2]],
+                "pinAwards": [{**award, "slot": 0}, {**award, "at": 1780000000000, "hash": self.set["key"]}]}
+    self.assertEqual(self.request(peer, response)["pinAwards"], [award])
+
   def test_commands_use_authenticated_post_without_steam_id(self):
     updated = {"updated": True}
     for payload, response in (
